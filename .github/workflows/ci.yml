@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements.txt
+      - name: Release check (secrets, paths, game words, workflows, big files)
+        run: python tools/release_check.py
+      - name: Unit tests
+        run: python -m unittest discover -s tests/unit -t . -v
+      - name: dd check on the fake game and a fresh dd init
+        run: |
+          python dd.py check --game tests/fixtures/minigame
+          DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/newgame" --name "CI Game"
+          python dd.py check --game "$RUNNER_TEMP/newgame"
+      - name: Package builds and installs
+        run: |
+          pip install build
+          python -m build --wheel --outdir "$RUNNER_TEMP/wheel"
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install "$RUNNER_TEMP"/wheel/*.whl
+          "$RUNNER_TEMP/venv/bin/dd" check --game tests/fixtures/minigame
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt playwright
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install Chromium (a cache hit makes the download a no-op)
+        run: python -m playwright install --with-deps chromium
+      - name: Phone e2e, practice mode, fake game
+        run: python tests/e2e/e2e.py --shots e2e-shots/minigame
+      - name: Phone e2e, practice mode, starter types from dd init
+        run: |
+          DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/starter" --name "Starter"
+          python tests/e2e/e2e.py --game "$RUNNER_TEMP/starter" --shots e2e-shots/starter
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-shots
+          path: e2e-shots/
