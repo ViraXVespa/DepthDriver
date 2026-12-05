@@ -1,0 +1,6 @@
+# Default prompt for area / layout. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: plan
+prompt: A top-down plan of rooms connected by halls, flat colours, no text.
+negative: text, letters, watermark, border, characters
+model: null

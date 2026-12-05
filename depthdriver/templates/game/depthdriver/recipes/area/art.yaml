@@ -1,0 +1,6 @@
+# Default prompt for area / art. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: fill
+prompt: One seamless material that fills the whole frame, top-down, even light, no objects, no text.
+negative: text, letters, watermark, border, characters
+model: null

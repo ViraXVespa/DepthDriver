@@ -1,0 +1,6 @@
+# Default prompt for area / overview. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: place
+prompt: A wide view of this place, no characters in the foreground, no text, no border.
+negative: text, letters, watermark, border, characters
+model: null
