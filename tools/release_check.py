@@ -9,6 +9,8 @@ Checks every file git would publish (tracked plus untracked-but-not-ignored):
                   and .depthdriver-denylist (untracked, plain words, one per line; optional)
   workflows       saved ComfyUI workflows are UI format and carry no absolute paths
   big files       model weights and anything over 1 MB
+  pictures        only README screenshots, only in docs/media/, each under 400 KB and 4 MB together
+                  (pictures are not text, so nothing can scan them for game words: shoot them on a made-up game)
   scratch         nothing from a wip/ folder or the practice store (_sim) is published
   generated       docs/ROADMAP.md and the fixture game's BUILD.md match `dd build-list`
 
@@ -28,6 +30,10 @@ HASHES = REPO / "tools" / "denylist.sha256"
 PLAIN = REPO / ".depthdriver-denylist"
 ALLOW = "release-check: allow"
 MAX_BYTES = 1024 * 1024
+IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+MEDIA_DIR = "docs/media/"
+MEDIA_MAX = 400 * 1024       # one README picture
+MEDIA_TOTAL = 4 * 1024 * 1024  # every README picture together
 WEIGHTS = {".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".onnx"}
 SECRETS = [
     ("GitHub token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}")),
@@ -115,11 +121,21 @@ def stale_generated() -> list[str]:
     return out
 
 
+def media_problem(rel: str, size: int) -> list[str]:
+    """Pictures go only in docs/media/ (README screenshots), each one small. Game art never goes in this repo."""
+    if not rel.startswith(MEDIA_DIR):
+        return [f"{rel}: pictures belong in {MEDIA_DIR} (README screenshots only; game art stays in the game repo)"]
+    if size > MEDIA_MAX:
+        return [f"{rel}: {size // 1024} KB is over the {MEDIA_MAX // 1024} KB limit for one picture (optimize it)"]
+    return []
+
+
 def main() -> int:
     hashed, plain, nwords = load_words()
     bad: list[str] = []
     allowed: list[str] = []
     paths = files()
+    media_total = 0
     for path in paths:
         rel = path.relative_to(REPO).as_posix()
         if rel in ("tools/denylist.sha256",):
@@ -134,6 +150,10 @@ def main() -> int:
         parts = Path(rel).parts
         if "wip" in parts or "_sim" in parts:
             bad.append(f"{rel}: scratch and practice-store output never goes in the repo")
+            continue
+        if path.suffix.lower() in IMAGES:
+            bad.extend(media_problem(rel, size))
+            media_total += size if rel.startswith(MEDIA_DIR) else 0
             continue
         if size > MAX_BYTES:
             bad.append(f"{rel}: {size // 1024} KB is over the 1 MB limit")
@@ -157,6 +177,8 @@ def main() -> int:
                 allowed.append(where)
             else:
                 bad.append(where)
+    if media_total > MEDIA_TOTAL:
+        bad.append(f"{MEDIA_DIR}: {media_total // 1024} KB of pictures is over the {MEDIA_TOTAL // 1024 // 1024} MB total")
     bad.extend(stale_generated())
     print(f"release_check: {len(paths)} files, {nwords} game words ({len(hashed)} hashed, {len(plain)} from {PLAIN.name if PLAIN.is_file() else 'no local list'})")
     for a in allowed:

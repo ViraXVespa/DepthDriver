@@ -1,19 +1,22 @@
 # Architecture
 
 ```
-dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, studio, build-list, status, version
+dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, profiles, studio, build-list, status, version
 depthdriver/config/              find.py (which game), host.py (this machine), load.py (Game), schema.py (validator)
 depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
                                  jobs.py (job registry), catalog.py (actions, workflows, field presets),
-                                 status.py (Working / Broken marks and notes), buildlist.py (BUILD.md, ROADMAP.md)
+                                 status.py (Working / Broken marks and notes), buildlist.py (BUILD.md, ROADMAP.md),
+                                 profiles.py (hardware profiles: which workflow per kind, how each fits)
 depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets),
                                  spec.yaml (milestones and open spec items for the Build list and the roadmap)
 depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend.py (real mode),
                                  sim.py + fakes.py (practice mode), web/ (the phone page, no build step)
 depthdriver/templates/game/      what dd init copies
 workflows/                       catalog.yaml now; saved ComfyUI workflows from M3
+profiles/                        hardware profiles (8gb, 12gb, 16gb reference, 24gb); see VRAM.md
 schemas/                         JSON Schema for every file DepthDriver reads or writes
 tools/release_check.py           run before every push
+tools/readme_shots.py            retakes the README screenshots in docs/media/
 tests/                           unit (stdlib unittest), e2e (Playwright), fixtures/minigame
 ```
 

@@ -46,6 +46,11 @@ class ReleaseCheck(unittest.TestCase):
             rc.check_workflow(path, "workflows/w.json", bad)
             self.assertIn("UI-format", bad[0])
 
+    def test_pictures_only_in_docs_media_and_small(self):
+        self.assertEqual(rc.media_problem("docs/media/home.png", 120 * 1024), [])
+        self.assertIn("over the 400 KB", rc.media_problem("docs/media/home.png", 500 * 1024)[0])
+        self.assertIn("belong in docs/media/", rc.media_problem("depthdriver/templates/art.png", 10)[0])
+
     def test_generated_files_must_be_current(self):
         from unittest import mock
         self.assertEqual(rc.stale_generated(), [])
