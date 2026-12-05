@@ -16,9 +16,9 @@ running the studio on an untrusted network with no PIN, which the docs warn agai
 
 ## How to report
 
-**Do not open a public issue.** Use GitHub's private vulnerability reporting for this repository
-(**Security** tab > **Report a vulnerability**). If that button is not available, open an issue titled
-"Security contact request" with no details, and the maintainer will reach out privately.
+**Do not open a public issue.** Email **viraxvespa@gmail.com** with "DepthDriver security" in the subject. You can
+also use GitHub's private vulnerability reporting for this repository (**Security** tab > **Report a
+vulnerability**) if the button is there (it is only offered once the repository owner has turned it on).
 
 Include what you did, what happened, the DepthDriver version (`dd version`), and your OS. You will get an answer
 within a week. Fixes go out as a normal release with credit to you, unless you prefer not to be named.

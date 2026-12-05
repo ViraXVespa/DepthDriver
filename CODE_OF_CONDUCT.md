@@ -61,8 +61,7 @@ representative at an online or offline event.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement, the maintainer
 of this repository ([@ViraXVespa](https://github.com/ViraXVespa)). To report
-privately, open an issue titled "Conduct contact request" with no details, and
-the maintainer will reach out to you privately.
+privately, email **viraxvespa@gmail.com** with "DepthDriver conduct" in the subject.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
