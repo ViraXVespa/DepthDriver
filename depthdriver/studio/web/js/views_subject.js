@@ -32,7 +32,7 @@ function stepRow(sid, s, i) {
     h("span", { class: "num st-" + (locked ? "locked" : s.status) }, s.status === "done" ? "✓" : String(i + 1)),
     h("div", { class: "grow" }, h("b", {}, s.label),
       h("small", {}, locked ? `Finish ${s.blocked_by_label} first` : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
-    s.job ? h("span", { class: "badge running" }, "Working") : statusChip(s));
+    s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s));
 }
 
 // ---- overview ----------------------------------------------------------------------
@@ -76,7 +76,7 @@ export async function subject({ params }) {
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };
 }
 
-export const jobWord = (s) => ({ queued: "Waiting", running: "Working", done: "Done", failed: "Did not pass", error: "Stopped", cancelled: "Cancelled", lost: "Stopped" }[s] || s);
+export const jobWord = (s) => ({ queued: "Waiting", running: "Running", done: "Done", failed: "Did not pass", error: "Stopped", cancelled: "Cancelled", lost: "Stopped" }[s] || s);
 
 // ---- step screen -------------------------------------------------------------------
 export async function step({ params }) {
@@ -94,7 +94,7 @@ export async function step({ params }) {
   const locked = !s.available && s.status !== "done";
   const readOnly = s.status === "done";
   const head = h("div", { class: "step-head" },
-    h("div", { class: "row between" }, h("span", { class: "small muted" }, `Step ${idx + 1} of ${steps.length}`), s.job ? h("span", { class: "badge running" }, "Working") : statusChip(s)),
+    h("div", { class: "row between" }, h("span", { class: "small muted" }, `Step ${idx + 1} of ${steps.length}`), s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s)),
     h("div", { class: "dots" }, steps.map((x, i) => h("a", { class: "dot st-" + (!x.available && x.status !== "done" ? "locked" : x.status) + (i === idx ? " here" : ""), href: `#/s/${sid}/step/${x.id}`, "aria-label": x.label }))));
   if (locked) {
     const node = h("div", {}, head,
