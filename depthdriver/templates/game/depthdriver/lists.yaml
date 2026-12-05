@@ -1,0 +1,38 @@
+# Option lists the type files point at with `options: {list: NAME}`. Replace them with your game's.
+schema: dd.lists/1
+body_types:
+- default
+slots:
+- weapon
+- tool
+- head
+- body
+- legs
+player_clips:
+- idle
+- walk
+- run
+- attack
+- hurt
+- death
+enemy_clips:
+- idle
+- walk
+- attack
+- hurt
+- death
+enemies:
+- slime
+- bat
+- skeleton
+props:
+- barrel
+- chest
+- torch
+- door
+- sign
+stats:
+- damage
+- defense
+- health
+- speed

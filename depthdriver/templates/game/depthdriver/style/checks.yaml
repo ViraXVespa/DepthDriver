@@ -1,0 +1,89 @@
+# Picture checklists (roles) that Check a picture and auto-tune use. Add your own roles.
+schema: dd.checks/1
+fix_library:
+  one_thing:
+    add: Exactly one subject.
+    negative: extra subject, crowd, collage
+  magenta:
+    add: A flat magenta background.
+    negative: scenery, white background, gradient background
+  no_text:
+    add: No letters, numbers, or watermark.
+    negative: text, letters, watermark, logo
+  no_border:
+    add: No frame and no border.
+    negative: border, frame, letterbox
+  fills:
+    add: The material reaches all four edges.
+    negative: empty margin, centered swatch, magenta background
+  no_object:
+    add: No character and no centered prop.
+    negative: person, creature, prop, centered object
+  no_magenta:
+    add: No flat magenta field.
+    negative: magenta background
+  top_down:
+    add: A top-down plan of rooms and halls.
+    negative: perspective view, side view, portrait
+  connected:
+    add: Halls connect the rooms.
+    negative: isolated rooms, floating boxes
+  place:
+    add: A view of the location.
+    negative: blank field, portrait, icon
+  no_crowd:
+    add: No crowd in the foreground.
+    negative: crowd, group of characters
+roles:
+  isolated:
+    flow: prompt
+    about: One subject on a flat magenta field.
+    allow: The subject may be a creature, a person, an item, a prop, or an effect.
+    checks:
+    - id: one_thing
+      fail_if: There is not exactly one subject.
+    - id: magenta
+      fail_if: The background is not a flat magenta field.
+    - id: no_text
+      fail_if: Letters, numbers, or a watermark are drawn.
+    - id: no_border
+      fail_if: A frame or border is drawn around the picture.
+  fill:
+    flow: prompt
+    about: One material that fills the frame. Not a cut-out on magenta.
+    allow: The material may be ground, wall, path, or roof.
+    checks:
+    - id: fills
+      fail_if: The material does not reach all four edges.
+    - id: no_object
+      fail_if: A character, prop, or centered object sits on the material.
+    - id: no_text
+      fail_if: Letters, numbers, or a watermark are drawn.
+    - id: no_magenta
+      fail_if: The background is a flat magenta field.
+  plan:
+    flow: prompt
+    about: A top-down plan of rooms and halls. Not a perspective painting.
+    allow: Flat colours and simple room shapes are correct.
+    checks:
+    - id: top_down
+      fail_if: The picture is not a top-down plan of rooms or halls.
+    - id: connected
+      fail_if: The rooms are not connected by halls.
+    - id: no_text
+      fail_if: Letters, numbers, or labels are drawn.
+    - id: no_crowd
+      fail_if: A crowd of characters fills the plan.
+  place:
+    flow: prompt
+    about: A view of a location. Not a cut-out icon.
+    allow: A building, a room, or a wide view of a place is correct.
+    checks:
+    - id: place
+      fail_if: There is not a view of a location.
+    - id: no_text
+      fail_if: Letters, numbers, or labels are drawn.
+    - id: no_crowd
+      fail_if: A crowd of characters fills the foreground.
+    - id: no_border
+      fail_if: A frame or border is drawn around the picture.

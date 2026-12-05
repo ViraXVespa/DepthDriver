@@ -1,0 +1,96 @@
+# DepthDriver game config. See docs/CONFIG.md in DepthDriver for every key.
+schema = "dd.config/1"
+name = "{name}"
+depthdriver = ">=0.1"
+
+[paths]
+content = "depthdriver"            # types, recipes, style, subjects (committed)
+wip = "depthdriver/wip"            # scratch (gitignored)
+export = "depthdriver/export"      # what the game reads
+
+[types]
+order = ["character", "npc", "enemy", "boss", "equipment", "item", "projectile", "decoration", "resource", "area", "building", "ui", "vfx"]
+
+[export]
+target = "godot"
+canvas_px = 128          # game frame size
+source_px = 256          # size pictures are made at before the pixel finish
+pixels_per_metre = 128
+
+[style]
+# Game-wide style lock: goes in front of every prompt.
+prompt = "Game sprite, readable at 128 pixels, clean silhouette, flat colors, no text, no border."
+negative = ""
+refs = []
+
+[style.types.character]
+mode = "extend"
+prompt = "One character, full body, the locked front and side are the identity."
+
+[style.types.npc]
+mode = "extend"
+prompt = "One person, full body, readable face."
+
+[style.types.enemy]
+mode = "extend"
+prompt = "One creature, full body, the design sheet is the identity."
+
+[style.types.boss]
+mode = "extend"
+prompt = "One huge creature, full body, drawn for a larger source."
+
+[style.types.equipment]
+mode = "extend"
+prompt = "One held or worn object, centered."
+
+[style.types.item]
+mode = "extend"
+prompt = "One object, centered, plain background."
+
+[style.types.projectile]
+mode = "extend"
+prompt = "One projectile in flight, centered, plain background."
+
+[style.types.decoration]
+mode = "extend"
+prompt = "One prop, centered, plain background."
+
+[style.types.resource]
+mode = "extend"
+prompt = "One gatherable node standing in the world, centered, plain background."
+
+[style.types.building]
+mode = "extend"
+prompt = "One building, front view, plain background."
+
+[style.types.area]
+mode = "extend"
+prompt = "One environment view, no characters."
+
+[style.types.ui]
+mode = "extend"
+prompt = "One interface plate or icon, centered."
+
+[style.types.vfx]
+mode = "extend"
+prompt = "One effect burst, centered, plain background."
+
+# NOTE: Qwen-Image (still, edit) is under a NON-COMMERCIAL license. This starter default is a placeholder until a
+# commercially usable model is picked (see docs/ROADMAP.md). Selling your game? Change still and edit now.
+[models]
+still = "qwen-int8"
+edit = "qwen-int8-edit"
+review = "qwen3-vl-int8"
+mesh = "hunyuan-2.1"
+refine = "hi3d-int8"
+
+# Subjects or actions to keep safe (uncomment to use):
+# [[protect]]
+# subject = "hero"
+# actions = ["edit", "body", "smooth"]
+# reason = "The approved model. Never regenerated from the studio."
+
+# What the game already uses; each slot is done once a subject with that id is sent to the game.
+# [[coverage]]
+# type = "enemy"
+# files = "assets/enemies/*.png"
