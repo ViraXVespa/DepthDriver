@@ -213,6 +213,47 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("05-subject-steps", full=True)
     r.step(f"overview: {len(plan)} steps, all but Start locked", overview)
 
+    def hold(locator):
+        box = locator.bounding_box()
+        assert box, "nothing to hold"
+        pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        pg.mouse.down()
+        pg.wait_for_timeout(700)
+        pg.mouse.up()
+        pg.wait_for_selector("#sheet button:has-text('Edit')")
+
+    def hold_to_edit():
+        st, out = r.api("/subjects", {"type": deep, "name": "Linked Subject", "id": "linked-subject"})
+        assert st == 200, out
+        st, out = r.api(f"/subjects/{sid}/links", {"rel": "drops", "to": "linked-subject"})
+        assert st == 200, out
+        # A long press on a subject row offers Edit to its first open step.
+        go(f"/type/{deep}")
+        pg.wait_for_selector("a.item:has-text('Test Subject')")
+        hold(pg.locator("a.item:has-text('Test Subject')").first)
+        shot("32-hold-subject")
+        pg.click("#sheet button:has-text('Edit')")
+        pg.wait_for_url("**/step/start")
+        # A long press on a step row offers Edit to that step; a normal tap still opens it.
+        go(f"/s/{sid}")
+        pg.wait_for_selector(".step-row")
+        hold(pg.locator(".step-row").nth(1))
+        shot("33-hold-step")
+        pg.click("#sheet button:has-text('Edit')")
+        pg.wait_for_url(f"**/step/{plan[1]['id']}")
+        go(f"/s/{sid}")
+        pg.wait_for_selector(".step-row")
+        pg.locator(".step-row").first.click()
+        pg.wait_for_url("**/step/start")
+        # A long press on a linked subject offers Edit to that subject's first open step.
+        go(f"/s/{sid}")
+        pg.wait_for_selector(".chip.link")
+        hold(pg.locator(".chip.link").first)
+        shot("34-hold-link")
+        pg.click("#sheet button:has-text('Edit')")
+        pg.wait_for_url("**/s/linked-subject/step/start")
+    r.step("hold to edit: long-press a subject row, a step row and a linked subject, each offers Edit to its step", hold_to_edit)
+
     def locked():
         third = plan[2]
         go(f"/s/{sid}/step/{third['id']}")
@@ -261,6 +302,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("button.primary:has-text('Review pictures')")
         shot("13-step-with-pictures", full=True)
     r.step(f"make pictures from the {pic_step['label'] if pic_step else '?'} step", make_pictures)
+
+    def hold_picture():
+        go(f"/s/{sid}/step/{pic_step['id']}")
+        pg.wait_for_selector(".thumb")
+        hold(pg.locator(".thumb").first)
+        shot("37-hold-picture")
+        pg.click("#sheet button:has-text('Edit')")
+        pg.wait_for_timeout(500)
+        assert "#sheet" and pg.locator("#sheet").is_hidden(), "Edit sheet stayed open"
+        assert f"/step/{pic_step['id']}" in pg.url, pg.url
+    r.step("hold to edit: long-press a picture offers Edit to its step", hold_picture)
 
     sim_root = game_root / load_game(game_root).wip.relative_to(game_root) / "_sim"
     broken_note = "Hands come out melted."
