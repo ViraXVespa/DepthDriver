@@ -53,6 +53,17 @@
     "prepare_original": {
       "type": "boolean",
       "description": "Send the original picture as well as the views (default true)."
+    },
+    "views": {
+      "type": "object",
+      "description": "Matched views (front, left, right, back): each {prompt, role, seed, pose, replace, negative_drop, negative_add}. See depthdriver/drivers/views.py.",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "sheet": {
+      "type": "object",
+      "description": "A 2x2 turnaround sheet: {lead, cells, pictures, redraw}. See depthdriver/drivers/views.py."
     }
   }
 }
