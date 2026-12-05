@@ -1,0 +1,105 @@
+# Building: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: building
+label: Building
+note: Art, size, interior
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: use
+    label: What happens there
+    kind: text
+- id: art
+  fields:
+  - key: look
+    label: Look
+    kind: long
+    required: true
+  - key: faces
+    label: Faces drawn
+    kind: multi
+    options:
+    - front
+    - side
+    - roof
+    default:
+    - front
+  - use: wang
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - tile
+  - wang
+  - pixel
+  needs:
+  - pictures
+- id: dimensions
+  fields:
+  - key: size
+    label: Size (metres)
+    kind: group
+    required: true
+    fields:
+    - key: w
+      label: Width
+      kind: number
+      step: 0.1
+    - key: d
+      label: Depth
+      kind: number
+      step: 0.1
+    - key: h
+      label: Height
+      kind: number
+      step: 0.1
+  - key: roof
+    label: Roof
+    kind: bool
+    default: true
+  - key: door
+    label: Door side
+    kind: choice
+    options:
+    - south
+    - east
+    - west
+    - north
+    - none
+- id: interior
+  label: Interior
+  fields:
+  - use: tiles
+  - use: wang
+  - key: decor
+    label: Decor objects
+    kind: table
+    help: Things that stand inside. Link one to a decoration you already made.
+    columns:
+    - key: name
+      label: Name
+      kind: text
+    - key: decoration
+      label: Decoration
+      kind: subject
+      of:
+      - decoration
+    - key: count
+      label: How many
+      kind: number
+      step: 1
+  - use: sounds
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - tile
+  - wang
+  - variant
+  - pixel
+  - sound
+  needs:
+  - pictures
