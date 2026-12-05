@@ -379,6 +379,82 @@ class Guards(unittest.TestCase):
         self.assertFalse(simulate_on({}))
 
 
+class Picker(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.toml = self.root / "depthdriver.toml"
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _pick(self, api, kind, workflow):
+        return api.handle("POST", "/api/studio/models", {"kind": kind, "workflow": workflow})
+
+    def test_model_picker_writes_the_game_pick(self):
+        api = make_api(self.game, False)
+        code, out = self._pick(api, "still", "zimage-turbo")
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["registry"]["picks"]["still"], {"id": "zimage-turbo", "by": "game"})
+        self.assertEqual(api.b.setup_for("still"), "zimage-turbo")
+        text = self.toml.read_text(encoding="utf-8")
+        self.assertIn("# A tiny fake game", text, "the game's own file keeps its comments")
+        self.assertIn('still = "zimage-turbo"', text)
+        self.assertEqual(load_game(self.root).models, {"still": "zimage-turbo"})
+
+    def test_model_picker_rejects_bad_picks(self):
+        api = make_api(self.game, False)
+        before = self.toml.read_text(encoding="utf-8")
+        for kind, workflow, words in (
+                ("still", "klein-base-4b-edit", "makes edit, not still"),
+                ("still", "not-a-workflow", "no model setup"),
+                ("nope", "zimage-turbo", "unknown model kind")):
+            code, out = self._pick(api, kind, workflow)
+            self.assertEqual(code, 400, out)
+            self.assertIn(words, out["error"])
+        self.assertEqual(self.toml.read_text(encoding="utf-8"), before, "a refused pick leaves the file alone")
+
+    def test_model_picker_clears_a_pick(self):
+        api = make_api(self.game, False)
+        self.assertEqual(self._pick(api, "still", "zimage-turbo")[0], 200)
+        code, out = self._pick(api, "still", "")
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["registry"]["picks"]["still"]["by"], "profile")
+        self.assertEqual(load_game(self.root).models, {})
+        self.assertNotIn('still = "zimage-turbo"', self.toml.read_text(encoding="utf-8"))
+
+    def test_model_picker_allows_a_too_big_pick_but_says_so(self):
+        import contextlib
+        import io
+        from unittest import mock
+
+        from depthdriver.cli.main import main
+
+        with mock.patch.dict(os.environ, {"DD_GPU_PROFILE": "8gb"}):
+            api = make_api(self.game, False)
+            code, out = self._pick(api, "review", "qwen3-vl-int8")
+            self.assertEqual(code, 200, out)
+            self.assertEqual(out["registry"]["picks"]["review"], {"id": "qwen3-vl-int8", "by": "game"})
+            fit = out["registry"]["setups"]["qwen3-vl-int8"]["fit"]
+            self.assertEqual(fit["state"], "too_big")
+            self.assertEqual(fit["words"], "Too big for this PC")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                main(["doctor", "--game", str(self.root)])
+            self.assertIn("review: qwen3-vl-int8 (game pick): Too big for this PC", buf.getvalue())
+
+    def test_model_picker_in_practice_mode_stays_in_practice(self):
+        api = make_api(self.game, True)
+        code, out = self._pick(api, "still", "zimage-turbo")
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["registry"]["picks"]["still"], {"id": "zimage-turbo", "by": "game"})
+        self.assertNotIn("[models]", self.toml.read_text(encoding="utf-8"))
+        sim_models = self.root / "depthdriver" / "wip" / "_sim" / "models.json"
+        self.assertTrue(sim_models.is_file())
+        again = make_api(load_game(self.root), True)
+        self.assertEqual(again.b.info()["registry"]["picks"]["still"], {"id": "zimage-turbo", "by": "game"})
+
+
 class Pin(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()

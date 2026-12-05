@@ -68,6 +68,26 @@ class SimBackend(Backend):
     def cancel(self, job: Job) -> None:
         job.cancel_requested = True
 
+    def _practice_models_path(self) -> Path:
+        return self.layout.subjects.parent / "models.json"
+
+    def _practice_models(self) -> dict:
+        try:
+            data = json.loads(self._practice_models_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _set_practice_model(self, kind: str, wid: str | None) -> None:
+        models = self._practice_models()
+        if wid is None:
+            models.pop(kind, None)
+        else:
+            models[kind] = wid
+        path = self._practice_models_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(models, indent=2) + "\n", encoding="utf-8")
+
     def body_for(self, cmd: str, subject_id: str | None, args: dict):
         fn = getattr(self, f"_sim_{cmd}", None)
         if fn is None:

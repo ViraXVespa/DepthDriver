@@ -507,6 +507,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
         assert text.index("## Broken") < text.index("## Untested") < text.index("## Missing workflows") < text.index("## Game seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
+        picker = pg.locator("section[data-kind='still']")
+        picker.locator("[data-workflow='zimage-turbo'] button:has-text('Pick')").click()
+        pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
+        assert r.api("/info")[1]["registry"]["picks"]["still"] == {"id": "zimage-turbo", "by": "game"}
+        shot("37-model-picker-picked", full=True)
+        go("/coverage?show=build")  # same page: reloads, so the pick must survive a fresh /info
+        pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
         go("/jobs")
         pg.wait_for_selector("text=Tell me when work finishes")
         shot("25-work-list")
