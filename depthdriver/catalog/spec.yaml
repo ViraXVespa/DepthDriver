@@ -1,0 +1,31 @@
+# DepthDriver's own plan: milestones and the open spec items that are not one workflow or action.
+# dd build-list reads it for the game's Build list (open items) and for docs/ROADMAP.md.
+schema: dd.spec/1
+milestones:
+  M1: "Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI"
+  M2: "Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list`"
+  M3: "ComfyUI client, titled-input workflows, pictures, style lock, model picker"
+  M4: "Picture checks and auto-tune"
+  M5: "3D: mesh from pictures, refine, proportion checks, viewer"
+  M6: "Seamless tiles and Wang tilesets"
+  M7: "Animation, rigging, 2D frames, image-to-video"
+  M8: "Sound, Godot export, Preview v1"
+  M9: "Switch-over for existing users"
+done: M2
+items:
+- id: starter-model
+  title: Commercially usable starter model
+  want: The starter still/edit default (Qwen-Image 2.1) is non-commercial. Switch the starter to a commercially usable model once the model comparison picks one, and update the README note. Games already on Qwen-Image keep their own choice.
+  milestone: M3
+- id: preview-v1
+  title: Preview, first version
+  want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK.
+  milestone: M8
+- id: preview-v2
+  title: Preview, game run
+  want: On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
+  milestone: M8
+- id: hold-to-edit
+  title: Hold to edit
+  want: Holding anything the studio shows (for example an item an enemy drops) offers Edit and jumps straight to that thing's step.
+  milestone: null

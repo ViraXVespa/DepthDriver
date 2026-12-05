@@ -1,0 +1,228 @@
+"""The Build list: what to build or fix next, generated, never hand-edited.
+
+  game     <game>/depthdriver/BUILD.md from the workflow catalog, the game's status.json and depthdriver.toml:
+           Broken (with notes), Untested, Missing, the game's seams, open spec items, then step and action notes.
+  roadmap  DepthDriver's docs/ROADMAP.md from the catalogs alone (no game marks).
+Output is deterministic (no clock), so `dd build-list --check` can fail CI when a file is stale.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from depthdriver import PKG_DIR, yamlio
+from depthdriver.config.load import Game
+
+from . import catalog, flow
+
+SPEC_FILE = PKG_DIR / "catalog" / "spec.yaml"
+ROADMAP_NAME = "ROADMAP.md"
+
+
+@lru_cache(maxsize=None)
+def spec() -> dict:
+    return dict(yamlio.load(SPEC_FILE))  # type: ignore[arg-type]
+
+
+def _day(stamp: str | None) -> str:
+    return (stamp or "")[:10]
+
+
+def _notes(row: dict, indent: str = "  ") -> list[str]:
+    out = []
+    for n in row.get("notes") or []:
+        who = f" ({n['by']})" if n.get("by") else ""
+        when = f"{_day(n.get('at'))}{who}: " if n.get("at") else ""
+        text = " ".join(str(n.get("text", "")).split())
+        out.append(f"{indent}- {when}{text}")
+    return out
+
+
+def _step_label(game: Game, type_id: str, step: str) -> str:
+    return f"{game.types[type_id]['label']} > {flow.label(game, type_id, step)}"
+
+
+def _action_label(game: Game, key: str) -> str:
+    type_id, step, action = key.split("/")
+    name = (catalog.actions().get(action) or {}).get("label", action)
+    return f"{name} on {_step_label(game, type_id, step)}"
+
+
+def _known(game: Game, scope: str, key: str) -> bool:
+    parts = key.split("/")
+    if parts[0] not in game.types:
+        return False
+    return any(r["id"] == parts[1] for r in flow.plan(game, parts[0]))
+
+
+def _workflow_line(w: dict, picks: dict[str, list[str]], port: bool = False) -> str:
+    models = (w.get("models") or {}).get("plain") or ""
+    used = picks.get(w["id"])
+    bits = [f"`{w['id']}`", w["kind"]]
+    if port and w.get("port"):
+        bits.append(f"arrives {w['port']}")
+    if used:
+        bits.append("this game's " + " and ".join(used))
+    return f"- **{w['label']}** ({', '.join(bits)})" + (f": {models}" if models else "")
+
+
+def _row(md: str, kind: str, label: str, **extra: object) -> dict:
+    """One Build list row: `md` is its markdown line; the rest is what the studio's Build page draws."""
+    return {"md": md, "kind": kind, "label": label, **extra}
+
+
+def game_rows(game: Game, status: dict) -> dict:
+    """The Build list as data: {"counts": {...}, "sections": [{id, title, about, rows}]}."""
+    picks: dict[str, list[str]] = {}
+    for kind, wid in sorted(game.models.items()):
+        picks.setdefault(str(wid), []).append(f"{kind} pick")
+    wf_marks, act_marks, step_marks = status.get("workflows", {}), status.get("actions", {}), status.get("steps", {})
+    broken, untested, missing, working = [], [], [], 0
+
+    def wf(w: dict, mark: dict, port: bool = False) -> dict:
+        return {"scope": "workflows", "key": w["id"], "models": (w.get("models") or {}).get("plain") or "",
+                "port": w.get("port"), "picked": bool(picks.get(w["id"])), "state": mark.get("state") or "untested",
+                "notes": list(mark.get("notes") or [])}
+
+    for w in catalog.workflows():
+        mark = wf_marks.get(w["id"]) or {}
+        state = mark.get("state")
+        if state == "broken":
+            broken.append(_row(_workflow_line(w, picks) + " (workflow)", "workflow", w["label"], **wf(w, mark)))
+        elif state == "working":
+            working += 1
+        elif catalog.workflow_state(w) == "missing":
+            missing.append(_row(_workflow_line(w, picks, port=True), "workflow", w["label"], **wf(w, mark)))
+        else:
+            untested.append(_row(_workflow_line(w, picks), "workflow", w["label"], **wf(w, mark)))
+    for key, mark in sorted(act_marks.items()):
+        if mark.get("state") == "broken" and _known(game, "actions", key):
+            broken.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action)", "action", _action_label(game, key),
+                               scope="actions", key=key, state="broken", notes=list(mark.get("notes") or [])))
+        elif mark.get("state") == "working":
+            working += 1
+    notes = []
+    for key, mark in sorted(step_marks.items()):
+        if mark.get("notes") and _known(game, "steps", key):
+            t, st = key.split("/")
+            notes.append(_row(f"- **{_step_label(game, t, st)}** (`{key}`, step)", "step", _step_label(game, t, st),
+                              scope="steps", key=key, notes=list(mark["notes"])))
+    for w in catalog.workflows():
+        mark = wf_marks.get(w["id"]) or {}
+        if mark.get("state") != "broken" and mark.get("notes"):
+            notes.append(_row(f"- **{w['label']}** (`{w['id']}`, workflow, {mark.get('state') or 'untested'})", "workflow",
+                              w["label"], **wf(w, mark)))
+    for key, mark in sorted(act_marks.items()):
+        if mark.get("state") != "broken" and mark.get("notes") and _known(game, "actions", key):
+            notes.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action, {mark.get('state') or 'untested'})", "action",
+                              _action_label(game, key), scope="actions", key=key, state=mark.get("state") or "untested", notes=list(mark["notes"])))
+    unwired: dict[str, list[str]] = {}
+    no_recipe: list[dict] = []
+    undecided: list[dict] = []
+    acts = catalog.actions()
+    for t in game.type_ids():
+        for st in flow.plan(game, t):
+            where = _step_label(game, t, st["id"])
+            if st.get("open_question"):
+                undecided.append(_row(f"- **{where}**: {st['open_question']}", "question", where, text=st["open_question"]))
+            for a in st["actions"]:
+                spec_a = acts.get(a) or {}
+                if not spec_a.get("wired"):
+                    unwired.setdefault(a, []).append(where)
+                elif spec_a.get("recipe") and not game.recipe(t, st["id"]):
+                    path = f"depthdriver/recipes/{t}/{st['id']}.yaml"
+                    no_recipe.append(_row(f"- {spec_a['label']} on **{where}** needs a recipe (`{path}`)", "recipe",
+                                          f"{spec_a['label']} on {where}", text="Needs its default recipe."))
+    missing_actions = []
+    for a, where in sorted(unwired.items(), key=lambda kv: (str(acts[kv[0]].get("port") or "M~"), kv[0])):
+        port = acts[a].get("port") or "not scheduled"
+        missing_actions.append(_row(f"- **{acts[a]['label']}** (`{a}`, arrives {port}): {len(where)} step"
+                                    f"{'' if len(where) == 1 else 's'}: " + ", ".join(where),
+                                    "unwired", acts[a]["label"], key=a, port=acts[a].get("port"), where=where))
+    items = [i for i in spec().get("items") or [] if i.get("status", "open") == "open"]
+    sections = [
+        ("broken", "Broken", "Marked Broken in the studio, with the notes left there.", broken),
+        ("untested", "Untested", "Saved workflows nobody has marked yet. Run each once from the studio and answer \"Did that work?\".", untested),
+        ("missing", "Missing workflows", "Workflows with no saved file in DepthDriver yet. Save one from ComfyUI (docs/WORKFLOWS.md).", missing),
+        ("unwired", "Missing actions", "Actions this game's steps offer that DepthDriver has not set up yet. Real mode says "
+         "\"Not set up yet\" on each; practice mode runs them with made-up results.", missing_actions + no_recipe),
+        ("seams", "Game seams", "Work this game still needs on its own side (`[[seams]]` in depthdriver.toml).",
+         [_row(f"- `{x['id']}`: {x['want']}", "seam", x["id"], text=x["want"]) for x in game.seams]),
+        ("decide", "Still to decide", "Open questions written on this game's steps (`open_question` in the type files).", undecided),
+        ("spec", "Open spec items", "DepthDriver features the plan still owes.",
+         [_row(f"- **{i['title']}** (`{i['id']}`, {i['milestone'] or 'not scheduled'}): {i['want']}", "item", i["title"],
+               key=i["id"], port=i["milestone"], text=i["want"]) for i in items]),
+        ("notes", "Notes on steps and actions", "Notes left in the studio on rows that are not Broken.", notes),
+    ]
+    counts = {"working": working, "broken": len(broken), "untested": len(untested), "missing": len(missing),
+              "unwired": len(missing_actions)}
+    return {"counts": counts, "sections": [{"id": i, "title": t, "about": ab, "rows": r} for i, t, ab, r in sections]}
+
+
+def game_markdown(game: Game, status: dict) -> str:
+    data = game_rows(game, status)
+    c = data["counts"]
+    lines = [f"# Build list: {game.name}", "",
+             "Generated by `dd build-list` from DepthDriver's workflow catalog, this game's `depthdriver/status.json` "
+             "(the marks and notes set in the studio) and `depthdriver.toml`. Do not edit it by hand; the studio "
+             "rewrites it whenever a mark or note changes, and `dd build-list --check` fails when it is stale.", "",
+             "Work from the top: Broken first, then Untested, then Missing, then the game's seams. A workflow counts "
+             "once it opens in ComfyUI, carries the `DD:*` titles, has run once and is marked Working or Broken.", "",
+             f"Working: {c['working']}. Broken: {c['broken']}. Untested: {c['untested']}. Missing: {c['missing']} workflows, "
+             f"{c['unwired']} actions.", ""]
+    for sec in data["sections"]:
+        lines.extend([f"## {sec['title']} ({len(sec['rows'])})", "", sec["about"], ""])
+        if not sec["rows"]:
+            lines.extend(["Nothing here.", ""])
+            continue
+        for r in sec["rows"]:
+            lines.append(r["md"])
+            lines.extend(_notes(r))
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def roadmap_markdown() -> str:
+    sp = spec()
+    miles = sp.get("milestones") or {}
+    done = sp.get("done")
+    order = list(miles)
+    lines = ["# Roadmap", "",
+             "Generated by `dd build-list --roadmap` from DepthDriver's catalogs (`depthdriver/catalog/spec.yaml`, "
+             "`actions.yaml`, `workflows/catalog.yaml`). No game's marks are here; each game's own list is its "
+             "`depthdriver/BUILD.md`. Do not edit by hand; CI fails when it is stale.", "",
+             "| Milestone | Brings | |", "|---|---|---|"]
+    for m, text in miles.items():
+        state = "done" if done and order.index(m) <= order.index(done) else ""
+        lines.append(f"| {m} | {text} | {state} |")
+    lines.append("")
+    wf_missing = [w for w in catalog.workflows() if catalog.workflow_state(w) == "missing"]
+    acts = {a: s for a, s in catalog.actions().items() if not s.get("wired")}
+    lines.extend([f"## Workflows not saved yet ({len(wf_missing)})", ""])
+    for m in order + [None]:
+        rows = [w for w in wf_missing if (w.get("port") or None) == m]
+        if rows:
+            lines.append(f"**{m or 'Not scheduled'}**")
+            lines.append("")
+            lines.extend(f"- {w['label']} (`{w['id']}`, {w['kind']})" for w in rows)
+            lines.append("")
+    lines.extend([f"## Actions not wired yet ({len(acts)})", ""])
+    for m in order + [None]:
+        rows = sorted((a, s) for a, s in acts.items() if (s.get("port") or None) == m)
+        if rows:
+            lines.append(f"**{m or 'Not scheduled'}**")
+            lines.append("")
+            lines.extend(f"- {s['label']} (`{a}`)" for a, s in rows)
+            lines.append("")
+    items = [i for i in sp.get("items") or [] if i.get("status", "open") == "open"]
+    lines.extend([f"## Open spec items ({len(items)})", ""])
+    lines.extend(f"- **{i['title']}** (`{i['id']}`, {i['milestone'] or 'not scheduled'}): {i['want']}" for i in items)
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def write_if_changed(path: Path, text: str) -> bool:
+    if path.is_file() and path.read_text(encoding="utf-8") == text:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return True
