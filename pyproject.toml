@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "depthdriver"
+version = "0.1.0"
+description = "A phone studio and pipeline for game art made with local AI models in ComfyUI."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["PyYAML>=6", "Pillow>=10"]
+authors = [{ name = "ViraXVespa" }]
+keywords = ["comfyui", "game-dev", "godot", "pixel-art", "asset-pipeline"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Games/Entertainment",
+  "Topic :: Multimedia :: Graphics",
+]
+
+[project.optional-dependencies]
+e2e = ["playwright>=1.40"]
+
+[project.urls]
+Homepage = "https://github.com/ViraXVespa/DepthDriver"
+
+[project.scripts]
+dd = "depthdriver.cli.main:main"
+
+[tool.setuptools]
+packages = [
+  "depthdriver", "depthdriver.cli", "depthdriver.config", "depthdriver.core", "depthdriver.studio",
+  "depthdriver.schemas", "depthdriver.workflows",
+]
+
+[tool.setuptools.package-dir]
+"depthdriver.schemas" = "schemas"
+"depthdriver.workflows" = "workflows"
+
+[tool.setuptools.package-data]
+depthdriver = ["catalog/*.yaml", "templates/**/*", "templates/**/.gitignore", "templates/**/.gitkeep", "studio/web/*", "studio/web/js/*"]
+"depthdriver.schemas" = ["*.json"]
+"depthdriver.workflows" = ["*.yaml", "*.json"]

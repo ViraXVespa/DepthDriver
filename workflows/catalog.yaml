@@ -1,0 +1,209 @@
+# Every ComfyUI workflow DepthDriver can queue. A workflow is a saved UI-format file you can open in
+# ComfyUI and run by hand. DepthDriver fills only nodes titled DD:<input> (see docs/WORKFLOWS.md).
+#
+# file: null      the workflow is not in this repo yet (Missing; Build saves it in ComfyUI).
+# port: Mx        the milestone that brings the file and its driver over.
+# vram_mib        measured card peak on a 16 GB card; null until the first real run measures it.
+# family          one family is loaded at a time; switching frees ComfyUI first.
+schema: dd.workflows/1
+workflows:
+# ---- pictures --------------------------------------------------------------------------------
+- id: qwen-int8
+  kind: still
+  label: Picture from a description (Qwen Image)
+  file: null
+  port: M3
+  models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  family: qwen
+  vram_mib: 8024
+  inputs: [DD:prompt, DD:negative, DD:seed, DD:width, DD:height, DD:picture1]
+- id: qwen-int8-edit
+  kind: edit
+  label: Change a picture (Qwen Image)
+  file: null
+  port: M3
+  models: {plain: Qwen Image 2.1 int8 edit, files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
+  family: qwen
+  vram_mib: 8024
+  inputs: [DD:prompt, DD:negative, DD:seed, DD:picture1, DD:picture2, DD:picture3]
+- id: qwen-bf16
+  kind: still
+  label: Picture from a description (Qwen Image, full size)
+  file: null
+  port: M3
+  models: {plain: Qwen Image 2.1 bf16, files: [qwen_image_2.1_bf16.safetensors]}
+  family: qwen-bf16
+  vram_mib: null
+  heavy: true
+  note: The weights are larger than 16 GB, so ComfyUI has to offload. Slow.
+- id: qwen-bf16-edit
+  kind: edit
+  label: Change a picture (Qwen Image, full size)
+  file: null
+  port: M3
+  models: {plain: Qwen Image 2.1 bf16 edit, files: [qwen_image_2.1_bf16.safetensors]}
+  family: qwen-bf16
+  vram_mib: null
+  heavy: true
+- id: klein-base-4b
+  kind: multi-ref-still
+  label: Picture from a description (Flux 2 Klein)
+  file: null
+  port: M3
+  models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
+  family: klein
+  vram_mib: null
+  note: Up to 8 reference pictures.
+- id: klein-base-4b-edit
+  kind: edit
+  label: Change a picture (Flux 2 Klein)
+  file: null
+  port: M3
+  models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
+  family: klein
+  vram_mib: null
+- id: zimage-turbo
+  kind: still
+  label: Picture from a description (Z-Image Turbo)
+  file: null
+  port: M3
+  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
+  family: zimage
+  vram_mib: null
+  note: One or two reference pictures go through the Fun ControlNet.
+- id: zimage-turbo-edit
+  kind: edit
+  label: Change a picture (Z-Image Turbo)
+  file: null
+  port: M3
+  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
+  family: zimage
+  vram_mib: null
+- id: krea2-turbo
+  kind: still
+  label: Picture from a description (Krea 2 Turbo)
+  file: null
+  port: M3
+  models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors]}
+  family: krea
+  vram_mib: null
+  note: At most 3 reference pictures. CFG 1; the negative goes through NAG.
+- id: krea2-turbo-edit
+  kind: edit
+  label: Change a picture (Krea 2 Turbo)
+  file: null
+  port: M3
+  models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors]}
+  family: krea
+  vram_mib: null
+- id: proportion-fix
+  kind: inpaint
+  label: Fix proportions with a masked change
+  file: null
+  port: M5
+  family: qwen
+  vram_mib: null
+  note: Replaces the old Python sculpt warps. A masked edit over the part that is out of range.
+# ---- checking ---------------------------------------------------------------------------------
+- id: qwen3-vl-int8
+  kind: review
+  label: Check a picture (Qwen3-VL)
+  file: null
+  port: M4
+  models: {plain: Qwen3-VL 8B int8, files: [qwen3vl_8b_int8_convrot.safetensors]}
+  family: vision
+  vram_mib: 12502
+  note: Stays loaded after a second queue; DepthDriver frees ComfyUI after each review batch.
+# ---- 3D ---------------------------------------------------------------------------------------
+- id: hunyuan-2.1
+  kind: mesh
+  label: 3D model from a front picture (Hunyuan3D 2.1)
+  file: null
+  port: M5
+  models: {plain: Hunyuan3D 2.1, files: [hunyuan_3d_v2.1.safetensors]}
+  family: hunyuan
+  vram_mib: 7494
+- id: hunyuan-2.0-mv
+  kind: mesh
+  label: 3D model from four pictures (Hunyuan3D 2.0)
+  file: null
+  port: M5
+  models: {plain: Hunyuan3D 2.0 multi-view fp16, files: [hunyuan3d-dit-v2-mv_fp16.safetensors]}
+  family: hunyuan-mv
+  vram_mib: null
+- id: hunyuan-2.0-mv-turbo
+  kind: mesh
+  label: Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)
+  file: null
+  port: M5
+  models: {plain: Hunyuan3D 2.0 multi-view turbo fp16, files: [hunyuan3d-dit-v2-mv-turbo_fp16.safetensors]}
+  family: hunyuan-mv
+  vram_mib: null
+- id: pixal3d-mv
+  kind: mesh
+  label: 3D model from four pictures (Pixal3D)
+  file: null
+  port: M5
+  models: {plain: Pixal3D multiview int8, files: [pixal3d_multiview_int8_convrot.safetensors, dino_v3_L_naf_fp32.safetensors, trellis_2_shape_vae_bf16.safetensors]}
+  family: pixal
+  vram_mib: 4580
+- id: hi3d-int8
+  kind: refine
+  label: Refine a 3D model from a picture (Hi3D)
+  file: null
+  port: M5
+  models: {plain: Hi3D v1.0 int8, files: [hi3d_v1_int8.safetensors, dinov2-large.safetensors, clip-vit-large-patch14.safetensors]}
+  family: hi3d
+  vram_mib: 11267
+- id: direct3d-v3-1536
+  kind: refine
+  label: Refine a 3D model from a picture (Direct3D-V3)
+  file: null
+  port: M5
+  models: {plain: Direct3D-V3 stage 1536 int8}
+  family: direct3d
+  vram_mib: 12233
+# ---- tiles ------------------------------------------------------------------------------------
+- id: tile-seamless
+  kind: tile
+  label: Seamless tile
+  file: null
+  port: M6
+  family: qwen
+  vram_mib: null
+  note: Needs a real wrap or seam pass; the old file had none.
+- id: wang-masked-edit
+  kind: wang-tile
+  label: One Wang tile from two seamless materials and a mask
+  file: null
+  port: M6
+  family: qwen
+  vram_mib: null
+  note: Python only builds the mask table and packs the sheet and the Godot TileSet.
+# ---- motion and video ------------------------------------------------------------------------
+- id: frames-2d
+  kind: frames
+  label: Frames for a flat effect or object
+  file: null
+  port: M7
+  family: image
+  vram_mib: null
+  note: Needs a real frames or motion workflow. The old placeholder was not ported.
+- id: wan2.2-ti2v-5b
+  kind: video
+  label: Short video from a picture (Wan 2.2 5B)
+  file: null
+  port: M7
+  models: {plain: Wan 2.2 TI2V 5B, files: [wan2.2_vae.safetensors, umt5_xxl_fp8_e4m3fn_scaled.safetensors]}
+  family: wan
+  vram_mib: null
+  note: Text encoder on the CPU, short clips. Wan 14B does not fit 16 GB.
+# ---- audio ------------------------------------------------------------------------------------
+- id: stable-audio-3
+  kind: audio
+  label: Sound effect (Stable Audio)
+  file: null
+  port: M8
+  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors]}
+  family: audio
+  vram_mib: 1830
