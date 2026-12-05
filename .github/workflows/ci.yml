@@ -50,6 +50,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/dd" img --help && "$RUNNER_TEMP/venv/bin/dd" img find --help
           "$RUNNER_TEMP/venv/bin/dd" clip --help && "$RUNNER_TEMP/venv/bin/dd" mesh --help && "$RUNNER_TEMP/venv/bin/dd" ops --help
           "$RUNNER_TEMP/venv/bin/dd" ops list > /dev/null && "$RUNNER_TEMP/venv/bin/dd" ops presets
+          "$RUNNER_TEMP/venv/bin/dd" run still --game tests/fixtures/minigame --type coin --step art --workflow qwen-int8 --dry-run > /dev/null
 
   e2e:
     runs-on: ubuntu-latest
