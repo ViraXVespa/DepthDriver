@@ -38,4 +38,4 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
 ```
 
 A game picks which workflow each kind uses in its `[models]` section. A missing file shows as "Not built" on the
-studio's Left to build page and the action says "Not set up yet" in real mode. Practice mode runs everything.
+game's Build list and the action says "Not set up yet" in real mode. Practice mode runs everything.

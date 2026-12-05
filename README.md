@@ -11,9 +11,9 @@ your phone, approve the pictures, meshes and clips you like, and send the result
 - **Practice mode.** `dd studio --simulate` runs the whole studio with fake jobs and pictures marked SIMULATED.
   No GPU, no ComfyUI and nothing written to your game.
 
-> **Status: M1 (skeleton).** Config, the studio and practice mode work. In real mode only *Send to the game* is
-> wired; every other action says "Not set up yet" and is listed on the studio's Left to build page.
-> See [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status: M2 (store, gates, marks).** Config, the studio, practice mode, the subject store with approval gates,
+> and Working / Broken marks with notes work. In real mode only *Send to the game* is wired; every other action
+> says "Not set up yet" and is on the game's Build list. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Requirements
 
@@ -45,6 +45,7 @@ dd check                      # validates the config offline
 dd doctor                     # checks this machine: ComfyUI, models, Blender, GPU, port
 dd studio --simulate          # practice mode; open the printed address on your phone
 dd studio                     # real mode
+dd build-list                 # rewrites depthdriver/BUILD.md: what to build or fix next
 ```
 
 `dd init` never overwrites files. Pick starter types with `--types character,item,area`.
@@ -55,6 +56,18 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md).
 The studio listens on all addresses (port 8189) so a phone on the same Wi-Fi can open it. On a shared network
 set a PIN in the host file (`[studio] pin = "..."`, or `--pin`, or `DD_STUDIO_PIN`); phones enter it once.
 For this PC only, use `--host 127.0.0.1`.
+
+## Marks and the Build list
+
+Every workflow (each model choice is its own row) and every action on a step is **Working**, **Broken** or
+**Untested**, with notes. Untested things still run. After a run the studio asks "Did that work?"; the answer
+and any note go into the game's `depthdriver/status.json` (committed). Steps take notes too. The studio rewrites
+`depthdriver/BUILD.md` on every change: Broken first, then Untested, then missing workflows and actions, the
+game's seams and open spec items. `dd build-list --check` fails when it is stale, for a game's CI. Practice
+mode keeps its own marks and list under `depthdriver/wip/_sim/`.
+
+Approved pictures are copied next to their record (`depthdriver/subjects/<type>/<id>/`), so they survive a
+clean scratch folder and travel with the repo.
 
 > **Starter model note.** The starter config picks **Qwen-Image 2.1** for pictures and edits. Qwen-Image is under a
 > **non-commercial** license (see the table below). That default is a placeholder: it will switch to a

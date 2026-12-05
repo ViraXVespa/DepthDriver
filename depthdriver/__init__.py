@@ -7,8 +7,8 @@ ComfyUI workflow; Python only fills its inputs, queues it and post-processes the
 from pathlib import Path
 
 NAME = "DepthDriver"
-__version__ = "0.1.0"
-MILESTONE = "M1"
+__version__ = "0.2.0"
+MILESTONE = "M2"
 PKG_DIR = Path(__file__).resolve().parent
 REPO_DIR = PKG_DIR.parent
 CONFIG_NAME = "depthdriver.toml"

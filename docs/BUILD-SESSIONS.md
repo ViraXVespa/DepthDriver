@@ -9,8 +9,9 @@ palette, packing, restack paste, Godot TileSet writing and OpenCV checks. See [W
 ## How a session runs
 
 1. Read the game's `depthdriver/BUILD.md` from the top: Broken first, then Untested, then Missing, then the
-   game's seams. (`dd build-list` writes it from M2. Until then, the studio's Coverage > Left to build page
-   lists the same gaps.)
+   game's seams, then open spec items. `dd build-list` writes it (the studio also rewrites it on every mark or
+   note), and `dd build-list --check` fails when it is stale. The studio shows the same list under
+   Coverage > Build list.
 2. An item is done when its saved workflow opens in ComfyUI, carries the `DD:*` titles, has run once, and is
    marked Working or Broken in the game's `status.json` with a note (or the owner marks it).
 3. No per-type copies, no Python-built graphs, no notes that read like a session diary. History goes in
@@ -23,6 +24,8 @@ palette, packing, restack paste, Godot TileSet writing and OpenCV checks. See [W
    python dd.py check --game <game>
    python -m unittest discover -s tests/unit -t .
    python tools/release_check.py
+   python dd.py build-list --roadmap --check
+   python dd.py build-list --game tests/fixtures/minigame --check
    python tests/e2e/e2e.py --game <game>
    ```
 

@@ -1,11 +1,13 @@
 # Architecture
 
 ```
-dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, studio, version
+dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, studio, build-list, status, version
 depthdriver/config/              find.py (which game), host.py (this machine), load.py (Game), schema.py (validator)
 depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
-                                 jobs.py (job registry), catalog.py (actions, workflows, field presets)
-depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets)
+                                 jobs.py (job registry), catalog.py (actions, workflows, field presets),
+                                 status.py (Working / Broken marks and notes), buildlist.py (BUILD.md, ROADMAP.md)
+depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets),
+                                 spec.yaml (milestones and open spec items for the Build list and the roadmap)
 depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend.py (real mode),
                                  sim.py + fakes.py (practice mode), web/ (the phone page, no build step)
 depthdriver/templates/game/      what dd init copies
@@ -21,8 +23,19 @@ config, types, recipes, style lock, subjects, outputs and test status. DepthDriv
 
 **Two modes, one page.** Real mode works on the game's subjects and export folder. Practice mode
 (`--simulate`) uses the same store code on `<wip>/_sim`, with fake long jobs and pictures marked SIMULATED,
-so nothing reaches the game. In M1 only Send to the game is real; every other action answers "Not set up yet"
-in real mode and is listed under Coverage > Left to build with the milestone that brings it.
+so nothing reaches the game, with its own marks and Build list. Only Send to the game is real so far; every other
+action answers "Not set up yet" in real mode and is on the Build list with the milestone that brings it.
+
+**Marks and the Build list.** `status.json` (schema `dd.status/1`) holds Working / Broken marks per workflow and
+per `type/step/action`, and notes on those and on `type/step`. A missing row is Untested; Untested things still
+run. A job records what it ran (`ask_about`: the action and the workflow `[models]` picks for its kind); when it
+finishes, the page that started it asks "Did that work?" and the answer marks both rows. Every change rewrites
+`BUILD.md` from the catalog, the marks, `[[seams]]` and `catalog/spec.yaml`; the output has no clock in it, so
+`dd build-list --check` is exact. `docs/ROADMAP.md` comes from the same catalogs with no game marks.
+
+**Store.** Records, the index and approved files are committed (`depthdriver/subjects/`); approving a picture
+copies it to `subjects/<type>/<id>/`, and un-approving removes that copy. Scratch (`depthdriver/wip/`) is not
+committed; an approved file whose scratch copy is gone still shows from the store.
 
 **One model at a time.** GPU jobs run one at a time; a lock file records which model family is loaded.
 

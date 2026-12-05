@@ -11,4 +11,7 @@ Short, dated, final. State lives in `status.json`, not here.
 - 2026-12: `DD_SIMULATE` is the practice-mode switch; the previous name is accepted as an alias until the switch milestone (M9).
 - 2026-12: Build sessions edit inside the game's submodule checkout and bump the pointer; later, `main` plus tags.
 - 2026-12: Only Send to the game is real in M1. Every other action reports "Not set up yet" in real mode and runs in practice mode.
+- 2026-12: Marks are per workflow (each model choice its own row) and per action, with notes on steps too (plan answer 8a). A missing row is Untested and still runs.
+- 2026-12: The Build list is per game (`depthdriver/BUILD.md`, with the marks) plus DepthDriver's generated `docs/ROADMAP.md` (plan answer 12a). Both are generated and checked for staleness in CI.
+- 2026-12: Approved pictures are committed next to their record; scratch stays local (plan answer 7i).
 - 2026-12: 13 starter types (resource and building added back). Customization and sub-boss stay game-specific. The starter default model (Qwen-Image, non-commercial) is a placeholder until the model comparison picks a commercial one.
