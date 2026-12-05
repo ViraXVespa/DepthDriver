@@ -1,0 +1,153 @@
+import unittest
+
+from depthdriver.config.load import load_game
+from depthdriver.core import flow
+from depthdriver.core.store import Layout, Store
+from tests.helpers import cleanup, fresh_game
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_create_and_index(self):
+        doc = self.store.create("slime", "Green Slime")
+        self.assertEqual(doc["id"], "green-slime")
+        self.assertEqual(set(doc["sections"]), {"details", "look", "big", "small"})
+        self.assertTrue((self.root / "depthdriver/subjects/slime/green-slime.json").is_file())
+        self.assertEqual([r["id"] for r in self.store.list_subjects()], ["green-slime"])
+
+    def test_reserved_and_duplicate(self):
+        with self.assertRaisesRegex(ValueError, "reserved"):
+            self.store.create("hero", "Keeper")
+        self.store.create("coin", "Gold")
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            self.store.create("coin", "Gold")
+
+    def test_link_flags_the_other_side(self):
+        self.store.create("hero", "Hero")
+        self.store.create("coin", "Gold")
+        self.store.link("hero", "carries", "gold")
+        gold = self.store.load("gold")
+        self.assertIn({"rel": "carries", "id": "hero"}, gold["links"])
+        self.assertTrue(gold["dirty"]["soft"])
+        self.store.clear_flag("gold", kind="soft", all_soft=True)
+        self.assertFalse(self.store.load("gold")["dirty"]["soft"])
+
+    def test_export_gate_and_contract(self):
+        doc = self.store.create("coin", "Gold")
+        doc["sections"]["stats"]["data"] = {"value": 5, "sounds": [{"cue": "pick", "describe": "clink"}]}
+        self.store.save(doc)
+        self.store.mark_hard("gold", "look")
+        with self.assertRaisesRegex(ValueError, "redo"):
+            self.store.export("gold")
+        out = self.store.export("gold", bypass_hard=True)
+        self.assertEqual(out["schema"], "dd.export/1")
+        self.assertEqual(out["canvas"], 64)
+        self.assertEqual(out["bypassed"], ["look"])
+        self.assertEqual(out["audio"][0]["section"], "stats")
+        self.assertTrue((self.root / "export/coin/gold.json").is_file())
+        self.assertEqual(self.store.coverage()["open"], 1)  # silver is still open
+
+    def test_sim_layout_is_separate(self):
+        sim = Store(self.game, Layout.sim(self.game))
+        sim.create("coin", "Gold")
+        sim.export("gold")
+        self.assertFalse((self.root / "export").exists())
+        self.assertEqual(self.store.list_subjects(), [])
+        self.assertTrue((self.root / "depthdriver/wip/_sim/export/coin/gold.json").is_file())
+
+    def test_parent_field(self):
+        cfg = self.root / "depthdriver.toml"
+        hero = self.root / "depthdriver/types/hero.yaml"
+        hero.write_text(hero.read_text().replace("note: Body, then animation", "note: Body, then animation\nparent_field: details.place.parent").replace(
+            "  - {use: summary}\n", "  - {use: summary}\n  - {key: place, label: Placement, kind: group, fields: [{key: mesh, label: Mesh, kind: text}, {key: parent, label: Parent, kind: text}]}\n", 1))
+        store = Store(load_game(self.root), Layout.real(load_game(self.root)))
+        doc = store.create("hero", "Hat")
+        doc["sections"]["details"]["data"] = {"place": {"mesh": "", "parent": ""}}
+        store.save(doc)  # an empty form is not placed yet
+        doc["sections"]["details"]["data"] = {"place": {"mesh": "hat.glb", "parent": ""}}
+        with self.assertRaisesRegex(ValueError, "missing a parent"):
+            store.save(doc)
+        doc["sections"]["details"]["data"] = {"place": {"mesh": "hat.glb", "parent": "head"}}
+        store.save(doc)
+
+    def test_lock(self):
+        self.store.acquire_lock("still", "a")
+        with self.assertRaisesRegex(ValueError, "held"):
+            self.store.acquire_lock("mesh", "b")
+        self.store.release_lock("a")
+        self.store.acquire_lock("mesh", "b")
+
+
+class FlowTests(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def mark(self, doc, *steps, at="2026-01-01T00:00:00"):
+        for s in steps:
+            doc.setdefault("studio", {}).setdefault("steps", {})[s] = {"done_at": at}
+
+    def test_plan_labels_and_kinds(self):
+        rows = flow.plan(self.game, "hero")
+        self.assertEqual([r["id"] for r in rows], ["start", "details", "body", "animation", "export"])
+        self.assertEqual(rows[-1]["label"], "Send to the game")
+        self.assertEqual([r["kind"] for r in rows], ["start", "fields", "pictures", "pictures", "export"])
+
+    def test_sequential_gates(self):
+        doc = self.store.create("hero", "Hero")
+        st = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        self.assertTrue(st["start"]["available"])
+        self.assertFalse(st["details"]["available"])
+        self.assertEqual(st["body"]["blocked_by"], "start")
+
+    def test_group_any_order(self):
+        doc = self.store.create("slime", "Slime")
+        self.mark(doc, "start", "details", "look")
+        st = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        self.assertTrue(st["big"]["available"] and st["small"]["available"])
+        self.assertEqual(st["export"]["blocked_by"], "big")
+        self.mark(doc, "small")
+        st = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        self.assertEqual(st["export"]["blocked_by"], "big")
+        self.mark(doc, "big")
+        self.assertTrue({r["id"]: r for r in flow.states(self.game, doc, [])}["export"]["available"])
+
+    def test_stale_after_earlier_change(self):
+        doc = self.store.create("coin", "Gold")
+        self.mark(doc, "start", "art", at="2026-01-01T00:00:00")
+        self.mark(doc, "stats", at="2026-01-02T00:00:00")
+        self.mark(doc, "art", at="2026-01-03T00:00:00")
+        st = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        self.assertTrue(st["stats"]["stale"])
+        self.assertEqual(st["stats"]["stale_because"], "Art")
+
+    def test_finish_blockers(self):
+        doc = self.store.create("coin", "Gold")
+        self.mark(doc, "start")
+        art = {r["id"]: r for r in flow.states(self.game, doc, [])}["art"]
+        self.assertEqual(art["finish_blocker"], "fields")
+        doc["sections"]["art"]["data"] = {"look": "round"}
+        art = {r["id"]: r for r in flow.states(self.game, doc, [{"step": "art", "state": "pending", "kind": "still"}])}["art"]
+        self.assertEqual(art["finish_blocker"], "pending")
+        art = {r["id"]: r for r in flow.states(self.game, doc, [{"step": "art", "state": "approved", "kind": "still"}])}["art"]
+        self.assertIsNone(art["finish_blocker"])
+
+    def test_real_mode_availability(self):
+        self.assertEqual(flow.available(self.game, "generate", "coin", "art", False), (False, "action:generate"))
+        self.assertEqual(flow.available(self.game, "generate", "coin", "art", True), (True, None))
+        self.assertEqual(flow.available(self.game, "export", "coin", "export", False), (True, None))
+
+
+if __name__ == "__main__":
+    unittest.main()

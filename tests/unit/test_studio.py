@@ -1,0 +1,181 @@
+import json
+import os
+import shutil
+import threading
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+
+from depthdriver.config.load import load_game
+from depthdriver.studio.server import make_api, make_server, simulate_on
+from tests.helpers import REPO, cleanup, fresh_game
+from tests.walk import Walk
+
+
+class PracticeWalk(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_every_type_reaches_the_game(self):
+        w = Walk(make_api(load_game(self.root), True), "minigame")
+        made = w.every_type()
+        self.assertEqual(w.bad, [])
+        self.assertEqual(len(made), 3)
+        sim_export = self.root / "depthdriver/wip/_sim/export"
+        for sid, t in zip(made, ("hero", "slime", "coin")):
+            self.assertTrue((sim_export / t / f"{sid}.json").is_file())
+        self.assertFalse((self.root / "export").exists(), "practice mode wrote to the real export folder")
+
+    def test_fresh_practice_store_has_no_flags(self):
+        from depthdriver.studio.sim import SimBackend
+        store = SimBackend(load_game(self.root)).store
+        subjects = store.list_subjects()
+        self.assertGreaterEqual(len(subjects), 2)
+        for row in subjects:
+            doc = store.load(row["id"])
+            self.assertEqual(doc["dirty"], {"hard": [], "soft": []}, row["id"])
+        self.assertTrue(any(store.load(r["id"])["links"] for r in subjects))
+
+    def test_template_game_walks(self):
+        tmpl = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        try:
+            cfg = tmpl / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            w = Walk(make_api(load_game(tmpl), True), "template")
+            w.every_type()
+            self.assertEqual(w.bad, [])
+        finally:
+            cleanup(tmpl)
+
+    @unittest.skipUnless(os.environ.get("DD_EXTRA_GAME"), "set DD_EXTRA_GAME to also walk a real game's config")
+    def test_extra_game_walks(self):
+        src = Path(os.environ["DD_EXTRA_GAME"])
+        game = fresh_game(src)
+        try:
+            w = Walk(make_api(load_game(game), True), src.name)
+            w.every_type()
+            self.assertEqual(w.bad, [])
+        finally:
+            cleanup(game)
+
+    def test_info_reads_config(self):
+        w = Walk(make_api(load_game(self.root), True))
+        info = w.info
+        self.assertEqual(info["game"], "Minigame")
+        self.assertEqual(info["types"], ["hero", "slime", "coin"])
+        self.assertEqual(info["type_meta"]["slime"]["note"], "Look, then versions in any order")
+        self.assertEqual(info["protect"], {"keeper": ["edit", "body", "smooth"]})
+        self.assertEqual(info["reserved"], ["keeper"])
+        self.assertTrue(info["simulated"])
+        prompts = w.call("GET", "/prompts")[1]
+        self.assertEqual(prompts["types"]["coin"], "One shiny coin.")
+
+
+class Guards(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_protected_subject(self):
+        api = make_api(self.game, True)
+        api.b.store.save(api.b.store.blank("hero", "keeper", "Keeper"), propagate=False)
+        code, out = api.handle("POST", "/api/studio/jobs", {"cmd": "body", "subject": "keeper", "step": "body", "args": {}})
+        self.assertEqual(code, 403, out)
+
+    def test_reserved_id(self):
+        api = make_api(self.game, True)
+        code, out = api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Keeper"})
+        self.assertEqual(code, 400)
+        self.assertIn("reserved", out["error"])
+
+    def test_steps_gate(self):
+        api = make_api(self.game, True)
+        api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})
+        code, out = api.handle("POST", "/api/studio/jobs", {"cmd": "generate", "subject": "hero", "step": "body", "args": {}})
+        self.assertEqual((code, out.get("gate"), out.get("blocked_by")), (409, "steps", "start"))
+
+    def test_real_mode_not_set_up_but_export_works(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        code, out = w.call("POST", "/jobs", {"cmd": "generate", "subject": "gold", "step": "art", "args": {}})
+        self.assertEqual(code, 501)
+        self.assertEqual(out["not_wired"], "action:generate")
+        self.assertIn("Not set up yet", out["error"])
+        unwired = [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]]
+        self.assertIn("generate", unwired)
+        self.assertNotIn("export", unwired)
+        # Export is real in M1: with every step approved it writes the game contract.
+        doc = api.b.store.load("gold")
+        doc["sections"]["stats"]["data"] = {"value": 3}
+        doc.setdefault("studio", {}).setdefault("steps", {}).update({s: {"done_at": "2026-01-01T00:00:00"} for s in ("art", "stats")})
+        api.b.store.save(doc, propagate=False)
+        job = w.run("gold", "export", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue((self.root / "export/coin/gold.json").is_file())
+
+    def test_hidden_files_never_listed(self):
+        api = make_api(self.game, True)
+        api.handle("POST", "/api/studio/subjects", {"type": "coin", "name": "Gold"})
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        from PIL import Image
+        Image.new("RGB", (4, 4), (200, 160, 40)).save(gen / "gold-ok.png")
+        shutil.copy(gen / "gold-ok.png", gen / "gold-deadbeef.png")
+        stills = api.handle("GET", "/api/studio/subjects/gold", {})[1]["stills"]
+        self.assertEqual([Path(s["path"]).name for s in stills], ["gold-ok.png"])
+
+    def test_simulate_env_alias(self):
+        self.assertTrue(simulate_on({"DD_SIMULATE": "1"}))
+        self.assertTrue(simulate_on({"WDB_PIPELINE_SIMULATE": "yes"}))  # release-check: allow
+        self.assertFalse(simulate_on({}))
+
+
+class Pin(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.server = make_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        cleanup(self.root)
+
+    def req(self, method, path, body=None, cookie=None):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        headers = {"Content-Type": "application/json"}
+        if cookie:
+            headers["Cookie"] = cookie
+        c.request(method, path, json.dumps(body) if body is not None else None, headers)
+        r = c.getresponse()
+        data = r.read()
+        return r.status, r.getheader("Set-Cookie"), data
+
+    def test_pin_flow(self):
+        status, _, data = self.req("GET", "/api/studio/info")
+        self.assertEqual(status, 401)
+        self.assertTrue(json.loads(data)["pin_required"])
+        self.assertEqual(self.req("GET", "/")[0], 200)  # the page itself stays open
+        self.assertEqual(self.req("POST", "/api/studio/login", {"pin": "0000"})[0], 401)
+        status, cookie, _ = self.req("POST", "/api/studio/login", {"pin": "2468"})
+        self.assertEqual(status, 200)
+        jar = cookie.split(";")[0]
+        status, _, data = self.req("GET", "/api/studio/info", cookie=jar)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(data)["game"], "Minigame")
+        self.assertEqual(self.req("GET", "/api/studio/info", cookie="dd_pin=forged")[0], 401)
+        self.assertEqual(self.req("GET", "/api/studio/file?path=x", cookie="dd_pin=forged")[0], 401)
+
+
+if __name__ == "__main__":
+    unittest.main()
