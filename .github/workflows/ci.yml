@@ -24,11 +24,16 @@ jobs:
         run: python tools/release_check.py
       - name: Unit tests
         run: python -m unittest discover -s tests/unit -t . -v
+      - name: Generated lists are current (docs/ROADMAP.md, the fake game's BUILD.md)
+        run: |
+          python dd.py build-list --roadmap --check
+          python dd.py build-list --game tests/fixtures/minigame --check
       - name: dd check on the fake game and a fresh dd init
         run: |
           python dd.py check --game tests/fixtures/minigame
           DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/newgame" --name "CI Game"
           python dd.py check --game "$RUNNER_TEMP/newgame"
+          python dd.py build-list --game "$RUNNER_TEMP/newgame" --check
       - name: Package builds and installs
         run: |
           pip install build

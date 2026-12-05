@@ -9,6 +9,8 @@ Checks every file git would publish (tracked plus untracked-but-not-ignored):
                   and .depthdriver-denylist (untracked, plain words, one per line; optional)
   workflows       saved ComfyUI workflows are UI format and carry no absolute paths
   big files       model weights and anything over 1 MB
+  scratch         nothing from a wip/ folder or the practice store (_sim) is published
+  generated       docs/ROADMAP.md and the fixture game's BUILD.md match `dd build-list`
 
 A line that must keep a hit (for example a temporary alias) carries `release-check: allow` and is listed in the output.
 """
@@ -95,6 +97,24 @@ def check_workflow(path: Path, rel: str, bad: list[str]) -> None:
                 bad.append(f"{rel}: node {node.get('id')} ({node.get('title') or node.get('type')}) has an absolute path: {value}")
 
 
+def stale_generated() -> list[str]:
+    sys.path.insert(0, str(REPO))
+    from depthdriver.config.load import load_game
+    from depthdriver.core import buildlist
+    from depthdriver.core.status import Status
+    from depthdriver.core.store import Layout
+
+    out = []
+    roadmap = REPO / "docs" / buildlist.ROADMAP_NAME
+    if not roadmap.is_file() or roadmap.read_text(encoding="utf-8") != buildlist.roadmap_markdown():
+        out.append("docs/ROADMAP.md is stale: run `python dd.py build-list --roadmap`")
+    game = load_game(REPO / "tests" / "fixtures" / "minigame")
+    lay = Layout.real(game)
+    if not lay.build.is_file() or lay.build.read_text(encoding="utf-8") != buildlist.game_markdown(game, Status(game, lay.status).load()):
+        out.append("tests/fixtures/minigame/depthdriver/BUILD.md is stale: run `python dd.py build-list --game tests/fixtures/minigame`")
+    return out
+
+
 def main() -> int:
     hashed, plain, nwords = load_words()
     bad: list[str] = []
@@ -110,6 +130,10 @@ def main() -> int:
             continue
         if path.suffix.lower() in WEIGHTS:
             bad.append(f"{rel}: model weights never go in the repo")
+            continue
+        parts = Path(rel).parts
+        if "wip" in parts or "_sim" in parts:
+            bad.append(f"{rel}: scratch and practice-store output never goes in the repo")
             continue
         if size > MAX_BYTES:
             bad.append(f"{rel}: {size // 1024} KB is over the 1 MB limit")
@@ -133,6 +157,7 @@ def main() -> int:
                 allowed.append(where)
             else:
                 bad.append(where)
+    bad.extend(stale_generated())
     print(f"release_check: {len(paths)} files, {nwords} game words ({len(hashed)} hashed, {len(plain)} from {PLAIN.name if PLAIN.is_file() else 'no local list'})")
     for a in allowed:
         print("  allowed  ", a)

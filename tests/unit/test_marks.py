@@ -1,0 +1,177 @@
+"""Working / Broken marks, notes, "Did that work?", kept pictures and the Build list."""
+import json
+import unittest
+
+from depthdriver.config.load import load_game
+from depthdriver.core import buildlist
+from depthdriver.core.status import Status
+from depthdriver.core.store import Layout
+from depthdriver.studio.server import make_api
+from tests.helpers import MINIGAME, cleanup, fresh_game
+from tests.unit.test_cli import run
+from tests.walk import Walk
+
+
+class Marks(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.status = Status(self.game, Layout.real(self.game).status)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_missing_means_untested(self):
+        self.assertEqual(self.status.state("workflows", "qwen-int8"), "untested")
+        self.assertFalse(self.status.path.exists())
+
+    def test_mark_note_and_clear(self):
+        self.status.mark("workflows", "qwen-int8", state="broken", note="Hands melt.")
+        self.status.mark("workflows", "qwen-int8", note="Also too dark.")
+        doc = json.loads(self.status.path.read_text())
+        row = doc["workflows"]["qwen-int8"]
+        self.assertEqual(row["state"], "broken")
+        self.assertEqual([n["text"] for n in row["notes"]], ["Hands melt.", "Also too dark."])
+        self.status.delete_note("workflows", "qwen-int8", 0)
+        self.status.mark("workflows", "qwen-int8", state="untested")
+        row = self.status.load()["workflows"]["qwen-int8"]
+        self.assertNotIn("state", row)
+        self.assertEqual([n["text"] for n in row["notes"]], ["Also too dark."])
+        self.status.delete_note("workflows", "qwen-int8", 0)
+        self.assertEqual(self.status.load()["workflows"], {}, "empty rows are dropped")
+
+    def test_keys_are_checked(self):
+        self.status.mark("actions", "hero/body/generate", state="working")
+        self.status.mark("steps", "slime/look", note="Needs a wetter shine.")
+        for scope, key, kw in (("workflows", "nope", {"state": "working"}),
+                               ("actions", "hero/body/nope", {"state": "working"}),
+                               ("actions", "dragon/body/generate", {"state": "working"}),
+                               ("actions", "hero/body", {"state": "working"}),
+                               ("steps", "hero/body", {"state": "working"}),
+                               ("workflows", "qwen-int8", {"state": "fine"}),
+                               ("workflows", "qwen-int8", {})):
+            with self.assertRaises(ValueError, msg=(scope, key, kw)):
+                self.status.mark(scope, key, **kw)
+
+    def test_build_list_order_and_notes(self):
+        self.status.mark("workflows", "zimage-turbo", state="broken", note="Seams show at the corners.")
+        self.status.mark("actions", "hero/body/review", state="broken", note="Checks the wrong side.")
+        self.status.mark("steps", "slime/look", note="Room list should come from the game.")
+        text = buildlist.game_markdown(self.game, self.status.load())
+        order = [text.index(h) for h in ("## Broken (2)", "## Untested", "## Missing workflows", "## Missing actions",
+                                         "## Game seams", "## Open spec items", "## Notes on steps and actions (1)")]
+        self.assertEqual(order, sorted(order))
+        broken = text[text.index("## Broken"):text.index("## Untested")]
+        self.assertIn("Seams show at the corners.", broken)
+        self.assertIn("Checks the wrong side.", broken)
+        self.assertNotIn("`zimage-turbo`", text[text.index("## Missing workflows"):])
+        self.assertIn("Room list should come from the game.", text)
+        self.assertEqual(text, buildlist.game_markdown(self.game, self.status.load()), "deterministic")
+
+    def test_cli_build_list_check(self):
+        self.assertEqual(run("build-list", "--game", str(self.root), "--check")[0], 0, "fixture BUILD.md is current")
+        self.status.mark("workflows", "qwen-int8", state="working")
+        code, out = run("build-list", "--game", str(self.root), "--check")
+        self.assertEqual(code, 1)
+        self.assertIn("stale", out)
+        self.assertEqual(run("build-list", "--game", str(self.root))[0], 0)
+        self.assertEqual(run("build-list", "--game", str(self.root), "--check")[0], 0)
+        self.assertIn("qwen-int8", run("status", "--game", str(self.root))[1])
+
+    def test_roadmap_is_current(self):
+        code, out = run("build-list", "--roadmap", "--check")
+        self.assertEqual(code, 0, out)
+
+    def test_committed_fixture_list_is_current(self):
+        game = load_game(MINIGAME)
+        self.assertEqual((MINIGAME / "depthdriver" / "BUILD.md").read_text(), buildlist.game_markdown(game, {}))
+
+
+class DidThatWork(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.w = Walk(make_api(load_game(self.root), True), "marks")
+        self.sim = self.root / "depthdriver" / "wip" / "_sim"
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def make_art(self) -> dict:
+        self.w.finish("sim-coin", "start")
+        self.w.fill("sim-coin", self.w.row("sim-coin", "art"))
+        return self.w.run("sim-coin", "generate", "art")
+
+    def test_ask_answer_and_build_list(self):
+        job = self.make_art()
+        self.assertEqual(self.w.bad, [])
+        self.assertTrue(job["ask"])
+        self.assertEqual(job["ask_about"], {"action": "coin/art/generate", "workflow": "qwen-int8"})
+        code, out = self.w.call("POST", f"/jobs/{job['id']}/worked", {"state": "broken", "note": "Read the wrong colour."})
+        self.assertEqual(code, 200, out)
+        self.assertFalse(out["ask"])
+        self.assertEqual(out["answer"]["state"], "broken")
+        marks = self.w.call("GET", "/status")[1]["marks"]
+        self.assertEqual(marks["actions"]["coin/art/generate"]["state"], "broken")
+        self.assertEqual(marks["workflows"]["qwen-int8"]["notes"][0]["text"], "Read the wrong colour.")
+        text = (self.sim / "BUILD.md").read_text()
+        self.assertIn("Read the wrong colour.", text[text.index("## Broken"):text.index("## Untested")])
+        self.assertFalse((self.root / "depthdriver" / "status.json").exists(), "practice marks stay in the practice store")
+        build = self.w.call("GET", "/build")[1]
+        self.assertTrue(build["current"])
+        # Once both rows are Working, the next run does not ask.
+        for scope, key in (("actions", "coin/art/generate"), ("workflows", "qwen-int8")):
+            self.assertEqual(self.w.call("POST", "/status", {"scope": scope, "key": key, "state": "working"})[0], 200)
+        again = self.w.run("sim-coin", "generate", "art")
+        self.assertFalse(again["ask"])
+
+    def test_worked_needs_a_finished_job_and_a_known_state(self):
+        job = self.make_art()
+        self.assertEqual(self.w.call("POST", f"/jobs/{job['id']}/worked", {"state": "fine"})[0], 400)
+        self.assertEqual(self.w.call("POST", "/jobs/abc123/worked", {"state": "working"})[0], 404)
+        code, out = self.w.call("POST", f"/jobs/{job['id']}/worked", {"state": "skip"})
+        self.assertEqual(code, 200)
+        self.assertFalse(out["ask"])
+        self.assertEqual(self.w.call("GET", "/status")[1]["marks"]["actions"], {})
+
+    def test_step_notes_and_delete(self):
+        code, out = self.w.call("POST", "/status", {"scope": "steps", "key": "hero/body", "note": "Arms too long."})
+        self.assertEqual(code, 200, out)
+        self.assertIn("Arms too long.", (self.sim / "BUILD.md").read_text())
+        code, out = self.w.call("POST", "/status/notes/delete", {"scope": "steps", "key": "hero/body", "index": 0})
+        self.assertEqual(code, 200, out)
+        self.assertNotIn("Arms too long.", (self.sim / "BUILD.md").read_text())
+        self.assertEqual(self.w.call("POST", "/status", {"scope": "steps", "key": "hero/body", "state": "working"})[0], 400)
+
+
+class KeptPictures(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.w = Walk(make_api(load_game(self.root), True), "kept")
+        self.sim = self.root / "depthdriver" / "wip" / "_sim"
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_approve_keeps_a_copy_in_the_store(self):
+        sid = "sim-coin"
+        start = self.w.row(sid, "start")
+        self.w.finish(sid, "start")
+        art = self.w.row(sid, "art")
+        self.w.fill(sid, art)
+        self.w.run(sid, "generate", "art")
+        pic = self.w.pics(sid, "art")[0]
+        self.assertEqual(self.w.judge(sid, pic["path"], "approved"), 200)
+        kept = self.sim / "subjects" / "coin" / sid / pic["path"].rsplit("/", 1)[-1]
+        self.assertTrue(kept.is_file())
+        (self.root / pic["path"]).unlink()  # scratch is not committed; the approved copy still shows
+        rows = [s for s in self.w.pics(sid, "art") if s["state"] == "approved"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["path"], kept.relative_to(self.root).as_posix())
+        self.assertEqual(self.w.judge(sid, rows[0]["path"], "rejected"), 200)
+        self.assertFalse(kept.exists())
+        self.assertEqual(self.w.bad, [])
+        self.assertTrue(start)
+
+
+if __name__ == "__main__":
+    unittest.main()

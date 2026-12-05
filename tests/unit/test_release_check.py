@@ -46,6 +46,12 @@ class ReleaseCheck(unittest.TestCase):
             rc.check_workflow(path, "workflows/w.json", bad)
             self.assertIn("UI-format", bad[0])
 
+    def test_generated_files_must_be_current(self):
+        from unittest import mock
+        self.assertEqual(rc.stale_generated(), [])
+        with mock.patch("depthdriver.core.buildlist.roadmap_markdown", return_value="# changed\n"):
+            self.assertIn("ROADMAP.md is stale", " ".join(rc.stale_generated()))
+
     def test_repo_is_clean(self):
         self.assertEqual(rc.main(), 0)
 

@@ -262,6 +262,31 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("13-step-with-pictures", full=True)
     r.step(f"make pictures from the {pic_step['label'] if pic_step else '?'} step", make_pictures)
 
+    sim_root = game_root / load_game(game_root).wip.relative_to(game_root) / "_sim"
+    broken_note = "Hands come out melted."
+
+    def did_that_work():
+        last = r.api("/jobs")[1]["jobs"][0]
+        assert last["ask"], last
+        go(f"/job/{last['id']}")
+        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+        pg.fill(".ask-card textarea", broken_note)
+        shot("26-did-that-work", full=True)
+        pg.click(".ask-card button.bad:has-text('broken')")
+        pg.wait_for_selector("text=You said")
+        assert not pg.locator(".ask-card").count(), "asked again after an answer"
+        shot("27-answered")
+        about = last["ask_about"]
+        marks = r.api("/status")[1]["marks"]
+        assert marks["actions"][about["action"]]["state"] == "broken", marks
+        if about.get("workflow"):
+            assert marks["workflows"][about["workflow"]]["notes"][-1]["text"] == broken_note, marks
+        text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
+        assert broken_note in text[text.index("## Broken"):text.index("## Untested")], "the note is not under Broken"
+        assert not (game_root / "depthdriver" / "status.json").exists(), "practice marks reached the real status file"
+        state["broken"] = about
+    r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
+
     def needs_ok():
         go("/")
         pg.wait_for_selector("h2:has-text('Needs your OK')")
@@ -317,6 +342,51 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     if prompt_step:
         r.step("adjust panel saves per-step settings", adjust)
 
+    # A pictures step with Make pictures, on any type: the "Did that work?" sheet for a run started from this phone.
+    ask_type, ask_step = next(((t, st) for t in types for st in steps[t] if st["kind"] == "pictures" and "generate" in st["actions"]), (None, None))
+
+    def ask_sheet():
+        away()
+        asid = f"ask-{ask_type}"
+        st, out = r.api("/subjects", {"type": ask_type, "name": f"Ask {ask_type}", "id": asid})
+        assert st == 200, out
+        r.walk_to(asid, ask_step["id"])
+        if ask_step["fields"]:
+            r.fill(asid, ask_step["id"])
+        go(f"/s/{asid}/step/{ask_step['id']}")
+        pg.wait_for_selector("summary:has-text('Does it work?')")
+        pg.evaluate("""async ([sid, step]) => { const jobs = await import('/js/jobs.js');
+            await jobs.start('generate', sid, { count: 1 }, { step, ackSoft: true }); }""", [asid, ask_step["id"]])
+        pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
+        shot("28-ask-sheet")
+        pg.click("#sheet button.good:has-text('It worked')")
+        pg.wait_for_timeout(500)
+        key = f"{ask_type}/{ask_step['id']}/generate"
+        assert r.api("/status")[1]["marks"]["actions"][key]["state"] == "working"
+        state["working"] = (asid, ask_step)
+    if ask_type:
+        r.step("a run started from this phone asks in a sheet when it finishes elsewhere", ask_sheet)
+
+    step_note = "The hood should match the boots."
+
+    def step_marks():
+        msid, st = state.get("working") or (sid, prompt_step or pic_step)
+        go(f"/s/{msid}/step/{st['id']}")
+        pg.wait_for_selector("summary:has-text('Does it work?')")
+        pg.evaluate("document.querySelector('details.marks-card').open = true")
+        pg.fill(".step-notes textarea", step_note)
+        pg.click(".step-notes button:has-text('Save the note')")
+        pg.wait_for_selector(f".step-notes li:has-text('{step_note}')")
+        shot("29-step-marks", full=True)
+        if state.get("working"):
+            assert pg.locator(".marks-card .chip.mark-working").count() >= 1, "Working mark not shown"
+        pg.locator(".marks-card button.item").first.click()
+        pg.wait_for_selector("#sheet:has-text('Right now')")
+        shot("35-mark-sheet")
+        pg.click("#sheet button:has-text('Close')")
+        assert step_note in (sim_root / "BUILD.md").read_text(encoding="utf-8")
+    r.step("each step lists its actions as Working / Broken / Untested and keeps notes", step_marks)
+
     def export():
         away()
         r.walk_to(sid, "export")
@@ -363,12 +433,28 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=game slots done")
         shot("23-coverage-slots", full=True)
         go("/coverage?show=build")
-        pg.wait_for_selector("text=Actions not set up")
-        shot("24-left-to-build", full=True)
+        pg.wait_for_selector("text=Missing actions")
+        heads = pg.locator(".build-sec h3").all_inner_texts()
+        assert heads[0].lower().startswith("broken"), heads
+        if state.get("broken"):
+            assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
+        shot("24-build-list", full=True)
+        pg.click("summary:has-text('Mark any of the')")
+        row = pg.locator("details:has(summary:has-text('Mark any of the')) button.item").nth(1)
+        row.click()
+        pg.wait_for_selector("#sheet:has-text('Right now')")
+        pg.click("#sheet button.good:has-text('It works')")
+        pg.wait_for_timeout(600)
+        marks = r.api("/status")[1]["marks"]["workflows"]
+        assert any(v.get("state") == "working" for v in marks.values()), marks
+        shot("36-build-list-marked", full=True)
+        text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
+        assert text.index("## Broken") < text.index("## Untested") < text.index("## Missing workflows") < text.index("## Game seams")
+        assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
         go("/jobs")
         pg.wait_for_selector("text=Tell me when work finishes")
         shot("25-work-list")
-    r.step("coverage: game slots and left to build; work list", coverage)
+    r.step("coverage: game slots and the Build list (Broken first, mark a setup); work list", coverage)
 
     def every_type():
         for i, t in enumerate(types):
