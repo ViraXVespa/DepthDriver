@@ -1,0 +1,132 @@
+"""Hardware profiles: schema, catalog consistency, fit rules, pick precedence, doctor and studio wiring."""
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tests.helpers import cleanup, fresh_game  # noqa: F401  (sets DD_HOST_FILE)
+
+from depthdriver.cli.main import main
+from depthdriver.config.load import load_game
+from depthdriver.core import catalog, profiles
+from depthdriver.studio.sim import SimBackend
+
+
+class Shipped(unittest.TestCase):
+    def test_every_profile_is_valid(self):
+        self.assertEqual(profiles.problems(), [])
+        self.assertEqual(set(profiles.all_profiles()), {"8gb", "12gb", "16gb", "24gb"})
+
+    def test_only_16gb_is_reference(self):
+        status = {pid: p["status"] for pid, p in profiles.all_profiles().items()}
+        self.assertEqual(status, {"8gb": "community", "12gb": "community", "16gb": "reference", "24gb": "community"})
+
+    def test_every_pick_has_a_reason(self):
+        for pid, p in profiles.all_profiles().items():
+            for kind in p["models"]:
+                self.assertTrue(p["why"].get(kind), f"{pid} {kind} has no why line")
+
+    def test_reference_picks_fit_their_profile(self):
+        for pid, p in profiles.all_profiles().items():
+            for kind, wid in p["models"].items():
+                f = profiles.fit(p, catalog.workflow(wid))
+                self.assertIn(f["state"], ("fits", "tight"), f"{pid} picks {wid}, which is {f['state']}")
+
+    def test_bad_profile_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "4gb.toml"
+            bad.write_text('schema = "dd.profile/1"\nid = "four"\nlabel = "x"\nstatus = "measured"\nvram_gb = 4\nram_gb = 16\n'
+                           '[models]\nstill = "qwen3-vl-int8"\nmesh = "nope"\n')
+            text = "\n".join(profiles.problems(bad))
+        self.assertIn("must match the file name", text)
+        self.assertIn("is a review workflow", text)
+        self.assertIn("'nope' is not in", text)
+        self.assertIn("status", text)
+
+
+class Fit(unittest.TestCase):
+    def setUp(self):
+        self.p16 = profiles.all_profiles()["16gb"]
+
+    def test_16gb_matches_the_measured_labels(self):
+        # docs/VRAM.md: Hi3D 11,267 MiB "Yes", Qwen3-VL 12,502 and Direct3D-V3 12,233 "Yes, tight".
+        state = lambda wid: profiles.fit(self.p16, catalog.workflow(wid))["state"]
+        self.assertEqual(state("hi3d-int8"), "fits")
+        self.assertEqual(state("qwen3-vl-int8"), "tight")
+        self.assertEqual(state("direct3d-v3-1536"), "tight")
+        self.assertEqual(state("qwen-bf16"), "heavy")
+        self.assertEqual(state("krea2-turbo"), "unknown")
+
+    def test_estimates_say_so(self):
+        f = profiles.fit(self.p16, catalog.workflow("klein-base-4b"))
+        self.assertEqual(f["source"], "estimate")
+        self.assertIn("(estimate)", f["words"])
+        f = profiles.fit(self.p16, catalog.workflow("qwen-int8"))
+        self.assertEqual((f["source"], f["peak_mib"]), ("measured", 8024))
+
+    def test_too_big_and_override(self):
+        p8 = profiles.all_profiles()["8gb"]
+        self.assertEqual(profiles.fit(p8, catalog.workflow("qwen3-vl-int8"))["state"], "too_big")
+        p = {**p8, "workflows": {"qwen3-vl-int8": {"fit": "heavy", "why": "offloaded"}}}
+        self.assertEqual(profiles.fit(p, catalog.workflow("qwen3-vl-int8"))["state"], "heavy")
+        self.assertEqual(profiles.fit(None, catalog.workflow("qwen-int8"))["state"], "unknown")
+
+
+class Pick(unittest.TestCase):
+    def test_game_over_profile_over_catalog(self):
+        p8 = profiles.all_profiles()["8gb"]
+        self.assertEqual(profiles.pick("edit", {}, p8), ("klein-base-4b-edit", "profile"))
+        self.assertEqual(profiles.pick("edit", {"edit": "qwen-int8-edit"}, p8), ("qwen-int8-edit", "game"))
+        self.assertEqual(profiles.pick("review", {}, p8), ("qwen3-vl-int8", "catalog"))
+        self.assertEqual(profiles.pick("edit", {"edit": "not-a-workflow"}, p8), ("klein-base-4b-edit", "profile"))
+        self.assertEqual(profiles.pick(None, {}, p8), (None, "catalog"))
+
+
+class Wiring(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def run_cli(self, *argv, env=None):
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, env or {}), contextlib.redirect_stdout(out):
+            code = main(list(argv))
+        return code, out.getvalue()
+
+    def test_doctor_reports_the_profile(self):
+        code, text = self.run_cli("doctor", "--game", str(self.root), env={"DD_GPU_PROFILE": "12gb"})
+        self.assertIn("hardware profile 12gb: 12 GB GPU", text)
+        self.assertIn("community recommendation, untested", text)
+        self.assertIn("still: qwen-int8 (", text)
+
+    def test_doctor_flags_an_unknown_profile(self):
+        code, text = self.run_cli("doctor", "--game", str(self.root), env={"DD_GPU_PROFILE": "3gb"})
+        self.assertIn("FIX hardware profile '3gb' is not in profiles/", text)
+        self.assertEqual(code, 1)
+
+    def test_profiles_command(self):
+        code, text = self.run_cli("profiles", "--check")
+        self.assertEqual((code, text.strip()), (0, "OK"))
+        code, text = self.run_cli("profiles", env={"DD_GPU_PROFILE": "24gb"})
+        self.assertIn("* 24gb", text)
+        self.assertIn("direct3d-v3-1536", text)
+
+    def test_studio_shows_fit_and_picks(self):
+        with mock.patch.dict(os.environ, {"DD_GPU_PROFILE": "8gb"}):
+            b = SimBackend(load_game(self.root))
+        info = b.info()
+        self.assertEqual(info["profile"]["id"], "8gb")
+        reg = info["registry"]
+        self.assertEqual(reg["setups"]["qwen3-vl-int8"]["fit"]["state"], "too_big")
+        game_models = load_game(self.root).models
+        want = game_models.get("edit") or "klein-base-4b-edit"
+        self.assertEqual(reg["picks"]["edit"]["id"], want)
+
+
+if __name__ == "__main__":
+    unittest.main()

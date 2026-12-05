@@ -34,6 +34,8 @@ jobs:
           DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/newgame" --name "CI Game"
           python dd.py check --game "$RUNNER_TEMP/newgame"
           python dd.py build-list --game "$RUNNER_TEMP/newgame" --check
+      - name: Hardware profiles are valid
+        run: python dd.py profiles --check
       - name: Package builds and installs
         run: |
           pip install build

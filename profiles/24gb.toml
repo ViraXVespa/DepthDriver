@@ -1,0 +1,40 @@
+# COMMUNITY RECOMMENDATION, untested, contributions wanted. The official baseline is 16 GB. Nobody has run DepthDriver on a 24 GB card yet. Same picks as 16 GB, plus the
+# setups that were tight there, with more room. bf16 Qwen is still marked heavy: its weights alone are
+# estimated over 16 GB and nobody has measured it.
+# Ran it? Open a "Hardware profile" issue with your nvidia-smi peaks.
+schema = "dd.profile/1"
+id = "24gb"
+label = "24 GB GPU (community)"
+status = "community"
+vram_gb = 24
+ram_gb = 64
+about = "Everything in the catalog with a known size should fit; Direct3D-V3 refine instead of Hi3D."
+
+[models]
+still = "qwen-int8"
+edit = "qwen-int8-edit"
+multi-ref-still = "klein-base-4b"
+review = "qwen3-vl-int8"
+mesh = "hunyuan-2.1"
+refine = "direct3d-v3-1536"
+video = "wan2.2-ti2v-5b"
+audio = "stable-audio-3"
+
+[why]
+still = "Measured 8,024 MiB. Whether bf16 (heavy, unmeasured) is worth it here is an open question."
+edit = "Same model as still."
+multi-ref-still = "Estimated 6-8 GB."
+review = "Measured 12,502 MiB: comfortable here."
+mesh = "Measured 7,494 MiB."
+refine = "Direct3D-V3 measured 12,233 MiB, tight on 16 GB and roomy here. Whether it beats Hi3D is untested."
+video = "Estimated 10-14 GB at low resolution."
+audio = "Measured 1,830 MiB."
+
+[offload]
+text_encoder = "cpu"
+free_between_families = true
+lowvram = false
+
+[limits]
+gen_px = 256
+direct3d_max_stage = 1536

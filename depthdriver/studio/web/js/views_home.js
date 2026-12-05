@@ -109,9 +109,22 @@ export async function newSubject({ params, query }) {
 const SETUP_KIND = { still: "Pictures", edit: "Changing pictures", "multi-ref-still": "Pictures from several references", review: "Checking pictures",
   mesh: "3D models", refine: "Refining 3D", inpaint: "Masked fixes", tile: "Tiles", "wang-tile": "Tile edges", frames: "Flat frames", video: "Video", audio: "Sound" };
 
+// How a model setup fits this PC's hardware profile (profiles/<id>.toml), in words.
+const fitWords = (id) => ((app.info.registry.setups[id] || {}).fit || {}).words || "";
+const inUse = (id) => Object.values(app.info.registry.picks || {}).some((p) => p.id === id);
+
+function profileCard() {
+  const p = app.info.profile || {};
+  const words = p.status === "reference" ? "baseline, measured" : p.status === "community" ? "community setup, untested" : "not found";
+  return h("div", { class: "card profile-card" },
+    h("div", { class: "row between" }, h("b", {}, `This PC: ${p.label || "no profile"}`), h("span", { class: `chip fit-${p.status === "reference" ? "fits" : "tight"}` }, words)),
+    p.about ? h("p", { class: "small muted" }, p.about) : null,
+    h("p", { class: "small muted" }, "Each model setup below says whether it fits this PC. The game's own model picks come first, then this PC's."));
+}
+
 function buildRow(r, onChange) {
   if (r.kind === "workflow" || r.kind === "action") {
-    const sub = r.kind === "workflow" ? [r.models, r.picked ? "this game uses it" : null, r.port ? `arrives in ${r.port}` : null].filter(Boolean).join(" - ") : "An action on a step";
+    const sub = r.kind === "workflow" ? [r.models, fitWords(r.key), r.picked ? "this game uses it" : null, r.port ? `arrives in ${r.port}` : null].filter(Boolean).join(" - ") : "An action on a step";
     const row = markRow({ scope: r.scope, key: r.key, title: r.label, sub, onChange });
     if (!r.notes || !r.notes.length) return row;
     return h("div", { class: "build-row" }, row, h("ul", { class: "notes small" }, r.notes.slice(-3).map((n) => h("li", {}, n.text, h("small", { class: "muted" }, n.at ? ` - ${when(n.at)}` : "")))));
@@ -151,9 +164,10 @@ async function buildList(onChange) {
           : h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange)))]
         : h("p", { class: "small muted" }, "Nothing here."))),
     h("h3", {}, "Every model setup"),
+    profileCard(),
     h("details", { class: "card" }, h("summary", {}, `Mark any of the ${setups.length} setups`),
       h("div", { class: "list" }, setups.map(([id, st]) => markRow({ scope: "workflows", key: id, title: st.label,
-        sub: [SETUP_KIND[st.kind] || human(st.kind), st.status === "missing" ? "not saved yet" : "saved"].join(" - "), onChange })))));
+        sub: [SETUP_KIND[st.kind] || human(st.kind), (st.fit || {}).words, inUse(id) ? "used here" : null, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - "), onChange })))));
 }
 
 export async function coverage({ query }) {

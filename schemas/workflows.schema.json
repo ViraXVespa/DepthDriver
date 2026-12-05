@@ -84,6 +84,13 @@
               "null"
             ]
           },
+          "vram_est_mib": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Upper end of an estimated peak, used only when vram_mib is unknown. Never shown as measured."
+          },
           "heavy": {
             "type": "boolean"
           },

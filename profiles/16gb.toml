@@ -1,0 +1,38 @@
+# The official baseline and reference profile. Peaks are the measured numbers in docs/VRAM.md (an RTX-class 16 GB card,
+# 32 GB system RAM). Setups without a measured peak use the catalog estimate and say so.
+schema = "dd.profile/1"
+id = "16gb"
+label = "16 GB GPU (baseline)"
+status = "reference"
+vram_gb = 16
+ram_gb = 32
+about = "The machine DepthDriver is built on. One model family on the GPU at a time, text encoders on the CPU."
+
+[models]
+still = "qwen-int8"
+edit = "qwen-int8-edit"
+multi-ref-still = "klein-base-4b"
+review = "qwen3-vl-int8"
+mesh = "hunyuan-2.1"
+refine = "hi3d-int8"
+video = "wan2.2-ti2v-5b"
+audio = "stable-audio-3"
+
+[why]
+still = "Measured 8,024 MiB with the text encoder on the CPU. bf16 needs offload and is slow here."
+edit = "Same model as still, measured 8,024 MiB."
+multi-ref-still = "The only multi-reference setup. Estimated 6-8 GB; more reference pictures use more."
+review = "Measured 12,502 MiB: fits, tight. Free it after a review batch."
+mesh = "Measured 7,494 MiB from one front picture."
+refine = "Measured 11,267 MiB for the 512-1024-1536 chain. Direct3D-V3 (12,233 MiB) also fits, tighter."
+video = "Estimated 10-14 GB at low resolution, short clips, encoder on the CPU. Wan 14B does not fit."
+audio = "Measured 1,830 MiB."
+
+[offload]
+text_encoder = "cpu"
+free_between_families = true
+lowvram = false
+
+[limits]
+gen_px = 256
+direct3d_max_stage = 1536

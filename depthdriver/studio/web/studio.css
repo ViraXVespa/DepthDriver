@@ -54,6 +54,9 @@ h3 { font-size: 15px; margin: 18px 0 8px; color: var(--muted); text-transform: u
 .chip.ok { background: #183a26; border-color: var(--good); }
 .chip.sim { background: #5a2416; border-color: #c4563a; }
 .chip.link { background: #1d2c40; border-color: var(--info); }
+.chip.fit-fits { background: #183a26; border-color: var(--good); cursor: default; }
+.chip.fit-tight { background: #4a3417; border-color: var(--warn); cursor: default; }
+.profile-card .chip { white-space: nowrap; }
 .badge { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--panel2); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .badge.pending { background: #3d3418; color: var(--accent); }
 .badge.approved, .badge.pass, .badge.done { background: #183a26; color: var(--good); }

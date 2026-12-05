@@ -15,6 +15,6 @@ CONFIG_NAME = "depthdriver.toml"
 
 
 def shared(name: str) -> Path:
-    """A top-level repo folder (schemas, workflows). A wheel install carries them inside the package."""
+    """A top-level repo folder (schemas, workflows, profiles). A wheel install carries them inside the package."""
     repo = REPO_DIR / name
     return repo if (REPO_DIR / "dd.py").is_file() and repo.is_dir() else PKG_DIR / name

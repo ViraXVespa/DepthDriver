@@ -1,4 +1,4 @@
-"""The `dd` command: init, check, doctor, studio, build-list, status, version."""
+"""The `dd` command: init, check, doctor, profiles, studio, build-list, status, version."""
 from __future__ import annotations
 
 import argparse
@@ -17,7 +17,7 @@ from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.host import host_path, load_host, who, write_template
 from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate
-from depthdriver.core import buildlist, catalog
+from depthdriver.core import buildlist, catalog, profiles
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout
 
@@ -201,6 +201,7 @@ def cmd_doctor(args) -> int:
         free = s.connect_ex(("127.0.0.1", port)) != 0
     _line(free, f"studio port {port} " + ("is free" if free else "is in use (a studio may already be running)"))
     _line(None, "studio PIN " + ("is set" if host["studio"].get("pin") else "is off (anyone on this network can open the studio)"))
+    prof = _doctor_profile(host)
     me = who(host)
     if me:
         _line(True, f"marks and notes will be signed as {me}")
@@ -218,10 +219,67 @@ def cmd_doctor(args) -> int:
         _line(False, p)
     for label, path in (("content", game.content), ("scratch", game.wip), ("export", game.export_dir)):
         _line(path.is_dir() or None, f"{label} folder: {path}" + ("" if path.is_dir() else " (made on first use)"))
+    _doctor_picks(game, prof)
     missing = [w["label"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"]
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
     return 1 if _FIX[0] else 0
+
+
+def _doctor_profile(host: dict) -> dict | None:
+    """The hardware profile line: which profile the host file picks and whether it ships."""
+    pid = profiles.active_id(host)
+    prof = profiles.active(host)
+    if prof is None:
+        have = ", ".join(profiles.all_profiles())
+        _line(False, f"hardware profile {pid!r} is not in profiles/ (set [gpu] profile to one of: {have})")
+        return None
+    _line(True, f"hardware profile {pid}: {prof['label']}, {prof['ram_gb']} GB RAM ({'[gpu] profile' if host['_exists'] else 'default'})")
+    if prof["status"] != "reference":
+        _line(None, f"profile {pid} is a community recommendation, untested: the official baseline is 16 GB. Your peaks are wanted (CONTRIBUTING.md).")
+    card = (host.get("gpu") or {}).get("vram_gb")
+    if isinstance(card, int) and card < int(prof["vram_gb"]):
+        _line(False, f"[gpu] vram_gb = {card} is smaller than profile {pid} ({prof['vram_gb']} GB). Pick a smaller profile.")
+    return prof
+
+
+def _doctor_picks(game, prof: dict | None) -> None:
+    """Which workflow each kind uses here (game pick over profile over catalog), and whether it fits."""
+    if prof is None:
+        return
+    hint = (game.config.get("gpu") or {}).get("profile")
+    if hint and hint != prof["id"]:
+        _line(None, f"the game's [gpu] profile is {hint!r} (the size its [models] picks were tuned on); this machine uses {prof['id']!r}")
+    kinds = sorted({w["kind"] for w in catalog.workflows()}, key=profiles.KINDS.index)
+    for kind in kinds:
+        wid, by = profiles.pick(kind, game.models, prof)
+        w = catalog.workflow(wid) if wid else None
+        if w is None:
+            continue
+        f = profiles.fit(prof, w)
+        ok = True if f["state"] in ("fits", "tight") else None
+        peak = f", {f['peak_mib']:,} MiB {f['source']}" if f["peak_mib"] else ""
+        _line(ok, f"{kind}: {w['id']} ({by} pick): {profiles.FIT_WORDS[f['state']]}{peak}")
+
+
+def cmd_profiles(args) -> int:
+    """List the shipped hardware profiles and what each picks. With --check, validate them."""
+    bad = profiles.problems()
+    if args.check:
+        for p in bad:
+            print("problem:", p)
+        print("OK" if not bad else f"{len(bad)} problem(s)")
+        return 1 if bad else 0
+    host = load_host()
+    here = profiles.active_id(host)
+    for pid, prof in profiles.all_profiles().items():
+        star = "*" if pid == here else " "
+        print(f"{star} {pid:6} {prof['label']:12} {prof['status']:9} {prof.get('about', '')}")
+        for kind, wid in (prof.get("models") or {}).items():
+            f = profiles.fit(prof, catalog.workflow(wid))
+            print(f"      {kind:16} {wid:22} {f['words']}")
+    print("* this machine ([gpu] profile in the host file)")
+    return 1 if bad else 0
 
 
 # ---- studio --------------------------------------------------------------------------------
@@ -320,6 +378,9 @@ def build_parser() -> argparse.ArgumentParser:
         s = sub.add_parser(name, help=text)
         s.add_argument("--game")
         s.set_defaults(fn=fn)
+    s = sub.add_parser("profiles", help="list the hardware profiles and what each one runs")
+    s.add_argument("--check", action="store_true", help="validate every profile file and exit")
+    s.set_defaults(fn=cmd_profiles)
     s = sub.add_parser("studio", help="start the phone studio")
     s.add_argument("--game")
     s.add_argument("--simulate", action="store_true", help="practice mode: separate store, fake jobs, no GPU")

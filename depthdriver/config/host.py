@@ -40,7 +40,7 @@ path = ""        # blender executable; empty means look on PATH and in the usual
 
 [gpu]
 vram_gb = 16
-profile = "16gb"
+profile = "16gb" # a file in DepthDriver's profiles/: 8gb, 12gb, 16gb (reference), 24gb. `dd profiles` lists them.
 
 [studio]
 host = "0.0.0.0" # LAN; use 127.0.0.1 for this PC only

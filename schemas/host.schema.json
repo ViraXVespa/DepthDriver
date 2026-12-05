@@ -14,7 +14,19 @@
       "type": "object"
     },
     "gpu": {
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "vram_gb": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "This card's VRAM. dd doctor warns when it is smaller than the profile."
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "A file in DepthDriver's profiles/ folder: 8gb, 12gb, 16gb (reference) or 24gb."
+        }
+      }
     },
     "studio": {
       "type": "object"

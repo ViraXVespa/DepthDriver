@@ -19,3 +19,6 @@ Short, dated, final. State lives in `status.json`, not here.
 - 2026-12: Spec items may be tagged `roadmap_only` so they appear on `docs/ROADMAP.md` but not on a game's Build list. The starter-model and mark-the-model items use this.
 - 2026-12: The running-job badge is "Running". "Working" is only the mark.
 - 2026-12: 13 starter types (resource and building added back). Customization and sub-boss stay game-specific. The starter default model (Qwen-Image, non-commercial) is a placeholder until the model comparison picks a commercial one.
+- 2026-12: Hardware profiles live in `profiles/<id>.toml` (`dd.profile/1`); the host file's `[gpu] profile` picks one. Kind picks go catalog first-of-kind < profile `[models]` < game `[models]`; a game pick that does not fit is kept and reported, not replaced. 16 GB is the official baseline (`reference`); 8, 12 and 24 GB ship as community setup recommendations (`community`, untested).
+- 2026-12: Fit is computed from the catalog peak (`vram_mib`, measured) or `vram_est_mib` (estimate, labeled), with a 72% tight line that reproduces the measured 16 GB labels. Fit is machine-specific, so it is shown in the studio and `dd doctor` and never written to a game's `BUILD.md`.
+- 2026-12: Pictures in the repo are README screenshots only, in `docs/media/`, under 400 KB each and 4 MB together, shot on a made-up game in practice mode.

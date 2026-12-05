@@ -14,9 +14,9 @@ import shutil
 from pathlib import Path
 from urllib.parse import urlparse
 
-from depthdriver.config.host import who
+from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
-from depthdriver.core import buildlist, catalog, flow
+from depthdriver.core import buildlist, catalog, flow, profiles
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store, now
@@ -133,6 +133,8 @@ class Backend:
         self.status = Status(game, self.layout.status)
         self.root = game.root
         self.commands = commands(game)
+        self.host = load_host()
+        self.profile = profiles.active(self.host)
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
@@ -183,6 +185,7 @@ class Backend:
             "protect": self.game.protect,
             "reserved": self.game.reserved,
             "me": who(),
+            "profile": profiles.summary(self.profile, self.host),
         }
 
     def registry(self) -> dict:
@@ -190,7 +193,8 @@ class Backend:
         actions = {a: {"label": s["label"], "wired": bool(s.get("wired")), "recipe": bool(s.get("recipe")), "inputs": s.get("inputs", ""),
                        "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
         setups = {w["id"]: {"label": w["label"], "models": (w.get("models") or {}).get("plain", ""), "kind": w["kind"],
-                            "status": catalog.workflow_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy"))}
+                            "status": catalog.workflow_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy")),
+                            "fit": profiles.fit(self.profile, w), "family": w["family"]}
                   for w in catalog.workflows()}
         types = {}
         for t in self.game.type_ids():
@@ -203,17 +207,17 @@ class Backend:
                                  "recipe": f"{t}/{st['id']}" if actions[a]["recipe"] else None})
                 rows.append({"id": st["id"], "label": st["label"], "actions": acts, "open": st.get("open_question")})
             types[t] = {"label": self.game.types[t]["label"], "steps": rows}
-        return {"setups": setups, "actions": actions, "types": types, "seams": self.game.seams,
+        picks = {}
+        for kind in profiles.KINDS:
+            wid, by = profiles.pick(kind, self.game.models, self.profile)
+            if wid:
+                picks[kind] = {"id": wid, "by": by}
+        return {"setups": setups, "actions": actions, "types": types, "seams": self.game.seams, "picks": picks,
                 "recipes_ready": sorted(self.game.recipes)}
 
     def setup_for(self, kind: str | None) -> str | None:
-        """The saved workflow an action of this kind uses: the game's [models] pick, else the first of that kind."""
-        if not kind:
-            return None
-        picked = self.game.models.get(kind)
-        if picked and catalog.workflow(picked):
-            return picked
-        return next((w["id"] for w in catalog.workflows() if w["kind"] == kind), None)
+        """The workflow an action of this kind uses: the game's [models] pick, else this machine's profile, else the first of that kind."""
+        return profiles.pick(kind, self.game.models, self.profile)[0]
 
     # ---- marks and the Build list -------------------------------------------------
     def marks(self) -> dict:

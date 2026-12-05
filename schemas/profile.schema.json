@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/profile.schema.json",
+  "title": "Hardware profile (profiles/<id>.toml)",
+  "description": "What one size of machine runs: VRAM and RAM, the default workflow for each kind, offload flags and run caps. The host file's [gpu] profile picks one; a game's [models] picks sit on top.",
+  "type": "object",
+  "required": ["schema", "id", "label", "status", "vram_gb", "ram_gb", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "dd.profile/1"},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "Must match the file name."},
+    "label": {"type": "string"},
+    "status": {
+      "enum": ["reference", "community"],
+      "description": "reference: the official 16 GB baseline, picks measured on that card. community: a setup recommendation for another size of card, contributed and untested until someone measures it."
+    },
+    "vram_gb": {"type": "integer", "minimum": 4, "maximum": 192},
+    "ram_gb": {"type": "integer", "minimum": 8, "maximum": 2048, "description": "System RAM this profile assumes (offloaded encoders live here)."},
+    "about": {"type": "string"},
+    "tight_above_mib": {
+      "type": "integer", "minimum": 0,
+      "description": "Peaks above this show as a tight fit. Default: 72% of vram_gb, which reproduces the 16 GB labels in docs/VRAM.md."
+    },
+    "models": {
+      "type": "object",
+      "description": "Default workflow id per kind. Kinds left out use the first catalog workflow of that kind.",
+      "propertyNames": {"enum": ["still", "edit", "multi-ref-still", "inpaint", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video"]},
+      "additionalProperties": {"type": "string"}
+    },
+    "why": {
+      "type": "object",
+      "description": "One line per kind: why this profile picks that workflow (or why it leaves the kind out).",
+      "additionalProperties": {"type": "string"}
+    },
+    "offload": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Read by the real runner from M3. M2 only reports them.",
+      "properties": {
+        "text_encoder": {"enum": ["cpu", "gpu"]},
+        "free_between_families": {"type": "boolean"},
+        "lowvram": {"type": "boolean", "description": "Expect ComfyUI to be started with --lowvram."}
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gen_px": {"type": "integer", "minimum": 64, "description": "Generation size before downscale."},
+        "direct3d_max_stage": {"type": "integer", "minimum": 256}
+      }
+    },
+    "workflows": {
+      "type": "object",
+      "description": "Per-workflow overrides when the peak rule is wrong for this profile.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["fit", "why"],
+        "additionalProperties": false,
+        "properties": {
+          "fit": {"enum": ["fits", "tight", "heavy", "too_big"]},
+          "why": {"type": "string"}
+        }
+      }
+    }
+  }
+}

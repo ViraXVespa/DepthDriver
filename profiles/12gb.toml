@@ -1,0 +1,36 @@
+# COMMUNITY RECOMMENDATION, untested, contributions wanted. The official baseline is 16 GB. Nobody has run DepthDriver on a 12 GB card yet. The picks follow the
+# 16 GB measurements (peaks depend on the model, not the card) and drop what cannot fit.
+# Ran it? Open a "Hardware profile" issue with your nvidia-smi peaks.
+schema = "dd.profile/1"
+id = "12gb"
+label = "12 GB GPU (community)"
+status = "community"
+vram_gb = 12
+ram_gb = 32
+about = "Pictures, 3D and sound should run. Picture review and video have no setup that fits yet."
+
+[models]
+still = "qwen-int8"
+edit = "qwen-int8-edit"
+multi-ref-still = "klein-base-4b"
+mesh = "hunyuan-2.1"
+refine = "hi3d-int8"
+audio = "stable-audio-3"
+
+[why]
+still = "Measured 8,024 MiB on 16 GB, which leaves about 4 GB here."
+edit = "Same model as still."
+multi-ref-still = "Estimated 6-8 GB."
+review = "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB, over 12 GB. A smaller vision model is wanted."
+mesh = "Measured 7,494 MiB."
+refine = "Measured 11,267 MiB: under 12 GB but tight. Direct3D-V3 (12,233 MiB) is on the edge."
+video = "Left out: Wan 2.2 5B is estimated at 10-14 GB."
+audio = "Measured 1,830 MiB."
+
+[offload]
+text_encoder = "cpu"
+free_between_families = true
+lowvram = false
+
+[limits]
+gen_px = 256

@@ -36,7 +36,7 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 | `[style]` | `prompt`, `negative`, `refs`, `palette`, `apply_refs_to` | the game-wide style lock, put in front of every prompt |
 | `[style.types.<id>]` | `mode` (`extend` or `replace`), `prompt`, `negative` | per-type style |
 | `[models]` | `still`, `edit`, `review`, `mesh`, `refine`, ... | workflow id per kind from `workflows/catalog.yaml` |
-| `[gpu]` | `profile` | VRAM profile hint |
+| `[gpu]` | `profile` | the hardware profile the `[models]` picks were tuned on; `dd doctor` notes a machine that uses another one |
 | `[[protect]]` | `subject`, `actions`, `reason` | actions the studio refuses on that subject |
 | `[[reserve]]` | `id`, `reason` | ids a new subject cannot take |
 | `[[hide]]` | `files`, `tokens` | file names, or parts of names, the studio never shows |
@@ -105,7 +105,7 @@ path = ""
 
 [gpu]
 vram_gb = 16
-profile = "16gb"
+profile = "16gb"   # profiles/16gb.toml; see "Hardware profiles" below
 
 [studio]
 host = "0.0.0.0" # LAN; 127.0.0.1 for this PC only
@@ -119,3 +119,16 @@ name = ""        # your name, written on marks and notes you set in the studio
 Environment overrides: `DD_COMFY_URL`, `DD_COMFY_ROOT`, `DD_COMFY_OUTPUT`, `DD_COMFY_MODELS`, `DD_BLENDER`,
 `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`. Practice mode: `DD_SIMULATE=1` (or
 `--simulate`); `DD_SIM_DELAY` sets seconds per fake stage.
+
+## Hardware profiles (`profiles/<id>.toml`, schema `dd.profile/1`)
+
+A profile says what one size of machine runs. The host file's `[gpu] profile` (or `DD_GPU_PROFILE`) picks one.
+Which workflow a kind uses, lowest to highest:
+
+1. the first workflow of that kind in `workflows/catalog.yaml`,
+2. the active profile's `[models]`,
+3. the game's `[models]`.
+
+A game pick that is too big for the profile still wins; the studio's Build page and `dd doctor` say how it fits.
+`dd profiles` lists every profile and its picks; `dd profiles --check` validates them. The fields, the shipped
+profiles and how fit is worked out are in [VRAM.md](VRAM.md#hardware-profiles).

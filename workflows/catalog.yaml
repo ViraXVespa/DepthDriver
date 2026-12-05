@@ -4,6 +4,7 @@
 # file: null      the workflow is not in this repo yet (Missing; Build saves it in ComfyUI).
 # port: Mx        the milestone that brings the file and its driver over.
 # vram_mib        measured card peak on a 16 GB card; null until the first real run measures it.
+# vram_est_mib    upper end of an estimate (docs/VRAM.md) when nothing is measured; profiles say "estimate".
 # family          one family is loaded at a time; switching frees ComfyUI first.
 schema: dd.workflows/1
 workflows:
@@ -53,6 +54,7 @@ workflows:
   models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
   family: klein
   vram_mib: null
+  vram_est_mib: 8192   # upper end of the docs/VRAM.md estimate, not measured
   note: Up to 8 reference pictures.
 - id: klein-base-4b-edit
   kind: edit
@@ -62,6 +64,7 @@ workflows:
   models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
   family: klein
   vram_mib: null
+  vram_est_mib: 8192   # upper end of the docs/VRAM.md estimate, not measured
 - id: zimage-turbo
   kind: still
   label: Picture from a description (Z-Image Turbo)
@@ -70,6 +73,7 @@ workflows:
   models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
   family: zimage
   vram_mib: null
+  vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
   note: One or two reference pictures go through the Fun ControlNet.
 - id: zimage-turbo-edit
   kind: edit
@@ -79,6 +83,7 @@ workflows:
   models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
   family: zimage
   vram_mib: null
+  vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
 - id: krea2-turbo
   kind: still
   label: Picture from a description (Krea 2 Turbo)
@@ -131,6 +136,7 @@ workflows:
   models: {plain: Hunyuan3D 2.0 multi-view fp16, files: [hunyuan3d-dit-v2-mv_fp16.safetensors]}
   family: hunyuan-mv
   vram_mib: null
+  vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
 - id: hunyuan-2.0-mv-turbo
   kind: mesh
   label: Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)
@@ -139,6 +145,7 @@ workflows:
   models: {plain: Hunyuan3D 2.0 multi-view turbo fp16, files: [hunyuan3d-dit-v2-mv-turbo_fp16.safetensors]}
   family: hunyuan-mv
   vram_mib: null
+  vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
 - id: pixal3d-mv
   kind: mesh
   label: 3D model from four pictures (Pixal3D)
@@ -197,6 +204,7 @@ workflows:
   models: {plain: Wan 2.2 TI2V 5B, files: [wan2.2_vae.safetensors, umt5_xxl_fp8_e4m3fn_scaled.safetensors]}
   family: wan
   vram_mib: null
+  vram_est_mib: 14336   # upper end of the docs/VRAM.md estimate, not measured
   note: Text encoder on the CPU, short clips. Wan 14B does not fit 16 GB.
 # ---- audio ------------------------------------------------------------------------------------
 - id: stable-audio-3
