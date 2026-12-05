@@ -178,3 +178,13 @@ items:
     renamed to `bricks` together, with an alias for the old names, when bricks are built.
   milestone: null
   roadmap_only: true
+- id: interaction-history
+  title: Interaction history and progression conditions (later consideration)
+  want: >-
+    Later consideration, after the game data store is in use, and not designed yet. The game can track what
+    interactions different subjects have had: an authored history on subject links, global progression flags
+    (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene
+    plays only if character A's story has reached these requirements and character B's has reached these
+    other ones). Builds on typed links and the game data store; see docs/design/part-b.md.
+  milestone: null
+  roadmap_only: true

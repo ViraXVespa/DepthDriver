@@ -534,6 +534,50 @@ anyone tune one enemy differently. A check compares the seeded game's drops with
 caught before the game's readers switch over. (The exact numbers are read from `vars_combat.gd` at migration time,
 not copied from this draft.)
 
+
+### 3.8 Future: interaction history and progression conditions
+
+Noted 2026-12-05 as a later consideration (roadmap item `interaction-history`). **Not designed yet.** Nothing in
+this section is decided.
+
+The game data store (this part) already holds the static shape of a game's things: subjects, facets, and typed
+links (question 14, decided: a per-game `relations.yaml`, links stored once on the `from` side). Those links say
+how things *relate* (this character lives here, this enemy drops that item). They do not yet say what has
+*happened* between them, or when a piece of the story is allowed to happen.
+
+Vira asked for three related capabilities, for later:
+
+- **An interaction history** the game can use to track what interactions different things have had. Authors would
+  describe the kinds of interaction that can be recorded on a subject link (a conversation that took place, a gift
+  given, a fight lost). The running game would then keep a log of which of those have happened.
+- **Global progression flags**, such as main-quest stages, that many subjects can read: a town opens a new line of
+  dialog only after the main quest has reached a named point.
+- **Compound conditions across linked subjects' storylines**, on a smaller scale than a global flag: "play this
+  scene if character A's storyline has reached these requirements *and* character B's storyline has reached these
+  other requirements."
+
+How this relates to what is already decided, without prejudging the design:
+
+- It would live in the **game data store**. DepthDriver is the authoritative place to author possible
+  interactions, flags and conditions, and `dd export` would generate what the game reads (question 13). A likely
+  split, not decided: the player's actual history and which flags are set are save-game state, and would live in
+  the game, so a field never has two editable copies.
+- It would build on **typed links** (question 14): a history entry can hang off a link between two subjects, and a
+  condition can name those links and other subjects' storyline states. New relation kinds, or properties on
+  existing ones, are one possible shape; they are not chosen yet.
+
+Open questions (none decided):
+
+1. Where is an authored interaction stored: as properties on a typed link, as a facet on one of the subjects, or
+   as its own record?
+2. Who writes the runtime log: only the game in a save, or does DepthDriver also keep a playable "what has
+   happened so far" state for studio preview?
+3. Are global flags a special flag list, or ordinary subjects (for example a `quest` type) with their own links?
+4. Who evaluates compound conditions, DepthDriver at export (baked into generated dialog or quest files) or the
+   game at runtime, and how does a writer author them in plain words in the studio?
+5. How do conditions and history show up for agents (`dd data`) and in export, without making the store harder
+   for a non-technical person to edit?
+
 ---
 
 ## Part 4. The benchmark system
