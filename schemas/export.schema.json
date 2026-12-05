@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/export.schema.json",
+  "title": "Exported subject (game contract)",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "type",
+    "name",
+    "canvas",
+    "areas",
+    "sections",
+    "exported_at"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.export/1"
+    },
+    "id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "canvas": {
+      "type": "integer"
+    },
+    "draw_scale": {
+      "type": "integer"
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sections": {
+      "type": "object"
+    },
+    "frames": {
+      "type": "object"
+    },
+    "sheets": {
+      "type": "array"
+    },
+    "paperdoll": {
+      "type": "array"
+    },
+    "rules": {
+      "type": "array"
+    },
+    "dialog": {
+      "type": "array"
+    },
+    "audio": {
+      "type": "array"
+    },
+    "stats": {
+      "type": "object"
+    },
+    "bypassed": {
+      "type": "array"
+    },
+    "exported_at": {
+      "type": "string"
+    }
+  }
+}

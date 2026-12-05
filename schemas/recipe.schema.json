@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/recipe.schema.json",
+  "title": "Default prompt for one type/step (depthdriver/recipes/<type>/<step>.yaml)",
+  "type": "object",
+  "required": [
+    "schema",
+    "prompt"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.recipe/1"
+    },
+    "role": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "negative": {
+      "type": "string"
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

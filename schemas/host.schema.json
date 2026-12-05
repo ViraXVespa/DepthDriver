@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/host.schema.json",
+  "title": "Host file (per machine, not in any repo)",
+  "type": "object",
+  "properties": {
+    "comfy": {
+      "type": "object"
+    },
+    "blender": {
+      "type": "object"
+    },
+    "ollama": {
+      "type": "object"
+    },
+    "gpu": {
+      "type": "object"
+    },
+    "studio": {
+      "type": "object"
+    }
+  }
+}

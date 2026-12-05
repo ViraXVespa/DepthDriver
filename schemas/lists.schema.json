@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/lists.schema.json",
+  "title": "Option lists (depthdriver/lists.yaml)",
+  "type": "object",
+  "required": [
+    "schema"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.lists/1"
+    }
+  },
+  "additionalProperties": {
+    "type": [
+      "array",
+      "object"
+    ]
+  }
+}
