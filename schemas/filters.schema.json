@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/filters.schema.json",
+  "title": "Filter presets: named chains of ops (depthdriver/catalog/filters.yaml, and a game's depthdriver/style/filters.yaml)",
+  "type": "object",
+  "required": [
+    "schema",
+    "presets"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.filters/1"
+    },
+    "presets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "ops"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "about": {
+            "type": "string"
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    }
+  }
+}

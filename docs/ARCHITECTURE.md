@@ -1,14 +1,20 @@
 # Architecture
 
 ```
-dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, profiles, studio, build-list, status, img, version
+dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, profiles, studio, build-list, status, img, clip, mesh, ops, version
 depthdriver/config/              find.py (which game), host.py (this machine), load.py (Game), schema.py (validator)
 depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
                                  jobs.py (job registry), catalog.py (actions, workflows, field presets),
                                  status.py (Working / Broken marks and notes), buildlist.py (BUILD.md, ROADMAP.md),
                                  profiles.py (hardware profiles: which workflow per kind, how each fits)
 depthdriver/imaging/             built-in image tools (crop, stack, compare, key, palette, ...), cli.py is `dd img`;
-                                 non-generative only, see TOOLS.md
+                                 non-generative only, see TOOLS.md; filters.py (review filters), wang.py, ocr.py
+depthdriver/clip/                ffmpeg clip tools (`dd clip`); ffmpeg is optional and found at run time
+depthdriver/mesh/                .glb reader and the one-body check (`dd mesh`), numpy only
+depthdriver/ops/                 the tools as named ops: core.py (Op, settings), builtin.py (the registry), chains.py
+                                 (chains, filter presets, recipe `ops`, review `prepare`), plugins.py (third-party ops,
+                                 off by default), cli.py is `dd ops`
+depthdriver/cli/runner.py        shared tool plumbing: text or --json output, exit codes 0/1/2/3
 depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets),
                                  spec.yaml (milestones and open spec items for the Build list and the roadmap)
 depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend.py (real mode),

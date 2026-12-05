@@ -74,7 +74,7 @@ opens the studio on the tiny fake game. Use your browser's phone view (412 px wi
 
 ## Run the checks
 
-Run all of these before you push; CI runs the same set on Python 3.11 and 3.13.
+Run all of these before you push; CI runs the same set on Python 3.11 and 3.13. CI installs ffmpeg and Tesseract so their tests run; on your machine those tests skip when the program is missing.
 
 ```
 python -m unittest discover -s tests/unit -t .             # unit tests
@@ -125,6 +125,42 @@ The non-generative image steps live in `depthdriver/imaging/`, one focused modul
 
 Check it with `python -m unittest tests.unit.test_imaging`; run it once more with OpenCV hidden (the CLI test does this) so
 nothing outside the optional extra starts to need it.
+
+The other tool families work the same way and share `depthdriver/cli/runner.py` (`run_tool`: text or `--json` output and
+the exit codes 0 done, 1 check failed, 2 bad input, 3 an optional program is missing):
+
+- **`dd clip`** (`depthdriver/clip/`): ffmpeg is an optional external program, never a Python dependency. Run it only
+  through `clip.run` / `clip.probe` so a missing program raises `NeedsFFmpeg` with the install message. Captions and labels
+  are Pillow pictures that ffmpeg overlays, so no font or `drawtext` build is needed. Tests make their clips with ffmpeg's
+  own `lavfi` sources and skip when ffmpeg is absent; keep one test that hides ffmpeg and checks the message and exit 3.
+- **Tesseract** (`dd img ocr`): same rule, `NeedsTesseract`, found through `DD_TESSERACT` or PATH.
+- **`dd mesh`** (`depthdriver/mesh/`): numpy only. Tests write their `.glb` with `glb.write_glb`.
+- **Review filters** (`imaging/filters.py`): Pillow and numpy only, so a view is byte-identical on every machine. A new
+  filter is a function of a picture plus a row in `PARAMS` (setting name, kind, default, help, choices).
+
+## Add an op
+
+An **op** is an image (or mesh) tool as a named pipeline step, in `depthdriver/ops/builtin.py`: an id, a one-line
+description in plain words, typed settings (`Param`), what it takes (`picture`, `pictures`, `file`, `none`) and makes
+(`picture`, `pictures`, `data`), and a `run(ctx, item, **settings)` that returns a picture, a list of pictures, a dict of
+facts (the pictures pass on), `(picture, facts)` or an `OpResult`. A `fail` key in the facts marks a failed check. `ctx` is
+the narrow view of the game an op may see (`root`, `wip`, `canvas_px`, `source_px`, `palette`); do not reach into the game
+from an op. Ops that need an optional program list it in `needs`. An op id is final (recipes name it), so choose it once.
+
+1. Write the tool first (a function in `imaging/` or `mesh/`), then register the op with `@op(...)` in `builtin.py`.
+2. List the op on the action that uses it with `ops: [...]` in `depthdriver/catalog/actions.yaml`. An op has no mark of its
+   own: it is marked Working or Broken through its actions. A unit test checks that every listed id exists.
+3. A test in `tests/unit/test_ops.py` (the registry test already runs every op that needs nothing but a picture) and a line
+   in [docs/TOOLS.md](docs/TOOLS.md).
+
+**Third-party ops** are a module with `OPS = [Op(...), ...]`, loaded only when a game turns on `[ops] folder = true`
+(`<content>/ops/*.py`) or the host file lists the id in `[ops] allow` (an entry point in group `depthdriver.ops`). They run
+in process with the game's permissions, so they are off by default and the docs say so; an id that a built-in uses is
+refused, and a module that fails to load is reported and skipped. Do not add a loading path that runs code without one of
+these switches.
+
+A **filter preset** (a named chain such as `edges`) goes in `depthdriver/catalog/filters.yaml`; the test that runs every
+shipped preset on a picture will catch a bad setting.
 
 ## Add a workflow
 

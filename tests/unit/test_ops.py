@@ -1,0 +1,358 @@
+"""Ops: the registry, chains and presets, recipe `ops`, review `prepare`, and third-party loading (off by default)."""
+import io
+import json
+import tempfile
+import textwrap
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+import yaml
+from PIL import Image, ImageDraw
+
+from depthdriver import ops
+from depthdriver.cli.main import main
+from depthdriver.config.load import load_game
+from depthdriver.config.schema import validate
+from depthdriver.core import catalog
+from depthdriver.mesh import glb
+from depthdriver.ops import chains, core, plugins
+from tests.helpers import cleanup, fresh_game
+from tests.unit.test_mesh import join, strip
+
+
+def figure() -> Image.Image:
+    im = Image.new("RGBA", (80, 80), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rectangle((20, 10, 50, 70), fill=(240, 240, 240, 255))
+    return im
+
+
+def cli(*argv, expect=0):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = main(list(argv))
+    assert code == expect, (argv, code, out.getvalue(), err.getvalue())
+    return out.getvalue()
+
+
+class GameCase(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.addCleanup(cleanup, self.root)
+
+    def write(self, rel: str, text: str) -> Path:
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(textwrap.dedent(text), encoding="utf-8")
+        return p
+
+    def game(self):
+        return load_game(self.root)
+
+
+class Registry(unittest.TestCase):
+    def test_every_built_in_op_is_described(self):
+        reg = core.builtin_ops()
+        self.assertGreaterEqual(len(reg), 49)
+        for op in reg.values():
+            self.assertTrue(op.about and op.group, op.id)
+            self.assertIn(op.takes, ("picture", "pictures", "file", "none"), op.id)
+            self.assertIn(op.makes, ("picture", "pictures", "data", "file"), op.id)
+            for p in op.params:
+                self.assertIn(p.kind, core.KINDS, (op.id, p.name))
+
+    def test_ops_with_nothing_required_run_on_a_picture(self):
+        ctx = core.Context(canvas_px=64, source_px=128)
+        for op in core.builtin_ops().values():
+            if op.takes != "picture" or op.needs or any(p.required for p in op.params):
+                continue
+            try:
+                r = chains.run_op(op, [figure()], ctx)
+            except core.OpError:
+                continue                                  # it needs a choice of its own (scale: a size or a factor)
+            self.assertTrue(r.items or r.data, op.id)
+
+    def test_settings_are_coerced_and_errors_name_the_setting(self):
+        ctx = core.Context(canvas_px=64, source_px=128)
+        fit = core.builtin_ops()["fit"]
+        self.assertEqual(core.settle(fit, {"size": "canvas", "margin": "3"}, ctx)["size"], (64, 64))
+        self.assertEqual(core.settle(fit, {"size": "source"}, ctx)["size"], (128, 128))
+        self.assertEqual(core.settle(fit, {"size": "32x48"}, ctx)["size"], (32, 48))
+        for bad in ({"size": "big"}, {"size": 32, "nope": 1}, {"size": 32, "anchor": "left"}, {"size": 32, "margin": "x"}, {}):
+            with self.assertRaises(core.OpError, msg=bad):
+                core.settle(fit, bad, ctx)
+        with self.assertRaises(core.OpError) as e:
+            core.settle(fit, {"size": 32, "nope": 1}, ctx)
+        self.assertIn("nope", str(e.exception))
+        with self.assertRaises(core.OpError):
+            core.settle(fit, {"size": "canvas"}, core.Context())     # no game: canvas is unknown
+
+    def test_a_result_with_a_fail_key_is_a_failed_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            two = glb.write_glb(Path(d, "two.glb"), *join(strip(0, 2), strip(0, 2, x=5.0)))
+            one = glb.write_glb(Path(d, "one.glb"), *strip(0, 2))
+            op = core.builtin_ops()["glb-check"]
+            self.assertFalse(chains.run_op(op, [two], core.Context()).ok)
+            self.assertTrue(chains.run_op(op, [one], core.Context()).ok)
+
+    def test_actions_only_name_ops_that_exist(self):
+        reg = core.builtin_ops()
+        listed = {a: spec["ops"] for a, spec in catalog.actions().items() if spec.get("ops")}
+        self.assertTrue(listed)
+        for action, names in listed.items():
+            for name in names:
+                self.assertIn(name, reg, f"action {action} lists unknown op {name}")
+        self.assertTrue(any(s.get("prepare") for s in catalog.actions().values()))
+
+
+class Chains(unittest.TestCase):
+    def setUp(self):
+        self.ops = core.builtin_ops()
+        self.presets = chains.shipped_presets()
+        self.ctx = core.Context(canvas_px=32, source_px=64)
+
+    def test_presets_unfold_and_set_overrides_every_op_that_has_it(self):
+        flat = chains.expand([{"preset": "edges", "set": {"low": 10}}], self.presets, self.ops)
+        self.assertEqual([op.id for op, _ in flat], ["canny"])
+        self.assertEqual(flat[0][1]["low"], 10)
+        with self.assertRaises(core.OpError):
+            chains.expand([{"preset": "edges", "set": {"no_such_setting": 1}}], self.presets, self.ops)
+
+    def test_nested_presets_and_cycles(self):
+        presets = {"inner": {"ops": [{"op": "gray"}, {"op": "blur", "sigma": 1}]},
+                   "outer": {"ops": [{"preset": "inner", "set": {"sigma": 3}}, {"op": "invert"}]},
+                   "loop": {"ops": [{"preset": "loop"}]}}
+        flat = chains.expand([{"preset": "outer"}], presets, self.ops)
+        self.assertEqual([op.id for op, _ in flat], ["gray", "blur", "invert"])
+        self.assertEqual(flat[1][1]["sigma"], 3)
+        with self.assertRaises(core.OpError):
+            chains.expand([{"preset": "loop"}], presets, self.ops)
+
+    def test_validate_names_every_problem(self):
+        bad = [{"op": "nope"}, {"preset": "nope"}, {"op": "fit"}, {"op": "fit", "size": "huge"}, {"op": "gray", "preset": "edges"}, "gray",
+               {"op": "canny", "low": "abc"}]
+        problems = chains.validate_chain(bad, self.presets, self.ops, self.ctx, "demo")
+        self.assertEqual(len(problems), len(bad), problems)
+        self.assertTrue(all(p.startswith("demo") for p in problems))
+        self.assertEqual(chains.validate_chain([{"op": "trim"}, {"op": "fit", "size": "canvas"}], self.presets, self.ops, self.ctx), [])
+
+    def test_a_chain_passes_pictures_along_and_collects_facts(self):
+        res = chains.run_chain([{"op": "trim"}, {"op": "fit", "size": "canvas", "anchor": "bottom"}, {"op": "info"}], [figure()], self.ctx)
+        self.assertTrue(res.ok)
+        self.assertEqual(res.items[0].size, (32, 32))
+        self.assertEqual(len(res.steps), 3)
+        self.assertIn("size", res.steps[-1]["data"])
+
+    def test_a_failed_check_stops_the_chain_as_not_ok(self):
+        other = figure()
+        ImageDraw.Draw(other).rectangle((0, 0, 40, 40), fill=(0, 0, 255, 255))
+        with tempfile.TemporaryDirectory() as d:
+            other.save(Path(d, "o.png"))
+            res = chains.run_chain([{"op": "diff", "against": str(Path(d, "o.png")), "max_ratio": 0.01}], [figure()], self.ctx)
+        self.assertFalse(res.ok)
+
+    def test_shipped_presets_are_all_valid(self):
+        for pid, preset in self.presets.items():
+            self.assertEqual(chains.validate_chain(preset["ops"], self.presets, self.ops, self.ctx, pid), [], pid)
+            out = chains.run_chain([{"preset": pid}], [figure()], self.ctx, self.presets, self.ops)
+            self.assertEqual(out.items[0].size, (80, 80), pid)
+        for needed in ("edges", "edges-fine", "edges-coarse", "sobel", "laplacian", "silhouette", "outline"):
+            self.assertIn(needed, self.presets)
+        self.assertEqual(validate({"schema": "dd.filters/1", "presets": self.presets}, "filters"), [])
+
+
+class RecipeOps(GameCase):
+    def test_recipe_ops_run_on_what_the_step_made(self):
+        self.write("depthdriver/recipes/coin/art.yaml", """\
+            schema: dd.recipe/1
+            role: isolated
+            prompt: One coin, centered.
+            model: null
+            ops:
+            - {op: trim}
+            - {op: fit, size: canvas, anchor: bottom}
+            """)
+        g = self.game()
+        self.assertEqual(g.problems if hasattr(g, "problems") else [], [])
+        res = chains.apply_recipe(g, "coin", "art", [figure()])
+        self.assertEqual(res.items[0].size, (64, 64))              # [export] canvas_px = 64 in the fixture
+        self.assertEqual(chains.check_game(g), [])
+        self.assertEqual(chains.apply_recipe(g, "slime", "art", [figure()]).items[0].size, (80, 80))   # no recipe: unchanged
+
+    def test_a_bad_recipe_chain_is_reported_by_check(self):
+        self.write("depthdriver/recipes/coin/art.yaml", """\
+            schema: dd.recipe/1
+            role: isolated
+            prompt: One coin.
+            ops:
+            - {op: fit}
+            - {op: unknown-op}
+            prepare: [no-such-preset]
+            """)
+        problems = chains.check_game(self.game())
+        self.assertEqual(len(problems), 3, problems)
+        cli("check", "--game", str(self.root), expect=1)
+
+    def test_recipe_schema_takes_ops_and_prepare(self):
+        doc = {"schema": "dd.recipe/1", "prompt": "x", "ops": [{"op": "trim"}], "prepare": ["edges", {"name": "v", "ops": []}], "prepare_original": False}
+        self.assertEqual(validate(doc, "recipe"), [])
+        self.assertTrue(validate({**doc, "ops": "trim"}, "recipe"))
+        self.assertTrue(validate({**doc, "prepare_original": "no"}, "recipe"))
+
+
+class Prepare(GameCase):
+    def setUp(self):
+        super().setUp()
+        text = (self.root / "depthdriver/style/checks.yaml").read_text(encoding="utf-8")
+        text = text.replace("roles:\n  isolated:\n", "roles:\n  isolated:\n    prepare: [edges, silhouette]\n", 1)
+        (self.root / "depthdriver/style/checks.yaml").write_text(text, encoding="utf-8")
+
+    def test_the_role_asks_for_views_and_the_original(self):
+        got = chains.prepare_for_review(self.game(), [figure(), figure()], role="isolated")
+        self.assertEqual(len(got["original"]), 2)
+        self.assertEqual([(v.name, v.source) for v in got["views"]], [("edges", 0), ("edges", 1), ("silhouette", 0), ("silhouette", 1)])
+        self.assertEqual(got["views"][0].image.size, (80, 80))
+
+    def test_the_recipe_wins_over_the_role(self):
+        self.write("depthdriver/recipes/coin/art.yaml", """\
+            schema: dd.recipe/1
+            role: isolated
+            prompt: One coin.
+            prepare:
+            - {preset: edges, set: {low: 5, high: 10}, name: edges-loose}
+            - {name: blurred, ops: [{op: blur, sigma: 2}]}
+            prepare_original: false
+            """)
+        g = self.game()
+        self.assertEqual(chains.check_game(g), [])
+        got = chains.prepare_for_review(g, [figure()], type_id="coin", step="art")
+        self.assertEqual(got["original"], [])
+        self.assertEqual([v.name for v in got["views"]], ["edges-loose", "blurred"])
+
+    def test_no_prepare_means_the_original_only(self):
+        got = chains.prepare_for_review(self.game(), [figure()], role="fill")
+        self.assertEqual((len(got["original"]), got["views"]), (1, []))
+
+    def test_game_filter_presets_add_and_replace(self):
+        self.write("depthdriver/style/filters.yaml", """\
+            schema: dd.filters/1
+            presets:
+              body-lines:
+                label: Body lines
+                ops: [{op: outline, width: 3}]
+              edges:
+                label: My edges
+                ops: [{op: sobel}]
+            """)
+        g = self.game()
+        presets = chains.presets_for(g)
+        self.assertIn("body-lines", presets)
+        self.assertEqual(presets["edges"]["ops"], [{"op": "sobel"}])
+        self.assertEqual(sorted(chains.game_preset_ids(g)), ["body-lines", "edges"])
+        self.assertEqual(chains.check_game(g), [])
+        self.write("depthdriver/style/filters.yaml", "schema: dd.filters/2\npresets: {x: {}}\n")
+        self.assertTrue(chains.check_game(self.game()))
+
+    def test_the_checks_schema_takes_prepare(self):
+        doc = yaml.safe_load((self.root / "depthdriver/style/checks.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(validate(doc, "checks"), [])
+
+
+PLUGIN = """\
+    from depthdriver.ops import Op, Param
+
+    def _run(ctx, im, **kw):
+        return im.convert("L").convert("RGBA")
+
+    OPS = [Op(id="my-grey", label="My grey", about="A plug-in op.", group="Mine", run=_run, params=())]
+    """
+
+
+class ThirdParty(GameCase):
+    def enable(self):
+        p = self.root / "depthdriver.toml"
+        p.write_text(p.read_text(encoding="utf-8") + "\n[ops]\nfolder = true\n", encoding="utf-8")
+
+    def test_the_game_folder_is_ignored_unless_the_game_turns_it_on(self):
+        self.write("depthdriver/ops/mine.py", PLUGIN)
+        notes: list = []
+        self.assertNotIn("my-grey", ops.available_ops(self.game(), {}, notes))
+        self.enable()
+        found = ops.available_ops(self.game(), {}, notes)
+        self.assertIn("my-grey", found)
+        self.assertTrue(found["my-grey"].source.startswith("game folder"))
+        out = chains.run_chain([{"op": "my-grey"}], [figure()], core.Context(), ops=found)
+        self.assertEqual(out.items[0].getpixel((30, 30))[:3], (240, 240, 240))
+
+    def test_a_plugin_that_breaks_or_collides_is_reported_and_skipped(self):
+        self.enable()
+        self.write("depthdriver/ops/broken.py", "raise RuntimeError('boom')\n")
+        self.write("depthdriver/ops/clash.py", PLUGIN.replace("my-grey", "trim"))
+        self.write("depthdriver/ops/_private.py", "raise SystemExit('never loaded')\n")
+        self.write("depthdriver/ops/notops.py", "OPS = [42]\n")
+        notes: list = []
+        found = ops.available_ops(self.game(), {}, notes)
+        self.assertEqual(found["trim"].source, "built-in")
+        text = "\n".join(notes)
+        self.assertIn("boom", text)
+        self.assertIn("already used", text)
+        self.assertIn("not an Op", text)
+        self.assertNotIn("never loaded", text)
+
+    def test_package_ops_need_an_allow_list_entry(self):
+        op = core.Op(id="pkg-op", label="Pkg", about="From a package.", group="Mine", run=lambda ctx, im, **kw: im)
+        ep = mock.Mock()
+        ep.name, ep.value = "pkg-op", "some_pkg:OPS"
+        ep.load.return_value = [op]
+        with mock.patch.object(plugins.metadata, "entry_points", return_value=[ep]):
+            notes: list = []
+            self.assertNotIn("pkg-op", ops.available_ops(None, {}, notes))
+            ep.load.assert_not_called()                              # not even imported when not allowed
+            self.assertNotIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["other"]}}, notes))
+            ep.load.assert_not_called()
+            self.assertIn("not allowed", "\n".join(notes))
+            self.assertIn("pkg-op", ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, notes))
+            self.assertEqual(ops.available_ops(None, {"ops": {"allow": ["pkg-op"]}}, [])["pkg-op"].source, "package (some_pkg:OPS)")
+
+    def test_the_config_and_host_schemas_know_the_switches(self):
+        cfg = load_game(self.root).config
+        self.assertEqual(validate({**{k: v for k, v in cfg.items() if not k.startswith("_")}, "ops": {"folder": True}}, "config"), [])
+        self.assertTrue(validate({"ops": {"folder": "yes"}}, "config", "cfg"))
+        self.assertEqual(validate({"ops": {"allow": ["a"]}}, "host"), [])
+        self.assertTrue(validate({"ops": {"allow": "a"}}, "host"))
+
+
+class OpsCommand(GameCase):
+    def test_the_commands_in_json(self):
+        doc = json.loads(cli("ops", "list", "--json"))
+        self.assertTrue(doc["ok"])
+        self.assertGreaterEqual(doc["count"], 49)
+        doc = json.loads(cli("ops", "show", "canny", "--json"))
+        self.assertIn("low", [s["name"] for s in doc["settings"]])
+        cli("ops", "show", "nope", expect=2)
+        self.assertIn("edges", [p["id"] for p in json.loads(cli("ops", "presets", "--json"))["presets"]])
+        doc = json.loads(cli("ops", "check", "--game", str(self.root), "--json"))
+        self.assertEqual(doc["problems"], [])
+
+    def test_run_chain_and_prepare_write_pictures(self):
+        src = self.root / "fig.png"
+        figure().save(src)
+        out = self.root / "out"
+        doc = json.loads(cli("ops", "run", "canny", str(src), "--set", "low=20", "--out-dir", str(out), "--json"))
+        self.assertTrue(Path(doc["outputs"][0]).is_file())
+        doc = json.loads(cli("ops", "run", "info", str(src), "--json"))
+        self.assertIn("size", doc["data"])
+        cli("ops", "run", "canny", str(src), "--set", "low=abc", expect=2)
+        cli("ops", "run", "fit", str(src), expect=2)                           # size is required
+        doc = json.loads(cli("ops", "chain", str(src), "--ops", "[{op: trim}, {preset: edges}]", "--out-dir", str(out), "--json"))
+        self.assertTrue(doc["outputs"])
+        doc = json.loads(cli("ops", "chain", str(src), "--preset", "edges", "--set", "low=10", "--out-dir", str(out), "--json"))
+        self.assertTrue(Path(doc["outputs"][0]).is_file())
+        doc = json.loads(cli("ops", "prepare", str(src), "--preset", "edges", "--preset", "silhouette", "--out-dir", str(out), "--json"))
+        self.assertEqual(len(doc["views"]), 2)
+        self.assertTrue(all(Path(v["file"]).is_file() for v in doc["views"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

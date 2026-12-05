@@ -33,7 +33,7 @@ dd = "depthdriver.cli.main:main"
 [tool.setuptools]
 packages = [
   "depthdriver", "depthdriver.cli", "depthdriver.config", "depthdriver.core", "depthdriver.studio",
-  "depthdriver.imaging", "depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles",
+  "depthdriver.imaging", "depthdriver.clip", "depthdriver.mesh", "depthdriver.ops", "depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles",
 ]
 
 [tool.setuptools.package-dir]

@@ -22,6 +22,8 @@ jobs:
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
+      - name: ffmpeg and Tesseract (optional programs; their tests skip without them, and other tests cover them missing)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr
       - name: Release check (secrets, paths, game words, workflows, big files)
         run: python tools/release_check.py
       - name: Unit tests
@@ -46,6 +48,8 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install "$RUNNER_TEMP"/wheel/*.whl
           "$RUNNER_TEMP/venv/bin/dd" check --game tests/fixtures/minigame
           "$RUNNER_TEMP/venv/bin/dd" img --help && "$RUNNER_TEMP/venv/bin/dd" img find --help
+          "$RUNNER_TEMP/venv/bin/dd" clip --help && "$RUNNER_TEMP/venv/bin/dd" mesh --help && "$RUNNER_TEMP/venv/bin/dd" ops --help
+          "$RUNNER_TEMP/venv/bin/dd" ops list > /dev/null && "$RUNNER_TEMP/venv/bin/dd" ops presets
 
   e2e:
     runs-on: ubuntu-latest

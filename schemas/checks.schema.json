@@ -43,6 +43,23 @@
                 "fail_if"
               ]
             }
+          },
+          "prepare": {
+            "type": "array",
+            "description": "Views made before this role's vision-language check (see recipe.prepare). A step recipe's own prepare wins.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "prepare_original": {
+            "type": "boolean"
           }
         }
       }

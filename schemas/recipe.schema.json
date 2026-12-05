@@ -28,6 +28,31 @@
         "string",
         "null"
       ]
+    },
+    "ops": {
+      "type": "array",
+      "description": "Ops run on the pictures this step's action makes (cleanup, key, fit, snap...). Each item is {op: id, <settings>} or {preset: name, set: {...}}.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "prepare": {
+      "type": "array",
+      "description": "Views made before a vision-language review: a filter preset name, or {preset, set, name}, or {name, ops: [...]}.",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "prepare_original": {
+      "type": "boolean",
+      "description": "Send the original picture as well as the views (default true)."
     }
   }
 }

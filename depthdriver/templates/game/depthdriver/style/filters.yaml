@@ -1,0 +1,19 @@
+# Your own filter presets: named chains of ops that prepare a picture for a vision-language review (or any later
+# step). They add to DepthDriver's shipped presets (`dd ops presets`); the same id replaces a shipped one.
+#
+# Name a preset where it is used:
+#   style/checks.yaml, under a role:     prepare: [edges, silhouette]
+#   a step recipe (it wins over a role): prepare: [edges-fine, {preset: edges, set: {low: 20}, name: edges-loose}]
+# The original picture is sent too unless prepare_original: false.
+#
+# Each op takes its own settings: `dd ops show canny` lists them. Try a chain on a picture with
+#   dd ops chain picture.png --preset edges --set low=20
+schema: dd.filters/1
+presets: {}
+# presets:
+#   body-lines:
+#     label: Body lines
+#     about: Thick lines of the body shape only, for a proportions question.
+#     ops:
+#     - {op: outline, width: 3}
+#     - {op: canny, sigma: 1.5, low: 30, high: 90, thicken: 1}

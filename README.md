@@ -303,7 +303,10 @@ tools/depthdriver`, then `python tools/depthdriver/dd.py ...` from the game repo
 | `dd studio` | start the phone studio (`--simulate` for practice mode) |
 | `dd build-list` | rewrite the game's `depthdriver/BUILD.md` (`--check` for CI) |
 | `dd status` | list the game's Working / Broken marks and notes |
-| `dd img` | image tools: crop, stack, compare, key, palette, ... (`dd img --help`; OpenCV checks need `pip install "depthdriver[cv]"`) |
+| `dd img` | image tools: crop, stack, compare (two pictures or two folders), key, palette, review filters, OCR, Wang tile masks, ... (`dd img --help`; OpenCV checks need `pip install "depthdriver[cv]"`, `ocr` needs Tesseract) |
+| `dd clip` | clip tools: trim, join, captions, before/after wipe, X-sized export (needs ffmpeg; `dd clip --help`) |
+| `dd mesh` | `dd mesh check model.glb`: is the 3D model one body? |
+| `dd ops` | the tools as named pipeline steps (ops): list, run, chain, filter presets for model reviews (`dd ops --help`) |
 
 Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -319,7 +322,9 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITEC
 | 🛡️ | Protect list: actions the studio refuses on a subject you never want regenerated | works |
 | 🏷️ | Working / Broken / Untested marks, notes, "Did that work?" | works |
 | 📋 | Build list in the game repo, with a CI staleness check | works |
-| 🛠️ | Built-in image tools (`dd img`): crop, trim, stack, sheets, diff and heat maps, source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles; JSON output for agents ([docs/TOOLS.md](docs/TOOLS.md)) | works |
+| 🛠️ | Built-in image tools (`dd img`): crop, trim, stack, sheets, diff and heat maps (pictures or whole folders), source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles, Wang tile masks, edge and outline filters for model reviews, OCR readability check; JSON output for agents ([docs/TOOLS.md](docs/TOOLS.md)) | works |
+| 🎞️ | Clip tools (`dd clip`, optional ffmpeg): trim, join, captions, before/after wipe, X-sized export; 3D model one-body check (`dd mesh`) | works |
+| 🧱 | Ops: the tools as named pipeline steps; recipes can run an `ops` chain and prepare filtered views for a vision-language review; third-party ops are off by default | works (review wiring comes with M4) |
 | 🖥️ | Hardware profiles: 16 GB official baseline, 8 / 12 / 24 GB community recommendations | works (16 GB measured; others untested) |
 | 🎨 | Style lock composed into every run, model picker | M3 |
 | 🔍 | Picture checks and auto-tune (Qwen3-VL) | M4 |

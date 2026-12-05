@@ -1,6 +1,9 @@
 # What a step can do. Generic: games pick which actions each step offers in their type files.
 # wired: false means DepthDriver has not ported it yet (port = the milestone that brings it). Real mode says
 # 'Not set up yet' and lists it under Left to build; practice mode runs it with made-up results.
+# ops: built-in ops (dd ops list) the action uses. A recipe can also run its own `ops` chain on the pictures an action makes.
+# prepare: true means the action sends pictures to a vision-language model, so it uses the recipe's or role's `prepare` views.
+# An op has no mark of its own: it is marked Working or Broken through the action that uses it.
 schema: dd.actions/1
 actions:
   reference:
@@ -47,6 +50,7 @@ actions:
     family: vision
     wired: false
     port: M4
+    prepare: true
     inputs: start picture, checklist role, the step's recipe
     fields:
     - name: image
@@ -76,6 +80,7 @@ actions:
     family: vision
     wired: false
     port: M4
+    prepare: true
     inputs: picture, checklist role
     fields:
     - name: image
@@ -101,6 +106,7 @@ actions:
     family: null
     wired: false
     port: M3
+    ops: [trim, despeckle, fit]
     inputs: picture
     fields:
     - name: image
@@ -123,6 +129,7 @@ actions:
     family: null
     wired: false
     port: M5
+    ops: [overlap]
     inputs: picture or 3D model, the subject's measures
     fields:
     - name: image
@@ -204,6 +211,7 @@ actions:
     family: null
     wired: false
     port: M5
+    ops: [glb-check]
     inputs: 3D model
     fields:
     - name: glb
@@ -299,6 +307,7 @@ actions:
     family: null
     wired: false
     port: M7
+    ops: [stack, fit-like]
     inputs: a body type. A character needs one captured sheet per piece. Anything else needs one picture
     fields:
     - name: body
@@ -321,6 +330,7 @@ actions:
     family: image
     wired: false
     port: M6
+    ops: [seamless, seams]
     inputs: tile kind
     fields:
     - name: kind
@@ -344,6 +354,7 @@ actions:
     family: image
     wired: false
     port: M6
+    ops: [wang-masks, wang-sheet]
     inputs: two material names, the variant, tile size, layout
     fields:
     - name: kind
@@ -456,6 +467,7 @@ actions:
     family: video
     wired: false
     port: M7
+    ops: [fit]
     inputs: a picture or an approved front. Writes a seed and a prompt and stops
     fields:
     - name: image
@@ -520,6 +532,7 @@ actions:
     family: null
     wired: false
     port: M3
+    ops: [scale, snap, alpha]
     inputs: picture or frames
     fields:
     - name: image
@@ -538,6 +551,7 @@ actions:
     family: null
     wired: false
     port: M8
+    ops: [sheet, align]
     inputs: approved clips
     fields: []
   sound:
@@ -607,6 +621,7 @@ actions:
     family: vision
     wired: false
     port: M4
+    prepare: true
     fields:
     - name: from
       kind: review

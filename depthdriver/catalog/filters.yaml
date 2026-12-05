@@ -1,0 +1,72 @@
+# Filter presets: named chains of ops that prepare a picture for a vision-language (VL) review (or any later step).
+# A recipe's `prepare:` and a checklist role's `prepare:` name them. A game adds or replaces presets in
+# depthdriver/style/filters.yaml (same shape). Settings are the op's own: `dd ops show canny` lists them.
+# A reference in a recipe may tune a preset without copying it: {preset: edges, set: {low: 20}}.
+schema: dd.filters/1
+presets:
+  edges:
+    label: Edges
+    about: Line drawing of the main edges (Canny). Good for asking about shape, anatomy and clutter without colour.
+    ops:
+    - {op: canny, sigma: 1.2, low: 30, high: 90}
+  edges-fine:
+    label: Fine edges
+    about: More edges, including small detail and texture.
+    ops:
+    - {op: canny, sigma: 0.7, low: 20, high: 60}
+  edges-coarse:
+    label: Coarse edges
+    about: Only the big shapes; thick lines that survive a downscale.
+    ops:
+    - {op: canny, sigma: 2.0, low: 40, high: 120, thicken: 1}
+  edges-over:
+    label: Edges over the picture
+    about: The edges drawn in red on top of the original, so a model sees both at once.
+    ops:
+    - {op: canny, sigma: 1.2, low: 30, high: 90, overlay: 0.9, color: "#ff2020"}
+  sobel:
+    label: Sobel gradient
+    about: Soft edge strength map (how fast brightness changes).
+    ops:
+    - {op: sobel, ksize: 3, gain: 2.0}
+  scharr:
+    label: Scharr gradient
+    about: Like Sobel, a little sharper on diagonals.
+    ops:
+    - {op: scharr, gain: 2.0}
+  laplacian:
+    label: Laplacian
+    about: Fine edges and corners (second derivative), smoothed a little.
+    ops:
+    - {op: laplacian, ksize: 3, sigma: 1.0, gain: 6.0}
+  detail:
+    label: Detail band
+    about: Edges at one scale (difference of Gaussians); ignores flat areas and fine noise.
+    ops:
+    - {op: dog, sigma1: 1.0, sigma2: 2.0, gain: 10.0}
+  outline:
+    label: Outline
+    about: Only the outline of the opaque shape.
+    ops:
+    - {op: outline, width: 2}
+  silhouette:
+    label: Silhouette
+    about: The shape as a black figure on white.
+    ops:
+    - {op: silhouette}
+  gray:
+    label: Greyscale
+    about: Colour removed so shading and form stand out.
+    ops:
+    - {op: gray}
+  high-contrast:
+    label: High contrast
+    about: Brightness stretched, then greyscale. Shows faint detail.
+    ops:
+    - {op: contrast, clip: 2.0}
+    - {op: gray}
+  binary:
+    label: Black and white
+    about: Two tones only (automatic split). Shows the big light and dark masses.
+    ops:
+    - {op: threshold, level: -1}

@@ -39,6 +39,19 @@
           "type": "string"
         }
       }
+    },
+    "ops": {
+      "type": "object",
+      "description": "Ops from installed packages (entry point group depthdriver.ops). Off by default.",
+      "properties": {
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Op ids a package may add. Only these load."
+        }
+      }
     }
   }
 }

@@ -19,6 +19,7 @@ DEFAULTS: dict = {
     "gpu": {"vram_gb": 16, "profile": "16gb"},
     "studio": {"host": "0.0.0.0", "port": 8189, "pin": ""},
     "me": {"name": ""},
+    "ops": {"allow": []},
 }
 
 ENV = {
@@ -49,6 +50,10 @@ pin = ""         # optional: phones must enter this once before the studio opens
 
 [me]
 name = ""        # your name, written on marks and notes you set in the studio
+
+# Ops from installed packages are off. To allow one, list its id (it is code that runs with your permissions):
+# [ops]
+# allow = ["my_op_id"]
 """
 
 

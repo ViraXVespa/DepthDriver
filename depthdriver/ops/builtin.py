@@ -1,0 +1,364 @@
+"""The built-in ops: every image tool as a named pipeline op, plus the filters, the tile-set masks and the mesh check.
+
+Each op is a small adapter: it reads its settings, calls the module in depthdriver.imaging (or .mesh), and returns a
+picture, facts, or both. The same op is on the command line as `dd img <tool>` (the `cli` field says which). Settings
+default so that an op with none given does something sensible; nothing here assumes an art style.
+"""
+from __future__ import annotations
+
+from PIL import Image
+
+from depthdriver.imaging import imgio
+
+from .core import Op, OpError, OpResult, Param as P, register
+
+EDGE_SIDES = ("top", "center", "bottom")
+
+
+def op(id, label, about, group, params=(), takes="picture", makes="picture", needs=(), cli=None):
+    def deco(fn):
+        register(Op(id, label, about, group, fn, tuple(params), takes, makes, tuple(needs), cli=cli if cli is not None else f"dd img {id}"))
+        return fn
+    return deco
+
+
+def _box(text, im):
+    if text is None:
+        raise OpError("a box is needed (X,Y,W,H)")
+    return imgio.parse_box(text, im.size)
+
+
+def _load(path) -> Image.Image:
+    return imgio.load(path)
+
+
+# ---------------------------------------------------------------- cut and fit
+G = "Cut and fit"
+
+
+@op("trim", "Trim margins", "Cut away empty margins (clear pixels, or a background colour).", G, [
+    P("pad", "int", 0, "margin to leave around the subject, px"), P("alpha_min", "int", 1, "alpha that counts as content"),
+    P("bg", "color", None, "trim a flat background of this colour instead of clear pixels"), P("tol", "int", 0, "colour tolerance for bg")])
+def _trim(ctx, im, pad, alpha_min, bg, tol):
+    from depthdriver.imaging import crop
+    return crop.trim(im, pad, alpha_min, bg, tol)
+
+
+@op("crop", "Crop", "Cut out a box.", G, [P("box", "box", required=True, help="X,Y,W,H in px (or fractions)"), P("pad", "int", 0, "grow the box by this many px")])
+def _crop(ctx, im, box, pad):
+    from depthdriver.imaging import crop
+    return crop.crop(im, _box(box, im), pad)
+
+
+@op("pad", "Pad", "Add margins, or place the picture on a bigger canvas.", G, [
+    P("all", "int", 0, "margin on every side"), P("left", "int"), P("top", "int"), P("right", "int"), P("bottom", "int"),
+    P("to", "size", None, "or: a canvas size to place the picture on"),
+    P("anchor", "choice", "center", "where it sits on that canvas", ("center", "top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right")),
+    P("color", "color", None, "margin colour (default clear)")])
+def _pad(ctx, im, to, anchor, color, **m):
+    from depthdriver.imaging import crop
+    col = tuple(color) + (255,) if color else (0, 0, 0, 0)
+    if to:
+        return crop.pad_to(im, to, anchor, col)
+    every = m["all"] or 0
+    pick = lambda k: m[k] if m[k] is not None else every  # noqa: E731
+    return crop.pad(im, pick("left"), pick("top"), pick("right"), pick("bottom"), col)
+
+
+@op("fit", "Fit to a canvas", "Scale the subject to fit a canvas, centred or standing on the bottom edge.", G, [
+    P("size", "size", required=True, help="canvas size: WxH, a number, or canvas / source from the game's [export]"),
+    P("margin", "int", 0, "px of space around the subject"), P("anchor", "choice", "center", "vertical placement", EDGE_SIDES),
+    P("alpha_min", "int", 24, "alpha that counts as the subject")])
+def _fit(ctx, im, size, margin, anchor, alpha_min):
+    from depthdriver.imaging import crop
+    return crop.fit(im, size, margin, anchor, alpha_min)
+
+
+@op("fit-like", "Fit like a reference", "Place a cut-out on a canvas exactly like a reference picture: its size, body size and position.", G, [
+    P("like", "path", required=True, help="the reference picture"),
+    P("method", "choice", "area", "how to scale", ("area", "nearest", "detail", "keep-interior")),
+    P("v_align", "choice", "bottom", "line the bodies up by this edge", EDGE_SIDES),
+    P("h_align", "choice", "center", "line the bodies up by this edge", ("left", "center", "right")),
+    P("alpha_min", "int", 128, "alpha that counts as the body")], cli="dd img fit-like")
+def _fit_like(ctx, im, like, method, v_align, h_align, alpha_min):
+    from depthdriver.imaging import crop
+    return crop.fit_like(im, _load(like), alpha_min, method, None, v_align, h_align)
+
+
+@op("despeckle", "Despeckle", "Keep the main mass of a cut-out, or clear masses smaller than min_area.", G, [
+    P("min_area", "int", 0, "clear every separate mass under this many px (0 = keep only the largest mass)"), P("alpha_min", "int", 128, "alpha that counts as solid")])
+def _despeckle(ctx, im, min_area, alpha_min):
+    from depthdriver.imaging import clean
+    if min_area:
+        out, n = clean.drop_specks(im, min_area, alpha_min)
+        return out, {"specks_removed": n}
+    return clean.keep_largest(im, alpha_min)
+
+
+@op("flip", "Flip", "Mirror a picture.", G, [P("horizontal", "bool", True, "left-right (false: top-bottom)")])
+def _flip(ctx, im, horizontal):
+    from depthdriver.imaging import crop
+    return crop.flip(im, horizontal)
+
+
+@op("scale", "Scale", "Resize with a named method (smooth, exact pixels, thin-line safe).", G, [
+    P("size", "size", None, "the new size: WxH, a number, canvas or source"), P("factor", "float", None, "or a multiplier"),
+    P("method", "choice", "area", "how to resample", ("area", "nearest", "detail", "keep-interior")),
+    P("alpha", "choice", None, "an edge rule for transparency afterwards", ("soft", "crisp", "hard"))])
+def _scale(ctx, im, size, factor, method, alpha):
+    from depthdriver.imaging import resize
+    if size is None and not factor:
+        raise OpError("scale: give size or factor")
+    if size is None:
+        size = (max(1, round(im.width * factor)), max(1, round(im.height * factor)))
+    return resize.scale_to(im, size, method, alpha)
+
+
+@op("alpha", "Alpha edge rule", "Make transparency soft, crisp (no half-clear fringe) or hard (fully on or off).", G, [
+    P("policy", "choice", "crisp", "the rule", ("soft", "crisp", "hard"))])
+def _alpha(ctx, im, policy):
+    from depthdriver.imaging import resize
+    return resize.alpha_policy(im, policy)
+
+
+# ---------------------------------------------------------------- colour
+G = "Colour"
+
+
+@op("snap", "Snap to a palette", "Repaint to a palette (default: the game's [style] palette), or reduce to N colours.", G, [
+    P("palette", "palette", None, "'#rrggbb,...', a palette file, or a list; default: the game's [style] palette"),
+    P("colors", "int", 0, "instead: reduce to this many colours"), P("space", "choice", "lab", "how colours are compared", ("lab", "rgb"))])
+def _snap(ctx, im, palette, colors, space):
+    from depthdriver.imaging import palette as pal
+    if colors:
+        return pal.quantize(im, colors)
+    spec = palette or ctx.palette
+    if not spec:
+        raise OpError("snap: give palette or colors (or set [style] palette in the game)")
+    return pal.snap(im, pal.load_palette(spec if not isinstance(spec, str) or "," in spec or "#" in spec else ctx.path(spec)), space)
+
+
+@op("palette", "Palette facts", "Dominant colours and how many colours are used.", G, [P("colors", "int", 6, "how many dominant colours to list")], makes="data")
+def _palette(ctx, im, colors):
+    from depthdriver.imaging import palette as pal
+    return {"colors_used": pal.count_colors(im), "dominant": [{"color": imgio.hex_of(c), "percent": p} for c, p in pal.dominant(im, colors)]}
+
+
+# ---------------------------------------------------------------- key and tiles
+G = "Key and tiles"
+
+
+@op("key", "Chroma key", "Remove a flat coloured background (any colour; found on the border when not given).", G, [
+    P("colour", "color", None, "the background colour (default: detected)"), P("method", "choice", "auto", "keyer", ("auto", "simple", "staged")),
+    P("tol", "float", None, "how far from the colour counts as background"), P("soft", "float", None, "edge softness")])
+def _key(ctx, im, colour, method, tol, soft):
+    from depthdriver.imaging import key
+    kw = {k: v for k, v in (("tol", tol), ("soft", soft)) if v is not None}
+    out, stats = key.key(im, colour, method, **kw)
+    return out, {k: v for k, v in stats.items() if isinstance(v, (int, float, str, bool, type(None), list, tuple))}
+
+
+@op("plate", "Repaint the background", "Repaint a flat background as one exact colour.", G, [
+    P("colour", "color", None, "the current background (default: detected)"), P("to", "color", "#ff00ff", "the colour to repaint it as"), P("tol", "float", 24.0, "tolerance")])
+def _plate(ctx, im, colour, to, tol):
+    from depthdriver.imaging import key
+    return key.remap_plate(im, colour, to, tol)
+
+
+@op("seamless", "Make seamless", "Make a picture tile without a visible seam.", G, [P("blend", "int", 10, "width of the cross-faded band, px")])
+def _seamless(ctx, im, blend):
+    from depthdriver.imaging import tile
+    out = tile.make_seamless(im, blend)
+    return out, {"before": tile.seam_score(im), "after": tile.seam_score(out)}
+
+
+@op("seams", "Check the seam", "Check how visible the seam is when a picture repeats.", G, makes="data")
+def _seams(ctx, im):
+    from depthdriver.imaging import tile
+    res = tile.seam_score(im)
+    res["fail"] = res["verdict"] == "seam"
+    return res
+
+
+@op("wang-masks", "Tile set masks", "The mask pictures of a Wang or blob tile set (white = second material), packed in one sheet.", G, [
+    P("kind", "choice", "wang-corner-16", "the set", ("seamless", "wang-corner-16", "wang-edge-16", "blob-47")),
+    P("size", "int", 64, "tile size, px"), P("feather", "float", 0.0, "blur the border between materials by this many px")],
+    takes="none", cli="dd img wang --masks-only")
+def _wang_masks(ctx, _none, kind, size, feather):
+    from depthdriver.imaging import wang
+    return wang.mask_sheet(size, kind, feather), {"kind": kind, "tiles": len(wang.masks(kind)), "masks": wang.masks(kind)}
+
+
+@op("wang-sheet", "Tile set sheet", "Compose a Wang or blob tile set from two materials (the picture is the first material).", G, [
+    P("kind", "choice", "wang-corner-16", "the set", ("seamless", "wang-corner-16", "wang-edge-16", "blob-47")),
+    P("second", "path", None, "the second material: a picture file (or give second_color)"), P("second_color", "color", None, "the second material as a flat colour"),
+    P("size", "int", 64, "tile size, px"), P("feather", "float", 0.0, "blur the border between materials by this many px")], cli="dd img wang")
+def _wang_sheet(ctx, im, kind, second, second_color, size, feather):
+    from depthdriver.imaging import wang
+    if not second and not second_color:
+        raise OpError("wang-sheet: give second (a picture) or second_color")
+    atlas, rows = wang.sheet(size, kind, im, _load(second) if second else second_color, feather)
+    return atlas, {"kind": kind, "tiles": len(rows)}
+
+
+# ---------------------------------------------------------------- checks (facts about a picture; the picture passes on)
+G = "Checks"
+
+
+@op("info", "Describe", "Size, content box, margins and dominant colours.", G, [P("colors", "int", 6, "dominant colours to list")], makes="data")
+def _info(ctx, im, colors):
+    from depthdriver.imaging import look
+    return look.describe(im, colors)
+
+
+@op("text-contrast", "Text contrast", "WCAG contrast of text against its background in a box.", G, [
+    P("box", "box", required=True, help="X,Y,W,H of the text"), P("large", "bool", False, "large text needs 3:1 instead of 4.5:1")],
+    makes="data", cli="dd img contrast")
+def _contrast(ctx, im, box, large):
+    from depthdriver.imaging import look
+    res = look.contrast(im, _box(box, im), large)
+    res["fail"] = not res["pass"]
+    return res
+
+
+@op("overlap", "Silhouette overlap", "Compare the shape of the picture with a target: overlap score and a red/green/yellow picture.", G, [
+    P("target", "path", required=True, help="the picture to compare with"), P("min_iou", "float", None, "fail below this overlap (0 to 1)"),
+    P("height", "int", 200, "scale both subjects to this height first"), P("alpha_min", "int", 128, "alpha that counts as solid"),
+    P("align", "choice", "bbox", "line up the subject boxes, or keep positions", ("bbox", "none")), P("as_picture", "bool", False, "pass on the overlap picture instead of the original")],
+    makes="data")
+def _overlap(ctx, im, target, min_iou, height, alpha_min, align, as_picture):
+    from depthdriver.imaging import compare
+    res = compare.overlap(im, _load(target), height, alpha_min, align)
+    pic = res.pop("image")
+    failed = min_iou is not None and res["iou"] < min_iou
+    if as_picture:
+        return OpResult([pic], res, not failed)
+    res["fail"] = failed
+    return res
+
+
+@op("diff", "Diff against a picture", "Count and locate changed pixels against another picture (or a folder's file of the same name).", G, [
+    P("against", "path", required=True, help="the picture to compare with"), P("tol", "int", 0, "difference that still counts as the same"),
+    P("max_ratio", "float", None, "fail when more than this share of pixels changed"), P("ignore", "box", None, "a box that never counts")], makes="data")
+def _diff(ctx, im, against, tol, max_ratio, ignore):
+    from depthdriver.imaging import compare
+    other = _load(against)
+    res = compare.diff(im, other, tol, [_box(ignore, im)] if ignore else None)
+    res["fail"] = res["status"] == "size" or (max_ratio is not None and res["ratio"] > max_ratio)
+    return res
+
+
+@op("ocr", "Read text", "Read the text in a picture (Tesseract) and rate how readable it is.", G, [
+    P("box", "box", None, "read only this region"), P("expect", "text", None, "text known to be drawn; adds a match score"),
+    P("min_conf", "float", 70.0, "fail under this mean confidence"), P("psm", "int", 6, "Tesseract page mode (6 block, 7 one line)"), P("lang", "text", "eng", "Tesseract language")],
+    makes="data", needs=("tesseract",))
+def _ocr(ctx, im, box, expect, min_conf, psm, lang):
+    from depthdriver.imaging import ocr
+    r = ocr.analyse(im, tuple(int(v) for v in _box(box, im)) if box else None, expect or "", psm, lang)
+    r["fail"] = r["read"] == "fail" or r["conf"] < min_conf
+    return r
+
+
+@op("rim", "Check for a colour fringe", "Check a cut-out for a leftover fringe of a hue (OpenCV).", G, [
+    P("hue", "float", required=True, help="hue in degrees (0-360) of the old background"), P("hue_tol", "float", 40.0, "how far from that hue still counts")],
+    makes="data", needs=("opencv",))
+def _rim(ctx, im, hue, hue_tol):
+    from depthdriver.imaging import cv
+    res = cv.rim_tint(im, hue, hue_tol)
+    res.pop("mask", None)
+    res["fail"] = res["verdict"] == "check"
+    return res
+
+
+@op("edge-density", "Edge density", "How much of the picture is edges (OpenCV).", G, [], makes="data", needs=("opencv",), cli="dd img edges")
+def _edge_density(ctx, im):
+    from depthdriver.imaging import cv
+    return cv.edges(im)
+
+
+@op("sharpness", "Sharpness", "How sharp the picture is (OpenCV).", G, [], makes="data", needs=("opencv",))
+def _sharpness(ctx, im):
+    from depthdriver.imaging import cv
+    return cv.sharpness(im)
+
+
+@op("glb-check", "Check a 3D model", "Decide whether a .glb mesh is one body: no gaps, big enough, not fragmented.", G, [
+    P("up", "choice", "y", "the height axis", ("x", "y", "z")), P("bands", "int", 10, "height bands; an empty one is a gap"),
+    P("min_span", "float", 0.0, "least height in model units"), P("min_verts", "int", 1, "fewest vertices"), P("min_share", "float", 0.6, "share the biggest piece must hold")],
+    takes="file", makes="data", cli="dd mesh check")
+def _glb(ctx, path, up, bands, min_span, min_verts, min_share):
+    from depthdriver.mesh import glb
+    rep = glb.check(path, up=up, bands=bands, min_span=min_span, min_verts=min_verts, min_share=min_share)
+    rep["fail"] = not rep["ok"]
+    return rep
+
+
+# ---------------------------------------------------------------- frames and sheets (many pictures)
+G = "Stack and frames"
+
+
+@op("stack", "Stack layers", "Stack layers, bottom to top, into one picture.", G, [
+    P("size", "size", None, "canvas size (default: the biggest layer)")], takes="pictures")
+def _stack(ctx, ims, size):
+    from depthdriver.imaging import stack
+    return stack.restack(ims, None, size)
+
+
+@op("sheet", "Pack a sheet", "Pack frames into one sheet.", G, [
+    P("cols", "int", None, "columns (default: one row)"), P("cell", "size", None, "cell size (default: the biggest frame)"), P("gap", "int", 0, "px between cells")],
+    takes="pictures")
+def _sheet(ctx, ims, cols, cell, gap):
+    from depthdriver.imaging import stack
+    sheet, meta = stack.pack_sheet(ims, cols, cell, gap)
+    return sheet, {k: v for k, v in meta.items() if k != "outputs"}
+
+
+@op("split", "Split a sheet", "Cut a sheet into frames.", G, [
+    P("cols", "int", required=True, help="columns"), P("rows", "int", 1, "rows"), P("cell", "size", None, "cell size"), P("gap", "int", 0, "px between cells"),
+    P("count", "int", None, "keep only this many frames")])
+def _split(ctx, im, cols, rows, cell, gap, count):
+    from depthdriver.imaging import stack
+    return list(stack.unpack_sheet(im, cols, rows, cell, gap, count))
+
+
+@op("align", "Align frames", "Line frames up on a baseline or centre so a loop does not wobble.", G, [
+    P("mode", "choice", "baseline", "what to hold still", ("baseline", "top", "center-x", "mass-x")), P("alpha_min", "int", 8, "alpha that counts as content")],
+    takes="pictures")
+def _align(ctx, ims, mode, alpha_min):
+    from depthdriver.imaging import stack
+    out, shifts = stack.align(ims, mode, None, alpha_min)
+    return OpResult(list(out), {"shifts": shifts})
+
+
+@op("group", "Review sheet", "One review sheet for a group of pictures, fitted to one cell size.", G, [
+    P("cols", "int", None, "columns (default: a wide sheet)"), P("cell", "text", "smallest", "cell size: smallest, largest or WxH"), P("max_side", "int", 1920, "long side limit, px (0 = full size)")],
+    takes="pictures")
+def _group(ctx, ims, cols, cell, max_side):
+    from depthdriver.imaging import compare
+    c = cell if cell in ("smallest", "largest") else imgio.parse_size(cell)
+    return compare.compose_group(ims, None, max_side, cols, c)
+
+
+@op("montage", "Montage", "Pictures side by side.", G, [P("cols", "int", None, "columns"), P("gap", "int", 8, "px between pictures")], takes="pictures")
+def _montage(ctx, ims, cols, gap):
+    from depthdriver.imaging import compare
+    return compare.montage(ims, None, cols, gap)
+
+
+# ---------------------------------------------------------------- filters (preparing a picture for a vision-model review)
+
+def _register_filters() -> None:
+    from depthdriver.imaging import filters
+
+    for name, (about, params) in filters.PARAMS.items():
+        spec = tuple(P(p[0], {"choice": "choice"}.get(p[1], p[1]), p[2], p[3], tuple(p[4] or ()), False) for p in params)
+
+        def make(fname):
+            def run(ctx, im, **settings):
+                return filters.apply(im, fname, **{k: v for k, v in settings.items() if v is not None})
+            return run
+
+        register(Op(name, name.replace("-", " ").capitalize(), about + ".", "Filters for reviews", make(name), spec, cli=f"dd img filter {name}"))
+
+
+_register_filters()

@@ -276,6 +276,17 @@
           "type": "string"
         }
       }
+    },
+    "ops": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Ops from outside DepthDriver. Off by default.",
+      "properties": {
+        "folder": {
+          "type": "boolean",
+          "description": "Load this game's own ops from <content>/ops/*.py. That is Python code that runs with your permissions."
+        }
+      }
     }
   }
 }

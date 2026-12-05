@@ -98,6 +98,7 @@ def cmd_check(args) -> int:
         for p in validate(doc, name, f"{NAME} {name} catalog"):
             print("  problem:", p)
             problems.append(p)
+    problems += _check_ops(game)
     status_file = Layout.real(game).status
     try:
         marks = Status(game, status_file).load()
@@ -113,6 +114,22 @@ def cmd_check(args) -> int:
                 print(f"  note: status.json {scope} {key}: {exc}")
     print("OK" if not problems else f"{len(problems)} problem(s)")
     return 1 if problems else 0
+
+
+def _check_ops(game) -> list[str]:
+    """Problems in recipe `ops`, `prepare` lists and filter presets; notes on plug-in ops that did not load. Prints each."""
+    from depthdriver import ops as dd_ops
+    notes: list[str] = []
+    found = dd_ops.available_ops(game, None, notes)
+    for n in notes:
+        print("  note:", n)
+    out = dd_ops.check_game(game, found)
+    from depthdriver.core import catalog as cat
+    for aid, spec in cat.actions().items():
+        out += [f"actions catalog: action {aid} uses unknown op {o!r}" for o in spec.get("ops") or [] if o not in dd_ops.builtin_ops()]
+    for p in out:
+        print("  problem:", p)
+    return out
 
 
 # ---- doctor ------------------------------------------------------------------------------
@@ -414,6 +431,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_clip_parser(sub)
     from depthdriver.mesh.cli import add_parser as add_mesh_parser
     add_mesh_parser(sub)
+    from depthdriver.ops.cli import add_parser as add_ops_parser
+    add_ops_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p

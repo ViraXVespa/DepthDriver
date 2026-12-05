@@ -10,7 +10,8 @@ A game that uses DepthDriver has one settings file and one folder:
     types/_fields.yaml          # optional: override a shared field preset
     lists.yaml                  # option lists the type files point at
     recipes/<type>/<step>.yaml  # default prompt per step (the only place default prompts live)
-    style/checks.yaml           # picture checklists (roles)
+    style/checks.yaml           # picture checklists (roles); a role may add `prepare` (filtered views for reviews)
+    style/filters.yaml          # your own filter presets (named chains of ops); optional
     style/refs/                 # style reference pictures
     subjects/                   # one record per subject, plus subjects/<type>/<id>/ approved files (committed)
     status.json                 # Working / Broken marks and notes, written by the studio (committed)
@@ -42,6 +43,7 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 | `[[hide]]` | `files`, `tokens` | file names, or parts of names, the studio never shows |
 | `[[seams]]` | `id`, `want` | work the game itself still needs; listed on the Build list |
 | `[[coverage]]` | `type` plus `dirs`, `files`, or `file` + `pattern` | what the game uses today; each match is a slot |
+| `[ops]` | `folder` | `true` loads this game's own ops from `<content>/ops/*.py`. That is Python code that runs with your permissions: leave it off unless you wrote or read it. Off by default |
 | `[release]` | `denylist_file` | |
 
 ## Type file (`dd.type/1`)
@@ -66,6 +68,22 @@ steps:
 
 Field kinds: `text`, `long`, `number`, `choice`, `multi`, `bool`, `color`, `list`, `table` (with `columns`),
 `group` (with `fields`), `subject` (with `of`). Every step gets Start in front and Send to the game at the end.
+
+## Recipes (`dd.recipe/1`), checklists and filter presets
+
+`recipes/<type>/<step>.yaml` holds a step's default prompt: `schema`, `prompt` (required), `negative`, `role` (the
+checklist role of `style/checks.yaml` its pictures are checked against), `model`. It may also hold:
+
+| Key | What it does |
+|---|---|
+| `ops` | a chain of [ops](TOOLS.md#ops-pipeline-steps-made-of-the-tools) run on the pictures the step's action makes, e.g. `[{op: key}, {op: fit, size: canvas, anchor: bottom}]` |
+| `prepare` | the views a vision-language review gets: filter preset names, `{preset, set, name}`, or `{name, ops: [...]}` |
+| `prepare_original` | send the original picture as well as the views (default `true`) |
+
+A role in `style/checks.yaml` may carry the same `prepare` and `prepare_original`, so every check of that role gets
+the views; the recipe's own `prepare` wins over its role's. `style/filters.yaml` (`schema: dd.filters/1`,
+`presets: {id: {label, about, ops: [...]}}`) adds filter presets of your own to the shipped ones (`dd ops presets`);
+the same id replaces a shipped one. `dd check` validates every chain, view and preset, and `dd ops check` does only that.
 
 ## status.json (schema `dd.status/1`, written by the studio)
 
@@ -114,10 +132,13 @@ pin = ""         # optional: phones enter it once
 
 [me]
 name = ""        # your name, written on marks and notes you set in the studio
+
+[ops]
+allow = []       # op ids an installed package may add (entry point group depthdriver.ops); off by default
 ```
 
 Environment overrides: `DD_COMFY_URL`, `DD_COMFY_ROOT`, `DD_COMFY_OUTPUT`, `DD_COMFY_MODELS`, `DD_BLENDER`,
-`DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`. Practice mode: `DD_SIMULATE=1` (or
+`DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`. Practice mode: `DD_SIMULATE=1` (or
 `--simulate`); `DD_SIM_DELAY` sets seconds per fake stage.
 
 ## Hardware profiles (`profiles/<id>.toml`, schema `dd.profile/1`)

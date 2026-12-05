@@ -80,6 +80,17 @@
           },
           "fields": {
             "type": "array"
+          },
+          "ops": {
+            "type": "array",
+            "description": "Built-in op ids this action uses. Marks for an op are the action's own Working / Broken row.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "prepare": {
+            "type": "boolean",
+            "description": "The action sends pictures to a vision-language model and uses the recipe's or role's `prepare` views."
           }
         }
       }
