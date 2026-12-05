@@ -135,6 +135,7 @@ class Backend:
         self.commands = commands(game)
         self.host = load_host()
         self.profile = profiles.active(self.host)
+        self.comfy_client = None  # tests inject a fake ComfyUI client here; None runs against the real server
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
@@ -763,7 +764,46 @@ class Backend:
             return lambda job: self._pixel(job, subject_id, args)
         if cmd == "frame":
             return lambda job: self._frame(job, subject_id, args)
+        if cmd in ("generate", "variant", "icon"):
+            return lambda job: self._picture(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
+
+    def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Queue the step's picture workflow through the driver and keep what comes back."""
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        kind = "edit" if job.cmd == "variant" else "still"
+        count = 1
+        if job.cmd == "generate":
+            try:
+                count = max(1, min(int(args.get("count") or 2), 6))
+            except (TypeError, ValueError):
+                raise ApiError(400, "How many must be a whole number") from None
+        images = [self.resolve_file(str(args["image"]))] if args.get("image") else []
+        size = None
+        if job.cmd == "icon":
+            side = int(self.game.export.get("icon_px") or 128)
+            size = (side, side)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        made: list[Path] = []
+        for i in range(count):
+            job.emit("stage", f"Making picture {i + 1} of {count}" if count > 1 else "Making the picture",
+                     10 + 80 * i // count)
+            before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+            plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
+                              adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
+                              prompt=over.get("prompt") or None, negative=over.get("negative") or None, size=size)
+            new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
+            if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
+                new.append(plan.dest)
+            made.extend(new)
+        job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
+        return {"ok": True, "outs": [self.rel(p) for p in made], "added": self.register(subject_id, made, job)}
 
     def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
         """Trim empty edges, drop specks and centre the subject on the game canvas."""

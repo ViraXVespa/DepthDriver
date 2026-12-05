@@ -30,7 +30,7 @@ actions:
     prompt: true
     workflow_kind: still
     family: image
-    wired: false
+    wired: true
     port: M3
     inputs: subject prompt layers, the step's adjusted settings, count
     fields:
@@ -266,7 +266,7 @@ actions:
     prompt: true
     workflow_kind: edit
     family: image
-    wired: false
+    wired: true
     port: M3
     inputs: approved picture, what should differ
     fields:
@@ -288,7 +288,7 @@ actions:
     prompt: true
     workflow_kind: still
     family: image
-    wired: false
+    wired: true
     port: M3
     inputs: approved picture or description
     fields:
