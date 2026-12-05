@@ -118,7 +118,7 @@ items:
 - id: scenario-routing
   title: Scenario routing
   want: >-
-    A catalog of contributed scenarios (subject types, step blocks, workflows, nodes, style packs) that
+    A catalog of contributed scenarios (subject types, bricks, workflows, nodes, style packs) that
     DepthDriver combines into a route for a request such as "an 8-direction character with swappable outfits",
     suggested in plain words in the studio and readable by agents. Planned; design in progress.
   milestone: null
@@ -158,5 +158,13 @@ items:
     step you can place where it gives the result you want, not a fixed action. Style packs supply default chains,
     and reusable units add or remove whole groups of steps. Replaces the idea of a single finish action. Planned;
     design in progress with open questions.
+  milestone: null
+  roadmap_only: true
+- id: bricks-rename
+  title: Rename subflows to bricks in code
+  want: >-
+    The reusable step building blocks are called bricks. Docs say bricks already; the names in code and files
+    (`subflow` issue label and template file, the `blocks:` record key, `dd.subflow/1`, `subflows/` folders) are
+    renamed to `bricks` together, with an alias for the old names, when bricks are built.
   milestone: null
   roadmap_only: true

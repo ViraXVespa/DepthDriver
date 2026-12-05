@@ -29,3 +29,5 @@ Short, dated, final. State lives in `status.json`, not here.
 - 2026-12-05: Scenario routes built from parts carry an "untested together" label but free assembly is never blocked; authors may add notes labeled anecdotal.
 - 2026-12-05: The "finish action" idea is replaced by a signal-chain model (stages, with steps that can sit at several positions, style packs supplying default chains). Draft in docs/design/part-b.md; its open questions are not decided.
 - 2026-12-05: Security and conduct reports go to viraxvespa@gmail.com; GitHub private vulnerability reporting is also wanted.
+- 2026-12-05: The reusable step building blocks are called **Bricks** (not subflows, blocks or routers). Code and file names still say `subflow` and `blocks:` and are renamed to `bricks` later (spec item `bricks-rename`).
+- 2026-12-05: Work is claimed before it starts: `/claim` and `/release` comments on GitHub issues, run by a GitHub Action with the built-in token only. One claimant per issue, 3 open claims per person, a reminder after 5 idle days and release after 7 (all in `.github/claims.yml`). PRs say `Closes #N`; a soft check warns when they do not.

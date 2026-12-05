@@ -4,13 +4,13 @@ Status: **DRAFT. Design only: nothing here is built.** First written 2026-12-05;
 Vira's answers to the 40 design questions (see "Decisions (2026-12-05)" at the top of the questions section at the
 end). Items still waiting on her are marked **PENDING**. Nothing marked PENDING is decided.
 
-**The name of the "reusable step pieces" is not decided.** This draft calls them **units** as a neutral
-placeholder. Vira suggested **Bricks** or **Features** (building blocks that are combined and rearranged to add
-or remove steps in a subject's final ComfyUI workflow). Until the name is chosen, prose says "unit", and the
-file and key names in code samples keep the original working spelling (`subflow`, `include:`, `blocks:`,
-`dd.subflow/1`). All of those get renamed together once the name is final.
+**Name decided (2026-12-05): Bricks.** The reusable step pieces (earlier drafts said "subflows", "blocks",
+"routers", then a "unit" placeholder) are called **bricks**: building blocks that are combined and rearranged to add
+and remove steps in a subject's final ComfyUI workflow. Prose in this draft says "brick". The file and key names
+in code samples still show the old working spelling (`subflow`, `include:`, `blocks:`, `dd.subflow/1`,
+`subflows/`); they will be renamed to `bricks` in code later (roadmap item `bricks-rename`).
 
-Scope: seven parts. (1) Units: reusable step pieces a subject type includes. (2) Nodes: ComfyUI custom nodes
+Scope: seven parts. (1) Bricks: reusable step pieces a subject type includes. (2) Nodes: ComfyUI custom nodes
 DepthDriver needs, and DepthDriver pipeline step plug-ins. (3) The game data store (one source of truth), with
 subjects as outlines that link to each other. (4) The benchmark system. (5) Routing a request to a combination of
 contributed features (the scenario catalog). (6) Art style packs, and where generic code still assumes pixel art.
@@ -23,7 +23,7 @@ Ground rules this design keeps:
   `DD:*` titled inputs). Python plug-ins only do non-generative work: downscale, palette, packing, restack paste,
   TileSet writing, export adapters, OpenCV checks, Blender driving.
 - **Generic DepthDriver, game data in the game.** Nothing game-specific ships in DepthDriver.
-- **Non-technical users first.** Anything a plug-in or unit adds must render in plain words in the studio.
+- **Non-technical users first.** Anything a plug-in or brick adds must render in plain words in the studio.
 - **16 GB is the official baseline.** Other sizes are community recommendations.
 - Existing pieces this builds on: type files (`dd.type/1`: steps with fields, actions, needs, group), the action
   catalog (`depthdriver/catalog/actions.yaml`), the workflow catalog (`workflows/catalog.yaml`), the subject store
@@ -32,20 +32,20 @@ Ground rules this design keeps:
 
 ---
 
-## Part 1. Units (Vira's "routers"; final name PENDING)
+## Part 1. Bricks (Vira's "routers")
 
-### 1.1 What a unit is
+### 1.1 What a brick is
 
-A unit is a **named, versioned unit of steps** that any subject type can include, with parameters. It
-bundles what a type file says today for those steps (fields, actions, needs, gates), plus what the unit needs
-(workflow kinds, custom nodes, pipeline ops), where the style lock applies, what it produces for the next unit,
+A brick is a **named, versioned group of steps** that any subject type can include, with parameters. It
+bundles what a type file says today for those steps (fields, actions, needs, gates), plus what the brick needs
+(workflow kinds, custom nodes, pipeline ops), where the style lock applies, what it produces for the next brick,
 and how its marks are keyed. Examples: a layered paper-doll, turnaround to 3D model, 8-direction animation,
 tileset plus Wang tiles, VFX attach points.
 
-It is **not** code. A unit is a YAML file (plus optional recipes and checks). Code a unit needs comes from
-the action catalog or a pipeline op plug-in (Part 2.2). This keeps units safe to share and easy to review.
+It is **not** code. A brick is a YAML file (plus optional recipes and checks). Code a brick needs comes from
+the action catalog or a pipeline op plug-in (Part 2.2). This keeps bricks safe to share and easy to review.
 
-### 1.2 The unit file (`dd.subflow/1`)
+### 1.2 The brick file (`dd.subflow/1`)
 
 ```yaml
 # subflows/paperdoll/subflow.yaml
@@ -107,17 +107,17 @@ checks: checks.yaml                 # optional picture-check roles (M4)
 
 Rules:
 
-- A unit step uses the same field, action and `needs` vocabulary as a type step. `dd check` validates it with
+- A brick step uses the same field, action and `needs` vocabulary as a type step. `dd check` validates it with
   the same schema plus `params`, `inputs`, `outputs`, `requires`.
 - `{param: name}` can stand anywhere an option list or default goes. Params resolve at load time, so the studio,
   the Build list and the store see plain, expanded steps. Nothing new happens at run time.
-- `inputs.from` names a step of the including type (`step:model`), an output of an earlier included unit
+- `inputs.from` names a step of the including type (`step:model`), an output of an earlier included brick
   (`block:turnaround.mesh`), or a linked subject (`link:wears`).
 - `requires` is what `dd doctor` and the Build list check: missing ops or node packs show as "Not set up yet"
-  with the unit name, exactly as a missing workflow does now.
+  with the brick name, exactly as a missing workflow does now.
 
-Note (signal chain, Part 7): in the chain model each unit step also says which **stage** it belongs to and where
-it may sit (`stage: finish`, `after: model`), so a unit is a ready-made, removable segment of a subject's chain.
+Note (signal chain, Part 7): in the chain model each brick step also says which **stage** it belongs to and where
+it may sit (`stage: finish`, `after: model`), so a brick is a ready-made, removable segment of a subject's chain.
 The sample above shows the shape before that addition.
 
 ### 1.3 How a type includes one
@@ -148,48 +148,48 @@ steps:
 ```
 
 - Expansion is deterministic: `flow.plan(game, type)` returns the expanded steps, each tagged
-  `{block: "paperdoll@1.2.0", as: "doll"}`. The studio shows the unit's label as a small heading over its steps.
-- Step ids are prefixed (`doll.offsets`) so two units never collide and marks stay unique
+  `{block: "paperdoll@1.2.0", as: "doll"}`. The studio shows the brick's label as a small heading over its steps.
+- Step ids are prefixed (`doll.offsets`) so two bricks never collide and marks stay unique
   (`character/doll.offsets/overlay`). The `as` name is the stable key: renaming it is a migration (like a step
   rename today, `dd check` notes stale marks).
-- A type can include the same unit twice under different `as` names (for example two tile sets).
+- A type can include the same brick twice under different `as` names (for example two tile sets).
 - `override` cannot remove required fields, change kinds, or drop actions; it only relabels, adds help, adds
-  fields, or tightens `required`. Anything bigger is a fork (copy the unit into the game).
+  fields, or tightens `required`. Anything bigger is a fork (copy the brick into the game).
 
 ### 1.4 Versioning
 
-- Semver per unit. A type pins a **major** (`paperdoll@1`); DepthDriver uses the newest 1.x it has.
+- Semver per brick. A type pins a **major** (`paperdoll@1`); DepthDriver uses the newest 1.x it has.
 - A minor may add optional fields, params with defaults, outputs. A major may rename steps or fields.
-- The subject record keeps `blocks: {doll: "paperdoll@1.2.0"}` from when each unit's first step started, so an
+- The subject record keeps `blocks: {doll: "paperdoll@1.2.0"}` from when each brick's first step started, so an
   upgrade can tell which subjects need a look ("Might need a look" uses the existing dirty-flag path).
 - A major bump ships a small `migrate.yaml` (field renames and moves only, no code). `dd check` lists subjects
-  that still need it; the studio shows them under the unit's heading.
+  that still need it; the studio shows them under the brick's heading.
 
 ### 1.5 Style-lock hooks
 
-`style_lock: inherit` (default) means every generating action in the unit gets the game style lock plus the
-type's `[style.types.<id>]`, exactly as a native step. `extend` lets the unit add a recipe-level prompt per
-step (`recipes/<step>.yaml` inside the unit folder, which the game can override in its own
-`depthdriver/recipes/<type>/<as>.<step>.yaml`). `none` is for units that generate nothing. A unit can never
+`style_lock: inherit` (default) means every generating action in the brick gets the game style lock plus the
+type's `[style.types.<id>]`, exactly as a native step. `extend` lets the brick add a recipe-level prompt per
+step (`recipes/<step>.yaml` inside the brick folder, which the game can override in its own
+`depthdriver/recipes/<type>/<as>.<step>.yaml`). `none` is for bricks that generate nothing. A brick can never
 replace the game's style lock.
 
 ### 1.6 Status marks and the Build list
 
-- Actions inside a unit are marked `type/as.step/action` (no new scope). Workflows stay per workflow id. How
+- Actions inside a brick are marked `type/as.step/action` (no new scope). Workflows stay per workflow id. How
   marks work once a step can sit at several positions is open: see 7.4.
-- New Build list rows: "Units not set up" (a unit whose `requires` are missing: ops, nodes, workflow kinds),
-  listed once per unit with the types that include it, the same way "Actions not wired" groups today.
-- `docs/ROADMAP.md` gains "Units" (shipped units and their `requires` state). A game's `BUILD.md` lists only
-  units it includes.
-- A unit can carry roadmap-only spec items like the spec catalog does.
+- New Build list rows: "Bricks not set up" (a brick whose `requires` are missing: ops, nodes, workflow kinds),
+  listed once per brick with the types that include it, the same way "Actions not wired" groups today.
+- `docs/ROADMAP.md` gains "Bricks" (shipped bricks and their `requires` state). A game's `BUILD.md` lists only
+  bricks it includes.
+- A brick can carry roadmap-only spec items like the spec catalog does.
 
-### 1.7 Where community units live
+### 1.7 Where community bricks live
 
 Three tiers, same file format:
 
 1. **In-repo `subflows/`** in DepthDriver: generic, reviewed, tested by CI (the e2e walks a fixture type that
    includes each one). Starter types may include these.
-2. **In the game repo** `depthdriver/subflows/<id>/`: game-specific units, or a fork. Found first.
+2. **In the game repo** `depthdriver/subflows/<id>/`: game-specific bricks, or a fork. Found first.
 3. **Packages** (later): a git URL or a pip package exposing `depthdriver.subflows` data. Pinned in
    `depthdriver.toml` `[subflows] paperdoll = {git = "...", rev = "..."}`. Only YAML, recipes and checks are
    loaded from a package; any code it needs must come as a separate, explicitly trusted op plug-in (Part 2.2).
@@ -220,9 +220,9 @@ and `equipment` types in `depthdriver/types/`, `scripts/data/content_pack/charac
 - Game-specific constants (`_FEMALE_TRAITS`, `_FEMALE_OUTFIT`, `bind_female_pieces`) were planned to move to the reference game
   data, not DepthDriver (plan row for `layers.py`).
 
-Split into a generic unit plus game data:
+Split into a generic brick plus game data:
 
-| Today (the reference game) | Unit `paperdoll@1` | Stays in the reference game |
+| Today (the reference game) | Brick `paperdoll@1` | Stays in the reference game |
 |---|---|---|
 | `CAPTURE_ORDER` constant | param `capture_order` (required) | the order list, in `character.yaml` `with:` |
 | `piece_frame` + `restack` | op `restack` (Part 2.2), action `overlay` | nothing |
@@ -230,20 +230,20 @@ Split into a generic unit plus game data:
 | `defaults.presets` | step `defaults` | the female preset and outfit text |
 | `equipment.paperdoll` + equipment `offsets` | step `offsets`, output `offsets` | the numbers |
 | `bind_female_pieces` (makes face subjects, links them) | action `make-pieces` driven by the `pieces` table: creates missing piece subjects of the named type and links them | which pieces exist |
-| `customization` type | stays a type (it is a subject kind, not a unit) | yes |
+| `customization` type | stays a type (it is a subject kind, not a brick) | yes |
 
 Decision status: Vira has not asked to change the recommended split (question 6, option b): `paperdoll` (pieces,
-restack, offsets) and `customization` (traits, presets) become two units, so a game that only does equipment uses
-the first. The table above shows the single-unit form for comparison; the split moves the `traits` and `defaults`
-rows to a second unit.
+restack, offsets) and `customization` (traits, presets) become two bricks, so a game that only does equipment uses
+the first. The table above shows the single-brick form for comparison; the split moves the `traits` and `defaults`
+rows to a second brick.
 
-The protect list still applies: `female` keeps `edit`, `body`, `smooth` refused. A unit's actions are checked
+The protect list still applies: `female` keeps `edit`, `body`, `smooth` refused. A brick's actions are checked
 against `[[protect]]` like any other action.
 
-### 1.9 Worked example: the reference game's character type with units
+### 1.9 Worked example: the reference game's character type with bricks
 
 Today its `character.yaml` has details, body, model, portrait, traits, defaults, equipment, animation steps
-written inline. With units:
+written inline. With bricks:
 
 ```yaml
 schema: dd.type/1
@@ -268,18 +268,18 @@ steps:
 ```
 
 The exported record keeps the same keys `character.gd` reads (`sheets`, `paperdoll` -> `overlays`) through an
-export map on the unit (`outputs.offsets.export_as: paperdoll`), so the game code does not change.
+export map on the brick (`outputs.offsets.export_as: paperdoll`), so the game code does not change.
 
-**PENDING (question 7): when the reference game's character type moves to units.** The earlier recommendation was to wait for the
-milestone that wires the unit's actions. Vira wants all pre-DepthDriver pipeline code and the old partial unified
+**PENDING (question 7): when the reference game's character type moves to bricks.** The earlier recommendation was to wait for the
+milestone that wires the brick's actions. Vira wants all pre-DepthDriver pipeline code and the old partial unified
 pipeline ported into DepthDriver and deleted from the reference game as soon as possible, so its old pipeline
 branch can close without carrying code that would be deleted again soon. That asks for a different approach (port
 and delete first, behavior-neutral, rather than wait). Which approach is being worked out with her; this draft
 only records the wish. Nothing in the reference game is touched by this document.
 
-### 1.10 Other units worth shipping first (generic)
+### 1.10 Other bricks worth shipping first (generic)
 
-| Unit | Steps | Needs |
+| Brick | Steps | Needs |
 |---|---|---|
 | `turnaround-3d` | views (front/side/back pictures), mesh, refine, proportion check | kinds edit, mesh, refine; op `proportion` |
 | `motion-8dir` | clips, rig probe, animate, sheet | Blender ops, op `sheet-pack` |
@@ -374,7 +374,7 @@ subprocess with a scratch-only working directory and no network (Linux namespace
 
 **Testing:** each op ships `tests/` with fixture inputs and golden outputs (small PNGs under the release
 check's size cap), run by `python -m unittest`. `dd ops test <id>` runs one op's fixtures. Ops show in the Build
-list as rows like actions ("Ops not set up" when an included unit needs one that is missing), and they get
+list as rows like actions ("Ops not set up" when an included brick needs one that is missing), and they get
 Working / Broken marks under a new `ops` scope only if Vira wants them marked separately (question below).
 
 ---
@@ -651,7 +651,7 @@ would feed these same community recommendations and benchmark summaries, privacy
 
 ### 5.1 The idea
 
-Contributors add features of five kinds: **subject types**, **units**, **workflows**, **nodes**
+Contributors add features of five kinds: **subject types**, **bricks**, **workflows**, **nodes**
 (ComfyUI packs and pipeline ops) and **art style packs** (Part 6). Over time the repo holds many ways to make
 things. A user (or an agent) should be able to ask for an outcome in plain words ("an 8-direction hero with
 swappable outfits", "a seamless dungeon floor with Wang edges", "a talking shopkeeper in the market") and get a
@@ -679,17 +679,17 @@ styles: [any]                   # or the style packs it is known to work with
 fits: [16gb]                    # profiles it has evidence for (benchmarks or marks); others: unknown
 ```
 
-Scenarios live where units do: DepthDriver's `scenarios/` (generic, expanded on the fixture game in CI), the
+Scenarios live where bricks do: DepthDriver's `scenarios/` (generic, expanded on the fixture game in CI), the
 game repo (`depthdriver/scenarios/`), and later packages.
 
 ### 5.3 How DepthDriver picks or suggests a route
 
 1. **Match.** The request is matched against `label` and `asks` (keywords and synonyms; an optional local model
    may rank later, never required, never a cloud call). The studio shows up to three matches.
-2. **Resolve.** For each match: which types, units, ops and workflow kinds the game already has, which would be
+2. **Resolve.** For each match: which types, bricks, ops and workflow kinds the game already has, which would be
    added, and how each workflow pick fits this PC's profile. Build list states decide the wording: Working,
    Untested, Broken, Not set up yet.
-3. **Explain.** One plain card per route: "Makes a hero and outfits. Uses 3 units you have and 1 new one
+3. **Explain.** One plain card per route: "Makes a hero and outfits. Uses 3 bricks you have and 1 new one
    (Paper-doll). Pictures and 3D fit this PC; animation is not set up yet (arrives in M7)."
 4. **Apply.** "Use this" adds what is missing to the game (types, includes, recipes), creates the subject
    outlines with their links, and opens the first step. Nothing generates until a step runs. It is a normal,
@@ -793,7 +793,7 @@ Not fixed (bigger than a config default; questions 32 to 34):
 
 ---
 
-## Part 7. The signal chain: stages, steps and units
+## Part 7. The signal chain: stages, steps and bricks
 
 This part replaces the first draft's "finish action" (questions 32 and 33 in the first draft). It is Vira's model,
 from her answer on 2026-12-05, written out so she can check it. **Everything here is a proposal for her review;
@@ -845,12 +845,11 @@ decision.
   stored as a small edit list (`insert`, `remove`, `move`, `bypass` on step instance ids) relative to what it
   inherits from, so upgrading a pack's defaults does not erase a subject's own edits. Where each layer is stored
   is open (S5).
-- **Units are ready-made pieces of a chain.** A unit (name pending, "Bricks" in Vira's suggestion) is a named,
-  versioned group of steps plus the places they may sit (`stage: finish, after: model`). Including a unit
-  *inserts* its steps into the chain; removing it removes them; units can be moved and recombined. This is Vira's
+- **Bricks are ready-made pieces of a chain.** A brick is a named, versioned group of steps plus the places they may sit (`stage: finish, after: model`). Including a brick
+  *inserts* its steps into the chain; removing it removes them; bricks can be moved and recombined. This is Vira's
   "building blocks that can be combined and re-arranged to add and remove steps". So: **stages** are the fixed
-  order skeleton, **steps** are the atoms, **units** are the removable bundles of steps. A type is a default list
-  of units plus its own steps. The paper-doll (Part 1.8) becomes a unit that adds its steps to Extras and Make.
+  order skeleton, **steps** are the atoms, **bricks** are the removable bundles of steps. A type is a default list
+  of bricks plus its own steps. The paper-doll (Part 1.8) becomes a brick that adds its steps to Extras and Make.
 - **Style lock** still applies to every generating step in the chain; a step instance may add to it per step the
   way 1.5 describes, never replace it.
 
@@ -888,7 +887,7 @@ small steps (a pixelate pass) approving each would be noise. Whether approval is
 
 - **Benchmarks (Part 4):** a "setup" can include a chain variant, so a suite can test *where* pixelate goes, with
   accuracy scored by the checklist (4.3) and misses flagged (4.5a).
-- **Scenario routing (Part 5):** a scenario lists units and may carry chain edits; "Built from parts" routes can
+- **Scenario routing (Part 5):** a scenario lists bricks and may carry chain edits; "Built from parts" routes can
   rearrange freely (never blocked).
 - **Style packs (Part 6):** default chains, plus sizes and preview mode.
 - **Game data (Part 3):** the lore/description tag pool (3.3a) feeds the Idea stage's prompts.
@@ -901,7 +900,7 @@ small steps (a pixelate pass) approving each would be noise. Whether approval is
 
 ### 7.6 Two honest limits
 
-- **One ComfyUI graph or many?** Vira describes units as adding and removing steps in "the final ComfyUI workflow
+- **One ComfyUI graph or many?** Vira describes bricks as adding and removing steps in "the final ComfyUI workflow
   for their subjects". Today each generative step is its own saved workflow and DepthDriver passes files between
   them. Splicing several steps' nodes into one big graph is possible but harder (node pack clashes, VRAM from two
   model families at once, harder to benchmark one step). Generative steps stay saved ComfyUI workflows either
@@ -909,12 +908,12 @@ small steps (a pixelate pass) approving each would be noise. Whether approval is
 - **Guardrails versus freedom.** Her principle for routing is "never block free assembly". For the chain this means
   warnings, not walls, unless she says some combinations must be refused (S4).
 
-### 7.7 Open questions for Vira (signal chain; none decided)
+### 7.7 Open questions for Vira (signal chain; S1 to S9 open, S10 decided)
 
 | # | Question | Options and note |
 |---|---|---|
 | S1 | **The stage list.** Are the five stages (Idea, Shape, Extras, Make, Finish) fixed for every type, set per type, or supplied by the style pack? Are those the names and the right split? | Fixed is simplest to explain; per type is flexible. |
-| S2 | **One graph or many.** Do the units' generative steps compile into one ComfyUI workflow per subject, or stay separate saved workflows run in sequence with files passed between? | See 7.6. A sequence is what exists today and is easier to benchmark and mark. |
+| S2 | **One graph or many.** Do the bricks' generative steps compile into one ComfyUI workflow per subject, or stay separate saved workflows run in sequence with files passed between? | See 7.6. A sequence is what exists today and is easier to benchmark and mark. |
 | S3 | **Marks.** Per kind (A), per instance (B), or both (C)? And do the existing `type/step/pixel` marks migrate to "pixelate, end of Finish"? | See 7.4. |
 | S4 | **Cable mismatches** (a step that cannot take what the previous one makes): warn, or block? | Warn matches "never block free assembly". |
 | S5 | **Where each layer's edits are stored** (pack, game, type, one subject) and whether a subject's own chain edits are committed with its record. | Committed with the record is reviewable in git. |
@@ -922,7 +921,7 @@ small steps (a pixelate pass) approving each would be noise. Whether approval is
 | S7 | **The Extras (FX loop) stage**: is it a side chain whose result is mixed back (layers, pieces, variants), or just another ordered list? | Decides whether chains can branch. |
 | S8 | **Same step in several places**: should two instances share one set of settings (change once, applies everywhere) or each have their own? | Own settings is the default in 7.2. |
 | S9 | **Preview at any point.** Should the studio let you look at the picture as it is after any step (like a tuner), including steps that were switched off? | Cheap if each step saves its output. |
-| S10 | **Name.** Final name for the reusable pieces (Bricks, Features, Units, ...), which also decides file and key names. | See the note at the top. PENDING. |
+| S10 | **Name.** | **Decided: Bricks.** File and key names move to `bricks` in code later (roadmap item `bricks-rename`). |
 
 ---
 
@@ -946,8 +945,9 @@ Vira answered by annotating the list. Any question she did not annotate takes th
   improvement.
 - **Routing (28, 31):** community-standard "untested together" labels, but free assembly is never blocked;
   anecdotal notes allowed and labeled.
+- **Name (1):** the reusable pieces are called **Bricks**.
 - **Pixel and finish (32): redesigned** as the signal-chain model (Part 7): stages, steps that can sit at many
-  positions, style packs supplying default chains, units as removable pieces. Replaces the `finish` action.
+  positions, style packs supplying default chains, bricks as removable pieces. Replaces the `finish` action.
 - **Security contact (40):** viraxvespa@gmail.com. Private vulnerability reporting was chosen too; it was **not
   yet switched on** when this was written (the API call needs more permission than the available token has, so
   the repository owner turns it on in Settings, Code security). `SECURITY.md` offers the email now.
@@ -955,25 +955,24 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 
 **Still open (PENDING), for Vira:**
 
-1. **Name** for the reusable pieces (Q1): Bricks, Features, or something else.
-2. **How to retire the old pipeline code (Q7):** she wants all pre-DepthDriver and old partial unified pipeline
+1. **How to retire the old pipeline code (Q7):** she wants all pre-DepthDriver and old partial unified pipeline
    code ported and deleted from the reference game soon so its old pipeline branch can close; the approach is not yet agreed.
-3. **Default sizes (Q34):** unchanged (128/256) until she tests in the reference game.
-4. **Signal-chain questions S1 to S10** (7.7): stage list, one ComfyUI graph or a sequence, mark granularity,
+2. **Default sizes (Q34):** unchanged (128/256) until she tests in the reference game.
+3. **Signal-chain questions S1 to S9** (7.7): stage list, one ComfyUI graph or a sequence, mark granularity,
    cable mismatches, where edits live, approval granularity, the Extras stage, shared settings, preview at any
-   step, naming.
-5. **Tag picking (Q42).**
+   step.
+4. **Tag picking (Q42).**
 
 ### The questions
 
-**Units**
+**Bricks**
 
 1. **What to call them.** (a) "Subflows" in docs and code, "blocks" on screen. (b) "Routers" everywhere.
    (c) "Blocks" everywhere. **Rec: (a)**: "router" means something else to most developers; the studio already
-   speaks plain words. *(Vira's answer: maybe "Bricks" or "Features" instead.)*
-    - *Status:* **PENDING (name).** Vira suggests **Bricks** or **Features**: building blocks combined and rearranged to add and remove steps in a subject's final ComfyUI workflow. Not decided; this draft says "unit" as a placeholder. Asked of her separately.
-2. **Step ids inside a unit.** (a) Prefixed with the `as` name (`doll.offsets`). (b) Unprefixed, collisions are
-   a `dd check` error. **Rec: (a)**: two units of one kind on a type stay possible and marks never collide.
+   speaks plain words. *(Vira's answer: **Bricks**.)*
+    - *Status:* **Decided (Vira): "Bricks".** Building blocks that are combined and rearranged to add and remove steps in a subject's final ComfyUI workflow. Prose uses "brick"; code keys (`subflow`, `blocks:`, `dd.subflow/1`) are renamed to `bricks` later (roadmap item `bricks-rename`).
+2. **Step ids inside a brick.** (a) Prefixed with the `as` name (`doll.offsets`). (b) Unprefixed, collisions are
+   a `dd check` error. **Rec: (a)**: two bricks of one kind on a type stay possible and marks never collide.
     - *Status:* **Decided: rec (a)** (no objection).
 3. **How much a type may override.** (a) Relabel, help, add fields, tighten required only. (b) Anything, merged.
    (c) Nothing; fork to change. **Rec: (a)**.
@@ -981,14 +980,14 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 4. **Version pinning.** (a) Major pin (`paperdoll@1`), newest minor used. (b) Exact pin. (c) No versions.
    **Rec: (a)**, with the per-subject `blocks` record so upgrades flag subjects.
     - *Status:* **Decided: rec (a).**
-5. **Where community units live.** (a) In-repo `subflows/` plus game-repo `depthdriver/subflows/` now,
+5. **Where community bricks live.** (a) In-repo `subflows/` plus game-repo `depthdriver/subflows/` now,
    packages later. (b) Packages from day one. (c) In-repo only. **Rec: (a)**.
     - *Status:* **Decided: rec (a).**
-6. **Paper-doll scope.** (a) One `paperdoll` unit with optional `traits` and `defaults` steps. (b) Split into
+6. **Paper-doll scope.** (a) One `paperdoll` brick with optional `traits` and `defaults` steps. (b) Split into
    `paperdoll` (pieces, restack, offsets) and `customization` (traits, presets). **Rec: (b)**: the reference game's character
    uses both, an equipment-only game would use only the first.
-    - *Status:* **Decided: rec (b)**, split into two units (no objection).
-7. **When to migrate the reference game's character type to units.** (a) With the milestone that wires the unit's actions
+    - *Status:* **Decided: rec (b)**, split into two bricks (no objection).
+7. **When to migrate the reference game's character type to bricks.** (a) With the milestone that wires the brick's actions
    (M7 for overlay and restack). (b) Now, as YAML only. **Rec: (a)**: no behavior to test before then.
     - *Status:* **PENDING (approach).** Vira wants all pre-DepthDriver pipeline code and the old partial unified pipeline ported to DepthDriver and deleted from the reference game as soon as possible, so its old pipeline branch can close. That replaces rec (a)'s timing; the approach is being settled with her. Recorded here only; the reference game is untouched.
 
@@ -1091,7 +1090,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 
 32. **The `pixel` action.** (a) Rename to a generic `finish` action driven by the style pack, keep `pixel` as an
     alias until M9, migrate mark keys. (b) Keep `pixel` and add `finish`. (c) Keep `pixel` only. **Rec: (a)**.
-    - *Status:* **REDESIGNED (Vira).** Not a `finish` action: Finish is a **stage** of a subject's signal chain, and pixelate is a **step** that can be placed at many points, like a compression pedal. See Part 7, which also lists the new open questions (S1 to S10). Roadmap item `signal-chain`.
+    - *Status:* **REDESIGNED (Vira).** Not a `finish` action: Finish is a **stage** of a subject's signal chain, and pixelate is a **step** that can be placed at many points, like a compression pedal. See Part 7, which also lists the new open questions (S1 to S9). Roadmap item `signal-chain`.
 33. **Preview rendering.** (a) Follow the pack's `preview` (crisp or smooth), smooth when no pack. (b) Crisp
     everywhere. **Rec: (a)**. Small change, held back because it changes how the reference game's studio looks
     unless its config says `preview = crisp`.
@@ -1099,7 +1098,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 34. **Default sizes without a pack.** (a) Keep 128/256. (b) Neutral larger defaults (for example 512/1024); the
     pixel-art pack sets 128/256. **Rec: (b)** together with 32; the reference game sets its sizes explicitly.
     - *Status:* **PENDING (Vira's testing).** Do not lock defaults. Keep the current 128/256 and revisit after she tests in the reference game once the studio is running.
-35. **Where style packs live.** (a) The same three tiers as units (DepthDriver `styles/`, game repo, packages
+35. **Where style packs live.** (a) The same three tiers as bricks (DepthDriver `styles/`, game repo, packages
     later). (b) Game repo only. **Rec: (a)**.
     - *Status:* **Decided: rec (a).**
 36. **References in packs.** (a) Only pictures the contributor made or CC0, under a size cap. (b) Text only.
@@ -1127,8 +1126,8 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 
 **New questions from this revision**
 
-41. **The signal-chain questions S1 to S10** (stage list, one graph or many, marks, cable mismatches, where edits
-    are stored, approval, the Extras stage, shared settings, preview at any step, the name). They are listed in
+41. **The signal-chain questions S1 to S9** (stage list, one graph or many, marks, cable mismatches, where edits
+    are stored, approval, the Extras stage, shared settings, preview at any step). They are listed in
     7.7. **PENDING.**
 42. **How are tags picked from lore and descriptions?** (a) Written by hand as a tag list on each record. (b) A
     local model suggests phrases for a person to accept. (c) Both. No recommendation yet; it affects how much work
