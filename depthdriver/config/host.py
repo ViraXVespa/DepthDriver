@@ -15,6 +15,7 @@ from pathlib import Path
 DEFAULTS: dict = {
     "comfy": {"url": "http://127.0.0.1:8188", "root": "", "output": "", "models": ""},
     "blender": {"path": ""},
+    "rig": {"make_it_animatable": "", "skintokens": ""},
     "ollama": {"url": "http://127.0.0.1:11434"},
     "gpu": {"vram_gb": 16, "profile": "16gb"},
     "studio": {"host": "0.0.0.0", "port": 8189, "pin": ""},
@@ -38,6 +39,10 @@ models = ""      # Only if models live outside <root>/models
 
 [blender]
 path = ""        # blender executable; empty means look on PATH and in the usual install folders
+
+[rig]
+make_it_animatable = ""   # optional: a Make-It-Animatable v2 checkout (dd checks it can run; it is not shipped)
+skintokens = ""           # optional: a SkinTokens checkout
 
 [gpu]
 vram_gb = 16

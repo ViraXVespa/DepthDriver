@@ -1,0 +1,61 @@
+"""Godot TileSet export for Wang / blob sheets: mask tables, peering bits, packing, the .tres text."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.export.godot import tileset as T
+
+
+class Masks(unittest.TestCase):
+    def test_counts(self):
+        self.assertEqual(len(T.masks("wang-corner-16")), 16)
+        self.assertEqual(len(T.masks("wang-edge-16")), 16)
+        self.assertEqual(len(T.masks("blob-47")), 47)
+        self.assertEqual(T.masks("seamless"), [0])
+        with self.assertRaises(ValueError):
+            T.masks("hex")
+
+    def test_blob_corner_needs_both_sides(self):
+        for m in T.blob_masks():
+            if m & 16:
+                self.assertTrue(m & 1 and m & 2)
+            if m & 128:
+                self.assertTrue(m & 1 and m & 8)
+
+    def test_peering(self):
+        self.assertEqual(dict(T.peering("wang-corner-16", 5)),
+                         {"top_left_corner": 1, "top_right_corner": 0, "bottom_right_corner": 1, "bottom_left_corner": 0})
+        self.assertEqual(len(T.peering("blob-47", 255)), 8)
+
+    def test_neighbour_masks_are_in_the_table(self):
+        grid = [[((x * 3 + y * 5) % 7) < 3 for x in range(7)] for y in range(7)]
+        for kind in ("wang-corner-16", "wang-edge-16", "blob-47"):
+            allowed = set(T.masks(kind))
+            for y in range(6):
+                for x in range(6):
+                    self.assertIn(T.neighbour_mask(kind, grid, x, y), allowed, kind)
+
+
+class Write(unittest.TestCase):
+    def test_pack_and_tres(self):
+        tiles = {m: Image.new("RGBA", (16, 16), (m * 10 % 255, 0, 0, 255)) for m in T.masks("wang-corner-16")}
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = T.write("wang-corner-16", tiles, Path(tmp), "grass-dirt", res_folder="res://tiles/", first="grass", second="dirt")
+            sheet = Image.open(Path(tmp) / doc["sheet"])
+            self.assertEqual(sheet.size, (64, 64))
+            self.assertEqual(sheet.getpixel((16, 0))[0], 10)
+            text = (Path(tmp) / doc["tileset"]).read_text()
+        self.assertIn('path="res://tiles/grass-dirt-sheet.png"', text)
+        self.assertIn("terrain_set_0/mode = 1", text)
+        self.assertIn("3:3/0/terrains_peering_bit/bottom_left_corner = 1", text)
+        self.assertIn('terrain_set_0/terrain_1/name = "dirt"', text)
+
+    def test_missing_tile_fails(self):
+        with self.assertRaisesRegex(ValueError, "missing"):
+            T.pack("wang-edge-16", {0: Image.new("RGBA", (8, 8))})
+
+
+if __name__ == "__main__":
+    unittest.main()
