@@ -759,7 +759,27 @@ class Backend:
     def body_for(self, cmd: str, subject_id: str | None, args: dict):
         if cmd == "export":
             return lambda job: self._export(job, subject_id, args)
+        if cmd == "pixel":
+            return lambda job: self._pixel(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
+
+    def _pixel(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Shrink a picture to the game canvas and keep its colours clean (the pixel finish)."""
+        from PIL import Image
+
+        from depthdriver.drivers import finish
+
+        job.emit("stage", "Shrinking to game size", 30)
+        src = self.resolve_file(str(args.get("image") or ""))
+        doc = self._load(subject_id) if subject_id else None
+        palette = (self.game.style_for(doc["type"]).get("palette") if doc else None) or None
+        size = int(self.game.export.get("canvas_px") or 128)
+        out = finish.pixel(Image.open(src), size, palette=palette)
+        dest = self.wip() / "gen" / f"{subject_id or 'pixel'}-pixel-{job.id[:6]}.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        job.emit("log", f"pixel art {out.width}x{out.height} from {src.name}")
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _export(self, job: Job, subject_id: str, args: dict) -> dict:
         if job.cancel_requested:
