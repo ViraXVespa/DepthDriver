@@ -1,7 +1,7 @@
 name: Claims
 
-# Claim before you start. Comment `/claim` on an open issue to take it, `/release` to give it up.
-# A daily sweep warns and then frees claims where nothing has happened. Settings: .github/claims.yml.
+# Claim before you start. Comment `/claim` on an open issue to take it, `/checkin` to show you are still on it, `/release` to give it up.
+# A sweep every 30 minutes warns and then frees claims where nothing has happened. Settings: .github/claims.yml.
 # Uses only the built-in GITHUB_TOKEN. The script runs from the default branch and never checks out or runs
 # code from a pull request; the comment text is read from the event file, not put into a shell command.
 
@@ -11,7 +11,7 @@ on:
   issues:
     types: [closed]
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -24,8 +24,11 @@ jobs:
   command:
     if: >-
       github.event_name == 'issues' ||
-      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
-       (contains(github.event.comment.body, '/claim') || contains(github.event.comment.body, '/release')))
+      (github.event_name == 'issue_comment' && (
+        (!github.event.issue.pull_request &&
+         (contains(github.event.comment.body, '/claim') || contains(github.event.comment.body, '/release') ||
+          contains(github.event.comment.body, '/checkin'))) ||
+        (github.event.issue.pull_request && contains(github.event.comment.body, '/checkin'))))
     runs-on: ubuntu-latest
     permissions:
       contents: read

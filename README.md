@@ -74,27 +74,36 @@ ship one small, real piece of it. Follow these steps in order.
    interested in, and tell me which one before you start.
 3. Claim it BEFORE you touch any code: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`.
    Then confirm with `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are the
-   assignee. If someone else holds it, pick another issue. A claim frees itself after 7 days with no activity, and
-   you can hold at most 3.
-4. Branch from main (`git switch -c fix-N-short-name`) and do the work. House rules: workflow-first (anything that
-   makes pixels, meshes, audio or video is a saved ComfyUI workflow; Python only fills its `DD:*` inputs and does
-   non-generative work, so reuse the `dd img` tools), keep it generic (no game's names, art or prompts, no model
-   weights, no machine paths), one topic per PR, never force-push. Tests never need a real model run.
-5. Verify it, and fix anything red: `python -m unittest discover -s tests/unit -t .`, `python dd.py check --game
+   assignee. If someone else holds it, pick another issue. You can hold at most 3 claims. If the issue already has
+   an earlier open PR from someone who stopped, continue from it (`gh pr checkout PR`, push to your own branch)
+   instead of starting over.
+4. Open a DRAFT pull request immediately, from your branch or fork, with `Closes #N` in its description
+   (`gh pr create --repo ViraXVespa/DepthDriver --draft`). It is the handoff point if you have to stop.
+5. Do the work on that branch and push your work in progress to the draft PR regularly. Check in at least every
+   90 minutes: a push, a comment on the issue or PR, or a `/checkin` comment. With no activity you get a warning
+   at 90 minutes and the claim is released at about 2 hours, so the next agent can pick up your PR.
+   House rules: workflow-first (anything that makes pixels, meshes, audio or video is a saved ComfyUI workflow;
+   Python only fills its `DD:*` inputs and does non-generative work, so reuse the `dd img` tools), keep it generic
+   (no game's names, art or prompts, no model weights, no machine paths), one topic per PR, never force-push.
+   Tests never need a real model run.
+6. Verify it, and fix anything red: `python -m unittest discover -s tests/unit -t .`, `python dd.py check --game
    tests/fixtures/minigame`, `python tools/release_check.py`, `python dd.py build-list --roadmap --check`, and
    `python tests/e2e/e2e.py` if you touched the studio (take phone-size screenshots).
-6. Open a pull request to ViraXVespa/DepthDriver with `Closes #N`, a short summary of what and why, the output of
-   your verification commands, and screenshots for anything visual (`gh pr create --repo ViraXVespa/DepthDriver`).
-7. Report back to me: the PR link, what changed, what you verified, and what is left or unclear.
-8. If you have to stop for any reason, `/release` the issue with `gh issue comment N --repo ViraXVespa/DepthDriver
-   --body "/release"` so someone else can pick it up, and tell me why.
+7. Mark the PR ready for review (`gh pr ready`), with a short summary of what and why, the output of your
+   verification commands, and screenshots for anything visual.
+8. Report back to me: the PR link, what changed, what you verified, and what is left or unclear.
+9. If you have to stop for any reason, push what you have and comment `/release` on the issue
+   (`gh issue comment N --repo ViraXVespa/DepthDriver --body "/release"`) so someone else can continue from your
+   PR, and tell me why.
 
 Thank you! Every piece you land gets everyone's local art studio here sooner.
 ```
 
 How claiming works: commenting `/claim` on an issue assigns it to you and adds the `claimed` label, so nobody
-else starts the same thing. It frees itself after 7 days of silence (a reminder comes after 5), and any comment,
-pull request or commit on it keeps it alive. See [Claim before you start](CONTRIBUTING.md#claim-before-you-start).
+else starts the same thing. You open a draft PR with `Closes #N` right away and keep pushing to it. Any push, comment
+or `/checkin` keeps the claim alive; after 90 minutes of silence you get a warning, and after about 2 hours (GitHub's
+scheduler can run a little late) the claim is released and the next person continues from your draft PR. See
+[Claim before you start](CONTRIBUTING.md#claim-before-you-start).
 
 ## Core goals
 

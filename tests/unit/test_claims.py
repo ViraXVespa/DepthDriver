@@ -71,8 +71,8 @@ class FakeGh:
     def pr_events(self, p):
         return self.prs[p]["events"]
 
-    def add_pr(self, number, issue, author, at, events=()):
-        self.prs[number] = {"author": author, "created_at": cl.fmt_time(at), "events": [{"at": cl.fmt_time(a), "who": w, "kind": k} for a, w, k in events]}
+    def add_pr(self, number, issue, author, at, events=(), state="open"):
+        self.prs[number] = {"author": author, "created_at": cl.fmt_time(at), "state": state, "events": [{"at": cl.fmt_time(a), "who": w, "kind": k} for a, w, k in events]}
         self.issues[issue]["prs"].append(number)
 
 
@@ -82,8 +82,8 @@ def make(now=T0, **cfg):
     return gh, cl.Claims(gh, config, now=now)
 
 
-def at(days, hours=0):
-    return T0 + timedelta(days=days, hours=hours)
+def at(minutes):
+    return T0 + timedelta(minutes=minutes)
 
 
 class Commands(unittest.TestCase):
@@ -91,6 +91,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(cl.command_of("/claim"), "claim")
         self.assertEqual(cl.command_of("\n  /Claim please"), "claim")
         self.assertEqual(cl.command_of("/release"), "release")
+        self.assertEqual(cl.command_of("/checkin pushed the parser"), "checkin")
         self.assertIsNone(cl.command_of("I would /claim this"))
         self.assertIsNone(cl.command_of("thanks\n/claim"))
         self.assertIsNone(cl.command_of("/claimed already"))
@@ -100,15 +101,28 @@ class Commands(unittest.TestCase):
         gh.add_issue(1)
         ev = lambda body, who="ana", **kw: {"action": "created", "issue": {"number": 1}, "comment": {"body": body, "user": user(who), **kw}}  # noqa: E731
         self.assertEqual(cl.run_event(c, "issue_comment", ev("hello")), "ignored")
-        self.assertIn("ignored", cl.run_event(c, "issue_comment", {**ev("/claim"), "issue": {"number": 1, "pull_request": {}}}))
+        pr = {**ev("/claim"), "issue": {"number": 1, "pull_request": {}}}
+        self.assertIn("ignored", cl.run_event(c, "issue_comment", pr))      # /claim means nothing on a PR
         bot = ev("/claim"); bot["comment"]["user"] = BOT
         self.assertIn("ignored", cl.run_event(c, "issue_comment", bot))
         self.assertEqual(cl.run_event(c, "issue_comment", ev("/claim")), "claimed")
+        self.assertEqual(cl.run_event(c, "issue_comment", ev("/checkin")), "checked-in")
         self.assertEqual(cl.run_event(c, "issue_comment", ev("/release", author_association="NONE")), "released")
+
+    def test_checkin_from_the_pull_request(self):
+        gh, c = make()
+        gh.add_issue(1); gh.add_issue(30)          # 30 is the pull request's own conversation
+        c.claim(1, "ana")
+        pr_event = lambda who, body: {"action": "created", "issue": {"number": 30, "pull_request": {}, "body": "Closes #1"},  # noqa: E731
+                                      "comment": {"body": body, "user": user(who)}}
+        self.assertEqual(cl.run_event(c, "issue_comment", pr_event("ana", "/checkin")), "checked-in")
+        self.assertIn("Checked in", gh.issues[1]["comments"][-1]["body"])
+        self.assertEqual(cl.run_event(c, "issue_comment", pr_event("bo", "/checkin")), "pr-checkin-unlinked")
+        self.assertEqual(cl.run_event(c, "issue_comment", pr_event("ana", "looks good")), "ignored (pull request)")
 
 
 class Claim(unittest.TestCase):
-    def test_claim_assigns_labels_and_says_when_it_expires(self):
+    def test_claim_assigns_labels_and_explains_the_draft_pr_and_checkins(self):
         gh, c = make()
         gh.add_issue(7)
         self.assertEqual(c.claim(7, "ana"), "claimed")
@@ -116,21 +130,33 @@ class Claim(unittest.TestCase):
         self.assertEqual(gh.issues[7]["labels"], ["claimed"])
         body = gh.issues[7]["comments"][-1]["body"]
         self.assertIn("@ana is on it", body)
-        self.assertIn("2026-12-08 12:00 UTC", body)        # 7 days after the claim
+        self.assertIn("draft pull request", body)
         self.assertIn("Closes #7", body)
+        self.assertIn("every 90 minutes", body)
+        self.assertIn("released at 2 hours", body)
+        self.assertIn("14:00 UTC", body)                    # claimed 12:00 + 2 hours
+        self.assertIn("/checkin", body)
         self.assertEqual(cl.read_marker(body)[0], "claim")
 
     def test_already_claimed_names_the_holder_and_expiry(self):
         gh, c = make()
         gh.add_issue(7)
         c.claim(7, "ana")
-        c2 = cl.Claims(gh, c.cfg, now=at(1))
+        c2 = cl.Claims(gh, c.cfg, now=at(30))
         self.assertEqual(c2.claim(7, "bo"), "taken")
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])              # one claimant only
         reply = gh.issues[7]["comments"][-1]["body"]
         self.assertIn("@ana", reply)
-        self.assertIn("2026-12-08 12:00 UTC", reply)
+        self.assertIn("14:00 UTC", reply)
         self.assertIn("Thanks", reply)
+
+    def test_expiry_shown_moves_with_activity(self):
+        gh, c = make()
+        gh.add_issue(7)
+        c.claim(7, "ana")
+        gh.say(7, user("ana"), "still here", at=at(60))
+        c.claim(7, "bo")
+        self.assertIn("15:00 UTC", gh.issues[7]["comments"][-1]["body"])
 
     def test_holder_claiming_again_is_told_so(self):
         gh, c = make()
@@ -151,6 +177,17 @@ class Claim(unittest.TestCase):
         gh.add_issue(7, state="closed")
         self.assertEqual(c.claim(7, "ana"), "closed")
         self.assertEqual(gh.issues[7]["labels"], [])
+
+    def test_new_claimant_is_pointed_at_earlier_open_work(self):
+        gh, c = make()
+        gh.add_issue(7)
+        gh.add_pr(20, 7, "ana", at(-300))
+        gh.add_pr(21, 7, "cy", at(-200), state="closed")
+        c.claim(7, "bo")
+        body = gh.issues[7]["comments"][-1]["body"]
+        self.assertIn("#20 (by @ana)", body)
+        self.assertNotIn("#21", body)
+        self.assertIn("instead of starting over", body)
 
     def test_claim_still_works_when_github_will_not_assign(self):
         gh, c = make()
@@ -181,6 +218,30 @@ class Claim(unittest.TestCase):
         self.assertEqual(c.claim(2, "ana"), "limit")
 
 
+class Checkin(unittest.TestCase):
+    def test_holder_checks_in_and_sees_the_new_deadline(self):
+        gh, c = make()
+        gh.add_issue(7)
+        c.claim(7, "ana")
+        c2 = cl.Claims(gh, c.cfg, now=at(80))
+        self.assertEqual(c2.checkin(7, "ana"), "checked-in")
+        self.assertIn("15:20 UTC", gh.issues[7]["comments"][-1]["body"])    # now + 2 hours
+
+    def test_others_cannot_check_in(self):
+        gh, c = make()
+        gh.add_issue(7)
+        c.claim(7, "ana")
+        self.assertEqual(c.checkin(7, "bo"), "not-holder")
+        self.assertIn("@ana", gh.issues[7]["comments"][-1]["body"])
+
+    def test_checkin_counts_as_activity(self):
+        gh, c = make()
+        gh.add_issue(7)
+        c.claim(7, "ana")
+        gh.say(7, user("ana"), "/checkin", at=at(100))      # the comment is what counts
+        self.assertEqual(cl.Claims(gh, c.cfg, now=at(130)).sweep(), [(7, "active")])
+
+
 class Release(unittest.TestCase):
     def setUp(self):
         self.gh, self.c = make()
@@ -191,8 +252,17 @@ class Release(unittest.TestCase):
         self.assertEqual(self.c.release_by(7, "ana", "NONE"), "released")
         self.assertEqual(self.gh.issues[7]["assignees"], [])
         self.assertEqual(self.gh.issues[7]["labels"], [])
-        self.assertIn("free again", self.gh.issues[7]["comments"][-1]["body"])
+        body = self.gh.issues[7]["comments"][-1]["body"]
+        self.assertIn("free again", body)
+        self.assertIn("had not opened a pull request", body)
         self.assertEqual(self.c.claim(7, "bo"), "claimed")                 # and someone else can take it
+
+    def test_release_points_at_the_draft_pr(self):
+        self.gh.add_pr(20, 7, "ana", at(5))
+        self.c.release_by(7, "ana", "NONE")
+        body = self.gh.issues[7]["comments"][-1]["body"]
+        self.assertIn("#20", body)
+        self.assertIn("gh pr checkout 20", body)
 
     def test_maintainer_releases_anyones_claim(self):
         self.assertEqual(self.c.release_by(7, "maint", "OWNER"), "released")
@@ -224,73 +294,108 @@ class Sweep(unittest.TestCase):
         gh.clock = now                     # comments the sweep posts are stamped with the sweep time
         return cl.Claims(gh, dict(cl.DEFAULTS) | cfg, now=now).sweep()
 
+    def test_defaults_are_90_and_120_minutes(self):
+        self.assertEqual((cl.DEFAULTS["warn_minutes"], cl.DEFAULTS["release_minutes"]), (90, 120))
+
     def test_quiet_claim_is_left_alone_before_the_warning(self):
         gh = self.claimed()
-        self.assertEqual(self.sweep(gh, at(4, 23)), [(7, "active")])
+        self.assertEqual(self.sweep(gh, at(89)), [(7, "active")])
         self.assertEqual(len(gh.issues[7]["comments"]), 1)
 
-    def test_warning_after_five_days_once(self):
+    def test_warning_at_90_minutes_once(self):
         gh = self.claimed()
-        self.assertEqual(self.sweep(gh, at(5)), [(7, "warned")])
+        self.assertEqual(self.sweep(gh, at(90)), [(7, "warned")])
         warn = gh.issues[7]["comments"][-1]["body"]
         self.assertIn("@ana", warn)
-        self.assertIn("2026-12-08 12:00 UTC", warn)
+        self.assertIn("14:00 UTC", warn)
+        self.assertIn("Open a **draft pull request**", warn)             # none opened yet
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])               # still held
-        self.assertEqual(self.sweep(gh, at(6)), [(7, "already-warned")])   # no second warning
+        self.assertEqual(self.sweep(gh, at(105)), [(7, "already-warned")])  # no second warning
         self.assertEqual(len(gh.issues[7]["comments"]), 2)
 
-    def test_release_after_seven_days(self):
+    def test_warning_when_a_pr_exists_asks_for_a_push(self):
         gh = self.claimed()
-        self.assertEqual(self.sweep(gh, at(7)), [(7, "released")])
+        gh.add_pr(20, 7, "ana", at(10))
+        self.sweep(gh, at(100))
+        self.assertIn("Push your work in progress", gh.issues[7]["comments"][-1]["body"])
+
+    def test_release_at_two_hours_with_a_link_to_the_draft_pr(self):
+        gh = self.claimed()
+        gh.add_pr(20, 7, "ana", at(10), events=[(at(11), "ana", "commit")])
+        self.assertEqual(self.sweep(gh, at(131)), [(7, "released")])      # last push at minute 11: 120 idle minutes
         self.assertEqual(gh.issues[7]["assignees"], [])
         self.assertEqual(gh.issues[7]["labels"], [])
-        self.assertIn("free again", gh.issues[7]["comments"][-1]["body"])
-        self.assertEqual(self.sweep(gh, at(8)), [])                         # nothing left to look at
+        body = gh.issues[7]["comments"][-1]["body"]
+        self.assertIn("free again", body)
+        self.assertIn("#20", body)
+        self.assertEqual(self.sweep(gh, at(140)), [])                      # nothing left to look at
+
+    def test_release_without_any_pr_says_so(self):
+        gh = self.claimed()
+        self.assertEqual(self.sweep(gh, at(120)), [(7, "released")])
+        self.assertIn("nothing to continue from", gh.issues[7]["comments"][-1]["body"])
+
+    def test_exactly_119_minutes_is_not_released(self):
+        gh = self.claimed()
+        self.assertEqual(self.sweep(gh, at(119)), [(7, "warned")])
+
+    def test_released_work_can_be_continued_by_the_next_claimant(self):
+        gh = self.claimed()
+        gh.add_pr(20, 7, "ana", at(10))
+        self.sweep(gh, at(200))
+        c = cl.Claims(gh, dict(cl.DEFAULTS), now=at(205))
+        self.assertEqual(c.claim(7, "bo"), "claimed")
+        self.assertIn("#20 (by @ana)", gh.issues[7]["comments"][-1]["body"])
 
     def test_holder_comment_resets_the_clock(self):
         gh = self.claimed()
-        gh.say(7, user("ana"), "making progress", at=at(4))
-        self.assertEqual(self.sweep(gh, at(8)), [(7, "active")])            # 4 idle days
-        self.assertEqual(self.sweep(gh, at(9)), [(7, "warned")])
-        self.assertEqual(self.sweep(gh, at(11)), [(7, "released")])
+        gh.say(7, user("ana"), "making progress", at=at(60))
+        self.assertEqual(self.sweep(gh, at(140)), [(7, "active")])         # 80 idle minutes
+        self.assertEqual(self.sweep(gh, at(150)), [(7, "warned")])
+        self.assertEqual(self.sweep(gh, at(180)), [(7, "released")])
 
     def test_other_peoples_comments_are_not_activity(self):
         gh = self.claimed()
-        gh.say(7, user("bo"), "any news?", at=at(6))
-        self.assertEqual(self.sweep(gh, at(7)), [(7, "released")])
+        gh.say(7, user("bo"), "any news?", at=at(100))
+        self.assertEqual(self.sweep(gh, at(120)), [(7, "released")])
 
-    def test_pr_by_holder_counts_and_commits_extend_it(self):
+    def test_push_to_the_linked_pr_counts(self):
         gh = self.claimed()
-        gh.add_pr(20, 7, "ana", at(3), events=[(at(6), "ana", "commit")])
-        self.assertEqual(self.sweep(gh, at(8)), [(7, "active")])            # last commit 2 days ago
-        self.assertEqual(self.sweep(gh, at(11)), [(7, "warned")])
-        self.assertEqual(self.sweep(gh, at(13)), [(7, "released")])
+        gh.add_pr(20, 7, "ana", at(10), events=[(at(60), "ana", "commit")])
+        self.assertEqual(self.sweep(gh, at(140)), [(7, "active")])         # last push 80 minutes ago
+        self.assertEqual(self.sweep(gh, at(150)), [(7, "warned")])
+        self.assertEqual(self.sweep(gh, at(180)), [(7, "released")])
+
+    def test_holder_comment_on_the_pr_counts(self):
+        gh = self.claimed()
+        gh.add_pr(20, 7, "ana", at(10), events=[(at(100), "ana", "comment"), (at(100), "bo", "comment")])
+        self.assertEqual(self.sweep(gh, at(150)), [(7, "active")])
 
     def test_pr_by_someone_else_does_not_count(self):
         gh = self.claimed()
-        gh.add_pr(20, 7, "bo", at(6), events=[(at(6), "bo", "commit")])
-        self.assertEqual(self.sweep(gh, at(7)), [(7, "released")])
+        gh.add_pr(20, 7, "bo", at(100), events=[(at(100), "bo", "commit")])
+        self.assertEqual(self.sweep(gh, at(120)), [(7, "released")])
 
     def test_warning_is_sent_again_after_new_activity_goes_quiet(self):
         gh = self.claimed()
-        self.sweep(gh, at(5))
-        gh.say(7, user("ana"), "back", at=at(5, 1))
-        self.assertEqual(self.sweep(gh, at(10, 1)), [(7, "warned")])
+        self.sweep(gh, at(90))
+        gh.say(7, user("ana"), "back", at=at(95))
+        self.assertEqual(self.sweep(gh, at(190)), [(7, "warned")])
 
-    def test_days_are_configured_in_one_place(self):
+    def test_timings_are_configured_in_one_place(self):
         gh = self.claimed()
-        self.assertEqual(self.sweep(gh, at(2), warn_days=2, release_days=3), [(7, "warned")])
-        self.assertEqual(self.sweep(gh, at(3), warn_days=2, release_days=3), [(7, "released")])
+        self.assertEqual(self.sweep(gh, at(20), warn_minutes=20, release_minutes=30), [(7, "warned")])
+        self.assertEqual(self.sweep(gh, at(30), warn_minutes=20, release_minutes=30), [(7, "released")])
 
     def test_dry_run_changes_nothing(self):
         gh = self.claimed()
-        result = cl.Claims(gh, dict(cl.DEFAULTS), now=at(9)).sweep(dry_run=True)
+        result = cl.Claims(gh, dict(cl.DEFAULTS), now=at(500)).sweep(dry_run=True)
         self.assertEqual(result, [(7, "released")])
         self.assertEqual(gh.issues[7]["assignees"], ["ana"])
         self.assertEqual(len(gh.issues[7]["comments"]), 1)
 
     def test_hand_assigned_issues_never_expire(self):
-        gh, c = make(now=at(30))
+        gh, c = make(now=at(60 * 24 * 30))
         gh.add_issue(8, labels=["claimed"], assignees=["maint"])
         self.assertEqual(c.sweep(), [(8, "skip")])
         self.assertEqual(gh.issues[8]["assignees"], ["maint"])
@@ -304,9 +409,9 @@ class Sweep(unittest.TestCase):
 
     def test_released_claim_does_not_come_back_from_old_markers(self):
         gh = self.claimed()
-        self.sweep(gh, at(7))
+        self.sweep(gh, at(130))
         gh.add_label(7, "claimed")            # a stray label with no claim marker after the release
-        self.assertEqual(self.sweep(gh, at(8)), [(7, "skip")])
+        self.assertEqual(self.sweep(gh, at(140)), [(7, "skip")])
 
 
 class PullRequests(unittest.TestCase):
@@ -327,16 +432,16 @@ class PullRequests(unittest.TestCase):
 class Config(unittest.TestCase):
     def test_repo_config_is_valid(self):
         cfg = cl.load_config()
-        self.assertEqual((cfg["warn_days"], cfg["release_days"], cfg["max_active_claims"]), (5, 7, 3))
+        self.assertEqual((cfg["warn_minutes"], cfg["release_minutes"], cfg["max_active_claims"]), (90, 120, 3))
         self.assertEqual(cfg["label"], "claimed")
         self.assertIn("OWNER", cfg["maintainer_associations"])
 
     def test_parse_and_validate(self):
-        cfg = cl.parse_config("warn_days: 2  # x\nrelease_days: 4\nmax_active_claims: 1\nmaintainer_associations: [OWNER]\n")
-        self.assertEqual((cfg["warn_days"], cfg["release_days"], cfg["max_active_claims"]), (2, 4, 1))
+        cfg = cl.parse_config("warn_minutes: 20  # x\nrelease_minutes: 40\nmax_active_claims: 1\nmaintainer_associations: [OWNER]\n")
+        self.assertEqual((cfg["warn_minutes"], cfg["release_minutes"], cfg["max_active_claims"]), (20, 40, 1))
         self.assertEqual(cfg["maintainer_associations"], ["OWNER"])
         with self.assertRaises(ValueError):
-            cl.parse_config("warn_days: 7\nrelease_days: 7\n")
+            cl.parse_config("warn_minutes: 120\nrelease_minutes: 120\n")
 
 
 class HttpClient(unittest.TestCase):
@@ -364,7 +469,7 @@ class HttpClient(unittest.TestCase):
                 if path.endswith("/timeline"):
                     return self.reply(200, [{"event": "labeled"}, {"event": "cross-referenced", "source": {"issue": {"number": 9, "pull_request": {}, "user": {"login": "ana"}, "created_at": "2026-12-02T10:00:00Z"}}}])
                 if path.endswith("/commits"):
-                    return self.reply(200, [{"commit": {"committer": {"date": "2026-12-03T10:00:00Z"}}, "author": {"login": "ana"}}])
+                    return self.reply(200, [{"commit": {"committer": {"date": "2026-12-03T10:00:00Z"}, "author": {"date": "2026-12-03T09:00:00Z"}}, "author": {"login": "ana"}}])
                 if self.command == "DELETE" and "/labels/" in path:
                     return self.reply(404, {})
                 return self.reply(200, [] if path.endswith("/comments") else {})
@@ -379,7 +484,7 @@ class HttpClient(unittest.TestCase):
             gh.remove_assignees(5, ["ana"])
             gh.remove_label(5, "claimed")                     # a 404 on delete is fine
             self.assertEqual(gh.claimed_issues(), [3])        # pull requests are not issues to claim
-            self.assertEqual(gh.linked_prs(5), [{"number": 9, "author": "ana", "created_at": "2026-12-02T10:00:00Z"}])
+            self.assertEqual(gh.linked_prs(5), [{"number": 9, "author": "ana", "created_at": "2026-12-02T10:00:00Z", "state": "open"}])
             self.assertEqual(gh.pr_events(9), [{"at": "2026-12-03T10:00:00Z", "who": "ana", "kind": "commit"}])
         finally:
             server.shutdown(); server.server_close()

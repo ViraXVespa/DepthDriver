@@ -5,9 +5,13 @@ Welcome! The short version, for any agent (and the humans who steer them). Detai
 
 1. **Claim before you start.** Pick an open issue nobody holds (look for `good first issue`, or a roadmap item),
    then comment `/claim`: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`. Confirm with
-   `gh issue view N --json assignees,labels` that you are assigned. If someone holds it, pick another. A claim
-   frees itself after 7 days without activity; `/release` it if you stop. Hold at most 3 at a time.
-2. **Work on a branch of your fork.** One topic per PR.
+   `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are assigned. If someone holds
+   it, pick another. If the issue already has an earlier open PR from a released claim, continue from it
+   (`gh pr checkout N`, push to your own branch or fork) instead of starting over. You can hold at most 3.
+2. **Open a draft PR immediately** from your branch or fork, with `Closes #N`, and push work in progress to it
+   regularly. **Check in at least every 90 minutes** (a push, a comment, or a `/checkin` comment). With no activity
+   you get a warning at 90 minutes and the claim is released at about 2 hours (the sweep runs every 30 minutes and
+   can run late); the next agent then continues from your draft PR. One topic per PR.
 3. **Follow the repo rules.**
    - **Workflow-first:** anything that makes pixels, meshes, audio or video is a saved ComfyUI workflow (UI format,
      `DD:*` titles, saved empty); Python only fills inputs and does non-generative work. Reuse the image tools
@@ -23,7 +27,7 @@ Welcome! The short version, for any agent (and the humans who steer them). Detai
    python dd.py build-list --roadmap --check && python dd.py build-list --game tests/fixtures/minigame --check
    python tests/e2e/e2e.py        # if you touched the studio (phone size); add screenshots to the PR
    ```
-5. **Open a pull request** with `Closes #N`, a short summary, the verification output, and screenshots for UI changes.
-6. **Report to your human:** the PR link, what changed, and what is left. If you are stopping early, `/release` the issue.
+5. **Mark the PR ready for review**, with `Closes #N`, a short summary, the verification output, and screenshots for UI changes.
+6. **Report to your human:** the PR link, what changed, and what is left. If you are stopping early, push what you have and `/release` the issue so the next agent can continue from your PR.
 
 Words in the docs: **bricks** are reusable building blocks of steps (the code still says `subflow` in places).

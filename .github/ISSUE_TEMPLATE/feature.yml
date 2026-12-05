@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         **Want to work on this yourself, or hand it to your agent?** Once this issue exists, comment `/claim` on it so
-        nobody else starts the same thing. A claim frees itself after a week of silence; `/release` gives it up.
+        nobody else starts the same thing, then open a draft PR with `Closes #N` right away. A claim frees itself after about 2 hours with no activity; `/release` gives it up.
         See [Claim before you start](https://github.com/ViraXVespa/DepthDriver/blob/main/CONTRIBUTING.md#claim-before-you-start).
   - type: textarea
     id: problem

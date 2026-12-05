@@ -21,24 +21,35 @@ not public issues.
 
 ## Claim before you start
 
-So two people (or two agents) never build the same thing without knowing, **claim an issue before you work on it**.
-Claiming is a comment on the issue; GitHub Actions does the rest with the built-in token.
+So two people (or two agents) never build the same thing without knowing, **claim an issue before you work on it**,
+and keep a **draft pull request** open so anyone can take over if you go quiet. Claiming is a comment on the issue;
+GitHub Actions does the rest with the built-in token.
 
-- **`/claim`** (as the first line of a comment on an open issue). You are assigned, the issue gets the `claimed`
-  label, and a comment says when the claim runs out. If someone already holds it, you get a friendly note naming
-  them and the date it frees up.
-- **`/release`** gives it up (the holder or a maintainer can do it). Do this if you stop, so someone else can take over.
-- **Claims expire.** Activity keeps a claim alive: a comment from you on the issue, a pull request of yours that
-  mentions it, or commits on that pull request. With no activity you get a reminder after **5 days**, and the claim
-  is released after **7 days**. Both numbers, and the limit below, live in [.github/claims.yml](.github/claims.yml).
-- **A few at a time.** One person can hold up to **3** open claims.
-- **No issue for it yet?** Open one (or comment on the roadmap item's issue), then `/claim` it. Maintainers may
-  assign an issue by hand; those are not claimable.
-- **Link your pull request** with `Closes #N` in its description. A soft check on every PR warns (it never fails)
-  when the PR is not linked to an issue its author claimed.
-- **From the command line**, or for an agent: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`,
-  then `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` to confirm you were assigned. The
-  logic is `tools/claims.py`, tested without GitHub by `tests/unit/test_claims.py`.
+1. **`/claim`** (as the first line of a comment on an open issue). You are assigned, the issue gets the `claimed`
+   label, and a comment tells you what to do next. If someone already holds it, you get a friendly note naming them
+   and roughly when it frees up. One claimant per issue; one person can hold up to **3** open claims.
+2. **Open a draft PR right away**, from your branch or fork, with `Closes #N` in its description, and **push your
+   work in progress to it regularly**. That draft PR is the handoff point.
+3. **Check in at least every 90 minutes.** Any of these counts as activity: a push to the PR, a comment from you on
+   the issue or the PR, or a `/checkin` comment (on the issue or the PR).
+4. **A claim frees itself when work goes quiet.** With no activity you get a warning at **90 minutes**, and the claim
+   is released at **2 hours** (unassigned, `claimed` label removed). The release comment links your draft PR, and the
+   next person continues from it instead of starting over (`gh pr checkout N`, push to their own branch or fork, open
+   a new draft PR that mentions yours, or ask a maintainer for access).
+5. **Finished?** Run the checks, mark the PR **ready for review**, and tell whoever sent you. **Stopping?** Comment
+   `/release` so someone else can take over right away (the holder or a maintainer can release).
+
+Good to know:
+
+- A sweep runs every 30 minutes, and GitHub's scheduler can run late, so a release happens **about** 2 hours after
+  the last activity, not to the minute. The timings live in [.github/claims.yml](.github/claims.yml) (`warn_minutes`,
+  `release_minutes`, `max_active_claims`); the schedule is in `.github/workflows/claims.yml`.
+- A push counts by its commit time, so pushing old commits does not keep a claim alive; a comment does.
+- No issue for it yet? Open one, then `/claim` it. Issues a maintainer assigned by hand are not claimable.
+- A soft check on every PR warns (it never fails) when the PR is not linked (`Closes #N`) to an issue its author claimed.
+- **From the command line**, or for an agent: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`, then
+  `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` to confirm you were assigned. The logic is
+  `tools/claims.py`, tested without GitHub by `tests/unit/test_claims.py`.
 
 Working with an agent? [AGENTS.md](AGENTS.md) is the short version it should read first, and the README has a
 message you can paste to it.
@@ -229,7 +240,7 @@ Every workflow and every action on a step is **Working**, **Broken** or **Untest
 ## Pull requests
 
 - One topic per PR, with clean commits. Fill in the PR checklist.
-- Claim the issue first ([Claim before you start](#claim-before-you-start)) and put `Closes #N` in the description.
+- Claim the issue first ([Claim before you start](#claim-before-you-start)) and put `Closes #N` in the description of a draft PR you open straight away.
 - Say what you ran (`dd` checks, e2e, a real ComfyUI run and on which card).
 - Generic only: nothing from a specific game, no outputs, no weights, no host files.
 - By contributing you agree your work is released under the [Apache-2.0 license](LICENSE).

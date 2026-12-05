@@ -4,7 +4,9 @@
 
 ## Claim
 
-- [ ] This PR says `Closes #N` for an issue I claimed (comment `/claim` on the issue first; it frees itself after a week of silence).
+- [ ] This PR says `Closes #N` for an issue I claimed (comment `/claim` on the issue first).
+- [ ] I opened it as a **draft** right after claiming and pushed in progress; I check in (push, comment or `/checkin`)
+      at least every 90 minutes, and I mark it **ready for review** only when the checks below pass.
 
 ## How I checked it
 

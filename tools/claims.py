@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Claim before you start: one claimant per issue, claims that expire when nothing happens.
+"""Claim before you start: one claimant per issue, claims that free themselves when work goes quiet.
 
 Run by .github/workflows/claims.yml with the built-in GITHUB_TOKEN only (standard library, no other service).
 
-    python tools/claims.py event      handle one issue_comment (/claim, /release) or issues(closed) event
-    python tools/claims.py sweep      warn and release idle claims (daily; add --dry-run to only print)
+    python tools/claims.py event      handle one comment (/claim, /release, /checkin) or issues(closed) event
+    python tools/claims.py sweep      warn and release idle claims (every 30 minutes; --dry-run only prints)
     python tools/claims.py check-pr   soft check: warn when a PR is not linked to an issue its author claimed
 
 Settings live in .github/claims.yml. State lives on the issue itself: the `claimed` label, the assignee and
@@ -29,8 +29,8 @@ TIME_FMT = "%Y-%m-%dT%H:%M:%SZ"
 MARK = "dd-claims"
 DEFAULTS = {
     "label": "claimed",
-    "warn_days": 5,
-    "release_days": 7,
+    "warn_minutes": 90,
+    "release_minutes": 120,
     "max_active_claims": 3,
     "maintainer_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
 }
@@ -52,6 +52,13 @@ def nice(when: datetime) -> str:
     return when.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def span(minutes: int) -> str:
+    if minutes % 60 == 0:
+        hours = minutes // 60
+        return f"{hours} hour" + ("" if hours == 1 else "s")
+    return f"{minutes} minutes"
+
+
 def parse_config(text: str) -> dict:
     """The config is flat: `key: value`, numbers, or `[A, B]` lists. Comments start with #."""
     cfg = dict(DEFAULTS)
@@ -69,8 +76,8 @@ def parse_config(text: str) -> dict:
             cfg[key] = int(val)
         else:
             cfg[key] = val.strip("'\"")
-    if not 0 < cfg["warn_days"] < cfg["release_days"]:
-        raise ValueError("claims.yml: warn_days must be above 0 and below release_days")
+    if not 0 < cfg["warn_minutes"] < cfg["release_minutes"]:
+        raise ValueError("claims.yml: warn_minutes must be above 0 and below release_minutes")
     if cfg["max_active_claims"] < 1:
         raise ValueError("claims.yml: max_active_claims must be at least 1")
     return cfg
@@ -93,11 +100,11 @@ def read_marker(body: str) -> tuple[str, dict] | None:
 
 
 def command_of(body: str) -> str | None:
-    """`/claim` or `/release` as the first non-empty line of a comment (anything after it on that line is fine)."""
+    """`/claim`, `/release` or `/checkin` as the first non-empty line of a comment (anything after it on that line is fine)."""
     for line in (body or "").splitlines():
         line = line.strip()
         if line:
-            m = re.match(r"^/(claim|release)\b", line, re.I)
+            m = re.match(r"^/(claim|release|checkin)\b", line, re.I)
             return m.group(1).lower() if m else None
     return None
 
@@ -118,8 +125,8 @@ class Claims:
         self.gh, self.cfg = gh, cfg
         self.now = now or datetime.now(timezone.utc)
         self.label = cfg["label"]
-        self.warn = timedelta(days=cfg["warn_days"])
-        self.release = timedelta(days=cfg["release_days"])
+        self.warn = timedelta(minutes=cfg["warn_minutes"])
+        self.release = timedelta(minutes=cfg["release_minutes"])
 
     # -- reading the state of one issue
     def holder(self, issue: dict, comments: list[dict]) -> tuple[str | None, datetime | None, bool]:
@@ -159,23 +166,43 @@ class Claims:
                 out.append(n)
         return sorted(out)
 
+    # -- text helpers
+    def _pr_links(self, number: int, who: str | None = None, others: bool = False) -> list[dict]:
+        out = []
+        for pr in self.gh.linked_prs(number):
+            if pr.get("state", "open") != "open":
+                continue
+            if (who is not None and pr["author"] == who) or (others and pr["author"] != who):
+                out.append(pr)
+        return out
+
+    def _handoff(self, number: int, who: str) -> str:
+        prs = self._pr_links(number, who)
+        if not prs:
+            return f"@{who} had not opened a pull request for it, so there is nothing to continue from yet."
+        links = ", ".join(f"#{pr['number']}" for pr in prs)
+        return (f"**Work so far:** {links} (by @{who}). To continue, run `gh pr checkout {prs[0]['number']}`, push it to your own branch or fork, "
+                f"and open a new draft PR with `Closes #{number}` that mentions the earlier one (or ask a maintainer to let you push to it) instead of starting over.")
+
     # -- /claim
     def claim(self, number: int, user: str) -> str:
         issue = self.gh.issue(number)
         if issue["state"] != "open":
-            return self.gh.comment(number, f"@{user} this issue is closed, so there is nothing to claim. Pick an open issue labeled `good first issue`, or one from the roadmap.") or "closed"
+            self.gh.comment(number, f"@{user} this issue is closed, so there is nothing to claim. Pick an open issue labeled `good first issue`, or one from the roadmap.")
+            return "closed"
         comments = self.gh.comments(number)
         who, since, via = self.holder(issue, comments)
         if who:
             if who == user:
-                until = (self._expiry(number, who, since, comments) if via else None)
-                tail = f" It is free again on {nice(until)} unless something happens first." if until else ""
+                until = self._expiry(number, who, since, comments) if via else None
+                tail = f" It frees up around {nice(until)} unless something happens first." if until else ""
                 self.gh.comment(number, f"@{user} you already hold this one.{tail}")
                 return "already-yours"
             if via:
                 until = self._expiry(number, who, since, comments)
                 self.gh.comment(number, f"Thanks for the interest, @{user}! @{who} claimed this on {nice(since)} and is working on it. "
-                                        f"If nothing happens it is free again on {nice(until)}; you are welcome to comment here to coordinate, or pick another issue.")
+                                        f"If nothing happens it frees up around {nice(until)}, and you can then continue from their draft PR. "
+                                        f"You are welcome to comment here to coordinate, or pick another issue.")
             else:
                 self.gh.comment(number, f"Thanks for the interest, @{user}! This is assigned to @{who} by a maintainer, so it is not up for claiming. Another open issue may suit you.")
             return "taken"
@@ -185,7 +212,7 @@ class Claims:
             listing = ", ".join(f"#{n}" for n in mine)
             self.gh.comment(number, f"@{user} you already hold {len(mine)} claims ({listing}), which is the limit of {limit}. Finish or `/release` one first and then claim this again.")
             return "limit"
-        # one claimant at a time: re-read right before writing (the workflow also serializes per issue)
+        # one claimant at a time (the workflow also serializes per issue)
         self.gh.add_label(number, self.label)
         try:
             assigned = self.gh.add_assignees(number, [user])
@@ -193,16 +220,36 @@ class Claims:
             assigned = []
         until = self.now + self.release
         note = "" if user in assigned else "\n\n(GitHub would not assign you, so this claim is tracked by the label and this comment.)"
+        earlier = self._pr_links(number, user, others=True)
+        before = ("\n\n**Earlier work to continue from:** " + ", ".join(f"#{pr['number']} (by @{pr['author']})" for pr in earlier)
+                  + ". Run `gh pr checkout N`, push it to your branch or fork, and open your draft PR from there instead of starting over.") if earlier else ""
         self.gh.comment(number, (
             f"{marker('claim', holder=user, claimed=fmt_time(self.now), expires=fmt_time(until))}\n"
             f"@{user} is on it. Claimed {nice(self.now)}.\n\n"
-            f"- It is free again on **{nice(until)}** if nothing happens: any comment from you, or a pull request or commits that mention this issue, reset the clock.\n"
-            f"- Open your PR with `Closes #{number}` in the description.\n"
-            f"- Changed your mind? Comment `/release`.{note}"))
+            f"**Right now:** open a **draft pull request** with `Closes #{number}` in its description (from your branch or fork), and keep pushing your work in progress to it. "
+            f"That PR is the handoff point if you have to stop.\n\n"
+            f"- **Check in at least every {self.cfg['warn_minutes']} minutes.** A push to the PR, a comment from you here or on the PR, or a `/checkin` comment all count.\n"
+            f"- With no activity you get a reminder at {self.cfg['warn_minutes']} minutes, and the claim is released at {span(self.cfg['release_minutes'])} "
+            f"(about **{nice(until)}**; GitHub's scheduler can run a little late). The next person then continues from your draft PR.\n"
+            f"- Finished? Mark the PR ready for review. Stopping? Comment `/release`.{before}{note}"))
         return "claimed"
 
     def _expiry(self, number: int, holder: str, since: datetime, comments: list[dict]) -> datetime:
         return self.last_activity(number, holder, since, comments) + self.release
+
+    # -- /checkin
+    def checkin(self, number: int, user: str) -> str:
+        """The comment itself is the activity; this only answers it. `number` is the claimed issue."""
+        issue = self.gh.issue(number)
+        comments = self.gh.comments(number)
+        who, since, via = self.holder(issue, comments)
+        if who != user:
+            self.gh.comment(number, f"@{user} you do not hold this claim" + (f" (it is @{who}'s)." if who else " (nobody does; comment `/claim` to take it)."))
+            return "not-holder"
+        if not via:
+            return "ok"
+        self.gh.comment(number, f"Checked in, thanks @{user}. The claim now frees up around **{nice(self.now + self.release)}** unless there is more activity.")
+        return "checked-in"
 
     # -- /release
     def release_by(self, number: int, user: str, association: str) -> str:
@@ -217,7 +264,7 @@ class Claims:
             self.gh.comment(number, f"@{user} only @{who} or a maintainer can release this claim.")
             return "denied"
         self._free(number, issue, who, f"released by @{user}" if user != who else "released by the holder")
-        self.gh.comment(number, f"{marker('release', holder=who)}\n@{who}'s claim is released ({'by @' + user if user != who else 'by them'}). This issue is free again: comment `/claim` to take it.")
+        self.gh.comment(number, f"{marker('release', holder=who)}\n@{who}'s claim is released ({'by @' + user if user != who else 'by them'}). This issue is free again: comment `/claim` to take it.\n\n{self._handoff(number, who)}")
         return "released"
 
     def _free(self, number: int, issue: dict, who: str, why: str) -> None:
@@ -232,7 +279,7 @@ class Claims:
             return "label-removed"
         return "nothing"
 
-    # -- daily sweep
+    # -- sweep (every 30 minutes)
     def sweep(self, dry_run: bool = False) -> list[tuple[int, str]]:
         done = []
         for number in self.gh.claimed_issues():
@@ -252,15 +299,18 @@ class Claims:
             if idle >= self.release:
                 if not dry_run:
                     self._free(number, issue, who, "idle")
-                    self.gh.comment(number, f"{marker('release', holder=who)}\nNothing has happened here since {nice(last)}, so @{who}'s claim has expired and this issue is free again. Comment `/claim` to take it. Thanks for looking at it, @{who}; you are welcome to claim it again.")
+                    self.gh.comment(number, f"{marker('release', holder=who)}\nNothing has happened here since {nice(last)} (about {span(self.cfg['release_minutes'])}), so @{who}'s claim is released and this issue is free again. Comment `/claim` to take it. Thanks for looking at it, @{who}; you are welcome to claim it again.\n\n{self._handoff(number, who)}")
                 done.append((number, "released"))
             elif idle >= self.warn:
                 warned = any((read_marker(c["body"]) or ("",))[0] == "warned" and parse_time(c["created_at"]) > last for c in comments)
                 if not warned:
                     if not dry_run:
+                        has_pr = bool(self._pr_links(number, who))
+                        nudge = "Push your work in progress to your draft PR (`Closes #%d`)" % number if has_pr else "Open a **draft pull request** with `Closes #%d` and push what you have" % number
                         self.gh.comment(number, f"{marker('warned', holder=who, since=fmt_time(last))}\n@{who} still on this? Nothing has happened since {nice(last)}. "
-                                                f"The claim is released on **{nice(last + self.release)}** unless there is activity: comment here, or push commits to a PR that mentions this issue. "
-                                                f"If you are done or stuck, `/release` it so someone else can take over.")
+                                                f"{nudge}, or comment here or `/checkin`, to keep the claim. "
+                                                f"Otherwise it is released around **{nice(last + self.release)}** and the next person continues from your PR. "
+                                                f"If you are done or stuck, `/release` it.")
                     done.append((number, "warned"))
                 else:
                     done.append((number, "already-warned"))
@@ -352,13 +402,14 @@ class Gh:
         for ev in self._pages(f"/repos/{self.repo}/issues/{n}/timeline"):
             src = (ev.get("source") or {}).get("issue") if ev.get("event") == "cross-referenced" else None
             if src and "pull_request" in src:
-                out.append({"number": src["number"], "author": src["user"]["login"], "created_at": src["created_at"]})
+                out.append({"number": src["number"], "author": src["user"]["login"], "created_at": src["created_at"], "state": src.get("state", "open")})
         return out
 
     def pr_events(self, n: int) -> list[dict]:
-        out = [{"at": c["commit"]["committer"]["date"], "who": (c.get("author") or {}).get("login", ""), "kind": "commit"}
+        out = [{"at": max(c["commit"]["committer"]["date"], c["commit"]["author"]["date"]), "who": (c.get("author") or {}).get("login", ""), "kind": "commit"}
                for c in self._pages(f"/repos/{self.repo}/pulls/{n}/commits")]
         out += [{"at": c["created_at"], "who": c["user"]["login"], "kind": "comment"} for c in self._pages(f"/repos/{self.repo}/issues/{n}/comments")]
+        out += [{"at": c["created_at"], "who": c["user"]["login"], "kind": "comment"} for c in self._pages(f"/repos/{self.repo}/pulls/{n}/comments")]
         return out
 
 
@@ -367,20 +418,36 @@ class Gh:
 def run_event(claims: Claims, event_name: str, event: dict) -> str:
     issue = event.get("issue") or {}
     number = issue.get("number")
-    if not number or "pull_request" in issue:
-        return "ignored (pull request)"
+    if not number:
+        return "ignored"
     if event_name == "issues":
-        return claims.on_closed(number) if event.get("action") == "closed" else "ignored"
+        return claims.on_closed(number) if event.get("action") == "closed" and "pull_request" not in issue else "ignored"
     if event_name != "issue_comment" or event.get("action") != "created":
         return "ignored"
     comment = event["comment"]
     if is_bot(comment.get("user")):
         return "ignored (bot)"
     cmd = command_of(comment.get("body", ""))
+    login = comment["user"]["login"]
+    if "pull_request" in issue:
+        # on a pull request only /checkin means something: it counts for each issue the PR closes that the commenter holds
+        if cmd != "checkin":
+            return "ignored (pull request)"
+        results = []
+        for n in linked_issues(issue.get("body") or ""):
+            who, _, via = claims.holder(claims.gh.issue(n), claims.gh.comments(n))
+            if who == login and via:
+                results.append(claims.checkin(n, login))
+        if not results:
+            claims.gh.comment(number, f"@{login} I could not find an issue you hold that this pull request closes. Put `Closes #N` in its description, for an issue you claimed.")
+            return "pr-checkin-unlinked"
+        return ",".join(results)
     if cmd == "claim":
-        return claims.claim(number, comment["user"]["login"])
+        return claims.claim(number, login)
     if cmd == "release":
-        return claims.release_by(number, comment["user"]["login"], comment.get("author_association", "NONE"))
+        return claims.release_by(number, login, comment.get("author_association", "NONE"))
+    if cmd == "checkin":
+        return claims.checkin(number, login)
     return "ignored"
 
 

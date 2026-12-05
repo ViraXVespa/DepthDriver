@@ -1,8 +1,10 @@
 # Claim before you start: settings for tools/claims.py (used by .github/workflows/claims.yml).
-# Comment `/claim` on an open issue to take it; `/release` to give it up. A claim with no activity is
-# warned after `warn_days` and released after `release_days`. This is the one place to change the numbers.
+# Comment `/claim` on an open issue to take it, open a draft PR with `Closes #N` right away, and keep pushing to it.
+# A claim with no activity gets a warning after `warn_minutes` and is released after `release_minutes`. The sweep
+# runs every 30 minutes and GitHub's scheduler can run late, so a release happens "about" that long after the last
+# activity. This is the one place to change the timings (the cron schedule is in the workflow file).
 label: claimed
-warn_days: 5            # idle days before the holder gets a "still on it?" warning
-release_days: 7         # idle days before the claim is released (must be more than warn_days)
+warn_minutes: 90        # idle minutes before the holder gets a "still on it?" warning
+release_minutes: 120    # idle minutes before the claim is released (must be more than warn_minutes)
 max_active_claims: 3    # open claims one person may hold at once
 maintainer_associations: [OWNER, MEMBER, COLLABORATOR]   # may /release anyone's claim
