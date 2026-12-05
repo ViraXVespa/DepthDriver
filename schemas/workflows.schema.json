@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/workflows.schema.json",
+  "title": "Workflow catalog (workflows/catalog.yaml)",
+  "type": "object",
+  "required": [
+    "schema",
+    "workflows"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.workflows/1"
+    },
+    "workflows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "family"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$"
+          },
+          "kind": {
+            "enum": [
+              "still",
+              "edit",
+              "multi-ref-still",
+              "review",
+              "mesh",
+              "refine",
+              "tile",
+              "wang-tile",
+              "inpaint",
+              "frames",
+              "audio",
+              "video"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "type": "string"
+          },
+          "models": {
+            "type": "object",
+            "properties": {
+              "plain": {
+                "type": "string"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "family": {
+            "type": "string"
+          },
+          "vram_mib": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "heavy": {
+            "type": "boolean"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

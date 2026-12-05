@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/type.schema.json",
+  "title": "DepthDriver subject type (depthdriver/types/<id>.yaml)",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "steps"
+  ],
+  "$defs": {
+    "field": {
+      "type": "object",
+      "properties": {
+        "use": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "long",
+            "number",
+            "choice",
+            "multi",
+            "bool",
+            "color",
+            "list",
+            "table",
+            "group",
+            "subject"
+          ]
+        },
+        "help": {
+          "type": "string"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "type": "array"
+            },
+            {
+              "type": "object",
+              "required": [
+                "list"
+              ],
+              "properties": {
+                "list": {
+                  "type": "string"
+                },
+                "only": {
+                  "type": "array"
+                }
+              }
+            }
+          ]
+        },
+        "labels": {
+          "type": "object"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "must": {
+          "type": "array"
+        },
+        "of": {
+          "type": ["string", "array"],
+          "items": {"type": "string"}
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "use"
+          ]
+        },
+        {
+          "required": [
+            "key",
+            "label",
+            "kind"
+          ]
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "dd.type/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "label": {
+      "type": "string"
+    },
+    "note": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "draw_scale": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parent_field": {
+      "type": "string"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/field"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "pictures",
+                "mesh",
+                "clips"
+              ]
+            }
+          },
+          "group": {
+            "type": "string"
+          },
+          "open_question": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

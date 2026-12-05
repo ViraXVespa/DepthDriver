@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/subject.schema.json",
+  "title": "Subject record (depthdriver/subjects/<type>/<id>.json)",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "type",
+    "name",
+    "links",
+    "dirty",
+    "sections"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.subject/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "type": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "template_of": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "draw_scale": {
+      "type": "integer"
+    },
+    "prompts": {
+      "type": "object"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rel",
+          "id"
+        ]
+      }
+    },
+    "dirty": {
+      "type": "object",
+      "required": [
+        "hard",
+        "soft"
+      ],
+      "properties": {
+        "hard": {
+          "type": "array"
+        },
+        "soft": {
+          "type": "array"
+        }
+      }
+    },
+    "sections": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "studio": {
+      "type": "object"
+    },
+    "exported_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "updated": {
+      "type": "string"
+    }
+  }
+}
