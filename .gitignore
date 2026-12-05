@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+/build/
+/dist/
+# Local game-word list for tools/release_check.py (never committed)
+.depthdriver-denylist
+# Test and e2e scratch
+tests/fixtures/minigame/depthdriver/wip/
+tests/fixtures/minigame/export/
+/e2e-shots/
