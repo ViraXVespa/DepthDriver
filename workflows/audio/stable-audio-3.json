@@ -1,0 +1,616 @@
+{
+ "id": "stable-audio-3",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 11,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "CheckpointLoaderSimple",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "ckpt_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "ckpt_name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "slot_index": 2,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CheckpointLoaderSimple",
+    "dd_widgets": [
+     "ckpt_name"
+    ]
+   },
+   "widgets_values": [
+    "stable_audio_3.safetensors"
+   ],
+   "title": "CheckpointLoaderSimple"
+  },
+  {
+   "id": 2,
+   "type": "CLIPTextEncode",
+   "pos": [
+    380,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "text",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "text"
+     }
+    },
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode",
+    "dd_widgets": [
+     "text"
+    ],
+    "dd_inputs": {
+     "DD:prompt": "text"
+    }
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "DD:prompt"
+  },
+  {
+   "id": 3,
+   "type": "CLIPTextEncode",
+   "pos": [
+    720,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "text",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "text"
+     }
+    },
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 2
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode",
+    "dd_widgets": [
+     "text"
+    ],
+    "dd_inputs": {
+     "DD:negative": "text"
+    }
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "DD:negative"
+  },
+  {
+   "id": 4,
+   "type": "ConditioningStableAudio",
+   "pos": [
+    1060,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 3
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 4
+    },
+    {
+     "name": "seconds_start",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "seconds_start"
+     }
+    },
+    {
+     "name": "seconds_total",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "seconds_total"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 1,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ConditioningStableAudio",
+    "dd_widgets": [
+     "seconds_start",
+     "seconds_total"
+    ],
+    "dd_inputs": {
+     "DD:seconds": "seconds_total"
+    }
+   },
+   "widgets_values": [
+    0.0,
+    8.0
+   ],
+   "title": "ConditioningStableAudio"
+  },
+  {
+   "id": 5,
+   "type": "EmptyLatentAudio",
+   "pos": [
+    40,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "seconds",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "seconds"
+     }
+    },
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "batch_size"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "EmptyLatentAudio",
+    "dd_widgets": [
+     "seconds",
+     "batch_size"
+    ],
+    "dd_inputs": {
+     "DD:seconds": "seconds"
+    }
+   },
+   "widgets_values": [
+    8.0,
+    1
+   ],
+   "title": "EmptyLatentAudio"
+  },
+  {
+   "id": 6,
+   "type": "KSampler",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 5
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 6
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 7
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 8
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:seed": "seed"
+    }
+   },
+   "widgets_values": [
+    1,
+    "fixed",
+    50,
+    7.0,
+    "dpmpp_3m_sde",
+    "exponential",
+    1.0
+   ],
+   "title": "DD:seed"
+  },
+  {
+   "id": 7,
+   "type": "VAEDecodeAudio",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 9
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 10
+    }
+   ],
+   "outputs": [
+    {
+     "name": "AUDIO",
+     "type": "AUDIO",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecodeAudio",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "VAEDecodeAudio"
+  },
+  {
+   "id": 8,
+   "type": "SaveAudio",
+   "pos": [
+    1060,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 11
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveAudio",
+    "dd_widgets": [
+     "filename_prefix"
+    ],
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    }
+   },
+   "widgets_values": [
+    "dd/stable-audio-3"
+   ],
+   "title": "DD:save"
+  },
+  {
+   "id": 9000,
+   "type": "MarkdownNote",
+   "pos": [
+    40,
+    1400
+   ],
+   "size": [
+    640,
+    180
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "Sound effect from Stable Audio 3. DD:prompt, DD:negative, DD:seed, DD:save, and DD:seconds (the length, on the conditioning and the empty latent). 50 steps, cfg 7, dpmpp_3m_sde, exponential; change those here. Writes FLAC. Not run yet."
+   ],
+   "title": "How this workflow runs"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   1,
+   2,
+   1,
+   "CLIP"
+  ],
+  [
+   2,
+   1,
+   1,
+   3,
+   1,
+   "CLIP"
+  ],
+  [
+   3,
+   2,
+   0,
+   4,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   4,
+   3,
+   0,
+   4,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   5,
+   1,
+   0,
+   6,
+   0,
+   "MODEL"
+  ],
+  [
+   6,
+   4,
+   0,
+   6,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   7,
+   4,
+   1,
+   6,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   8,
+   5,
+   0,
+   6,
+   8,
+   "LATENT"
+  ],
+  [
+   9,
+   6,
+   0,
+   7,
+   0,
+   "LATENT"
+  ],
+  [
+   10,
+   1,
+   2,
+   7,
+   1,
+   "VAE"
+  ],
+  [
+   11,
+   7,
+   0,
+   8,
+   0,
+   "AUDIO"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "stable-audio-3"
+ },
+ "version": 0.4
+}

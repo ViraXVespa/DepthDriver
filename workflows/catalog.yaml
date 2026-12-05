@@ -12,7 +12,7 @@ workflows:
 - id: qwen-int8
   kind: still
   label: Picture from a description (Qwen Image)
-  file: null
+  file: still/qwen-int8.json
   port: M3
   models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen
@@ -21,7 +21,7 @@ workflows:
 - id: qwen-int8-edit
   kind: edit
   label: Change a picture (Qwen Image)
-  file: null
+  file: edit/qwen-int8-edit.json
   port: M3
   models: {plain: Qwen Image 2.1 int8 edit, files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen
@@ -30,7 +30,7 @@ workflows:
 - id: qwen-bf16
   kind: still
   label: Picture from a description (Qwen Image, full size)
-  file: null
+  file: still/qwen-bf16.json
   port: M3
   models: {plain: Qwen Image 2.1 bf16, files: [qwen_image_2.1_bf16.safetensors]}
   family: qwen-bf16
@@ -40,7 +40,7 @@ workflows:
 - id: qwen-bf16-edit
   kind: edit
   label: Change a picture (Qwen Image, full size)
-  file: null
+  file: edit/qwen-bf16-edit.json
   port: M3
   models: {plain: Qwen Image 2.1 bf16 edit, files: [qwen_image_2.1_bf16.safetensors]}
   family: qwen-bf16
@@ -49,7 +49,7 @@ workflows:
 - id: klein-base-4b
   kind: multi-ref-still
   label: Picture from a description (Flux 2 Klein)
-  file: null
+  file: still/klein-base-4b.json
   port: M3
   models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
   family: klein
@@ -59,7 +59,7 @@ workflows:
 - id: klein-base-4b-edit
   kind: edit
   label: Change a picture (Flux 2 Klein)
-  file: null
+  file: edit/klein-base-4b-edit.json
   port: M3
   models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
   family: klein
@@ -68,7 +68,7 @@ workflows:
 - id: zimage-turbo
   kind: still
   label: Picture from a description (Z-Image Turbo)
-  file: null
+  file: still/zimage-turbo.json
   port: M3
   models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
   family: zimage
@@ -78,7 +78,7 @@ workflows:
 - id: zimage-turbo-edit
   kind: edit
   label: Change a picture (Z-Image Turbo)
-  file: null
+  file: edit/zimage-turbo-edit.json
   port: M3
   models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
   family: zimage
@@ -87,7 +87,7 @@ workflows:
 - id: krea2-turbo
   kind: still
   label: Picture from a description (Krea 2 Turbo)
-  file: null
+  file: still/krea2-turbo.json
   port: M3
   models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors]}
   family: krea
@@ -96,7 +96,7 @@ workflows:
 - id: krea2-turbo-edit
   kind: edit
   label: Change a picture (Krea 2 Turbo)
-  file: null
+  file: edit/krea2-turbo-edit.json
   port: M3
   models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors]}
   family: krea
@@ -113,7 +113,7 @@ workflows:
 - id: qwen3-vl-int8
   kind: review
   label: Check a picture (Qwen3-VL)
-  file: null
+  file: review/qwen3-vl-int8.json
   port: M4
   models: {plain: Qwen3-VL 8B int8, files: [qwen3vl_8b_int8_convrot.safetensors]}
   family: vision
@@ -123,7 +123,7 @@ workflows:
 - id: hunyuan-2.1
   kind: mesh
   label: 3D model from a front picture (Hunyuan3D 2.1)
-  file: null
+  file: mesh/hunyuan-2.1.json
   port: M5
   models: {plain: Hunyuan3D 2.1, files: [hunyuan_3d_v2.1.safetensors]}
   family: hunyuan
@@ -131,7 +131,7 @@ workflows:
 - id: hunyuan-2.0-mv
   kind: mesh
   label: 3D model from four pictures (Hunyuan3D 2.0)
-  file: null
+  file: mesh/hunyuan-2.0-mv.json
   port: M5
   models: {plain: Hunyuan3D 2.0 multi-view fp16, files: [hunyuan3d-dit-v2-mv_fp16.safetensors]}
   family: hunyuan-mv
@@ -140,7 +140,7 @@ workflows:
 - id: hunyuan-2.0-mv-turbo
   kind: mesh
   label: Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)
-  file: null
+  file: mesh/hunyuan-2.0-mv-turbo.json
   port: M5
   models: {plain: Hunyuan3D 2.0 multi-view turbo fp16, files: [hunyuan3d-dit-v2-mv-turbo_fp16.safetensors]}
   family: hunyuan-mv
@@ -149,7 +149,7 @@ workflows:
 - id: pixal3d-mv
   kind: mesh
   label: 3D model from four pictures (Pixal3D)
-  file: null
+  file: mesh/pixal3d-mv.json
   port: M5
   models: {plain: Pixal3D multiview int8, files: [pixal3d_multiview_int8_convrot.safetensors, dino_v3_L_naf_fp32.safetensors, trellis_2_shape_vae_bf16.safetensors]}
   family: pixal
@@ -157,7 +157,7 @@ workflows:
 - id: hi3d-int8
   kind: refine
   label: Refine a 3D model from a picture (Hi3D)
-  file: null
+  file: refine/hi3d-int8.json
   port: M5
   models: {plain: Hi3D v1.0 int8, files: [hi3d_v1_int8.safetensors, dinov2-large.safetensors, clip-vit-large-patch14.safetensors]}
   family: hi3d
@@ -165,7 +165,7 @@ workflows:
 - id: direct3d-v3-1536
   kind: refine
   label: Refine a 3D model from a picture (Direct3D-V3)
-  file: null
+  file: refine/direct3d-v3-1536.json
   port: M5
   models: {plain: Direct3D-V3 stage 1536 int8}
   family: direct3d
@@ -184,7 +184,7 @@ workflows:
 - id: tile-seamless
   kind: tile
   label: Seamless tile
-  file: null
+  file: tile/tile-seamless.json
   port: M6
   family: qwen
   vram_mib: null
@@ -220,7 +220,7 @@ workflows:
 - id: stable-audio-3
   kind: audio
   label: Sound effect (Stable Audio)
-  file: null
+  file: audio/stable-audio-3.json
   port: M8
   models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors]}
   family: audio

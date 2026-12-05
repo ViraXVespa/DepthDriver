@@ -1,0 +1,124 @@
+"""Run one saved workflow for a subject step. The CLI (`dd run`) and, from M3, the studio call this.
+
+Which workflow: an explicit id, else the recipe's `model`, else the game's ``[models]`` pick for the kind,
+else the hardware profile's pick, else the first catalog entry of that kind. A workflow with no saved file
+cannot run (it is on the Build list as Missing). Protected subjects (``[[protect]]``) refuse the action.
+
+``dry=True`` returns the filled API prompt without contacting ComfyUI, so the fill can be checked anywhere.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from depthdriver import shared
+from depthdriver.comfy import workflows as W
+from depthdriver.core import catalog, profiles
+from depthdriver.style.compose import PICTURE_KINDS, compose
+
+PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review")
+
+
+class RunError(ValueError):
+    pass
+
+
+@dataclass
+class Plan:
+    workflow: dict
+    api: dict
+    composed: dict
+    uploads: list[Path] = field(default_factory=list)
+    dest: Path | None = None
+
+
+def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
+    wid = workflow or recipe_model
+    if not wid:
+        wid, _by = profiles.pick(kind, game.models, profiles.active(host or {}))
+    w = catalog.workflow(str(wid)) if wid else None
+    if w is None:
+        raise RunError(f"no workflow {wid!r} for {kind}")
+    if workflow is None and recipe_model is None and w["kind"] != kind and not (kind == "still" and w["kind"] == "multi-ref-still"):
+        raise RunError(f"{w['id']} is a {w['kind']} workflow, not {kind}")
+    if not w.get("file") or not (shared("workflows") / w["file"]).is_file():
+        raise RunError(f"{w['label']} is not set up yet: its ComfyUI workflow is not saved (it is on the Build list)")
+    return w
+
+
+def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None, fields: dict | None = None,
+         images: list[Path] | None = None, mesh: Path | None = None, seed: int | None = None, workflow: str | None = None,
+         adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
+         passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
+         host: dict | None = None, names: dict[Path, str] | None = None) -> Plan:
+    """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
+    entries use the file name, which is what a dry run shows."""
+    if subject and game.protected(subject, kind):
+        raise RunError(f"{subject} is protected from {kind}")
+    recipe = game.recipe(type_id, step) or {}
+    w = choose(game, kind, workflow=workflow, recipe_model=recipe.get("model"), host=host)
+    ui = W.load(shared("workflows") / w["file"])
+    composed = compose(game, type_id, step, kind=w["kind"], fields=fields, adjust=adjust, prompt=prompt, negative=negative)
+    pictures = [Path(p) for p in images or []]
+    if w["kind"] in PICTURE_KINDS:
+        pictures += [Path(r) for r in composed["refs"] if Path(r).is_file()]
+    slots = W.picture_slots(ui)
+    if len(pictures) > len(slots):
+        pictures = pictures[:len(slots)] if w["kind"] in PICTURE_KINDS else pictures
+        if len(pictures) > len(slots):
+            raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
+    names = names or {}
+    seed = random.randint(1, 2**31 - 1) if seed is None else int(seed)
+    values: dict[str, object] = {"seed": seed, "save": f"dd/{subject or type_id}-{step}"}
+    if w["kind"] in PROMPT_KINDS:
+        if not composed["prompt"] and w["kind"] != "review":
+            raise RunError(f"{type_id}/{step} has no prompt: add a recipe or write one")
+        values["prompt"], values["negative"] = composed["prompt"], composed["negative"]
+    for slot, pic in zip(slots, pictures):
+        values[slot] = names.get(pic, pic.name)
+    if mesh is not None:
+        values["mesh"] = names.get(Path(mesh), Path(mesh).name)
+    if seconds is not None:
+        values["seconds"] = float(seconds)
+    if size is not None:
+        values["width"], values["height"] = int(size[0]), int(size[1])
+    have = {n[3:] for n in W.inputs(ui)}
+    values = {k: v for k, v in values.items() if k in have}
+    api = W.to_api(ui, values, set_widgets=set_widgets)
+    if any(n.get("class_type") == "TextEncodeQwenImage21" for n in api.values()):
+        W.qwen_references(api, len(pictures), negative=composed["negative"], match_size=bool(pictures),
+                          size=int(game.export.get("source_px") or 0) or None)
+    if passes and any(n.get("class_type") == "Hi3DRefineStage" for n in api.values()):
+        W.hi3d_passes(api, tuple(passes), seed=seed)
+    if mesh is not None:
+        for _nid, node in W.by_class(api, "Load3D"):
+            node["inputs"]["image"] = W.load3d_preview(values.get("image", "dd-input.png"))
+    uploads = pictures + ([Path(mesh)] if mesh is not None else [])
+    return Plan(workflow=w, api=api, composed=composed, uploads=uploads)
+
+
+def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800, **kw) -> Plan:
+    """Plan, upload, queue, wait and save the outputs under <wip>/gen/. Returns the plan with `dest` set."""
+    if dry:
+        return plan(game, kind, **kw)
+    if client is None:
+        from depthdriver.comfy.client import Client
+        from depthdriver.config.host import load_host
+        client = Client.from_host(load_host(), game.wip)
+    first = plan(game, kind, **kw)
+    names = {p: client.upload(p) for p in first.uploads}
+    p = plan(game, kind, names=names, **{k: v for k, v in kw.items() if k != "names"})
+    item = client.wait(client.queue(W.strip_meta(p.api)), timeout)
+    leaf = f"{kw.get('subject') or kw.get('type_id')}-{kw.get('step')}"
+    folder = dest or (game.wip / "gen" / leaf)
+    keys = {"mesh": ("3d",), "refine": ("3d",), "audio": ("audio",), "review": ("text", "images")}.get(p.workflow["kind"], ("images",))
+    saved = client.save_all(item, folder, keys)
+    if not saved and p.workflow["kind"] == "review":
+        p.dest = folder
+        return p
+    if not saved:
+        from depthdriver.comfy.client import ComfyError
+        raise ComfyError("ComfyUI finished but saved nothing")
+    p.dest = saved[0]
+    return p

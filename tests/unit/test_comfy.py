@@ -1,0 +1,229 @@
+"""ComfyUI client (no server) and the saved-workflow fill: titles, picture slots, Qwen references, Hi3D passes."""
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
+
+from depthdriver.comfy import client as C
+from depthdriver.comfy import workflows as W
+from depthdriver.core import catalog
+
+WF = REPO / "workflows"
+QWEN = "qwen_image_2.1_int8_convrot.safetensors"
+HUNYUAN = "hunyuan_3d_v2.1.safetensors"
+
+
+class Weights(unittest.TestCase):
+    def test_unload_only_for_a_different_file(self):
+        self.assertFalse(C.should_unload("", QWEN))
+        self.assertFalse(C.should_unload(QWEN, QWEN))
+        self.assertTrue(C.should_unload(QWEN, HUNYUAN))
+
+    def test_weights_of(self):
+        self.assertEqual(C.weights_of({"1": {"class_type": "UNETLoader", "inputs": {"unet_name": QWEN}}}), QWEN)
+        self.assertEqual(C.weights_of({"1": {"class_type": "X", "inputs": {"ckpt_name": HUNYUAN}}}), HUNYUAN)
+        self.assertEqual(C.weights_of({"3": {"class_type": "X", "inputs": {"model": "org/Repo-V3"}}}), "org/Repo-V3")
+        self.assertEqual(C.weights_of({"1": {"class_type": "X", "inputs": {"model": "fp16"}}}), "")
+        joined = {"1": {"class_type": "CLIPLoader", "inputs": {"clip_name": "a.safetensors"}},
+                  "2": {"class_type": "UNETLoader", "inputs": {"unet_name": "b.safetensors"}}}
+        self.assertEqual(C.weights_of(joined), "a.safetensors|b.safetensors")
+
+
+class Prepare(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.notes = C.Notes(Path(self.tmp.name))
+        self.state = {"comfy": "", "ollama": []}
+        self.freed, self.halted = [], []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_(self, want, kind):
+        def free():
+            self.freed.append(1)
+            self.state["comfy"] = ""
+
+        def halt(name):
+            self.halted.append(name)
+            self.state["ollama"] = [n for n in self.state["ollama"] if n != name]
+        return C.prepare(self.notes, want, kind, comfy_query=lambda: self.state["comfy"],
+                         ollama_query=lambda: list(self.state["ollama"]), free_comfy=free, stop_ollama=halt)
+
+    def test_same_weight_stays(self):
+        self.state["comfy"] = QWEN
+        self.assertEqual(self.run_(QWEN, "comfy"), [])
+        self.assertEqual(self.notes.read()[0], QWEN)
+
+    def test_different_weight_unloads(self):
+        self.state["comfy"] = QWEN
+        self.assertEqual(self.run_(HUNYUAN, "comfy"), [QWEN])
+
+    def test_ollama_and_comfy_never_share_the_card(self):
+        self.state["ollama"] = ["vl:8b"]
+        self.assertIn("vl:8b", self.run_(HUNYUAN, "comfy"))
+        self.state.update(comfy=QWEN, ollama=[])
+        self.assertEqual(self.run_("vl:8b", "ollama"), [QWEN])
+        self.state.update(comfy="", ollama=["other:7b", "vl:8b"])
+        self.assertEqual(self.run_("vl:8b", "ollama"), ["other:7b"])
+
+    def test_busy_card_with_no_name_is_freed(self):
+        self.state["comfy"] = "?"
+        self.assertIn("?", self.run_(QWEN, "comfy"))
+
+
+class FakeResp(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class ClientNoServer(unittest.TestCase):
+    def test_queue_rejected_and_ok(self):
+        calls = []
+
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            calls.append(url)
+            if url.endswith("/system_stats"):
+                return FakeResp(json.dumps({"devices": [{"vram_total": 16 << 30, "vram_free": 15 << 30}]}).encode())
+            if url.endswith("/api/ps"):
+                return FakeResp(b'{"models": []}')
+            if url.endswith("/prompt"):
+                body = json.loads(req.data)
+                if "bad" in json.dumps(body):
+                    return FakeResp(b'{"error": "x", "node_errors": {"1": "bad"}}')
+                return FakeResp(b'{"prompt_id": "p1"}')
+            if "/history/p1" in url:
+                return FakeResp(json.dumps({"p1": {"status": {"completed": True},
+                                                   "outputs": {"7": {"images": [{"filename": "a.png"}]}}}}).encode())
+            if "/view?" in url:
+                return FakeResp(b"PNG")
+            raise AssertionError(url)
+        with tempfile.TemporaryDirectory() as tmp:
+            c = C.Client("http://stub", notes_dir=Path(tmp) / "_comfy", opener=opener)
+            graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": QWEN}}}
+            dest = c.run(graph, Path(tmp) / "out.png", timeout=5)
+            self.assertEqual(dest.read_bytes(), b"PNG")
+            self.assertEqual(c.notes.read()[0], QWEN)
+            with self.assertRaises(C.ComfyError):
+                c.queue({"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "bad.safetensors"}}})
+
+    def test_not_answering_is_plain_words(self):
+        import urllib.error
+
+        def opener(req, timeout=0):
+            raise urllib.error.URLError("refused")
+        c = C.Client("http://stub", opener=opener)
+        self.assertEqual(c.loaded(), "")
+        c.interrupt()  # a stopped server is a no-op
+        with self.assertRaisesRegex(C.ComfyError, "not answering"):
+            c.queue({})
+
+
+class SavedWorkflows(unittest.TestCase):
+    def test_every_catalog_file_loads_and_fills(self):
+        for w in catalog.workflows():
+            if not w.get("file"):
+                continue
+            ui = W.load(WF / w["file"])
+            self.assertEqual(W.problems(ui), [], w["id"])
+            ins = W.inputs(ui)
+            self.assertIn("DD:save", ins, w["id"])
+            api = W.to_api(ui, {"prompt": "p", "negative": "n", "seed": 3, "save": "dd/x"})
+            self.assertNotIn("fixed", json.dumps({k: v["inputs"] for k, v in api.items()}), w["id"])
+            self.assertFalse([n for n in api.values() if n["class_type"] == "LoadImage"], f"{w['id']}: unfilled picture kept")
+
+    def test_saved_files_are_empty(self):
+        for path in WF.rglob("*.json"):
+            doc = json.loads(path.read_text())
+            for node in doc["nodes"]:
+                if "TextEncode" in node["type"]:
+                    self.assertFalse([v for v in node["widgets_values"] if isinstance(v, str) and v.strip()], path.name)
+
+    def test_qwen_text_still(self):
+        ui = W.load(WF / "still/qwen-int8.json")
+        api = W.qwen_references(W.to_api(ui, {"prompt": "A figure.", "negative": "blur", "seed": 4, "save": "dd/s"}), 0, size=256)
+        sampler = W.by_class(api, "KSampler")[0][1]
+        enc_id, enc = W.by_title(api, "DD:prompt")
+        self.assertEqual(sampler["inputs"]["negative"], [enc_id, 1])
+        self.assertEqual(enc["inputs"]["prompt"], "A figure.")
+        self.assertEqual(enc["inputs"]["resolution"], 256)
+        self.assertEqual(len([n for n in api.values() if n["class_type"] == "TextEncodeQwenImage21"]), 1)
+        self.assertEqual(sampler["inputs"]["seed"], 4)
+        self.assertEqual(C.weights_of(api), "qwen3vl_8b_int8_convrot.safetensors|" + QWEN)
+
+    def test_qwen_references_bind_in_order_and_drop_the_rest(self):
+        ui = W.load(WF / "edit/qwen-int8-edit.json")
+        api = W.to_api(ui, {"prompt": "Change it.", "negative": "blur", "seed": 2, "save": "dd/e",
+                            "image": "a.png", "image2": "b.png"})
+        api = W.qwen_references(api, 2, negative="blur", match_size=True)
+        loads = [n["inputs"]["image"] for n in api.values() if n["class_type"] == "LoadImage"]
+        self.assertEqual(loads, ["a.png", "b.png"])
+        main_id, main = W.by_title(api, "DD:prompt")
+        neg_id, neg = W.by_title(api, "DD:negative")
+        self.assertEqual(main["inputs"]["resolution"], 0)
+        self.assertTrue(any(k.startswith("images.") for k in main["inputs"]))
+        self.assertFalse("vae" in neg["inputs"] or any(k.startswith("images.") for k in neg["inputs"]))
+        self.assertEqual(W.by_class(api, "KSampler")[0][1]["inputs"]["negative"], [neg_id, 0])
+
+    def test_set_widgets_by_title(self):
+        ui = W.load(WF / "review/qwen3-vl-int8.json")
+        api = W.to_api(ui, {"image": "p.png", "prompt": "Name one color.", "save": "dd/r", "max_length": 16384},
+                       set_widgets={"Crop": {"width": 64}, "Filter": {"switch": True}})
+        self.assertEqual(W.by_title(api, "Crop")[1]["inputs"]["width"], 64)
+        self.assertIs(W.by_title(api, "Filter")[1]["inputs"]["switch"], True)
+        self.assertEqual(W.by_title(api, "DD:prompt")[1]["inputs"]["max_length"], 16384)
+        with self.assertRaises(W.WorkflowError):
+            W.to_api(ui, {}, set_widgets={"Nope": {"x": 1}})
+
+    def test_hi3d_passes(self):
+        ui = W.load(WF / "refine/hi3d-int8.json")
+        base = {"image": "still.png", "mesh": "m.glb", "save": "dd/r", "seed": 9}
+        api = W.hi3d_passes(W.to_api(ui, base), ("1024",))
+        self.assertEqual([n for n in api if api[n]["class_type"] == "Hi3DRefineStage"], ["33"])
+        self.assertEqual(api["33"]["inputs"]["mesh"], ["24", 0])
+        save = W.by_class(api, "SaveGLB")[0][1]
+        self.assertEqual(save["inputs"]["mesh"], ["35", 0])
+        full = W.hi3d_passes(W.to_api(ui, base), ("512", "1024", "1536"), seed=5)
+        self.assertEqual(full["33"]["inputs"]["mesh"], ["32", 0])
+        self.assertEqual(W.by_class(full, "SaveGLB")[0][1]["inputs"]["mesh"], ["38", 0])
+        self.assertEqual(full["31"]["inputs"]["seed"], 5)
+        with self.assertRaises(W.WorkflowError):
+            W.hi3d_passes(W.to_api(ui, base), ("2048",))
+
+    def test_multiview_needs_four(self):
+        ui = W.load(WF / "mesh/hunyuan-2.0-mv.json")
+        self.assertEqual(W.picture_slots(ui), ["image", "image2", "image3", "image4"])
+        api = W.to_api(ui, {"image": "f.png", "image2": "l.png", "image3": "b.png", "image4": "r.png", "seed": 0, "save": "x"})
+        self.assertEqual(len(W.by_class(api, "LoadImage")), 4)
+
+    def test_object_info_names_a_plain_comfy_file(self):
+        ui = {"nodes": [{"id": 1, "type": "KSampler", "title": "DD:seed", "inputs": [{"name": "model", "link": 1}],
+                         "widgets_values": [5, "randomize", 20, 7.0, "euler", "normal", 1.0]}], "links": []}
+        info = {"KSampler": {"input": {"required": {"model": ["MODEL"], "seed": ["INT", {"control_after_generate": True}],
+                                                    "steps": ["INT", {}], "cfg": ["FLOAT", {}], "sampler_name": [["euler"]],
+                                                    "scheduler": [["normal"]], "denoise": ["FLOAT", {}]}}}}
+        api = W.to_api(ui, {"seed": 11}, object_info=info)
+        self.assertEqual(api["1"]["inputs"]["seed"], 11)
+        self.assertEqual(api["1"]["inputs"]["steps"], 20)
+        with self.assertRaises(W.WorkflowError):
+            W.to_api(ui, {"seed": 1})
+
+    def test_api_to_ui_round_trip(self):
+        api = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "u.safetensors"}},
+               "2": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "seed": 1, "steps": 4}},
+               "3": {"class_type": "SaveImage", "inputs": {"images": ["2", 0], "filename_prefix": "x"}}}
+        ui = W.api_to_ui("t", api, titles={"2": "DD:seed", "3": "DD:save"}, note="n")
+        back = W.strip_meta(W.to_api(ui, {"seed": 7, "save": "dd/t"}))
+        self.assertEqual(back["2"]["inputs"], {"seed": 7, "steps": 4, "model": ["1", 0]})
+        self.assertEqual(back["3"]["inputs"]["filename_prefix"], "dd/t")
+
+
+if __name__ == "__main__":
+    unittest.main()

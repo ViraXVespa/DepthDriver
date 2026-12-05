@@ -1,0 +1,388 @@
+"""Saved ComfyUI workflows: load the UI-format file, fill the DD:<input> nodes, hand ComfyUI an API prompt.
+
+DepthDriver never builds a graph. A workflow is the file someone saved from ComfyUI (docs/WORKFLOWS.md).
+The fill is by title only:
+
+* A node titled ``DD:<name>`` is filled with the value for ``<name>``. Which widget takes it: the node's
+  ``properties.dd_inputs`` entry if it has one, else the widget named in ``DEFAULT_WIDGET``, else the
+  node's only widget.
+* Any node may also list ``properties.dd_inputs = {"DD:seed": "seed", ...}`` to take values without the
+  title (a workflow with three samplers can give each one the seed and keep readable titles).
+* ``set_widgets={"Node title": {"widget": value}}`` changes a named setting on a titled node for one run
+  (the studio's "More settings"). Titles are stable; node ids never matter.
+* A picture slot (``DD:image``, ``DD:image2``... or ``DD:mask``) on a LoadImage node that gets no value is
+  dropped with every link to it, so one saved file serves "no reference" and "four references".
+
+Widget names: a file saved by DepthDriver's own converter lists them in ``properties.dd_widgets``. A file
+saved straight from ComfyUI does not, so pass ``object_info`` (``Client.object_info()``) and the names come
+from the server's node definitions.
+
+Two node-family rules live here because they are about filling, not building: the Qwen Image text encoder
+(a reference picture goes to the positive only; no picture means the sampler's negative comes from the main
+encode) and the Hi3D refine chain (a run picks which of the saved passes to keep). Both only remove or
+re-link saved nodes.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import re
+from pathlib import Path
+
+SKIP_TYPES = {"MarkdownNote", "Note", "PrimitiveNode", "Reroute"}
+SEED_CONTROL = {"KSampler", "KSamplerAdvanced", "Hi3DSampler", "RandomNoise"}
+DEFAULT_WIDGET = {
+    "prompt": ("text", "prompt"), "negative": ("text", "negative_prompt", "prompt"), "seed": ("seed", "noise_seed"),
+    "save": ("filename_prefix", "output_prefix"), "mesh": ("model_file", "mesh", "absolute_or_input_relative_path"),
+    "mask": ("image",), "width": ("width",), "height": ("height",), "steps": ("steps",), "strength": ("denoise", "strength"),
+    "seconds": ("seconds", "seconds_total"), "max_length": ("max_length",),
+}
+_PICTURE = re.compile(r"^(?:image\d*|mask\d*)$")
+_LINK_TYPES_HINT = {"MODEL", "CLIP", "VAE", "CONDITIONING", "LATENT", "IMAGE", "MASK", "CLIP_VISION", "CLIP_VISION_OUTPUT",
+                    "MESH", "VOXEL", "AUDIO", "SIGMAS", "SAMPLER", "GUIDER", "NOISE", "CONTROL_NET"}
+
+
+class WorkflowError(ValueError):
+    """The saved file cannot be filled as asked. The message names the workflow and the input."""
+
+
+# ---- reading ---------------------------------------------------------------------------------------
+
+def load(path: Path | str) -> dict:
+    path = Path(path)
+    if not path.is_file():
+        raise WorkflowError(f"workflow file is missing: {path.name}")
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or not isinstance(doc.get("nodes"), list):
+        raise WorkflowError(f"{path.name} is not a ComfyUI UI-format workflow (save it from the menu, not Export API)")
+    return doc
+
+
+def _title(node: dict) -> str:
+    return str(node.get("title") or "")
+
+
+def _dd_name(title: str) -> str | None:
+    return title[3:] if title.startswith("DD:") and len(title) > 3 else None
+
+
+def _targets(node: dict) -> dict[str, list[str]]:
+    """{dd input name: [widget names]} this node takes."""
+    out: dict[str, list[str]] = {}
+    for key, widgets in ((node.get("properties") or {}).get("dd_inputs") or {}).items():
+        name = _dd_name(str(key)) or str(key)
+        out[name] = [widgets] if isinstance(widgets, str) else [str(w) for w in widgets]
+    own = _dd_name(_title(node))
+    if own and own not in out:
+        out[own] = []  # resolved against the widget list later
+    return out
+
+
+def inputs(ui: dict) -> list[str]:
+    """Every DD:<name> this workflow takes, as "DD:<name>", sorted (pictures in slot order)."""
+    names = set()
+    for node in ui.get("nodes") or []:
+        if node.get("type") in SKIP_TYPES:
+            continue
+        names.update(_targets(node))
+    return sorted(f"DD:{n}" for n in names)
+
+
+def picture_slots(ui: dict) -> list[str]:
+    """DD picture inputs on LoadImage nodes, in order: image, image2, image3..."""
+    found = []
+    for node in ui.get("nodes") or []:
+        if node.get("type") not in ("LoadImage", "LoadImageMask"):
+            continue
+        for name in _targets(node):
+            if _PICTURE.match(name):
+                found.append(name)
+    def order(name: str) -> tuple[int, int]:
+        digits = re.sub(r"\D", "", name)
+        return (0 if name.startswith("image") else 1, int(digits) if digits else 1)
+    return sorted(set(found), key=order)
+
+
+# ---- widget names ------------------------------------------------------------------------------------
+
+def widget_names(node: dict, object_info: dict | None = None) -> list[str]:
+    """Names matching node.widgets_values, in order. Seeds get a '_control' entry after them."""
+    props = node.get("properties") or {}
+    if props.get("dd_widgets") is not None:
+        return [str(n) for n in props["dd_widgets"]]
+    if props.get("pipeline_widgets") is not None:  # files converted by the old tool
+        return [str(n) for n in props["pipeline_widgets"]]
+    kind = str(node.get("type"))
+    info = (object_info or {}).get(kind)
+    if not info:
+        raise WorkflowError(f"node {_title(node) or kind} has no widget names; pass object_info from the running ComfyUI")
+    linked = {str(i.get("name")) for i in node.get("inputs") or [] if i.get("link") is not None and not i.get("widget")}
+    names: list[str] = []
+    for section in ("required", "optional"):
+        for name, spec in ((info.get("input") or {}).get(section) or {}).items():
+            typ = spec[0] if isinstance(spec, list) and spec else spec
+            if isinstance(typ, str) and typ.upper() in _LINK_TYPES_HINT or name in linked:
+                continue
+            names.append(name)
+            extra = spec[1] if isinstance(spec, list) and len(spec) > 1 and isinstance(spec[1], dict) else {}
+            if extra.get("control_after_generate") or (name in ("seed", "noise_seed") and kind in SEED_CONTROL):
+                names.append("_control")
+            if extra.get("image_upload"):
+                names.append("_upload")
+    values = node.get("widgets_values") or []
+    if isinstance(values, list) and len(values) != len(names):
+        names = names[:len(values)] + [f"_extra{i}" for i in range(len(values) - len(names))]
+    return names
+
+
+# ---- fill --------------------------------------------------------------------------------------------
+
+def _resolve(node: dict, name: str, widgets: list[str], names: list[str]) -> list[str]:
+    if widgets:
+        return widgets
+    real = [n for n in names if not n.startswith("_")]
+    for cand in DEFAULT_WIDGET.get(re.sub(r"\d+$", "", name), ()):
+        if cand in real:
+            return [cand]
+    if _PICTURE.match(name) and "image" in real:
+        return ["image"]
+    if len(real) == 1:
+        return real
+    raise WorkflowError(f"{_title(node) or node.get('type')}: cannot tell which setting takes DD:{name}; add properties.dd_inputs")
+
+
+def to_api(ui: dict, values: dict | None = None, *, set_widgets: dict | None = None, object_info: dict | None = None,
+           keep_unfilled_pictures: bool = False) -> dict:
+    """Fill a UI workflow and return the API prompt. `values` keys are DD names with or without 'DD:'."""
+    vals = {(_dd_name(str(k)) or str(k)): v for k, v in (values or {}).items()}
+    sets = dict(set_widgets or {})
+    nodes = {str(n["id"]): n for n in ui.get("nodes") or [] if n.get("type") not in SKIP_TYPES and n.get("mode") not in (2, 4)}
+    links = {row[0]: row for row in ui.get("links") or [] if isinstance(row, list) and len(row) >= 5}
+    drop: set[str] = set()
+    api: dict[str, dict] = {}
+    seen_titles = set()
+    for nid, node in nodes.items():
+        names = widget_names(node, object_info)
+        widgets = list(node.get("widgets_values") or []) if isinstance(node.get("widgets_values"), list) else []
+        inputs: dict[str, object] = {n: v for n, v in zip(names, widgets) if not n.startswith("_")}
+        for name, targets in _targets(node).items():
+            if name not in vals:
+                if _PICTURE.match(name) and node.get("type") in ("LoadImage", "LoadImageMask") and not keep_unfilled_pictures:
+                    drop.add(nid)
+                continue
+            for widget in _resolve(node, name, targets, names):
+                inputs[widget] = vals[name]
+        title = _title(node)
+        if title in sets:
+            inputs.update(sets[title])
+            seen_titles.add(title)
+        for inp in node.get("inputs") or []:
+            row = links.get(inp.get("link"))
+            if row is not None and str(row[1]) in nodes:
+                inputs[str(inp.get("name"))] = [str(row[1]), int(row[2])]
+        api[nid] = {"class_type": node.get("type"), "inputs": inputs, "_meta": {"title": title or str(node.get("type"))}}
+    missing = set(sets) - seen_titles
+    if missing:
+        raise WorkflowError(f"no node titled {', '.join(sorted(missing))}")
+    if drop:
+        _drop(api, drop)
+    return api
+
+
+def _link(value: object) -> str | None:
+    return value[0] if isinstance(value, list) and len(value) == 2 and isinstance(value[0], str) else None
+
+
+def _drop(api: dict, ids: set[str]) -> None:
+    """Remove nodes and every input linked to them (repeats until nothing dangles)."""
+    pending = set(ids)
+    while pending:
+        for nid in pending:
+            api.pop(nid, None)
+        gone = set(pending)
+        pending = set()
+        for node in api.values():
+            for key, value in list(node["inputs"].items()):
+                if _link(value) in gone:
+                    del node["inputs"][key]
+
+
+def by_class(api: dict, class_type: str) -> list[tuple[str, dict]]:
+    return [(nid, n) for nid, n in api.items() if n.get("class_type") == class_type]
+
+
+def by_title(api: dict, title: str) -> tuple[str, dict]:
+    for nid, node in api.items():
+        if (node.get("_meta") or {}).get("title") == title:
+            return nid, node
+    raise WorkflowError(f"no node titled {title}")
+
+
+def strip_meta(api: dict) -> dict:
+    """The prompt exactly as ComfyUI wants it (titles kept in _meta are allowed but some servers log them)."""
+    return {nid: {"class_type": n["class_type"], "inputs": n["inputs"]} for nid, n in api.items()}
+
+
+# ---- node-family fill rules --------------------------------------------------------------------------
+
+def qwen_references(api: dict, pictures: int, *, negative: str = "", match_size: bool = False,
+                    vision_only: bool = False, size: int | None = None) -> dict:
+    """Qwen Image text encoders: references go to the positive only.
+
+    No picture: the separate negative encode is dropped and the sampler reads the main encode's negative
+    output; `size` sets the generation size. With pictures: the negative encode keeps text only, and
+    `match_size` lets each reference keep its own size (resolution 0)."""
+    samplers = by_class(api, "KSampler")
+    if len(samplers) != 1:
+        return api
+    sampler = samplers[0][1]
+    main, neg = _link(sampler["inputs"].get("positive")), _link(sampler["inputs"].get("negative"))
+    if not main or api.get(main, {}).get("class_type") != "TextEncodeQwenImage21":
+        return api
+    if not pictures:
+        if neg and neg != main:
+            _drop(api, {neg})
+        for key in [k for k in api[main]["inputs"] if k.startswith("images.")]:
+            del api[main]["inputs"][key]
+        sampler["inputs"]["negative"] = [main, 1]
+        if size:
+            api[main]["inputs"]["resolution"] = int(size)
+        return api
+    if neg and neg in api and neg != main:
+        kept = api[neg]["inputs"]
+        kept["prompt"] = negative
+        kept["negative_prompt"] = negative
+        for key in [k for k in kept if k == "vae" or k.startswith("images.")]:
+            del kept[key]
+        if match_size:
+            kept["resolution"] = 0
+        sampler["inputs"]["negative"] = [neg, 0]
+    if match_size:
+        api[main]["inputs"]["resolution"] = 0
+    if vision_only:
+        api[main]["inputs"].pop("vae", None)
+    return api
+
+
+def hi3d_passes(api: dict, passes: tuple[str, ...], seed: int | None = None) -> dict:
+    """Keep only the chosen Hi3D refine passes (titles "Pass <r>", "Sample <r>", "Decode <r>"), in saved order,
+    chained from the remesh. The save node then takes the last decode."""
+    if not passes:
+        raise WorkflowError("pick at least one refine pass")
+    stages = {}
+    for nid, node in by_class(api, "Hi3DRefineStage"):
+        res = str((node.get("_meta") or {}).get("title", "")).split()[-1]
+        stages[res] = nid
+    unknown = [p for p in passes if p not in stages]
+    if unknown:
+        raise WorkflowError(f"unknown refine pass {', '.join(unknown)}; this workflow has {', '.join(stages)}")
+    order = [r for r in stages if r in passes]
+    triples = {}
+    for res, stage in stages.items():
+        sample = by_title(api, f"Sample {res}")[0]
+        decode = by_title(api, f"Decode {res}")[0]
+        triples[res] = (stage, sample, decode)
+    first_in = api[stages[next(iter(stages))]]["inputs"].get("mesh")
+    _drop(api, {nid for r, t in triples.items() if r not in order for nid in t})
+    mesh_from = first_in
+    for res in order:
+        stage, sample, decode = triples[res]
+        api[stage]["inputs"]["mesh"] = mesh_from
+        if seed is not None:
+            api[sample]["inputs"]["seed"] = seed
+        mesh_from = [decode, 0]
+    for _nid, node in by_class(api, "SaveGLB"):
+        node["inputs"]["mesh"] = mesh_from
+    return api
+
+
+def load3d_preview(image_name: str) -> dict:
+    """The Load3D viewport value a refiner reads; the saved file keeps a placeholder and the run replaces it."""
+    return {"image": image_name, "mask": image_name, "normal": image_name, "recording": "",
+            "camera_info": {"position": {"x": 0, "y": 1, "z": 3}, "target": {"x": 0, "y": 1, "z": 0}, "zoom": 1,
+                            "cameraType": "perspective", "fov": 35}}
+
+
+# ---- saving (converter for API graphs and old files) --------------------------------------------------
+
+def _widget_type(value: object) -> str:
+    if isinstance(value, bool):
+        return "BOOLEAN"
+    if isinstance(value, int):
+        return "INT"
+    if isinstance(value, float):
+        return "FLOAT"
+    return "STRING" if isinstance(value, str) else "*"
+
+
+def api_to_ui(ident: str, api: dict, *, titles: dict[str, str] | None = None, dd_inputs: dict[str, dict] | None = None,
+              out_types: dict[tuple[str, int], str] | None = None, note: str = "") -> dict:
+    """Write an API prompt as a UI-format workflow ComfyUI can open, with dd_widgets so DepthDriver can fill it.
+
+    For turning a graph someone exported (or an old tool built) into a saved file once; the saved file is
+    what runs after that. `titles` and `dd_inputs` are keyed by node id."""
+    titles, dd_inputs, out_types = titles or {}, dd_inputs or {}, out_types or {}
+    present = set(api)
+    used: dict[str, int] = {}
+    for node in api.values():
+        for value in (node.get("inputs") or {}).values():
+            if _link(value) in present:
+                used[value[0]] = max(used.get(value[0], -1), value[1])
+    ui_nodes, links, link_id = [], [], 1
+    for order, (raw_id, node) in enumerate(api.items()):
+        nid, kind = int(raw_id), node["class_type"]
+        ins, names, vals = [], [], []
+        for key, value in (node.get("inputs") or {}).items():
+            if _link(value) in present:
+                typ = out_types.get((api[value[0]]["class_type"], value[1]), "*")
+                links.append([link_id, int(value[0]), value[1], nid, len(ins), typ])
+                ins.append({"name": key, "type": typ, "link": link_id})
+                link_id += 1
+                continue
+            ins.append({"name": key, "type": _widget_type(value), "link": None, "widget": {"name": key}})
+            names.append(key)
+            vals.append(value)
+            if key in ("seed", "noise_seed") and kind in SEED_CONTROL:
+                names.append("_control")
+                vals.append("fixed")
+        outs = []
+        for slot in range(used.get(raw_id, -1) + 1):
+            typ = out_types.get((kind, slot), "*")
+            outs.append({"name": typ, "type": typ, "slot_index": slot,
+                         "links": [row[0] for row in links if row[1] == nid and row[2] == slot]})
+        props = {"Node name for S&R": kind, "dd_widgets": names}
+        if dd_inputs.get(raw_id):
+            props["dd_inputs"] = dd_inputs[raw_id]
+        ui_nodes.append({"id": nid, "type": kind, "pos": [40 + (order % 4) * 340, 40 + (order // 4) * 280],
+                         "size": [320, 160], "flags": {}, "order": order, "mode": 0, "inputs": ins, "outputs": outs,
+                         "properties": props, "widgets_values": vals, "title": titles.get(raw_id, kind)})
+    if note:
+        ui_nodes.append({"id": 9000, "type": "MarkdownNote", "pos": [40, 40 + (len(api) // 4 + 1) * 280], "size": [640, 180],
+                         "flags": {}, "order": len(api), "mode": 0, "inputs": [], "outputs": [],
+                         "properties": {"Node name for S&R": "MarkdownNote"}, "widgets_values": [note],
+                         "title": "How this workflow runs"})
+    return {"id": ident, "revision": 0, "last_node_id": max([9000] + [int(k) for k in api]),
+            "last_link_id": max([0] + [r[0] for r in links]), "nodes": ui_nodes, "links": links, "groups": [],
+            "config": {}, "extra": {"dd_workflow": ident}, "version": 0.4}
+
+
+def problems(ui: dict, *, expect: list[str] | None = None) -> list[str]:
+    """What stops this file from filling: duplicate DD titles, unresolvable widgets, expected inputs missing."""
+    bad = []
+    titles: dict[str, int] = {}
+    for node in ui.get("nodes") or []:
+        name = _dd_name(_title(node))
+        if name:
+            titles[name] = titles.get(name, 0) + 1
+        if node.get("type") in SKIP_TYPES:
+            continue
+        try:
+            names = widget_names(node)
+            for name, targets in _targets(node).items():
+                _resolve(node, name, targets, names)
+        except WorkflowError as exc:
+            bad.append(str(exc))
+    bad += [f"DD:{n} is the title of {c} nodes; use properties.dd_inputs for the extra ones" for n, c in titles.items() if c > 1]
+    have = set(inputs(ui))
+    bad += [f"missing input {name}" for name in expect or [] if name not in have and not name.endswith("..")]
+    return bad

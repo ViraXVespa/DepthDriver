@@ -1,0 +1,334 @@
+"""Queue one saved workflow on a running ComfyUI and fetch what it saved.
+
+DepthDriver never starts ComfyUI; the URL comes from the host file ([comfy] url, or DD_COMFY_URL).
+Before a queue the client asks what is loaded and frees the card only when this workflow needs a
+different weight file (one model family at a time, see docs/VRAM.md). An Ollama model counts as
+loaded too: a Comfy run stops it, and an Ollama call frees Comfy first.
+
+The resident notes live in the game's scratch folder (<wip>/_comfy/). They are a cache: a live answer
+from the server replaces them.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Callable
+
+DEFAULT_URL = "http://127.0.0.1:8188"
+DEFAULT_OLLAMA = "http://127.0.0.1:11434"
+_WEIGHT_KEYS = ("unet_name", "ckpt_name", "clip_name", "model")
+# An idle ComfyUI holds about 1 GiB of VRAM; a loaded weight sits above 2 GiB.
+_OCCUPIED = 2 * 1024 * 1024 * 1024
+
+
+class ComfyError(ValueError):
+    """ComfyUI refused, failed or is not answering. The message is plain words for the studio."""
+
+
+# ---- weights ---------------------------------------------------------------------------------------
+
+def weights_of(graph: dict) -> str:
+    """The weight file(s) an API-format graph loads, sorted and joined with '|'. '' when none."""
+    found: list[str] = []
+    for node in graph.values():
+        inputs = node.get("inputs") if isinstance(node, dict) else None
+        if not isinstance(inputs, dict):
+            continue
+        for key in _WEIGHT_KEYS:
+            value = inputs.get(key)
+            if not isinstance(value, str) or not value:
+                continue
+            if key == "model" and "/" not in value and not value.endswith(".safetensors"):
+                continue  # a dtype or mode string, not a weight
+            found.append(value)
+    return "|".join(sorted(set(found)))
+
+
+def should_unload(current: str, nxt: str) -> bool:
+    """True only when a weight is resident and the next run asks for a different one."""
+    return bool(current) and bool(nxt) and current != nxt
+
+
+# ---- resident notes --------------------------------------------------------------------------------
+
+class Notes:
+    """Cache of what is loaded: <dir>/comfy-resident.txt and <dir>/ollama-resident.txt."""
+
+    def __init__(self, folder: Path | None) -> None:
+        self.folder = folder
+
+    def _path(self, name: str) -> Path | None:
+        return None if self.folder is None else self.folder / name
+
+    @staticmethod
+    def _write(path: Path | None, text: str) -> None:
+        if path is None:
+            return
+        if not text:
+            if path.is_file():
+                path.unlink()
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text + "\n", encoding="utf-8")
+
+    def read(self) -> tuple[str, list[str]]:
+        comfy, ollama = self._path("comfy-resident.txt"), self._path("ollama-resident.txt")
+        name = comfy.read_text(encoding="utf-8").strip() if comfy and comfy.is_file() else ""
+        names = []
+        if ollama and ollama.is_file():
+            names = [ln.strip() for ln in ollama.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        return name, names
+
+    def write(self, comfy: str, ollama: list[str]) -> None:
+        self._write(self._path("comfy-resident.txt"), "" if comfy == "?" else comfy)
+        self._write(self._path("ollama-resident.txt"), "\n".join(ollama))
+
+
+def prepare(notes: Notes, want: str, kind: str, *, comfy_query: Callable[[], str],
+            ollama_query: Callable[[], list[str]], free_comfy: Callable[[], None],
+            stop_ollama: Callable[[str], None]) -> list[str]:
+    """Stop what is loaded only when it is not `want`. kind is "comfy" or "ollama". Returns what was stopped."""
+    if kind not in ("comfy", "ollama"):
+        raise ValueError(f"kind is comfy or ollama, not {kind}")
+    if not want:
+        raise ValueError("prepare needs the model this call loads")
+    loaded = comfy_query()
+    running = list(ollama_query())
+    if not isinstance(loaded, str) or not isinstance(running, list):
+        raise ValueError("model query returned the wrong shape")
+    notes.write(loaded, running)
+    stopped: list[str] = []
+    if kind == "comfy":
+        for name in running:
+            stop_ollama(name)
+            stopped.append(name)
+        running = []
+        if loaded and loaded != want:
+            free_comfy()
+            stopped.append(loaded)
+            loaded = ""
+    else:
+        if loaded:
+            free_comfy()
+            stopped.append(loaded)
+            loaded = ""
+        kept = []
+        for name in running:
+            if name == want:
+                kept.append(name)
+            else:
+                stop_ollama(name)
+                stopped.append(name)
+        running = kept
+    notes.write(loaded, running)
+    return stopped
+
+
+# ---- HTTP ------------------------------------------------------------------------------------------
+
+def _multipart(fields: dict[str, str], file_field: str, filename: str, raw: bytes, ctype: str) -> tuple[bytes, str]:
+    boundary = "----depthdriver"
+    parts = [(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{file_field}\"; filename=\"{filename}\"\r\n"
+              f"Content-Type: {ctype}\r\n\r\n").encode("utf-8") + raw]
+    for key, value in fields.items():
+        parts.append((f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"{key}\"\r\n\r\n{value}").encode("utf-8"))
+    parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+class Client:
+    """One ComfyUI server. `notes_dir` (usually <wip>/_comfy) keeps the resident cache; None keeps none."""
+
+    def __init__(self, url: str = DEFAULT_URL, *, notes_dir: Path | None = None, ollama: str = DEFAULT_OLLAMA,
+                 opener: Callable | None = None) -> None:
+        self.url = url.rstrip("/")
+        self.ollama = ollama.rstrip("/")
+        self.notes = Notes(notes_dir)
+        self._open = opener or urllib.request.urlopen
+
+    @classmethod
+    def from_host(cls, host: dict, wip: Path | None = None) -> "Client":
+        comfy = host.get("comfy") or {}
+        oll = (host.get("ollama") or {}).get("url") or DEFAULT_OLLAMA
+        return cls(str(comfy.get("url") or DEFAULT_URL), notes_dir=None if wip is None else Path(wip) / "_comfy", ollama=oll)
+
+    # -- raw requests
+    def _request(self, path: str, payload: dict | None = None, timeout: float = 180) -> dict:
+        data = None if payload is None else json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(self.url + path, data=data, headers={"Content-Type": "application/json"})
+        try:
+            with self._open(req, timeout=timeout) as resp:
+                raw = resp.read()
+        except urllib.error.HTTPError as exc:
+            raise ComfyError(f"ComfyUI {path} failed: {exc.read().decode('utf-8', 'replace')[:400]}") from exc
+        except urllib.error.URLError as exc:
+            raise ComfyError(f"ComfyUI is not answering at {self.url} ({exc.reason})") from exc
+        if not raw:
+            return {}
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            raise ComfyError(f"ComfyUI {path} did not return an object")
+        return parsed
+
+    def _fetch(self, info: dict, timeout: float = 180) -> bytes:
+        query = urllib.parse.urlencode({"filename": info["filename"], "subfolder": info.get("subfolder", ""),
+                                        "type": info.get("type", "output")})
+        try:
+            with self._open(self.url + "/view?" + query, timeout=timeout) as resp:
+                return resp.read()
+        except urllib.error.URLError as exc:
+            raise ComfyError(f"ComfyUI file fetch failed ({exc})") from exc
+
+    # -- what is loaded
+    def loaded(self) -> str:
+        """The weight in VRAM: a name, '' when idle, '?' when busy and history names nothing."""
+        try:
+            stats = self._request("/system_stats", timeout=8)
+        except ComfyError:
+            return ""
+        devices = stats.get("devices")
+        if not isinstance(devices, list) or not devices or not isinstance(devices[0], dict):
+            raise ComfyError("ComfyUI system_stats has no device")
+        total, free = devices[0].get("vram_total"), devices[0].get("vram_free")
+        if not isinstance(total, int) or not isinstance(free, int):
+            raise ComfyError("ComfyUI system_stats has no VRAM numbers")
+        if total - free < _OCCUPIED:
+            return ""
+        try:
+            history = self._request("/history?max_items=1", timeout=8)
+        except ComfyError:
+            return "?"
+        for item in history.values():
+            prompt = item.get("prompt") if isinstance(item, dict) else None
+            graph = prompt[2] if isinstance(prompt, list) and len(prompt) >= 3 and isinstance(prompt[2], dict) else (
+                prompt if isinstance(prompt, dict) else None)
+            if graph and weights_of(graph):
+                return weights_of(graph)
+        return "?"
+
+    def ollama_models(self) -> list[str]:
+        try:
+            with self._open(self.ollama + "/api/ps", timeout=8) as resp:
+                payload = json.loads(resp.read() or b"{}")
+        except (urllib.error.URLError, TimeoutError, OSError):
+            return []
+        rows = payload.get("models") or []
+        return [str(r.get("name") or r.get("model")) for r in rows if isinstance(r, dict) and (r.get("name") or r.get("model"))]
+
+    def prepare(self, want: str, kind: str = "comfy") -> list[str]:
+        return prepare(self.notes, want, kind, comfy_query=self.loaded, ollama_query=self.ollama_models,
+                       free_comfy=self.free, stop_ollama=lambda n: subprocess.run(["ollama", "stop", n], check=False))
+
+    # -- queue and wait
+    def queue(self, graph: dict) -> str:
+        family = weights_of(graph)
+        if family:
+            self.prepare(family, "comfy")
+        body = self._request("/prompt", {"prompt": graph})
+        if body.get("node_errors") or body.get("error"):
+            detail = json.dumps({"error": body.get("error"), "node_errors": body.get("node_errors")}, ensure_ascii=True)[:500]
+            raise ComfyError(f"ComfyUI rejected the workflow: {detail}")
+        prompt_id = body.get("prompt_id")
+        if not isinstance(prompt_id, str) or not prompt_id:
+            raise ComfyError("ComfyUI did not return a prompt id")
+        if family:
+            self.notes.write(family, self.notes.read()[1])
+        return prompt_id
+
+    def wait(self, prompt_id: str, timeout: float = 1200, poll: float = 5,
+             cancelled: Callable[[], bool] | None = None) -> dict:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if cancelled and cancelled():
+                self.interrupt()
+                raise ComfyError("Cancelled")
+            item = self._request(f"/history/{prompt_id}", timeout=60).get(prompt_id)
+            if isinstance(item, dict):
+                status = item.get("status") or {}
+                if status.get("status_str") == "error":
+                    raise ComfyError(f"ComfyUI run failed: {json.dumps(status.get('messages') or [], ensure_ascii=True)[:500]}")
+                if status.get("completed"):
+                    return item
+            time.sleep(poll)
+        raise ComfyError(f"ComfyUI run {prompt_id} did not finish in {int(timeout)} s")
+
+    def run(self, graph: dict, dest: Path, timeout: float = 1200) -> Path:
+        """Queue, wait, save the first output (picture, audio or 3D) to dest."""
+        return self.save_first(self.wait(self.queue(graph), timeout), dest)
+
+    # -- outputs
+    @staticmethod
+    def outputs(item: dict, keys: tuple[str, ...] = ("images", "audio", "3d", "gifs")) -> list[dict]:
+        rows: list[dict] = []
+        for node_out in (item.get("outputs") or {}).values():
+            if isinstance(node_out, dict):
+                for key in keys:
+                    rows += [r for r in node_out.get(key) or [] if isinstance(r, dict) and r.get("filename")]
+        return rows
+
+    def save_first(self, item: dict, dest: Path, keys: tuple[str, ...] = ("images", "audio", "3d", "gifs")) -> Path:
+        rows = self.outputs(item, keys)
+        if not rows:
+            raise ComfyError("ComfyUI saved nothing")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self._fetch(rows[0]))
+        return dest
+
+    def save_all(self, item: dict, folder: Path, keys: tuple[str, ...] = ("images",)) -> list[Path]:
+        folder.mkdir(parents=True, exist_ok=True)
+        out = []
+        for row in self.outputs(item, keys):
+            path = folder / Path(row["filename"]).name
+            path.write_bytes(self._fetch(row))
+            out.append(path)
+        return out
+
+    # -- inputs
+    def upload(self, path: Path, *, subfolder: str = "", image: bool | None = None) -> str:
+        """Put a file in ComfyUI's input folder. Returns the name LoadImage / Load3D use."""
+        image = path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") if image is None else image
+        fields = {"overwrite": "true", "type": "input"}
+        if subfolder:
+            fields["subfolder"] = subfolder
+        body, ctype = _multipart(fields, "image", path.name, path.read_bytes(),
+                                 "image/png" if image else "application/octet-stream")
+        req = urllib.request.Request(self.url + "/upload/image", data=body, headers={"Content-Type": ctype})
+        try:
+            with self._open(req, timeout=180) as resp:
+                parsed = json.loads(resp.read())
+        except urllib.error.URLError as exc:
+            raise ComfyError(f"ComfyUI upload failed ({exc})") from exc
+        name = parsed.get("name") if isinstance(parsed, dict) else None
+        if not isinstance(name, str) or not name:
+            raise ComfyError(f"ComfyUI did not name {path.name}")
+        folder = str(parsed.get("subfolder") or "").replace("\\", "/").strip("/")
+        named = name.replace("\\", "/")
+        return f"{folder}/{named}" if folder and not named.startswith(folder + "/") else named
+
+    # -- stop
+    def free(self) -> None:
+        """Unload weights so a different model fits. A stopped server counts as free."""
+        try:
+            self._request("/free", {"unload_models": True, "free_memory": True}, timeout=60)
+        except ComfyError as exc:
+            if "not answering" not in str(exc):
+                raise
+        self.notes.write("", self.notes.read()[1])
+
+    def interrupt(self) -> None:
+        """Interrupt the running prompt, then unload. A stopped server is a no-op; no process is killed."""
+        try:
+            self._request("/interrupt", {}, timeout=30)
+        except ComfyError as exc:
+            if "not answering" in str(exc):
+                return
+        self.free()
+
+    def object_info(self) -> dict:
+        """Every node class the server knows (for dd doctor: which custom nodes are missing)."""
+        return self._request("/object_info", timeout=60)

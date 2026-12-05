@@ -1,0 +1,596 @@
+{
+ "id": "qwen3-vl-int8",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 8,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadImage",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image"
+  },
+  {
+   "id": 2,
+   "type": "ImageCrop",
+   "pos": [
+    380,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "width"
+     }
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "height"
+     }
+    },
+    {
+     "name": "x",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "x"
+     }
+    },
+    {
+     "name": "y",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "y"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageCrop",
+    "dd_widgets": [
+     "width",
+     "height",
+     "x",
+     "y"
+    ]
+   },
+   "widgets_values": [
+    512,
+    512,
+    0,
+    0
+   ],
+   "title": "Crop"
+  },
+  {
+   "id": 3,
+   "type": "Canny",
+   "pos": [
+    720,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 2
+    },
+    {
+     "name": "low_threshold",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "low_threshold"
+     }
+    },
+    {
+     "name": "high_threshold",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "high_threshold"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Canny",
+    "dd_widgets": [
+     "low_threshold",
+     "high_threshold"
+    ]
+   },
+   "widgets_values": [
+    0.4,
+    0.8
+   ],
+   "title": "Edges"
+  },
+  {
+   "id": 4,
+   "type": "ComfySwitchNode",
+   "pos": [
+    1060,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "switch",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "switch"
+     }
+    },
+    {
+     "name": "on_false",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "name": "on_true",
+     "type": "IMAGE",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "name": "*",
+     "type": "*",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ComfySwitchNode",
+    "dd_widgets": [
+     "switch"
+    ]
+   },
+   "widgets_values": [
+    false
+   ],
+   "title": "Filter"
+  },
+  {
+   "id": 5,
+   "type": "CLIPLoader",
+   "pos": [
+    40,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "clip_name"
+     }
+    },
+    {
+     "name": "type",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "type"
+     }
+    },
+    {
+     "name": "device",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "device"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "dd_widgets": [
+     "clip_name",
+     "type",
+     "device"
+    ]
+   },
+   "widgets_values": [
+    "qwen3vl_8b_int8_convrot.safetensors",
+    "stable_diffusion",
+    "default"
+   ],
+   "title": "CLIP"
+  },
+  {
+   "id": 6,
+   "type": "TextGenerateV2",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 5
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "prompt"
+     }
+    },
+    {
+     "name": "max_length",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "max_length"
+     }
+    },
+    {
+     "name": "sampling_mode",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode"
+     }
+    },
+    {
+     "name": "images.image1",
+     "type": "*",
+     "link": 6
+    },
+    {
+     "name": "thinking",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "thinking"
+     }
+    },
+    {
+     "name": "use_default_template",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "use_default_template"
+     }
+    },
+    {
+     "name": "mtp",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "mtp"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "slot_index": 1,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextGenerateV2",
+    "dd_widgets": [
+     "prompt",
+     "max_length",
+     "sampling_mode",
+     "thinking",
+     "use_default_template",
+     "mtp"
+    ],
+    "dd_inputs": {
+     "DD:prompt": "prompt",
+     "DD:max_length": "max_length"
+    }
+   },
+   "widgets_values": [
+    "",
+    16384,
+    "off",
+    false,
+    true,
+    "auto"
+   ],
+   "title": "DD:prompt"
+  },
+  {
+   "id": 7,
+   "type": "SaveText",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "text",
+     "type": "STRING",
+     "link": 7
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    },
+    {
+     "name": "format",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "format"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveText",
+    "dd_widgets": [
+     "filename_prefix",
+     "format"
+    ],
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    }
+   },
+   "widgets_values": [
+    "dd/qwen3-vl-int8",
+    "txt"
+   ],
+   "title": "DD:save"
+  },
+  {
+   "id": 8,
+   "type": "SaveText",
+   "pos": [
+    1060,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "text",
+     "type": "STRING",
+     "link": 8
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    },
+    {
+     "name": "format",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "format"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveText",
+    "dd_widgets": [
+     "filename_prefix",
+     "format"
+    ]
+   },
+   "widgets_values": [
+    "dd/qwen3-vl-int8",
+    "txt"
+   ],
+   "title": "Thinking"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   2,
+   0,
+   4,
+   1,
+   "IMAGE"
+  ],
+  [
+   4,
+   3,
+   0,
+   4,
+   2,
+   "IMAGE"
+  ],
+  [
+   5,
+   5,
+   0,
+   6,
+   0,
+   "CLIP"
+  ],
+  [
+   6,
+   4,
+   0,
+   6,
+   4,
+   "*"
+  ],
+  [
+   7,
+   6,
+   0,
+   7,
+   0,
+   "STRING"
+  ],
+  [
+   8,
+   6,
+   1,
+   8,
+   0,
+   "STRING"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "qwen3-vl-int8"
+ },
+ "version": 0.4
+}

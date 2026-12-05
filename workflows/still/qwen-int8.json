@@ -1,0 +1,891 @@
+{
+ "id": "qwen-int8",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 14,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "CLIPLoader",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "clip_name"
+     }
+    },
+    {
+     "name": "type",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "type"
+     }
+    },
+    {
+     "name": "device",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "device"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "dd_widgets": [
+     "clip_name",
+     "type",
+     "device"
+    ]
+   },
+   "widgets_values": [
+    "qwen3vl_8b_int8_convrot.safetensors",
+    "qwen_image",
+    "cpu"
+   ],
+   "title": "CLIP"
+  },
+  {
+   "id": 2,
+   "type": "UNETLoader",
+   "pos": [
+    380,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "unet_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "unet_name"
+     }
+    },
+    {
+     "name": "weight_dtype",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "weight_dtype"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader",
+    "dd_widgets": [
+     "unet_name",
+     "weight_dtype"
+    ]
+   },
+   "widgets_values": [
+    "qwen_image_2.1_int8_convrot.safetensors",
+    "default"
+   ],
+   "title": "Diffusion"
+  },
+  {
+   "id": 3,
+   "type": "VAELoader",
+   "pos": [
+    720,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "vae_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "vae_name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader",
+    "dd_widgets": [
+     "vae_name"
+    ]
+   },
+   "widgets_values": [
+    "qwen_image_2.1_vae_bf16.safetensors"
+   ],
+   "title": "VAE"
+  },
+  {
+   "id": 4,
+   "type": "TextEncodeQwenImage21",
+   "pos": [
+    1060,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 1
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 2
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "prompt"
+     }
+    },
+    {
+     "name": "negative_prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "negative_prompt"
+     }
+    },
+    {
+     "name": "resolution",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "resolution"
+     }
+    },
+    {
+     "name": "images.image_1",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "name": "images.image_2",
+     "type": "IMAGE",
+     "link": 4
+    },
+    {
+     "name": "images.image_3",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "name": "images.image_4",
+     "type": "IMAGE",
+     "link": 6
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 2,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeQwenImage21",
+    "dd_widgets": [
+     "prompt",
+     "negative_prompt",
+     "resolution"
+    ],
+    "dd_inputs": {
+     "DD:prompt": "prompt",
+     "DD:negative": "negative_prompt"
+    }
+   },
+   "widgets_values": [
+    "",
+    "",
+    256
+   ],
+   "title": "DD:prompt"
+  },
+  {
+   "id": 5,
+   "type": "KSampler",
+   "pos": [
+    40,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 7
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 8
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 9
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 10
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:seed": "seed"
+    }
+   },
+   "widgets_values": [
+    1,
+    "fixed",
+    12,
+    1.5,
+    "euler",
+    "simple",
+    1.0
+   ],
+   "title": "DD:seed"
+  },
+  {
+   "id": 6,
+   "type": "VAEDecode",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 11
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 12
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "Decode"
+  },
+  {
+   "id": 7,
+   "type": "SaveImage",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 13
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage",
+    "dd_widgets": [
+     "filename_prefix"
+    ],
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    }
+   },
+   "widgets_values": [
+    "dd/qwen-int8"
+   ],
+   "title": "DD:save"
+  },
+  {
+   "id": 8,
+   "type": "LoadImage",
+   "pos": [
+    1060,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      3
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image"
+  },
+  {
+   "id": 10,
+   "type": "LoadImage",
+   "pos": [
+    40,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      4
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image2": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image2"
+  },
+  {
+   "id": 11,
+   "type": "LoadImage",
+   "pos": [
+    380,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      5
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image3": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image3"
+  },
+  {
+   "id": 12,
+   "type": "LoadImage",
+   "pos": [
+    720,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      6
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image4": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image4"
+  },
+  {
+   "id": 9,
+   "type": "TextEncodeQwenImage21",
+   "pos": [
+    1060,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 14
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "prompt"
+     }
+    },
+    {
+     "name": "negative_prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "negative_prompt"
+     }
+    },
+    {
+     "name": "resolution",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "resolution"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": [
+      9
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeQwenImage21",
+    "dd_widgets": [
+     "prompt",
+     "negative_prompt",
+     "resolution"
+    ],
+    "dd_inputs": {
+     "DD:negative": [
+      "prompt",
+      "negative_prompt"
+     ]
+    }
+   },
+   "widgets_values": [
+    "",
+    "",
+    256
+   ],
+   "title": "DD:negative"
+  },
+  {
+   "id": 9000,
+   "type": "MarkdownNote",
+   "pos": [
+    40,
+    1400
+   ],
+   "size": [
+    640,
+    180
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "The shared still. Up to four reference pictures (DD:image..DD:image4); unused slots are dropped at run time. Prompts come from the game's style lock and recipes."
+   ],
+   "title": "How this workflow runs"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   4,
+   0,
+   "CLIP"
+  ],
+  [
+   2,
+   3,
+   0,
+   4,
+   1,
+   "VAE"
+  ],
+  [
+   3,
+   8,
+   0,
+   4,
+   5,
+   "IMAGE"
+  ],
+  [
+   4,
+   10,
+   0,
+   4,
+   6,
+   "IMAGE"
+  ],
+  [
+   5,
+   11,
+   0,
+   4,
+   7,
+   "IMAGE"
+  ],
+  [
+   6,
+   12,
+   0,
+   4,
+   8,
+   "IMAGE"
+  ],
+  [
+   7,
+   2,
+   0,
+   5,
+   0,
+   "MODEL"
+  ],
+  [
+   8,
+   4,
+   0,
+   5,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   9,
+   9,
+   0,
+   5,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   10,
+   4,
+   2,
+   5,
+   8,
+   "LATENT"
+  ],
+  [
+   11,
+   5,
+   0,
+   6,
+   0,
+   "LATENT"
+  ],
+  [
+   12,
+   3,
+   0,
+   6,
+   1,
+   "VAE"
+  ],
+  [
+   13,
+   6,
+   0,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   14,
+   1,
+   0,
+   9,
+   0,
+   "CLIP"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "qwen-int8"
+ },
+ "version": 0.4
+}

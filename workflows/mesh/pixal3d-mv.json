@@ -1,0 +1,1657 @@
+{
+ "id": "pixal3d-mv",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 34,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "UNETLoader",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "unet_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "unet_name"
+     }
+    },
+    {
+     "name": "weight_dtype",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "weight_dtype"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader",
+    "dd_widgets": [
+     "unet_name",
+     "weight_dtype"
+    ]
+   },
+   "widgets_values": [
+    "pixal3d_multiview_int8_convrot.safetensors",
+    "default"
+   ],
+   "title": "Diffusion"
+  },
+  {
+   "id": 2,
+   "type": "CLIPVisionLoader",
+   "pos": [
+    380,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "clip_name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP_VISION",
+     "type": "CLIP_VISION",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPVisionLoader",
+    "dd_widgets": [
+     "clip_name"
+    ]
+   },
+   "widgets_values": [
+    "dino_v3_L_naf_fp32.safetensors"
+   ],
+   "title": "Vision"
+  },
+  {
+   "id": 3,
+   "type": "VAELoader",
+   "pos": [
+    720,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "vae_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "vae_name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader",
+    "dd_widgets": [
+     "vae_name"
+    ]
+   },
+   "widgets_values": [
+    "trellis_2_shape_vae_bf16.safetensors"
+   ],
+   "title": "Shape VAE"
+  },
+  {
+   "id": 10,
+   "type": "LoadImage",
+   "pos": [
+    1060,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image"
+  },
+  {
+   "id": 11,
+   "type": "LoadImage",
+   "pos": [
+    40,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image2": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image2"
+  },
+  {
+   "id": 12,
+   "type": "LoadImage",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image3": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image3"
+  },
+  {
+   "id": 13,
+   "type": "LoadImage",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image4": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image4"
+  },
+  {
+   "id": 20,
+   "type": "Pixal3DMultiViewConditioning",
+   "pos": [
+    1060,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_vision_model",
+     "type": "CLIP_VISION",
+     "link": 1
+    },
+    {
+     "name": "fov",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "fov"
+     }
+    },
+    {
+     "name": "front",
+     "type": "IMAGE",
+     "link": 2
+    },
+    {
+     "name": "left",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "name": "back",
+     "type": "IMAGE",
+     "link": 4
+    },
+    {
+     "name": "right",
+     "type": "IMAGE",
+     "link": 5
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 1,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Pixal3DMultiViewConditioning",
+    "dd_widgets": [
+     "fov"
+    ]
+   },
+   "widgets_values": [
+    20.0
+   ],
+   "title": "Condition"
+  },
+  {
+   "id": 30,
+   "type": "CFGOverride",
+   "pos": [
+    40,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 6
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "start_percent",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "start_percent"
+     }
+    },
+    {
+     "name": "end_percent",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "end_percent"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CFGOverride",
+    "dd_widgets": [
+     "cfg",
+     "start_percent",
+     "end_percent"
+    ]
+   },
+   "widgets_values": [
+    1.0,
+    0.667,
+    1.0
+   ],
+   "title": "Structure guidance"
+  },
+  {
+   "id": 31,
+   "type": "RescaleCFG",
+   "pos": [
+    380,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 7
+    },
+    {
+     "name": "multiplier",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "multiplier"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "RescaleCFG",
+    "dd_widgets": [
+     "multiplier"
+    ]
+   },
+   "widgets_values": [
+    0.7
+   ],
+   "title": "Structure rescale"
+  },
+  {
+   "id": 32,
+   "type": "ModelSamplingSD3",
+   "pos": [
+    720,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 8
+    },
+    {
+     "name": "shift",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "shift"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ModelSamplingSD3",
+    "dd_widgets": [
+     "shift"
+    ]
+   },
+   "widgets_values": [
+    5.0
+   ],
+   "title": "Structure sampling"
+  },
+  {
+   "id": 33,
+   "type": "EmptyTrellis2LatentStructure",
+   "pos": [
+    1060,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "batch_size"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "EmptyTrellis2LatentStructure",
+    "dd_widgets": [
+     "batch_size"
+    ]
+   },
+   "widgets_values": [
+    1
+   ],
+   "title": "Latent"
+  },
+  {
+   "id": 34,
+   "type": "KSampler",
+   "pos": [
+    40,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 9
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 10
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 11
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 12
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:seed": "seed"
+    }
+   },
+   "widgets_values": [
+    56,
+    "fixed",
+    12,
+    7.5,
+    "euler",
+    "normal",
+    1.0
+   ],
+   "title": "Structure"
+  },
+  {
+   "id": 35,
+   "type": "VaeDecodeStructureTrellis2",
+   "pos": [
+    380,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 13
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 14
+    },
+    {
+     "name": "resolution",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "resolution"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VOXEL",
+     "type": "VOXEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VaeDecodeStructureTrellis2",
+    "dd_widgets": [
+     "resolution"
+    ]
+   },
+   "widgets_values": [
+    "32"
+   ],
+   "title": "Structure decode"
+  },
+  {
+   "id": 40,
+   "type": "CFGOverride",
+   "pos": [
+    720,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 15
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "start_percent",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "start_percent"
+     }
+    },
+    {
+     "name": "end_percent",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "end_percent"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CFGOverride",
+    "dd_widgets": [
+     "cfg",
+     "start_percent",
+     "end_percent"
+    ]
+   },
+   "widgets_values": [
+    1.0,
+    0.769,
+    1.0
+   ],
+   "title": "Shape guidance"
+  },
+  {
+   "id": 41,
+   "type": "RescaleCFG",
+   "pos": [
+    1060,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 16
+    },
+    {
+     "name": "multiplier",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "multiplier"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "RescaleCFG",
+    "dd_widgets": [
+     "multiplier"
+    ]
+   },
+   "widgets_values": [
+    0.5
+   ],
+   "title": "Shape rescale"
+  },
+  {
+   "id": 42,
+   "type": "Trellis2ShapeStage",
+   "pos": [
+    40,
+    1160
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 17
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 18
+    },
+    {
+     "name": "voxel",
+     "type": "VOXEL",
+     "link": 19
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 2,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Trellis2ShapeStage",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "Shape stage"
+  },
+  {
+   "id": 43,
+   "type": "KSampler",
+   "pos": [
+    380,
+    1160
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 20
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 21
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 22
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 23
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:seed": "seed"
+    }
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    20,
+    7.5,
+    "euler",
+    "normal",
+    1.0
+   ],
+   "title": "Shape"
+  },
+  {
+   "id": 44,
+   "type": "Trellis2UpsampleStage",
+   "pos": [
+    720,
+    1160
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 24
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 25
+    },
+    {
+     "name": "shape_latent",
+     "type": "LATENT",
+     "link": 26
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 27
+    },
+    {
+     "name": "target_resolution",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "target_resolution"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 2,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Trellis2UpsampleStage",
+    "dd_widgets": [
+     "target_resolution"
+    ]
+   },
+   "widgets_values": [
+    1536
+   ],
+   "title": "Upsample stage"
+  },
+  {
+   "id": 45,
+   "type": "KSampler",
+   "pos": [
+    1060,
+    1160
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 28
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 29
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 30
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 31
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:seed": "seed"
+    }
+   },
+   "widgets_values": [
+    42,
+    "fixed",
+    12,
+    7.5,
+    "euler",
+    "simple",
+    1.0
+   ],
+   "title": "Upsample"
+  },
+  {
+   "id": 46,
+   "type": "VaeDecodeShapeTrellis",
+   "pos": [
+    40,
+    1440
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 20,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 32
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 33
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MESH",
+     "type": "MESH",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VaeDecodeShapeTrellis",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "Shape decode"
+  },
+  {
+   "id": 80,
+   "type": "SaveGLB",
+   "pos": [
+    380,
+    1440
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 21,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "mesh",
+     "type": "MESH",
+     "link": 34
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveGLB",
+    "dd_widgets": [
+     "filename_prefix"
+    ],
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    }
+   },
+   "widgets_values": [
+    "dd/pixal3d-mv"
+   ],
+   "title": "DD:save"
+  },
+  {
+   "id": 9000,
+   "type": "MarkdownNote",
+   "pos": [
+    40,
+    1400
+   ],
+   "size": [
+    640,
+    180
+   ],
+   "flags": {},
+   "order": 22,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "Four framed pictures, one mesh. Square, black or with alpha, same scale, the object about 1/1.1 of the frame. DD:image is the front. No turnaround sheet and no texture bake in this file."
+   ],
+   "title": "How this workflow runs"
+  }
+ ],
+ "links": [
+  [
+   1,
+   2,
+   0,
+   20,
+   0,
+   "CLIP_VISION"
+  ],
+  [
+   2,
+   10,
+   0,
+   20,
+   2,
+   "IMAGE"
+  ],
+  [
+   3,
+   11,
+   0,
+   20,
+   3,
+   "IMAGE"
+  ],
+  [
+   4,
+   12,
+   0,
+   20,
+   4,
+   "IMAGE"
+  ],
+  [
+   5,
+   13,
+   0,
+   20,
+   5,
+   "IMAGE"
+  ],
+  [
+   6,
+   1,
+   0,
+   30,
+   0,
+   "MODEL"
+  ],
+  [
+   7,
+   30,
+   0,
+   31,
+   0,
+   "MODEL"
+  ],
+  [
+   8,
+   31,
+   0,
+   32,
+   0,
+   "MODEL"
+  ],
+  [
+   9,
+   32,
+   0,
+   34,
+   0,
+   "MODEL"
+  ],
+  [
+   10,
+   20,
+   0,
+   34,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   11,
+   20,
+   1,
+   34,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   12,
+   33,
+   0,
+   34,
+   8,
+   "LATENT"
+  ],
+  [
+   13,
+   34,
+   0,
+   35,
+   0,
+   "LATENT"
+  ],
+  [
+   14,
+   3,
+   0,
+   35,
+   1,
+   "VAE"
+  ],
+  [
+   15,
+   1,
+   0,
+   40,
+   0,
+   "MODEL"
+  ],
+  [
+   16,
+   40,
+   0,
+   41,
+   0,
+   "MODEL"
+  ],
+  [
+   17,
+   20,
+   0,
+   42,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   18,
+   20,
+   1,
+   42,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   19,
+   35,
+   0,
+   42,
+   2,
+   "VOXEL"
+  ],
+  [
+   20,
+   41,
+   0,
+   43,
+   0,
+   "MODEL"
+  ],
+  [
+   21,
+   42,
+   0,
+   43,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   22,
+   42,
+   1,
+   43,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   23,
+   42,
+   2,
+   43,
+   8,
+   "LATENT"
+  ],
+  [
+   24,
+   42,
+   0,
+   44,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   25,
+   42,
+   1,
+   44,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   26,
+   43,
+   0,
+   44,
+   2,
+   "LATENT"
+  ],
+  [
+   27,
+   3,
+   0,
+   44,
+   3,
+   "VAE"
+  ],
+  [
+   28,
+   41,
+   0,
+   45,
+   0,
+   "MODEL"
+  ],
+  [
+   29,
+   44,
+   0,
+   45,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   30,
+   44,
+   1,
+   45,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   31,
+   44,
+   2,
+   45,
+   8,
+   "LATENT"
+  ],
+  [
+   32,
+   45,
+   0,
+   46,
+   0,
+   "LATENT"
+  ],
+  [
+   33,
+   3,
+   0,
+   46,
+   1,
+   "VAE"
+  ],
+  [
+   34,
+   46,
+   0,
+   80,
+   0,
+   "MESH"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "pixal3d-mv"
+ },
+ "version": 0.4
+}

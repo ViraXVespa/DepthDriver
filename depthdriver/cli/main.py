@@ -1,7 +1,8 @@
-"""The `dd` command: init, check, doctor, profiles, studio, build-list, status, version."""
+"""The `dd` command: init, check, doctor, profiles, studio, build-list, status, run, img, version."""
 from __future__ import annotations
 
 import argparse
+import json
 import importlib.util
 import os
 import shutil
@@ -400,6 +401,62 @@ def cmd_status(args) -> int:
     return 0
 
 
+# ---- run ----------------------------------------------------------------------------
+def _set_widgets(rows: list[str] | None) -> dict:
+    out: dict[str, dict] = {}
+    for row in rows or []:
+        key, _, raw = row.partition("=")
+        title, _, widget = key.rpartition(".")
+        if not title or not widget or not _:
+            raise SystemExit(f"{NAME}: --set wants 'Node title.setting=value', got {row!r}")
+        try:
+            value: object = json.loads(raw)
+        except ValueError:
+            value = raw
+        out.setdefault(title, {})[widget] = value
+    return out
+
+
+def cmd_run(args) -> int:
+    from depthdriver.comfy.client import ComfyError
+    from depthdriver.comfy.workflows import WorkflowError, strip_meta
+    from depthdriver.drivers import run as runner
+
+    game, _how = _game(args)
+    fields: dict = {}
+    if args.subject:
+        try:
+            doc = Layout.real(game).load(args.subject)
+            data = ((doc.get("sections") or {}).get(args.step) or {}).get("data")
+            fields = data if isinstance(data, dict) else {}
+            args.type = args.type or doc.get("type")
+        except (FileNotFoundError, KeyError, ValueError) as exc:
+            raise SystemExit(f"{NAME}: {exc}") from None
+    if not args.type:
+        raise SystemExit(f"{NAME}: say which type (--type) or which subject (--subject)")
+    size = None
+    if args.size:
+        w, _, h = args.size.lower().partition("x")
+        size = (int(w), int(h or w))
+    kw = dict(type_id=args.type, step=args.step, subject=args.subject, fields=fields,
+              images=[Path(p) for p in args.image or []], mesh=Path(args.mesh) if args.mesh else None, seed=args.seed,
+              workflow=args.workflow, adjust=args.adjust or "", prompt=args.prompt, negative=args.negative,
+              set_widgets=_set_widgets(args.set), passes=tuple(args.passes.split(",")) if args.passes else None,
+              seconds=args.seconds, size=size, host=load_host())
+    try:
+        plan = runner.run(game, args.kind, dry=args.dry_run, dest=Path(args.out) if args.out else None, **kw)
+    except (runner.RunError, WorkflowError, ComfyError) as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    w = plan.workflow
+    if args.dry_run:
+        print(json.dumps({"workflow": w["id"], "prompt": plan.composed["prompt"], "negative": plan.composed["negative"],
+                          "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}, indent=1))
+        return 0
+    print(f"{w['label']}: saved {plan.dest}")
+    return 0
+
+
 def cmd_version(args) -> int:
     print(f"{NAME} {__version__} ({MILESTONE})")
     return 0
@@ -439,6 +496,26 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("status", help="list the game's Working / Broken marks and notes (read only)")
     s.add_argument("--game")
     s.set_defaults(fn=cmd_status)
+    s = sub.add_parser("run", help="run one saved ComfyUI workflow for a subject step (needs ComfyUI; --dry-run does not)")
+    s.add_argument("kind", help="still, edit, review, mesh, refine, tile, audio, ... (a workflow kind)")
+    s.add_argument("--game")
+    s.add_argument("--type", help="subject type (or give --subject)")
+    s.add_argument("--step", required=True, help="the step whose recipe gives the prompt")
+    s.add_argument("--subject", help="subject id: its fields for that step join the prompt; [[protect]] applies")
+    s.add_argument("--image", action="append", help="input picture, repeat for more (filled in DD:image, DD:image2, ...)")
+    s.add_argument("--mesh", help="input 3D model (DD:mesh)")
+    s.add_argument("--workflow", help="catalog id; default: the recipe's model, the game's [models], the profile's pick")
+    s.add_argument("--seed", type=int)
+    s.add_argument("--adjust", help="extra words after the recipe (the studio's adjust panel)")
+    s.add_argument("--prompt", help="replace the recipe prompt (the style lock still applies)")
+    s.add_argument("--negative", help="replace the recipe avoid-list")
+    s.add_argument("--passes", help="refine passes to keep, for example 512,1024")
+    s.add_argument("--seconds", type=float, help="sound length")
+    s.add_argument("--size", help="WxH for workflows that take DD:width / DD:height")
+    s.add_argument("--set", action="append", help="'Node title.setting=value' for one run (repeat)")
+    s.add_argument("--out", help="folder for the outputs (default <wip>/gen/<subject>-<step>)")
+    s.add_argument("--dry-run", action="store_true", help="print the filled workflow; contacts nothing")
+    s.set_defaults(fn=cmd_run)
     from depthdriver.imaging.cli import add_parser as add_img_parser
     add_img_parser(sub)
     from depthdriver.clip.cli import add_parser as add_clip_parser

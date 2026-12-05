@@ -1,0 +1,1100 @@
+{
+ "id": "hunyuan-2.0-mv",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 21,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "ImageOnlyCheckpointLoader",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "ckpt_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "ckpt_name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CLIP_VISION",
+     "type": "CLIP_VISION",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "slot_index": 2,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageOnlyCheckpointLoader",
+    "dd_widgets": [
+     "ckpt_name"
+    ]
+   },
+   "widgets_values": [
+    "hunyuan3d-dit-v2-mv_fp16.safetensors"
+   ],
+   "title": "Checkpoint"
+  },
+  {
+   "id": 2,
+   "type": "ModelSamplingAuraFlow",
+   "pos": [
+    380,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 1
+    },
+    {
+     "name": "shift",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "shift"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ModelSamplingAuraFlow",
+    "dd_widgets": [
+     "shift"
+    ]
+   },
+   "widgets_values": [
+    1.0
+   ],
+   "title": "Sampling"
+  },
+  {
+   "id": 10,
+   "type": "LoadImage",
+   "pos": [
+    720,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image"
+  },
+  {
+   "id": 11,
+   "type": "LoadImage",
+   "pos": [
+    1060,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image2": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image2"
+  },
+  {
+   "id": 12,
+   "type": "LoadImage",
+   "pos": [
+    40,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image3": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image3"
+  },
+  {
+   "id": 13,
+   "type": "LoadImage",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image4": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image4"
+  },
+  {
+   "id": 20,
+   "type": "CLIPVisionEncode",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_vision",
+     "type": "CLIP_VISION",
+     "link": 2
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "name": "crop",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "crop"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP_VISION_OUTPUT",
+     "type": "CLIP_VISION_OUTPUT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPVisionEncode",
+    "dd_widgets": [
+     "crop"
+    ]
+   },
+   "widgets_values": [
+    "none"
+   ],
+   "title": "Front vision"
+  },
+  {
+   "id": 21,
+   "type": "CLIPVisionEncode",
+   "pos": [
+    1060,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_vision",
+     "type": "CLIP_VISION",
+     "link": 4
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "name": "crop",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "crop"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP_VISION_OUTPUT",
+     "type": "CLIP_VISION_OUTPUT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPVisionEncode",
+    "dd_widgets": [
+     "crop"
+    ]
+   },
+   "widgets_values": [
+    "none"
+   ],
+   "title": "Left vision"
+  },
+  {
+   "id": 22,
+   "type": "CLIPVisionEncode",
+   "pos": [
+    40,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_vision",
+     "type": "CLIP_VISION",
+     "link": 6
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 7
+    },
+    {
+     "name": "crop",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "crop"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP_VISION_OUTPUT",
+     "type": "CLIP_VISION_OUTPUT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPVisionEncode",
+    "dd_widgets": [
+     "crop"
+    ]
+   },
+   "widgets_values": [
+    "none"
+   ],
+   "title": "Back vision"
+  },
+  {
+   "id": 23,
+   "type": "CLIPVisionEncode",
+   "pos": [
+    380,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_vision",
+     "type": "CLIP_VISION",
+     "link": 8
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 9
+    },
+    {
+     "name": "crop",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "crop"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP_VISION_OUTPUT",
+     "type": "CLIP_VISION_OUTPUT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPVisionEncode",
+    "dd_widgets": [
+     "crop"
+    ]
+   },
+   "widgets_values": [
+    "none"
+   ],
+   "title": "Right vision"
+  },
+  {
+   "id": 30,
+   "type": "Hunyuan3Dv2ConditioningMultiView",
+   "pos": [
+    720,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "front",
+     "type": "CLIP_VISION_OUTPUT",
+     "link": 10
+    },
+    {
+     "name": "left",
+     "type": "CLIP_VISION_OUTPUT",
+     "link": 11
+    },
+    {
+     "name": "back",
+     "type": "CLIP_VISION_OUTPUT",
+     "link": 12
+    },
+    {
+     "name": "right",
+     "type": "CLIP_VISION_OUTPUT",
+     "link": 13
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 1,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Hunyuan3Dv2ConditioningMultiView",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "Condition"
+  },
+  {
+   "id": 40,
+   "type": "EmptyLatentHunyuan3Dv2",
+   "pos": [
+    1060,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "resolution",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "resolution"
+     }
+    },
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "batch_size"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "EmptyLatentHunyuan3Dv2",
+    "dd_widgets": [
+     "resolution",
+     "batch_size"
+    ]
+   },
+   "widgets_values": [
+    3072,
+    1
+   ],
+   "title": "Latent"
+  },
+  {
+   "id": 50,
+   "type": "KSampler",
+   "pos": [
+    40,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 14
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 15
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 16
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 17
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:seed": "seed"
+    }
+   },
+   "widgets_values": [
+    0,
+    "fixed",
+    20,
+    7.5,
+    "euler",
+    "normal",
+    1.0
+   ],
+   "title": "DD:seed"
+  },
+  {
+   "id": 60,
+   "type": "VAEDecodeHunyuan3D",
+   "pos": [
+    380,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 18
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 19
+    },
+    {
+     "name": "num_chunks",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "num_chunks"
+     }
+    },
+    {
+     "name": "octree_resolution",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "octree_resolution"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VOXEL",
+     "type": "VOXEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecodeHunyuan3D",
+    "dd_widgets": [
+     "num_chunks",
+     "octree_resolution"
+    ]
+   },
+   "widgets_values": [
+    8000,
+    256
+   ],
+   "title": "Decode"
+  },
+  {
+   "id": 70,
+   "type": "VoxelToMesh",
+   "pos": [
+    720,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "voxel",
+     "type": "VOXEL",
+     "link": 20
+    },
+    {
+     "name": "algorithm",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "algorithm"
+     }
+    },
+    {
+     "name": "threshold",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "threshold"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MESH",
+     "type": "MESH",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VoxelToMesh",
+    "dd_widgets": [
+     "algorithm",
+     "threshold"
+    ]
+   },
+   "widgets_values": [
+    "surface net",
+    0.6
+   ],
+   "title": "Mesh"
+  },
+  {
+   "id": 80,
+   "type": "SaveGLB",
+   "pos": [
+    1060,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "mesh",
+     "type": "MESH",
+     "link": 21
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveGLB",
+    "dd_widgets": [
+     "filename_prefix"
+    ],
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    }
+   },
+   "widgets_values": [
+    "dd/hunyuan-2.0-mv"
+   ],
+   "title": "DD:save"
+  },
+  {
+   "id": 9000,
+   "type": "MarkdownNote",
+   "pos": [
+    40,
+    1400
+   ],
+   "size": [
+    640,
+    180
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "Four pictures, one mesh. DD:image is the front, DD:image2 the left, DD:image3 the back, DD:image4 the right. Hunyuan3D 2.0 multi-view checkpoint, sampler cfg 7.5."
+   ],
+   "title": "How this workflow runs"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "MODEL"
+  ],
+  [
+   2,
+   1,
+   1,
+   20,
+   0,
+   "CLIP_VISION"
+  ],
+  [
+   3,
+   10,
+   0,
+   20,
+   1,
+   "IMAGE"
+  ],
+  [
+   4,
+   1,
+   1,
+   21,
+   0,
+   "CLIP_VISION"
+  ],
+  [
+   5,
+   11,
+   0,
+   21,
+   1,
+   "IMAGE"
+  ],
+  [
+   6,
+   1,
+   1,
+   22,
+   0,
+   "CLIP_VISION"
+  ],
+  [
+   7,
+   12,
+   0,
+   22,
+   1,
+   "IMAGE"
+  ],
+  [
+   8,
+   1,
+   1,
+   23,
+   0,
+   "CLIP_VISION"
+  ],
+  [
+   9,
+   13,
+   0,
+   23,
+   1,
+   "IMAGE"
+  ],
+  [
+   10,
+   20,
+   0,
+   30,
+   0,
+   "CLIP_VISION_OUTPUT"
+  ],
+  [
+   11,
+   21,
+   0,
+   30,
+   1,
+   "CLIP_VISION_OUTPUT"
+  ],
+  [
+   12,
+   22,
+   0,
+   30,
+   2,
+   "CLIP_VISION_OUTPUT"
+  ],
+  [
+   13,
+   23,
+   0,
+   30,
+   3,
+   "CLIP_VISION_OUTPUT"
+  ],
+  [
+   14,
+   2,
+   0,
+   50,
+   0,
+   "MODEL"
+  ],
+  [
+   15,
+   30,
+   0,
+   50,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   16,
+   30,
+   1,
+   50,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   17,
+   40,
+   0,
+   50,
+   8,
+   "LATENT"
+  ],
+  [
+   18,
+   50,
+   0,
+   60,
+   0,
+   "LATENT"
+  ],
+  [
+   19,
+   1,
+   2,
+   60,
+   1,
+   "VAE"
+  ],
+  [
+   20,
+   60,
+   0,
+   70,
+   0,
+   "VOXEL"
+  ],
+  [
+   21,
+   70,
+   0,
+   80,
+   0,
+   "MESH"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "hunyuan-2.0-mv"
+ },
+ "version": 0.4
+}
