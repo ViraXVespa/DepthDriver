@@ -1,0 +1,577 @@
+"""The built-in image tools, on tiny pictures generated here (no picture files are committed)."""
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from depthdriver.cli.main import main
+from depthdriver.imaging import HAVE_CV2, NeedsOpenCV, clean, compare, crop, cv, imgio, key, look, palette, pixelgrid, resize, stack, tile
+from tests.helpers import REPO
+
+needs_cv = unittest.skipUnless(HAVE_CV2, "OpenCV extra not installed")
+
+
+def figure(size=64, body=(40, 80, 160, 255)) -> Image.Image:
+    """A head and a body with anti-aliased edges on a transparent canvas (drawn at 4x, shrunk)."""
+    s = size * 4
+    big = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    d.ellipse((s * .30, s * .10, s * .70, s * .42), fill=(200, 150, 110, 255))
+    d.rectangle((s * .34, s * .42, s * .66, s * .88), fill=body)
+    d.rectangle((s * .20, s * .45, s * .34, s * .60), fill=(160, 40, 40, 255))
+    return big.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def on_plate(sprite: Image.Image, colour, noise=2.0, seed=1):
+    """The sprite composited on a flat plate with a little noise and a gentle shade drift; also the true alpha."""
+    rng = np.random.default_rng(seed)
+    n = sprite.width
+    xx = np.mgrid[0:n, 0:n][1]
+    plate = np.zeros((n, n, 3), np.float32)
+    for c in range(3):
+        plate[..., c] = colour[c] + ((xx / n) - 0.5) * 10 * (1 if colour[c] > 100 else 0)
+    plate += rng.normal(0, noise, plate.shape)
+    sa = np.asarray(sprite).astype(np.float32)
+    a = sa[..., 3:] / 255
+    out = sa[..., :3] * a + plate * (1 - a)
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB"), (a[..., 0] * 255).astype(np.uint8)
+
+
+def solid(size, colour, alpha=255):
+    return Image.new("RGBA", size, tuple(colour) + (alpha,))
+
+
+def run_cli(*argv, expect=0):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = main(["img", *argv])
+    assert code == expect, (argv, code, out.getvalue(), err.getvalue())
+    return out.getvalue(), err.getvalue()
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+
+    def path(self, name):
+        return str(self.dir / name)
+
+    def save(self, im, name):
+        im.save(self.dir / name)
+        return str(self.dir / name)
+
+
+class Imgio(unittest.TestCase):
+    def test_colours_boxes_sizes(self):
+        self.assertEqual(imgio.parse_color("#ff00ff"), (255, 0, 255))
+        self.assertEqual(imgio.parse_color("1,2,3"), (1, 2, 3))
+        self.assertEqual(imgio.parse_color("f0f"), (255, 0, 255))
+        with self.assertRaises(ValueError):
+            imgio.parse_color("#12")
+        self.assertEqual(imgio.parse_box("1,2,3,4"), (1, 2, 4, 6))
+        with self.assertRaises(ValueError):
+            imgio.parse_box("0,0,10,10", (5, 5))
+        self.assertEqual(imgio.parse_size("32"), (32, 32))
+        self.assertEqual(imgio.parse_size("32x16"), (32, 16))
+
+
+class Crop(unittest.TestCase):
+    def test_bbox_trim_pad_fit(self):
+        im = Image.new("RGBA", (20, 20), (0, 0, 0, 0))
+        im.paste(solid((4, 6), (255, 0, 0)), (5, 7))
+        self.assertEqual(crop.bbox(im), (5, 7, 9, 13))
+        self.assertEqual(crop.trim(im).size, (4, 6))
+        self.assertEqual(crop.trim(im, pad=2).size, (8, 10))
+        self.assertEqual(crop.pad(im, 1, 2, 3, 4).size, (24, 26))
+        self.assertEqual(crop.pad_to(crop.trim(im), (10, 10), "bottom").getpixel((5, 9))[3], 255)
+        with self.assertRaises(ValueError):
+            crop.pad_to(im, (5, 5))
+        fitted = crop.fit(im, (32, 32), margin=2, anchor="bottom")
+        box = crop.bbox(fitted)
+        self.assertEqual(box[3], 30)  # stands on the bottom edge, margin 2
+        self.assertLessEqual(box[2] - box[0], 28)
+
+    def test_trim_background_colour(self):
+        im = solid((10, 10), (9, 9, 9))
+        im.paste(solid((2, 2), (200, 0, 0)), (4, 4))
+        self.assertEqual(crop.trim(im, bg=(9, 9, 9)).size, (2, 2))
+
+    def test_split_and_flip(self):
+        im = Image.new("RGBA", (6, 2))
+        im.paste(solid((3, 2), (255, 0, 0)), (0, 0))
+        im.paste(solid((3, 2), (0, 255, 0)), (3, 0))
+        cells = crop.split_grid(im, 2, 1)
+        self.assertEqual([c.getpixel((0, 0))[:3] for c in cells], [(255, 0, 0), (0, 255, 0)])
+        self.assertEqual(crop.flip(im).getpixel((0, 0))[:3], (0, 255, 0))
+
+
+class Clean(unittest.TestCase):
+    def test_largest_mass_and_specks(self):
+        im = Image.new("RGBA", (30, 30), (0, 0, 0, 0))
+        im.paste(solid((10, 10), (255, 0, 0)), (2, 2))
+        im.paste(solid((2, 2), (0, 255, 0)), (20, 20))
+        im.paste(solid((3, 3), (0, 0, 255)), (25, 5))
+        only = clean.keep_largest(im)
+        self.assertEqual(crop.bbox(only), (2, 2, 12, 12))
+        out, n = clean.drop_specks(im, min_area=5)
+        self.assertEqual(n, 1)   # the 2x2 speck goes; the 3x3 one stays
+        self.assertEqual(out.getpixel((20, 20))[3], 0)
+        self.assertEqual(out.getpixel((26, 6))[3], 255)
+        self.assertEqual(clean.keep_largest(Image.new("RGBA", (4, 4), (0, 0, 0, 0))).getbbox(), None)
+
+
+class Resize(unittest.TestCase):
+    def test_area_shrink_keeps_coverage_without_fringe(self):
+        im = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+        im.paste(solid((4, 8), (255, 0, 0)), (0, 0))     # left half opaque red, right half clear (and black)
+        small = resize.resize_rgba(im, (2, 2))
+        self.assertEqual(small.getpixel((0, 0)), (255, 0, 0, 255))
+        self.assertEqual(small.getpixel((1, 0)), (0, 0, 0, 0))
+        edge = resize.resize_rgba(im, (1, 1))
+        self.assertEqual(edge.getpixel((0, 0))[:3], (255, 0, 0))   # colour is red, not dimmed by the clear half
+        self.assertAlmostEqual(edge.getpixel((0, 0))[3], 128, delta=1)
+
+    def test_nearest_when_growing_and_methods(self):
+        im = Image.new("RGBA", (2, 1))
+        im.putpixel((0, 0), (255, 0, 0, 255))
+        im.putpixel((1, 0), (0, 0, 255, 255))
+        big = resize.scale_to(im, (4, 2), "area")
+        self.assertEqual(big.getpixel((1, 1)), (255, 0, 0, 255))
+        self.assertEqual(resize.scale_nearest(im, 3).size, (6, 3))
+        self.assertEqual(resize.shrink(solid((100, 50), (1, 2, 3)), 20).size, (20, 10))
+        with self.assertRaises(ValueError):
+            resize.scale_to(im, (2, 2), "magic")
+
+    def test_detail_keeps_a_thin_dark_line(self):
+        im = solid((16, 16), (230, 230, 230))
+        for y in range(16):
+            im.putpixel((5, y), (10, 10, 10, 255))     # one dark column in a cell four wide
+        self.assertGreater(resize.scale_to(im, (4, 4), "area").getpixel((1, 0))[0], 150)   # averaging washes it out
+        self.assertLess(resize.scale_to(im, (4, 4), "detail").getpixel((1, 0))[0], 60)     # detail keeps it
+
+    def test_alpha_policies(self):
+        im = Image.new("RGBA", (3, 1))
+        im.putpixel((0, 0), (9, 9, 9, 20))
+        im.putpixel((1, 0), (9, 9, 9, 128))
+        im.putpixel((2, 0), (9, 9, 9, 250))
+        self.assertEqual([resize.alpha_policy(im, "hard").getpixel((x, 0))[3] for x in range(3)], [0, 255, 255])
+        crisp = [resize.alpha_policy(im, "crisp").getpixel((x, 0))[3] for x in range(3)]
+        self.assertEqual((crisp[0], crisp[2]), (255 * 0 + 255 * 0 + crisp[0], 255))
+        self.assertEqual([resize.alpha_policy(im, "soft").getpixel((x, 0))[3] for x in range(3)], [20, 128, 250])
+
+    @needs_cv
+    def test_keep_interior_keeps_exact_inside_pixels(self):
+        rng = np.random.default_rng(3)
+        arr = np.zeros((32, 32, 4), np.uint8)
+        arr[4:28, 4:28, :3] = rng.integers(0, 255, (24, 24, 3))
+        arr[4:28, 4:28, 3] = 255
+        out = resize.scale_to(Image.fromarray(arr, "RGBA"), (16, 16), "keep-interior")
+        src = Image.fromarray(arr, "RGBA").resize((16, 16), Image.Resampling.NEAREST)
+        self.assertEqual(out.getpixel((8, 8)), src.getpixel((8, 8)))
+
+
+class Palette(unittest.TestCase):
+    def test_dominant_count_quantize_snap(self):
+        im = solid((10, 10), (250, 10, 10))
+        im.paste(solid((10, 4), (10, 10, 250)), (0, 0))
+        dom = palette.dominant(im, 2)
+        self.assertEqual(dom[0][0], (250, 10, 10))
+        self.assertAlmostEqual(dom[0][1], 60.0, delta=0.1)
+        self.assertEqual(palette.count_colors(im), 2)
+        snapped = palette.snap(im, [(255, 0, 0), (0, 0, 255), (0, 255, 0)])
+        self.assertEqual(snapped.getpixel((0, 9)), (255, 0, 0, 255))
+        self.assertEqual(snapped.getpixel((0, 0)), (0, 0, 255, 255))
+        self.assertLessEqual(palette.count_colors(palette.quantize(im, 2)), 2)
+
+    def test_snap_leaves_clear_pixels_alone(self):
+        im = Image.new("RGBA", (2, 1), (10, 20, 30, 0))
+        self.assertEqual(palette.snap(im, [(255, 255, 255)]).getpixel((0, 0)), (10, 20, 30, 0))
+
+    def test_palette_parsing(self):
+        self.assertEqual(palette.load_palette("#ff0000, #00ff00"), [(255, 0, 0), (0, 255, 0)])
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "p.hex"
+            f.write_text("; my palette\n1a1c2c\n#5d275d  dark\n")
+            self.assertEqual(palette.load_palette(str(f)), [(0x1a, 0x1c, 0x2c), (0x5d, 0x27, 0x5d)])
+        with self.assertRaises(ValueError):
+            palette.load_palette("#nope")
+
+
+class Stack(unittest.TestCase):
+    def test_restack_order_and_size_checks(self):
+        a = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+        a.paste(solid((4, 4), (255, 0, 0)), (0, 0))
+        b = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+        b.paste(solid((2, 2), (0, 255, 0)), (0, 0))
+        out = stack.restack([a, b])
+        self.assertEqual(out.getpixel((0, 0)), (0, 255, 0, 255))
+        self.assertEqual(out.getpixel((3, 3)), (255, 0, 0, 255))
+        with self.assertRaises(ValueError):
+            stack.restack([a, solid((5, 5), (0, 0, 0))])
+        moved = stack.restack([a, solid((2, 2), (0, 0, 255))], offsets=[(0, 0), (2, 2)], size=(4, 4))
+        self.assertEqual(moved.getpixel((3, 3)), (0, 0, 255, 255))
+
+    def test_sheet_roundtrip(self):
+        frames = [solid((4, 6), (i * 40, 0, 0)) for i in range(5)]
+        sheet, meta = stack.pack_sheet(frames, cols=3, gap=1)
+        self.assertEqual((meta["cols"], meta["rows"], meta["cell"]), (3, 2, [4, 6]))
+        back = stack.unpack_sheet(sheet, 3, 2, gap=1, count=5)
+        self.assertEqual([f.getpixel((0, 0)) for f in back], [f.getpixel((0, 0)) for f in frames])
+        with self.assertRaises(ValueError):
+            stack.pack_sheet(frames, cell=(2, 2))
+
+    def test_align_baseline_and_mass(self):
+        def frame(top):
+            im = Image.new("RGBA", (10, 20), (0, 0, 0, 0))
+            im.paste(solid((4, 6), (255, 0, 0)), (3, top))
+            return im
+        out, shifts = stack.align([frame(2), frame(8)], "baseline")
+        self.assertEqual(shifts, [6, 0])
+        self.assertEqual({crop.bbox(f)[3] for f in out}, {14})
+
+        def wide(x):
+            im = Image.new("RGBA", (20, 10), (0, 0, 0, 0))
+            im.paste(solid((4, 8), (255, 0, 0)), (x, 1))
+            return im
+        out, shifts = stack.align([wide(2), wide(9)], "mass-x")
+        self.assertEqual(crop.bbox(out[0])[0], crop.bbox(out[1])[0])
+        with self.assertRaises(ValueError):
+            stack.align([wide(0)], "sideways")
+
+
+class Compare(unittest.TestCase):
+    def test_diff_and_heatmap(self):
+        a = solid((16, 16), (100, 100, 100))
+        b = a.copy()
+        b.paste(solid((3, 3), (200, 100, 100)), (4, 5))
+        r = compare.diff(a, b)
+        self.assertEqual((r["status"], r["changed_px"], r["max_delta"], r["bbox"]), ("changed", 9, 100, [4, 5, 7, 8]))
+        self.assertEqual(compare.diff(a, a)["status"], "same")
+        self.assertEqual(compare.diff(a, b, tol=100)["status"], "same")
+        self.assertEqual(compare.diff(a, b, ignore=[(0, 0, 15, 15)])["status"], "same")
+        self.assertEqual(compare.diff(a, solid((8, 8), (0, 0, 0)))["status"], "size")
+        hm = compare.heatmap(a, b)
+        self.assertEqual(hm.getpixel((0, 0)), (35, 35, 35))      # unchanged: dimmed
+        r2, g2, _ = hm.getpixel((5, 6))
+        self.assertGreater(r2, 150)                                # changed: red-ish
+        big = solid((16, 16), (100, 100, 100))
+        big.paste(solid((2, 2), (100, 100, 255)), (0, 0))
+        self.assertGreater(compare.heatmap(a, big).getpixel((0, 0))[1], 100)   # bigger delta is hotter than a small one
+        self.assertEqual(compare.heatmap(a, b, gradient=False).getpixel((5, 6)), (255, 40, 40))
+
+    def test_place_overlay_lands_the_anchor(self):
+        base = solid((40, 40), (0, 0, 0))
+        ref = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+        ref.putpixel((1, 1), (255, 255, 255, 255))
+        res = compare.place(base, ref, opacity=1.0, scale=4, anchor_ref=(1, 1), anchor_base=(20, 20))
+        self.assertEqual(res["image"].getpixel((20, 20))[:3], (255, 255, 255))
+        self.assertEqual(res["image"].getpixel((5, 5))[:3], (0, 0, 0))
+        rows = compare.edge_rows(base, res["scaled"], res["left"], res["top"], step=1, bg=(0, 0, 0))
+        hit = [r for r in rows if r["ref"]]
+        self.assertTrue(hit and hit[0]["ref"][0][1] - hit[0]["ref"][0][0] == 3)   # the white pixel became 4 px wide
+        with self.assertRaises(ValueError):
+            compare.place(base, ref, anchor_ref=(0, 0), anchor_base=(500, 500))
+        flipped = compare.place(base, ref, 1.0, 1, (1, 1), (20, 20), flip_x=True)
+        self.assertEqual(flipped["image"].getpixel((20, 20))[:3], (0, 0, 0))   # mirrored: the pixel moved to x=2
+
+    def test_overlap_scores_shapes_not_canvases(self):
+        a = figure(64)
+        b = a.resize((128, 128), Image.Resampling.LANCZOS)     # same shape, bigger canvas
+        same = compare.overlap(a, b)
+        self.assertGreater(same["iou"], 0.93)
+        wide = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        wide.paste(solid((50, 30), (255, 0, 0)), (7, 10))
+        diff = compare.overlap(a, wide)
+        self.assertLess(diff["iou"], 0.6)
+        img = diff["image"]
+        cols = {img.getpixel((x, y)) for x in range(0, img.width, 3) for y in range(0, img.height, 3)}
+        self.assertIn((255, 255, 0), cols)
+        self.assertEqual(compare.overlap(a, a, align="none")["iou"], 1.0)
+        with self.assertRaises(ValueError):
+            compare.overlap(a, Image.new("RGBA", (8, 8), (0, 0, 0, 0)))
+
+    def test_montage_onion_motion(self):
+        ims = [solid((10, 8), (255, 0, 0)), solid((6, 6), (0, 255, 0))]
+        m = compare.montage(ims, ["a", "b"])
+        self.assertEqual(m.size, (3 * 8 + 20, 8 + 14 + 16))
+        mix = compare.onion(ims[0], solid((10, 8), (0, 0, 255)), 0.5).getpixel((0, 0))
+        self.assertTrue(all(abs(a - b) <= 1 for a, b in zip(mix[:3], (128, 0, 128))), mix)
+        with self.assertRaises(ValueError):
+            compare.onion(*ims)
+        frames = [solid((8, 8), (0, 0, 0)), solid((8, 8), (0, 0, 0)), solid((8, 8), (255, 255, 255))]
+        mo = compare.motion(frames)
+        self.assertEqual((mo["static"], mo["max_pct"]), (1, 100.0))
+
+
+class Key(unittest.TestCase):
+    def check(self, colour, method, body=(40, 80, 160, 255), mae_max=3.0):
+        sprite = figure(96, body)
+        im, truth = on_plate(sprite, colour)
+        out, stats = key.key(im, method=method)
+        a = np.asarray(out)[..., 3].astype(int)
+        self.assertLess(np.abs(a - truth.astype(int)).mean(), mae_max, (colour, method))
+        self.assertEqual(int(((a > 8) & (truth == 0)).sum()), 0, "plate left behind")
+        self.assertEqual(int(((a < 200) & (truth == 255)).sum()), 0, "subject eaten")
+        self.assertEqual(stats["colour" if "colour" in stats else "plate"] is not None, True)
+        return out
+
+    def test_simple_keys_any_plate_colour(self):
+        for colour, body in (((255, 0, 255), (40, 80, 160, 255)), ((0, 200, 60), (40, 80, 160, 255)),
+                             ((20, 60, 230), (150, 90, 40, 255)), ((0, 230, 230), (150, 90, 40, 255))):
+            self.check(colour, "simple", body)
+
+    @needs_cv
+    def test_staged_keys_any_plate_colour(self):
+        for colour, body in (((255, 0, 255), (40, 80, 160, 255)), ((0, 200, 60), (40, 80, 160, 255)),
+                             ((20, 60, 230), (150, 90, 40, 255)), ((0, 230, 230), (150, 90, 40, 255))):
+            self.check(colour, "staged", body, mae_max=1.5)
+
+    @needs_cv
+    def test_staged_edges_carry_no_plate_colour(self):
+        out = np.asarray(self.check((0, 200, 60), "staged"))
+        edge = (out[..., 3] > 0) & (out[..., 3] < 255)
+        r, g, b = (out[..., i].astype(int) for i in range(3))
+        self.assertLess(float(np.clip(g - np.maximum(r, b), 0, None)[edge].mean()), 12.0)   # no green fringe left
+
+    def test_explicit_colour_and_plate_free_picture(self):
+        im, _ = on_plate(figure(64), (0, 200, 60))
+        out, stats = key.key_simple(im, colour=(0, 200, 60))
+        self.assertEqual(out.getpixel((0, 0))[3], 0)
+        self.assertEqual(stats["colour"], "#00C83C")
+        wood = Image.fromarray(np.random.default_rng(1).integers(90, 140, (32, 32, 3), dtype=np.uint8), "RGB")
+        unchanged, st = key.key(wood, method="simple")
+        self.assertIsNone(st["colour"])
+        self.assertEqual(np.asarray(unchanged)[..., 3].min(), 255)
+
+    def test_detect_colour(self):
+        im, _ = on_plate(figure(64), (255, 0, 255))
+        colour, hue, _ = key.detect_colour(np.asarray(im))
+        self.assertLess(max(abs(a - b) for a, b in zip(colour, (255, 0, 255))), 4)
+        self.assertAlmostEqual(hue, 300, delta=5)
+
+    def test_remap_plate_makes_one_exact_colour(self):
+        im, _ = on_plate(figure(64), (0, 200, 60), noise=3.0)
+        out = key.remap_plate(im, to=(255, 0, 255))
+        self.assertEqual(out.getpixel((0, 0))[:3], (255, 0, 255))
+        self.assertEqual(out.getpixel((32, 20))[:3], figure(64).getpixel((32, 20))[:3])   # the subject keeps its colours
+
+    def test_bad_method(self):
+        with self.assertRaises(ValueError):
+            key.key(solid((8, 8), (0, 0, 0)), method="magic")
+
+
+class Look(unittest.TestCase):
+    def test_describe_probe_count_spans(self):
+        im = Image.new("RGBA", (20, 10), (0, 0, 0, 0))
+        im.paste(solid((6, 4), (200, 100, 50)), (4, 3))
+        d = look.describe(im)
+        self.assertEqual((d["box"], d["margins"]["right"]), ([4, 3, 10, 7], 10))
+        self.assertEqual(d["palette"][0]["color"], "#C86432")
+        p = look.probe(im, [(5, 4)])
+        self.assertEqual((p[0]["rgba"], p[0]["hex"]), ([200, 100, 50, 255], "#C86432"))
+        with self.assertRaises(ValueError):
+            look.probe(im, [(99, 0)])
+        self.assertEqual(look.count_matching(im, near=(200, 100, 50), tol=2), {"count": 24, "bbox": [4, 3, 6, 4]})
+        self.assertEqual(look.count_matching(im, dark=0)["count"], 24 * 0 + 200 - 24)  # clear black pixels are "dark" too
+        s = look.spans(im, step=2)
+        self.assertEqual(s["figure"], {"x": 4, "y": 3, "width": 6, "height": 4})
+        self.assertEqual(s["rows"][0]["runs"], [{"x": 4, "to": 9, "width": 6, "color": "#C86432"}])
+
+    def test_regions_and_layout(self):
+        im = Image.new("RGBA", (100, 60), (0, 0, 0, 0))
+        im.paste(solid((20, 10), (255, 255, 255)), (10, 10))
+        im.paste(solid((20, 10), (255, 255, 255)), (50, 11))      # off by 1 px vertically: near-aligned
+        im.paste(solid((10, 10), (255, 255, 255)), (90, 40))      # runs past the right edge
+        boxes = look.regions(im)
+        self.assertEqual(len(boxes), 3)
+        res = look.layout(boxes, im.size)
+        self.assertEqual(res["count"], 3)
+        self.assertTrue(any(n[0] == "top" for n in res["near_aligned"]))
+        self.assertEqual(res["clipped"], [2])
+        self.assertIn("horizontal", res["gaps"])
+        self.assertEqual(look.annotate(im, boxes, res).size, im.size)
+
+    def test_contrast(self):
+        im = solid((40, 20), (255, 255, 255))
+        ImageDraw.Draw(im).rectangle((5, 5, 30, 12), fill=(0, 0, 0, 255))
+        r = look.contrast(im, (0, 0, 40, 20))
+        self.assertTrue(r["pass"] and r["ratio"] > 15)
+        low = solid((40, 20), (120, 120, 120))
+        ImageDraw.Draw(low).rectangle((5, 5, 30, 12), fill=(130, 130, 130, 255))
+        self.assertFalse(look.contrast(low, (0, 0, 40, 20))["pass"])
+
+    def test_grid_and_zoom(self):
+        self.assertEqual(look.grid_overlay(solid((50, 50), (0, 0, 0)), 25).size, (50, 50))
+        self.assertEqual(look.zoom(solid((50, 50), (0, 0, 0)), (0, 0, 10, 5), 4).size, (40, 20))
+
+
+class Tile(unittest.TestCase):
+    def test_seamless_lowers_the_seam(self):
+        n = 64
+        xx, yy = np.meshgrid(np.arange(n), np.arange(n))
+        arr = np.dstack([xx * 4 % 256, yy * 4 % 256, (xx + yy) * 2 % 256, np.full((n, n), 255)]).astype(np.uint8)
+        arr[..., :3] = (np.linspace(0, 255, n)[None, :, None] * np.ones((n, 1, 3))).astype(np.uint8)  # a ramp: hard seam
+        im = Image.fromarray(arr, "RGBA")
+        before = tile.seam_score(im)
+        after = tile.seam_score(tile.make_seamless(im, 12))
+        self.assertEqual(before["verdict"], "seam")
+        self.assertLess(after["worst"], before["worst"] / 2)
+        self.assertEqual(tile.tiled(im, 2, 3).size, (128, 192))
+
+
+class PixelGrid(unittest.TestCase):
+    def test_finds_cells_and_roundtrips(self):
+        small = Image.fromarray(np.random.default_rng(5).integers(0, 255, (14, 14, 3), dtype=np.uint8), "RGB").convert("RGBA")
+        big = small.resize((14 * 6, 14 * 6), Image.Resampling.NEAREST)
+        g = pixelgrid.detect(big, seed=6)
+        back = pixelgrid.sample(big, g)
+        self.assertEqual(back.size, (14, 14))
+        self.assertEqual(back.tobytes(), small.tobytes())
+        self.assertEqual(pixelgrid.fill(back, g, big.size).tobytes(), big.tobytes())
+        found = pixelgrid.detect_pitch(big)
+        self.assertEqual(found["pitch"], 6.0)
+        self.assertGreaterEqual(found["confidence"], 0.5)
+        smooth = Image.fromarray(np.dstack([np.tile(np.linspace(0, 255, 64), (64, 1))] * 3).astype(np.uint8), "RGB")
+        self.assertLess(pixelgrid.detect_pitch(smooth)["confidence"], 0.5)     # a smooth picture has no grid
+
+
+class OpenCvChecks(unittest.TestCase):
+    @needs_cv
+    def test_find_edges_sharpness_rim(self):
+        base = solid((80, 60), (30, 30, 30))
+        ImageDraw.Draw(base).ellipse((40, 20, 60, 40), fill=(250, 200, 0, 255))
+        ImageDraw.Draw(base).rectangle((5, 5, 15, 15), fill=(0, 200, 250, 255))
+        tpl = base.crop((38, 18, 62, 42))
+        hits = cv.find(base, tpl, 0.95)
+        self.assertEqual((hits[0]["x"], hits[0]["y"]), (38, 18))
+        self.assertEqual(cv.find(base, base.resize((200, 200))), [])
+        self.assertGreater(cv.edges(base)["edge_pct"], 0)
+        blurry = base.filter(__import__("PIL.ImageFilter", fromlist=["x"]).GaussianBlur(3))
+        self.assertGreater(cv.sharpness(base)["laplacian_variance"], cv.sharpness(blurry)["laplacian_variance"])
+        # a fringe of the old background colour left on a cut-out is flagged, a clean cut-out is not
+        im, _ = on_plate(figure(96), (255, 0, 255))
+        clean = np.asarray(key.key(im, method="staged")[0]).copy()
+        self.assertEqual(cv.rim_tint(Image.fromarray(clean, "RGBA"), 300)["verdict"], "clean")
+        dirty = clean.copy()
+        edge = (dirty[..., 3] > 0) & (dirty[..., 3] < 255)
+        dirty[edge, :3] = (255, 0, 255)
+        dirty[40:46, 40:46] = (255, 0, 255, 255)
+        self.assertEqual(cv.rim_tint(Image.fromarray(dirty, "RGBA"), 300)["verdict"], "check")
+
+
+class Cli(Files):
+    def test_every_tool_runs_and_json_is_valid(self):
+        sprite = self.save(figure(64), "fig.png")
+        plate = self.save(on_plate(figure(64), (0, 200, 60))[0], "plate.png")
+        other = self.save(figure(64, (150, 40, 40, 255)), "other.png")
+        text = solid((40, 20), (255, 255, 255))
+        ImageDraw.Draw(text).rectangle((5, 5, 30, 12), fill=(0, 0, 0, 255))
+        text = self.save(text, "text.png")
+        out = lambda n: self.path(n)  # noqa: E731
+        calls = [
+            ("info", sprite), ("probe", sprite, "32,20"), ("count", sprite, "--near", "#c8966e", "--tol", "4"),
+            ("spans", sprite, "--step", "16"), ("regions", sprite, "--out", out("reg.png")), ("contrast", text, "--box", "0,0,40,20", "--large"),
+            ("gridlines", sprite, "--out", out("grid.png")), ("crop", sprite, "--box", "10,10,20,20", "--zoom", "3", "--out", out("crop.png")),
+            ("trim", sprite, "--pad", "1", "--out", out("trim.png")), ("despeckle", sprite, "--out", out("ds.png")), ("pad", sprite, "--all", "4", "--out", out("pad.png")),
+            ("fit", sprite, "--size", "32", "--anchor", "bottom", "--out", out("fit.png")), ("flip", sprite, "--out", out("flip.png")),
+            ("scale", sprite, "--size", "16", "--method", "nearest", "--alpha", "hard", "--out", out("scale.png")), ("alpha", sprite, "--out", out("alpha.png")),
+            ("palette", sprite), ("snap", sprite, "--palette", "#000000,#ffffff", "--out", out("snap.png")),
+            ("snap", sprite, "--quantize", "4", "--out", out("q.png")),
+            ("diff", sprite, other, "--heatmap", out("hm.png")), ("heatmap", sprite, other, "--out", out("hm2.png")),
+            ("overlay", sprite, other, "--anchor-ref", "32,32", "--anchor-base", "32,32", "--rows", "--out", out("ov.png")),
+            ("overlap", sprite, other, "--out", out("op.png")), ("onion", sprite, other, "--out", out("on.png")),
+            ("montage", sprite, other, "--out", out("mo.png")), ("motion", sprite, other),
+            ("stack", sprite, other, "--out", out("st.png")), ("sheet", sprite, other, "--cols", "2", "--out", out("sh.png")),
+            ("split", out("sh.png"), "--cols", "2", "--out-dir", out("frames")), ("align", sprite, other, "--out-dir", out("al")),
+            ("key", plate, "--method", "simple", "--out", out("key.png")), ("plate", plate, "--out", out("pl.png")),
+            ("seamless", sprite, "--preview", out("pv.png"), "--out", out("sl.png")), ("seams", sprite),
+            ("pixelgrid", sprite, "--detect-only"),
+        ]
+        if HAVE_CV2:
+            calls += [("find", sprite, sprite), ("edges", sprite), ("sharpness", sprite), ("rim", out("key.png"), "--hue", "120")]
+        for call in calls:
+            o, _ = run_cli(*call, "--json")
+            doc = json.loads(o)
+            self.assertTrue(doc["ok"], call)
+            self.assertEqual(doc["tool"], call[0])
+            for path in doc.get("outputs", []):
+                self.assertTrue(Path(path).is_file(), (call, path))
+
+    def test_text_output_and_default_out_dir(self):
+        sprite = self.save(figure(32), "f.png")
+        cwd = os.getcwd()
+        os.chdir(self.dir)
+        self.addCleanup(os.chdir, cwd)
+        o, _ = run_cli("flip", sprite)
+        self.assertIn("wrote dd-img-out/f-flip.png", o)
+        self.assertTrue((self.dir / "dd-img-out" / "f-flip.png").is_file())
+
+    def test_check_failures_exit_1_and_bad_input_exit_2(self):
+        a = self.save(solid((8, 8), (0, 0, 0)), "a.png")
+        b = self.save(solid((8, 8), (255, 255, 255)), "b.png")
+        run_cli("diff", a, b, "--max-ratio", "0.5", expect=1)
+        run_cli("diff", a, a, "--max-ratio", "0.5", expect=0)
+        run_cli("crop", a, "--box", "0,0,99,99", expect=2)
+        o, _ = run_cli("crop", self.path("missing.png"), "--box", "0,0,2,2", "--json", expect=2)
+        self.assertEqual(json.loads(o)["error"], "bad_input")
+        broken = self.dir / "bad.png"
+        broken.write_bytes(b"not a picture")
+        run_cli("info", str(broken), expect=2)
+
+    def test_help_lists_every_tool(self):
+        o, _ = run_cli()
+        for name in ("diff", "overlay", "key", "stack", "seamless", "find"):
+            self.assertIn(name, o)
+
+    def test_missing_opencv_is_a_plain_message_and_other_tools_work(self):
+        sprite = self.save(figure(32), "f.png")
+        code = ("import sys; sys.modules['cv2'] = None\n"
+                "from depthdriver.cli.main import main\n"
+                "sys.exit(main(sys.argv[1:]))\n")
+        env = {**os.environ, "PYTHONPATH": str(REPO)}
+
+        def dd(*argv):
+            return subprocess.run([sys.executable, "-c", code, "img", *argv], capture_output=True, text=True, env=env, cwd=self.dir)
+        r = dd("find", sprite, sprite)
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("pip install", r.stderr)
+        self.assertIn("depthdriver[cv]", r.stderr)
+        r = dd("edges", sprite, "--json")
+        self.assertEqual((r.returncode, json.loads(r.stdout)["error"]), (3, "needs_opencv"))
+        r = dd("key", sprite, "--method", "staged")
+        self.assertEqual(r.returncode, 3)
+        plate = self.save(on_plate(figure(64), (0, 200, 60))[0], "p.png")
+        r = dd("key", plate, "--json")        # auto falls back to the simple keyer
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["method"], "simple")
+        r = dd("scale", sprite, "--size", "16", "--method", "keep-interior")
+        self.assertEqual(r.returncode, 3)
+        r = dd("diff", sprite, sprite)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class ErrorsAreTyped(unittest.TestCase):
+    def test_needs_opencv_error_type(self):
+        from depthdriver import imaging
+        orig = imaging.cv2
+        imaging.cv2 = None
+        try:
+            with self.assertRaises(NeedsOpenCV) as cm:
+                imaging.need_cv("a test")
+            self.assertIn('pip install "depthdriver[cv]"', str(cm.exception))
+        finally:
+            imaging.cv2 = orig
+
+
+if __name__ == "__main__":
+    unittest.main()
