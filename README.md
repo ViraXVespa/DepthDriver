@@ -47,10 +47,11 @@ After spending a few months working with Grok and token quotas to figure out how
 
 At the end of my search, I was left with two options:
 1. Spend a significant portion of my budget on one or more art focused AI subscriptions to gain limited access frontier models and harnesses for my game.
-- or - 
 2. Spend a significant amount of time and effort building a pipeline that can make all of the necessary art on my 5 year old laptop.
 
 The tools developer in me couldn't resist the temptation to tackle a pipeline, especially since it appears there's a gap in the available, focused, open-source resources on this subject.
+
+Note: There is more info available on this topic in the repo [wiki](https://github.com/ViraXVespa/DepthDriver/wiki)
 
 ## Where this is going, and how you can get it here sooner
 
