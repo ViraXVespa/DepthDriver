@@ -1,0 +1,691 @@
+"""Real backend: the studio's adapter over the subject store and (as milestones land) the drivers.
+
+In M1 only store work is real: subjects, steps, approvals, links, flags and export. Every action
+DepthDriver has not ported yet raises NotWired; the page says "Not set up yet" and lists it under
+Coverage > Left to build. UI-owned fields live under `studio` on the record.
+"""
+from __future__ import annotations
+
+import base64
+import copy
+import re
+from pathlib import Path
+from urllib.parse import urlparse
+
+from depthdriver.config.load import Game
+from depthdriver.core import catalog, flow
+from depthdriver.core.jobs import Cancelled, Job
+from depthdriver.core.store import Layout, Store, now
+
+UI_KEY = "studio"
+STILL_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+MESH_EXT = {".glb"}
+SOUND_EXT = {".wav", ".ogg", ".flac"}
+MAX_UPLOAD = 25 * 1024 * 1024
+SETTING_KEYS = ("seed", "strength", "steps", "width", "height")
+POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
+VIEWS = ("front", "side", "back", "other")
+TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
+# How the 3D body is built: which approved pictures each layout needs.
+MESH_LAYOUTS = {
+    "hunyuan": {"label": "Hunyuan3D 2.1, front", "views": ("front",)},
+    "hunyuan-mv": {"label": "Hunyuan3D 2.0 multi-view", "views": ("front", "left", "back", "right")},
+    "hunyuan-mv-turbo": {"label": "Hunyuan3D 2.0 multi-view turbo", "views": ("front", "left", "back", "right")},
+    "pixal": {"label": "Pixal3D multiview", "views": ("front", "left", "back", "right")},
+}
+# Where a file with no step goes: by filename token, then by view. None leaves it for the user to place.
+PLACE_TOKENS = (
+    (("tpose", "body"), ("body", "model")),
+    (("model", "mesh"), ("model", "body")),
+    (("portrait", "bust"), ("portrait",)),
+    (("anim", "clip", "walk", "idle", "atk", "spc"), ("animation",)),
+    (("icon", "skin", "overlay"), ("skin", "art")),
+    (("tile", "art", "design", "sheet"), ("art", "description", "overview")),
+)
+
+
+def infer_view(path: str, role: str | None = None) -> str | None:
+    """front, side or back from a checklist role (…-front) or a file name token. None if unclear."""
+    found: set[str] = set()
+    text = (role or "").lower().replace("_", "-")
+    for tok in re.split(r"-+", text):
+        if tok in TOKEN_VIEWS:
+            found.add(TOKEN_VIEWS[tok])
+    stem = Path(path or "").stem.lower().replace("_", "-")
+    for tok in re.split(r"-+", stem):
+        if tok in TOKEN_VIEWS:
+            found.add(TOKEN_VIEWS[tok])
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def normalize_view(value: str | None) -> str | None:
+    if not value:
+        return None
+    v = str(value).lower().strip()
+    return TOKEN_VIEWS.get(v) or (v if v in VIEWS else None)
+
+
+def mesh_layout(name: str | None) -> dict:
+    key = name or "hunyuan"
+    if key not in MESH_LAYOUTS:
+        raise ValueError(f"unknown mesh layout {key}")
+    return {"id": key, **MESH_LAYOUTS[key]}
+
+
+def finish_message(row: dict) -> str:
+    lack = ", ".join(row.get("finish_missing") or [])
+    return {
+        "pending": f"Some pictures on {row['label']} still need your OK.",
+        "rejected": "Regenerate or hide the rejected pictures first.",
+        "fields": f"Fill in: {lack}.",
+        "empty": "Fill something in first.",
+        "no_approved": "Approve at least one picture first.",
+        "no_mesh": "Approve the 3D model first.",
+        "no_clips": f"Approve an animation for: {lack}.",
+    }.get(row.get("finish_blocker") or "", "Not ready yet.")
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, message: str, **extra: object) -> None:
+        super().__init__(message)
+        self.status, self.message, self.extra = status, message, extra
+
+
+class NotWired(ApiError):
+    """DepthDriver has not ported this yet. `seam` names the gap on the Left to build list."""
+
+    def __init__(self, seam: str, message: str) -> None:
+        super().__init__(501, f"Not set up yet: {message}", not_wired=seam)
+
+
+def commands(game: Game) -> dict[str, dict]:
+    """The action catalog as the page reads it, with option lists resolved from the game's lists."""
+    out = {}
+    for a, spec in catalog.actions().items():
+        row = copy.deepcopy(spec)
+        for f in row.get("fields") or []:
+            f.setdefault("required", False)
+            f.setdefault("default", None)
+            opts = f.get("options")
+            if isinstance(opts, dict):
+                value = game.lists.get(opts["list"], opts.get("fallback") or [])
+                if isinstance(value, dict):
+                    f.setdefault("labels", {str(k): str(v) for k, v in value.items()})
+                    value = list(value)
+                f["options"] = list(value)
+            f.setdefault("options", None)
+        row["id"] = row["subject"]
+        out[a] = row
+    return out
+
+
+class Backend:
+    simulated = False
+
+    def __init__(self, game: Game) -> None:
+        self.game = game
+        self.layout = self._layout()
+        self.store = Store(game, self.layout)
+        self.root = game.root
+        self.commands = commands(game)
+
+    def _layout(self) -> Layout:
+        return Layout.real(self.game)
+
+    # ---- paths ---------------------------------------------------------------
+    def wip(self) -> Path:
+        return self.layout.wip
+
+    def rel(self, path: Path) -> str:
+        return path.resolve().relative_to(self.root.resolve()).as_posix()
+
+    def hidden(self, name: str) -> bool:
+        return self.game.hidden(name)
+
+    def resolve_file(self, rel: str) -> Path:
+        """A game-relative path the page may read: scratch, export and subject files only."""
+        if not rel or rel.startswith(("/", "\\")) or ".." in Path(rel).parts:
+            raise ApiError(400, "bad path")
+        if self.hidden(Path(rel).name):
+            raise ApiError(404, "not presented")
+        path = (self.root / rel).resolve()
+        for base in (self.layout.wip, self.layout.export, self.layout.subjects):
+            base = base.resolve()
+            if path.is_file() and (base == path.parent or base in path.parents):
+                return path
+        raise ApiError(404, f"no file {rel}")
+
+    # ---- info ----------------------------------------------------------------
+    def info(self) -> dict:
+        types = self.game.type_ids()
+        return {
+            "simulated": self.simulated,
+            "game": self.game.name,
+            "types": types,
+            "type_meta": {t: {"label": self.game.types[t]["label"], "note": self.game.types[t].get("note", "")} for t in types},
+            "commands": self.commands,
+            "steps": {t: flow.plan(self.game, t) for t in types},
+            "action_labels": flow.action_labels(),
+            "registry": self.registry(),
+            "setting_keys": list(SETTING_KEYS),
+            "roles": sorted((self.game.checks.get("roles") or {})),
+            "canvas": int(self.game.export["canvas_px"]),
+            "views": list(VIEWS),
+            "store_root": self.rel(self.layout.subjects),
+            "wip_root": self.rel(self.layout.wip),
+            "protect": self.game.protect,
+            "reserved": self.game.reserved,
+        }
+
+    def registry(self) -> dict:
+        """What the Left to build page reads: workflows, actions, steps with gaps, game seams."""
+        actions = {a: {"label": s["label"], "wired": bool(s.get("wired")), "recipe": bool(s.get("recipe")), "inputs": s.get("inputs", ""),
+                       "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
+        setups = {w["id"]: {"label": w["label"], "models": (w.get("models") or {}).get("plain", ""), "kind": w["kind"],
+                            "status": catalog.workflow_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy"))}
+                  for w in catalog.workflows()}
+        types = {}
+        for t in self.game.type_ids():
+            rows = []
+            for st in flow.plan(self.game, t):
+                acts = []
+                for a in st["actions"]:
+                    ok, seam = flow.available(self.game, a, t, st["id"], self.simulated)
+                    acts.append({"id": a, "ok": ok, "seam": seam, "wired": actions[a]["wired"],
+                                 "recipe": f"{t}/{st['id']}" if actions[a]["recipe"] else None})
+                rows.append({"id": st["id"], "label": st["label"], "actions": acts, "open": st.get("open_question")})
+            types[t] = {"label": self.game.types[t]["label"], "steps": rows}
+        return {"setups": setups, "actions": actions, "types": types, "seams": self.game.seams,
+                "recipes_ready": sorted(self.game.recipes)}
+
+    def setup_for(self, kind: str | None) -> str | None:
+        """The saved workflow an action of this kind uses: the game's [models] pick, else the first of that kind."""
+        if not kind:
+            return None
+        picked = self.game.models.get(kind)
+        if picked and catalog.workflow(picked):
+            return picked
+        return next((w["id"] for w in catalog.workflows() if w["kind"] == kind), None)
+
+    def prompts(self) -> dict:
+        """The standard description and avoid-list per type: the style lock (game-wide + per-type)."""
+        out: dict = {"types": {}, "negatives": {}}
+        for t in self.game.type_ids():
+            style = self.game.style_for(t)
+            out["types"][t], out["negatives"][t] = style["prompt"], style["negative"]
+        return out
+
+    # ---- subjects ------------------------------------------------------------
+    def list_subjects(self) -> list[dict]:
+        rows = []
+        for row in self.store.list_subjects():
+            try:
+                doc = self.store.load(row["id"])
+            except ValueError:
+                rows.append({**row, "broken": True})
+                continue
+            rows.append({**row, "hard": len(doc["dirty"]["hard"]), "soft": len(doc["dirty"]["soft"]),
+                         "exported_at": doc.get("exported_at"), "pending": self._pending(doc)})
+        return rows
+
+    def _load(self, subject_id: str) -> dict:
+        try:
+            return self.store.load(subject_id)
+        except ValueError as exc:
+            raise ApiError(404, str(exc)) from None
+
+    def _ui(self, doc: dict) -> dict:
+        ui = doc.setdefault(UI_KEY, {})
+        ui.setdefault("schema", "dd.studio/1")
+        for key, empty in (("stills", []), ("approvals", {}), ("history", []), ("steps", {}), ("overrides", {})):
+            ui.setdefault(key, copy.deepcopy(empty))
+        return ui
+
+    def _pending(self, doc: dict) -> int:
+        return sum(1 for s in self.stills(doc) if s["state"] == "pending")
+
+    def show(self, subject_id: str, busy: dict[str, str] | None = None) -> dict:
+        doc = self._load(subject_id)
+        names = {r["id"]: r for r in self.store.list_subjects()}
+        links = [{**link, "type": names.get(link["id"], {}).get("type"), "name": names.get(link["id"], {}).get("name"),
+                  "missing": link["id"] not in names} for link in doc["links"]]
+        stills = self.stills(doc)
+        return {"subject": doc, "links": links, "stills": stills, "reviews": self.reviews(doc),
+                "gates": self.gates(doc, stills), "steps": self.step_states(doc, stills, busy),
+                "overrides": (doc.get(UI_KEY) or {}).get("overrides") or {}}
+
+    # ---- steps -----------------------------------------------------------------
+    def step_states(self, doc: dict, stills: list[dict] | None = None, busy: dict | None = None) -> list[dict]:
+        rows = flow.states(self.game, doc, self.stills(doc) if stills is None else stills, busy)
+        for row in rows:
+            row["not_ready"] = [a for a in row["actions"] if not flow.available(self.game, a, doc["type"], row["id"], self.simulated)[0]]
+            row["finish_message"] = finish_message(row) if row.get("finish_blocker") else None
+        return rows
+
+    def _step_row(self, doc: dict, step: str) -> dict:
+        row = next((s for s in self.step_states(doc) if s["id"] == step), None)
+        if row is None:
+            raise ApiError(404, f"no step {step} on a {doc['type']}")
+        return row
+
+    def require_open(self, doc: dict, step: str) -> dict:
+        """A step can change only when every earlier step is Done and it is not Done itself."""
+        row = self._step_row(doc, step)
+        if not row["available"]:
+            raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
+        if row["status"] == "done":
+            raise ApiError(409, f"{row['label']} is approved. Reopen it to change it.", gate="locked", step=step)
+        return row
+
+    def set_step(self, subject_id: str, step: str, body: dict) -> dict:
+        doc = self._load(subject_id)
+        action = body.get("action")
+        row = self._step_row(doc, step)
+        mark = self._ui(doc)["steps"].setdefault(step, {})
+        if action == "finish":
+            if step == "export":
+                raise ApiError(400, "Send to the game finishes this step.")
+            self.require_open(doc, step)
+            if row["finish_blocker"]:
+                raise ApiError(409, finish_message(row), gate="finish", reason=row["finish_blocker"], missing=row["finish_missing"], step=step)
+            mark["done_at"] = now()
+            mark.pop("reopened_at", None)
+        elif action == "autotune":
+            mark["autotune"] = bool(body.get("on"))
+        elif action == "reopen":
+            if row["status"] != "done":
+                raise ApiError(400, f"{row['label']} is not approved.")
+            if not row["available"]:
+                raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
+            mark.pop("done_at", None)
+            mark["reopened_at"] = now()
+        else:
+            raise ApiError(400, "action is finish, reopen or autotune")
+        self.store.save(doc, propagate=False)
+        return {"steps": self.step_states(doc)}
+
+    def set_overrides(self, subject_id: str, body: dict) -> dict:
+        doc = self._load(subject_id)
+        step = str(body.get("step") or "")
+        row = self._step_row(doc, step)
+        if not set(row.get("actions") or []) & flow.prompt_actions():
+            raise ApiError(400, f"{row['label']} has no prompt settings.")
+        self.require_open(doc, step)
+        ui = self._ui(doc)
+        if body.get("reset"):
+            ui["overrides"].pop(step, None)
+        else:
+            entry: dict = {}
+            for key in ("prompt", "negative"):
+                value = body.get(key)
+                if isinstance(value, str) and value.strip():
+                    entry[key] = value.strip()
+            settings = body.get("settings") or {}
+            if not isinstance(settings, dict):
+                raise ApiError(400, "settings must be an object")
+            clean = {}
+            for key in SETTING_KEYS:
+                value = settings.get(key)
+                if value in (None, ""):
+                    continue
+                try:
+                    clean[key] = float(value) if key == "strength" else int(value)
+                except (TypeError, ValueError):
+                    raise ApiError(400, f"{key} must be a number") from None
+            if clean:
+                entry["settings"] = clean
+            if entry:
+                entry["at"] = now()
+                ui["overrides"][step] = entry
+            else:
+                ui["overrides"].pop(step, None)
+        self.store.save(doc, propagate=False)
+        return {"overrides": ui["overrides"]}
+
+    def overrides_for(self, subject_id: str, step: str) -> dict:
+        return ((self._load(subject_id).get(UI_KEY) or {}).get("overrides") or {}).get(step) or {}
+
+    def check_overrides(self, cmd: str, subject_id: str, step: str) -> dict:
+        return self.overrides_for(subject_id, step) if cmd in flow.prompt_actions() else {}
+
+    def check_step_job(self, cmd: str, subject_id: str, step: str | None, args: dict | None = None) -> str:
+        doc = self._load(subject_id)
+        step = step or ("export" if cmd == "export" else "")
+        if not step:
+            raise ApiError(400, "step is required")
+        row = self.require_open(doc, step)
+        if cmd not in row["actions"]:
+            raise ApiError(400, f"{cmd} is not an action on {row['label']}")
+        ok, seam = flow.available(self.game, cmd, doc["type"], step, self.simulated)
+        if not ok:
+            raise NotWired(seam or cmd, f"{flow.action_labels()[cmd]} on {row['label']} is not set up yet.")
+        if cmd == "body":
+            self._require_body_pictures(subject_id, args or {})
+        return step
+
+    def create(self, body: dict) -> dict:
+        try:
+            return self.store.create(str(body.get("type") or ""), str(body.get("name") or ""), body.get("id") or None, body.get("template") or None)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
+    def save_section(self, subject_id: str, section: str, body: dict) -> dict:
+        doc = self._load(subject_id)
+        if section not in doc["sections"]:
+            raise ApiError(404, f"no section {section}")
+        self.require_open(doc, section)
+        data = body.get("data")
+        if not isinstance(data, dict):
+            raise ApiError(400, "data must be an object")
+        doc["sections"][section]["data"] = data
+        self._ui(doc).setdefault("edited", {})[section] = now()
+        if section == "details" and body.get("name") is not None:
+            if not str(body["name"]).strip():
+                raise ApiError(400, "name is required")
+            doc["name"] = str(body["name"]).strip()
+        return self._save(doc)
+
+    def _save(self, doc: dict) -> dict:
+        try:
+            saved = self.store.save(doc)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        flagged = []
+        for link in saved["links"]:
+            if not self.store.exists(link["id"]):
+                continue
+            soft = [f for f in self.store.load(link["id"])["dirty"]["soft"] if f.get("source") == saved["id"]]
+            if soft:
+                flagged.append({"id": link["id"], "soft": soft})
+        return {"subject": saved, "flagged": flagged}
+
+    def link(self, subject_id: str, body: dict) -> dict:
+        try:
+            return self.store.link(subject_id, str(body.get("rel") or ""), str(body.get("to") or ""))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
+    def mark(self, subject_id: str, body: dict) -> dict:
+        reason = str(body.get("reason") or "").strip()
+        if not reason:
+            raise ApiError(400, "reason is required")
+        return self.store.mark_hard(subject_id, reason)
+
+    def clear_flag(self, subject_id: str, body: dict) -> dict:
+        kind, reason = body.get("kind"), str(body.get("reason") or "")
+        if kind not in ("hard", "soft"):
+            raise ApiError(400, "kind is hard or soft")
+        try:
+            return self.store.clear_flag(subject_id, kind=kind, reason=reason, all_soft=bool(body.get("all")))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
+    # ---- reference -----------------------------------------------------------
+    def set_reference(self, subject_id: str, body: dict) -> dict:
+        doc = self._load(subject_id)
+        kind = body.get("kind")
+        ref: dict = {"kind": kind, "at": now()}
+        if kind == "upload":
+            name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(body.get("filename") or "reference.png")).strip("-.") or "reference.png"
+            if Path(name).suffix.lower() not in STILL_EXT:
+                raise ApiError(400, "upload a png, jpg or webp")
+            try:
+                raw = base64.b64decode(str(body.get("data") or ""), validate=True)
+            except ValueError:
+                raise ApiError(400, "upload data is not base64") from None
+            if not raw or len(raw) > MAX_UPLOAD:
+                raise ApiError(400, "upload is empty or over 25 MB")
+            dest = self.wip() / "ref" / subject_id / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(raw)
+            ref["path"] = self.rel(dest)
+        elif kind in ("url", "post"):
+            value = str(body.get("value") or "").strip()
+            url = urlparse(value)
+            if url.scheme not in ("http", "https") or not url.netloc:
+                raise ApiError(400, "enter a full http(s) link")
+            if kind == "post" and (url.netloc.lower() not in POST_HOSTS or "/status/" not in url.path):
+                raise ApiError(400, "a post link looks like https://x.com/NAME/status/ID")
+            ref["url"] = value
+        else:
+            raise ApiError(400, "kind is upload, url or post")
+        self._ui(doc)["reference"] = ref
+        self.store.save(doc, propagate=False)
+        return ref
+
+    # ---- stills and reviews ----------------------------------------------------
+    def _scan(self, subject_id: str) -> list[Path]:
+        out = []
+        for folder in ("gen", "review", "ref/" + subject_id):
+            base = self.wip() / folder
+            if not base.is_dir():
+                continue
+            for p in base.iterdir():
+                if p.is_file() and p.suffix.lower() in STILL_EXT | MESH_EXT | SOUND_EXT and not self.hidden(p.name):
+                    if folder.startswith("ref/") or p.name.startswith((subject_id + "-", subject_id + "_")):
+                        out.append(p)
+        return out
+
+    def auto_step(self, type_id: str, path: str, kind: str, view: str | None) -> str | None:
+        have = self.game.steps(type_id)
+        toks = set(re.split(r"[-_.]+", Path(path).stem.lower()))
+        if kind == "mesh":
+            toks.add("mesh")
+        for keys, targets in PLACE_TOKENS:
+            if toks & set(keys):
+                hit = next((t for t in targets if t in have), None)
+                if hit:
+                    return hit
+        if view:
+            return next((t for t in ("body", "description", "art", "overview", "model") if t in have), None)
+        return None
+
+    def stills(self, doc: dict) -> list[dict]:
+        ui = doc.get(UI_KEY) or {}
+        approvals = ui.get("approvals") or {}
+        rows: dict[str, dict] = {}
+        for row in ui.get("stills") or []:
+            path = self.root / row.get("path", "")
+            if row.get("path") and path.is_file() and not self.hidden(path.name):
+                rows[row["path"]] = dict(row)
+        for p in self._scan(doc["id"]):
+            rows.setdefault(self.rel(p), {"path": self.rel(p)})
+        out = []
+        for rel, row in rows.items():
+            p = self.root / rel
+            suffix = p.suffix.lower()
+            row["kind"] = "mesh" if suffix in MESH_EXT else "sound" if suffix in SOUND_EXT else "clip" if row.get("clip") else "still"
+            row["mtime"] = p.stat().st_mtime
+            row["size"] = p.stat().st_size
+            appr = approvals.get(rel) or {}
+            row["state"] = appr.get("state", "pending")
+            role = (row.get("args") or {}).get("role") if isinstance(row.get("args"), dict) else None
+            row["view"] = normalize_view(appr.get("view")) or infer_view(rel, role)
+            row["view_set"] = bool(normalize_view(appr.get("view")))
+            row["step"] = appr.get("step") or row.get("step") or self.auto_step(doc["type"], rel, row["kind"], row["view"])
+            row["simulated"] = bool(row.get("simulated"))
+            out.append(row)
+        out.sort(key=lambda r: -r["mtime"])
+        return out
+
+    def reviews(self, doc: dict) -> list[dict]:
+        import json
+        base = self.wip() / "review"
+        out = []
+        if base.is_dir():
+            for p in sorted(base.glob(f"{doc['id']}*.json"), key=lambda q: -q.stat().st_mtime)[:20]:
+                if self.hidden(p.name):
+                    continue
+                try:
+                    data = json.loads(p.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(data, dict) and isinstance(data.get("checks"), list):
+                    out.append({"path": self.rel(p), "mtime": p.stat().st_mtime, "verdict": data.get("verdict"),
+                                "role": data.get("role") or p.stem.split("-", 1)[-1], "checks": data["checks"],
+                                "image": data.get("image"), "simulated": bool(data.get("simulated"))})
+        return out
+
+    def set_still_state(self, subject_id: str, body: dict) -> dict:
+        doc = self._load(subject_id)
+        rel, state = str(body.get("path") or ""), body.get("state")
+        if state not in ("approved", "rejected", "pending", "hidden"):
+            raise ApiError(400, "state is approved, rejected, pending or hidden")
+        current = next((s for s in self.stills(doc) if s["path"] == rel), None)
+        if current is None:
+            raise ApiError(404, "no such still on this subject")
+        step = str(body.get("step") or "") or None
+        if step:
+            target = self._step_row(doc, step)
+            if target["kind"] != "pictures":
+                raise ApiError(400, f"{target['label']} does not hold pictures.")
+            self.require_open(doc, step)
+        if current.get("step"):
+            self.require_open(doc, current["step"])
+        has_view = "view" in body and body.get("view") not in (None, "")
+        view = normalize_view(body["view"]) if has_view else None
+        if has_view and view is None:
+            raise ApiError(400, "view is front, side, back or other")
+        ui = self._ui(doc)
+        old = ui["approvals"].get(rel) or {}
+        entry = {"state": state, "at": now()}
+        if view or old.get("view"):
+            entry["view"] = view or old["view"]
+        if step or old.get("step"):
+            entry["step"] = step or old["step"]
+        ui["approvals"][rel] = entry
+        self.store.save(doc, propagate=False)
+        return {"path": rel, "state": state, "view": entry.get("view") or infer_view(rel)}
+
+    def register(self, subject_id: str | None, paths: list[Path], job: Job, extra: dict | None = None) -> list[dict]:
+        if not subject_id or not paths or not self.store.exists(subject_id):
+            return []
+        doc = self.store.load(subject_id)
+        ui = self._ui(doc)
+        known = {s["path"] for s in ui["stills"]}
+        added = []
+        for p in paths:
+            rel = self.rel(p)
+            if rel in known or self.hidden(p.name):
+                continue
+            row = {"path": rel, "cmd": job.cmd, "job": job.id, "args": job.args, "at": now(), "simulated": job.simulated,
+                   "step": getattr(job, "step", None), **(extra or {})}
+            ui["stills"].append(row)
+            added.append(row)
+        ui["history"] = (ui["history"] + [{"job": job.id, "cmd": job.cmd, "at": now(), "status": "done"}])[-30:]
+        self.store.save(doc, propagate=False)
+        return added
+
+    # ---- coverage --------------------------------------------------------------
+    def coverage(self) -> dict:
+        doc = self.store.coverage()
+        subjects = {r["id"] for r in self.store.list_subjects()}
+        return {"slots": doc["slots"], "open": doc["open"], "simulated": self.simulated,
+                "missing": [{**s, "subject": s["id"] in subjects} for s in doc["missing"]]}
+
+    # ---- jobs --------------------------------------------------------------------
+    def precheck(self, cmd: str, subject_id: str | None, args: dict) -> None:
+        spec = self.commands.get(cmd)
+        if spec is None:
+            raise ApiError(400, f"unknown command {cmd}")
+        if spec["subject"] == "required" and not subject_id:
+            raise ApiError(400, f"{cmd} needs a subject")
+        if self.game.protected(subject_id, cmd):
+            raise ApiError(403, f"{flow.action_labels().get(cmd, cmd)} does not run on this subject from the studio.")
+        if subject_id:
+            self._load(subject_id)
+        for f in spec["fields"]:
+            if f["required"] and args.get(f["name"]) in (None, "", []):
+                raise ApiError(400, f"{f['label']} is required")
+        if cmd == "proportion" and not (args.get("image") or args.get("glb")):
+            raise ApiError(400, "proportion needs a still or a mesh")
+        if cmd == "correct" and not (args.get("from") or args.get("image")):
+            raise ApiError(400, "correct needs a review or a still")
+
+    def clear_soft(self, subject_id: str) -> None:
+        self.store.clear_flag(subject_id, kind="soft", all_soft=True)
+
+    def _still_view(self, row: dict) -> str | None:
+        args = row.get("args") if isinstance(row.get("args"), dict) else {}
+        return normalize_view(row.get("view")) or infer_view(row.get("path") or "", (args or {}).get("role"))
+
+    def _missing_front(self, stills: list[dict]) -> list[str]:
+        for row in stills:
+            if row.get("kind") == "still" and row.get("state") == "approved" and self._still_view(row) == "front":
+                return []
+        return ["front"]
+
+    def gates(self, doc: dict, stills: list[dict] | None = None) -> dict:
+        stills = stills if stills is not None else self.stills(doc)
+        front = self._missing_front(stills)
+        open_steps = [s["label"] for s in flow.states(self.game, doc, stills) if s["id"] != "export" and s["status"] != "done"]
+        return {"body": {"ok": not front, "needed": ["front"], "missing": front},
+                "mesh": {"ok": True, "needed": [], "missing": []},
+                "export": {"ok": not open_steps, "missing": open_steps}}
+
+    def _require_body_pictures(self, subject_id: str, args: dict) -> None:
+        try:
+            spec = mesh_layout(args.get("mesh"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        if spec["views"] == ("front",):
+            missing = self._missing_front(self.stills(self._load(subject_id)))
+            if missing:
+                raise ApiError(409, "Approve a front picture first.", gate="approvals", needed=["front"], missing=missing, cmd="body")
+            return
+        missing = [slot for slot in spec["views"] if not str(args.get(slot) or "").strip()]
+        if missing:
+            raise ApiError(409, f"{spec['label']} needs {', '.join(missing)}.", gate="views", needed=list(spec["views"]), missing=missing, cmd="body")
+
+    def mark_exported(self, subject_id: str) -> None:
+        doc = self._load(subject_id)
+        self._ui(doc)["steps"].setdefault("export", {})["done_at"] = now()
+        self.store.save(doc, propagate=False)
+
+    def export_check(self, subject_id: str, args: dict) -> None:
+        doc = self._load(subject_id)
+        if doc["dirty"]["hard"] and not args.get("bypass"):
+            raise ApiError(409, "Something needs a redo. Redo it, or send anyway.", hard=doc["dirty"]["hard"])
+        open_steps = [s["label"] for s in self.step_states(doc) if s["id"] != "export" and s["status"] != "done"]
+        if open_steps:
+            raise ApiError(409, "Approve every step before sending to the game. Still open: " + ", ".join(open_steps) + ".",
+                           gate="steps", missing=open_steps, cmd="export")
+
+    def body_for(self, cmd: str, subject_id: str | None, args: dict):
+        if cmd == "export":
+            return lambda job: self._export(job, subject_id, args)
+        raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
+
+    def _export(self, job: Job, subject_id: str, args: dict) -> dict:
+        if job.cancel_requested:
+            raise Cancelled()
+        job.emit("stage", "Writing the export", 30)
+        areas = [a for a in (args.get("areas") or []) if a] or None
+        try:
+            doc = self.store.export(subject_id, areas, bypass_hard=bool(args.get("bypass")))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        job.emit("log", f"exported {doc['type']} {doc['id']} areas={len(doc['areas'])}")
+        self.mark_exported(subject_id)
+        return {"ok": True, "export": self.rel(self.store.export_path(doc)), "areas": doc["areas"],
+                "exported_at": doc["exported_at"], "bypassed": doc.get("bypassed") or []}
+
+    def take_model(self, cmd: str, holder: str, args: dict | None = None) -> str | None:
+        """Hold the shared model slot. None when the command loads no model family, or in practice mode."""
+        family = self.commands.get(cmd, {}).get("family")
+        if self.simulated or not family or not self.commands[cmd].get("gpu"):
+            return None
+        try:
+            self.store.acquire_lock(family, holder)
+        except ValueError as exc:
+            raise ApiError(409, str(exc)) from None
+        return family
+
+    def give_model(self, holder: str) -> None:
+        self.store.release_lock(holder)
+
+    def cancel(self, job: Job) -> None:
+        self.store.request_cancel(job.id)
+        job.cancel_requested = True
+        if job.cancel_hook:
+            job.cancel_hook()

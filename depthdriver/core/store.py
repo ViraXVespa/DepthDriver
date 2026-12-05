@@ -1,0 +1,383 @@
+"""Subject store: one JSON record per subject, an index, dirty flags, links, export, the GPU lock.
+
+Records live in <content>/subjects (committed). Scratch (generated pictures, reviews, job state)
+lives under the wip folder (gitignored). Simulate mode uses a separate Layout under wip/_sim so
+nothing simulated reaches the real records or the game's export folder.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+from depthdriver.config.load import Game
+
+SCHEMA = "dd.subject/1"
+EXPORT_SCHEMA = "dd.export/1"
+INDEX_SCHEMA = "dd.subjects.index/1"
+EXPORT_INDEX_SCHEMA = "dd.export.index/1"
+_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+@dataclass
+class Layout:
+    subjects: Path
+    wip: Path
+    export: Path
+    lock: Path
+
+    @classmethod
+    def real(cls, game: Game) -> "Layout":
+        return cls(game.content / "subjects", game.wip, game.export_dir, game.lock_file)
+
+    @classmethod
+    def sim(cls, game: Game) -> "Layout":
+        root = game.wip / "_sim"
+        return cls(root / "subjects", root / "wip", root / "export", root / "wip" / "_studio" / "lock.json")
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def slug(name: str) -> str:
+    text = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    if not text:
+        raise ValueError("name must contain a letter or number")
+    return text[:64]
+
+
+def _read(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _write(path: Path, doc: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def _dig(doc: dict, dotted: str) -> object:
+    node: object = doc
+    for part in dotted.split("."):
+        if not isinstance(node, dict):
+            return None
+        node = node.get(part)
+    return node
+
+
+class Store:
+    def __init__(self, game: Game, layout: Layout) -> None:
+        self.game = game
+        self.lay = layout
+
+    # ---- index -------------------------------------------------------------------
+    def _index_path(self) -> Path:
+        return self.lay.subjects / "index.json"
+
+    def load_index(self) -> dict:
+        path = self._index_path()
+        if not path.is_file():
+            return {"schema": INDEX_SCHEMA, "subjects": []}
+        doc = _read(path)
+        if doc.get("schema") != INDEX_SCHEMA or not isinstance(doc.get("subjects"), list):
+            raise ValueError(f"invalid subject index: {path}")
+        return doc
+
+    def list_subjects(self) -> list[dict]:
+        return list(self.load_index()["subjects"])
+
+    def _path(self, type_name: str, subject_id: str) -> Path:
+        return self.lay.subjects / type_name / f"{subject_id}.json"
+
+    def _find(self, subject_id: str) -> Path | None:
+        for row in self.load_index()["subjects"]:
+            if row["id"] == subject_id:
+                path = self._path(row["type"], subject_id)
+                if path.is_file():
+                    return path
+        return None
+
+    def exists(self, subject_id: str) -> bool:
+        return self._find(subject_id) is not None
+
+    def _upsert_index(self, doc: dict) -> None:
+        index = self.load_index()
+        rows = [r for r in index["subjects"] if r["id"] != doc["id"]]
+        rows.append({"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": doc["updated"]})
+        rows.sort(key=lambda r: r["id"])
+        index["subjects"] = rows
+        _write(self._index_path(), index)
+
+    # ---- records ------------------------------------------------------------------
+    def blank(self, type_name: str, subject_id: str, name: str) -> dict:
+        spec = self.game.types[type_name]
+        return {
+            "schema": SCHEMA, "id": subject_id, "type": type_name, "name": name, "template_of": None,
+            "draw_scale": int(spec.get("draw_scale") or 1), "prompts": {"detail": "", "steps": {}},
+            "links": [], "dirty": {"hard": [], "soft": []},
+            "sections": {s: {"data": {}} for s in self.game.steps(type_name)},
+            "assets": {}, "review": {}, "exported_at": None, "updated": now(),
+        }
+
+    def validate(self, doc: dict) -> None:
+        if not isinstance(doc, dict):
+            raise ValueError("subject must be an object")
+        if doc.get("schema") != SCHEMA:
+            raise ValueError(f"schema must be {SCHEMA}")
+        if doc.get("type") not in self.game.types:
+            raise ValueError(f"unknown type {doc.get('type')!r}")
+        if not isinstance(doc.get("name"), str) or not doc["name"].strip():
+            raise ValueError("name is required")
+        if not isinstance(doc.get("id"), str) or not _ID.fullmatch(doc["id"]):
+            raise ValueError(f"id must match {_ID.pattern}")
+        parent_field = self.game.types[doc["type"]].get("parent_field")
+        if parent_field:
+            section, _, rest = parent_field.partition(".")
+            data = ((doc.get("sections") or {}).get(section) or {}).get("data") or {}
+            holder = _dig(data, rest.rsplit(".", 1)[0]) if "." in rest else data
+            key = rest.rsplit(".", 1)[-1]
+            # A piece that names a placement and leaves the parent blank is an error. An empty form is not placed yet.
+            if isinstance(holder, dict) and any(v not in (None, "", [], {}) for v in holder.values()):
+                parent = holder.get(key)
+                if not isinstance(parent, str) or not parent.strip():
+                    raise ValueError(f"{doc.get('id')} is missing a parent")
+        dirty = doc.get("dirty")
+        if not isinstance(dirty, dict) or not isinstance(dirty.get("hard"), list) or not isinstance(dirty.get("soft"), list):
+            raise ValueError("dirty.hard and dirty.soft must be lists")
+        if not isinstance(doc.get("links"), list) or any(not isinstance(l, dict) or not l.get("rel") or not l.get("id") for l in doc["links"]):
+            raise ValueError("each link needs rel and id")
+        sections = doc.get("sections")
+        if not isinstance(sections, dict):
+            raise ValueError("sections must be an object")
+        missing = set(self.game.steps(doc["type"])) - set(sections)
+        if missing:
+            for name in missing:  # a step added to the type file later starts empty
+                sections[name] = {"data": {}}
+
+    def load(self, subject_id: str) -> dict:
+        path = self._find(subject_id)
+        if path is None:
+            raise ValueError(f"no subject {subject_id}")
+        doc = _read(path)
+        self.validate(doc)
+        return doc
+
+    def _soft(self, doc: dict, reason: str, source: str) -> bool:
+        for old in doc["dirty"]["soft"]:
+            if old.get("reason") == reason and old.get("source") == source:
+                return False
+        doc["dirty"]["soft"].append({"reason": reason, "source": source, "at": now()})
+        return True
+
+    def save(self, doc: dict, *, propagate: bool = True) -> dict:
+        self.validate(doc)
+        doc["name"] = doc["name"].strip()
+        doc["updated"] = now()
+        _write(self._path(doc["type"], doc["id"]), doc)
+        self._upsert_index(doc)
+        if propagate:
+            for link in doc["links"]:
+                other_path = self._find(link["id"])
+                if other_path is None:
+                    continue
+                other = _read(other_path)
+                reverse = {"rel": link["rel"], "id": doc["id"]}
+                if reverse not in other["links"]:
+                    other["links"].append(reverse)
+                self._soft(other, f"linked {doc['id']} changed", doc["id"])
+                self.save(other, propagate=False)
+        return doc
+
+    def create(self, type_name: str, name: str, subject_id: str | None = None, template: str | None = None) -> dict:
+        if type_name not in self.game.types:
+            raise ValueError(f"unknown type {type_name!r}")
+        if not name or not name.strip():
+            raise ValueError("name is required")
+        subject_id = subject_id or slug(name)
+        if subject_id in self.game.reserved:
+            raise ValueError(f"{subject_id} is reserved in this game. Pick another name.")
+        if self._find(subject_id) is not None:
+            raise ValueError(f"subject {subject_id} already exists")
+        if template:
+            base = self.load(template)
+            if base["type"] != type_name:
+                raise ValueError(f"template {template} is a {base['type']}, not a {type_name}")
+            doc = json.loads(json.dumps(base))
+            doc.update({"id": subject_id, "name": name.strip(), "template_of": template, "exported_at": None,
+                        "dirty": {"hard": [], "soft": []}, "review": {}})
+        else:
+            doc = self.blank(type_name, subject_id, name.strip())
+        return self.save(doc, propagate=False)
+
+    def link(self, subject_id: str, rel: str, other_id: str) -> dict:
+        if not rel.strip():
+            raise ValueError("rel is required")
+        doc = self.load(subject_id)
+        if self._find(other_id) is None:
+            raise ValueError(f"no subject {other_id}")
+        link = {"rel": rel.strip(), "id": other_id}
+        if link not in doc["links"]:
+            doc["links"].append(link)
+        return self.save(doc)
+
+    def mark_hard(self, subject_id: str, reason: str) -> dict:
+        doc = self.load(subject_id)
+        if reason not in doc["dirty"]["hard"]:
+            doc["dirty"]["hard"].append(reason)
+        return self.save(doc, propagate=False)
+
+    def clear_flag(self, subject_id: str, *, kind: str, reason: str = "", all_soft: bool = False) -> dict:
+        if kind not in ("hard", "soft"):
+            raise ValueError("kind is hard or soft")
+        doc = self.load(subject_id)
+        if kind == "hard":
+            doc["dirty"]["hard"] = [r for r in doc["dirty"]["hard"] if reason and r != reason]
+        elif all_soft or not reason:
+            doc["dirty"]["soft"] = []
+        else:
+            doc["dirty"]["soft"] = [r for r in doc["dirty"]["soft"] if r.get("reason") != reason]
+        return self.save(doc, propagate=False)
+
+    # ---- export ---------------------------------------------------------------------
+    def _export_index_path(self) -> Path:
+        return self.lay.export / "index.json"
+
+    def exported_ids(self) -> set[str]:
+        path = self._export_index_path()
+        return {r["id"] for r in (_read(path).get("subjects") or [])} if path.is_file() else set()
+
+    def export(self, subject_id: str, areas: list[str] | None = None, *, bypass_hard: bool = False) -> dict:
+        doc = self.load(subject_id)
+        hard = list(doc["dirty"]["hard"])
+        if hard and not bypass_hard:
+            raise ValueError("needs a redo before export: " + ", ".join(hard))
+        known = list(doc["sections"])
+        chosen = list(areas) if areas else sorted(known)
+        unknown = [n for n in chosen if n not in known]
+        if unknown:
+            raise ValueError("unknown area(s): " + ", ".join(unknown))
+        stamp = now()
+        exported = {
+            "schema": EXPORT_SCHEMA, "id": doc["id"], "type": doc["type"], "name": doc["name"],
+            "canvas": int(self.game.export["canvas_px"]), "draw_scale": doc.get("draw_scale", 1),
+            "areas": chosen, "sections": {n: doc["sections"][n] for n in chosen},
+            "frames": {}, "sheets": [], "paperdoll": [], "rules": [], "dialog": [], "audio": [], "stats": {},
+            "exported_at": stamp,
+        }
+        pack_contract(doc, exported, chosen)
+        if hard and bypass_hard:
+            exported["bypassed"] = hard
+        _write(self.lay.export / doc["type"] / f"{doc['id']}.json", exported)
+        index_path = self._export_index_path()
+        index = _read(index_path) if index_path.is_file() else {"schema": EXPORT_INDEX_SCHEMA, "subjects": []}
+        if index.get("schema") != EXPORT_INDEX_SCHEMA:
+            raise ValueError(f"invalid export index: {index_path}")
+        index["subjects"] = sorted([r for r in index["subjects"] if r["id"] != doc["id"]]
+                                   + [{"id": doc["id"], "type": doc["type"], "name": doc["name"], "exported_at": stamp}], key=lambda r: r["id"])
+        _write(index_path, index)
+        doc["exported_at"] = stamp
+        self.save(doc, propagate=False)
+        return exported
+
+    def export_path(self, doc: dict) -> Path:
+        return self.lay.export / doc["type"] / f"{doc['id']}.json"
+
+    # ---- coverage -------------------------------------------------------------------------
+    def coverage(self) -> dict:
+        slots = self.game.coverage_slots()
+        exported = self.exported_ids()
+        missing = []
+        for slot in slots:
+            slot["exported"] = slot["id"] in exported
+            if not slot["exported"]:
+                missing.append(slot)
+        return {"schema": "dd.coverage/1", "slots": len(slots), "open": len(missing), "missing": missing}
+
+    # ---- the one-model GPU lock ------------------------------------------------------------
+    def read_lock(self) -> dict | None:
+        if not self.lay.lock.is_file():
+            return None
+        doc = _read(self.lay.lock)
+        if not isinstance(doc, dict) or not doc.get("family") or not doc.get("holder"):
+            raise ValueError(f"model lock is unreadable: {self.lay.lock}")
+        return doc
+
+    def acquire_lock(self, family: str, holder: str) -> dict:
+        if not holder:
+            raise ValueError("lock holder is required")
+        current = self.read_lock()
+        if current and (current["holder"] != holder or current["family"] != family):
+            raise ValueError(f"model lock held by {current['family']} ({current['holder']})")
+        doc = {"family": family, "holder": holder, "since": current["since"] if current else now()}
+        _write(self.lay.lock, doc)
+        return doc
+
+    def release_lock(self, holder: str) -> None:
+        current = self.read_lock()
+        if current and current["holder"] == holder:
+            self.lay.lock.unlink()
+
+    def request_cancel(self, job_id: str) -> Path:
+        if not job_id or job_id in (".", "..") or "/" in job_id or "\\" in job_id:
+            raise ValueError("job id is required")
+        path = self.lay.wip / "_studio" / "cancel" / f"{job_id}.json"
+        _write(path, {"job": job_id, "at": now()})
+        return path
+
+
+def _section_data(doc: dict, name: str, chosen: list[str]) -> dict:
+    if name not in chosen:
+        return {}
+    raw = (doc.get("sections") or {}).get(name) or {}
+    data = raw.get("data") if isinstance(raw, dict) else None
+    return data if isinstance(data, dict) else {}
+
+
+def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
+    """Lift well-known field keys into the game contract. A value of the wrong type stays out.
+
+    Keys: stats (scalars), dialog.lines, any section's sounds and rules, equipment.paperdoll,
+    offsets.offsets, frames and sheets (animation first, then any section).
+    """
+    stats = {k: v for k, v in _section_data(doc, "stats", chosen).items() if isinstance(v, (str, int, float))}
+    if stats:
+        exported["stats"] = stats
+    lines = _section_data(doc, "dialog", chosen).get("lines")
+    if isinstance(lines, list) and all(isinstance(i, (str, dict)) for i in lines):
+        exported["dialog"] = lines
+    audio: list[dict] = []
+    rules: list[dict] = []
+    for name in chosen:
+        data = _section_data(doc, name, chosen)
+        sounds = data.get("sounds")
+        if isinstance(sounds, list) and all(isinstance(i, dict) for i in sounds):
+            audio += [{**i, "section": i.get("section", name)} for i in sounds]
+        found = data.get("rules")
+        if isinstance(found, list) and all(isinstance(i, dict) for i in found):
+            rules.extend(found)
+    if audio:
+        exported["audio"] = audio
+    if rules:
+        exported["rules"] = rules
+    paper: list[dict] = []
+    for sec, key in (("equipment", "paperdoll"), ("offsets", "offsets")):
+        val = _section_data(doc, sec, chosen).get(key)
+        if isinstance(val, list) and all(isinstance(i, dict) for i in val):
+            paper.extend(val)
+    if paper:
+        exported["paperdoll"] = paper
+    frames = _section_data(doc, "animation", chosen).get("frames")
+    sheets = _section_data(doc, "animation", chosen).get("sheets")
+    if not isinstance(frames, dict):
+        frames = next((_section_data(doc, n, chosen)["frames"] for n in chosen if isinstance(_section_data(doc, n, chosen).get("frames"), dict)), None)
+    ok_sheets = lambda v: isinstance(v, list) and all(isinstance(i, (str, dict)) for i in v)  # noqa: E731
+    if not ok_sheets(sheets):
+        sheets = next((_section_data(doc, n, chosen)["sheets"] for n in chosen if ok_sheets(_section_data(doc, n, chosen).get("sheets"))), None)
+    if isinstance(frames, dict):
+        exported["frames"] = frames
+    if isinstance(sheets, list):
+        exported["sheets"] = sheets
