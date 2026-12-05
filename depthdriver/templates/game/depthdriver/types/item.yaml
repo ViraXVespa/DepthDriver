@@ -1,0 +1,65 @@
+# Item: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: item
+label: Item
+note: Art and stats
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: kind
+    label: Kind
+    kind: choice
+    options:
+    - food
+    - potion
+    - pickup
+    - material
+    - key
+    required: true
+  - key: stack
+    label: Stack size
+    kind: number
+    min: 1
+    max: 999
+    step: 1
+  - key: price
+    label: Price
+    kind: number
+    min: 0
+    step: 1
+- id: art
+  fields:
+  - key: look
+    label: Look
+    kind: long
+    required: true
+  - key: pickup
+    label: Lies on the ground
+    kind: bool
+    help: Needs a world picture as well as the icon.
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - icon
+  - pixel
+  - sound
+  needs:
+  - pictures
+- id: stats
+  fields:
+  - key: heal
+    label: Heal
+    kind: number
+    min: 0
+    step: 1
+  - key: seconds
+    label: Over seconds
+    kind: number
+    min: 0
+    step: 0.5
+  - use: sounds
+  actions:
+  - sound

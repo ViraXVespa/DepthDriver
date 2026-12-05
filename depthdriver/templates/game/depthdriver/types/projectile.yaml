@@ -1,0 +1,66 @@
+# Projectile: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: projectile
+label: Projectile
+note: Art and motion
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: by
+    label: Fired by
+    kind: text
+    required: true
+- id: art
+  fields:
+  - key: look
+    label: Look
+    kind: long
+    required: true
+  - key: frames
+    label: Frames
+    kind: number
+    min: 1
+    max: 16
+    step: 1
+    default: 1
+  - key: faces_travel
+    label: Points where it flies
+    kind: bool
+    default: true
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - flatanim
+  - pixel
+  needs:
+  - pictures
+- id: motion
+  fields:
+  - key: speed
+    label: Speed
+    kind: number
+    min: 0
+    step: 0.1
+    required: true
+  - key: range
+    label: Range
+    kind: number
+    min: 0
+    step: 0.1
+    required: true
+  - key: trail
+    label: Trail effect
+    kind: subject
+    of:
+    - vfx
+  - key: hit
+    label: Hit effect
+    kind: subject
+    of:
+    - vfx
+  - use: sounds
+  actions:
+  - sound

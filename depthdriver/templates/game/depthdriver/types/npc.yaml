@@ -1,0 +1,112 @@
+# NPC: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: npc
+label: NPC
+note: People in town, portraits, dialog
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: role
+    label: Role
+    kind: choice
+    options:
+    - vendor
+    - quest giver
+    - townsperson
+    - guard
+    required: true
+  - key: stationary
+    label: Stays in place
+    kind: bool
+    default: true
+- id: body
+  fields:
+  - use: measures
+  - use: shape
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - proportion
+  - smooth
+  - body
+  - mesh
+  - edit
+  needs:
+  - mesh
+- id: portrait
+  fields:
+  - key: expressions
+    label: Expressions
+    kind: multi
+    options:
+    - neutral
+    - happy
+    - sad
+    - angry
+    - surprised
+    default:
+    - neutral
+    required: true
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - variant
+  - pixel
+  needs:
+  - pictures
+- id: dialog
+  fields:
+  - key: lines
+    label: Lines
+    kind: table
+    required: true
+    columns:
+    - key: key
+      label: Text key
+      kind: text
+    - key: text
+      label: Text
+      kind: text
+    - key: once
+      label: First talk only
+      kind: bool
+    - key: when
+      label: Only when (optional)
+      kind: text
+  - use: sounds
+  actions:
+  - sound
+- id: animation
+  fields:
+  - key: clips
+    label: Clips
+    kind: multi
+    help: Every clip here needs an approved animation.
+    options:
+    - idle
+    - talk
+    - walk
+    default:
+    - idle
+    - talk
+    required: true
+  - key: directions
+    label: Directions
+    kind: choice
+    options:
+    - '1'
+    - '4'
+    - '8'
+    default: '1'
+  actions:
+  - animate
+  - pixel
+  - sheet
+  - review
+  needs:
+  - clips
