@@ -1,0 +1,340 @@
+"""Practice mode (dd studio --simulate): the real store calls on a separate store root, fake long jobs.
+
+The store root is <wip>/_sim with its own subjects, scratch and export folders, so a simulated
+subject, picture, mesh or export never lands in the real records or the game's export folder.
+Every action runs, including ones not ported yet, so the whole flow can be tried before anything
+real is set up. Long jobs walk through staged progress (DD_SIM_DELAY seconds per stage).
+"""
+from __future__ import annotations
+
+import json
+import os
+import zlib
+from pathlib import Path
+
+from depthdriver.core import catalog
+from depthdriver.core.jobs import Job
+from depthdriver.core.store import Layout
+
+from . import fakes
+from .backend import ApiError, Backend, mesh_layout
+
+
+def sim_delay() -> float:
+    raw = os.environ.get("DD_SIM_DELAY", os.environ.get("WDB_PIPELINE_SIM_DELAY", "0.8"))  # old name until M9. release-check: allow
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return 0.8
+
+
+class SimBackend(Backend):
+    simulated = True
+
+    def __init__(self, game) -> None:
+        super().__init__(game)
+        self._setup()
+
+    def _layout(self) -> Layout:
+        return Layout.sim(self.game)
+
+    def _setup(self) -> None:
+        root = self.layout.subjects.parent
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "SIMULATED.txt").write_text(
+            "DepthDriver practice-mode store. Nothing here is real output. Safe to delete.\n", encoding="utf-8")
+        if not self.store.list_subjects():
+            self._seed()
+
+    def _seed(self) -> None:
+        """A few sample subjects from the first types in the game's order."""
+        made = []
+        for t in self.game.type_ids()[:3]:
+            label = self.game.types[t]["label"]
+            sid = "sim-" + t.replace("_", "-")
+            doc = self.store.create(t, f"Sim {label}", sid)
+            first = self.game.steps(t)[0] if self.game.steps(t) else None
+            if first and any(f["key"] == "notes" for f in self.game.step_spec(t, first)["fields"]):
+                doc["sections"][first]["data"] = {"notes": "Simulated sample subject."}
+                self.store.save(doc, propagate=False)
+            made.append(sid)
+        for other in made[1:]:
+            self.store.link(made[0], "uses", other)
+        for sid in made:  # linking marks the other side "Might need a look"; a fresh practice store starts clean
+            self.store.clear_flag(sid, kind="soft", all_soft=True)
+
+    # ---- seams that differ in practice mode ---------------------------------------
+    def cancel(self, job: Job) -> None:
+        job.cancel_requested = True
+
+    def body_for(self, cmd: str, subject_id: str | None, args: dict):
+        fn = getattr(self, f"_sim_{cmd}", None)
+        if fn is None:
+            raise ApiError(400, f"no practice version of {cmd}")
+        return lambda job: fn(job, subject_id, args)
+
+    # ---- helpers -------------------------------------------------------------------------
+    def _seed_of(self, job: Job) -> int:
+        return zlib.crc32(job.id.encode())
+
+    def _step(self, job: Job, msg: str, pct: float, factor: float = 1.0) -> None:
+        job.emit("stage", msg, pct)
+        job.emit("log", f"[simulated] {msg}")
+        job.sleep(sim_delay() * factor)
+
+    def _gen(self, name: str) -> Path:
+        return self.wip() / "gen" / name
+
+    def _still(self, job: Job, subject_id: str | None, view: str, tag: str) -> Path:
+        name = f"{subject_id or 'sim'}-sim-{tag}-{view}-{job.id[:6]}.png"
+        return fakes.still_png(self._gen(name), label=subject_id or "sim", view=view, seed=self._seed_of(job) + len(tag))
+
+    def _checks(self, role: str) -> list[dict]:
+        spec = (self.game.checks.get("roles") or {}).get(role)
+        if not spec:
+            raise ApiError(400, f"unknown checklist role {role}")
+        return spec["checks"]
+
+    def _write_review(self, image: str, role: str, doc: dict) -> Path:
+        dest = self.wip() / "review" / f"{Path(image).stem}-{role}.json"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps({**doc, "role": role, "image": image}, indent=2) + "\n", encoding="utf-8")
+        return dest
+
+    def _autotune(self, job: Job, sid: str, made: list[Path]) -> list[Path]:
+        doc = self._load(sid)
+        if not ((doc.get("studio") or {}).get("steps") or {}).get(job.step or "", {}).get("autotune"):
+            return made
+        out = []
+        for i, _still in enumerate(made):
+            self._step(job, f"Auto-tune picture {i + 1}: review and edit", 70 + 20 * i / max(1, len(made)), 0.5)
+            out.append(self._still(job, sid, "front", f"{job.step}-tuned{i + 1}"))
+        job.emit("log", "[simulated] auto-tune is on for this step")
+        return out
+
+    def _clip(self, job: Job, sid: str, clip: str, note: str) -> dict:
+        self._step(job, note, 40, 1.2)
+        strip = fakes.still_png(self._gen(f"{sid}-sim-anim-{clip}-{job.id[:6]}.png"), label=f"{sid} {clip}", view="front", seed=self._seed_of(job))
+        return {"ok": True, "clip": clip, "added": self.register(sid, [strip], job, {"clip": clip}), "simulated": True}
+
+    # ---- checks and fixes --------------------------------------------------------------------
+    def _sim_review(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Freeing the GPU", 10, 0.5)
+        self._step(job, "Loading the vision model", 25)
+        checks = self._checks(args["role"])
+        for i in range(0, len(checks), 4):
+            self._step(job, f"Checks {i + 1}-{min(i + 4, len(checks))} of {len(checks)}", 30 + 60 * i / max(1, len(checks)), 0.5)
+        doc = fakes.review(checks, seed=self._seed_of(job))
+        path = self._write_review(args["image"], args["role"], doc)
+        self._step(job, "Unloading the vision model", 95, 0.3)
+        return {"ok": doc["verdict"] == "pass", "verdict": doc["verdict"], "failed": doc["failed"], "review": self.rel(path), "simulated": True}
+
+    def _sim_correct(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Reading the review", 20)
+        failed = []
+        if args.get("from"):
+            try:
+                failed = json.loads(self.resolve_file(args["from"]).read_text(encoding="utf-8")).get("failed") or []
+            except (ApiError, ValueError):
+                failed = []
+        self._step(job, "Restating the misses as prompt changes", 60)
+        out = self.wip() / "gen" / Path(str(args.get("out") or f"{sid or 'sim'}-sim-retry-{job.id[:6]}.json")).name
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"simulated": True, "adds": [f"fix {f}" for f in failed]}, indent=2) + "\n", encoding="utf-8")
+        return {"ok": True, "action": "prompt" if failed else "pass", "failed": failed, "out": self.rel(out), "simulated": True}
+
+    def _sim_tune(self, job: Job, sid: str | None, args: dict) -> dict:
+        turns = max(1, min(int(args.get("turns") or 4), 6))
+        checks = self._checks(args["role"])
+        made, verdict, review_path = [], "fail", None
+        for turn in range(1, turns + 1):
+            base = 100 * (turn - 1) / turns
+            self._step(job, f"Turn {turn}/{turns}: making a picture", base + 5)
+            still = self._still(job, sid, "front", f"tune{turn}")
+            made.append(still)
+            self._step(job, f"Turn {turn}/{turns}: checking it", base + 60 / turns)
+            doc = fakes.review(checks, seed=self._seed_of(job) + turn, force_pass=turn == turns or turn >= 2)
+            review_path = self._write_review(self.rel(still), args["role"], doc)
+            verdict = doc["verdict"]
+            job.emit("log", f"turn {turn} {verdict.upper()} failed={','.join(doc['failed']) or 'none'}")
+            if verdict == "pass":
+                break
+        return {"ok": verdict == "pass", "verdict": verdict, "turns": len(made), "review": self.rel(review_path) if review_path else None,
+                "added": self.register(sid, made, job), "simulated": True}
+
+    def _sim_frame(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Keeping the largest solid shape", 50)
+        dest = fakes.still_png(self._gen(Path(str(args["out"])).name), label=f"{sid or 'sim'} framed", seed=self._seed_of(job))
+        return {"ok": True, "out": self.rel(dest), "height": 930, "canvas": 1024, "added": self.register(sid, [dest], job), "simulated": True}
+
+    def _sim_proportion(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Measuring proportions", 50)
+        return {**fakes.proportion(self._seed_of(job)), "target": args.get("image") or args.get("glb")}
+
+    def _sim_mesh(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Reading the 3D model", 40)
+        self._step(job, "Checking height bands", 80, 0.5)
+        return {**fakes.mesh_report(self._seed_of(job)), "glb": args.get("glb")}
+
+    # ---- 3D --------------------------------------------------------------------------------------
+    def _sim_smooth(self, job: Job, sid: str | None, args: dict) -> dict:
+        made = []
+        for i, view in enumerate(fakes.VIEWS):
+            self._step(job, f"T-pose {view}: make and tune", 5 + i * 18)
+            made.append(self._still(job, sid, view, "tpose"))
+        self._step(job, "3D body from the front", 80, 1.5)
+        glb = fakes.tpose_glb(self._gen(f"{sid}-sim-body-{job.id[:6]}.glb"))
+        return {"ok": True, "glb": self.rel(glb), "added": self.register(sid, made + [glb], job), "simulated": True}
+
+    def _sim_body(self, job: Job, sid: str | None, args: dict) -> dict:
+        spec = mesh_layout(args.get("mesh"))
+        self._step(job, f"Loading {spec['label']}", 15)
+        if spec["views"] == ("front",):
+            self._step(job, "Building the shape", 45, 1.5)
+        else:
+            self._step(job, "One run from front, left, back and right", 45, 1.5)
+        self._step(job, "Surface", 75)
+        glb = fakes.tpose_glb(self._gen(f"{sid}-sim-body-{job.id[:6]}.glb"))
+        self._step(job, "Shape and proportion checks", 90, 0.5)
+        return {"ok": True, "glb": self.rel(glb), "verts": 3024, "added": self.register(sid, [glb], job), "simulated": True}
+
+    def _sim_edit(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Drawing the change on a whole-body picture", 20)
+        still = self._still(job, sid, "front", "edit")
+        self._step(job, "Checking the picture", 45)
+        if str(args.get("refiner") or "hi3d") == "direct3d":
+            self._step(job, "Direct3D-V3 detail pass", 70)
+        else:
+            for i, res in enumerate(str(args.get("passes") or "512,1024,1536").split(",")):
+                self._step(job, f"Detail pass {res.strip()}", 55 + i * 12)
+        glb = fakes.tpose_glb(self._gen(f"{sid}-sim-body-edit-{job.id[:6]}.glb"))
+        return {"ok": True, "still": self.rel(still), "glb": self.rel(glb), "text": args.get("text"),
+                "added": self.register(sid, [still, glb], job), "simulated": True}
+
+    # ---- reference -------------------------------------------------------------------------------
+    def _sim_reference(self, job: Job, sid: str, args: dict) -> dict:
+        doc = self._load(sid)
+        ref = (doc.get("studio") or {}).get("reference")
+        if not ref:
+            raise ApiError(400, "Add a reference first.")
+        self._step(job, "Fetching the reference" if ref.get("url") else "Reading the upload", 15)
+        if ref.get("path"):
+            image = self.root / ref["path"]
+        else:
+            image = fakes.still_png(self.wip() / "ref" / sid / f"sim-extracted-{job.id[:6]}.png", label="reference", seed=self._seed_of(job))
+        self._step(job, "Describing shape and traits", 55, 1.5)
+        ingest = {
+            "image": self.rel(image),
+            "description": "(simulated) One figure, full body, three-quarter view, long dark hair, light armor.",
+            "base": ["(simulated) slightly longer legs than the base body", "(simulated) narrower shoulders"],
+            "traits": ["hair: long, dark", "eyes: green", "outfit: light armor, belt pouches"],
+            "simulated": True,
+        }
+        doc = self._load(sid)
+        doc.setdefault("studio", {}).setdefault("reference", ref)["ingest"] = ingest
+        self.store.save(doc, propagate=False)
+        return {"ok": True, **ingest, "added": self.register(sid, [image], job)}
+
+    # ---- pictures --------------------------------------------------------------------------------
+    def _sim_generate(self, job: Job, sid: str, args: dict) -> dict:
+        count = max(1, min(int(args.get("count") or 2), 6))
+        made = []
+        for i in range(count):
+            self._step(job, f"Picture {i + 1} of {count}", 10 + 50 * i / count)
+            made.append(self._still(job, sid, "front", f"{job.step}-{i + 1}"))
+        made = self._autotune(job, sid, made)
+        return {"ok": True, "added": self.register(sid, made, job), "tuned": bool(made) and "tuned" in made[0].name, "simulated": True}
+
+    def _sim_variant(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Changing the picture", 40)
+        made = self._autotune(job, sid, [self._still(job, sid, "front", f"{job.step}-variant")])
+        return {"ok": True, "added": self.register(sid, made, job), "simulated": True}
+
+    def _sim_icon(self, job: Job, sid: str, args: dict) -> dict:
+        size = int(self.game.export.get("icon_px") or 128)
+        self._step(job, f"Icon at {size} on clear", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-icon")], job), "simulated": True}
+
+    def _sim_tile(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, f"Seamless {args.get('kind')} tile", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-tile-{args.get('kind')}")], job), "simulated": True}
+
+    def _sim_wang(self, job: Job, sid: str, args: dict) -> dict:
+        kind, a, b = str(args.get("kind") or "wang-corner-16"), str(args.get("from") or "a"), str(args.get("to") or "b")
+        size = int(args.get("size") or 128)
+        self._step(job, f"{kind}: {a} to {b}, every tile", 30, 0.6)
+        tag = f"{sid}-sim-{job.step}-wang-{kind}-{job.id[:6]}"
+        sheet, count, cols = fakes.wang_sheet(self._gen(f"{tag}-sheet.png"), kind=kind, a=a, b=b, size=size, seed=self._seed_of(job))
+        self._step(job, "Preview on a random map", 70, 0.4)
+        preview = fakes.wang_preview(self._gen(f"{tag}-preview.png"), kind=kind, seed=self._seed_of(job))
+        out = {"ok": True, "kind": kind, "tiles": count, "columns": cols, "size": size, "layout": args.get("layout") or "sheet",
+               "added": self.register(sid, [sheet, preview], job), "simulated": True}
+        if args.get("layout") in ("terrain", "both"):
+            out["tileset"] = "not written in practice mode"
+        return out
+
+    def _sim_overlay(self, job: Job, sid: str, args: dict) -> dict:
+        made = []
+        for i, facing in enumerate(("down", "left", "up", "right")):
+            self._step(job, f"{args.get('body')} {facing}", 10 + i * 20, 0.4)
+            made.append(self._still(job, sid, "front", f"{job.step}-overlay-{args.get('body')}-{facing}"))
+        return {"ok": True, "added": self.register(sid, made, job), "simulated": True}
+
+    # ---- animation and sound -----------------------------------------------------------------------
+    def _sim_keyframes(self, job: Job, sid: str, args: dict) -> dict:
+        made = []
+        for i in range(3):
+            self._step(job, f"{args['clip']}: key picture {i + 1}", 20 + i * 25, 0.5)
+            made.append(self._still(job, sid, "front", f"{job.step}-key-{args['clip']}-{i + 1}"))
+        return {"ok": True, "clip": args["clip"], "added": self.register(sid, made, job), "simulated": True}
+
+    def _sim_animate(self, job: Job, sid: str, args: dict) -> dict:
+        return self._clip(job, sid, str(args["clip"]), f"{args['clip']}: pose and render each facing")
+
+    def _sim_rig(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Looking for the riggers", 40)
+        self._step(job, "Riggers were not started", 80)
+        return {"ok": True, "simulated": True, "summary": "not-run"}
+
+    def _sim_i2v(self, job: Job, sid: str | None, args: dict) -> dict:
+        self._step(job, "Writing the video start picture", 40)
+        self._step(job, "The clip was not made", 80)
+        return {"ok": True, "simulated": True, "summary": "not-run"}
+
+    def _sim_flatanim(self, job: Job, sid: str, args: dict) -> dict:
+        return self._clip(job, sid, str(args.get("clip") or "play"), f"{args.get('frames') or 6} frames from the key picture")
+
+    def _sim_pixel(self, job: Job, sid: str, args: dict) -> dict:
+        size = int(self.game.export.get("canvas_px") or 128)
+        self._step(job, f"Shrink to {size} and keep the palette", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-pixel")], job), "simulated": True}
+
+    def _sim_sheet(self, job: Job, sid: str, args: dict) -> dict:
+        size = int(self.game.export.get("canvas_px") or 128)
+        self._step(job, "Packing approved clips", 50)
+        clips = sorted({s.get("clip") for s in self.stills(self._load(sid)) if s.get("kind") == "clip" and s["state"] == "approved"})
+        return {"ok": True, "frames": {c: {"count": 8, "columns": 8, "w": size, "h": size, "origin": [0, 0]} for c in clips}, "simulated": True}
+
+    def _sim_sound(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Sound placeholder", 50)
+        dest = fakes.silent_wav(self._gen(f"{sid}-sim-sound-{args.get('cue')}-{job.id[:6]}.wav"))
+        return {"ok": True, "cue": args.get("cue"), "placeholder": True, "added": self.register(sid, [dest], job), "simulated": True}
+
+    # ---- the game ----------------------------------------------------------------------------------
+    def _sim_preview(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Copy of the game, pack, launch, capture", 50, 1.5)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", "preview")], job), "simulated": True}
+
+    def _sim_export(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Collecting sections", 20)
+        hard = list(self._load(sid)["dirty"]["hard"])
+        if hard and args.get("bypass"):
+            job.emit("log", "[simulated] sent anyway past: " + ", ".join(hard))
+        self._step(job, "Writing the game contract", 60)
+        exported = self.store.export(sid, [a for a in (args.get("areas") or []) if a] or None, bypass_hard=bool(args.get("bypass")))
+        self.mark_exported(sid)
+        return {"ok": True, "export": self.rel(self.store.export_path(exported)), "areas": exported["areas"],
+                "exported_at": exported["exported_at"], "bypassed": hard if args.get("bypass") else [], "simulated": True}
+
+
+assert set(catalog.actions()) <= {n[5:] for n in dir(SimBackend) if n.startswith("_sim_")}
