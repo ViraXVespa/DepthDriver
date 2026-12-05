@@ -1,0 +1,88 @@
+"""The per-machine host file: where ComfyUI, its outputs and Blender live, GPU size, studio network.
+
+Machine paths never go in a game repo. Location: DD_HOST_FILE, else %APPDATA%\\DepthDriver\\host.toml on
+Windows, else $XDG_CONFIG_HOME/depthdriver/host.toml (~/.config/depthdriver/host.toml).
+Env vars override single values (see ENV).
+"""
+from __future__ import annotations
+
+import copy
+import os
+import sys
+import tomllib
+from pathlib import Path
+
+DEFAULTS: dict = {
+    "comfy": {"url": "http://127.0.0.1:8188", "root": "", "output": "", "models": ""},
+    "blender": {"path": ""},
+    "ollama": {"url": "http://127.0.0.1:11434"},
+    "gpu": {"vram_gb": 16, "profile": "16gb"},
+    "studio": {"host": "0.0.0.0", "port": 8189, "pin": ""},
+}
+
+ENV = {
+    "DD_COMFY_URL": ("comfy", "url"), "DD_COMFY_ROOT": ("comfy", "root"), "DD_COMFY_OUTPUT": ("comfy", "output"),
+    "DD_COMFY_MODELS": ("comfy", "models"), "DD_BLENDER": ("blender", "path"), "DD_GPU_PROFILE": ("gpu", "profile"),
+    "DD_STUDIO_HOST": ("studio", "host"), "DD_STUDIO_PORT": ("studio", "port"), "DD_STUDIO_PIN": ("studio", "pin"),
+}
+
+TEMPLATE = """# DepthDriver host file: this machine only. Never commit it to a game repo.
+[comfy]
+url = "http://127.0.0.1:8188"
+root = ""        # ComfyUI folder that holds models/ and custom_nodes/ (Comfy Desktop: its ComfyUI folder)
+output = ""      # ComfyUI output folder, if it is not <root>/output
+models = ""      # Only if models live outside <root>/models
+
+[blender]
+path = ""        # blender executable; empty means look on PATH and in the usual install folders
+
+[gpu]
+vram_gb = 16
+profile = "16gb"
+
+[studio]
+host = "0.0.0.0" # LAN; use 127.0.0.1 for this PC only
+port = 8189
+pin = ""         # optional: phones must enter this once before the studio opens
+"""
+
+
+def host_path(env: dict | None = None) -> Path:
+    env = os.environ if env is None else env
+    if env.get("DD_HOST_FILE"):
+        return Path(env["DD_HOST_FILE"]).expanduser()
+    if sys.platform == "win32" and env.get("APPDATA"):
+        return Path(env["APPDATA"]) / "DepthDriver" / "host.toml"
+    base = Path(env.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return base / "depthdriver" / "host.toml"
+
+
+def load_host(env: dict | None = None) -> dict:
+    env = os.environ if env is None else env
+    out = copy.deepcopy(DEFAULTS)
+    path = host_path(env)
+    out["_path"] = str(path)
+    out["_exists"] = path.is_file()
+    if path.is_file():
+        with open(path, "rb") as fh:
+            doc = tomllib.load(fh)
+        for section, values in doc.items():
+            if isinstance(values, dict):
+                out.setdefault(section, {}).update(values)
+    for var, (section, key) in ENV.items():
+        if env.get(var) not in (None, ""):
+            value: object = env[var]
+            if isinstance(DEFAULTS[section].get(key), int):
+                try:
+                    value = int(value)  # type: ignore[arg-type]
+                except ValueError:
+                    pass
+            out[section][key] = value
+    return out
+
+
+def write_template(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_text(TEMPLATE, encoding="utf-8")
+    return path

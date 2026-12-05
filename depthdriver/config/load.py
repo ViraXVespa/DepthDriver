@@ -1,0 +1,299 @@
+"""Load one game: depthdriver.toml plus its content folder (types, lists, recipes, style checks).
+
+Everything the studio shows about subject types comes from here; nothing about a game is hard-coded.
+`load_game` never raises on content problems; it collects them in `game.problems` for `dd check`.
+"""
+from __future__ import annotations
+
+import copy
+import fnmatch
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from depthdriver import CONFIG_NAME, PKG_DIR, yamlio
+from depthdriver.config.schema import validate
+from depthdriver.core import catalog
+
+DEFAULT_CHECKS = PKG_DIR / "templates" / "game" / "depthdriver" / "style" / "checks.yaml"
+SPECIAL_STEPS = ("start", "export")
+
+
+@dataclass
+class Game:
+    root: Path
+    config: dict
+    types: dict[str, dict] = field(default_factory=dict)      # id -> resolved type (fields expanded)
+    lists: dict[str, object] = field(default_factory=dict)
+    recipes: dict[str, dict] = field(default_factory=dict)    # "type/step" -> recipe
+    checks: dict = field(default_factory=dict)
+    problems: list[str] = field(default_factory=list)
+
+    # ---- paths ---------------------------------------------------------------
+    def _path(self, key: str, default: str) -> Path:
+        return (self.root / ((self.config.get("paths") or {}).get(key) or default)).resolve()
+
+    @property
+    def name(self) -> str:
+        return str(self.config.get("name") or self.root.name)
+
+    @property
+    def content(self) -> Path:
+        return self._path("content", "depthdriver")
+
+    @property
+    def wip(self) -> Path:
+        return self._path("wip", "depthdriver/wip")
+
+    @property
+    def export_dir(self) -> Path:
+        return self._path("export", "depthdriver/export")
+
+    @property
+    def lock_file(self) -> Path:
+        raw = (self.config.get("paths") or {}).get("lock")
+        return (self.root / raw).resolve() if raw else self.wip / "_studio" / "lock.json"
+
+    # ---- config sections -------------------------------------------------------
+    @property
+    def export(self) -> dict:
+        return {"target": "godot", "canvas_px": 128, "source_px": 256, "pixels_per_metre": 128, "tileset": "tres",
+                **(self.config.get("export") or {})}
+
+    @property
+    def protect(self) -> dict[str, list[str]]:
+        out: dict[str, list[str]] = {}
+        for row in self.config.get("protect") or []:
+            out.setdefault(row["subject"], []).extend(row["actions"])
+        return out
+
+    def protected(self, subject_id: str | None, action: str) -> bool:
+        return bool(subject_id) and action in self.protect.get(subject_id or "", [])
+
+    @property
+    def reserved(self) -> list[str]:
+        return [r["id"] for r in self.config.get("reserve") or []]
+
+    def hidden(self, name: str) -> bool:
+        for row in self.config.get("hide") or []:
+            if name in (row.get("files") or []) or any(tok in name for tok in row.get("tokens") or []):
+                return True
+        return False
+
+    @property
+    def seams(self) -> list[dict]:
+        return list(self.config.get("seams") or [])
+
+    @property
+    def models(self) -> dict:
+        return dict(self.config.get("models") or {})
+
+    # ---- types -------------------------------------------------------------------
+    def type_ids(self) -> list[str]:
+        return list(self.types)
+
+    def steps(self, type_id: str) -> list[str]:
+        return [s["id"] for s in self.types[type_id]["steps"]]
+
+    def step_spec(self, type_id: str, step: str) -> dict:
+        if step == "start":
+            return {"id": "start", "fields": [], "actions": ["reference"], "needs": [], "group": None, "open_question": None}
+        if step == "export":
+            return {"id": "export", "fields": [], "actions": ["export", "preview"], "needs": [], "group": None, "open_question": None}
+        for s in self.types[type_id]["steps"]:
+            if s["id"] == step:
+                return s
+        raise KeyError(f"no step {step} on {type_id}")
+
+    def recipe(self, type_id: str, step: str) -> dict | None:
+        return self.recipes.get(f"{type_id}/{step}")
+
+    # ---- style lock ----------------------------------------------------------------
+    def style_for(self, type_id: str) -> dict:
+        """Game-wide style plus the per-type override (extend by default, or replace)."""
+        style = self.config.get("style") or {}
+        over = (style.get("types") or {}).get(type_id) or {}
+        replace = over.get("mode") == "replace"
+
+        def join(key: str) -> str:
+            parts = ([] if replace and over.get(key) else [style.get(key) or ""]) + [over.get(key) or ""]
+            return " ".join(p.strip() for p in parts if p and p.strip())
+
+        refs = ([] if replace and over.get("refs") else list(style.get("refs") or [])) + list(over.get("refs") or [])
+        return {"prompt": join("prompt"), "negative": join("negative"), "refs": refs,
+                "palette": over.get("palette") or style.get("palette") or "",
+                "apply_refs_to": list(style.get("apply_refs_to") or []), "mode": "replace" if replace else "extend"}
+
+    # ---- coverage sources ------------------------------------------------------------
+    def coverage_slots(self) -> list[dict]:
+        seen: dict[tuple[str, str], dict] = {}
+        for row in self.config.get("coverage") or []:
+            t = row["type"]
+            found: list[tuple[str, str]] = []
+            if row.get("dirs"):
+                base = self.root / row["dirs"]
+                if base.is_dir():
+                    found += [(p.name, p.relative_to(self.root).as_posix()) for p in sorted(base.iterdir()) if p.is_dir()]
+            if row.get("files"):
+                pattern = row["files"]
+                folder = self.root / Path(pattern).parent
+                if folder.is_dir():
+                    found += [(p.stem, p.relative_to(self.root).as_posix()) for p in sorted(folder.iterdir())
+                              if p.is_file() and fnmatch.fnmatch(p.name, Path(pattern).name)]
+            if row.get("file") and row.get("pattern"):
+                path = self.root / row["file"]
+                if path.is_file():
+                    text = path.read_text(encoding="utf-8", errors="replace")
+                    found += [(m, row["file"]) for m in re.findall(row["pattern"], text, re.M)]
+            for sid, src in found:
+                seen[(t, sid)] = {"id": sid, "type": t, "source": src}
+        return [seen[k] for k in sorted(seen)]
+
+
+# ---- loading ---------------------------------------------------------------------------
+def _resolve_options(fd: dict, lists: dict, where: str, problems: list[str]) -> None:
+    opts = fd.get("options")
+    if isinstance(opts, dict) and "list" in opts:
+        name = opts["list"]
+        value = lists.get(name, opts.get("fallback"))
+        if value is None:
+            problems.append(f"{where}: list {name!r} is not in lists.yaml")
+            value = []
+        if isinstance(value, dict):
+            fd.setdefault("labels", {str(k): str(v) for k, v in value.items()})
+            value = list(value)
+        if opts.get("only"):
+            value = [v for v in value if v in opts["only"]]
+        fd["options"] = list(value)
+
+
+def _resolve_field(fd: dict, presets: dict, lists: dict, where: str, problems: list[str]) -> dict:
+    if "use" in fd:
+        name = fd["use"]
+        if name not in presets:
+            problems.append(f"{where}: unknown field preset {name!r}")
+            return {"key": name, "label": name, "kind": "text"}
+        base = copy.deepcopy(presets[name])
+        extra = {k: v for k, v in fd.items() if k != "use"}
+        fd = {**base, **extra}
+    else:
+        fd = copy.deepcopy(fd)
+    fd.setdefault("help", "")
+    _resolve_options(fd, lists, where, problems)
+    for sub in ("columns", "fields"):
+        if sub in fd:
+            fd[sub] = [_resolve_field(x, presets, lists, f"{where}.{x.get('key') or x.get('use')}", problems) for x in fd[sub]]
+    return fd
+
+
+def read_config(root: Path) -> dict:
+    with open(root / CONFIG_NAME, "rb") as fh:
+        return tomllib.load(fh)
+
+
+def load_game(root: Path) -> Game:
+    root = Path(root).resolve()
+    problems: list[str] = []
+    try:
+        config = read_config(root)
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        return Game(root=root, config={"name": root.name}, problems=[f"{CONFIG_NAME}: {exc}"])
+    problems += validate(config, "config", CONFIG_NAME)
+    game = Game(root=root, config=config, problems=problems)
+    content = game.content
+    if not content.is_dir():
+        problems.append(f"content folder {content} does not exist")
+        return game
+
+    lists_path = content / "lists.yaml"
+    if lists_path.is_file():
+        raw_lists = yamlio.load(lists_path) or {}
+        problems += validate(raw_lists, "lists", "lists.yaml")
+        game.lists = {k: v for k, v in raw_lists.items() if k != "schema"}  # type: ignore[union-attr]
+
+    presets = dict(catalog.presets())
+    fields_path = content / "types" / "_fields.yaml"
+    if fields_path.is_file():
+        presets.update({k: v for k, v in (yamlio.load(fields_path) or {}).items() if k != "schema"})  # type: ignore[union-attr]
+
+    raw_types: dict[str, dict] = {}
+    for path in sorted((content / "types").glob("*.yaml")):
+        if path.name.startswith("_"):
+            continue
+        doc = yamlio.load(path)
+        where = f"types/{path.name}"
+        errs = validate(doc, "type", where)
+        problems += errs
+        if errs or not isinstance(doc, dict):
+            continue
+        if doc["id"] != path.stem:
+            problems.append(f"{where}: id {doc['id']!r} does not match the file name")
+        raw_types[doc["id"]] = doc
+    order = list(((config.get("types") or {}).get("order")) or sorted(raw_types))
+    for t in order:
+        if t not in raw_types:
+            problems.append(f"[types].order names {t!r}, which has no types/{t}.yaml")
+    order += [t for t in sorted(raw_types) if t not in order]
+    known_actions = catalog.actions()
+    for t in order:
+        if t not in raw_types:
+            continue
+        doc = copy.deepcopy(raw_types[t])
+        seen = set()
+        for st in doc["steps"]:
+            where = f"types/{t}.yaml step {st['id']}"
+            if st["id"] in SPECIAL_STEPS:
+                problems.append(f"{where}: start and export are built in")
+            if st["id"] in seen:
+                problems.append(f"{where}: step listed twice")
+            seen.add(st["id"])
+            st["fields"] = [_resolve_field(f, presets, game.lists, f"{where} field {f.get('key') or f.get('use')}", problems) for f in st["fields"]]
+            if not st["fields"]:
+                problems.append(f"{where}: no fields")
+            st.setdefault("actions", [])
+            st.setdefault("needs", [])
+            st.setdefault("group", None)
+            st.setdefault("open_question", None)
+            for a in st["actions"]:
+                if a not in known_actions:
+                    problems.append(f"{where}: unknown action {a!r}")
+        doc.setdefault("label", t.replace("-", " ").capitalize())
+        doc.setdefault("note", "")
+        doc.setdefault("draw_scale", 1)
+        game.types[t] = doc
+
+    for path in sorted((content / "recipes").glob("*/*.yaml")):
+        doc = yamlio.load(path)
+        where = f"recipes/{path.parent.name}/{path.name}"
+        errs = validate(doc, "recipe", where)
+        problems += errs
+        t, s = path.parent.name, path.stem
+        if t not in game.types:
+            problems.append(f"{where}: no type {t}")
+        elif s not in game.steps(t):
+            problems.append(f"{where}: {t} has no step {s}")
+        if not errs:
+            game.recipes[f"{t}/{s}"] = doc  # type: ignore[assignment]
+
+    checks_path = content / "style" / "checks.yaml"
+    path = checks_path if checks_path.is_file() else DEFAULT_CHECKS
+    if path.is_file():
+        doc = yamlio.load(path)
+        problems += validate(doc, "checks", str(path.name))
+        game.checks = doc if isinstance(doc, dict) else {}
+
+    style = config.get("style") or {}
+    for t in (style.get("types") or {}):
+        if t not in game.types:
+            problems.append(f"[style.types.{t}]: no such type")
+    for ref in style.get("refs") or []:
+        if not (content / ref).is_file() and not (root / ref).is_file():
+            problems.append(f"[style].refs: {ref} is missing")
+    for row in config.get("coverage") or []:
+        if row["type"] not in game.types:
+            problems.append(f"[[coverage]] type {row['type']!r} is not a subject type")
+    for slot, wid in (config.get("models") or {}).items():
+        if catalog.workflow(wid) is None:
+            problems.append(f"[models].{slot}: no workflow {wid!r} in the catalog")
+    return game
