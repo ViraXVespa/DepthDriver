@@ -277,3 +277,22 @@ def stand_match(folder: Path, frames: int = 3) -> list[str]:
 
 __all__ = ["FACINGS", "STANCES", "WALK_BONES", "AnimateError", "blend_for", "cameras_for", "clip_spec", "cycle",
            "finish_frame", "pose_spec", "render_clip", "render_stand_in", "stance_of", "stand_match", "write_pose"]
+
+
+def pick_keyframes(frames: list[Image.Image]) -> list[int]:
+    """Three reference frames of a clip: the first, the median and the most different from the first."""
+    if len(frames) < 3:
+        raise AnimateError("a clip needs at least 3 frames to pick keyframes")
+    import numpy as np
+
+    first = np.asarray(frames[0].convert("RGBA"), dtype=np.int32)
+    scores = []
+    for im in frames:
+        arr = np.asarray(im.convert("RGBA"), dtype=np.int32)
+        scores.append(10**12 if arr.shape != first.shape else int(np.abs(arr - first).sum()))
+    order = sorted(range(len(frames)), key=lambda i: scores[i])
+    picked: list[int] = []
+    for i in (0, order[len(order) // 2], order[-1]):
+        if i not in picked:
+            picked.append(i)
+    return picked

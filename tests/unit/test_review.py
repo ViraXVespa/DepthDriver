@@ -125,3 +125,13 @@ class Workflow(unittest.TestCase):
             self.assertEqual((crop["inputs"]["width"], crop["inputs"]["height"]), (40, 30))
         finally:
             cleanup(root)
+
+
+class Describe(unittest.TestCase):
+    def test_reference_reply(self):
+        got = R.read_reference_reply('noise {"x": 1} {"description": "A fox.", "body": ["four legs"], "traits": []} tail')
+        self.assertEqual(got["description"], "A fox.")
+        with self.assertRaises(ValueError):
+            R.read_reference_reply('{"description": ""}')
+        answers = iter(["", '{"description": "A cat.", "mannequin": [], "traits": ["stripes"]}'])
+        self.assertEqual(R.describe(lambda _p, _t: next(answers), Path("x.png"))["traits"], ["stripes"])

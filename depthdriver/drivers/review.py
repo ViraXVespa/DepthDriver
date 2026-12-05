@@ -536,7 +536,7 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
     return parsed
 
 
-def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: float = 480) -> Ask:
+def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: float = 480, key: str = "checks") -> Ask:
     """The real ask: fill the catalog's review workflow (DD:image, DD:prompt) and read the text it saves."""
     from depthdriver.comfy import workflows as W
     from depthdriver.drivers import run as runner
@@ -563,11 +563,57 @@ def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: floa
             outs = item.get("outputs") if isinstance(item, dict) else None
             outs = outs if isinstance(outs, dict) else {}
             title = {node.get("_meta", {}).get("title"): nid for nid, node in p.api.items()}
-            got = reply_text(_history_text(outs.get(title.get("DD:save"), {})),
-                             _history_text(outs.get(title.get("Thinking"), {})))
+            content = _history_text(outs.get(title.get("DD:save"), {}))
+            thinking = _history_text(outs.get(title.get("Thinking"), {}))
+            got = reply_text(content, thinking, key) if key else (content or thinking)
             if got:
                 return got
             last = ValueError("review returned no review text")
         raise ValueError("review returned no review text") from last
 
     return ask
+
+
+# ---- describe a reference picture ---------------------------------------------------------------
+REFERENCE_PROMPT = (
+    "Look at this picture. Reply with one JSON object and no other text. "
+    "description is one sentence of what is shown. "
+    "body is a list of short notes about the body, the pose, and the camera, "
+    "or an empty list when this is not a character. "
+    "traits is a list of short notes about visible clothes, hair, or features, "
+    "or an empty list when none are shown."
+)
+
+
+def read_reference_reply(text: str) -> dict:
+    """{description, body, traits} from a reply (the last JSON object that has them). A fragment raises."""
+    decoder = json.JSONDecoder()
+    start = len(text or "")
+    while True:
+        found = (text or "").rfind("{", 0, start)
+        if found < 0:
+            raise ValueError("reference returned no description")
+        try:
+            obj, _end = decoder.raw_decode(text[found:])
+        except json.JSONDecodeError:
+            start = found
+            continue
+        if isinstance(obj, dict):
+            description = obj.get("description")
+            body = obj.get("body", obj.get("mannequin", []))
+            traits = obj.get("traits", [])
+            notes = body + traits if isinstance(body, list) and isinstance(traits, list) else None
+            if isinstance(description, str) and description.strip() and notes is not None and all(isinstance(n, str) for n in notes):
+                return {"description": description.strip(), "body": body, "traits": traits}
+        start = found
+
+
+def describe(ask: Ask, image: Path) -> dict:
+    """Ask the review model what a reference picture shows (two tries)."""
+    last: Exception | None = None
+    for _attempt in (1, 2):
+        try:
+            return read_reference_reply(ask(Path(image), REFERENCE_PROMPT))
+        except ValueError as exc:
+            last = exc
+    raise ValueError("reference returned no description") from last

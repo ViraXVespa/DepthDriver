@@ -113,3 +113,11 @@ class StandIn(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Keyframes(unittest.TestCase):
+    def test_pick(self):
+        frames = [Image.new("RGBA", (8, 8), (v, 0, 0, 255)) for v in (0, 10, 200, 20, 90)]
+        self.assertEqual(A.pick_keyframes(frames), [0, 3, 2])
+        with self.assertRaises(ValueError):
+            A.pick_keyframes(frames[:2])
