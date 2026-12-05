@@ -38,6 +38,24 @@ draws placeholder figures; no model made these pictures. Retake them with `pytho
 > yet**: it lands from M3 (pictures) through M8 (sound and Godot export). Everything below says which part is
 > which. Full plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## Where this is going, and how you can get it here sooner
+
+**The goal:** a finished, open-source art studio for game makers that runs entirely on your own GPU. No tokens to
+buy, no subscriptions, no cloud. Describe a character on your phone from the comfort of your bed, approve the
+pictures, the 3D model and the animation with your thumb, and find it in your game when you sit back down.
+
+**Honest status:** that is where DepthDriver is headed, not what it does today. Today the phone studio, approvals,
+marks and the Build list work, and real generation starts landing with M3. Every milestone gets closer, and
+**every contributor makes it arrive sooner**:
+
+- 🟢 **New here?** Grab a [good first issue](https://github.com/ViraXVespa/DepthDriver/labels/good%20first%20issue):
+  small, real tasks straight from the roadmap.
+- 🖥️ **Have a GPU?** Your VRAM numbers turn the 8, 12 and 24 GB community setups into tested ones.
+- 🎨 **Have a style or a workflow that works?** Share it and every game can use it.
+- 🗺️ **Want the big picture?** The [roadmap](docs/ROADMAP.md) lists every workflow and action still to build.
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). Help us get there faster.
+
 ## Core goals
 
 | | Goal | Where it stands |
@@ -45,18 +63,23 @@ draws placeholder figures; no model made these pictures. Retake them with `pytho
 | 📱 | **Non-technical users first.** The phone studio is the main way in: plain words, big buttons, approvals and notes. Technical users get the `dd` command and the files on top, never instead. | **Works today** for the studio; every screen is checked at phone size for plain words and tap size. |
 | 🗃️ | **One source of truth for the whole game.** Descriptions, lore, dialog, how things relate (this enemy drops that item, this NPC lives in that area) and the assets themselves, in one place in your repo, so people and agents go smoothly from idea to implementation. | **Planned.** Today DepthDriver holds subjects, their fields, links, approved pictures and marks. Lore, dialog and typed links are being designed ([roadmap item](docs/ROADMAP.md)). |
 | 🖥️ | **16 GB of VRAM is the official baseline.** Everything is built, measured and tested on a 16 GB card. Other sizes are community setup recommendations. | **Works today:** the 16 GB profile is measured; 8, 12 and 24 GB profiles ship as community recommendations, untested, contributions wanted. |
+| 🧭 | **Grows by contribution.** People add subject types, reusable step blocks, workflows, nodes and art style packs; DepthDriver combines them into a route for what you ask for ("an 8-direction character with swappable outfits"). | **Planned.** Today types and workflows are contributable; blocks, style packs and routing are being designed. |
 | 📊 | **Benchmarks you can trust.** Test and score model setups for accuracy, speed, VRAM, iterations to approval and style adherence; keep every result picture for side-by-side comparison; set up and run batch tests from the studio. | **Planned.** Today the Working / Broken marks record what works; the benchmark system is being designed ([roadmap item](docs/ROADMAP.md)). |
 
 ## What DepthDriver does
 
-You describe a subject (a character, an enemy, an item, a tile set...). DepthDriver walks it through the steps
-your game defines: details, pictures, a 3D body, animation, pixel art, export. Every picture, mesh, clip or sound
+A **subject** is an outline of everything one thing in your game needs: its features (what it is, its fields,
+stats and behaviour notes) and its assets (pictures, a 3D model, clips, sounds). Subjects are linked to each other
+(this outfit is worn by that character, this enemy drops that item) so the things in your game can interact.
+DepthDriver walks each subject through the steps your game defines: details, pictures, a 3D body, animation, a
+finish pass, export. Every picture, mesh, clip or sound
 comes from a **saved ComfyUI workflow** you can open and change by hand; DepthDriver fills its inputs, queues it,
 and tidies the result. You and your teammates approve or reject each result from a phone on the same Wi-Fi.
 After every run the studio asks "Did that work?", and the answer lands in a Build list in your game repo, so
 everyone knows which models and workflows are trusted, which are broken, and which nobody has tried.
 
-No paid APIs, no cloud, no weights in the repo. Your GPU, your models, your game's rules.
+No paid APIs, no cloud, no weights in the repo. Your GPU, your models, your game's rules. **Any art style:** pixel
+art is one example (it is the look of the game DepthDriver grew out of), not an assumption.
 
 ```mermaid
 flowchart LR
@@ -65,7 +88,7 @@ flowchart LR
     C -- reject / redo --> B
     C -- approved --> D["3D body<br/><sub>mesh, refine</sub>"]
     D --> E["Rig and animate<br/><sub>Blender, clips</sub>"]
-    C -- flat art --> F["Pixel pass<br/><sub>downscale, palette, pack</sub>"]
+    C -- flat art --> F["Finish pass<br/><sub>from your style: e.g. pixel art<br/>downscale + palette, or none</sub>"]
     E --> F
     F --> G["Send to the game<br/><sub>record + files</sub>"]
     classDef now fill:#183a26,stroke:#4fbf7a,color:#f1edf7;
@@ -81,12 +104,15 @@ M7 (animation) and M8 (packing and Godot export).</sub>
 
 ### "How do I get consistent art for my whole game from local models?"
 
-Every game has a **style lock** in its `depthdriver.toml`: a prompt, an avoid-list, reference pictures and a
-palette that go in front of every prompt, with per-type additions (`[style.types.enemy]`). Each step's prompt
+Every game has a **style lock** in its `depthdriver.toml`: a prompt, an avoid-list, reference pictures and an
+optional palette that go in front of every prompt, with per-type additions (`[style.types.enemy]`). DepthDriver
+assumes no art style: the starter lock is neutral and you describe your own look. Each step's prompt
 comes from the game's own recipes, not from code, and the same saved workflow runs for every subject of a kind.
 
 - **Today:** the style lock, per-type styles and recipes are config with schemas, checked by `dd check`.
 - **M3:** they are composed into every real run. **M4:** Qwen3-VL picture checks and auto-tune catch drift.
+- **Planned: art style packs.** Contributable presets (prompts, references, a finish pass such as pixel-art
+  downscale and palette or none, export sizes, suggested workflows and models) that your style lock builds on.
 
 ### "How do I go from a description to an animated, game-ready sprite or 3D model without paid APIs?"
 
@@ -252,6 +278,8 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITEC
 | 🔊 | Sound, Godot export, Preview | M8 |
 | 🗃️ | One source of truth: lore, dialog, typed links between things, export into the game | planned |
 | 📊 | Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio | planned |
+| 🎨 | Art style packs: pixel art, painted, low-poly... as contributable presets | planned |
+| 🧭 | Scenario routing: combine contributed types, blocks and workflows for what you ask for | planned |
 
 <table>
   <tr>
@@ -281,7 +309,8 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITEC
 | M9 | Switch-over for existing users | |
 
 Not yet scheduled, being designed: **one source of truth** for game data (lore, dialog, typed links, export),
-a **benchmark system** for model setups, and **extension points** (reusable step blocks and plug-in steps).
+a **benchmark system** for model setups, **extension points** (reusable step blocks and plug-in steps), **art
+style packs**, and **scenario routing** that combines contributed features into a route for a request.
 Every workflow, action and spec item still to come is listed in [docs/ROADMAP.md](docs/ROADMAP.md), generated
 from the catalogs.
 
@@ -331,11 +360,16 @@ use**. Summary as of December 2026; the linked page is what counts.
 
 ## Contribute
 
-DepthDriver is young and the best contributions are concrete:
+**Help us get there faster.** The sooner the roadmap is done, the sooner anyone can make their game's art at home,
+on their own GPU, from their phone, without paying for tokens or subscriptions. DepthDriver grows by
+contribution: **subject types**, reusable **step blocks** (subflows), **workflows**,
+**nodes**, and **art style packs** combine into routes for more and more kinds of games. The best contributions
+are concrete:
 
 - **Run a profile on your card** and send the peaks ([hardware profile issue](https://github.com/ViraXVespa/DepthDriver/issues/new?template=hardware-profile.yml)),
   or share a [benchmark result or setup recommendation](https://github.com/ViraXVespa/DepthDriver/issues/new?template=benchmark.yml).
 - **Save a workflow** from ComfyUI that follows [the contract](docs/WORKFLOWS.md) ([new workflow or model](https://github.com/ViraXVespa/DepthDriver/issues/new?template=workflow.yml)).
+- **Share an art style** as a [style pack proposal](https://github.com/ViraXVespa/DepthDriver/issues/new?template=style-pack.yml).
 - **Pick a [good first issue](https://github.com/ViraXVespa/DepthDriver/labels/good%20first%20issue).**
 - **Improve the studio** in plain JavaScript (no build step) and check it with the phone-size e2e run.
 
