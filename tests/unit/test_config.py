@@ -1,0 +1,124 @@
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from depthdriver.config.find import GameNotFound, find_game
+from depthdriver.config.load import load_game
+from depthdriver.core import catalog
+from depthdriver.config.schema import validate
+from tests.helpers import MINIGAME, REPO, cleanup, fresh_game
+
+TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+
+
+class Discovery(unittest.TestCase):
+    def setUp(self):
+        self.game = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.game)
+
+    def test_explicit_wins(self):
+        root, how = find_game(str(self.game), cwd=Path("/"), env={"DD_GAME": "/nowhere"})
+        self.assertEqual((root, how), (self.game.resolve(), "--game"))
+
+    def test_env_next(self):
+        root, how = find_game(None, cwd=Path("/"), env={"DD_GAME": str(self.game)})
+        self.assertEqual(how, "DD_GAME")
+
+    def test_walk_up(self):
+        deep = self.game / "depthdriver" / "types"
+        root, how = find_game(None, cwd=deep, env={})
+        self.assertEqual(root, self.game.resolve())
+
+    def test_superproject(self):
+        from depthdriver.config.find import _superproject
+        dd = self.game.parent / "dd-src"
+        dd.mkdir()
+        (dd / "README.md").write_text("x")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always"]
+        try:
+            for args, cwd in ((["init", "-q"], dd), (["add", "."], dd), (["commit", "-qm", "x"], dd), (["init", "-q"], self.game),
+                              (["submodule", "add", "-q", str(dd), "tools/depthdriver"], self.game)):
+                subprocess.run(git + args, cwd=cwd, check=True, capture_output=True)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            self.skipTest(f"git submodule not available: {exc}")
+        self.assertEqual(_superproject(self.game / "tools" / "depthdriver").resolve(), self.game.resolve())
+
+    def test_not_found(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(GameNotFound):
+            find_game(None, cwd=Path(tmp), env={})
+
+
+class Loading(unittest.TestCase):
+    def test_minigame_clean(self):
+        g = load_game(MINIGAME)
+        self.assertEqual(g.problems, [])
+        self.assertEqual(g.type_ids(), ["hero", "slime", "coin"])
+        self.assertEqual(g.steps("slime"), ["details", "look", "big", "small"])
+        self.assertTrue(g.protected("keeper", "body"))
+        self.assertFalse(g.protected("keeper", "generate"))
+        self.assertEqual(g.reserved, ["keeper"])
+        self.assertTrue(g.hidden("secret.png") and g.hidden("x-deadbeef.png"))
+        self.assertEqual(len(g.coverage_slots()), 2)
+
+    def test_presets_and_lists_resolve(self):
+        g = load_game(MINIGAME)
+        details = g.step_spec("hero", "details")["fields"][0]
+        self.assertEqual(details["key"], "summary")
+        clips = next(f for f in g.step_spec("hero", "animation")["fields"] if f["key"] == "clips")
+        self.assertEqual(clips["options"], ["idle", "walk", "jump"])
+
+    def test_style_extend_and_replace(self):
+        g = load_game(MINIGAME)
+        self.assertEqual(g.style_for("coin")["prompt"], "One shiny coin.")
+        self.assertIn("Tiny test sprite.", g.style_for("hero")["prompt"])
+
+    def test_template_game_clean(self):
+        game = fresh_game(TEMPLATE)
+        try:
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            g = load_game(game)
+            self.assertEqual(g.problems, [])
+            self.assertGreaterEqual(len(g.type_ids()), 8)
+        finally:
+            cleanup(game)
+
+    def test_problems_are_listed_not_raised(self):
+        game = fresh_game()
+        try:
+            (game / "depthdriver" / "types" / "slime.yaml").write_text("schema: dd.type/1\nid: slime\nlabel: Slime\nsteps:\n- id: look\n  fields:\n  - {use: nope}\n")
+            (game / "depthdriver" / "recipes" / "ghost").mkdir()
+            (game / "depthdriver" / "recipes" / "ghost" / "art.yaml").write_text("schema: dd.recipe/1\nprompt: x\n")
+            g = load_game(game)
+            text = "\n".join(g.problems)
+            self.assertIn("nope", text)
+            self.assertIn("ghost", text)
+        finally:
+            cleanup(game)
+
+    @unittest.skipUnless(os.environ.get("DD_EXTRA_GAME"), "set DD_EXTRA_GAME to also load a real game's config")
+    def test_extra_game_clean(self):
+        self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
+
+
+class Catalogs(unittest.TestCase):
+    def test_actions_and_workflows_validate(self):
+        self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()}, "actions"), [])
+        self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()}, "workflows"), [])
+
+    def test_only_export_is_wired_in_m1(self):
+        self.assertEqual([a for a, s in catalog.actions().items() if s.get("wired")], ["export"])
+
+    def test_every_action_kind_has_a_workflow(self):
+        kinds = {w["kind"] for w in catalog.workflows()}
+        for a, s in catalog.actions().items():
+            if s.get("workflow_kind"):
+                self.assertIn(s["workflow_kind"], kinds, a)
+
+
+if __name__ == "__main__":
+    unittest.main()

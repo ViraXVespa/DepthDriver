@@ -1,0 +1,26 @@
+schema: dd.type/1
+id: slime
+label: Slime
+note: Look, then versions in any order
+steps:
+- id: details
+  fields:
+  - {use: summary}
+  - {key: hp, label: Health, kind: number, min: 1, step: 1, required: true}
+- id: look
+  fields:
+  - {key: look, label: Look, kind: long, required: true}
+  actions: [generate, variant, review]
+  needs: [pictures]
+- id: big
+  fields:
+  - {key: scale, label: Size, kind: number, default: 1.5, required: true}
+  actions: [variant]
+  needs: [pictures]
+  group: versions
+- id: small
+  fields:
+  - {key: scale, label: Size, kind: number, default: 0.5, required: true}
+  actions: [variant]
+  needs: [pictures]
+  group: versions

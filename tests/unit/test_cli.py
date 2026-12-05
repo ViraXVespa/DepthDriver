@@ -1,0 +1,59 @@
+import io
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from depthdriver.cli.main import main
+from depthdriver.config.load import load_game
+from tests.helpers import MINIGAME
+
+
+def run(*argv):
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = main(list(argv))
+    return code, out.getvalue()
+
+
+class Cli(unittest.TestCase):
+    def test_version(self):
+        code, out = run("version")
+        self.assertEqual(code, 0)
+        self.assertIn("DepthDriver", out)
+
+    def test_check_minigame(self):
+        code, out = run("check", "--game", str(MINIGAME))
+        self.assertEqual(code, 0, out)
+        self.assertIn("OK", out)
+
+    def test_init_then_check(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {"DD_HOST_FILE": str(Path(tmp) / "host.toml")}):
+            game = Path(tmp) / "mygame"
+            code, out = run("init", str(game), "--name", "My Game")
+            self.assertEqual(code, 0, out)
+            self.assertTrue((Path(tmp) / "host.toml").is_file())
+            self.assertEqual(load_game(game).name, "My Game")
+            self.assertEqual(run("check", "--game", str(game))[0], 0)
+            self.assertEqual(run("init", str(game))[0], 1)  # never overwrites
+
+    def test_init_some_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--types", "enemy", "item", "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertEqual(load_game(game).type_ids(), ["enemy", "item"])
+
+    def test_doctor_runs_nothing_and_reports(self):
+        env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
+        with mock.patch.dict("os.environ", env):
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("host file", out)
+        self.assertIn("ComfyUI", out)
+        self.assertIn("Minigame", out)
+        self.assertEqual(code, 1)  # no host file, no ComfyUI
+
+
+if __name__ == "__main__":
+    unittest.main()
