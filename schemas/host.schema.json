@@ -42,14 +42,18 @@
     },
     "ops": {
       "type": "object",
-      "description": "Ops from installed packages (entry point group depthdriver.ops). Off by default.",
+      "description": "Ops from outside DepthDriver. Off by default. Both switches live here (not in a game repo) so a cloned repo cannot enable its own code.",
       "properties": {
         "allow": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Op ids a package may add. Only these load."
+          "description": "Op ids a package may add (entry point group depthdriver.ops). Only these load."
+        },
+        "folder": {
+          "type": "boolean",
+          "description": "Load the current game's <content>/ops/*.py. That is Python code that runs with your permissions."
         }
       }
     }

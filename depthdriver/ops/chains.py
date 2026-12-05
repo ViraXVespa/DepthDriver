@@ -11,7 +11,9 @@ A recipe (``depthdriver/recipes/<type>/<step>.yaml``) may carry:
 
     ops:      a chain run on the pictures the step's action makes (cleanup, key, fit, snap, ...)
     prepare:  views made before a vision-language review: preset names, or {preset, set, name}, or {name, ops: [...]}
-    prepare_original: true   send the original picture as well as the views (default true)
+    prepare_original: true   send the original picture as well as the views (default true).
+    A review is sent the original and each view as separate images, never as one sheet;
+    prepare_for_review returns that list as `send`.
 
 A checklist role in style/checks.yaml may carry ``prepare`` and ``prepare_original`` the same way; a recipe's own
 ``prepare`` wins over its role's. Nothing here runs a model.
@@ -246,14 +248,35 @@ def prepare_views(items: list, specs: list, ctx: Context, presets: dict | None =
     return views
 
 
+def review_send(originals: list, views: list[View]) -> list[dict]:
+    """The images a vision-language review is sent, as separate pictures (never one composed sheet).
+
+    Originals first (name ``original``, or ``original-0`` ... when there is more than one), then each
+    filtered view. Each item is ``{name, image, kind, source}``; ``kind`` is ``original`` or ``view``,
+    and ``source`` is the index of the picture the view was made from (or the original itself).
+    This is the default packing the M4 review actions use.
+    """
+    send: list[dict] = []
+    for i, im in enumerate(originals):
+        name = "original" if len(originals) == 1 else f"original-{i}"
+        send.append({"name": name, "image": im, "kind": "original", "source": i})
+    for v in views:
+        send.append({"name": v.name, "image": v.image, "kind": "view", "source": v.source})
+    return send
+
+
 def prepare_for_review(game, items: list, role: str | None = None, type_id: str | None = None, step: str | None = None,
                        ops: dict[str, Op] | None = None) -> dict:
-    """What a review step sends to the model: `original` (the pictures, when the settings say so) and `views` (filtered
-    copies). This is the call the picture-check actions make before asking a vision-language model anything."""
+    """What a review step sends to the model: `original` (the pictures, when the settings say so), `views`
+    (filtered copies), and `send` (those pictures as a flat list of separate images, originals first).
+    This is the call the picture-check actions make before asking a vision-language model anything. The
+    images in `send` are not composed into one sheet."""
     specs, original = resolve_prepare(game, role, type_id, step)
     ops = ops if ops is not None else available_ops(game)
     pics = [_as_image(i) for i in items]
-    return {"original": pics if original else [], "views": prepare_views(pics, specs, Context.for_game(game), presets_for(game), ops)}
+    views = prepare_views(pics, specs, Context.for_game(game), presets_for(game), ops)
+    kept = pics if original else []
+    return {"original": kept, "views": views, "send": review_send(kept, views)}
 
 
 # ---------------------------------------------------------------- the ops a game can use

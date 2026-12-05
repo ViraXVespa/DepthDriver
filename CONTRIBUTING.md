@@ -153,14 +153,16 @@ from an op. Ops that need an optional program list it in `needs`. An op id is fi
 3. A test in `tests/unit/test_ops.py` (the registry test already runs every op that needs nothing but a picture) and a line
    in [docs/TOOLS.md](docs/TOOLS.md).
 
-**Third-party ops** are a module with `OPS = [Op(...), ...]`, loaded only when a game turns on `[ops] folder = true`
-(`<content>/ops/*.py`) or the host file lists the id in `[ops] allow` (an entry point in group `depthdriver.ops`). They run
-in process with the game's permissions, so they are off by default and the docs say so; an id that a built-in uses is
+**Third-party ops** are a module with `OPS = [Op(...), ...]`, loaded only when the **host file** turns them on: `[ops]
+folder = true` loads the current game's `<content>/ops/*.py`, and `[ops] allow` lists op ids from an installed package
+(entry point group `depthdriver.ops`). Both switches live in the host file, never in a game repo, so a cloned repo cannot
+enable its own code. A leftover `[ops] folder` in `depthdriver.toml` is ignored and noted by `dd check` and `dd doctor`.
+They run in process with your permissions, so they are off by default and the docs say so; an id that a built-in uses is
 refused, and a module that fails to load is reported and skipped. Do not add a loading path that runs code without one of
 these switches.
 
 A **filter preset** (a named chain such as `edges`) goes in `depthdriver/catalog/filters.yaml`; the test that runs every
-shipped preset on a picture will catch a bad setting.
+shipped preset on a picture will catch a bad setting. Clip tools (`dd clip`) stay CLI-only and are not registered as ops.
 
 ## Add a workflow
 

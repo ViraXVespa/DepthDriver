@@ -2,48 +2,50 @@
 # A recipe's `prepare:` and a checklist role's `prepare:` name them. A game adds or replaces presets in
 # depthdriver/style/filters.yaml (same shape). Settings are the op's own: `dd ops show canny` lists them.
 # A reference in a recipe may tune a preset without copying it: {preset: edges, set: {low: 20}}.
+# Thresholds are starting points, set gently so low-contrast generated art still shows edges.
+# Tune them in the game's style/filters.yaml once reviews are running.
 schema: dd.filters/1
 presets:
   edges:
     label: Edges
     about: Line drawing of the main edges (Canny). Good for asking about shape, anatomy and clutter without colour.
     ops:
-    - {op: canny, sigma: 1.2, low: 30, high: 90}
+    - {op: canny, sigma: 1.0, low: 12, high: 40}
   edges-fine:
     label: Fine edges
     about: More edges, including small detail and texture.
     ops:
-    - {op: canny, sigma: 0.7, low: 20, high: 60}
+    - {op: canny, sigma: 0.6, low: 6, high: 24}
   edges-coarse:
     label: Coarse edges
     about: Only the big shapes; thick lines that survive a downscale.
     ops:
-    - {op: canny, sigma: 2.0, low: 40, high: 120, thicken: 1}
+    - {op: canny, sigma: 1.8, low: 10, high: 30, thicken: 1}
   edges-over:
     label: Edges over the picture
     about: The edges drawn in red on top of the original, so a model sees both at once.
     ops:
-    - {op: canny, sigma: 1.2, low: 30, high: 90, overlay: 0.9, color: "#ff2020"}
+    - {op: canny, sigma: 1.0, low: 12, high: 40, overlay: 0.9, color: "#ff2020"}
   sobel:
     label: Sobel gradient
     about: Soft edge strength map (how fast brightness changes).
     ops:
-    - {op: sobel, ksize: 3, gain: 2.0}
+    - {op: sobel, ksize: 3, gain: 6.0}
   scharr:
     label: Scharr gradient
     about: Like Sobel, a little sharper on diagonals.
     ops:
-    - {op: scharr, gain: 2.0}
+    - {op: scharr, gain: 6.0}
   laplacian:
     label: Laplacian
     about: Fine edges and corners (second derivative), smoothed a little.
     ops:
-    - {op: laplacian, ksize: 3, sigma: 1.0, gain: 6.0}
+    - {op: laplacian, ksize: 3, sigma: 0.8, gain: 16.0}
   detail:
     label: Detail band
     about: Edges at one scale (difference of Gaussians); ignores flat areas and fine noise.
     ops:
-    - {op: dog, sigma1: 1.0, sigma2: 2.0, gain: 10.0}
+    - {op: dog, sigma1: 1.0, sigma2: 2.0, gain: 24.0}
   outline:
     label: Outline
     about: Only the outline of the opaque shape.

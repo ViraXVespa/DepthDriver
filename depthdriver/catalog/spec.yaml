@@ -32,8 +32,9 @@ items:
     A candidate `scunet-denoise` workflow (kind denoise, workflows/catalog.yaml) for cleaning noise and grain from
     generated pictures before the non-generative clean tools. It uses ComfyUI's own Load Upscale Model and Upscale
     Image (using Model) nodes with scunet_color_real_psnr.pth, so no custom node. Untested: nothing has run it.
-    Build the workflow in ComfyUI, run it by hand, save it, compare the PSNR and GAN files and a tile size on real
-    generated pictures, then mark it.
+    Milestone is M3. First variant to try is PSNR (the catalog file), which stays closer to the source; build the
+    workflow in ComfyUI, run it by hand, save it, pick a tile size, and compare the GAN file later if a sharper look
+    is wanted, then mark it.
   milestone: M3
   roadmap_only: true
 - id: preview-v1

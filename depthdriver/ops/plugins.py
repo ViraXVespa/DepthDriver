@@ -1,16 +1,18 @@
 """Ops from outside DepthDriver: a game's own folder, and installed packages. Both are OFF by default.
 
 An op written by a person is Python code, and it runs inside DepthDriver with the game's permissions. Nothing is
-sandboxed (that is a later, opt-in step), so both ways in are explicit and say whose code runs:
+sandboxed (that is a later, opt-in step), so both ways in are explicit and live in the machine's host file (never in
+a game repo), so a cloned repo cannot enable its own code:
 
-  game folder    ``<game>/depthdriver/ops/*.py`` is loaded only when the game's depthdriver.toml has
+  game folder    ``<game>/depthdriver/ops/*.py`` is loaded only when the host file has
 
                      [ops]
                      folder = true
 
-                 The game repo is trusted with the game: turn this on only for a repo whose code you would run.
+                 A leftover ``[ops] folder = true`` in the game's depthdriver.toml is ignored; ``dd check`` and
+                 ``dd doctor`` say so.
   packages       a package that registers an entry point in the group ``depthdriver.ops`` is loaded only for the op
-                 ids listed in the machine's host file (never in a game repo):
+                 ids listed in the host file:
 
                      [ops]
                      allow = ["my_op_id"]
@@ -27,6 +29,11 @@ from . import core
 from .core import Op
 
 GROUP = "depthdriver.ops"
+# Printed when a game still has the old switch. A note, not a failed check.
+GAME_FOLDER_NOTE = (
+    "depthdriver.toml [ops] folder is ignored; set [ops] folder = true in the host file "
+    "(~/.config/depthdriver/host.toml, or DD_HOST_FILE) so a cloned repo cannot enable its own code"
+)
 
 
 def host_allow(host: dict | None) -> list[str]:
@@ -34,7 +41,13 @@ def host_allow(host: dict | None) -> list[str]:
     return [str(a) for a in allow] if isinstance(allow, list) else []
 
 
-def folder_enabled(game) -> bool:
+def folder_enabled(host: dict | None) -> bool:
+    """True when this machine's host file turns on game-folder ops."""
+    return bool(((host or {}).get("ops") or {}).get("folder"))
+
+
+def game_folder_key(game) -> bool:
+    """True when the game still has the old, ignored ``[ops] folder`` key."""
     return bool(game is not None and ((game.config.get("ops") or {}).get("folder")))
 
 
@@ -97,13 +110,15 @@ def load_packages(allow: list[str], notes: list[str]) -> dict[str, Op]:
 
 
 def collect(game=None, host: dict | None = None, notes: list[str] | None = None) -> dict[str, Op]:
-    """Built-ins, plus the game folder's ops when the game enables them, plus allowed package ops."""
+    """Built-ins, plus the game folder's ops when the host file enables them, plus allowed package ops."""
     notes = notes if notes is not None else []
+    cfg = host if host is not None else _host()
+    if game_folder_key(game):
+        notes.append(GAME_FOLDER_NOTE)
     ops = core.builtin_ops()
-    if folder_enabled(game):
+    if folder_enabled(cfg) and game is not None:
         ops.update(load_folder(game, notes))
-    allow = host_allow(host if host is not None else _host())
-    ops.update(load_packages(allow, notes))
+    ops.update(load_packages(host_allow(cfg), notes))
     return ops
 
 

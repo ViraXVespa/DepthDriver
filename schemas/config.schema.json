@@ -280,11 +280,11 @@
     "ops": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Ops from outside DepthDriver. Off by default.",
+      "description": "Ignored. Game-folder ops are enabled in the host file ([ops] folder), not here, so a cloned repo cannot enable its own code. A leftover folder key is accepted and reported by dd check and dd doctor.",
       "properties": {
         "folder": {
           "type": "boolean",
-          "description": "Load this game's own ops from <content>/ops/*.py. That is Python code that runs with your permissions."
+          "description": "Ignored. Set [ops] folder = true in the host file (~/.config/depthdriver/host.toml) instead."
         }
       }
     }

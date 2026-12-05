@@ -203,6 +203,7 @@ def cmd_doctor(args) -> int:
                     have = Path(m).name in names
                     _line(have, f"model file {m} (for {w['label']})")
     _doctor_optional()
+    _doctor_ops_host(host)
     blender = _blender(host["blender"].get("path") or "")
     _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
     smi = shutil.which("nvidia-smi")
@@ -237,11 +238,24 @@ def cmd_doctor(args) -> int:
         _line(False, p)
     for label, path in (("content", game.content), ("scratch", game.wip), ("export", game.export_dir)):
         _line(path.is_dir() or None, f"{label} folder: {path}" + ("" if path.is_dir() else " (made on first use)"))
+    from depthdriver.ops import plugins as ops_plugins
+    if ops_plugins.game_folder_key(game):
+        _line(None, ops_plugins.GAME_FOLDER_NOTE)
     _doctor_picks(game, prof)
     missing = [w["label"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"]
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
     return 1 if _FIX[0] else 0
+
+
+def _doctor_ops_host(host: dict) -> None:
+    """Game-folder ops are a host-file switch (never a game-repo one). A note, never a fix."""
+    on = bool(((host or {}).get("ops") or {}).get("folder"))
+    _line(None, "game-folder ops: " + (
+        "on (this machine loads the current game's <content>/ops/*.py)"
+        if on else
+        "off (set [ops] folder = true in the host file to load a game's ops/*.py; a game repo cannot turn this on)"
+    ))
 
 
 def _doctor_optional() -> None:

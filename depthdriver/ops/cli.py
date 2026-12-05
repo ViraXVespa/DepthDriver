@@ -177,11 +177,18 @@ def t_prepare(a):
     else:
         raise ValueError("give --preset NAME (repeatable), or a game with --role / --recipe")
     views = chains.prepare_views(pics, specs, ctx, presets, ops)
+    kept = pics if original else []
     out_dir = Path(a.out_dir or OUT_DIR)
     files = []
     for v in views:
         files.append({"view": v.name, "source": a.inputs[v.source], "file": str(imgio.save(v.image, out_dir / f"{Path(a.inputs[v.source]).stem}-{v.name}.png"))})
-    return {"send_original": original, "views": files, "outputs": [f["file"] for f in files]}
+    send = []
+    for i, _im in enumerate(kept):
+        name = "original" if len(kept) == 1 else f"original-{i}"
+        send.append({"name": name, "kind": "original", "source": a.inputs[i], "file": a.inputs[i]})
+    for row in files:
+        send.append({"name": row["view"], "kind": "view", "source": row["source"], "file": row["file"]})
+    return {"send_original": original, "views": files, "send": send, "outputs": [f["file"] for f in files]}
 
 
 def t_presets(a):

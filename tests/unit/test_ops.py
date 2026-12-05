@@ -161,6 +161,29 @@ class Chains(unittest.TestCase):
             self.assertIn(needed, self.presets)
         self.assertEqual(validate({"schema": "dd.filters/1", "presets": self.presets}, "filters"), [])
 
+    def test_shipped_edge_presets_find_a_low_contrast_edge(self):
+        """Gentler preset thresholds still draw the edge of a faint rectangle (starting points; Vira will tune them)."""
+        im = Image.new("RGB", (64, 64), (128, 128, 132))
+        ImageDraw.Draw(im).rectangle((16, 16, 48, 48), fill=(148, 146, 150))
+        import numpy as np
+        for name in ("edges", "edges-fine", "edges-coarse"):
+            out = np.asarray(chains.run_chain([{"preset": name}], [im], self.ctx, self.presets, self.ops).items[0].convert("L"))
+            dark = out < 128
+            self.assertGreater(int(dark.sum()), 80, name)
+            self.assertFalse(dark[26:38, 26:38].any(), name)   # the flat inside stays clear
+            self.assertFalse(dark[:5].any() or dark[-5:].any(), name)
+        over = chains.run_chain([{"preset": "edges-over"}], [im], self.ctx, self.presets, self.ops).items[0]
+        # the red overlay lands on the rectangle edge, not on the flat interior
+        self.assertEqual(over.getpixel((32, 32))[:3], (148, 146, 150))
+        self.assertTrue(any(over.getpixel((x, 16))[:3] == (255, 32, 32) or over.getpixel((x, 16))[0] > 200
+                            and over.getpixel((x, 16))[1] < 80 for x in range(16, 48)), "edges-over")
+        for name in ("sobel", "scharr", "laplacian", "detail"):
+            out = np.asarray(chains.run_chain([{"preset": name}], [im], self.ctx, self.presets, self.ops).items[0].convert("L"))
+            ring = np.concatenate([out[14:18, 16:48].ravel(), out[46:50, 16:48].ravel(),
+                                   out[16:48, 14:18].ravel(), out[16:48, 46:50].ravel()])
+            interior = out[26:38, 26:38]
+            self.assertLess(float(ring.mean()), float(interior.mean()) - 8, name)
+
 
 class RecipeOps(GameCase):
     def test_recipe_ops_run_on_what_the_step_made(self):
@@ -213,6 +236,12 @@ class Prepare(GameCase):
         self.assertEqual(len(got["original"]), 2)
         self.assertEqual([(v.name, v.source) for v in got["views"]], [("edges", 0), ("edges", 1), ("silhouette", 0), ("silhouette", 1)])
         self.assertEqual(got["views"][0].image.size, (80, 80))
+        # M4 sends originals and views as separate images, not one sheet
+        self.assertEqual([x["kind"] for x in got["send"]], ["original", "original", "view", "view", "view", "view"])
+        self.assertEqual([x["name"] for x in got["send"][:2]], ["original-0", "original-1"])
+        self.assertEqual(got["send"][0]["image"].size, (80, 80))
+        self.assertIs(got["send"][0]["image"], got["original"][0])
+        self.assertTrue(all(x["image"].size == (80, 80) for x in got["send"]))
 
     def test_the_recipe_wins_over_the_role(self):
         self.write("depthdriver/recipes/coin/art.yaml", """\
@@ -229,10 +258,13 @@ class Prepare(GameCase):
         got = chains.prepare_for_review(g, [figure()], type_id="coin", step="art")
         self.assertEqual(got["original"], [])
         self.assertEqual([v.name for v in got["views"]], ["edges-loose", "blurred"])
+        self.assertEqual([x["kind"] for x in got["send"]], ["view", "view"])
+        self.assertEqual([x["name"] for x in got["send"]], ["edges-loose", "blurred"])
 
     def test_no_prepare_means_the_original_only(self):
         got = chains.prepare_for_review(self.game(), [figure()], role="fill")
         self.assertEqual((len(got["original"]), got["views"]), (1, []))
+        self.assertEqual([(x["name"], x["kind"]) for x in got["send"]], [("original", "original")])
 
     def test_game_filter_presets_add_and_replace(self):
         self.write("depthdriver/style/filters.yaml", """\
@@ -270,29 +302,35 @@ PLUGIN = """\
 
 
 class ThirdParty(GameCase):
-    def enable(self):
+    def host_on(self) -> dict:
+        return {"ops": {"folder": True}}
+
+    def enable_game_key(self):
         p = self.root / "depthdriver.toml"
         p.write_text(p.read_text(encoding="utf-8") + "\n[ops]\nfolder = true\n", encoding="utf-8")
 
-    def test_the_game_folder_is_ignored_unless_the_game_turns_it_on(self):
+    def test_the_game_folder_is_ignored_unless_the_host_turns_it_on(self):
         self.write("depthdriver/ops/mine.py", PLUGIN)
         notes: list = []
         self.assertNotIn("my-grey", ops.available_ops(self.game(), {}, notes))
-        self.enable()
-        found = ops.available_ops(self.game(), {}, notes)
+        self.enable_game_key()
+        notes = []
+        self.assertNotIn("my-grey", ops.available_ops(self.game(), {}, notes))
+        self.assertTrue(any("ignored" in n and "host file" in n for n in notes), notes)
+        notes = []
+        found = ops.available_ops(self.game(), self.host_on(), notes)
         self.assertIn("my-grey", found)
         self.assertTrue(found["my-grey"].source.startswith("game folder"))
         out = chains.run_chain([{"op": "my-grey"}], [figure()], core.Context(), ops=found)
         self.assertEqual(out.items[0].getpixel((30, 30))[:3], (240, 240, 240))
 
     def test_a_plugin_that_breaks_or_collides_is_reported_and_skipped(self):
-        self.enable()
         self.write("depthdriver/ops/broken.py", "raise RuntimeError('boom')\n")
         self.write("depthdriver/ops/clash.py", PLUGIN.replace("my-grey", "trim"))
         self.write("depthdriver/ops/_private.py", "raise SystemExit('never loaded')\n")
         self.write("depthdriver/ops/notops.py", "OPS = [42]\n")
         notes: list = []
-        found = ops.available_ops(self.game(), {}, notes)
+        found = ops.available_ops(self.game(), self.host_on(), notes)
         self.assertEqual(found["trim"].source, "built-in")
         text = "\n".join(notes)
         self.assertIn("boom", text)
@@ -317,10 +355,12 @@ class ThirdParty(GameCase):
 
     def test_the_config_and_host_schemas_know_the_switches(self):
         cfg = load_game(self.root).config
+        # the game key is still accepted so an old toml does not fail the schema; it is ignored at run time
         self.assertEqual(validate({**{k: v for k, v in cfg.items() if not k.startswith("_")}, "ops": {"folder": True}}, "config"), [])
         self.assertTrue(validate({"ops": {"folder": "yes"}}, "config", "cfg"))
-        self.assertEqual(validate({"ops": {"allow": ["a"]}}, "host"), [])
+        self.assertEqual(validate({"ops": {"allow": ["a"], "folder": True}}, "host"), [])
         self.assertTrue(validate({"ops": {"allow": "a"}}, "host"))
+        self.assertTrue(validate({"ops": {"folder": "yes"}}, "host"))
 
 
 class OpsCommand(GameCase):
@@ -352,6 +392,9 @@ class OpsCommand(GameCase):
         doc = json.loads(cli("ops", "prepare", str(src), "--preset", "edges", "--preset", "silhouette", "--out-dir", str(out), "--json"))
         self.assertEqual(len(doc["views"]), 2)
         self.assertTrue(all(Path(v["file"]).is_file() for v in doc["views"]))
+        self.assertEqual([x["kind"] for x in doc["send"]], ["original", "view", "view"])
+        self.assertEqual(doc["send"][0]["file"], str(src))
+        self.assertEqual([x["name"] for x in doc["send"][1:]], ["edges", "silhouette"])
 
 
 if __name__ == "__main__":

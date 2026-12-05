@@ -179,7 +179,7 @@ workflows:
   family: image
   vram_mib: null
   inputs: [DD:picture1]
-  note: Candidate, not built or run. ComfyUI's own Load Upscale Model and Upscale Image (using Model) nodes read SCUNet (the file goes in models/upscale_models); it is a 1x model, so the picture keeps its size. Small, so it can run beside other families. Needs a real run to pick PSNR or GAN and a tile size.
+  note: Candidate, not built or run. ComfyUI's own Load Upscale Model and Upscale Image (using Model) nodes read SCUNet (the file goes in models/upscale_models); it is a 1x model, so the picture keeps its size. Small, so it can run beside other families. First variant to try is the PSNR file (scunet_color_real_psnr.pth), which stays closer to the source; the GAN file is sharper but invents detail and can be compared later, along with a tile size.
 # ---- tiles ------------------------------------------------------------------------------------
 - id: tile-seamless
   kind: tile

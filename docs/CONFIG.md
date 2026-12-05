@@ -43,7 +43,7 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 | `[[hide]]` | `files`, `tokens` | file names, or parts of names, the studio never shows |
 | `[[seams]]` | `id`, `want` | work the game itself still needs; listed on the Build list |
 | `[[coverage]]` | `type` plus `dirs`, `files`, or `file` + `pattern` | what the game uses today; each match is a slot |
-| `[ops]` | `folder` | `true` loads this game's own ops from `<content>/ops/*.py`. That is Python code that runs with your permissions: leave it off unless you wrote or read it. Off by default |
+| `[ops]` | `folder` | Ignored. A leftover `folder = true` does not load ops and is noted by `dd check` and `dd doctor`. Game-folder ops are turned on in the [host file](#host-file-this-machine-only), so a cloned repo cannot enable its own code |
 | `[release]` | `denylist_file` | |
 
 ## Type file (`dd.type/1`)
@@ -78,7 +78,7 @@ checklist role of `style/checks.yaml` its pictures are checked against), `model`
 |---|---|
 | `ops` | a chain of [ops](TOOLS.md#ops-pipeline-steps-made-of-the-tools) run on the pictures the step's action makes, e.g. `[{op: key}, {op: fit, size: canvas, anchor: bottom}]` |
 | `prepare` | the views a vision-language review gets: filter preset names, `{preset, set, name}`, or `{name, ops: [...]}` |
-| `prepare_original` | send the original picture as well as the views (default `true`) |
+| `prepare_original` | send the original picture as well as the views (default `true`). A review is sent the original and each view as **separate images**, not as one sheet |
 
 A role in `style/checks.yaml` may carry the same `prepare` and `prepare_original`, so every check of that role gets
 the views; the recipe's own `prepare` wins over its role's. `style/filters.yaml` (`schema: dd.filters/1`,
@@ -134,6 +134,7 @@ pin = ""         # optional: phones enter it once
 name = ""        # your name, written on marks and notes you set in the studio
 
 [ops]
+folder = false   # true loads the current game's <content>/ops/*.py (Python that runs with your permissions)
 allow = []       # op ids an installed package may add (entry point group depthdriver.ops); off by default
 ```
 

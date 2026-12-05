@@ -195,7 +195,8 @@ dd clip export demo.mp4 --to x                              # inside 1280x720, 1
 
 From Python: `from depthdriver.clip import edit` (`trim`, `join`, `caption`, `sbs`, `wipe`, `pip`, `crop`, `zoom`,
 `fit`, `frames`, `export`, `info`); every function raises `NeedsFFmpeg` when ffmpeg is missing and `ClipError` with
-ffmpeg's last message when it fails.
+ffmpeg's last message when it fails. Clip tools stay **CLI-only** (and this Python module). They are not registered
+as ops: ops are picture and mesh steps a recipe can run.
 
 ## 3D models: `dd mesh`
 
@@ -258,21 +259,25 @@ role's. The presets themselves are in two places, laid over each other (same id 
   `high-contrast`, `binary`;
 - the game's own: `depthdriver/style/filters.yaml` (schema `dd.filters/1`; `dd init` writes an empty, commented one).
 
-The shipped thresholds are starting points; tune them on your own pictures with `dd ops chain ... --preset NAME --set k=v`.
+The shipped thresholds are starting points, set gently so low-contrast art still shows edges; tune them on your own
+pictures with `dd ops chain ... --preset NAME --set k=v`, or replace a preset in the game's `style/filters.yaml`.
 From Python, the call a picture-check action makes is `depthdriver.ops.prepare_for_review(game, pictures, role=...)`,
-which returns the originals and the filtered views (each with its name and which picture it came from). Wiring it into
-the review actions comes with the picture checks (M4).
+which returns the originals, the filtered views, and `send`: a flat list of **separate images** (originals first, then
+each view) that a review should pass to the model. They are never composed into one sheet. Wiring it into the review
+actions comes with the picture checks (M4).
 
 **Marks.** An op has no mark of its own. It is marked through the actions that use it: an action in
 `depthdriver/catalog/actions.yaml` may list `ops: [...]`, and the Working / Broken row is the action's
 (`type/step/action`) as for any action. There is no new scope in `status.json`.
 
 **Third-party ops.** Off by default, and in-process: an op is Python code that runs with your permissions, so only
-turn these on for code you trust.
+turn these on for code you trust. Both switches live in the **host file** (this machine's, never committed), so a
+cloned repo cannot enable its own code.
 
-- A game folder: `<content>/ops/*.py` loads only when the game's `depthdriver.toml` has `[ops]` `folder = true`.
+- A game folder: `<content>/ops/*.py` loads only when the host file has `[ops]` `folder = true`. A leftover
+  `[ops] folder` in the game's `depthdriver.toml` is ignored; `dd check` and `dd doctor` say so.
 - An installed package: an entry point in the group `depthdriver.ops` loads only for op ids listed in the host file's
-  `[ops]` `allow = ["id", ...]` (the host file is this machine's, never committed).
+  `[ops]` `allow = ["id", ...]`.
 
 A module provides `OPS = [Op(...), ...]` (see [CONTRIBUTING](../CONTRIBUTING.md#add-an-op)). An id that a built-in already
 uses is skipped; a module that fails to load is reported by `dd ops list` and `dd check` and skipped.
@@ -318,9 +323,11 @@ These are plain building blocks. The same code is also available as [ops](#ops-p
 ## What is not here
 
 - **Anything that generates pixels.** That is a ComfyUI workflow (the [workflow-first rule](../CONTRIBUTING.md#the-workflow-first-rule)).
-- **Neural denoising.** SCUNet is a candidate ComfyUI workflow (`scunet-denoise`, untested), not a built-in tool.
-- **Everything else in video editing** (the clip tools above are small on purpose): tracked portrait crops, promo
-  chips, callouts and an edit-spec file are not built in yet.
+- **Neural denoising.** SCUNet is a candidate ComfyUI workflow (`scunet-denoise`, untested, M3). The first variant to
+  try is the PSNR file (`scunet_color_real_psnr.pth`); the GAN file can be compared later.
+- **Promo and advanced clip editing** from the game DepthDriver grew out of (tracked portrait crops, promo chips,
+  mark/callout/punch, an edit-spec file, before/after auto-layout) stay in that game; they are not DepthDriver tools.
+  The clip tools above stay small, and stay CLI-only (not ops).
 - **Game-specific measuring** (a character's proportions, a game's sprite packing) belongs in the game.
 
 ## Credits and licenses
