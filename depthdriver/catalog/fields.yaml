@@ -1,0 +1,95 @@
+# Shared field presets. A type file uses one with `- use: NAME`. A game can redefine any of them in types/_fields.yaml.
+schema: dd.fields/1
+summary: {key: summary, label: What it is, kind: long, help: One or two sentences., required: true}
+notes: {key: notes, label: Notes, kind: long}
+sounds:
+  key: sounds
+  label: Sounds
+  kind: table
+  help: Each cue the game plays. Placeholder until a recorded sound replaces it.
+  columns:
+  - {key: cue, label: Cue, kind: text}
+  - {key: describe, label: What it sounds like, kind: text}
+  - {key: recorded, label: Recorded, kind: bool}
+rules:
+  key: rules
+  label: When to use a different version
+  kind: table
+  help: Plain rules the game checks, first match wins.
+  columns:
+  - key: when
+    label: When
+    kind: choice
+    options: [always, equipped, health_below, has_item, quest_complete]
+  - {key: value, label: 'Which (slot:tag, 0.3, item or quest id)', kind: text}
+  - {key: use, label: Use this version, kind: text}
+directions:
+  key: directions
+  label: Directions
+  kind: choice
+  help: How many facings the game needs.
+  options: ['8', '4', '1']
+  default: '8'
+measures:
+  key: measures
+  label: What to measure
+  kind: multi
+  help: Checked on every body picture and 3D model.
+  options: [head, thigh, calf, ears, aspect]
+  required: true
+bands:
+  key: bands
+  label: Allowed ranges
+  kind: group
+  help: Width ratios the proportion check allows.
+  fields:
+  - {key: front_head_min, label: 'Front head, min', kind: number, step: 0.01}
+  - {key: front_head_max, label: 'Front head, max', kind: number, step: 0.01}
+  - {key: front_thigh_max, label: 'Front thigh, max', kind: number, step: 0.01}
+  - {key: front_calf_max, label: 'Front calf, max', kind: number, step: 0.01}
+  - {key: side_head_min, label: 'Side head, min', kind: number, step: 0.01}
+  - {key: side_head_max, label: 'Side head, max', kind: number, step: 0.01}
+  - {key: side_thigh_max, label: 'Side thigh, max', kind: number, step: 0.01}
+  - {key: side_calf_max, label: 'Side calf, max', kind: number, step: 0.01}
+shape: {key: shape, label: Body shape, kind: long, help: Plain description the pictures follow., required: true}
+tiles:
+  key: tiles
+  label: Tile set pieces
+  kind: table
+  help: Each is seamless. The ground draws 128 pixels per metre by default, so a 128 pixel tile repeats every metre.
+  required: true
+  columns:
+  - key: piece
+    label: Piece
+    kind: choice
+    options: [floor, wall, path, roof, other]
+  - {key: name, label: Name, kind: text}
+  - {key: seamless, label: Seamless, kind: bool}
+  - {key: tint, label: Tint, kind: color}
+wang:
+  key: wang
+  label: Wang tilesets
+  kind: table
+  help: 'Tiles that change where two materials meet, like floor to wall or grass to path. Kind is chosen per tileset: a corner or edge set is
+    16 tiles; blob-47 also matches inside corners.'
+  columns:
+  - {key: name, label: Name, kind: text}
+  - key: kind
+    label: Kind
+    kind: choice
+    options: [seamless, wang-corner-16, wang-edge-16, blob-47]
+    default: wang-corner-16
+    labels: {seamless: Single seamless tile, wang-corner-16: Wang 2-corner (16), wang-edge-16: Wang 2-edge (16), blob-47: Blob (47)}
+  - {key: from, label: From material, kind: text}
+  - {key: to, label: To material, kind: text}
+  - key: size
+    label: Tile size (pixels)
+    kind: choice
+    options: ['64', '128', '256']
+    default: '128'
+  - key: layout
+    label: Output
+    kind: choice
+    options: [sheet, terrain, both]
+    default: sheet
+    labels: {sheet: Sheet picture, terrain: Godot terrain set, both: Sheet and Godot terrain set}

@@ -1,0 +1,627 @@
+# What a step can do. Generic: games pick which actions each step offers in their type files.
+# wired: false means DepthDriver has not ported it yet (port = the milestone that brings it). Real mode says
+# 'Not set up yet' and lists it under Left to build; practice mode runs it with made-up results.
+schema: dd.actions/1
+actions:
+  reference:
+    label: Read the reference picture
+    about: Reads a reference picture and writes down what it shows.
+    makes: still
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: review
+    family: vision
+    wired: false
+    port: M4
+    inputs: a local picture, or a picture already stored on the subject
+    fields: []
+  generate:
+    label: Make pictures
+    about: Makes new pictures from this step's description and settings.
+    makes: still
+    gpu: true
+    subject: required
+    recipe: true
+    prompt: true
+    workflow_kind: still
+    family: image
+    wired: false
+    port: M3
+    inputs: subject prompt layers, the step's adjusted settings, count
+    fields:
+    - name: count
+      kind: int
+      label: How many
+      default: 2
+  tune:
+    label: Auto-tune a picture
+    about: Checks a picture and changes it until the checklist passes, or it runs out of tries.
+    makes: still
+    gpu: true
+    subject: optional
+    recipe: true
+    prompt: true
+    workflow_kind: review
+    family: vision
+    wired: false
+    port: M4
+    inputs: start picture, checklist role, the step's recipe
+    fields:
+    - name: image
+      kind: still
+      label: Start still
+      required: true
+    - name: role
+      kind: role
+      label: Checklist role
+      required: true
+    - name: workflow
+      kind: path
+      label: Still workflow (optional). A step recipe is used when this is empty.
+    - name: turns
+      kind: int
+      label: Turns
+      default: 4
+  review:
+    label: Check a picture
+    about: Checks a picture against a checklist and says what missed.
+    makes: check
+    gpu: true
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: review
+    family: vision
+    wired: false
+    port: M4
+    inputs: picture, checklist role
+    fields:
+    - name: image
+      kind: still
+      label: Still
+      required: true
+    - name: role
+      kind: role
+      label: Checklist role
+      required: true
+    - name: workflow
+      kind: path
+      label: Still workflow (optional)
+  frame:
+    label: Center and trim a picture
+    about: Centers the picture and trims the empty edges.
+    makes: still
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: false
+    port: M3
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Still
+      required: true
+    - name: out
+      kind: path
+      label: Framed still out
+      required: true
+  proportion:
+    label: Measure proportions
+    about: Measures a picture or 3D model against this subject's allowed ranges.
+    makes: check
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: false
+    port: M5
+    inputs: picture or 3D model, the subject's measures
+    fields:
+    - name: image
+      kind: still
+      label: Still (or a mesh below)
+    - name: glb
+      kind: glb
+      label: Mesh
+    - name: role
+      kind: role
+      label: View role (optional)
+  smooth:
+    label: Make the four body pictures
+    about: Makes the four body pictures (front, left, back, right), then the 3D body from the front.
+    makes: still
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: still
+    family: image
+    wired: false
+    port: M5
+    inputs: the subject's body measures
+    fields:
+    - name: turns
+      kind: int
+      label: Turns per still
+      default: 4
+  body:
+    label: Build the 3D body
+    about: Builds the 3D body from approved pictures. The standard way uses one front picture.
+    makes: mesh
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: mesh
+    family: mesh
+    wired: false
+    port: M5
+    inputs: an approved front picture. The four-view choices need front, left, back, and right pictures
+    fields:
+    - name: mesh
+      kind: choice
+      label: Mesh layout
+      default: hunyuan
+      options:
+      - hunyuan
+      - hunyuan-mv
+      - hunyuan-mv-turbo
+      - pixal
+      labels:
+        hunyuan: Hunyuan3D 2.1, front
+        hunyuan-mv: Hunyuan3D 2.0 multi-view
+        hunyuan-mv-turbo: Hunyuan3D 2.0 multi-view turbo
+        pixal: Pixal3D multiview
+    - name: front
+      kind: still
+      label: Front plate
+    - name: left
+      kind: still
+      label: Left plate
+    - name: back
+      kind: still
+      label: Back plate
+    - name: right
+      kind: still
+      label: Right plate
+  mesh:
+    label: Check the 3D model
+    about: Checks the 3D model is one clean piece of the right height. Not a look approval.
+    makes: check
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: false
+    port: M5
+    inputs: 3D model
+    fields:
+    - name: glb
+      kind: glb
+      label: Mesh
+      required: true
+  edit:
+    label: Change something
+    about: Draws a change on a whole-body picture, then updates a copy of the 3D model to match.
+    makes: mesh
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: refine
+    family: refine
+    wired: false
+    port: M5
+    inputs: what should change, the kept 3D model
+    fields:
+    - name: text
+      kind: text
+      label: Change
+      required: true
+    - name: glb
+      kind: glb
+      label: Source mesh (optional)
+    - name: image
+      kind: still
+      label: Reference still (optional)
+    - name: refiner
+      kind: choice
+      label: Refiner
+      default: hi3d
+      options:
+      - hi3d
+      - direct3d
+      labels:
+        hi3d: Hi3D v1.0
+        direct3d: Direct3D-V3 stage 1536
+    - name: passes
+      kind: str
+      label: Hi3D passes
+      default: 512,1024,1536
+  variant:
+    label: Make a variant
+    about: Makes a changed copy of a picture you approved.
+    makes: still
+    gpu: true
+    subject: required
+    recipe: true
+    prompt: true
+    workflow_kind: edit
+    family: image
+    wired: false
+    port: M3
+    inputs: approved picture, what should differ
+    fields:
+    - name: image
+      kind: still
+      label: Start picture
+      required: true
+    - name: text
+      kind: text
+      label: What should differ
+      required: true
+  icon:
+    label: Make the inventory icon
+    about: Makes the small inventory icon.
+    makes: still
+    gpu: true
+    subject: required
+    recipe: true
+    prompt: true
+    workflow_kind: still
+    family: image
+    wired: false
+    port: M3
+    inputs: approved picture or description
+    fields:
+    - name: image
+      kind: still
+      label: From picture (optional)
+  overlay:
+    label: Make the worn pictures
+    about: Makes the worn and held pictures for every facing.
+    makes: still
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: false
+    port: M7
+    inputs: a body type. A character needs one captured sheet per piece. Anything else needs one picture
+    fields:
+    - name: body
+      kind: choice
+      label: Body
+      required: true
+      options:
+        list: body_types
+        fallback:
+        - default
+  tile:
+    label: Make a seamless tile
+    about: Makes a ground or wall tile that repeats without seams.
+    makes: still
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: tile
+    family: image
+    wired: false
+    port: M6
+    inputs: tile kind
+    fields:
+    - name: kind
+      kind: choice
+      label: Tile
+      required: true
+      options:
+      - floor
+      - wall
+      - path
+      - roof
+  wang:
+    label: Make Wang tileset
+    about: Makes a tileset that blends where two materials meet.
+    makes: still
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: wang-tile
+    family: image
+    wired: false
+    port: M6
+    inputs: two material names, the variant, tile size, layout
+    fields:
+    - name: kind
+      kind: choice
+      label: Kind
+      required: true
+      default: wang-corner-16
+      options:
+      - seamless
+      - wang-corner-16
+      - wang-edge-16
+      - blob-47
+      labels:
+        seamless: Single seamless tile
+        wang-corner-16: Wang 2-corner (16)
+        wang-edge-16: Wang 2-edge (16)
+        blob-47: Blob (47)
+    - name: from
+      kind: text
+      label: From material
+      required: true
+    - name: to
+      kind: text
+      label: To material
+      required: true
+    - name: size
+      kind: choice
+      label: Tile size (pixels)
+      required: true
+      default: '128'
+      options:
+      - '64'
+      - '128'
+      - '256'
+    - name: layout
+      kind: choice
+      label: Output
+      required: true
+      default: sheet
+      options:
+      - sheet
+      - terrain
+      - both
+      labels:
+        sheet: Sheet picture
+        terrain: Godot terrain set
+        both: Sheet and Godot terrain set
+  keyframes:
+    label: Make reference frames
+    about: Picks a few key poses for an animation.
+    makes: still
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: false
+    port: M7
+    inputs: clip frames already on disk, or three procedural poses when none exist
+    fields:
+    - name: clip
+      kind: clip
+      label: Clip
+      required: true
+  animate:
+    label: Make the animation
+    about: Makes one animation from the approved 3D model, for every facing.
+    makes: clip
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: blender
+    wired: false
+    port: M7
+    inputs: a posed blend, clip name, directions
+    fields:
+    - name: clip
+      kind: clip
+      label: Clip
+      required: true
+  rig:
+    label: Probe the rigger
+    about: Says what the auto-rigger still needs. It does not rig yet.
+    makes: check
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: rig
+    wired: false
+    port: M7
+    inputs: optional 3D model. The probe does not launch a rigger
+    fields:
+    - name: glb
+      kind: glb
+      label: Mesh
+  i2v:
+    label: Prepare a video seed
+    about: Prepares a picture and a description for a short video. It does not make the video yet.
+    makes: still
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: video
+    family: video
+    wired: false
+    port: M7
+    inputs: a picture or an approved front. Writes a seed and a prompt and stops
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+    - name: facing
+      kind: choice
+      label: Facing
+      default: down
+      options:
+      - down
+      - down_left
+      - left
+      - up_left
+      - up
+      - up_right
+      - right
+      - down_right
+    - name: clip
+      kind: choice
+      label: Action
+      default: walk
+      options:
+        list: clips
+        fallback:
+        - walk
+        - idle
+        - attack
+        - hurt
+        - death
+  flatanim:
+    label: Make flat frames
+    about: Makes animation frames from one picture.
+    makes: clip
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: frames
+    family: image
+    wired: false
+    port: M7
+    inputs: one picture, clip name, frame count. A missing picture fails
+    fields:
+    - name: clip
+      kind: text
+      label: Clip name
+      default: play
+    - name: frames
+      kind: int
+      label: Frames
+      default: 6
+  pixel:
+    label: Turn into pixel art
+    about: Shrinks the picture to game size and keeps its colours clean.
+    makes: still
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: false
+    port: M3
+    inputs: picture or frames
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
+  sheet:
+    label: Pack the frames for the game
+    about: Packs the approved animations into sheets for the game.
+    makes: data
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: false
+    port: M8
+    inputs: approved clips
+    fields: []
+  sound:
+    label: Make a sound
+    about: Makes a sound effect from a description.
+    makes: sound
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: audio
+    family: audio
+    wired: false
+    port: M8
+    inputs: cue name, description
+    fields:
+    - name: cue
+      kind: text
+      label: Cue
+      required: true
+    - name: text
+      kind: text
+      label: What it sounds like
+  preview:
+    label: Preview in the game
+    about: Shows what you changed, before and after.
+    makes: still
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: false
+    port: M8
+    inputs: pictures already in review
+    fields: []
+  export:
+    label: Send to the game
+    about: Writes everything approved into the game's files.
+    makes: data
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M1
+    inputs: every approved step
+    fields:
+    - name: areas
+      kind: areas
+      label: Sections
+    - name: bypass
+      kind: bool
+      label: Export despite hard-dirty flags
+  correct:
+    label: Correct
+    about: Turns what a check missed into prompt changes. Makes no picture.
+    makes: check
+    gpu: true
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: review
+    family: vision
+    wired: false
+    port: M4
+    fields:
+    - name: from
+      kind: review
+      label: Review JSON (or a still below)
+    - name: image
+      kind: still
+      label: Still
+    - name: role
+      kind: role
+      label: Checklist role
+      required: true
+    - name: workflow
+      kind: path
+      label: Still workflow
+      required: true
+    - name: out
+      kind: path
+      label: Patched workflow out
