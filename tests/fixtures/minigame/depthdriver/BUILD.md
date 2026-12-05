@@ -82,11 +82,10 @@ Open questions written on this game's steps (`open_question` in the type files).
 
 Nothing here.
 
-## Open spec items (4)
+## Open spec items (3)
 
 DepthDriver features the plan still owes.
 
-- **Commercially usable starter model** (`starter-model`, M3): The starter still/edit default (Qwen-Image 2.1) is non-commercial. Switch the starter to a commercially usable model once the model comparison picks one, and update the README note. Games already on Qwen-Image keep their own choice.
 - **Preview, first version** (`preview-v1`, M8): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK.
 - **Preview, game run** (`preview-v2`, M8): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
 - **Hold to edit** (`hold-to-edit`, not scheduled): Holding anything the studio shows (for example an item an enemy drops) offers Edit and jumps straight to that thing's step.

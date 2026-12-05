@@ -24,6 +24,14 @@ def spec() -> dict:
     return dict(yamlio.load(SPEC_FILE))  # type: ignore[arg-type]
 
 
+def open_items(*, roadmap: bool) -> list[dict]:
+    """Open spec items. roadmap_only items appear on docs/ROADMAP.md, not on a game's Build list."""
+    items = [i for i in spec().get("items") or [] if i.get("status", "open") == "open"]
+    if roadmap:
+        return items
+    return [i for i in items if not i.get("roadmap_only")]
+
+
 def _day(stamp: str | None) -> str:
     return (stamp or "")[:10]
 
@@ -139,7 +147,7 @@ def game_rows(game: Game, status: dict) -> dict:
         missing_actions.append(_row(f"- **{acts[a]['label']}** (`{a}`, arrives {port}): {len(where)} step"
                                     f"{'' if len(where) == 1 else 's'}: " + ", ".join(where),
                                     "unwired", acts[a]["label"], key=a, port=acts[a].get("port"), where=where))
-    items = [i for i in spec().get("items") or [] if i.get("status", "open") == "open"]
+    items = open_items(roadmap=False)
     sections = [
         ("broken", "Broken", "Marked Broken in the studio, with the notes left there.", broken),
         ("untested", "Untested", "Saved workflows nobody has marked yet. Run each once from the studio and answer \"Did that work?\".", untested),
@@ -214,9 +222,13 @@ def roadmap_markdown() -> str:
             lines.append("")
             lines.extend(f"- {s['label']} (`{a}`)" for a, s in rows)
             lines.append("")
-    items = [i for i in sp.get("items") or [] if i.get("status", "open") == "open"]
+    items = open_items(roadmap=True)
     lines.extend([f"## Open spec items ({len(items)})", ""])
-    lines.extend(f"- **{i['title']}** (`{i['id']}`, {i['milestone'] or 'not scheduled'}): {i['want']}" for i in items)
+    for i in items:
+        bits = [i["milestone"] or "not scheduled"]
+        if i.get("roadmap_only"):
+            bits.append("roadmap only")
+        lines.append(f"- **{i['title']}** (`{i['id']}`, {', '.join(bits)}): {i['want']}")
     return "\n".join(lines).rstrip() + "\n"
 
 

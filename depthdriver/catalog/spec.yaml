@@ -4,7 +4,7 @@ schema: dd.spec/1
 milestones:
   M1: "Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI"
   M2: "Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list`"
-  M3: "ComfyUI client, titled-input workflows, pictures, style lock, model picker"
+  M3: "ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a \"Mark the model too\" checkbox on \"Did that work?\" (default on), so one answer can mark the action alone or the action and the workflow."
   M4: "Picture checks and auto-tune"
   M5: "3D: mesh from pictures, refine, proportion checks, viewer"
   M6: "Seamless tiles and Wang tilesets"
@@ -17,6 +17,15 @@ items:
   title: Commercially usable starter model
   want: The starter still/edit default (Qwen-Image 2.1) is non-commercial. Switch the starter to a commercially usable model once the model comparison picks one, and update the README note. Games already on Qwen-Image keep their own choice.
   milestone: M3
+  roadmap_only: true
+- id: mark-the-model
+  title: Mark the model too
+  want: >-
+    "Did that work?" still marks both the action and the workflow it used. When the model picker
+    lands, add a "Mark the model too" checkbox (default on) so one answer can mark the action
+    alone or the action and the workflow.
+  milestone: M3
+  roadmap_only: true
 - id: preview-v1
   title: Preview, first version
   want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK.
