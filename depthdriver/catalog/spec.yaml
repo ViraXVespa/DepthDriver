@@ -97,6 +97,15 @@ items:
     design in progress.
   milestone: null
   roadmap_only: true
+- id: telemetry
+  title: Opt-in anonymous telemetry (far future, after benchmarks)
+  want: >-
+    Optional and off by default: a user who opts in shares anonymous numbers only (a hardware hash, which models
+    ran and their VRAM, generation speed, tune iteration counts and pass / fail results) to feed the community
+    hardware recommendations and benchmarks. Privacy first: no prompts, pictures, names or game content, easy to
+    turn off, and every report readable before it is sent. Far future; comes after benchmarks; not designed yet.
+  milestone: null
+  roadmap_only: true
 - id: style-packs
   title: Art style packs
   want: >-

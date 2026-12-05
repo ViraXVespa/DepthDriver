@@ -309,7 +309,8 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITEC
 | M9 | Switch-over for existing users | |
 
 Not yet scheduled, being designed: **one source of truth** for game data (lore, dialog, typed links, export),
-a **benchmark system** for model setups, **extension points** (reusable step blocks and plug-in steps), **art
+a **benchmark system** for model setups (later fed by optional, off-by-default, privacy-first anonymous
+telemetry for those who opt in), **extension points** (reusable step blocks and plug-in steps), **art
 style packs**, and **scenario routing** that combines contributed features into a route for a request.
 Every workflow, action and spec item still to come is listed in [docs/ROADMAP.md](docs/ROADMAP.md), generated
 from the catalogs.
