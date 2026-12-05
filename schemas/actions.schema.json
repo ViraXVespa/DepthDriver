@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/actions.schema.json",
+  "title": "Action catalog (depthdriver/catalog/actions.yaml)",
+  "type": "object",
+  "required": [
+    "schema",
+    "actions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.actions/1"
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "label",
+          "makes",
+          "gpu",
+          "subject"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "about": {
+            "type": "string"
+          },
+          "makes": {
+            "enum": [
+              "still",
+              "mesh",
+              "clip",
+              "sound",
+              "check",
+              "data"
+            ]
+          },
+          "gpu": {
+            "type": "boolean"
+          },
+          "subject": {
+            "enum": [
+              "none",
+              "optional",
+              "required"
+            ]
+          },
+          "recipe": {
+            "type": "boolean"
+          },
+          "prompt": {
+            "type": "boolean"
+          },
+          "workflow_kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wired": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "string"
+          },
+          "tech": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array"
+          }
+        }
+      }
+    }
+  }
+}

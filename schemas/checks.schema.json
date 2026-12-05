@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/checks.schema.json",
+  "title": "Picture checklists (depthdriver/style/checks.yaml)",
+  "type": "object",
+  "required": [
+    "schema",
+    "roles"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.checks/1"
+    },
+    "fix_library": {
+      "type": "object"
+    },
+    "optional": {
+      "type": "object"
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "checks"
+        ],
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "allow": {
+            "type": "string"
+          },
+          "flow": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "fail_if"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

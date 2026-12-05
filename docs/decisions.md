@@ -1,0 +1,14 @@
+# Decisions
+
+Short, dated, final. State lives in `status.json`, not here.
+
+- 2026-12: Name is DepthDriver; command `dd`; package `depthdriver`.
+- 2026-12: Apache-2.0. Model weights are never shipped; the README links each model's license.
+- 2026-12: A game holds `depthdriver.toml` (TOML) plus a `depthdriver/` folder with YAML types, lists and recipes.
+- 2026-12: Generic starter types ship as templates; `dd init` copies them.
+- 2026-12: Subjects are committed in the game repo (`depthdriver/subjects/`); scratch (`depthdriver/wip/`) is not.
+- 2026-12: The studio binds the LAN by default with an optional PIN from the host file.
+- 2026-12: `DD_SIMULATE` is the practice-mode switch; the previous name is accepted as an alias until the switch milestone (M9).
+- 2026-12: Build sessions edit inside the game's submodule checkout and bump the pointer; later, `main` plus tags.
+- 2026-12: Only Send to the game is real in M1. Every other action reports "Not set up yet" in real mode and runs in practice mode.
+- 2026-12: 13 starter types (resource and building added back). Customization and sub-boss stay game-specific. The starter default model (Qwen-Image, non-commercial) is a placeholder until the model comparison picks a commercial one.
