@@ -40,6 +40,7 @@ class Api:
             ("POST", rf"/subjects/{sid}/stills", lambda q, body, sid: self.b.set_still_state(sid, body)),
             ("GET", r"/status", lambda q, body: {"marks": self.b.marks(), "build_file": self.b.rel(self.b.layout.build)}),
             ("POST", r"/status", lambda q, body: self.b.set_mark(body)),
+            ("POST", r"/models", lambda q, body: self.b.set_model(body)),
             ("POST", r"/status/notes/delete", lambda q, body: self.b.delete_note(body)),
             ("GET", r"/build", lambda q, body: self.b.build()),
             ("GET", r"/jobs", lambda q, body: {"jobs": [self._asks(r) for r in self.jobs.rows()]}),

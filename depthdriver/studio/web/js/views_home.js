@@ -1,6 +1,6 @@
 // Home picker, type lists, new subject, coverage.
 import { get, post } from "./api.js";
-import { app, go, loadSubjects } from "./state.js";
+import { app, go, loadInfo, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
 import { loadMarks, markChip, markRow, stepNotes } from "./marks.js";
 import { firstOpenStep, human, openEditSheet } from "./subject_ui.js";
@@ -131,6 +131,57 @@ function profileCard() {
     h("p", { class: "small muted" }, "Each model setup below says whether it fits this PC. The game's own model picks come first, then this PC's."));
 }
 
+// The model picker: one setup per workflow kind. Picking one writes the game's [models] pick
+// (a practice pick in practice mode); a setup that does not fit this PC can still be picked.
+const PICKER_KINDS = ["still", "edit", "multi-ref-still", "inpaint", "denoise", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video"];
+const PICK_BY = { game: "the game's pick", profile: "this PC's pick", catalog: "first of its kind" };
+
+function modelPicker(onChange) {
+  const reg = app.info.registry;
+  const kinds = PICKER_KINDS.filter((k) => Object.values(reg.setups).some((st) => st.kind === k));
+  return h("div", {},
+    h("h3", {}, "Model picker"),
+    h("p", { class: "small muted" }, "Choose which model setup each kind of work uses. " +
+      (app.info.simulated ? "Practice picks stay in practice mode; the game's real picks only change in real mode." :
+        "A pick is saved in the game's depthdriver.toml and the Build page and dd run use it.")),
+    kinds.map((kind) => {
+      const rows = Object.entries(reg.setups).filter(([, st]) => st.kind === kind);
+      const pick = (reg.picks || {})[kind] || {};
+      const picked = pick.id ? reg.setups[pick.id] : null;
+      const tooBig = picked && (picked.fit || {}).state === "too_big";
+      return h("section", { class: "card", "data-kind": kind },
+        h("div", { class: "row between" }, h("b", {}, SETUP_KIND[kind] || human(kind)),
+          picked ? h("span", { class: "small" }, `Picked: ${picked.label} (${PICK_BY[pick.by] || pick.by || ""})`) : null),
+        picked ? h("p", { class: "small" }, (picked.fit || {}).words || "") : null,
+        tooBig ? h("p", { class: "small" }, "Too big for this PC. The game still uses this pick — it may run out of memory.") : null,
+        h("div", { class: "list" }, rows.map(([id, st]) => {
+          const isPicked = pick.id === id;
+          return h("div", { class: "item", "data-workflow": id },
+            h("div", { class: "grow" }, h("b", {}, st.label),
+              h("small", {}, [st.models, (st.fit || {}).words, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - "))),
+            isPicked ? h("span", { class: "chip fit-fits" }, "Picked")
+              : h("button", { class: "btn", onclick: async (ev) => {
+                ev.currentTarget.disabled = true;
+                const res = await post("/models", { kind, workflow: id });
+                if (!res.ok) { toast((res.data && res.data.error) || "Could not pick that setup."); ev.currentTarget.disabled = false; return; }
+                app.info.registry = res.data.registry;
+                toast(`Picked ${st.label} for ${(SETUP_KIND[kind] || kind).toLowerCase()}`);
+                await loadInfo();
+                onChange();
+              } }, "Pick"));
+        })),
+        pick.by === "game" ? h("button", { class: "btn ghost full", onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          const res = await post("/models", { kind, workflow: "" });
+          if (!res.ok) { toast((res.data && res.data.error) || "Could not clear that pick."); ev.currentTarget.disabled = false; return; }
+          app.info.registry = res.data.registry;
+          toast(`Cleared the game's pick for ${(SETUP_KIND[kind] || kind).toLowerCase()}`);
+          await loadInfo();
+          onChange();
+        } }, "Use this PC's pick instead") : null);
+    }));
+}
+
 function buildRow(r, onChange) {
   if (r.kind === "workflow" || r.kind === "action") {
     const sub = r.kind === "workflow" ? [r.models, fitWords(r.key), r.picked ? "this game uses it" : null, r.port ? `arrives in ${r.port}` : null].filter(Boolean).join(" - ") : "An action on a step";
@@ -174,6 +225,7 @@ async function buildList(onChange) {
         : h("p", { class: "small muted" }, "Nothing here."))),
     h("h3", {}, "Every model setup"),
     profileCard(),
+    modelPicker(onChange),
     h("details", { class: "card" }, h("summary", {}, `Mark any of the ${setups.length} setups`),
       h("div", { class: "list" }, setups.map(([id, st]) => markRow({ scope: "workflows", key: id, title: st.label,
         sub: [SETUP_KIND[st.kind] || human(st.kind), (st.fit || {}).words, inUse(id) ? "used here" : null, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - "), onChange })))));

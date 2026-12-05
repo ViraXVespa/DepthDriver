@@ -210,15 +210,56 @@ class Backend:
             types[t] = {"label": self.game.types[t]["label"], "steps": rows}
         picks = {}
         for kind in profiles.KINDS:
-            wid, by = profiles.pick(kind, self.game.models, self.profile)
+            wid, by = profiles.pick(kind, self.model_picks(), self.profile)
             if wid:
                 picks[kind] = {"id": wid, "by": by}
         return {"setups": setups, "actions": actions, "types": types, "seams": self.game.seams, "picks": picks,
                 "recipes_ready": sorted(self.game.recipes)}
 
+    def model_picks(self) -> dict:
+        """The game's [models] picks, with practice-mode picks overlaid (None clears one)."""
+        picks = dict(self.game.models)
+        for kind, wid in self._practice_models().items():
+            if wid is None:
+                picks.pop(kind, None)
+            else:
+                picks[kind] = wid
+        return picks
+
+    def _practice_models(self) -> dict:
+        return {}
+
+    def set_model(self, body: dict) -> dict:
+        """Pick the workflow for one kind: the game's [models] pick in real mode, a practice pick otherwise."""
+        kind = str(body.get("kind") or "")
+        wid = str(body.get("workflow") or "") or None
+        if kind not in profiles.KINDS:
+            raise ApiError(400, f"unknown model kind {kind!r}")
+        if wid is not None:
+            w = catalog.workflow(wid)
+            if w is None:
+                raise ApiError(400, f"no model setup {wid!r}")
+            if w["kind"] != kind:
+                raise ApiError(400, f"{w['label']} makes {w['kind']}, not {kind}")
+        if self.simulated:
+            self._set_practice_model(kind, wid)
+        else:
+            from depthdriver.config.load import set_model_pick
+
+            set_model_pick(self.game.root, kind, wid)
+            models = self.game.config.setdefault("models", {})
+            if wid is None:
+                models.pop(kind, None)
+            else:
+                models[kind] = wid
+        return {"registry": self.registry()}
+
+    def _set_practice_model(self, kind: str, wid: str | None) -> None:
+        raise ApiError(400, "model picks are not set up here")
+
     def setup_for(self, kind: str | None) -> str | None:
         """The workflow an action of this kind uses: the game's [models] pick, else this machine's profile, else the first of that kind."""
-        return profiles.pick(kind, self.game.models, self.profile)[0]
+        return profiles.pick(kind, self.model_picks(), self.profile)[0]
 
     # ---- marks and the Build list -------------------------------------------------
     def marks(self) -> dict:

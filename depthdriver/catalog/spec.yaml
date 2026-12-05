@@ -67,6 +67,7 @@ items:
   milestone: null
 - id: picker-fit
   title: Model picker shows what fits
+  status: done
   want: >-
     The M3 model picker lists each kind's setups with how they fit this PC's hardware profile (Fits, Tight,
     Heavy, Too big, Size not measured), the same words the Build page's "Every model setup" list shows in M2.
