@@ -1,0 +1,779 @@
+"""Measure a silhouette (or a mesh's front/side projection) against the measures one asset lists.
+
+The tool does not assume a head, a thigh or a calf: an asset's recipe or subject lists the measures it wants
+(``measures: [{id: head, view: front, min: 0.75, max: 1.2}, ...]``) and the numbers live there. A missing list is
+an error. A pass is not a look approval; the vision review and the person still judge the picture.
+
+Measures: head, thigh and calf as a share of the chest width, the silhouette aspect, and an ear-lobe flag. A fail
+names a fix id (head_wide, thigh_thin, ...) that the checklist's fix library words for auto-tune. Measuring does
+not change a picture or a mesh.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from PIL import Image
+
+
+BG_DISTANCE = 28
+# A flat plate keeps nearly every border pixel inside BG_DISTANCE.
+# A vignette pushes a large share of that border outside it.
+FIELD_UNEVEN = 0.15
+_MAGENTA_GAP = 45.0
+_MAGENTA_SAT = 0.35
+
+VIEWS = ("front", "side", "back")
+
+
+def still_view(role_spec: dict | None) -> str | None:
+    """The silhouette a tuned still is measured as: the checklist role's ``view`` (front, side or back), if any."""
+    view = (role_spec or {}).get("view")
+    return view if view in VIEWS else None
+
+
+# One entry per measure. high/low are the fail ids the tune loop already words.
+# A new subject picks from this list. A new kind of measure is one entry here.
+_RATIO = {
+    "head": {"field": "head_ratio", "high": "head_wide", "low": "head_narrow", "views": ("front", "side")},
+    "thigh": {"field": "thigh_ratio", "high": "thigh_thick", "low": "thigh_thin", "views": ("front", "side")},
+    "calf": {"field": "calf_ratio", "high": "calf_thick", "low": None, "views": ("front", "side")},
+    "aspect": {"field": "aspect_ratio", "high": "aspect_wide", "low": "aspect_tall", "views": ("front", "side", "any")},
+}
+_FLAG = {
+    "ears": {"fail": "no_ears", "views": ("front",)},
+}
+_FIELDS = (
+    "ok", "view", "head_ratio", "thigh_ratio", "calf_ratio", "aspect_ratio",
+    "head_px", "chest_px", "thigh_px", "calf_px", "failed", "reason", "reference",
+)
+
+
+def gates_for(spec: dict) -> dict:
+    """Read one asset's measure list. An unknown measure or a missing bound is an error."""
+    raw = spec.get("measures")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("body data needs measures")
+    measures = []
+    seen: set[tuple[str, str]] = set()
+    for index, row in enumerate(raw):
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+            raise ValueError(f"measures[{index}] needs an id")
+        mid = row["id"]
+        ratio = _RATIO.get(mid)
+        flag = _FLAG.get(mid)
+        if ratio is None and flag is None:
+            known = ", ".join(sorted([*_RATIO, *_FLAG]))
+            raise ValueError(f"unknown measure {mid}. Known measures: {known}")
+        kind = ratio or flag
+        view = row.get("view")
+        if not isinstance(view, str) or view not in kind["views"]:
+            raise ValueError(f"measure {mid} does not apply to view {view!r}")
+        if (mid, view) in seen:
+            raise ValueError(f"measure {mid} is listed twice for {view}")
+        seen.add((mid, view))
+        item: dict = {"id": mid, "view": view, "kind": "ratio" if ratio else "flag"}
+        if ratio:
+            if "min" not in row and "max" not in row:
+                raise ValueError(f"measure {mid} needs min or max")
+            if "min" in row:
+                if not ratio["low"]:
+                    raise ValueError(f"measure {mid} has no lower bound")
+                item["min"] = float(row["min"])
+            if "max" in row:
+                item["max"] = float(row["max"])
+            item["field"] = ratio["field"]
+            item["high"] = ratio["high"]
+            item["low"] = ratio["low"]
+        else:
+            if "min" in row or "max" in row:
+                raise ValueError(f"measure {mid} takes no bounds")
+            item["fail"] = flag["fail"]
+        measures.append(item)
+    deltas_raw = spec.get("deltas") or {}
+    if not isinstance(deltas_raw, dict):
+        raise ValueError("deltas must be an object")
+    asked = {item["id"] for item in measures}
+    deltas = {}
+    for key, value in deltas_raw.items():
+        if key not in _RATIO:
+            raise ValueError(f"delta {key} is not a ratio measure")
+        if key not in asked:
+            raise ValueError(f"delta {key} has no measure")
+        deltas[key] = float(value)
+    return {"measures": measures, "deltas": deltas}
+
+
+def gate_names(gates: dict) -> set[str]:
+    """Fail tokens this asset listed. A match sentence does not replace one of these."""
+    names: set[str] = set()
+    for item in gates.get("measures") or []:
+        if not isinstance(item, dict):
+            continue
+        for key in ("high", "low", "fail"):
+            token = item.get(key)
+            if token:
+                names.add(str(token))
+    return names
+
+
+_BOUND = {
+    "head": ("The head is {value:.2f} of the chest.", "Make the head a little larger", "Make the head a little smaller"),
+    "thigh": ("The thighs are {value:.2f} of the chest.", "Make the thighs a little wider", "Make the thighs a little slimmer"),
+    "calf": ("The calves are {value:.2f} of the chest.", "Make the calves a little wider", "Make the calves a little slimmer"),
+}
+
+
+def bound_map(measure: dict, gates: dict) -> dict[str, str]:
+    """One small correction per open ratio. The number is this still, so the next miss reads differently."""
+    failed = {str(item) for item in measure.get("failed") or []}
+    view = str(measure.get("view") or "")
+    out: dict[str, str] = {}
+    for item in gates.get("measures") or []:
+        if not isinstance(item, dict) or item.get("kind") != "ratio":
+            continue
+        if view and item.get("view") not in (view, "any"):
+            continue
+        field = str(item.get("field") or "")
+        if field not in measure:
+            continue
+        value = float(measure[field])
+        low = item.get("low")
+        high = item.get("high")
+        if low and str(low) in failed and "min" in item:
+            out[str(low)] = _bound_sentence(str(item["id"]), value, "at least", float(item["min"]), wider=True)
+        elif high and str(high) in failed and "max" in item:
+            out[str(high)] = _bound_sentence(str(item["id"]), value, "at most", float(item["max"]), wider=False)
+    if "proportion_mismatch" in failed and isinstance(measure.get("reference"), dict):
+        lines = []
+        for item in gates.get("measures") or []:
+            if not isinstance(item, dict) or item.get("kind") != "ratio":
+                continue
+            if view and item.get("view") not in (view, "any"):
+                continue
+            field = str(item.get("field") or "")
+            target = measure["reference"].get(field)
+            if field not in measure or target is None:
+                continue
+            lines.append(_match_sentence(str(item["id"]), float(measure[field]), float(target)))
+        if lines:
+            out["proportion_mismatch"] = " ".join(lines)
+    return out
+
+
+def _bound_sentence(measure_id: str, value: float, word: str, bound: float, *, wider: bool) -> str:
+    lead, grow, shrink = _BOUND.get(
+        measure_id,
+        (f"The {measure_id} is {{value:.2f}}.", f"Make the {measure_id} a little larger", f"Make the {measure_id} a little smaller"),
+    )
+    move = grow if wider else shrink
+    return f"{lead.format(value=value)} That width must be {word} {bound:.2f}. {move} and leave the other widths alone."
+
+
+def _match_sentence(measure_id: str, value: float, target: float) -> str:
+    lead, grow, shrink = _BOUND.get(
+        measure_id,
+        (f"The {measure_id} is {{value:.2f}}.", f"Make the {measure_id} a little larger", f"Make the {measure_id} a little smaller"),
+    )
+    move = grow if value < target else shrink
+    return (
+        f"{lead.format(value=value)} The reference width for this view is {target:.2f}. "
+        f"{move} and leave the other widths alone."
+    )
+
+
+def _ref_holds(ref: dict, gates: dict | None) -> bool:
+    """A stored pass counts only while it still sits inside the current gates."""
+    if not isinstance(ref, dict) or not ref.get("ok"):
+        return False
+    if not isinstance(gates, dict):
+        return True
+    view = str(ref.get("view") or "")
+    for item in gates.get("measures") or []:
+        if not isinstance(item, dict) or item.get("kind") != "ratio":
+            continue
+        if view and item.get("view") not in (view, "any"):
+            continue
+        field = str(item.get("field") or "")
+        if field not in ref:
+            return False
+        value = float(ref[field])
+        if "min" in item and value < float(item["min"]):
+            return False
+        if "max" in item and value > float(item["max"]):
+            return False
+    return True
+
+
+def _drifted(measure: dict, ref: dict, deltas: dict) -> dict[str, float]:
+    if str(measure.get("view") or "") != str(ref.get("view") or ""):
+        return {}
+    found: dict[str, float] = {}
+    for key, limit in deltas.items():
+        field = _RATIO[key]["field"]
+        if abs(float(measure.get(field, 0)) - float(ref.get(field, 0))) > float(limit):
+            found[field] = float(ref[field])
+    return found
+
+
+def _median(values: list[int]) -> int:
+    ordered = sorted(values)
+    return ordered[len(ordered) // 2]
+
+
+def _magenta_gap(red: int, green: int, blue: int) -> tuple[float, float, float]:
+    """Hue gap from magenta, saturation, and value. Skin sits far from this hue."""
+    peak = max(red, green, blue)
+    floor = min(red, green, blue)
+    if peak == 0:
+        return 0.0, 0.0, 0.0
+    sat = (peak - floor) / peak
+    if peak == floor:
+        hue = 0.0
+    elif peak == red:
+        hue = (60.0 * ((green - blue) / (peak - floor))) % 360.0
+    elif peak == green:
+        hue = 60.0 * ((blue - red) / (peak - floor)) + 120.0
+    else:
+        hue = 60.0 * ((red - green) / (peak - floor)) + 240.0
+    gap = abs(hue - 300.0)
+    if gap > 180.0:
+        gap = 360.0 - gap
+    return gap, sat, peak / 255.0
+
+
+def _is_magenta(red: int, green: int, blue: int) -> bool:
+    """A graded plate stays magenta while its brightness moves. Skin does not."""
+    gap, sat, value = _magenta_gap(red, green, blue)
+    return gap <= _MAGENTA_GAP and sat >= _MAGENTA_SAT and value >= 0.12
+
+
+def _edge_mask(im: Image.Image, w: int, h: int) -> bytearray:
+    """Fill the outline when the field is neither flat nor magenta."""
+    import cv2
+    import numpy as np
+
+    gray = cv2.cvtColor(np.array(im.convert("RGB")), cv2.COLOR_RGB2GRAY)
+    edges = cv2.dilate(cv2.Canny(gray, 40, 120), np.ones((3, 3), np.uint8), iterations=2)
+    contours, _hier = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    filled = np.zeros((h, w), np.uint8)
+    for contour in contours:
+        if cv2.contourArea(contour) < w * h * 0.01:
+            continue
+        cv2.drawContours(filled, [contour], -1, 1, thickness=cv2.FILLED)
+    return bytearray(int(item) for item in filled.ravel())
+
+
+def _mask(im: Image.Image) -> tuple[bytearray, int, int]:
+    """Foreground is distance from the border color. A clear border also drops alpha under 128.
+
+    A border that spreads past that distance is not one plate color. Magenta that only
+    changes brightness is keyed by hue. Anything else is keyed from its outline.
+    """
+    rgba = im.convert("RGBA")
+    w, h = rgba.size
+    pix = rgba.load()
+    border_clear = False
+    for x in range(0, w, max(1, w // 32)):
+        if pix[x, 0][3] < 128 or pix[x, h - 1][3] < 128:
+            border_clear = True
+            break
+    if not border_clear:
+        for y in range(0, h, max(1, h // 32)):
+            if pix[0, y][3] < 128 or pix[w - 1, y][3] < 128:
+                border_clear = True
+                break
+    samples = [pix[x, 0][:3] for x in range(w)]
+    samples.extend(pix[x, h - 1][:3] for x in range(w))
+    samples.extend(pix[0, y][:3] for y in range(h))
+    samples.extend(pix[w - 1, y][:3] for y in range(h))
+    bg = tuple(_median([sample[channel] for sample in samples]) for channel in range(3))
+    limit = BG_DISTANCE * BG_DISTANCE
+    far = 0
+    for sample in samples:
+        dist = (sample[0] - bg[0]) ** 2 + (sample[1] - bg[1]) ** 2 + (sample[2] - bg[2]) ** 2
+        if dist > limit:
+            far += 1
+    uneven = far / len(samples) > FIELD_UNEVEN
+    if uneven and not _is_magenta(*bg):
+        return _largest(_edge_mask(im, w, h), w, h), w, h
+    mask = bytearray(w * h)
+    for y in range(h):
+        row = y * w
+        for x in range(w):
+            if border_clear and pix[x, y][3] < 128:
+                continue
+            red, green, blue = pix[x, y][:3]
+            if uneven:
+                if not _is_magenta(red, green, blue):
+                    mask[row + x] = 1
+                continue
+            dist = (red - bg[0]) ** 2 + (green - bg[1]) ** 2 + (blue - bg[2]) ** 2
+            if dist > limit:
+                mask[row + x] = 1
+    return _largest(mask, w, h), w, h
+
+
+def _largest(mask: bytearray, w: int, h: int) -> bytearray:
+    """Keep the largest 8-connected mass so a speck cannot set the bbox."""
+    seen = bytearray(w * h)
+    best: list[int] = []
+    for start in range(w * h):
+        if seen[start] or not mask[start]:
+            continue
+        stack = [start]
+        seen[start] = 1
+        comp: list[int] = []
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            cy, cx = divmod(cur, w)
+            for ny in range(cy - 1, cy + 2):
+                if ny < 0 or ny >= h:
+                    continue
+                for nx in range(cx - 1, cx + 2):
+                    if nx < 0 or nx >= w:
+                        continue
+                    nxt = ny * w + nx
+                    if not seen[nxt] and mask[nxt]:
+                        seen[nxt] = 1
+                        stack.append(nxt)
+        if len(comp) > len(best):
+            best = comp
+    out = bytearray(w * h)
+    for index in best:
+        out[index] = 1
+    return out
+
+
+def _row_stats(mask: bytearray, w: int, h: int) -> tuple[list[int], list[list[int]]]:
+    """Span and solid runs per row. A one or two pixel hole is closed."""
+    spans = [0] * h
+    runs: list[list[int]] = [[] for _ in range(h)]
+    for y in range(h):
+        row = bytearray(mask[y * w:(y + 1) * w])
+        index = 0
+        while index < w:
+            if row[index]:
+                index += 1
+                continue
+            end = index
+            while end < w and not row[end]:
+                end += 1
+            if index > 0 and end < w and end - index <= 2:
+                for fill in range(index, end):
+                    row[fill] = 1
+            index = end
+        first = -1
+        last = -1
+        run = 0
+        widths: list[int] = []
+        for x in range(w):
+            if row[x]:
+                if first < 0:
+                    first = x
+                last = x
+                run += 1
+            elif run:
+                widths.append(run)
+                run = 0
+        if run:
+            widths.append(run)
+        if first >= 0:
+            spans[y] = last - first + 1
+        runs[y] = widths
+    return spans, runs
+
+
+def _head_width(spans: list[int], top: int, height: int) -> tuple[int, int, bool]:
+    """Widest row above the neck. A shoulder that widens in steps must not count as the head."""
+    seen = 0
+    neck_y = None
+    neck_w = 10**9
+    shrinking = False
+    limit = min(len(spans), top + int(height * 0.45))
+    ready = top + max(3, int(height * 0.05))
+    for y in range(top, limit):
+        width = spans[y]
+        if not shrinking:
+            if width >= seen:
+                seen = width
+                continue
+            if seen >= 8 and y >= ready and width <= seen * 0.85:
+                shrinking = True
+                neck_y = y
+                neck_w = width
+            continue
+        if 0 < width < neck_w:
+            neck_w = width
+            neck_y = y
+        if width > seen and width > neck_w * 1.5:
+            break
+    if neck_y is None:
+        band = [spans[y] for y in range(top, min(limit, top + int(height * 0.28)))]
+        return (max(band) if band else 0), top + int(height * 0.28), False
+    band = [spans[y] for y in range(top, neck_y)]
+    return (max(band) if band else 0), neck_y, True
+
+
+def _widest(row: list[int]) -> int:
+    return max(row) if row else 0
+
+
+def _chest_width(spans: list[int], runs: list[list[int]], top: int, bottom: int, head_end: int) -> int:
+    """Torso width just under the outstretched arms. The arm span is not the chest."""
+    height = bottom - top + 1
+    arm_lo = head_end
+    arm_hi = min(bottom, top + int(height * 0.75))
+    if arm_hi <= arm_lo:
+        arm_lo = top
+    arm_y = max(range(arm_lo, arm_hi), key=lambda y: _widest(runs[y]))
+    arm = _widest(runs[arm_y])
+    under = arm_y
+    floor = min(bottom, top + int(height * 0.62))
+    while under < floor and arm and _widest(runs[under]) > arm * 0.42:
+        under += 1
+    if arm and _widest(runs[min(under, bottom)]) > arm * 0.42:
+        under = min(bottom, top + int(height * 0.40))
+    end = min(bottom + 1, under + max(3, int(height * 0.08)))
+    widths = [max(runs[y]) for y in range(under, end) if runs[y]]
+    return _median(widths) if widths else 0
+
+
+def _ear_lobes(spans: list[int], top: int, neck_y: int) -> bool:
+    """True when the lower head widens again. A smooth oval has one width peak."""
+    span = neck_y - top
+    if span < 16:
+        return False
+    cut = top + int(span * 0.55)
+    upper = [spans[y] for y in range(top, cut) if spans[y] > 0]
+    lower = [spans[y] for y in range(cut, neck_y) if spans[y] > 0]
+    if not upper or not lower:
+        return False
+    skull = max(upper)
+    if skull < 8:
+        return False
+    bulge = max(3, int(skull * 0.025))
+    if max(lower) >= skull + bulge:
+        return True
+    valley = skull
+    rebound = 0
+    for width in lower:
+        if width < valley:
+            valley = width
+        rebound = max(rebound, width - valley)
+
+def _torso_band(runs: list[list[int]], neck_y: int, top: int, height: int) -> int:
+    """Chest depth when the arms are not outstretched in this view."""
+    y1 = top + int(height * 0.48)
+    if y1 <= neck_y:
+        y1 = neck_y + max(3, int(height * 0.08))
+    widths = [_widest(runs[y]) for y in range(neck_y, min(y1, len(runs))) if runs[y]]
+    if not widths:
+        return 0
+    peak = max(widths)
+    solid = [width for width in widths if width >= peak * 0.6]
+    return _median(solid or widths)
+
+
+def _limb(runs: list[list[int]], top: int, height: int, start: float, stop: float) -> tuple[int, bool]:
+    """Median width of the thicker leg in a height band, and whether the legs are two masses."""
+    widths: list[int] = []
+    split = 0
+    y0 = top + int(height * start)
+    y1 = max(y0 + 1, top + int(height * stop))
+    for y in range(y0, min(y1, len(runs))):
+        row = sorted(runs[y], reverse=True)
+        if not row:
+            continue
+        if len(row) >= 2 and row[1] >= row[0] * 0.45:
+            split += 1
+        widths.append(row[0])
+    if not widths:
+        return 0, False
+    return _median(widths), split * 2 >= len(widths)
+
+
+def _requested(gates: dict, view: str) -> list[dict]:
+    return [item for item in gates["measures"] if item["view"] in (view, "any")]
+
+
+def _blank_ratios() -> dict:
+    return {
+        "head_ratio": 0.0,
+        "thigh_ratio": 0.0,
+        "calf_ratio": 0.0,
+        "aspect_ratio": 0.0,
+        "head_px": 0,
+        "chest_px": 0,
+        "thigh_px": 0,
+        "calf_px": 0,
+    }
+
+
+def _closed(gates: dict, view: str, reason: str) -> dict:
+    """Fail the measures this asset asked for. Do not invent a body part it did not list."""
+    failed: list[str] = []
+    for item in _requested(gates, view):
+        if item["kind"] != "ratio" or not item.get("high"):
+            continue
+        if item["high"] not in failed:
+            failed.append(item["high"])
+    if not failed:
+        for item in _requested(gates, view):
+            fail = item.get("fail") or item.get("high")
+            if fail and fail not in failed:
+                failed.append(fail)
+    if not failed:
+        failed = ["unmeasured"]
+    return {"ok": False, "view": view, "failed": failed, "reason": reason, **_blank_ratios()}
+
+
+def _apply(readings: dict, gates: dict) -> dict:
+    kind = str(readings["view"])
+    failed: list[str] = []
+    for item in _requested(gates, kind):
+        if item["kind"] == "flag":
+            if item["id"] == "ears" and readings["ears"]:
+                failed.append(item["fail"])
+            continue
+        if item["id"] != "aspect" and not readings["measurable"]:
+            failed.append(item["high"])
+            continue
+        value = float(readings[item["field"]])
+        if "max" in item and value > item["max"]:
+            failed.append(item["high"])
+        elif item.get("low") and "min" in item and value < item["min"]:
+            failed.append(item["low"])
+    asked = {item["id"] for item in _requested(gates, kind)}
+    if "aspect" in asked and "head" not in asked:
+        reason = f"{kind} aspect {readings['aspect_ratio']:.2f}"
+    else:
+        reason = (
+            f"{kind} head {readings['head_ratio']:.2f} "
+            f"thigh {readings['thigh_ratio']:.2f} calf {readings['calf_ratio']:.2f}"
+        )
+    if failed:
+        reason += " fail " + ",".join(failed)
+    return {
+        "ok": not failed,
+        "view": kind,
+        "failed": failed,
+        "reason": reason,
+        "head_ratio": readings["head_ratio"],
+        "thigh_ratio": readings["thigh_ratio"],
+        "calf_ratio": readings["calf_ratio"],
+        "aspect_ratio": readings["aspect_ratio"],
+        "head_px": readings["head_px"],
+        "chest_px": readings["chest_px"],
+        "thigh_px": readings["thigh_px"],
+        "calf_px": readings["calf_px"],
+    }
+
+
+def _silhouette(mask: bytearray, w: int, h: int, view: str | None) -> dict | None:
+    spans, runs = _row_stats(mask, w, h)
+    occupied = [y for y in range(h) if spans[y]]
+    if len(occupied) < 16:
+        return None
+    top, bottom = occupied[0], occupied[-1]
+    height = bottom - top + 1
+    head_px, head_end, flared = _head_width(spans, top, height)
+    arm_hi = min(bottom, top + int(height * 0.55))
+    arm = 0
+    if arm_hi > head_end:
+        arm = max(_widest(runs[y]) for y in range(head_end, arm_hi))
+    if flared and arm > head_px * 1.4:
+        chest_px = _chest_width(spans, runs, top, bottom, head_end)
+    else:
+        chest_px = _torso_band(runs, head_end, top, height)
+    thigh_px, split = _limb(runs, top, height, 0.62, 0.70)
+    calf_px, _calf_split = _limb(runs, top, height, 0.80, 0.88)
+    # An explicit back stays back. Front bands and the ear flag are not applied to it.
+    kind = view if view in ("front", "side", "back") else ("front" if split else "side")
+    width = max(spans[top:bottom + 1])
+    measurable = chest_px >= 4 and head_px >= 4
+    return {
+        "view": kind,
+        "head_ratio": round(head_px / chest_px, 3) if measurable else 0.0,
+        "thigh_ratio": round(thigh_px / chest_px, 3) if measurable else 0.0,
+        "calf_ratio": round(calf_px / chest_px, 3) if measurable else 0.0,
+        "aspect_ratio": round(width / height, 3) if height else 0.0,
+        "head_px": head_px,
+        "chest_px": chest_px,
+        "thigh_px": thigh_px,
+        "calf_px": calf_px,
+        "ears": bool(measurable and kind == "front" and _ear_lobes(spans, top, head_end)),
+        "measurable": measurable,
+    }
+
+
+def measure_mask(mask: bytearray, w: int, h: int, gates: dict, *, view: str | None = None) -> dict:
+    """Judge one silhouette by the measures this asset listed. view forces front, side, or back."""
+    readings = _silhouette(mask, w, h, view)
+    if readings is None:
+        kind = view if view in ("front", "side") else "front"
+        return _closed(gates, kind, "no silhouette")
+    body = [
+        item for item in _requested(gates, readings["view"])
+        if item["kind"] == "ratio" and item["id"] != "aspect"
+    ]
+    if body and not readings["measurable"]:
+        return _closed(gates, readings["view"], "no ribcage to measure")
+    return _apply(readings, gates)
+
+
+def measure_image(path: Path, gates: dict, *, view: str | None = None) -> dict:
+    """Measure a still. A missing file is an error. A blank plate fails the measures it was given."""
+    if not path.is_file():
+        raise ValueError(f"no image {path}")
+    with Image.open(path) as im:
+        mask, w, h = _mask(im)
+    return measure_mask(mask, w, h, gates, view=view)
+
+
+def mismatches(left: dict, right: dict, deltas: dict) -> bool:
+    """True when two views of the same class drifted on a measure this asset compares."""
+    if left.get("view") != right.get("view"):
+        return False
+    for key, limit in deltas.items():
+        field = _RATIO[key]["field"]
+        if abs(float(left.get(field, 0)) - float(right.get(field, 0))) > float(limit):
+            return True
+    return False
+
+
+def with_reference(
+    wip: Path, subject_id: str, measure: dict, deltas: dict, *, gates: dict | None = None,
+) -> dict:
+    """Fail a passing still that drifts from the first passing still of that asset and view.
+
+    A stored still that misses the current gates is not that reference. The
+    drift record names only the widths that moved, for this same view.
+    """
+    path = Path(wip) / "gen" / f"{subject_id}-proportion-ref.json"
+    blob: dict = {}
+    if path.is_file():
+        blob = json.loads(path.read_text(encoding="utf-8"))
+    kind = str(measure.get("view") or "front")
+    ref = blob.get(kind)
+    holds = _ref_holds(ref, gates) if isinstance(ref, dict) else False
+    drifted = _drifted(measure, ref, deltas) if holds else {}
+    failed = list(measure.get("failed") or [])
+    if measure.get("ok") and drifted:
+        failed.append("proportion_mismatch")
+    elif measure.get("ok") and not holds:
+        blob[kind] = {key: measure[key] for key in ("ok", "view", "head_ratio", "thigh_ratio", "calf_ratio")}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(blob, indent=2) + "\n", encoding="utf-8")
+    out = dict(measure)
+    out["failed"] = failed
+    out["ok"] = not failed
+    if drifted:
+        out["reference"] = drifted
+    if failed and "proportion_mismatch" in failed:
+        out["reason"] = str(measure.get("reason") or kind) + " fail " + ",".join(failed)
+    return out
+
+
+def proportion_review(measure: dict) -> dict | None:
+    """A failing measure is the whole review. A pass returns None so the vision pass still runs."""
+    if measure.get("ok"):
+        return None
+    return merge_review(
+        {"verdict": "fail", "failed": [], "checks": [], "clauses": {}},
+        measure,
+    )
+
+
+def merge_review(doc: dict, measure: dict) -> dict:
+    """Add measurement fails to a vision review. An empty fail list leaves the vision verdict."""
+    failed = [str(item) for item in doc.get("failed") or []]
+    checks = list(doc.get("checks") or [])
+    for cid in measure.get("failed") or []:
+        if cid not in failed:
+            failed.append(cid)
+        checks.append({"id": cid, "pass": False, "reason": measure.get("reason", "")})
+    out = dict(doc)
+    out["failed"] = failed
+    out["checks"] = checks
+    out["verdict"] = "fail" if failed else out.get("verdict", "pass")
+    out["proportion"] = {key: measure[key] for key in _FIELDS if key in measure}
+    return out
+
+
+def _raster(points: list[tuple[float, float, float]], faces: list[tuple[int, int, int]], horizontal: int, size: int = 180) -> bytearray:
+    """Fill the mesh silhouette. horizontal 0 is X (front). horizontal 2 is Z (side)."""
+    if not points:
+        return bytearray(size * size)
+    xs = [point[horizontal] for point in points]
+    ys = [point[1] for point in points]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    span = max(max_x - min_x, max_y - min_y, 1e-6)
+    pad = 8
+    scale = (size - 2 * pad) / span
+
+    def project(index: int) -> tuple[float, float]:
+        point = points[index]
+        px = pad + (point[horizontal] - min_x) * scale
+        py = pad + (max_y - point[1]) * scale
+        return px, py
+
+    mask = bytearray(size * size)
+
+    def edge(a: tuple[float, float], b: tuple[float, float], y: float, hits: list[float]) -> None:
+        y0, y1 = a[1], b[1]
+        if y0 == y1 or y < min(y0, y1) or y > max(y0, y1):
+            return
+        hits.append(a[0] + (y - y0) / (y1 - y0) * (b[0] - a[0]))
+
+    for tri in faces:
+        proj = [project(tri[0]), project(tri[1]), project(tri[2])]
+        y0 = max(0, int(min(p[1] for p in proj)))
+        y1 = min(size - 1, int(max(p[1] for p in proj)))
+        for y in range(y0, y1 + 1):
+            hits: list[float] = []
+            edge(proj[0], proj[1], y + 0.5, hits)
+            edge(proj[1], proj[2], y + 0.5, hits)
+            edge(proj[2], proj[0], y + 0.5, hits)
+            if len(hits) < 2:
+                continue
+            x0 = max(0, int(min(hits)))
+            x1 = min(size - 1, int(max(hits)))
+            row = y * size
+            for x in range(x0, x1 + 1):
+                mask[row + x] = 1
+    return mask
+
+
+def _skip(view: str) -> dict:
+    return {"ok": True, "view": view, "failed": [], "reason": f"{view} not requested", **_blank_ratios()}
+
+
+def check_glb(path: Path, gates: dict) -> dict:
+    """Project a GLB and judge the views this asset listed. A fragment is the mesh check's job."""
+    from depthdriver.mesh import glb
+
+    pts, tris = glb.load(path)
+    points = [tuple(float(v) for v in p) for p in pts.tolist()]
+    faces = [tuple(int(v) for v in f) for f in tris.tolist()]
+    wants = {
+        "front": any(item["view"] in ("front", "any") for item in gates["measures"]),
+        "side": any(item["view"] in ("side", "any") for item in gates["measures"]),
+    }
+    if not faces:
+        front = _closed(gates, "front", "mesh has no triangles") if wants["front"] else _skip("front")
+        side = _closed(gates, "side", "mesh has no triangles") if wants["side"] else _skip("side")
+    else:
+        front = measure_mask(_raster(points, faces, 0), 180, 180, gates, view="front") if wants["front"] else _skip("front")
+        side = measure_mask(_raster(points, faces, 2), 180, 180, gates, view="side") if wants["side"] else _skip("side")
+    failed: list[str] = []
+    if wants["front"]:
+        failed.extend(f"front {cid}" for cid in front["failed"])
+    if wants["side"]:
+        failed.extend(f"side {cid}" for cid in side["failed"])
+    reason = f"front {front['reason']}; side {side['reason']}"
+    return {"ok": not failed, "reason": reason, "failed": failed, "front": front, "side": side}
+
+

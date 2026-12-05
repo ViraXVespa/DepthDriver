@@ -1,0 +1,573 @@
+"""Pass/fail picture review with a vision-language model inside ComfyUI (the catalog's `review` workflow).
+
+The checklist is a role in the game's ``style/checks.yaml`` (``game.checks``): each check is ``{id, fail_if}``,
+optional checks per role live under ``optional``, and ``fix_library`` words the prompt fix for a failed id.
+When the caller also passes the prompt that made the picture, each positive sentence must be visible and each
+comma-separated negative tag must be absent; those become extra checks with ids ``p-...`` / ``n-...``.
+
+A small model drops ids on a long list, so every ask is one check (an empty reply on a longer ask is split in
+half). A check may name a ``region`` (``feet`` or ``thighs``) and the ask then sends that band of the figure.
+The role's ``prepare`` (style/filters.yaml presets, see depthdriver.ops) makes filtered views too.
+
+``ask`` is any ``(picture_path, text) -> reply_text`` callable, so the loop is testable without a model;
+``comfy_asker`` builds the real one from the review workflow. A miss becomes a correction plan for auto-tune.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Callable
+
+from PIL import Image
+
+Ask = Callable[[Path, str], str]
+
+
+# One check per ask: a small model drops ids once the checklist is long.
+BATCH = 1
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+_SKIP = ("required and clearly visible:", "do not include ")
+# Production notes in a generation prompt. They are not something the picture shows.
+_NOTE = ("later piece", "later pieces", "later customization", "may stay", "may be present")
+
+
+
+def role_spec(doc: dict, role: str) -> dict:
+
+    spec = doc["roles"].get(role)
+    if not isinstance(spec, dict):
+        known = ", ".join(sorted(doc["roles"]))
+        raise ValueError(f"unknown role {role!r}. Known roles: {known}")
+    checks = spec.get("checks")
+    if not isinstance(checks, list) or not checks:
+        raise ValueError(f"role {role} has no checks")
+    ids = [row.get("id") for row in checks]
+    if any(not isinstance(i, str) or not i for i in ids) or len(ids) != len(set(ids)):
+        raise ValueError(f"role {role} check ids must be unique strings")
+    return spec
+
+def extras_for_role(doc: dict, role: str, extra_ids: list[str] | None) -> list[str] | None:
+    """Keep optional checks this role offers. A check that belongs to another view is skipped.
+
+    An id that is not optional on any role is kept, so spec_for still rejects a typo.
+    """
+    if not extra_ids:
+        return extra_ids
+    optional = doc.get("optional") or {}
+    if not isinstance(optional, dict):
+        return list(extra_ids)
+    offered_rows = optional.get(role) or []
+    offered = {
+        row.get("id") for row in offered_rows
+        if isinstance(row, dict) and isinstance(row.get("id"), str)
+    }
+    known: set[str] = set()
+    for rows in optional.values():
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if isinstance(row, dict) and isinstance(row.get("id"), str):
+                known.add(row["id"])
+    kept: list[str] = []
+    for cid in extra_ids:
+        if cid in offered or cid not in known:
+            kept.append(cid)
+    return kept
+
+
+def spec_for(doc: dict, role: str, extra_ids: list[str] | None = None) -> dict:
+    """Copy a role and append the optional checks this asset asked for. Unknown ids fail."""
+    spec = role_spec(doc, role)
+    if not extra_ids:
+        return spec
+    optional = doc.get("optional") or {}
+    rows = optional.get(role) if isinstance(optional, dict) else None
+    if not isinstance(rows, list):
+        raise ValueError(f"role {role} has no optional checks")
+    pool: dict[str, dict] = {}
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+            raise ValueError(f"role {role} optional check needs an id")
+        pool[row["id"]] = row
+    seen = {row["id"] for row in spec["checks"]}
+    added = []
+    for cid in extra_ids:
+        if cid in seen:
+            raise ValueError(f"check {cid} is already on {role}")
+        row = pool.get(cid)
+        if row is None:
+            raise ValueError(f"role {role} has no optional check {cid}")
+        added.append(row)
+        seen.add(cid)
+    out = dict(spec)
+    out["checks"] = list(spec["checks"]) + added
+    return out
+
+def prompt_for(spec: dict) -> str:
+    checks = spec["checks"]
+    # One check stays a short ask. A long list is what the reply drifts on.
+    if len(checks) == 1:
+        row = checks[0]
+        return "\n".join([
+            "Review this one image.",
+            "Reply with one JSON object and no markdown.",
+            '{"verdict":"pass"|"fail","checks":[{"id":"...","pass":true|false,"reason":"..."}]}',
+            "Answer this one check. If you are unsure, set pass to false.",
+            f"- {row['id']}: Fail if: {row['fail_if']}",
+            "/no_think",
+        ])
+    lines = [
+        "Review this one image for a game art pipeline.",
+        "Reply with one JSON object and no markdown.",
+        'Schema: {"verdict":"pass"|"fail","checks":[{"id":"...","pass":true|false,"reason":"..."}]}',
+        "Include every check id exactly once. Do not stop before the last id.",
+        'Set verdict to "fail" if any check has pass false.',
+        "If you are unsure, set pass to false and say what you cannot see.",
+        "Judge only the checks listed below.",
+        "Checks:",
+    ]
+    for row in checks:
+        lines.append(f"- {row['id']}: Fail if: {row['fail_if']}")
+    # qwen3-vl-thinking recites about/allow until num_predict is gone and content stays empty.
+    # Those notes stay on the role. The fail_if lines are the ask. /no_think leaves the JSON in content.
+    lines.append("/no_think")
+    return "\n".join(line for line in lines if line)
+
+
+def _kept(text: str) -> bool:
+    lowered = text.lower()
+    if not any(ch.isalpha() for ch in text):
+        return False
+    if any(note in lowered for note in _NOTE):
+        return False
+    return not any(lowered.startswith(prefix) for prefix in _SKIP)
+
+
+def _sentences(prompt: str) -> list[str]:
+    text = " ".join(prompt.split())
+    if not text:
+        return []
+    return [part.strip() for part in _SENTENCE.split(text) if _kept(part.strip())]
+
+
+def _tags(negative: str) -> list[str]:
+    out = []
+    for part in negative.split(","):
+        part = " ".join(part.split())
+        if _kept(part):
+            out.append(part)
+    return out
+
+
+def _clause_id(kind: str, text: str) -> str:
+    norm = " ".join(text.lower().split())
+    digest = hashlib.sha256(norm.encode("utf-8")).hexdigest()[:8]
+    return ("p-" if kind == "present" else "n-") + digest
+
+
+def clauses_from(prompt: str, negative: str) -> list[dict]:
+    """Positive sentences must show. Negative tags must not. Repeats collapse."""
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for kind, texts in (("present", _sentences(prompt)), ("absent", _tags(negative))):
+        for text in texts:
+            cid = _clause_id(kind, text)
+            if cid in seen:
+                continue
+            seen.add(cid)
+            rows.append({"id": cid, "kind": kind, "text": text})
+    return rows
+
+
+def batches_of(rows: list, size: int) -> list[list]:
+    if size < 1:
+        raise ValueError("batch size must be at least 1")
+    if not rows:
+        return []
+    return [rows[i:i + size] for i in range(0, len(rows), size)]
+
+
+def clause_checks(rows: list[dict]) -> list[dict]:
+    out = []
+    for row in rows:
+        text = row["text"]
+        if row["kind"] == "present":
+            fail_if = f"This is missing or not clearly visible: {text}"
+        elif row["kind"] == "absent":
+            fail_if = f"This is visible: {text}"
+        else:
+            raise ValueError(f"clause kind must be present or absent, not {row['kind']!r}")
+        out.append({"id": row["id"], "fail_if": fail_if})
+    return out
+
+def _emphasize(row: dict) -> tuple[str, str]:
+    if not isinstance(row, dict):
+        raise ValueError("prompt clause must be an object")
+    text = row.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("prompt clause needs text")
+    text = " ".join(text.split())
+    kind = row.get("kind")
+    if kind == "present":
+        return (f"Required and clearly visible: {text}", "")
+    if kind == "absent":
+        return (f"Do not include {text.rstrip('.')}.", text)
+    raise ValueError(f"clause kind must be present or absent, not {kind!r}")
+
+
+def _merge_parts(parts: list[dict]) -> dict:
+    checks: list[dict] = []
+    failed: list[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        checks.extend(part.get("checks") or [])
+        for cid in part.get("failed") or []:
+            if cid not in seen:
+                failed.append(cid)
+                seen.add(cid)
+    return {"verdict": "fail" if failed else "pass", "checks": checks, "failed": failed}
+
+
+def assemble(role_parsed: dict, clauses: list[dict], parts: list[dict]) -> dict:
+    """Join the role batches and the prompt batches. A shared id is an error."""
+    role_ids = [row["id"] for row in role_parsed.get("checks") or []]
+    overlap = [row["id"] for row in clauses if row["id"] in role_ids]
+    if overlap:
+        raise ValueError(f"prompt clause ids collide with role checks: {overlap}")
+    merged = _merge_parts([role_parsed, *parts])
+    merged["clauses"] = {row["id"]: {"kind": row["kind"], "text": row["text"]} for row in clauses}
+    return merged
+
+def kept_checks(text: str, expected: list[str]) -> dict[str, dict]:
+    """Valid asked checks from one reply. /no_think is ignored. Any other extra id fails."""
+    raw = text.strip()
+    if raw.startswith("```"):
+        raw = raw.strip("`")
+        if raw.lower().startswith("json"):
+            raw = raw[4:]
+        raw = raw.strip()
+    try:
+        doc = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"review was not JSON: {exc}") from exc
+    if not isinstance(doc, dict):
+        raise ValueError("review JSON must be an object")
+    rows = doc.get("checks")
+    if not isinstance(rows, list):
+        raise ValueError("review checks must be a list")
+    by_id: dict[str, dict] = {}
+    allowed = set(expected)
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+            raise ValueError("each check needs a string id")
+        # /no_think is the reply-budget mark on the ask. The model echoes it as a check id.
+        if row["id"] == "/no_think":
+            continue
+        if row["id"] in by_id:
+            raise ValueError(f"duplicate check {row['id']}")
+        if not isinstance(row.get("pass"), bool):
+            raise ValueError(f"check {row['id']} pass must be true or false")
+        reason = row.get("reason", "")
+        if not isinstance(reason, str):
+            raise ValueError(f"check {row['id']} reason must be a string")
+        by_id[row["id"]] = {"id": row["id"], "pass": row["pass"], "reason": reason.strip()}
+    extra = [cid for cid in by_id if cid not in allowed]
+    if extra:
+        missing = [cid for cid in expected if cid not in by_id]
+        raise ValueError(f"check ids missing={missing} extra={extra}")
+    return by_id
+
+
+def parse_review(text: str, expected: list[str]) -> dict:
+    """Turn a model reply into a verdict. A missing or extra check fails closed."""
+    by_id = kept_checks(text, expected)
+    missing = [cid for cid in expected if cid not in by_id]
+    if missing:
+        raise ValueError(f"check ids missing={missing} extra=[]")
+    ordered = [by_id[cid] for cid in expected]
+    failed = [row["id"] for row in ordered if not row["pass"]]
+    return {"verdict": "fail" if failed else "pass", "checks": ordered, "failed": failed}
+
+def _json_in(text: str, key: str = "checks") -> str:
+    """Return the last JSON object that carries key. Trailing words stay out. A fragment returns empty."""
+    decoder = json.JSONDecoder()
+    start = len(text)
+    while True:
+        found = text.rfind("{", 0, start)
+        if found < 0:
+            return ""
+        try:
+            obj, end = decoder.raw_decode(text[found:])
+        except json.JSONDecodeError:
+            start = found
+            continue
+        value = obj.get(key) if isinstance(obj, dict) else None
+        if isinstance(value, (list, dict)):
+            return text[found:found + end].strip()
+        start = found
+
+
+def reply_text(content: str | None, thinking: str | None, key: str = "checks") -> str:
+    """The review JSON from a reply. Content wins. A think trace is used when content has none."""
+    picked = _json_in(content or "", key)
+    if picked:
+        return picked
+    return _json_in(thinking or "", key)
+
+def _history_text(node_out: object) -> str:
+    """Text a SaveText node wrote into the prompt history."""
+    if not isinstance(node_out, dict):
+        return ""
+    text = node_out.get("text")
+    if isinstance(text, str):
+        return text
+    if isinstance(text, list) and text and isinstance(text[0], str):
+        return text[0]
+    return ""
+
+def _halves(ids: list[str]) -> tuple[list[str], list[str]]:
+    """Split one ask that came back empty. A single id is not split."""
+    mid = len(ids) // 2
+    return ids[:mid], ids[mid:]
+
+
+def _review_spec(ask: Ask, image: Path, spec: dict, label: str, log: Callable[[str], None] = print) -> dict:
+    expected = [row["id"] for row in spec["checks"]]
+    by_row = {row["id"]: row for row in spec["checks"]}
+    found: dict[str, dict] = {}
+    queue: list[list[str]] = [list(expected)]
+    last_error: Exception | None = None
+    asks = 0
+    # A short reply can name one check and stop. An empty reply is split in half.
+    while queue and asks < len(expected) * 2 + 2:
+        pending = [cid for cid in queue.pop(0) if cid not in found]
+        if not pending:
+            continue
+        asks += 1
+        try:
+            text = ask(image, prompt_for({"checks": [by_row[cid] for cid in pending]}))
+            got = kept_checks(text, pending)
+        except ValueError as exc:
+            last_error = exc
+            if len(pending) > 1 and "no review text" in str(exc):
+                left, right = _halves(pending)
+                log(f"{label} split {','.join(left)} | {','.join(right)}")
+                queue.insert(0, right)
+                queue.insert(0, left)
+                continue
+            log(f"{label} reply unusable: {exc}")
+            break
+        added = [cid for cid in pending if cid in got]
+        if not added:
+            if len(pending) > 1:
+                left, right = _halves(pending)
+                log(f"{label} split {','.join(left)} | {','.join(right)}")
+                queue.insert(0, right)
+                queue.insert(0, left)
+                continue
+            last_error = ValueError(f"check ids missing={pending} extra=[]")
+            log(f"{label} reply missed {','.join(pending)}")
+            break
+        for cid in added:
+            found[cid] = got[cid]
+        rest = [cid for cid in pending if cid not in found]
+        if rest:
+            log(f"{label} still open: {','.join(rest)}")
+            queue.insert(0, rest)
+    missing = [cid for cid in expected if cid not in found]
+    if missing:
+        raise ValueError(f"{label} reply unusable (check ids missing={missing} extra=[])") from last_error
+    ordered = [found[cid] for cid in expected]
+    failed = [row["id"] for row in ordered if not row["pass"]]
+    return {"verdict": "fail" if failed else "pass", "checks": ordered, "failed": failed}
+
+# Height bands of the figure, matching the thigh and calf measures.
+_BANDS = {
+    "feet": (0.88, 1.0),
+    "thighs": (0.62, 0.70),
+}
+_NAMED = {"feet": "feet", "thighs": "thighs"}
+
+
+def region_of(check: dict) -> str | None:
+    """The body region this one check names. Other checks use the full frame."""
+    named = check.get("region")
+    if isinstance(named, str) and named.strip():
+        return named.strip()
+    return _NAMED.get(str(check.get("id") or ""))
+
+
+def crop_region(image: Image.Image, region: str) -> Image.Image:
+    """Crop to the named band of the figure. The caller keeps the full frame."""
+    band = _BANDS.get(region)
+    if band is None:
+        raise ValueError(f"unknown region {region}")
+    from depthdriver.drivers import proportion
+
+    mask, width, height = proportion._mask(image.convert("RGBA"))
+    occupied = [y for y in range(height) if any(mask[y * width:(y + 1) * width])]
+    if len(occupied) < 16:
+        raise ValueError(f"{region} crop has no figure")
+    top, bottom = occupied[0], occupied[-1]
+    span = bottom - top + 1
+    y0 = top + int(span * band[0])
+    y1 = max(y0 + 1, min(height, top + int(span * band[1])))
+    xs = [
+        x
+        for y in range(y0, y1)
+        for x in range(width)
+        if mask[y * width + x]
+    ]
+    if not xs:
+        raise ValueError(f"{region} crop is empty")
+    pad = 2
+    x0 = max(0, min(xs) - pad)
+    x1 = min(width, max(xs) + pad + 1)
+    return image.crop((x0, y0, x1, y1))
+
+def correction_plan(
+    doc: dict,
+    spec: dict,
+    failed: list[str],
+    clauses: dict | None = None,
+    replace: dict | None = None,
+) -> dict:
+    """Decide how a failed locked-image review is fixed. No fix means hold, not a user handoff."""
+    library = doc.get("fix_library") or {}
+    flow = spec.get("flow")
+    if flow not in ("prompt", "rebuild"):
+        raise ValueError(f"role flow must be prompt or rebuild, not {flow!r}")
+    if not failed:
+        return {"action": "pass", "adds": [], "negatives": [], "failed": []}
+    if flow == "rebuild":
+        return {"action": "rebuild", "adds": [], "negatives": [], "failed": list(failed)}
+    known = clauses or {}
+    swapped = replace or {}
+    missing = [cid for cid in failed if cid not in library and cid not in known and cid not in swapped]
+    if missing:
+        return {"action": "hold", "adds": [], "negatives": [], "failed": list(failed), "unfixed": missing}
+    adds = []
+    negatives = []
+    for cid in failed:
+        if cid in swapped:
+            add, neg = str(swapped[cid]), ""
+        elif cid in known:
+            add, neg = _emphasize(known[cid])
+        else:
+            fix = library[cid]
+            add = fix.get("add") or ""
+            neg = fix.get("negative") or ""
+        if add and add not in adds:
+            adds.append(add)
+        if neg and neg not in negatives:
+            negatives.append(neg)
+    return {"action": "prompt", "adds": adds, "negatives": negatives, "failed": list(failed)}
+
+
+def _append_once(text: str, line: str, *, comma: bool) -> str:
+    if line in text:
+        return text
+    if comma:
+        return (text.rstrip(", ") + ", " + line).lstrip(", ")
+    return (text.rstrip() + " " + line).strip()
+
+
+def patch_prompt(prompt: str, negative: str, adds: list[str], negatives: list[str]) -> tuple[str, str]:
+    """Append the plan's fixes once: sentences to the prompt, tags to the negative."""
+    for line in adds:
+        prompt = _append_once(prompt, line, comma=False)
+    for bit in negatives:
+        negative = _append_once(negative, bit, comma=True)
+    return prompt, negative
+
+
+def _safe(text: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in text)[:40] or "check"
+
+
+def view_for(image: Path, check: dict, folder: Path) -> Path:
+    """The picture one check sends: the named band of the figure, or the whole picture. The source is not changed."""
+    region = region_of(check)
+    if not region:
+        return image
+    folder.mkdir(parents=True, exist_ok=True)
+    with Image.open(image) as im:
+        crop = crop_region(im, region)
+    out = folder / f"{image.stem}-{_safe(str(check.get('id') or 'check'))}.png"
+    crop.save(out)
+    return out
+
+
+def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: list[str] | None = None,
+                 prompt: str | None = None, negative: str | None = None, views: list[Path] | None = None,
+                 folder: Path | None = None, log: Callable[[str], None] = print) -> dict:
+    """Review one picture against a role (plus optional checks and the prompt's own clauses).
+
+    `views` are extra prepared pictures (filters); every role check is asked on the picture and on each view, and a
+    check passes only when every picture passes it. `folder` holds region crops (default: next to the picture)."""
+    image = Path(image)
+    if not image.is_file():
+        raise ValueError(f"no image {image}")
+    folder = Path(folder) if folder else image.parent / "views"
+    spec = spec_for(checks_doc, role, extras_for_role(checks_doc, role, extra))
+    pictures = [image, *[Path(v) for v in views or []]]
+    sent: list[str] = []
+    role_parts = []
+    for row in spec["checks"]:
+        per_pic = []
+        for pic in pictures:
+            path = view_for(pic, row, folder)
+            sent.append(str(path))
+            per_pic.append(_review_spec(ask, path, {"checks": [row]}, f"check {row['id']}", log))
+        failed = [r for part in per_pic for r in part["checks"] if not r["pass"]]
+        chosen = failed[0] if failed else per_pic[0]["checks"][0]
+        role_parts.append({"checks": [chosen], "failed": [row["id"]] if failed else []})
+    clauses = clauses_from(prompt or "", negative or "") if (prompt or negative) else []
+    prompt_parts = []
+    for group in batches_of(clauses, BATCH):
+        batch = {"checks": clause_checks(group)}
+        path = view_for(image, batch["checks"][0], folder)
+        sent.append(str(path))
+        prompt_parts.append(_review_spec(ask, path, batch, f"prompt check {group[0]['id']}", log))
+    parsed = assemble(_merge_parts(role_parts), clauses, prompt_parts)
+    parsed.update(image=str(image), sent=sent, role=role)
+    return parsed
+
+
+def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: float = 480) -> Ask:
+    """The real ask: fill the catalog's review workflow (DD:image, DD:prompt) and read the text it saves."""
+    from depthdriver.comfy import workflows as W
+    from depthdriver.drivers import run as runner
+
+    if client is None:
+        from depthdriver.comfy.client import Client
+        from depthdriver.config.host import load_host
+        client = Client.from_host(load_host(), game.wip)
+
+    def ask(picture: Path, text: str) -> str:
+        with Image.open(picture) as im:
+            width, height = im.size
+        name = client.upload(Path(picture))
+        p = runner.plan(game, "review", type_id="review", step="review", images=[Path(picture)], prompt=text,
+                        workflow=workflow, names={Path(picture): name},
+                        set_widgets={"Crop": {"width": width, "height": height, "x": 0, "y": 0}})
+        last: Exception | None = None
+        for _attempt in (1, 2):
+            try:
+                item = client.wait(client.queue(W.strip_meta(p.api)), timeout)
+            except ValueError as exc:
+                last = exc
+                continue
+            outs = item.get("outputs") if isinstance(item, dict) else None
+            outs = outs if isinstance(outs, dict) else {}
+            title = {node.get("_meta", {}).get("title"): nid for nid, node in p.api.items()}
+            got = reply_text(_history_text(outs.get(title.get("DD:save"), {})),
+                             _history_text(outs.get(title.get("Thinking"), {})))
+            if got:
+                return got
+            last = ValueError("review returned no review text")
+        raise ValueError("review returned no review text") from last
+
+    return ask

@@ -41,7 +41,22 @@
               "required": [
                 "id",
                 "fail_if"
-              ]
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "fail_if": {
+                  "type": "string"
+                },
+                "region": {
+                  "enum": [
+                    "feet",
+                    "thighs"
+                  ],
+                  "description": "Send only this band of the figure for this check."
+                }
+              }
             }
           },
           "prepare": {
@@ -60,6 +75,14 @@
           },
           "prepare_original": {
             "type": "boolean"
+          },
+          "view": {
+            "enum": [
+              "front",
+              "side",
+              "back"
+            ],
+            "description": "The silhouette a picture of this role is measured as (proportion measures, auto-tune)."
           }
         }
       }

@@ -1,0 +1,157 @@
+"""Auto-tune: review a still and edit that still until it passes, a fix is unknown, or the turn limit hits.
+
+Each edit is one turn; the starting picture is turn 0 and costs no generation. The edit prompt is only the
+correction (the checklist's fix library, or a proportion measure's small-step sentence), the seed changes every
+turn, and a repeated miss edits the newest still rather than redrawing. A role whose flow is ``rebuild`` stops
+instead of editing. The report (report.json + report.md next to the turns) keeps every in-between picture.
+
+``review(path) -> {verdict, failed, checks, [clauses], [proportion]}`` and
+``edit(prompt, negatives, turn, current_path, target_path) -> path`` are callables, so the loop runs without a
+model; ``comfy_editor`` builds the real edit from the catalog's edit workflow (drivers/run.py).
+"""
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import Callable
+
+from depthdriver.drivers import proportion
+from depthdriver.drivers import review as vision
+
+DEFAULT_TURNS = 4
+
+
+def edit_prompt(adds: list[str]) -> str:
+    """The edit text for one turn: keep everything, change only what the fixes say."""
+    lines = [str(line).strip() for line in adds if str(line).strip()]
+    if not lines:
+        raise ValueError("tune edit needs a correction")
+    return ("Edit Picture 1. It is the still to change. Change only what this says. "
+            "Keep the pose, the camera, the framing, and the background. " + " ".join(lines))
+
+
+def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Callable[[Path], dict], edit: Callable,
+             *, turns: int = DEFAULT_TURNS, first_review: dict | None = None, gates: dict | None = None) -> dict:
+    """Drive review and an edit of the current still until pass, hold, rebuild, error, or the turn limit."""
+    image, dest = Path(image), Path(dest)
+    if turns < 1:
+        raise ValueError("turns must be at least 1")
+    if not image.is_file():
+        raise ValueError(f"no image {image}")
+    spec = vision.role_spec(checks_doc, role)
+    dest.mkdir(parents=True, exist_ok=True)
+    current = dest / "turn-0.png"
+    shutil.copy2(image, current)
+    report: dict = {"schema": "dd.tune/1", "role": role, "status": "error", "turns": 0, "limit": turns,
+                    "image": "turn-0.png", "steps": []}
+    made = 0
+    while True:
+        reviewed = first_review if first_review is not None and not report["steps"] else review(current)
+        first_review = None
+        failed = reviewed.get("failed")
+        if not isinstance(failed, list):
+            raise ValueError("review has no failed list")
+        step = _step(len(report["steps"]), current.name, reviewed)
+        report["steps"].append(step)
+        report["image"] = current.name
+        replace = None
+        if gates is not None and isinstance(reviewed.get("proportion"), dict):
+            replace = proportion.bound_map(reviewed["proportion"], gates)
+        plan = vision.correction_plan(checks_doc, spec, failed, clauses=reviewed.get("clauses"), replace=replace)
+        step["action"] = plan["action"]
+        if plan["action"] == "pass":
+            report["status"], report["turns"] = "pass", made
+            break
+        if plan["action"] != "prompt":
+            step["note"] = _stop_note(plan)
+            report["status"], report["turns"] = plan["action"], made
+            break
+        if made >= turns:
+            step["action"], step["note"] = "limit", "Turn limit. No further edit."
+            report["status"], report["turns"] = "limit", made
+            break
+        made += 1
+        target = dest / f"turn-{made}.png"
+        try:
+            got = edit(edit_prompt(plan["adds"]), list(plan["negatives"]), made, current, target)
+            step["note"] = f"Edited {current.name}."
+        except ValueError as exc:
+            step["action"], step["note"] = "error", str(exc)
+            report["status"], report["turns"] = "error", made - 1
+            break
+        got = Path(got)
+        if got.resolve() != target.resolve():
+            shutil.copy2(got, target)
+        current = target
+    _write_report(dest, report)
+    return report
+
+
+def comfy_editor(game, *, type_id: str, step: str, subject: str | None = None, seed: int = 1, workflow: str | None = None,
+                 client=None):
+    """The real edit: the catalog's edit workflow with the current still as Picture 1; the seed moves each turn."""
+    from depthdriver.drivers import run as runner
+
+    def edit(prompt: str, negatives: list[str], turn: int, current: Path, target: Path) -> Path:
+        p = runner.run(game, "edit", client=client, dest=target.parent / f"turn-{turn}-out", type_id=type_id, step=step,
+                       subject=subject, images=[Path(current)], prompt=prompt, negative=", ".join(negatives),
+                       seed=int(seed) + turn, workflow=workflow)
+        return Path(p.dest)
+
+    return edit
+
+
+def _step(turn: int, image: str, reviewed: dict) -> dict:
+    reasons = {}
+    for row in reviewed.get("checks") or []:
+        if isinstance(row, dict) and row.get("pass") is False:
+            reasons[str(row.get("id", ""))] = str(row.get("reason") or "")
+    failed = [str(item) for item in reviewed.get("failed") or []]
+    verdict = "pass" if not failed else "fail"
+    return {"turn": turn, "image": image, "verdict": verdict, "failed": failed, "reasons": reasons, "action": "", "note": ""}
+
+
+def _stop_note(plan: dict) -> str:
+    if plan["action"] == "rebuild":
+        return "Rebuild the mesh from a checklist-passing still. Do not present this render."
+    if plan["action"] == "hold":
+        missing = ", ".join(plan.get("unfixed") or [])
+        return f"No automatic fix for {missing}."
+    return ""
+
+
+def _write_report(dest: Path, report: dict) -> None:
+    (dest / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    status = report["status"]
+    lines = []
+    if status == "limit":
+        lines.append("# Tune stopped at the turn limit")
+        lines.append("")
+        lines.append(f"Role `{report['role']}` used {report['turns']} of {report['limit']} edits and the checklist still fails.")
+        lines.append("The images below are the in-between steps. They are not for approval.")
+    elif status == "pass":
+        lines.append("# Tune passed")
+        lines.append("")
+        lines.append(f"Role `{report['role']}` passed on turn {report['steps'][-1]['turn']}.")
+    else:
+        lines.append(f"# Tune stopped: {status}")
+        lines.append("")
+        lines.append(f"Role `{report['role']}`. The checklist did not pass.")
+    lines.append("")
+    for step in report["steps"]:
+        lines.append(f"## Turn {step['turn']}")
+        lines.append("")
+        lines.append(f"![]({step['image']})")
+        lines.append("")
+        failed = ", ".join(step["failed"]) or "none"
+        lines.append(f"{step['verdict'].upper()} failed={failed}")
+        for cid, reason in (step.get("reasons") or {}).items():
+            if reason:
+                lines.append(f"- {cid}: {reason}")
+        action = step.get("action") or ""
+        note = step.get("note") or ""
+        if action or note:
+            lines.append(f"Action: {action}. {note}".rstrip())
+        lines.append("")
+    (dest / "report.md").write_text("\n".join(lines), encoding="utf-8")

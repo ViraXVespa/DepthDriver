@@ -1,0 +1,127 @@
+"""Picture review driver (drivers/review.py) with a fake ask; no model runs."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.drivers import review as R
+
+DOC = {
+    "schema": "dd.checks/1",
+    "fix_library": {"one_thing": {"add": "Exactly one subject.", "negative": "extra subject"},
+                    "magenta": {"add": "A flat magenta background.", "negative": "scenery"}},
+    "optional": {"isolated": [{"id": "feet", "fail_if": "The feet are blocks.", "region": "feet"}]},
+    "roles": {"isolated": {"flow": "prompt", "checks": [{"id": "one_thing", "fail_if": "More than one subject."},
+                                                         {"id": "magenta", "fail_if": "The background is not flat magenta."}]},
+              "mesh": {"flow": "rebuild", "checks": [{"id": "one_thing", "fail_if": "x"}]}},
+}
+
+
+def reply(ids_pass: dict) -> str:
+    return json.dumps({"verdict": "pass", "checks": [{"id": k, "pass": v, "reason": "r"} for k, v in ids_pass.items()]})
+
+
+class Parse(unittest.TestCase):
+    def test_parse_fails_closed(self):
+        self.assertEqual(R.parse_review(reply({"a": True, "b": False}), ["a", "b"])["failed"], ["b"])
+        with self.assertRaises(ValueError):
+            R.parse_review(reply({"a": True}), ["a", "b"])
+        with self.assertRaises(ValueError):
+            R.parse_review(reply({"a": True, "z": True}), ["a"])
+        self.assertEqual(R.kept_checks(json.dumps({"checks": [{"id": "/no_think", "pass": True}, {"id": "a", "pass": True}]}), ["a"])["a"]["pass"], True)
+
+    def test_json_in_thinking_trace(self):
+        self.assertEqual(json.loads(R.reply_text("", 'thinking... {"checks": []} done'))["checks"], [])
+
+    def test_clauses(self):
+        rows = R.clauses_from("A red fox. Required and clearly visible: x.", "dog, , cat")
+        self.assertEqual([r["kind"] for r in rows], ["present", "absent", "absent"])
+        self.assertTrue(R.clause_checks(rows)[1]["fail_if"].startswith("This is visible"))
+
+    def test_spec_and_optional(self):
+        self.assertEqual(len(R.spec_for(DOC, "isolated", ["feet"])["checks"]), 3)
+        with self.assertRaises(ValueError):
+            R.spec_for(DOC, "isolated", ["nope"])
+        with self.assertRaises(ValueError):
+            R.role_spec(DOC, "unknown")
+
+
+class Plan(unittest.TestCase):
+    def test_correction_plan(self):
+        spec = R.role_spec(DOC, "isolated")
+        plan = R.correction_plan(DOC, spec, ["magenta"])
+        self.assertEqual(plan["action"], "prompt")
+        self.assertEqual(plan["negatives"], ["scenery"])
+        self.assertEqual(R.correction_plan(DOC, spec, ["mystery"])["action"], "hold")
+        self.assertEqual(R.correction_plan(DOC, R.role_spec(DOC, "mesh"), ["one_thing"])["action"], "rebuild")
+        p, n = R.patch_prompt("A fox.", "dog", plan["adds"], plan["negatives"])
+        self.assertEqual((p, n), ("A fox. A flat magenta background.", "dog, scenery"))
+        self.assertEqual(R.patch_prompt(p, n, plan["adds"], plan["negatives"]), (p, n))
+
+
+class Loop(unittest.TestCase):
+    def test_one_check_per_ask_and_region_crop(self):
+        asked = []
+
+        def ask(pic, text):
+            cid = [line.split(":")[0][2:] for line in text.splitlines() if line.startswith("- ")][0]
+            asked.append((Path(pic).name, cid))
+            return reply({cid: cid != "magenta"})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Path(tmp) / "hero.png"
+            im = Image.new("RGBA", (64, 128), (0, 0, 0, 0))
+            for y in range(10, 120):
+                for x in range(24, 40):
+                    im.putpixel((x, y), (200, 180, 160, 255))
+            im.save(pic)
+            before = pic.read_bytes()
+            got = R.review_image(DOC, pic, "isolated", ask, extra=["feet"], prompt="A fox.", log=lambda _m: None)
+            self.assertEqual(got["failed"], ["magenta"])
+            self.assertEqual(got["verdict"], "fail")
+            self.assertEqual(len(asked), 4)  # 3 role checks + 1 prompt clause
+            self.assertIn(("hero-feet.png", "feet"), asked)
+            self.assertEqual(pic.read_bytes(), before)
+
+    def test_split_when_reply_misses_ids(self):
+        calls = []
+
+        def ask(pic, text):
+            ids = [line.split(":")[0][2:] for line in text.splitlines() if line.startswith("- ")]
+            calls.append(ids)
+            return reply({ids[0]: True})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Path(tmp) / "p.png"
+            Image.new("RGB", (8, 8)).save(pic)
+            out = R._review_spec(ask, pic, {"checks": [{"id": "a", "fail_if": "x"}, {"id": "b", "fail_if": "y"}]}, "t", lambda _m: None)
+        self.assertEqual(out["verdict"], "pass")
+        self.assertEqual(calls[0], ["a", "b"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class Workflow(unittest.TestCase):
+    def test_review_plan_sends_the_ask_alone(self):
+        from tests.helpers import cleanup, fresh_game
+        from depthdriver.config.load import load_game
+        from depthdriver.comfy import workflows as W
+        from depthdriver.drivers import run
+
+        root = fresh_game()
+        try:
+            game = load_game(root)
+            p = run.plan(game, "review", type_id="review", step="review", images=[Path("x.png")], prompt="ASK",
+                         set_widgets={"Crop": {"width": 40, "height": 30, "x": 0, "y": 0}})
+            gen = [n for _i, n in W.by_class(p.api, "TextGenerateV2")][0]
+            self.assertEqual(gen["inputs"]["prompt"], "ASK")
+            crop = [n for _i, n in W.by_class(p.api, "ImageCrop")][0]
+            self.assertEqual((crop["inputs"]["width"], crop["inputs"]["height"]), (40, 30))
+        finally:
+            cleanup(root)

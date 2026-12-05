@@ -60,6 +60,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     w = choose(game, kind, workflow=workflow, recipe_model=recipe.get("model"), host=host)
     ui = W.load(shared("workflows") / w["file"])
     composed = compose(game, type_id, step, kind=w["kind"], fields=fields, adjust=adjust, prompt=prompt, negative=negative)
+    if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references
+        composed = dict(composed, prompt=prompt or "", negative="", refs=[])
     pictures = [Path(p) for p in images or []]
     if w["kind"] in PICTURE_KINDS:
         pictures += [Path(r) for r in composed["refs"] if Path(r).is_file()]

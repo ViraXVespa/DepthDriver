@@ -1,0 +1,164 @@
+"""Silhouette and mesh measures (drivers/proportion.py). Synthetic T-pose masks and box meshes only."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.drivers import proportion as P
+from depthdriver.mesh import glb
+
+
+def _stamp(mask, w, x0, x1, y0, y1):
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            mask[y * w + x] = 1
+
+
+def figure(w, h, *, head, chest, thigh, calf, side, gap=10):
+    mask = bytearray(w * h)
+    cx = w // 2
+    _stamp(mask, w, cx - head // 2, cx + head // 2, 16, 74)
+    _stamp(mask, w, cx - 8, cx + 8, 66, 96)
+    _stamp(mask, w, 8, w - 8, 84, 100)
+    _stamp(mask, w, cx - chest // 2, cx + chest // 2, 92, 158)
+    if side:
+        _stamp(mask, w, cx - max(chest, thigh) // 2, cx + max(chest, thigh) // 2, 150, 176)
+        _stamp(mask, w, cx - thigh // 2, cx + thigh // 2, 168, 236)
+        _stamp(mask, w, cx - calf // 2, cx + calf // 2, 228, 286)
+        _stamp(mask, w, cx - 12, cx + 12, 278, 300)
+    else:
+        _stamp(mask, w, cx - gap - thigh, cx + gap + thigh, 150, 176)
+        _stamp(mask, w, cx - gap - thigh, cx - gap, 168, 236)
+        _stamp(mask, w, cx + gap, cx + gap + thigh, 168, 236)
+        _stamp(mask, w, cx - gap - calf, cx - gap, 228, 286)
+        _stamp(mask, w, cx + gap, cx + gap + calf, 228, 286)
+        _stamp(mask, w, cx - gap - 12, cx - gap, 278, 300)
+        _stamp(mask, w, cx + gap, cx + gap + 12, 278, 300)
+    return mask
+
+
+def spec():
+    return {"measures": [
+        {"id": "head", "view": "front", "min": 0.75, "max": 1.20},
+        {"id": "thigh", "view": "front", "max": 0.50},
+        {"id": "calf", "view": "front", "max": 0.32},
+        {"id": "ears", "view": "front"},
+        {"id": "head", "view": "side", "min": 0.90, "max": 1.90},
+        {"id": "thigh", "view": "side", "max": 0.95},
+        {"id": "calf", "view": "side", "max": 0.72},
+    ], "deltas": {"head": 0.15, "thigh": 0.12, "calf": 0.10}}
+
+
+def plate(mask, w=220, h=320):
+    im = Image.new("RGB", (w, h), (199, 30, 191))
+    px = im.load()
+    for i, on in enumerate(mask):
+        if on:
+            px[i % w, i // w] = (235, 200, 180)
+    return im
+
+
+def box(origin, x0, x1, y0, y1, z0, z1):
+    verts = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    quads = ((0, 1, 2, 3), (4, 6, 5, 7), (0, 4, 5, 1), (3, 2, 6, 7), (0, 3, 7, 4), (1, 5, 6, 2))
+    faces = []
+    for a, b, c, d in quads:
+        faces += [(origin + a, origin + b, origin + c), (origin + a, origin + c, origin + d)]
+    return verts, faces
+
+
+def mannequin(path, head_half):
+    parts = [box(0, -head_half, head_half, 1.55, 1.95, -0.18, 0.18), box(8, -0.18, 0.18, 1.05, 1.48, -0.14, 0.14),
+             box(16, -1.0, 1.0, 1.40, 1.52, -0.04, 0.04), box(24, -0.24, -0.12, 0.45, 1.02, -0.08, 0.08),
+             box(32, 0.12, 0.24, 0.45, 1.02, -0.08, 0.08), box(40, -0.20, -0.12, 0.05, 0.42, -0.06, 0.06),
+             box(48, 0.12, 0.20, 0.05, 0.42, -0.06, 0.06)]
+    pts, tris = [], []
+    for v, f in parts:
+        pts += v
+        tris += f
+    glb.write_glb(path, pts, tris)
+
+
+class Gates(unittest.TestCase):
+    def test_needs_a_list_and_known_measures(self):
+        with self.assertRaises(ValueError):
+            P.gates_for({})
+        with self.assertRaises(ValueError):
+            P.gates_for({"measures": [{"id": "roof", "view": "front", "max": 1}]})
+        self.assertIn("thigh_thick", P.gate_names(P.gates_for(spec())))
+
+    def test_bound_sentence_is_a_small_step(self):
+        line = P.bound_map({"view": "front", "failed": ["thigh_thick"], "thigh_ratio": 0.51},
+                           P.gates_for({"measures": [{"id": "thigh", "view": "front", "min": 0.44, "max": 0.50}]}))["thigh_thick"]
+        self.assertIn("0.51", line)
+        self.assertIn("a little slimmer", line)
+
+    def test_still_view_comes_from_the_role(self):
+        self.assertEqual(P.still_view({"view": "side"}), "side")
+        self.assertIsNone(P.still_view({}))
+
+
+class Masks(unittest.TestCase):
+    def setUp(self):
+        self.gates = P.gates_for(spec())
+
+    def test_slim_front_passes_and_listed_failures_fail(self):
+        slim = P.measure_mask(figure(220, 320, head=40, chest=36, thigh=14, calf=10, side=False), 220, 320, self.gates)
+        self.assertTrue(slim["ok"], slim["reason"])
+        self.assertIsNone(P.proportion_review(slim))
+        giant = P.measure_mask(figure(220, 320, head=90, chest=36, thigh=14, calf=10, side=False), 220, 320, self.gates)
+        self.assertIn("head_wide", giant["failed"])
+        thick = P.measure_mask(figure(220, 320, head=40, chest=36, thigh=22, calf=10, side=False), 220, 320, self.gates)
+        self.assertIn("thigh_thick", thick["failed"])
+        self.assertIsNotNone(P.proportion_review(thick))
+
+    def test_only_listed_measures_run(self):
+        aspect = P.gates_for({"measures": [{"id": "aspect", "view": "any", "max": 3}]})
+        r = P.measure_mask(figure(220, 320, head=90, chest=36, thigh=14, calf=10, side=False), 220, 320, aspect)
+        self.assertTrue(r["ok"], r["reason"])
+
+    def test_ears_flag_and_views(self):
+        eared = bytearray(figure(220, 320, head=40, chest=36, thigh=14, calf=10, side=False))
+        for y in range(50, 64):
+            for x in list(range(84, 94)) + list(range(126, 136)):
+                eared[y * 220 + x] = 1
+        self.assertIn("no_ears", P.measure_mask(eared, 220, 320, self.gates)["failed"])
+        back = P.measure_mask(eared, 220, 320, self.gates, view="back")
+        self.assertEqual(back["failed"], [])
+        side = P.measure_mask(figure(220, 320, head=40, chest=32, thigh=24, calf=18, side=True), 220, 320, self.gates, view="side")
+        self.assertTrue(side["ok"], side["reason"])
+
+    def test_measure_image_on_a_magenta_plate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.png"
+            plate(figure(220, 320, head=40, chest=36, thigh=14, calf=10, side=False)).save(path)
+            self.assertTrue(P.measure_image(path, self.gates, view="front")["ok"])
+
+    def test_reference_drift(self):
+        slim = P.measure_mask(figure(220, 320, head=40, chest=36, thigh=14, calf=10, side=False), 220, 320, self.gates)
+        with tempfile.TemporaryDirectory() as tmp:
+            first = P.with_reference(Path(tmp), "hero", slim, self.gates["deltas"], gates=self.gates)
+            self.assertTrue(first["ok"])
+            self.assertTrue((Path(tmp) / "gen" / "hero-proportion-ref.json").is_file())
+            drifted = dict(slim, head_ratio=round(slim["head_ratio"] + 0.2, 3))
+            second = P.with_reference(Path(tmp), "hero", drifted, self.gates["deltas"], gates=self.gates)
+            self.assertIn("proportion_mismatch", second["failed"])
+
+
+class Mesh(unittest.TestCase):
+    def test_box_mannequin(self):
+        gates = P.gates_for(spec())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "body.glb"
+            mannequin(path, 0.20)
+            self.assertTrue(P.check_glb(path, gates)["ok"])
+            mannequin(path, 0.42)
+            huge = P.check_glb(path, gates)
+            self.assertTrue(any("head_wide" in f for f in huge["failed"]), huge["reason"])
+
+
+if __name__ == "__main__":
+    unittest.main()
