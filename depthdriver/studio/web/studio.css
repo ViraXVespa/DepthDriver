@@ -163,3 +163,18 @@ body:has(input:focus, textarea:focus, select:focus) .tabs { display: none; }
 /* Tappable chips and the job pill stay finger-sized. */
 button.chip, a.chip { min-height: 40px; padding: 6px 12px; font-size: 13px; }
 .pill { min-height: 36px; }
+/* Working / Broken / Untested marks */
+.chip.mark-working { background: #183a26; border-color: var(--good); color: var(--good); }
+.chip.mark-broken { background: #4a1d1b; border-color: var(--bad); color: #ffb4ab; }
+.chip.mark-untested { color: var(--muted); border-style: dashed; }
+.note-input { width: 100%; min-height: 72px; resize: vertical; }
+ul.notes { list-style: none; padding: 0; margin: 6px 0; }
+ul.notes li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line, #2f2a3b); }
+.ask-card h2 { margin-top: 0; }
+.build-sec h3 { margin-bottom: 4px; }
+.build-sec .about { margin-top: 0; }
+.build-row { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.build-row > .item { border: 0; margin: 0; }
+.build-row ul.notes { padding: 0 12px 8px; margin: 0; }
+/* A toast never covers an open sheet's buttons. */
+.sheet:not([hidden]) ~ .toast { top: 64px; bottom: auto; }

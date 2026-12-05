@@ -1,7 +1,8 @@
 // Home picker, type lists, new subject, coverage.
 import { get, post } from "./api.js";
 import { app, go, loadSubjects } from "./state.js";
-import { errorBox, h, toast, when } from "./ui.js";
+import { closeSheet, errorBox, h, openSheet, toast, when } from "./ui.js";
+import { loadMarks, markChip, markRow, stepNotes } from "./marks.js";
 import { human } from "./subject_ui.js";
 
 const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
@@ -104,43 +105,67 @@ export async function newSubject({ params, query }) {
   return { title: `New ${human(type).toLowerCase()}`, node: form, tab: "home", back: `#/type/${type}` };
 }
 
-// What is not set up yet: model setups, then each type's steps with actions not set up.
-const SETUP_WORD = { ready: "Ready", partial: "Partly ready", missing: "Not built" };
+// The Build list: what to build or fix next. The same rows as the game's BUILD.md, which the PC rewrites on every change.
+const SETUP_KIND = { still: "Pictures", edit: "Changing pictures", "multi-ref-still": "Pictures from several references", review: "Checking pictures",
+  mesh: "3D models", refine: "Refining 3D", inpaint: "Masked fixes", tile: "Tiles", "wang-tile": "Tile edges", frames: "Flat frames", video: "Video", audio: "Sound" };
 
-function leftToBuild() {
+function buildRow(r, onChange) {
+  if (r.kind === "workflow" || r.kind === "action") {
+    const sub = r.kind === "workflow" ? [r.models, r.picked ? "this game uses it" : null, r.port ? `arrives in ${r.port}` : null].filter(Boolean).join(" - ") : "An action on a step";
+    const row = markRow({ scope: r.scope, key: r.key, title: r.label, sub, onChange });
+    if (!r.notes || !r.notes.length) return row;
+    return h("div", { class: "build-row" }, row, h("ul", { class: "notes small" }, r.notes.slice(-3).map((n) => h("li", {}, n.text, h("small", { class: "muted" }, n.at ? ` - ${when(n.at)}` : "")))));
+  }
+  if (r.kind === "step") {
+    return h("button", { class: "item block", onclick: () => openSheet(h("h2", {}, r.label), stepNotes(r.key, () => { closeSheet(); onChange(); }),
+      h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Close")) },
+    h("div", { class: "grow" }, h("b", {}, r.label), h("ul", { class: "notes small" }, r.notes.map((n) => h("li", {}, n.text)))));
+  }
+  if (r.kind === "unwired") {
+    return h("details", { class: "item block" }, h("summary", {}, h("b", {}, r.label), h("small", { class: "muted" }, ` - ${r.where.length} step${r.where.length === 1 ? "" : "s"}${r.port ? ", arrives in " + r.port : ""}`)),
+      h("p", { class: "small" }, r.where.join(", ")));
+  }
+  return h("div", { class: "item block" }, h("div", { class: "grow" }, h("b", {}, human(r.label)), r.text ? h("small", {}, r.text) : null, r.port ? h("small", { class: "muted" }, `Planned for ${r.port}`) : null));
+}
+
+async function buildList(onChange) {
+  const res = await get("/build");
+  if (!res.ok) return errorBox(res.data);
+  await loadMarks();
+  const b = res.data, c = b.counts;
+  const secs = b.sections;
   const reg = app.info.registry;
   const setups = Object.entries(reg.setups);
-  const off = Object.entries(reg.actions).filter(([, a]) => !a.wired);
-  const types = Object.entries(reg.types).map(([t, spec]) => {
-    const rows = spec.steps.map((st) => ({ st, gaps: st.actions.filter(missing) })).filter((r) => r.gaps.length || r.st.open);
-    return { t, rows };
-  }).filter((x) => x.rows.length);
-  const word = (id) => reg.actions[id].label;
-  // Wired status, not this mode's: practice mode runs everything, but the list is what real mode lacks.
-  function missing(a) { return !a.wired || (a.recipe && !reg.recipes_ready.includes(a.recipe)); }
   return h("div", {},
-    h("p", { class: "small muted" }, app.info.simulated
-      ? "Practice mode runs all of these with made-up results. In real mode each one says “Not set up yet” until it is built."
-      : "Each of these says “Not set up yet” until it is built. Practice mode runs them with made-up results."),
-    h("h3", {}, `Model setups (${setups.filter(([, s]) => s.status !== "ready").length} to build)`),
-    h("div", { class: "list" }, setups.map(([id, s]) => h("div", { class: "item" },
-      h("div", { class: "grow" }, h("b", {}, s.label), h("small", {}, s.models)),
-      h("span", { class: "badge " + (s.status === "ready" ? "approved" : s.status === "partial" ? "pending" : "rejected") }, SETUP_WORD[s.status])))),
-    h("h3", {}, `Actions not set up (${off.length})`),
-    h("div", { class: "list" }, off.map(([id, a]) => h("details", { class: "item block" }, h("summary", {}, h("b", {}, a.label)),
-      h("p", { class: "small" }, a.inputs ? `Uses: ${a.inputs}` : ""), h("p", { class: "small muted" }, a.setup ? `Setup: ${reg.setups[a.setup].label}` : "No model needed")))),
-    h("h3", {}, "By type"),
-    types.map(({ t, rows }) => h("details", { class: "card" }, h("summary", {}, `${human(t)} (${rows.length} step${rows.length === 1 ? "" : "s"})`),
-      h("ul", { class: "small" }, rows.map(({ st, gaps }) => h("li", {}, h("b", {}, st.label), ": ",
-        gaps.length ? gaps.map((g) => word(g.id) + (g.wired ? " (needs its default recipe)" : "")).join(", ") : "",
-        st.open ? h("span", { class: "muted" }, (gaps.length ? ". " : "") + "Still to decide: " + st.open) : null))))));
+    h("div", { class: "card" },
+      h("div", { class: "row between" }, h("b", {}, "Build list"), app.info.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
+      h("div", { class: "row", style: { marginTop: "8px", flexWrap: "wrap", gap: "6px" } },
+        markChip("broken"), h("span", { class: "small" }, String(c.broken)), markChip("untested"), h("span", { class: "small" }, String(c.untested)),
+        markChip("working"), h("span", { class: "small" }, String(c.working)), h("span", { class: "chip locked" }, "Not built"), h("span", { class: "small" }, String(c.missing + c.unwired))),
+      h("p", { class: "small muted" }, "Broken first, then Untested, then what is not built yet. Tap a row to mark it or add a note. " +
+        (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode." : "The game's Build list file updates on every change."))),
+    secs.map((sec) => h("section", { class: "build-sec", "data-sec": sec.id },
+      h("h3", {}, `${sec.title} (${sec.rows.length})`),
+      sec.rows.length ? [h("p", { class: "small muted about" }, sec.about.replace(/ \([^)]*\)/g, "")),
+        sec.rows.length > 8 && sec.id !== "broken" ? h("details", { class: "card" }, h("summary", {}, `Show all ${sec.rows.length}`), h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange))))
+          : h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange)))]
+        : h("p", { class: "small muted" }, "Nothing here."))),
+    h("h3", {}, "Every model setup"),
+    h("details", { class: "card" }, h("summary", {}, `Mark any of the ${setups.length} setups`),
+      h("div", { class: "list" }, setups.map(([id, st]) => markRow({ scope: "workflows", key: id, title: st.label,
+        sub: [SETUP_KIND[st.kind] || human(st.kind), st.status === "missing" ? "not saved yet" : "saved"].join(" - "), onChange })))));
 }
 
 export async function coverage({ query }) {
   const show = query.show === "build" ? "build" : "slots";
-  const seg = h("div", { class: "seg" }, [["slots", "Game slots"], ["build", "Left to build"]].map(([v, l]) =>
+  const seg = h("div", { class: "seg" }, [["slots", "Game slots"], ["build", "Build list"]].map(([v, l]) =>
     h("button", { class: v === show ? "on" : "", onclick: () => go(v === "build" ? "#/coverage?show=build" : "#/coverage") }, l)));
-  if (show === "build") return { title: "Coverage", node: h("div", {}, seg, h("div", { style: { height: "8px" } }), leftToBuild()), tab: "coverage" };
+  if (show === "build") {
+    const holder = h("div");
+    const draw = async () => { const y = window.scrollY; holder.replaceChildren(await buildList(draw)); window.scrollTo(0, y); };
+    await draw();
+    return { title: "Coverage", node: h("div", {}, seg, h("div", { style: { height: "8px" } }), holder), tab: "coverage" };
+  }
   const res = await get("/coverage");
   if (!res.ok) return { title: "Coverage", node: errorBox(res.data), tab: "coverage" };
   const cov = res.data;

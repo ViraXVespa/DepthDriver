@@ -195,7 +195,7 @@ export async function action({ params, query }) {
   if (notReady(s, cmd)) {
     return { title: actionLabel(cmd), back, tab: "home", node: h("div", {},
       h("div", { class: "card locked-card" }, h("b", {}, "Not set up yet"),
-        h("p", { class: "muted" }, `${actionLabel(cmd)} on ${s.label} is not set up yet. It works in practice mode. See Coverage, Left to build.`),
+        h("p", { class: "muted" }, `${actionLabel(cmd)} on ${s.label} is not set up yet. It works in practice mode. It is on the Build list under Coverage.`),
         h("a", { class: "btn full", href: "#/coverage?show=build" }, "See what is left to build"))) };
   }
   const from = data.stills.find((x) => x.path === query.from);

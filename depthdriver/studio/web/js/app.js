@@ -9,6 +9,7 @@ import { step, subject } from "./views_subject.js";
 import { action, adjust, picture } from "./views_picture.js";
 import { jobView, jobsView } from "./views_media.js";
 import { actionLabel } from "./subject_ui.js";
+import { askSheet } from "./marks.js";
 
 const toSubject = ({ params }) => { location.replace(`#/s/${params[0]}`); return { title: "" }; };
 const toHome = () => { location.replace("#/"); return { title: "" }; };
@@ -66,6 +67,17 @@ async function render() {
 
 back.onclick = () => { location.hash = backTarget; };
 
+// After a run this phone started: "Did that work?" (the job page shows the same question in place).
+const asked = new Set();
+async function maybeAsk(job) {
+  if (!job.ask || asked.has(job.id) || !jobs.mine(job.id) || location.hash === `#/job/${job.id}`) return;
+  if (!document.getElementById("sheet").hidden) return;
+  asked.add(job.id);
+  const where = job.step ? (((app.info.steps[(app.subjects || []).find((s) => s.id === job.subject)?.type] || []).find((x) => x.id === job.step) || {}).label || "") : "";
+  const answered = await askSheet(job, `${actionLabel(job.cmd)}${where ? " on " + where : ""} finished.`);
+  if (answered && location.hash.startsWith("#/s/")) render();
+}
+
 function badges() {
   const act = jobs.active();
   const pill = document.getElementById("jobs-pill");
@@ -105,7 +117,12 @@ async function boot() {
   if (!res.ok) { view.replaceChildren(errorBox(res.data, h("details", { class: "small" }, h("summary", {}, "Details"), h("p", { class: "mono" }, "dd studio")))); return; }
   document.getElementById("sim-banner").hidden = !app.info.simulated;
   await notify.setup();
-  jobs.subscribe((job, finished) => { badges(); if (finished && job && job.subject && location.hash.startsWith(`#/s/${job.subject}`) && !location.hash.includes("/do/") && !location.hash.includes("/adjust")) render(); });
+  jobs.subscribe(async (job, finished) => {
+    badges();
+    if (!finished || !job) return;
+    if (job.subject && location.hash.startsWith(`#/s/${job.subject}`) && !location.hash.includes("/do/") && !location.hash.includes("/adjust")) await render();
+    maybeAsk(job);
+  });
   window.addEventListener("hashchange", render);
   await render();
   await jobs.refresh();

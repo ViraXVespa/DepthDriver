@@ -3,6 +3,7 @@ import * as jobs from "./jobs.js";
 import * as notify from "./notify.js";
 import { app, command, go, loadSubjects } from "./state.js";
 import { errorBox, h, when } from "./ui.js";
+import { answerLine, askCard } from "./marks.js";
 import { actionLabel, details, subjectName, techRows, thumb } from "./subject_ui.js";
 import { jobWord } from "./views_subject.js";
 
@@ -49,7 +50,7 @@ export async function jobView({ params }) {
   if (!app.subjects) await loadSubjects();
   let job = jobs.byId(id) && jobs.byId(id).events && jobs.byId(id).events.length ? jobs.byId(id) : await jobs.load(id);
   if (!job) return { title: "Work", node: errorBox({ error: "This work is no longer listed." }), back: "#/jobs" };
-  const head = h("div"), bar = h("div"), result = h("div"), actions = h("div");
+  const head = h("div"), bar = h("div"), result = h("div"), actions = h("div"), ask = h("div");
   const log = h("pre", { class: "log" });
   const tech = h("div");
   function draw(j) {
@@ -60,6 +61,7 @@ export async function jobView({ params }) {
     log.textContent = (j.events || []).filter((e) => e.kind === "log" || e.kind === "stage").map((e) => (e.kind === "stage" ? "== " : "") + e.msg).join("\n");
     tech.replaceChildren(techRows([["command", j.cmd], ["job", j.id], ["step", j.step || "-"], ["settings", j.args || {}], j.result ? ["result", j.result] : null]));
     result.replaceChildren(...[j.error ? errorBox({ error: j.error }) : null, !jobs.isActive(j) && j.result ? resultView(j) : null].filter(Boolean));
+    ask.replaceChildren(...[!jobs.isActive(j) && j.ask ? askCard(j, { onDone: async () => draw(await jobs.load(id)) }) : null, answerLine(j)].filter(Boolean));
     actions.replaceChildren(...[
       jobs.isActive(j) ? h("button", { class: "btn bad full", onclick: () => jobs.cancel(j.id) }, "Cancel") : null,
       j.subject && j.step ? h("a", { class: "btn primary full", href: `#/s/${j.subject}/step/${j.step}`, style: { marginTop: "8px" } }, "Back to the step") : null,
@@ -68,7 +70,7 @@ export async function jobView({ params }) {
   draw(job);
   app.cleanup = jobs.subscribe((j) => { if (j && j.id === id) draw(jobs.byId(id)); });
   if (jobs.isActive(job)) jobs.load(id);
-  const node = h("div", {}, h("div", { class: "card" }, head, bar), result, actions,
+  const node = h("div", {}, h("div", { class: "card" }, head, bar), result, ask, actions,
     details("Details", tech, log),
     h("p", { class: "small muted" }, "This runs on the PC. You can leave or reload; it keeps going."));
   return { title: actionLabel(job.cmd), node, back: job.subject && job.step ? `#/s/${job.subject}/step/${job.step}` : "#/jobs" };

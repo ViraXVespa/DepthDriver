@@ -4,6 +4,7 @@ import { fileUrl, get, post } from "./api.js";
 import * as jobs from "./jobs.js";
 import { fieldsEditor, schemaEditor } from "./fields.js";
 import { app, go, loadSubjects } from "./state.js";
+import { loadMarks, markChip, markOf, markRow, stepNotes } from "./marks.js";
 import { closeSheet, errorBox, h, holdable, openSheet, showError, toast, when } from "./ui.js";
 import {
   actionLabel, banners, details, finishStep, gateText, guarded, human, loadSubject, primaryFor, reopenStep,
@@ -84,6 +85,7 @@ export async function step({ params }) {
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
   const data = res.data;
   if (!app.subjects) await loadSubjects();
+  await loadMarks();
   const { subject: doc, steps } = data;
   const idx = steps.findIndex((s) => s.id === stepId);
   if (idx < 0) return { title: doc.name, node: errorBox({ error: "This step is not part of this subject." }), back: `#/s/${sid}` };
@@ -127,7 +129,7 @@ export async function step({ params }) {
       const off = notReady(s, cmd);
       more.push(h("a", { class: "item" + (gate && !gate.ok ? " disabled" : ""), href: gate && !gate.ok ? undefined : `#/s/${sid}/step/${s.id}/do/${cmd}` },
         h("div", { class: "grow" }, h("b", {}, actionLabel(cmd)), !off && gate && !gate.ok ? h("small", {}, gateText(gate)) : null),
-        off ? h("span", { class: "chip locked" }, "Not set up yet") : null));
+        off ? h("span", { class: "chip locked" }, "Not set up yet") : markChip(markOf("actions", `${doc.type}/${s.id}/${cmd}`).state)));
     }
     if (PROMPTED.some((a) => s.actions.includes(a))) more.push(h("a", { class: "item", href: `#/s/${sid}/step/${s.id}/adjust` }, h("div", { class: "grow" }, h("b", {}, "Adjust how pictures are made"),
       Object.keys(data.overrides[s.id] || {}).length > 1 ? h("small", {}, "Adjusted for this step") : null)));
@@ -147,10 +149,29 @@ export async function step({ params }) {
     !readOnly && s.available && TUNABLE.some((a) => s.actions.includes(a)) ? autotuneRow(sid, s) : null,
     more.length ? h("details", { class: "card more" }, h("summary", {}, "More actions"), h("div", { class: "list" }, more)) : null,
     body,
+    marksCard(doc, s),
     next ? h("a", { class: "btn ghost full", href: `#/s/${sid}/step/${next.id}`, style: { marginTop: "12px" } }, `Next: ${next.label}`) : null,
     details("Details", techRows([["step", s.id], ["kind", s.kind], ["actions", s.actions.join(", ") || "-"], ["not set up", (s.not_ready || []).join(", ") || "-"], ["status", s.status],
       ["approved", s.done_at || "-"], ["section data", s.kind === "start" || s.kind === "export" ? "-" : sectionData(doc, s.id)]])));
   return { title: `${doc.name}: ${s.label}`, node, back: `#/s/${sid}`, tab: "home" };
+}
+
+// Working / Broken for each action on this step, and notes on the step itself.
+function marksCard(doc, s) {
+  const key = `${doc.type}/${s.id}`;
+  const acts = s.actions.filter((cmd) => !guarded(doc.id).includes(cmd) && !notReady(s, cmd));
+  const broken = acts.filter((cmd) => markOf("actions", `${key}/${cmd}`).state === "broken").length;
+  const notes = markOf("steps", key).notes.length;
+  const summary = [broken ? `${broken} broken` : null, notes ? `${notes} note${notes === 1 ? "" : "s"}` : null].filter(Boolean).join(", ");
+  return h("details", { class: "card marks-card", open: !!broken },
+    h("summary", {}, "Does it work?" + (summary ? ` (${summary})` : "")),
+    h("p", { class: "small muted" }, "Untested things still run. Mark each one after you try it; Broken ones go to the top of the Build list."),
+    acts.length ? h("div", { class: "list" }, acts.map((cmd) => markRow({
+      scope: "actions", key: `${key}/${cmd}`, title: actionLabel(cmd), sub: s.label,
+      about: `${actionLabel(cmd)} on ${s.label} for every ${human(doc.type).toLowerCase()}.`, onChange: refresh,
+    }))) : h("p", { class: "small muted" }, "Nothing on this step runs yet."),
+    h("h3", {}, "Notes on this step"),
+    stepNotes(key));
 }
 
 const PROMPTED = ["generate", "tune", "smooth", "body", "edit", "variant", "icon", "tile"];
