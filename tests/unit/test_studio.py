@@ -122,6 +122,58 @@ class Guards(unittest.TestCase):
         self.assertEqual(job["status"], "done", job)
         self.assertTrue((self.root / "export/coin/gold.json").is_file())
 
+    def _pixel_picture(self, api, name, size):
+        from PIL import Image
+
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        path = gen / name
+        im = Image.new("RGBA", (size, size), (200, 40, 30, 255))
+        for x in range(size // 4, size // 2):
+            for y in range(size // 4, size // 2):
+                im.putpixel((x, y), (40, 160, 200, 255))
+        im.save(path)
+        return api.b.rel(path)
+
+    def test_pixel_runs_in_real_mode(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        rel = self._pixel_picture(api, "gold-128.png", 128)
+        self.assertNotIn("pixel", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("pixel", w.row("gold", "art")["not_ready"])
+        job = w.run("gold", "pixel", "art", {"image": rel})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        out = self.root / job["result"]["out"]
+        self.assertTrue(out.is_file(), job)
+        from PIL import Image
+
+        with Image.open(out) as im:
+            self.assertEqual(im.size, (64, 64), "minigame canvas is 64")
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual([s["path"] for s in stills], [job["result"]["out"]])
+
+    def test_pixel_rejects_a_picture_that_is_not_a_multiple(self):
+        import time
+
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        rel = self._pixel_picture(api, "gold-100.png", 100)
+        code, job = w.call("POST", "/jobs", {"cmd": "pixel", "subject": "gold", "step": "art", "args": {"image": rel}})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("not an integer multiple", job["error"])
+
     def test_hidden_files_never_listed(self):
         api = make_api(self.game, True)
         api.handle("POST", "/api/studio/subjects", {"type": "coin", "name": "Gold"})
