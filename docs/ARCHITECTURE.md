@@ -1,12 +1,14 @@
 # Architecture
 
 ```
-dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, profiles, studio, build-list, status, version
+dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, profiles, studio, build-list, status, img, version
 depthdriver/config/              find.py (which game), host.py (this machine), load.py (Game), schema.py (validator)
 depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
                                  jobs.py (job registry), catalog.py (actions, workflows, field presets),
                                  status.py (Working / Broken marks and notes), buildlist.py (BUILD.md, ROADMAP.md),
                                  profiles.py (hardware profiles: which workflow per kind, how each fits)
+depthdriver/imaging/             built-in image tools (crop, stack, compare, key, palette, ...), cli.py is `dd img`;
+                                 non-generative only, see TOOLS.md
 depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets),
                                  spec.yaml (milestones and open spec items for the Build list and the roadmap)
 depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend.py (real mode),

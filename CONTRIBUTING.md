@@ -71,8 +71,25 @@ workflow, and post-processes the result.
 - No graphs built in Python, no per-type copies of a workflow, no generation outside ComfyUI.
 - Allowed outside ComfyUI, because none of it generates: Blender (rigging, rendering), downscale, palette,
   packing, restack paste, Godot TileSet writing, and OpenCV checks.
+  The built-in [image tools](docs/TOOLS.md) (`dd img`, `depthdriver/imaging/`) cover crop, stacking, comparing,
+  keying and palette work; reuse them before writing a new helper.
 
 If your change generates something and it is not a workflow, it will be asked to become one.
+
+## Add an image tool
+
+The non-generative image steps live in `depthdriver/imaging/`, one focused module per kind of job, and are exposed as
+`dd img <tool>` in `depthdriver/imaging/cli.py`. A new tool:
+
+1. Goes in the module that fits (or a new small one), takes and returns Pillow images or plain data, and takes sizes,
+   colours and palettes as **parameters**. No pixel-art-only defaults and no game's names or colours.
+2. Gets a `dd img` entry: a `t_<name>` function returning a dict, a `_setup_<name>` for its options, and a line in the
+   registry. Use plain words in help text. A failed check sets `fail` (exit 1). Needing OpenCV means calling
+   `need_cv("name")` so the message is the install command, not a traceback.
+3. Gets a unit test on a tiny picture drawn in the test (no picture files), and a row in [docs/TOOLS.md](docs/TOOLS.md).
+
+Check it with `python -m unittest tests.unit.test_imaging`; run it once more with OpenCV hidden (the CLI test does this) so
+nothing outside the optional extra starts to need it.
 
 ## Add a workflow
 

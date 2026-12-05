@@ -254,6 +254,7 @@ tools/depthdriver`, then `python tools/depthdriver/dd.py ...` from the game repo
 | `dd studio` | start the phone studio (`--simulate` for practice mode) |
 | `dd build-list` | rewrite the game's `depthdriver/BUILD.md` (`--check` for CI) |
 | `dd status` | list the game's Working / Broken marks and notes |
+| `dd img` | image tools: crop, stack, compare, key, palette, ... (`dd img --help`; OpenCV checks need `pip install "depthdriver[cv]"`) |
 
 Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -269,6 +270,7 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITEC
 | 🛡️ | Protect list: actions the studio refuses on a subject you never want regenerated | works |
 | 🏷️ | Working / Broken / Untested marks, notes, "Did that work?" | works |
 | 📋 | Build list in the game repo, with a CI staleness check | works |
+| 🛠️ | Built-in image tools (`dd img`): crop, trim, stack, sheets, diff and heat maps, source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles; JSON output for agents ([docs/TOOLS.md](docs/TOOLS.md)) | works |
 | 🖥️ | Hardware profiles: 16 GB official baseline, 8 / 12 / 24 GB community recommendations | works (16 GB measured; others untested) |
 | 🎨 | Style lock composed into every run, model picker | M3 |
 | 🔍 | Picture checks and auto-tune (Qwen3-VL) | M4 |
