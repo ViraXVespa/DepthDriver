@@ -38,3 +38,61 @@ items:
   title: Hold to edit
   want: Holding anything the studio shows (for example an item an enemy drops) offers Edit and jumps straight to that thing's step.
   milestone: null
+- id: picker-fit
+  title: Model picker shows what fits
+  want: >-
+    The M3 model picker lists each kind's setups with how they fit this PC's hardware profile (Fits, Tight,
+    Heavy, Too big, Size not measured), the same words the Build page's "Every model setup" list shows in M2.
+  milestone: M3
+  roadmap_only: true
+- id: measure-estimates
+  title: Measure the estimated peaks
+  want: >-
+    Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks
+    (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and
+    turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8 and Qwen Image bf16.
+  milestone: null
+  roadmap_only: true
+- id: profile-8gb
+  title: Measure the 8 GB community setup
+  want: >-
+    profiles/8gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with an
+    8 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit.
+  milestone: null
+  roadmap_only: true
+- id: profile-12gb
+  title: Measure the 12 GB community setup
+  want: >-
+    profiles/12gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
+    12 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit. A
+    review model that fits 12 GB is also wanted.
+  milestone: null
+  roadmap_only: true
+- id: profile-24gb
+  title: Measure the 24 GB community setup
+  want: >-
+    profiles/24gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
+    24 GB card runs its picks, records peaks in its why lines (including Qwen Image bf16, unmeasured so far), and
+    changes the picks where they do not fit.
+  milestone: null
+  roadmap_only: true
+- id: game-data
+  title: One source of truth for the whole game
+  want: >-
+    DepthDriver holds everything about a game's things, not only their art: descriptions, lore, dialog, tags,
+    typed links between things (an enemy drops an item, an NPC lives in an area, an item uses an icon) and the
+    approved assets, in git-friendly files in the game repo. People edit it in plain words from the phone studio;
+    agents read and write it through the dd command and a JSON API; the game gets it through export. Planned;
+    design in progress.
+  milestone: null
+  roadmap_only: true
+- id: benchmarks
+  title: Benchmarks for model setups
+  want: >-
+    A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to
+    approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every
+    result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests
+    from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Planned;
+    design in progress.
+  milestone: null
+  roadmap_only: true

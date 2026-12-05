@@ -1,5 +1,10 @@
 # Studio requirements (generic)
 
+**Built for non-technical users first.** The studio is for the artist, writer, designer or teammate who has never
+opened ComfyUI or a terminal. Every screen is phone-first and in plain words; anything technical (file names,
+ids, model files, JSON) stays out of sight in collapsed Details panels, and the e2e run fails a screen that leaks it.
+Technical users get the `dd` command, the files and the JSON API on top of that, never instead of it.
+
 - A phone-first studio on the LAN. Two tabs: Home and Coverage. Plain words on every screen; no file names,
   ids or internal terms outside the collapsed Details panels.
 - Each subject walks Start, its type's steps, then Send to the game. Steps open in order; steps in one group
