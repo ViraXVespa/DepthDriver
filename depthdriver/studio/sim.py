@@ -45,6 +45,7 @@ class SimBackend(Backend):
             "DepthDriver practice-mode store. Nothing here is real output. Safe to delete.\n", encoding="utf-8")
         if not self.store.list_subjects():
             self._seed()
+        self.write_build()
 
     def _seed(self) -> None:
         """A few sample subjects from the first types in the game's order."""

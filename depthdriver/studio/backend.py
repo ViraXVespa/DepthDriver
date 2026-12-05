@@ -1,20 +1,23 @@
 """Real backend: the studio's adapter over the subject store and (as milestones land) the drivers.
 
-In M1 only store work is real: subjects, steps, approvals, links, flags and export. Every action
-DepthDriver has not ported yet raises NotWired; the page says "Not set up yet" and lists it under
-Coverage > Left to build. UI-owned fields live under `studio` on the record.
+Store work is real: subjects, steps, approvals (approved files are copied into the committed store),
+links, flags, export, and the Working / Broken marks in status.json with the generated Build list.
+Every action DepthDriver has not ported yet raises NotWired; the page says "Not set up yet" and the
+Build list shows it. UI-owned fields live under `studio` on the record.
 """
 from __future__ import annotations
 
 import base64
 import copy
 import re
+import shutil
 from pathlib import Path
 from urllib.parse import urlparse
 
 from depthdriver.config.load import Game
-from depthdriver.core import catalog, flow
+from depthdriver.core import buildlist, catalog, flow
 from depthdriver.core.jobs import Cancelled, Job
+from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store, now
 
 UI_KEY = "studio"
@@ -92,7 +95,7 @@ class ApiError(Exception):
 
 
 class NotWired(ApiError):
-    """DepthDriver has not ported this yet. `seam` names the gap on the Left to build list."""
+    """DepthDriver has not ported this yet. `seam` names the gap on the Build list."""
 
     def __init__(self, seam: str, message: str) -> None:
         super().__init__(501, f"Not set up yet: {message}", not_wired=seam)
@@ -126,6 +129,7 @@ class Backend:
         self.game = game
         self.layout = self._layout()
         self.store = Store(game, self.layout)
+        self.status = Status(game, self.layout.status)
         self.root = game.root
         self.commands = commands(game)
 
@@ -172,13 +176,15 @@ class Backend:
             "canvas": int(self.game.export["canvas_px"]),
             "views": list(VIEWS),
             "store_root": self.rel(self.layout.subjects),
+            "status_file": self.rel(self.layout.status),
+            "build_file": self.rel(self.layout.build),
             "wip_root": self.rel(self.layout.wip),
             "protect": self.game.protect,
             "reserved": self.game.reserved,
         }
 
     def registry(self) -> dict:
-        """What the Left to build page reads: workflows, actions, steps with gaps, game seams."""
+        """What the Build page reads: workflows, actions, steps with gaps, game seams."""
         actions = {a: {"label": s["label"], "wired": bool(s.get("wired")), "recipe": bool(s.get("recipe")), "inputs": s.get("inputs", ""),
                        "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
         setups = {w["id"]: {"label": w["label"], "models": (w.get("models") or {}).get("plain", ""), "kind": w["kind"],
@@ -206,6 +212,56 @@ class Backend:
         if picked and catalog.workflow(picked):
             return picked
         return next((w["id"] for w in catalog.workflows() if w["kind"] == kind), None)
+
+    # ---- marks and the Build list -------------------------------------------------
+    def marks(self) -> dict:
+        try:
+            return self.status.load()
+        except ValueError as exc:
+            raise ApiError(500, f"The marks file is damaged: {exc}") from None
+
+    def set_mark(self, body: dict) -> dict:
+        scope, key = str(body.get("scope") or ""), str(body.get("key") or "")
+        state = body.get("state") or None
+        try:
+            row = self.status.mark(scope, key, state=state, note=body.get("note"), by=body.get("by") or None)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self.write_build()
+        return {"scope": scope, "key": key, "row": row, "marks": self.marks()}
+
+    def delete_note(self, body: dict) -> dict:
+        scope, key = str(body.get("scope") or ""), str(body.get("key") or "")
+        try:
+            row = self.status.delete_note(scope, key, int(body.get("index", -1)))
+        except (TypeError, ValueError) as exc:
+            raise ApiError(400, str(exc)) from None
+        self.write_build()
+        return {"scope": scope, "key": key, "row": row, "marks": self.marks()}
+
+    def build_text(self) -> str:
+        return buildlist.game_markdown(self.game, self.marks())
+
+    def write_build(self) -> bool:
+        """Keep BUILD.md in step with the marks (the practice store writes its own copy under _sim)."""
+        return buildlist.write_if_changed(self.layout.build, self.build_text())
+
+    def build(self) -> dict:
+        marks = self.marks()
+        text = buildlist.game_markdown(self.game, marks)
+        on_disk = self.layout.build.read_text(encoding="utf-8") if self.layout.build.is_file() else None
+        return {"path": self.rel(self.layout.build), "markdown": text, "current": on_disk == text,
+                "marks": marks, **buildlist.game_rows(self.game, marks)}
+
+    def ask_about(self, cmd: str, subject_id: str | None, step: str | None) -> dict:
+        """What one "Did that work?" answer marks: the action on this step, and the workflow it ran."""
+        out: dict = {}
+        if subject_id and step:
+            out["action"] = f"{self._load(subject_id)['type']}/{step}/{cmd}"
+        wid = self.setup_for((self.commands.get(cmd) or {}).get("workflow_kind"))
+        if wid:
+            out["workflow"] = wid
+        return out
 
     def prompts(self) -> dict:
         """The standard description and avoid-list per type: the style lock (game-wide + per-type)."""
@@ -490,6 +546,14 @@ class Backend:
                 rows[row["path"]] = dict(row)
         for p in self._scan(doc["id"]):
             rows.setdefault(self.rel(p), {"path": self.rel(p)})
+        # An approved file whose scratch copy is gone still shows, from the committed store.
+        kept_of: dict[str, str] = {}
+        for key, appr in approvals.items():
+            kept = appr.get("kept")
+            if appr.get("state") == "approved" and kept and key not in rows and (self.root / kept).is_file():
+                old = next((r for r in ui.get("stills") or [] if r.get("path") == key), {})
+                rows[kept] = {**old, "path": kept, "kept_from": key}
+                kept_of[kept] = key
         out = []
         for rel, row in rows.items():
             p = self.root / rel
@@ -497,8 +561,9 @@ class Backend:
             row["kind"] = "mesh" if suffix in MESH_EXT else "sound" if suffix in SOUND_EXT else "clip" if row.get("clip") else "still"
             row["mtime"] = p.stat().st_mtime
             row["size"] = p.stat().st_size
-            appr = approvals.get(rel) or {}
+            appr = approvals.get(kept_of.get(rel, rel)) or {}
             row["state"] = appr.get("state", "pending")
+            row["kept"] = appr.get("kept") if appr.get("state") == "approved" else None
             role = (row.get("args") or {}).get("role") if isinstance(row.get("args"), dict) else None
             row["view"] = normalize_view(appr.get("view")) or infer_view(rel, role)
             row["view_set"] = bool(normalize_view(appr.get("view")))
@@ -547,15 +612,49 @@ class Backend:
         if has_view and view is None:
             raise ApiError(400, "view is front, side, back or other")
         ui = self._ui(doc)
-        old = ui["approvals"].get(rel) or {}
+        key = current.get("kept_from") or rel
+        old = ui["approvals"].get(key) or {}
         entry = {"state": state, "at": now()}
         if view or old.get("view"):
             entry["view"] = view or old["view"]
         if step or old.get("step"):
             entry["step"] = step or old["step"]
-        ui["approvals"][rel] = entry
+        if state == "approved":
+            entry["kept"] = self._keep(doc, key, old.get("kept"))
+        elif old.get("kept"):
+            self._unkeep(doc, old["kept"])
+        ui["approvals"][key] = entry
         self.store.save(doc, propagate=False)
-        return {"path": rel, "state": state, "view": entry.get("view") or infer_view(rel)}
+        return {"path": rel, "state": state, "view": entry.get("view") or infer_view(rel), "kept": entry.get("kept")}
+
+    def kept_dir(self, doc: dict) -> Path:
+        """Approved files live next to the record: subjects/<type>/<id>/ (committed; scratch is not)."""
+        return self.layout.subjects / doc["type"] / doc["id"]
+
+    def _keep(self, doc: dict, key: str, already: str | None) -> str:
+        src = self.root / key
+        if not src.is_file():
+            if already and (self.root / already).is_file():
+                return already
+            raise ApiError(404, "That file is gone from the scratch folder.")
+        folder = self.kept_dir(doc)
+        if src.resolve().parent == folder.resolve():
+            return key
+        dest = self.root / already if already else folder / src.name
+        if not already and dest.exists():  # another file with the same name is already kept
+            dest = folder / f"{src.parent.name}-{src.name}"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
+        return self.rel(dest)
+
+    def _unkeep(self, doc: dict, kept: str) -> None:
+        """Un-approving removes the committed copy; only ever inside this subject's own folder."""
+        path = (self.root / kept).resolve()
+        folder = self.kept_dir(doc).resolve()
+        if path.parent == folder and path.is_file():
+            path.unlink()
+            if not any(folder.iterdir()):
+                folder.rmdir()
 
     def register(self, subject_id: str | None, paths: list[Path], job: Job, extra: dict | None = None) -> list[dict]:
         if not subject_id or not paths or not self.store.exists(subject_id):

@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlparse
 
 from depthdriver.core import flow
 from depthdriver.core.jobs import Job, Registry
+from depthdriver.core.status import now_minute
 
 from .backend import ApiError, Backend, NotWired
 
@@ -36,10 +37,15 @@ class Api:
             ("POST", rf"/subjects/{sid}/clear", lambda q, body, sid: {"subject": self.b.clear_flag(sid, body)}),
             ("POST", rf"/subjects/{sid}/reference", lambda q, body, sid: {"reference": self.b.set_reference(sid, body)}),
             ("POST", rf"/subjects/{sid}/stills", lambda q, body, sid: self.b.set_still_state(sid, body)),
-            ("GET", r"/jobs", lambda q, body: {"jobs": self.jobs.rows()}),
+            ("GET", r"/status", lambda q, body: {"marks": self.b.marks(), "build_file": self.b.rel(self.b.layout.build)}),
+            ("POST", r"/status", lambda q, body: self.b.set_mark(body)),
+            ("POST", r"/status/notes/delete", lambda q, body: self.b.delete_note(body)),
+            ("GET", r"/build", lambda q, body: self.b.build()),
+            ("GET", r"/jobs", lambda q, body: {"jobs": [self._asks(r) for r in self.jobs.rows()]}),
             ("POST", r"/jobs", self.start_job),
             ("GET", r"/jobs/(?P<jid>[a-f0-9]+)", self.job),
             ("POST", r"/jobs/(?P<jid>[a-f0-9]+)/cancel", self.cancel_job),
+            ("POST", r"/jobs/(?P<jid>[a-f0-9]+)/worked", self.worked),
         ]
 
     def handle(self, method: str, raw_path: str, body: dict) -> tuple[int, dict]:
@@ -69,17 +75,51 @@ class Api:
             since = int(q.get("since") or 0)
         except ValueError:
             since = 0
-        return job.view(since)
+        return self._asks(job.view(since))
+
+    # ---- "Did that work?" ----------------------------------------------------------
+    ASK_STATUSES = ("done", "failed", "error")
+
+    def _asks(self, view: dict) -> dict:
+        """ask: the page should offer "Did that work?" (finished, not answered, something it ran is not Working yet)."""
+        about = view.get("ask_about") or {}
+        ask = False
+        if view.get("status") in self.ASK_STATUSES and not view.get("answer") and about:
+            marks = self.b.marks()
+            ask = any(self.b.status.state(scope, key, marks) != "working"
+                      for scope, key in (("actions", about.get("action")), ("workflows", about.get("workflow"))) if key)
+        view["ask"] = ask
+        return view
+
+    def worked(self, q: dict, body: dict, jid: str) -> dict:
+        job = self.jobs.get(jid)
+        if job is None:
+            raise ApiError(404, "no such job")
+        if job.status not in self.ASK_STATUSES:
+            raise ApiError(409, "Ask again when the job has finished.")
+        state = body.get("state")
+        if state not in ("working", "broken", "skip"):
+            raise ApiError(400, "state is working, broken or skip")
+        note = str(body.get("note") or "").strip()
+        about = job.ask_about or {}
+        which = body.get("marks") or ["action", "workflow"]
+        if state != "skip":
+            for part, scope in (("action", "actions"), ("workflow", "workflows")):
+                if part in which and about.get(part):
+                    self.b.set_mark({"scope": scope, "key": about[part], "state": state, "note": note or None, "by": body.get("by")})
+        job.answer = {"state": state, "at": now_minute(), **({"note": note} if note else {})}
+        self.jobs.save()
+        return self._asks(job.row())
 
     def cancel_job(self, q: dict, body: dict, jid: str) -> dict:
         job = self.jobs.get(jid)
         if job is None:
             raise ApiError(404, "no such job")
         if job.status not in ("queued", "running"):
-            return job.row()
+            return self._asks(job.row())
         self.b.cancel(job)
         job.emit("log", "cancel requested")
-        return job.row()
+        return self._asks(job.row())
 
     def show(self, sid: str) -> dict:
         busy = {j.step: j.id for j in self.jobs.jobs.values() if j.subject == sid and j.step and j.status in ("queued", "running")}
@@ -131,6 +171,7 @@ class Api:
                 raise ApiError(409, f"{flow.action_labels().get(busy.cmd, busy.cmd)} is running. One model job runs at a time; try again when it finishes.", busy=busy.row())
             job = Job(cmd, sid, args, gpu=spec["gpu"], simulated=self.b.simulated)
             job.step = step
+            job.ask_about = self.b.ask_about(cmd, sid, step)
             family = self.b.take_model(cmd, job.id, args)
             try:
                 job = self.jobs.start(job, run)
@@ -138,4 +179,4 @@ class Api:
                 if family:
                     self.b.give_model(job.id)
                 raise
-        return job.row()
+        return self._asks(job.row())

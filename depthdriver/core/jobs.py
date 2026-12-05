@@ -39,6 +39,8 @@ class Job:
         self.cancel_requested = False
         self.cancel_hook: Callable[[], None] | None = None
         self.step: str | None = None
+        self.ask_about: dict = {}       # {"action": "type/step/cmd", "workflow": id}: what "Did that work?" marks
+        self.answer: dict | None = None  # {"state", "note", "at"} once the page answered
         self._lock = threading.Lock()
 
     # Called from the job body.
@@ -70,6 +72,7 @@ class Job:
                 "id": self.id, "cmd": self.cmd, "subject": self.subject, "args": self.args,
                 "status": self.status, "stage": self.stage, "pct": round(self.pct, 1),
                 "simulated": self.simulated, "gpu": self.gpu, "step": self.step,
+                "ask_about": dict(self.ask_about), "answer": dict(self.answer) if self.answer else None,
                 "created": self.created, "finished": self.finished,
                 "result": self.result, "error": self.error,
                 "events": [e for e in self.events if e["seq"] > since],
@@ -106,6 +109,8 @@ class Registry:
                 job.error = "The studio server stopped while this job ran."
             job.stage = row.get("stage", "")
             job.step = row.get("step")
+            job.ask_about = dict(row.get("ask_about") or {})
+            job.answer = row.get("answer") or None
             job.pct = float(row.get("pct") or 0)
             job.result = row.get("result")
             job.error = job.error or row.get("error")
