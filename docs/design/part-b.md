@@ -202,9 +202,9 @@ and `equipment` types in `depthdriver/types/`, `scripts/data/content_pack/charac
 
 - **Pieces on one shared animation.** A stand-in draws body, eyes and coat parented together, then each piece
   alone on the same poses and origin (`piece_frame`). Pieces come from separate subjects: face pieces are
-  `customization` subjects (`female-eyes`, `female-brows`, `female-nose`, `female-mouth`, `female-ears`) and
-  clothes are `equipment` subjects (`female-hair`, `-neckband`, `-coat`, `-pants`, `-boots`), each linked
-  `has` to the character (`bind_female_pieces`).
+  `customization` subjects (`hero-eyes`, `hero-brows`, `hero-nose`, `hero-mouth`, `hero-ears`) and
+  clothes are `equipment` subjects (`hero-hair`, `-neckband`, `-coat`, `-pants`, `-boots`), each linked
+  `has` to the character (`bind_hero_pieces`).
 - **Placement per piece:** `place {mesh, parent socket, facing axis, scale}` on the piece's own record; a missing
   parent is an error (`parent_field: place.parent`).
 - **Restack:** sheets pasted at 0,0 in a fixed `CAPTURE_ORDER` (body, pants, boots, coat, neckband, eyes, brows,
@@ -217,7 +217,7 @@ and `equipment` types in `depthdriver/types/`, `scripts/data/content_pack/charac
 - **Offsets the game reads:** the character's `equipment.paperdoll` table (slot, x, y, layer, scale, rotation)
   and the equipment type's `offsets` table per body and facing. `character.gd` exports `overlays` from
   `paperdoll`.
-- Game-specific constants (`_FEMALE_TRAITS`, `_FEMALE_OUTFIT`, `bind_female_pieces`) were planned to move to the reference game
+- Game-specific constants (`_HERO_TRAITS`, `_HERO_OUTFIT`, `bind_hero_pieces`) were planned to move to the reference game
   data, not DepthDriver (plan row for `layers.py`).
 
 Split into a generic brick plus game data:
@@ -227,9 +227,9 @@ Split into a generic brick plus game data:
 | `CAPTURE_ORDER` constant | param `capture_order` (required) | the order list, in `character.yaml` `with:` |
 | `piece_frame` + `restack` | op `restack` (Part 2.2), action `overlay` | nothing |
 | `traits.categories` table | step `traits` (optional via param `traits: true`) | the category rows and options |
-| `defaults.presets` | step `defaults` | the female preset and outfit text |
+| `defaults.presets` | step `defaults` | the hero preset and outfit text |
 | `equipment.paperdoll` + equipment `offsets` | step `offsets`, output `offsets` | the numbers |
-| `bind_female_pieces` (makes face subjects, links them) | action `make-pieces` driven by the `pieces` table: creates missing piece subjects of the named type and links them | which pieces exist |
+| `bind_hero_pieces` (makes face subjects, links them) | action `make-pieces` driven by the `pieces` table: creates missing piece subjects of the named type and links them | which pieces exist |
 | `customization` type | stays a type (it is a subject kind, not a brick) | yes |
 
 Decision status: Vira has not asked to change the recommended split (question 6, option b): `paperdoll` (pieces,
@@ -237,7 +237,7 @@ restack, offsets) and `customization` (traits, presets) become two bricks, so a 
 the first. The table above shows the single-brick form for comparison; the split moves the `traits` and `defaults`
 rows to a second brick.
 
-The protect list still applies: `female` keeps `edit`, `body`, `smooth` refused. A brick's actions are checked
+The protect list still applies: a protected subject keeps `edit`, `body`, `smooth` refused. A brick's actions are checked
 against `[[protect]]` like any other action.
 
 ### 1.9 Worked example: the reference game's character type with bricks
