@@ -22,7 +22,7 @@ depthdriver/drivers/             the pipeline steps that make or finish an asset
                                  (auto-tune loop), proportion.py (silhouette and mesh measures), mesh.py (mesh and refine
                                  runs, plate framing, keep-file rule), views.py (matched views, 2x2 turnaround sheet),
                                  animate.py + turnaround.py + stage.py (Blender captures), rig.py (rigger probe),
-                                 digits.py (fingers and toes on a mesh), finish.py (pixel finish, strips)
+                                 finish.py (pixel finish, strips)
 depthdriver/blender/             scripts that run inside Blender (capture, pose, stand-in); never imported
 depthdriver/export/godot/        tileset.py (blob-47 and Wang TileSet .tres for a packed sheet)
 depthdriver/cli/runner.py        shared tool plumbing: text or --json output, exit codes 0/1/2/3

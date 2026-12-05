@@ -41,7 +41,7 @@ items:
   title: Studio actions on the drivers
   want: >-
     The pipeline steps exist as library calls and `dd run` (depthdriver/drivers/: run, review, tune, proportion,
-    mesh and refine, views, animate, rig, digits, finish; export/godot/tileset). Wire each studio action to its
+    mesh and refine, views, animate, rig, finish; export/godot/tileset). Wire each studio action to its
     driver in real mode as its milestone lands; until then real mode answers "Not set up yet".
   milestone: M3
   roadmap_only: true
