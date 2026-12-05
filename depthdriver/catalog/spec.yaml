@@ -110,7 +110,7 @@ items:
   title: Art style packs
   want: >-
     Contributable art style presets that a game's style lock builds on: prompts and avoid-lists, reference
-    pictures, the finish pass (for example pixel-art downscale and palette, or none), export sizes, how previews
+    pictures, default processing chains (for example pixel-art downscale and palette in a finish stage, or none), export sizes, how previews
     are drawn, and suggested workflows and models. Pixel art becomes one pack (the baseline of the game DepthDriver grew
     out of), not a default. Planned; design in progress.
   milestone: null
@@ -121,5 +121,42 @@ items:
     A catalog of contributed scenarios (subject types, step blocks, workflows, nodes, style packs) that
     DepthDriver combines into a route for a request such as "an 8-direction character with swappable outfits",
     suggested in plain words in the studio and readable by agents. Planned; design in progress.
+  milestone: null
+  roadmap_only: true
+- id: mcp-server
+  title: MCP server for agents
+  want: >-
+    A thin MCP server (`dd mcp`) started early as a wrapper over the same JSON API as `dd data` and `dd img`, so
+    agents use it during Build sessions and the mistakes they make with it shape the API before it hardens. Local
+    only, read-only unless started with `--write`. The CLI and the studio never depend on it. Planned; design in
+    progress (docs/design/part-b.md).
+  milestone: null
+  roadmap_only: true
+- id: studio-lore-upload
+  title: Upload lore from the studio
+  want: >-
+    Lore is a subject type, and the studio lets a person upload markdown files and organize them with
+    associations however they like. An uploaded file becomes a lore subject that can be linked to enemies, items,
+    areas and other lore. Plain markdown only. Lore and descriptions also act as a pool of tags that prompts can
+    reference. Planned; design in progress.
+  milestone: null
+  roadmap_only: true
+- id: checker-miss-flags
+  title: Flag when the checker misses a problem
+  want: >-
+    A "the checker missed this" button on rated or rejected results, for when the picture checklist passes
+    something a person fails or does not list the trait that matters. The misses are counted per checklist trait
+    and feed improving the checklist. Never changes a Working / Broken mark by itself. Planned; design in
+    progress.
+  milestone: null
+  roadmap_only: true
+- id: signal-chain
+  title: Signal chain, stages and steps
+  want: >-
+    Each subject is a chain from input to output made of ordered stages (for example idea, shape, extras, make,
+    finish). Steps can be inserted, reordered, switched off and repeated at several positions, so pixelating is a
+    step you can place where it gives the result you want, not a fixed action. Style packs supply default chains,
+    and reusable units add or remove whole groups of steps. Replaces the idea of a single finish action. Planned;
+    design in progress with open questions.
   milestone: null
   roadmap_only: true
