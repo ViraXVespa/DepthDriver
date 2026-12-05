@@ -31,6 +31,3 @@ audio = "Measured 1,830 MiB."
 text_encoder = "cpu"
 free_between_families = true
 lowvram = false
-
-[limits]
-gen_px = 256

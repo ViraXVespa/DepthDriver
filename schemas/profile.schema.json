@@ -46,7 +46,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "gen_px": {"type": "integer", "minimum": 64, "description": "Generation size before downscale."},
         "direct3d_max_stage": {"type": "integer", "minimum": 256}
       }
     },

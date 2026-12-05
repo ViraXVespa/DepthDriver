@@ -33,7 +33,7 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 | `[paths]` | `content`, `wip`, `export`, `lock` | relative to the game root; `lock` is optional |
 | `[types]` | `order` | type ids in the order the studio lists them; each needs `types/<id>.yaml` |
 | `[export]` | `target`, `canvas_px`, `source_px`, `pixels_per_metre`, `tileset`, `godot_version`, `res_root`, `preview_command` | game contract size and engine |
-| `[style]` | `prompt`, `negative`, `refs`, `palette`, `apply_refs_to` | the game-wide style lock, put in front of every prompt |
+| `[style]` | `prompt`, `negative`, `refs`, `palette`, `apply_refs_to` | the game-wide style lock, put in front of every prompt. DepthDriver assumes no art style; `palette` is optional (a pixel-art game sets one) |
 | `[style.types.<id>]` | `mode` (`extend` or `replace`), `prompt`, `negative` | per-type style |
 | `[models]` | `still`, `edit`, `review`, `mesh`, `refine`, ... | workflow id per kind from `workflows/catalog.yaml` |
 | `[gpu]` | `profile` | the hardware profile the `[models]` picks were tuned on; `dd doctor` notes a machine that uses another one |

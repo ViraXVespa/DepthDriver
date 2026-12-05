@@ -36,5 +36,4 @@ free_between_families = true
 lowvram = false
 
 [limits]
-gen_px = 256
 direct3d_max_stage = 1536

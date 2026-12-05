@@ -114,7 +114,7 @@ steps:
   - key: palette
     label: Palette
     kind: list
-    help: Colours the pixel finish keeps.
+    help: Colours the finish pass keeps (for example a pixel-art palette).
   actions:
   - generate
   - variant

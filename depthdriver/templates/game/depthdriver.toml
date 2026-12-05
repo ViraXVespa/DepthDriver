@@ -13,13 +13,15 @@ order = ["character", "npc", "enemy", "boss", "equipment", "item", "projectile",
 
 [export]
 target = "godot"
-canvas_px = 128          # game frame size
-source_px = 256          # size pictures are made at before the pixel finish
+canvas_px = 128          # size the game draws one frame or icon at
+source_px = 256          # size pictures are made at, before the finish pass (128/256 suit pixel art; raise both for painted or HD art)
 pixels_per_metre = 128
 
 [style]
-# Game-wide style lock: goes in front of every prompt.
-prompt = "Game sprite, readable at 128 pixels, clean silhouette, flat colors, no text, no border."
+# Game-wide style lock: goes in front of every prompt. Describe YOUR game's look; DepthDriver assumes no style.
+# Examples: "Pixel art, readable at 128 pixels, flat colors, dark outline." (a pixel-art game)
+#           "Hand-painted look, soft light, muted earthy colors." (a painted game)
+prompt = "Game art, one clear subject, clean readable silhouette, consistent lighting, no text, no border."
 negative = ""
 refs = []
 

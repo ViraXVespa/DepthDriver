@@ -25,7 +25,8 @@ The studio never runs two GPU jobs at once. Numbers are measured peaks unless ma
 | Blender EEVEE render | *est. 1-2 GB* | Yes | Still runs alone (lock family `blender`). |
 
 The host file's `[gpu] profile = "16gb"` picks [profiles/16gb.toml](../profiles/16gb.toml): encoders on the CPU,
-256 px generation, Direct3D stages capped at 1536. Setups over the profile are shown with how they fit, never hidden.
+Direct3D stages capped at 1536. Picture sizes are not a hardware setting: they come from the game's
+`[export] source_px` (its art style). Setups over the profile are shown with how they fit, never hidden.
 
 ## Hardware profiles
 
@@ -55,7 +56,7 @@ Direct3D-V3 12,233 MiB "Yes, tight"). A profile's `[workflows.<id>]` table can o
 
 **Fields.** `schema`, `id` (the file name), `label`, `status` (`reference` for the 16 GB baseline, `community` for every other size), `vram_gb`, `ram_gb`,
 `about`, `[models]` (kind = workflow id), `[why]` (kind = one line), `[offload]` (`text_encoder` cpu/gpu,
-`free_between_families`, `lowvram`), `[limits]` (`gen_px`, `direct3d_max_stage`), `[workflows.<id>]`
+`free_between_families`, `lowvram`), `[limits]` (`direct3d_max_stage`), `[workflows.<id>]`
 (`fit`, `why`). The schema is [schemas/profile.schema.json](../schemas/profile.schema.json). M2 reports
 offload and limits; the real runner reads them from M3.
 
