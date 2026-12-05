@@ -112,8 +112,9 @@ class Catalogs(unittest.TestCase):
 
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
-        # deliberately when the next action lands (M3: pixel, frame; M1: export).
-        self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")), ["export", "frame", "pixel"])
+        # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon; M1: export).
+        self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
+                         ["export", "frame", "generate", "icon", "pixel", "variant"])
 
     def test_every_action_kind_has_a_workflow(self):
         kinds = {w["kind"] for w in catalog.workflows()}
