@@ -1,0 +1,160 @@
+# Enemy: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: enemy
+label: Enemy
+note: Design, behaviour, stats, versions
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: family
+    label: Family
+    kind: choice
+    help: How it fights.
+    options:
+    - melee
+    - ranged
+    - magic
+    required: true
+  - key: draw_scale
+    label: Drawn size
+    kind: choice
+    help: Base size the art is made at; game frames stay the same size.
+    options:
+    - '1'
+    - '2'
+    - '4'
+    default: '1'
+- id: description
+  fields:
+  - key: look
+    label: Look
+    kind: long
+    help: The full design; this is the identity. Front and side first, then back.
+    required: true
+  - key: palette
+    label: Colours
+    kind: text
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - variant
+  - pixel
+  needs:
+  - pictures
+- id: model
+  fields:
+  - use: measures
+  - use: shape
+  - use: bands
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - proportion
+  - smooth
+  - body
+  - mesh
+  - edit
+  needs:
+  - mesh
+- id: behavior
+  label: Behaviour
+  fields:
+  - key: move
+    label: Moves by
+    kind: choice
+    options:
+    - walk
+    - hop
+    - fly
+    - float
+    required: true
+  - key: telegraph
+    label: Wind-up
+    kind: text
+    help: What the player sees before an attack.
+    required: true
+  - key: attack
+    label: Attack pattern
+    kind: long
+    help: What it does, in plain words.
+  - use: sounds
+  actions:
+  - sound
+- id: stats
+  fields:
+  - key: hp
+    label: Health
+    kind: number
+    min: 1
+    step: 1
+    required: true
+  - key: damage
+    label: Damage
+    kind: number
+    min: 0
+    step: 1
+    required: true
+  - key: speed
+    label: Speed
+    kind: number
+    min: 0
+    step: 0.05
+    required: true
+- id: animation
+  fields:
+  - key: clips
+    label: Clips
+    kind: multi
+    help: Every clip here needs an approved animation.
+    options:
+      list: enemy_clips
+    default:
+    - idle
+    - walk
+    - attack
+    - death
+    required: true
+    must:
+    - walk
+  - use: directions
+  - use: rules
+  - key: direction
+    label: Prompt for every clip
+    kind: long
+  actions:
+  - keyframes
+  - animate
+  - rig
+  - i2v
+  - pixel
+  - sheet
+  - review
+  needs:
+  - clips
+- id: versions
+  fields:
+  - key: swaps
+    label: Versions
+    kind: table
+    help: Recoloured versions with their own changes.
+    required: true
+    columns:
+    - key: where
+      label: Where
+      kind: text
+    - key: colours
+      label: Colours
+      kind: text
+    - key: changes
+      label: What changes
+      kind: text
+  actions:
+  - variant
+  - review
+  needs:
+  - pictures

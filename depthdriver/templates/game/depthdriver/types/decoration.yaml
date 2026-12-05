@@ -1,0 +1,59 @@
+# Decoration: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: decoration
+label: Decoration
+note: Props
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: use
+    label: What it does
+    kind: choice
+    options:
+    - nothing
+    - breakable
+    - container
+    - switch
+    - sign
+    - light
+    - door
+    required: true
+  - key: size
+    label: Size (metres)
+    kind: group
+    fields:
+    - key: w
+      label: Width
+      kind: number
+      step: 0.1
+    - key: d
+      label: Depth
+      kind: number
+      step: 0.1
+    - key: h
+      label: Height
+      kind: number
+      step: 0.1
+  - key: states
+    label: States
+    kind: list
+    help: e.g. on, off, broken.
+- id: art
+  fields:
+  - key: look
+    label: Look
+    kind: long
+    required: true
+  - use: sounds
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - variant
+  - flatanim
+  - pixel
+  - sound
+  needs:
+  - pictures

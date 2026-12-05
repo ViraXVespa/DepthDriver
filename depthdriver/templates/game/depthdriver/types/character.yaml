@@ -1,0 +1,188 @@
+# Character: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: character
+label: Character
+note: Body first, then model, looks, animation
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: body_type
+    label: Body type
+    kind: choice
+    help: Each body type gets its own locked front and side.
+    options:
+      list: body_types
+    required: true
+  - key: voice
+    label: Voice set
+    kind: text
+- id: body
+  fields:
+  - use: measures
+  - use: shape
+  - use: bands
+  actions: &id001
+  - generate
+  - tune
+  - review
+  - frame
+  - proportion
+  - smooth
+  - body
+  - mesh
+  - edit
+  needs:
+  - mesh
+- id: model
+  fields:
+  - key: pieces
+    label: Pieces added on the model
+    kind: multi
+    help: Later pieces go on the 3D source.
+    options:
+    - eyes
+    - brows
+    - nose
+    - mouth
+    - ears
+    - hands
+    - feet
+  - use: notes
+  actions: *id001
+  needs:
+  - mesh
+- id: portrait
+  fields:
+  - key: crop
+    label: Crop
+    kind: choice
+    options:
+    - head
+    - bust
+    default: bust
+    required: true
+  - key: expression
+    label: Expression
+    kind: text
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - variant
+  - pixel
+  needs:
+  - pictures
+- id: looks
+  fields:
+  - key: categories
+    label: What the player can change
+    kind: table
+    help: Anchor is where the piece sits on this body.
+    required: true
+    columns:
+    - key: category
+      label: Category
+      kind: choice
+      options:
+      - hair
+      - eyes
+      - mouth
+      - skin tone
+      - body slider
+      - other
+    - key: control
+      label: Control
+      kind: choice
+      options:
+      - picker
+      - colour
+      - slider
+    - key: options
+      label: Options (comma separated)
+      kind: text
+    - key: 'on'
+      label: On for this type
+      kind: bool
+    - key: x
+      label: Anchor X
+      kind: number
+    - key: y
+      label: Anchor Y
+      kind: number
+  - key: palette
+    label: Palette
+    kind: list
+    help: Colours the pixel finish keeps.
+  actions:
+  - generate
+  - variant
+  - review
+  needs:
+  - pictures
+- id: equipment
+  fields:
+  - key: paperdoll
+    label: Where worn things sit
+    kind: table
+    help: 'Per slot: offset, layer, scale, rotation.'
+    required: true
+    columns:
+    - key: slot
+      label: Slot
+      kind: choice
+      options:
+        list: slots
+    - key: x
+      label: X
+      kind: number
+    - key: y
+      label: Y
+      kind: number
+    - key: layer
+      label: Layer
+      kind: number
+      step: 1
+    - key: scale
+      label: Scale
+      kind: number
+      step: 0.05
+    - key: rotation
+      label: Rotation
+      kind: number
+  actions:
+  - overlay
+  - review
+- id: animation
+  fields:
+  - key: clips
+    label: Clips
+    kind: multi
+    help: Every clip here needs an approved animation.
+    options:
+      list: player_clips
+    default:
+    - idle
+    - walk
+    required: true
+    must:
+    - walk
+  - use: directions
+  - use: rules
+  - key: direction
+    label: Prompt for every clip
+    kind: long
+    help: Details sent with every animation.
+  - use: sounds
+  actions:
+  - keyframes
+  - animate
+  - rig
+  - i2v
+  - pixel
+  - sheet
+  - review
+  - sound
+  needs:
+  - clips

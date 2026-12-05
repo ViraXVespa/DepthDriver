@@ -1,0 +1,129 @@
+# Equipment: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: equipment
+label: Equipment
+note: Worn and held things, placement, stats
+parent_field: details.place.parent
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: slot
+    label: Slot
+    kind: choice
+    options:
+      list: slots
+    required: true
+  - key: place
+    label: Placement
+    kind: group
+    help: One parent socket and one scale for a worn piece.
+    fields:
+    - key: mesh
+      label: Mesh file
+      kind: text
+    - key: parent
+      label: Parent socket
+      kind: text
+    - key: facing
+      label: Facing axis
+      kind: choice
+      options:
+      - +z
+      - -z
+      - +y
+      - -y
+      - +x
+      - -x
+    - key: scale
+      label: Scale
+      kind: number
+      step: 0.01
+- id: skin
+  fields:
+  - key: look
+    label: Look
+    kind: long
+    required: true
+  - key: carry
+    label: Shown on the character
+    kind: bool
+    default: true
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - icon
+  - overlay
+  - pixel
+  needs:
+  - pictures
+- id: offsets
+  fields:
+  - key: offsets
+    label: Placement per body and facing
+    kind: table
+    help: Paper-doll numbers the game reads.
+    required: true
+    columns:
+    - key: body
+      label: Body
+      kind: choice
+      options:
+        list: body_types
+    - key: facing
+      label: Facing
+      kind: choice
+      options:
+      - down
+      - down_left
+      - left
+      - up_left
+      - up
+      - up_right
+      - right
+      - down_right
+    - key: x
+      label: X
+      kind: number
+    - key: y
+      label: Y
+      kind: number
+    - key: layer
+      label: Layer
+      kind: number
+      step: 1
+    - key: scale
+      label: Scale
+      kind: number
+      step: 0.05
+  actions:
+  - overlay
+  - review
+  group: setup
+- id: stats
+  fields:
+  - key: primary
+    label: Main stat
+    kind: choice
+    options:
+      list: stats
+    required: true
+  - key: bonus_pool
+    label: Bonus stats it can roll
+    kind: multi
+    options:
+      list: stats
+  group: setup
+- id: hooks
+  fields:
+  - key: when_used
+    label: Shows during
+    kind: multi
+    options:
+      list: player_clips
+  - use: rules
+  - use: sounds
+  actions:
+  - sound
