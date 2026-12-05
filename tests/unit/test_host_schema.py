@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from depthdriver.config.host import DEFAULTS, host_path, load_host, write_template
+from depthdriver.config.host import DEFAULTS, host_path, load_host, who, write_template
 from depthdriver.config.schema import validate
 
 
@@ -28,6 +28,17 @@ class Host(unittest.TestCase):
             self.assertEqual(h["studio"]["port"], 9000)
             clean = {k: v for k, v in h.items() if not k.startswith("_")}
             self.assertEqual(validate(clean, "host"), [])
+
+    def test_who_from_file_and_env(self):
+        self.assertIsNone(who(load_host({"DD_HOST_FILE": "/nope/host.toml"})))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            path.write_text('[me]\nname = "  Vira  "\n')
+            self.assertEqual(who(load_host({"DD_HOST_FILE": str(path)})), "Vira")
+            self.assertEqual(who(load_host({"DD_HOST_FILE": str(path), "DD_ME_NAME": "Pat"})), "Pat")
+            self.assertIsNone(who(load_host({"DD_HOST_FILE": str(path), "DD_ME_NAME": "  "})))  # env empty keeps the file? no, ENV skips empty
+            # empty env is ignored, file name stays
+            self.assertEqual(who(load_host({"DD_HOST_FILE": str(path), "DD_ME_NAME": ""})), "Vira")
 
 
 class Schema(unittest.TestCase):

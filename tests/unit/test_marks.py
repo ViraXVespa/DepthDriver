@@ -1,6 +1,9 @@
 """Working / Broken marks, notes, "Did that work?", kept pictures and the Build list."""
 import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from depthdriver.config.load import load_game
 from depthdriver.core import buildlist
@@ -86,6 +89,16 @@ class Marks(unittest.TestCase):
         game = load_game(MINIGAME)
         self.assertEqual((MINIGAME / "depthdriver" / "BUILD.md").read_text(), buildlist.game_markdown(game, {}))
 
+    def test_roadmap_only_items_stay_off_the_game_list(self):
+        game = load_game(MINIGAME)
+        text = buildlist.game_markdown(game, {})
+        road = buildlist.roadmap_markdown()
+        self.assertNotIn("starter-model", text)
+        self.assertNotIn("mark-the-model", text)
+        self.assertIn("(`starter-model`, M3, roadmap only)", road)
+        self.assertIn("(`mark-the-model`, M3, roadmap only)", road)
+        self.assertIn("Mark the model too", road)
+
 
 class DidThatWork(unittest.TestCase):
     def setUp(self):
@@ -132,6 +145,24 @@ class DidThatWork(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertFalse(out["ask"])
         self.assertEqual(self.w.call("GET", "/status")[1]["marks"]["actions"], {})
+
+    def test_info_sends_and_omits_by(self):
+        self.assertIsNone(self.w.info.get("me"))
+        job = self.make_art()
+        self.w.call("POST", f"/jobs/{job['id']}/worked", {"state": "working"})
+        marks = self.w.call("GET", "/status")[1]["marks"]
+        self.assertNotIn("by", marks["actions"]["coin/art/generate"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            path.write_text('[me]\nname = "Vira"\n')
+            with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(path)}):
+                from depthdriver.studio.server import make_api
+                from depthdriver.config.load import load_game
+                w = Walk(make_api(load_game(self.root), True), "named")
+                self.assertEqual(w.info["me"], "Vira")
+                self.assertEqual(w.call("POST", "/status", {"scope": "workflows", "key": "qwen-int8", "state": "working"})[0], 200)
+                row = w.call("GET", "/status")[1]["marks"]["workflows"]["qwen-int8"]
+                self.assertEqual(row["by"], "Vira")
 
     def test_step_notes_and_delete(self):
         code, out = self.w.call("POST", "/status", {"scope": "steps", "key": "hero/body", "note": "Arms too long."})

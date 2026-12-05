@@ -14,4 +14,8 @@ Short, dated, final. State lives in `status.json`, not here.
 - 2026-12: Marks are per workflow (each model choice its own row) and per action, with notes on steps too (plan answer 8a). A missing row is Untested and still runs.
 - 2026-12: The Build list is per game (`depthdriver/BUILD.md`, with the marks) plus DepthDriver's generated `docs/ROADMAP.md` (plan answer 12a). Both are generated and checked for staleness in CI.
 - 2026-12: Approved pictures are committed next to their record; scratch stays local (plan answer 7i).
+- 2026-12: "Did that work?" marks both the action and the workflow it used. M3 adds a "Mark the model too" checkbox with the model picker (spec item `mark-the-model`, roadmap only).
+- 2026-12: Marks record `by` from the host file `[me] name` (or `DD_ME_NAME`). When it is unset, `by` is omitted. `dd doctor` mentions it when it is unset.
+- 2026-12: Spec items may be tagged `roadmap_only` so they appear on `docs/ROADMAP.md` but not on a game's Build list. The starter-model and mark-the-model items use this.
+- 2026-12: The running-job badge is "Running". "Working" is only the mark.
 - 2026-12: 13 starter types (resource and building added back). Customization and sub-boss stay game-specific. The starter default model (Qwen-Image, non-commercial) is a placeholder until the model comparison picks a commercial one.

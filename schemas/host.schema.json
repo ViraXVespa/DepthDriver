@@ -18,6 +18,15 @@
     },
     "studio": {
       "type": "object"
+    },
+    "me": {
+      "type": "object",
+      "description": "Your name, written on marks and notes you set in the studio. Empty means omit by.",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
     }
   }
 }

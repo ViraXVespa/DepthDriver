@@ -14,6 +14,7 @@ import shutil
 from pathlib import Path
 from urllib.parse import urlparse
 
+from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, flow
 from depthdriver.core.jobs import Cancelled, Job
@@ -181,6 +182,7 @@ class Backend:
             "wip_root": self.rel(self.layout.wip),
             "protect": self.game.protect,
             "reserved": self.game.reserved,
+            "me": who(),
         }
 
     def registry(self) -> dict:
@@ -224,7 +226,7 @@ class Backend:
         scope, key = str(body.get("scope") or ""), str(body.get("key") or "")
         state = body.get("state") or None
         try:
-            row = self.status.mark(scope, key, state=state, note=body.get("note"), by=body.get("by") or None)
+            row = self.status.mark(scope, key, state=state, note=body.get("note"), by=(body.get("by") or who()))
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
         self.write_build()

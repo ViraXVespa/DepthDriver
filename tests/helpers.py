@@ -9,6 +9,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 MINIGAME = REPO / "tests" / "fixtures" / "minigame"
 os.environ.setdefault("DD_SIM_DELAY", "0")
+# Isolate tests from this machine's host file (marks record [me] name from it).
+os.environ.setdefault("DD_HOST_FILE", str(REPO / ".depthdriver-no-host.toml"))
 
 
 def fresh_game(src: Path = MINIGAME) -> Path:

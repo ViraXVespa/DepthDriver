@@ -5,6 +5,7 @@ import re
 import threading
 from urllib.parse import parse_qs, urlparse
 
+from depthdriver.config.host import who
 from depthdriver.core import flow
 from depthdriver.core.jobs import Job, Registry
 from depthdriver.core.status import now_minute
@@ -106,7 +107,7 @@ class Api:
         if state != "skip":
             for part, scope in (("action", "actions"), ("workflow", "workflows")):
                 if part in which and about.get(part):
-                    self.b.set_mark({"scope": scope, "key": about[part], "state": state, "note": note or None, "by": body.get("by")})
+                    self.b.set_mark({"scope": scope, "key": about[part], "state": state, "note": note or None, "by": body.get("by") or who()})
         job.answer = {"state": state, "at": now_minute(), **({"note": note} if note else {})}
         self.jobs.save()
         return self._asks(job.row())

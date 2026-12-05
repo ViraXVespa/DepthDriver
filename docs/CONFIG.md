@@ -80,9 +80,13 @@ Field kinds: `text`, `long`, `number`, `choice`, `multi`, `bool`, `color`, `list
 ```
 
 `state` is `working` or `broken`; a missing row (or no state) is Untested. Keys are a workflow id from
-`workflows/catalog.yaml`, `type/step/action`, or `type/step` (notes only). `dd check` notes rows whose step or
+`workflows/catalog.yaml`, `type/step/action`, or `type/step` (notes only). `by` is the name from the host file
+(`[me] name`, or `DD_ME_NAME`); when that is unset, `by` is omitted. `dd check` notes rows whose step or
 action no longer exists; `dd status` lists every row. Edit it from the studio; the studio rewrites `BUILD.md`
 after every change. By hand, run `dd build-list` afterwards.
+
+Spec items tagged `roadmap_only` in `depthdriver/catalog/spec.yaml` appear on DepthDriver's `docs/ROADMAP.md`
+only, not on a game's Build list.
 
 ## Host file (this machine only)
 
@@ -107,8 +111,11 @@ profile = "16gb"
 host = "0.0.0.0" # LAN; 127.0.0.1 for this PC only
 port = 8189
 pin = ""         # optional: phones enter it once
+
+[me]
+name = ""        # your name, written on marks and notes you set in the studio
 ```
 
 Environment overrides: `DD_COMFY_URL`, `DD_COMFY_ROOT`, `DD_COMFY_OUTPUT`, `DD_COMFY_MODELS`, `DD_BLENDER`,
-`DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`. Practice mode: `DD_SIMULATE=1` (or
+`DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`. Practice mode: `DD_SIMULATE=1` (or
 `--simulate`); `DD_SIM_DELAY` sets seconds per fake stage.

@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 from depthdriver import CONFIG_NAME, MILESTONE, NAME, PKG_DIR, REPO_DIR, __version__
 from depthdriver.config.find import GameNotFound, find_game
-from depthdriver.config.host import host_path, load_host, write_template
+from depthdriver.config.host import host_path, load_host, who, write_template
 from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate
 from depthdriver.core import buildlist, catalog
@@ -201,6 +201,11 @@ def cmd_doctor(args) -> int:
         free = s.connect_ex(("127.0.0.1", port)) != 0
     _line(free, f"studio port {port} " + ("is free" if free else "is in use (a studio may already be running)"))
     _line(None, "studio PIN " + ("is set" if host["studio"].get("pin") else "is off (anyone on this network can open the studio)"))
+    me = who(host)
+    if me:
+        _line(True, f"marks and notes will be signed as {me}")
+    else:
+        _line(None, "your name is not set in the host file ([me] name). Marks and notes will have no name until you add one.")
     print("This game")
     try:
         root, how = find_game(args.game)

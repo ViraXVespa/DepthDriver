@@ -26,8 +26,13 @@ export function markChip(state) {
   return h("span", { class: "chip mark-" + state }, MARK[state] || state);
 }
 
+function signed(body) {
+  const me = app.info && app.info.me;
+  return me ? { ...body, by: me } : body;
+}
+
 async function send(body) {
-  const res = await post("/status", body);
+  const res = await post("/status", signed(body));
   if (!res.ok) { showError(res); return null; }
   app.marks = res.data.marks;
   return res.data;
@@ -111,7 +116,7 @@ export function askCard(job, { onDone, compact } = {}) {
   const box = noteBox();
   const answer = async (state) => {
     if (state === "broken" && !box.value.trim()) { box.focus(); return toast("Say what went wrong first."); }
-    const res = await post(`/jobs/${job.id}/worked`, { state, note: box.value.trim() || null });
+    const res = await post(`/jobs/${job.id}/worked`, signed({ state, note: box.value.trim() || null }));
     if (!res.ok) return showError(res);
     await loadMarks();
     toast(state === "working" ? "Marked working" : state === "broken" ? "Marked broken. It is at the top of the Build list." : "OK");

@@ -29,7 +29,9 @@ action answers "Not set up yet" in real mode and is on the Build list with the m
 **Marks and the Build list.** `status.json` (schema `dd.status/1`) holds Working / Broken marks per workflow and
 per `type/step/action`, and notes on those and on `type/step`. A missing row is Untested; Untested things still
 run. A job records what it ran (`ask_about`: the action and the workflow `[models]` picks for its kind); when it
-finishes, the page that started it asks "Did that work?" and the answer marks both rows. Every change rewrites
+finishes, the page that started it asks "Did that work?" and the answer marks both rows
+(M3 will add a "Mark the model too" checkbox with the model picker). Marks record `by` from the
+host file `[me] name` when it is set. Every change rewrites
 `BUILD.md` from the catalog, the marks, `[[seams]]` and `catalog/spec.yaml`; the output has no clock in it, so
 `dd build-list --check` is exact. `docs/ROADMAP.md` comes from the same catalogs with no game marks.
 

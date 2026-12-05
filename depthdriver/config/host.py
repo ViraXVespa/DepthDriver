@@ -18,12 +18,14 @@ DEFAULTS: dict = {
     "ollama": {"url": "http://127.0.0.1:11434"},
     "gpu": {"vram_gb": 16, "profile": "16gb"},
     "studio": {"host": "0.0.0.0", "port": 8189, "pin": ""},
+    "me": {"name": ""},
 }
 
 ENV = {
     "DD_COMFY_URL": ("comfy", "url"), "DD_COMFY_ROOT": ("comfy", "root"), "DD_COMFY_OUTPUT": ("comfy", "output"),
     "DD_COMFY_MODELS": ("comfy", "models"), "DD_BLENDER": ("blender", "path"), "DD_GPU_PROFILE": ("gpu", "profile"),
     "DD_STUDIO_HOST": ("studio", "host"), "DD_STUDIO_PORT": ("studio", "port"), "DD_STUDIO_PIN": ("studio", "pin"),
+    "DD_ME_NAME": ("me", "name"),
 }
 
 TEMPLATE = """# DepthDriver host file: this machine only. Never commit it to a game repo.
@@ -44,6 +46,9 @@ profile = "16gb"
 host = "0.0.0.0" # LAN; use 127.0.0.1 for this PC only
 port = 8189
 pin = ""         # optional: phones must enter this once before the studio opens
+
+[me]
+name = ""        # your name, written on marks and notes you set in the studio
 """
 
 
@@ -86,3 +91,10 @@ def write_template(path: Path) -> Path:
     if not path.exists():
         path.write_text(TEMPLATE, encoding="utf-8")
     return path
+
+
+def who(host: dict | None = None) -> str | None:
+    """The name from [me] name (or DD_ME_NAME). None when it is unset, so marks omit `by`."""
+    host = load_host() if host is None else host
+    name = str((host.get("me") or {}).get("name") or "").strip()
+    return name or None

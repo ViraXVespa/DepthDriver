@@ -52,7 +52,17 @@ class Cli(unittest.TestCase):
         self.assertIn("host file", out)
         self.assertIn("ComfyUI", out)
         self.assertIn("Minigame", out)
+        self.assertIn("[me] name", out)
         self.assertEqual(code, 1)  # no host file, no ComfyUI
+
+    def test_doctor_mentions_a_set_name(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {
+            "DD_HOST_FILE": str(Path(tmp) / "host.toml"), "DD_COMFY_URL": "http://127.0.0.1:9",
+        }):
+            (Path(tmp) / "host.toml").write_text('[me]\nname = "Vira"\n')
+            code, out = run("doctor", "--game", str(MINIGAME))
+        self.assertIn("signed as Vira", out)
+        self.assertNotIn("your name is not set", out)
 
 
 if __name__ == "__main__":
