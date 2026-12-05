@@ -3,7 +3,7 @@
 import { fileUrl, get, post } from "./api.js";
 import * as jobs from "./jobs.js";
 import { app, go } from "./state.js";
-import { basename, choose, h, showError, toast } from "./ui.js";
+import { basename, choose, closeSheet, h, holdable, openSheet, showError, toast } from "./ui.js";
 
 export const STATUS = { not_started: "Not started", in_progress: "In progress", needs_ok: "Needs your OK", done: "Done" };
 export const PICTURE_STATE = { pending: "Waiting for your OK", approved: "Approved", rejected: "Rejected", hidden: "Hidden" };
@@ -19,6 +19,25 @@ export const notReady = (step, cmd) => (step.not_ready || []).includes(cmd);
 
 export async function loadSubject(id) { return get(`/subjects/${id}`); }
 
+// First step still open for a subject (its Continue target), or its overview when every step is done.
+export async function firstOpenStep(sid) {
+  const res = await loadSubject(sid);
+  if (!res.ok) return { href: `#/s/${sid}`, label: null };
+  const cur = (res.data.steps || []).find((s) => s.status !== "done");
+  return cur ? { href: `#/s/${sid}/step/${cur.id}`, label: cur.label } : { href: `#/s/${sid}`, label: null };
+}
+
+// Small sheet for a long press: Edit goes to that thing's step, Close leaves the page as it is.
+export function openEditSheet(title, detail, target) {
+  openSheet(
+    h("h2", { text: title }),
+    detail ? h("p", { class: "muted", text: detail }) : null,
+    h("div", { class: "list" },
+      h("button", { class: "btn primary full", onclick: () => { closeSheet(); go(target); } }, "Edit"),
+      h("button", { class: "btn ghost full", onclick: closeSheet }, "Close")),
+  );
+}
+
 export function statusChip(step) {
   if (!step.available && step.status !== "done") return h("span", { class: "chip locked" }, "Locked");
   return h("span", { class: "chip st-" + step.status }, STATUS[step.status]);
@@ -29,10 +48,15 @@ export function thumb(still, sid, step) {
     : still.kind === "sound" ? [h("div", { class: "glbmark" }, "Sound")]
     : [h("img", { src: fileUrl(still.path, still.mtime), alt: still.kind === "clip" ? "animation" : "picture", loading: "lazy" })];
   const where = step ? `#/s/${sid}/step/${step}/pic?path=${encodeURIComponent(still.path)}` : `#/s/${sid}/pic?path=${encodeURIComponent(still.path)}`;
-  return h("a", { class: "thumb " + still.state, href: where, "aria-label": PICTURE_STATE[still.state] },
+  const el = h("a", { class: "thumb " + still.state, href: where, "aria-label": PICTURE_STATE[still.state] },
     ...inner,
     still.clip ? h("span", { class: "view-tag" }, human(still.clip)) : still.view ? h("span", { class: "view-tag" }, VIEW_WORD[still.view] || still.view) : null,
     h("span", { class: "tag badge " + still.state }, still.state === "pending" ? "Your OK" : PICTURE_STATE[still.state]));
+  // A long press offers Edit to the step this picture is on (or to the picture itself when it has no step yet);
+  // a normal tap still opens the picture.
+  const target = step ? `#/s/${sid}/step/${step}` : where;
+  const detail = step ? `${subjectName(sid)} - ${human(step)}` : `${subjectName(sid)} - not on a step yet`;
+  return holdable(el, () => openEditSheet("Picture", detail, target));
 }
 
 // Banners: "needs a redo" (hard flags), "might need a look" (soft flags and changed earlier steps).
