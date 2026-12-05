@@ -397,6 +397,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("status", help="list the game's Working / Broken marks and notes (read only)")
     s.add_argument("--game")
     s.set_defaults(fn=cmd_status)
+    from depthdriver.imaging.cli import add_parser as add_img_parser
+    add_img_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p

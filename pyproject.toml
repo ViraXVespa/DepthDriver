@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["PyYAML>=6", "Pillow>=10"]
+dependencies = ["PyYAML>=6", "Pillow>=10", "numpy>=1.24"]
 authors = [{ name = "ViraXVespa" }]
 keywords = ["comfyui", "game-dev", "godot", "pixel-art", "asset-pipeline"]
 classifiers = [
@@ -21,6 +21,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+cv = ["opencv-python-headless>=4.8"]
 e2e = ["playwright>=1.40"]
 
 [project.urls]
@@ -32,7 +33,7 @@ dd = "depthdriver.cli.main:main"
 [tool.setuptools]
 packages = [
   "depthdriver", "depthdriver.cli", "depthdriver.config", "depthdriver.core", "depthdriver.studio",
-  "depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles",
+  "depthdriver.imaging", "depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles",
 ]
 
 [tool.setuptools.package-dir]

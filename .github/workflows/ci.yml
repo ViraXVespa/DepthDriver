@@ -20,6 +20,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -r requirements.txt
+      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
+        run: pip install "opencv-python-headless>=4.8"
       - name: Release check (secrets, paths, game words, workflows, big files)
         run: python tools/release_check.py
       - name: Unit tests
@@ -43,6 +45,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install "$RUNNER_TEMP"/wheel/*.whl
           "$RUNNER_TEMP/venv/bin/dd" check --game tests/fixtures/minigame
+          "$RUNNER_TEMP/venv/bin/dd" img --help && "$RUNNER_TEMP/venv/bin/dd" img find --help
 
   e2e:
     runs-on: ubuntu-latest
