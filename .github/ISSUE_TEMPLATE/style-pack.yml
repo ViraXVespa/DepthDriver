@@ -5,6 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
+        **Want to work on this yourself, or hand it to your agent?** Once this issue exists, comment `/claim` on it so
+        nobody else starts the same thing. A claim frees itself after a week of silence; `/release` gives it up.
+        See [Claim before you start](https://github.com/ViraXVespa/DepthDriver/blob/main/CONTRIBUTING.md#claim-before-you-start).
+  - type: markdown
+    attributes:
+      value: |
         DepthDriver assumes no art style. Pixel art is one example (the baseline of the game DepthDriver grew out of). Style packs are
         planned; the format is not settled, so describe what you use today and it will shape the format.
   - type: input

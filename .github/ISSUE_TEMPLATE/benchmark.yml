@@ -5,6 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
+        **Want to work on this yourself, or hand it to your agent?** Once this issue exists, comment `/claim` on it so
+        nobody else starts the same thing. A claim frees itself after a week of silence; `/release` gives it up.
+        See [Claim before you start](https://github.com/ViraXVespa/DepthDriver/blob/main/CONTRIBUTING.md#claim-before-you-start).
+  - type: markdown
+    attributes:
+      value: |
         **16 GB of VRAM is the official baseline.** Every other size is a community setup recommendation, and
         results like yours are how those get better. A built-in benchmark system is planned; until then, please
         keep runs fair: same prompts, fixed seeds, one model family loaded at a time. Never guess a number:

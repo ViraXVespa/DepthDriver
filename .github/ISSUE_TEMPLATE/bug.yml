@@ -5,6 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
+        **Want to work on this yourself, or hand it to your agent?** Once this issue exists, comment `/claim` on it so
+        nobody else starts the same thing. A claim frees itself after a week of silence; `/release` gives it up.
+        See [Claim before you start](https://github.com/ViraXVespa/DepthDriver/blob/main/CONTRIBUTING.md#claim-before-you-start).
+  - type: markdown
+    attributes:
+      value: |
         Thanks! A broken **model or workflow result** is usually a Broken mark in your game's studio rather than a
         DepthDriver bug. Open this when DepthDriver itself misbehaves: the studio, a `dd` command, the store, marks.
   - type: textarea

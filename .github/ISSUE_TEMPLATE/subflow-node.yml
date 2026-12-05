@@ -1,11 +1,17 @@
-name: Subflow or node proposal
-description: Propose a reusable step block (subflow), a ComfyUI custom node, or a non-generative pipeline step.
+name: Brick or node proposal
+description: Propose a brick (a reusable group of steps), a ComfyUI custom node, or a non-generative pipeline step.
 labels: ["subflow"]
 body:
   - type: markdown
     attributes:
       value: |
-        Extension points are being designed. A **subflow** is a reusable block of steps a subject type can include
+        **Want to work on this yourself, or hand it to your agent?** Once this issue exists, comment `/claim` on it so
+        nobody else starts the same thing. A claim frees itself after a week of silence; `/release` gives it up.
+        See [Claim before you start](https://github.com/ViraXVespa/DepthDriver/blob/main/CONTRIBUTING.md#claim-before-you-start).
+  - type: markdown
+    attributes:
+      value: |
+        Extension points are being designed. A **brick** is a reusable building block of steps a subject type can include, add, remove and rearrange
         (for example a layered paper-doll, turnaround to 3D, 8-direction animation, tileset plus Wang tiles).
         A **node** is either a ComfyUI custom node DepthDriver's workflows need, or a non-generative pipeline step
         (post-processing, packing, export, a check). Anything that generates stays a saved ComfyUI workflow.
@@ -14,7 +20,7 @@ body:
     attributes:
       label: What are you proposing?
       options:
-        - Subflow (reusable step block)
+        - Brick (reusable group of steps)
         - ComfyUI custom node
         - Pipeline step (non-generative)
     validations:

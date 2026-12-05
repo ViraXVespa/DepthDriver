@@ -2,6 +2,10 @@
 
 <!-- One topic per PR. What and why, in a few lines. Link the issue: Closes #... -->
 
+## Claim
+
+- [ ] This PR says `Closes #N` for an issue I claimed (comment `/claim` on the issue first; it frees itself after a week of silence).
+
 ## How I checked it
 
 - [ ] `python -m unittest discover -s tests/unit -t .`

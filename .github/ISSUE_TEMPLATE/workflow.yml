@@ -5,6 +5,12 @@ body:
   - type: markdown
     attributes:
       value: |
+        **Want to work on this yourself, or hand it to your agent?** Once this issue exists, comment `/claim` on it so
+        nobody else starts the same thing. A claim frees itself after a week of silence; `/release` gives it up.
+        See [Claim before you start](https://github.com/ViraXVespa/DepthDriver/blob/main/CONTRIBUTING.md#claim-before-you-start).
+  - type: markdown
+    attributes:
+      value: |
         Every generation step is a saved ComfyUI workflow (UI format, inputs titled `DD:*`, saved empty).
         See [docs/WORKFLOWS.md](https://github.com/ViraXVespa/DepthDriver/blob/main/docs/WORKFLOWS.md).
   - type: input

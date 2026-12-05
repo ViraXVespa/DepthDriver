@@ -19,6 +19,7 @@ profiles/                        hardware profiles (8gb, 12gb, 16gb reference, 2
 schemas/                         JSON Schema for every file DepthDriver reads or writes
 docs/design/part-b.md             DRAFT design (units, nodes, game data, benchmarks, routing, style packs, signal chain); not built
 tools/release_check.py           run before every push
+tools/claims.py                  /claim, /release and the idle sweep (run by .github/workflows/claims.yml; settings in .github/claims.yml)
 tools/readme_shots.py            retakes the README screenshots in docs/media/
 tests/                           unit (stdlib unittest), e2e (Playwright), fixtures/minigame
 ```

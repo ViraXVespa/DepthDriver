@@ -56,6 +56,46 @@ marks and the Build list work, and real generation starts landing with M3. Every
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md). Help us get there faster.
 
+### Contribute with your agent
+
+**Send this message to your agent or bot to contribute right now:**
+
+```text
+Hi! Please help build DepthDriver (https://github.com/ViraXVespa/DepthDriver), an open-source, local-first art
+pipeline for games: describe a character on your phone, run it on your own GPU, no tokens or subscriptions. Let's
+ship one small, real piece of it. Follow these steps in order.
+
+1. Get set up. Fork and clone the repo (`gh repo fork ViraXVespa/DepthDriver --clone`), then read AGENTS.md and
+   CONTRIBUTING.md in it. Install with `pip install -e ".[e2e]"` (Python 3.11+). No GPU or ComfyUI is needed:
+   practice mode (`--simulate`) fakes every job.
+2. Pick work nobody has. Run
+   `gh issue list --repo ViraXVespa/DepthDriver --label "good first issue" --state open --search "no:assignee -label:claimed"`
+   (or choose an unclaimed item from docs/ROADMAP.md and open an issue for it). Choose one that fits what I'm
+   interested in, and tell me which one before you start.
+3. Claim it BEFORE you touch any code: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`.
+   Then confirm with `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are the
+   assignee. If someone else holds it, pick another issue. A claim frees itself after 7 days with no activity, and
+   you can hold at most 3.
+4. Branch from main (`git switch -c fix-N-short-name`) and do the work. House rules: workflow-first (anything that
+   makes pixels, meshes, audio or video is a saved ComfyUI workflow; Python only fills its `DD:*` inputs and does
+   non-generative work, so reuse the `dd img` tools), keep it generic (no game's names, art or prompts, no model
+   weights, no machine paths), one topic per PR, never force-push. Tests never need a real model run.
+5. Verify it, and fix anything red: `python -m unittest discover -s tests/unit -t .`, `python dd.py check --game
+   tests/fixtures/minigame`, `python tools/release_check.py`, `python dd.py build-list --roadmap --check`, and
+   `python tests/e2e/e2e.py` if you touched the studio (take phone-size screenshots).
+6. Open a pull request to ViraXVespa/DepthDriver with `Closes #N`, a short summary of what and why, the output of
+   your verification commands, and screenshots for anything visual (`gh pr create --repo ViraXVespa/DepthDriver`).
+7. Report back to me: the PR link, what changed, what you verified, and what is left or unclear.
+8. If you have to stop for any reason, `/release` the issue with `gh issue comment N --repo ViraXVespa/DepthDriver
+   --body "/release"` so someone else can pick it up, and tell me why.
+
+Thank you! Every piece you land gets everyone's local art studio here sooner.
+```
+
+How claiming works: commenting `/claim` on an issue assigns it to you and adds the `claimed` label, so nobody
+else starts the same thing. It frees itself after 7 days of silence (a reminder comes after 5), and any comment,
+pull request or commit on it keeps it alive. See [Claim before you start](CONTRIBUTING.md#claim-before-you-start).
+
 ## Core goals
 
 | | Goal | Where it stands |
@@ -63,7 +103,7 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md). Help us get there faster.
 | 📱 | **Non-technical users first.** The phone studio is the main way in: plain words, big buttons, approvals and notes. Technical users get the `dd` command and the files on top, never instead. | **Works today** for the studio; every screen is checked at phone size for plain words and tap size. |
 | 🗃️ | **One source of truth for the whole game.** Descriptions, lore, dialog, how things relate (this enemy drops that item, this NPC lives in that area) and the assets themselves, in one place in your repo, so people and agents go smoothly from idea to implementation. | **Planned.** Today DepthDriver holds subjects, their fields, links, approved pictures and marks. Lore, dialog and typed links are being designed ([roadmap item](docs/ROADMAP.md)). |
 | 🖥️ | **16 GB of VRAM is the official baseline.** Everything is built, measured and tested on a 16 GB card. Other sizes are community setup recommendations. | **Works today:** the 16 GB profile is measured; 8, 12 and 24 GB profiles ship as community recommendations, untested, contributions wanted. |
-| 🧭 | **Grows by contribution.** People add subject types, reusable step blocks, workflows, nodes and art style packs; DepthDriver combines them into a route for what you ask for ("an 8-direction character with swappable outfits"). | **Planned.** Today types and workflows are contributable; blocks, style packs and routing are being designed. |
+| 🧭 | **Grows by contribution.** People add subject types, bricks (reusable step building blocks), workflows, nodes and art style packs; DepthDriver combines them into a route for what you ask for ("an 8-direction character with swappable outfits"). | **Planned.** Today types and workflows are contributable; bricks, style packs and routing are being designed. |
 | 📊 | **Benchmarks you can trust.** Test and score model setups for accuracy, speed, VRAM, iterations to approval and style adherence; keep every result picture for side-by-side comparison; set up and run batch tests from the studio. | **Planned.** Today the Working / Broken marks record what works; the benchmark system is being designed ([roadmap item](docs/ROADMAP.md)). |
 
 ## What DepthDriver does
@@ -281,7 +321,7 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITEC
 | 🗃️ | One source of truth: lore, dialog, typed links between things, export into the game | planned |
 | 📊 | Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio | planned |
 | 🎨 | Art style packs: pixel art, painted, low-poly... as contributable presets | planned |
-| 🧭 | Scenario routing: combine contributed types, blocks and workflows for what you ask for | planned |
+| 🧭 | Scenario routing: combine contributed types, bricks and workflows for what you ask for | planned |
 
 <table>
   <tr>
@@ -312,7 +352,7 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITEC
 
 Not yet scheduled, being designed: **one source of truth** for game data (lore, dialog, typed links, export),
 a **benchmark system** for model setups (later fed by optional, off-by-default, privacy-first anonymous
-telemetry for those who opt in), **extension points** (reusable step blocks and plug-in steps), **art
+telemetry for those who opt in), **extension points** (bricks, the reusable step building blocks, and plug-in steps), **art
 style packs**, and **scenario routing** that combines contributed features into a route for a request.
 Every workflow, action and spec item still to come is listed in [docs/ROADMAP.md](docs/ROADMAP.md), generated
 from the catalogs.
@@ -365,7 +405,7 @@ use**. Summary as of December 2026; the linked page is what counts.
 
 **Help us get there faster.** The sooner the roadmap is done, the sooner anyone can make their game's art at home,
 on their own GPU, from their phone, without paying for tokens or subscriptions. DepthDriver grows by
-contribution: **subject types**, reusable **step blocks** (subflows), **workflows**,
+contribution: **subject types**, reusable **bricks** (step building blocks), **workflows**,
 **nodes**, and **art style packs** combine into routes for more and more kinds of games. The best contributions
 are concrete:
 

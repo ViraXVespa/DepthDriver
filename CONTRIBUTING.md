@@ -5,8 +5,8 @@ phone studio, and a Build list that tracks what works. It is at milestone **M2 o
 ([docs/ROADMAP.md](docs/ROADMAP.md)), so there is plenty to do, and some of the most useful help needs no code.
 
 **What you can add.** DepthDriver grows by combining contributed features into routes for what a game needs:
-subject types, reusable step blocks (subflows), ComfyUI workflows, nodes (ComfyUI custom nodes and
-non-generative pipeline steps), and art style packs. Types and workflows can be added today; blocks, nodes,
+subject types, reusable step **bricks**, ComfyUI workflows, nodes (ComfyUI custom nodes and
+non-generative pipeline steps), and art style packs. Types and workflows can be added today; bricks, nodes,
 style packs and routing are being designed, and proposals are welcome now.
 
 **Contributions that help most right now**
@@ -18,6 +18,30 @@ style packs and routing are being designed, and proposals are welcome now.
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md),
 not public issues.
+
+## Claim before you start
+
+So two people (or two agents) never build the same thing without knowing, **claim an issue before you work on it**.
+Claiming is a comment on the issue; GitHub Actions does the rest with the built-in token.
+
+- **`/claim`** (as the first line of a comment on an open issue). You are assigned, the issue gets the `claimed`
+  label, and a comment says when the claim runs out. If someone already holds it, you get a friendly note naming
+  them and the date it frees up.
+- **`/release`** gives it up (the holder or a maintainer can do it). Do this if you stop, so someone else can take over.
+- **Claims expire.** Activity keeps a claim alive: a comment from you on the issue, a pull request of yours that
+  mentions it, or commits on that pull request. With no activity you get a reminder after **5 days**, and the claim
+  is released after **7 days**. Both numbers, and the limit below, live in [.github/claims.yml](.github/claims.yml).
+- **A few at a time.** One person can hold up to **3** open claims.
+- **No issue for it yet?** Open one (or comment on the roadmap item's issue), then `/claim` it. Maintainers may
+  assign an issue by hand; those are not claimable.
+- **Link your pull request** with `Closes #N` in its description. A soft check on every PR warns (it never fails)
+  when the PR is not linked to an issue its author claimed.
+- **From the command line**, or for an agent: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`,
+  then `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` to confirm you were assigned. The
+  logic is `tools/claims.py`, tested without GitHub by `tests/unit/test_claims.py`.
+
+Working with an agent? [AGENTS.md](AGENTS.md) is the short version it should read first, and the README has a
+message you can paste to it.
 
 ## Dev setup
 
@@ -163,8 +187,8 @@ change a starter type only when it is useful to any game:
 4. Check it: `dd init` a temp folder, `dd check --game` it, and run `python tests/e2e/e2e.py --game` on it. The
    e2e run walks every type from Start to Send to the game.
 
-Reusable step blocks that a type can include (for example a layered paper-doll or an 8-direction animation set)
-are being designed; propose one with a [Subflow or node](https://github.com/ViraXVespa/DepthDriver/issues/new?template=subflow-node.yml) issue.
+Bricks (reusable building blocks of steps) that a type can include (for example a layered paper-doll or an 8-direction animation set)
+are being designed; propose one with a [Brick or node](https://github.com/ViraXVespa/DepthDriver/issues/new?template=subflow-node.yml) issue.
 
 ## Add an art style pack (planned)
 
@@ -205,6 +229,7 @@ Every workflow and every action on a step is **Working**, **Broken** or **Untest
 ## Pull requests
 
 - One topic per PR, with clean commits. Fill in the PR checklist.
+- Claim the issue first ([Claim before you start](#claim-before-you-start)) and put `Closes #N` in the description.
 - Say what you ran (`dd` checks, e2e, a real ComfyUI run and on which card).
 - Generic only: nothing from a specific game, no outputs, no weights, no host files.
 - By contributing you agree your work is released under the [Apache-2.0 license](LICENSE).
