@@ -79,8 +79,14 @@ checklist role of `style/checks.yaml` its pictures are checked against), `model`
 | `ops` | a chain of [ops](TOOLS.md#ops-pipeline-steps-made-of-the-tools) run on the pictures the step's action makes, e.g. `[{op: key}, {op: fit, size: canvas, anchor: bottom}]` |
 | `prepare` | the views a vision-language review gets: filter preset names, `{preset, set, name}`, or `{name, ops: [...]}` |
 | `prepare_original` | send the original picture as well as the views (default `true`). A review is sent the original and each view as **separate images**, not as one sheet |
+| `views` | matched views (`front`, `left`, `right`, `back`), each `{prompt, role, seed, pose, replace, negative_drop, negative_add}`; the recipe's `prompt` is the shared text (`depthdriver/drivers/views.py`) |
+| `sheet` | a 2x2 turnaround sheet: `{lead, cells, pictures, redraw}` |
 
-A role in `style/checks.yaml` may carry the same `prepare` and `prepare_original`, so every check of that role gets
+A role in `style/checks.yaml` is `{flow: prompt|rebuild, about, allow, view, checks: [{id, fail_if, region}]}`:
+`flow` says whether auto-tune edits the picture (`prompt`) or stops for a rebuild; `view` (front, side, back) is the
+silhouette proportion measures read; a check's `region` (`feet`, `thighs`) sends only that band of the figure.
+`optional` lists extra checks per role an asset can opt into, and `fix_library` words the prompt fix for a failed id.
+A role may also carry the same `prepare` and `prepare_original`, so every check of that role gets
 the views; the recipe's own `prepare` wins over its role's. `style/filters.yaml` (`schema: dd.filters/1`,
 `presets: {id: {label, about, ops: [...]}}`) adds filter presets of your own to the shipped ones (`dd ops presets`);
 the same id replaces a shipped one. `dd check` validates every chain, view and preset, and `dd ops check` does only that.
@@ -119,7 +125,11 @@ output = ""      # if not <root>/output
 models = ""      # if models live outside <root>/models
 
 [blender]
-path = ""
+path = ""        # Blender, for captures (walk/rest clips, piece layers); empty means PATH and the usual folders
+
+[rig]
+make_it_animatable = ""   # optional: a Make-It-Animatable checkout; `drivers.rig.probe_host` reports if it can run
+skintokens = ""           # optional: a SkinTokens checkout
 
 [gpu]
 vram_gb = 16

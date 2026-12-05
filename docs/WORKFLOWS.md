@@ -15,11 +15,16 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
   | `DD:image`, `DD:image2`... | input pictures (uploaded to ComfyUI first) |
   | `DD:mask` | a mask picture |
   | `DD:mesh` | an input 3D model |
-  | `DD:seed`, `DD:steps`, `DD:strength`, `DD:width`, `DD:height` | run settings |
+  | `DD:seed`, `DD:steps`, `DD:strength`, `DD:width`, `DD:height`, `DD:seconds`, `DD:max_length` | run settings |
   | `DD:save` | the output node; its prefix is set per run |
 
 - **Saved empty.** Prompt nodes are saved with no text, and load nodes with a placeholder (`dd-input.png` or
   `dd-input.glb`). Default prompts live in the game's recipes, never in a workflow.
+- **Widget names.** A file saved by DepthDriver's converter lists each node's widget names in
+  `properties.dd_widgets` (and which DD name fills which widget in `properties.dd_inputs`). A file saved straight from
+  ComfyUI has neither; the names then come from the server's `/object_info`.
+- **Unused picture slots.** A `DD:image2`... or `DD:mask` load node that gets no picture is dropped with its links, so
+  one file serves "no reference" and "four references".
 - **No machine paths.** No `C:/...`, no home folders. `tools/release_check.py` checks every workflow file.
 
 ## The catalog entry
@@ -39,3 +44,19 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
 
 A game picks which workflow each kind uses in its `[models]` section. A missing file shows as "Not built" on the
 game's Build list and the action says "Not set up yet" in real mode. Practice mode runs everything.
+
+## Running one: `dd run`
+
+```
+dd run still --type coin --step art --subject gold-coin            # pick, compose, upload, fill, queue, save
+dd run edit --type coin --step art --image wip/gen/gold-coin-art/a.png --adjust "Brighter rim."
+dd run mesh --type hero --step model --image plate.png --set "Decode.octree_resolution=128"
+dd run refine --type hero --step model --mesh body.glb --image front.png --passes 512,1024
+dd run still --type coin --step art --dry-run                      # print the filled API prompt; no ComfyUI
+```
+
+Which workflow: `--workflow`, else the recipe's `model`, else the game's `[models]` pick, else the hardware profile's
+pick. `--set "Node title.widget=value"` changes one titled setting for this run (the studio's "More settings").
+Outputs go to `<wip>/gen/<subject>-<step>/`. A protected subject (`[[protect]]`) refuses the action. The library
+calls behind it are `depthdriver.drivers.run.plan()` / `run()`; review, auto-tune, mesh/refine retries, views and
+Blender captures build on them (see `depthdriver/drivers/`).

@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, profiles, studio, build-list, status, img, clip, mesh, ops, version
+dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, profiles, studio, build-list, status, run, img, clip, mesh, ops, version
 depthdriver/config/              find.py (which game), host.py (this machine), load.py (Game), schema.py (validator)
 depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
                                  jobs.py (job registry), catalog.py (actions, workflows, field presets),
@@ -14,13 +14,24 @@ depthdriver/mesh/                .glb reader and the one-body check (`dd mesh`),
 depthdriver/ops/                 the tools as named ops: core.py (Op, settings), builtin.py (the registry), chains.py
                                  (chains, filter presets, recipe `ops`, review `prepare`), plugins.py (third-party ops,
                                  off by default), cli.py is `dd ops`
+depthdriver/comfy/               client.py (ComfyUI over HTTP: upload, queue, wait, save outputs, free; one model family
+                                 loaded at a time), workflows.py (fill a saved UI workflow by DD:* titles into an API prompt)
+depthdriver/style/compose.py     the prompt for one run: style lock, type style, recipe, subject fields, adjust text
+depthdriver/drivers/             the pipeline steps that make or finish an asset: run.py (`dd run`: pick, compose, upload,
+                                 fill, queue, save), review.py (vision-language checklist review, describe), tune.py
+                                 (auto-tune loop), proportion.py (silhouette and mesh measures), mesh.py (mesh and refine
+                                 runs, plate framing, keep-file rule), views.py (matched views, 2x2 turnaround sheet),
+                                 animate.py + turnaround.py + stage.py (Blender captures), rig.py (rigger probe),
+                                 digits.py (fingers and toes on a mesh), finish.py (pixel finish, strips)
+depthdriver/blender/             scripts that run inside Blender (capture, pose, stand-in); never imported
+depthdriver/export/godot/        tileset.py (blob-47 and Wang TileSet .tres for a packed sheet)
 depthdriver/cli/runner.py        shared tool plumbing: text or --json output, exit codes 0/1/2/3
 depthdriver/catalog/             actions.yaml (every studio action, plain words, milestone), fields.yaml (presets),
                                  spec.yaml (milestones and open spec items for the Build list and the roadmap)
 depthdriver/studio/              server.py (HTTP, PIN), api.py (routes), backend.py (real mode),
                                  sim.py + fakes.py (practice mode), web/ (the phone page, no build step)
 depthdriver/templates/game/      what dd init copies
-workflows/                       catalog.yaml now; saved ComfyUI workflows from M3
+workflows/                       catalog.yaml and the saved ComfyUI workflows (still/, edit/, review/, mesh/, refine/, tile/, audio/)
 profiles/                        hardware profiles (8gb, 12gb, 16gb reference, 24gb); see VRAM.md
 schemas/                         JSON Schema for every file DepthDriver reads or writes
 docs/design/part-b.md             DRAFT design (units, nodes, game data, benchmarks, routing, style packs, signal chain); not built
