@@ -1,0 +1,16 @@
+schema: dd.type/1
+id: coin
+label: Coin
+note: Art and value
+steps:
+- id: art
+  fields:
+  - {key: look, label: Look, kind: long, required: true}
+  - {use: wang}
+  actions: [generate, icon, tile, wang, pixel]
+  needs: [pictures]
+- id: stats
+  fields:
+  - {key: value, label: Value, kind: number, min: 1, step: 1, required: true}
+  - {use: sounds}
+  actions: [sound]
