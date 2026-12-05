@@ -79,11 +79,7 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md). Help us get there faster.
 Read https://raw.githubusercontent.com/ViraXVespa/DepthDriver/refs/heads/main/docs/QUICKSTART.md and follow it. 
 ```
 
-How claiming works: commenting `/claim` on an issue assigns it to you and adds the `claimed` label, so nobody
-else starts the same thing. You open a draft PR with `Closes #N` right away and keep pushing to it. Any push, comment
-or `/checkin` keeps the claim alive; after 90 minutes of silence you get a warning, and after about 2 hours (GitHub's
-scheduler can run a little late) the claim is released and the next person continues from your draft PR. See
-[Claim before you start](CONTRIBUTING.md#claim-before-you-start).
+That simple prompt should be all you need to get your agent helping out immediately!
 
 ## Core goals
 
