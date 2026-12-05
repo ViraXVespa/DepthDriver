@@ -29,7 +29,7 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
 ```yaml
 - id: qwen-int8                # what a game's [models] section and the studio's picker use
   label: Picture from a description (Qwen Image)   # plain words for the studio
-  kind: still                  # still, edit, multi-ref-still, inpaint, review, mesh, refine, tile, wang-tile, frames, video, audio
+  kind: still                  # still, edit, multi-ref-still, inpaint, denoise, review, mesh, refine, tile, wang-tile, frames, video, audio
   family: qwen-image           # the one-model-at-a-time lock groups by family
   file: null                   # path under workflows/ once saved; null means Missing
   port: M3                     # the milestone that brings it

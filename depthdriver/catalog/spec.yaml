@@ -26,6 +26,16 @@ items:
     alone or the action and the workflow.
   milestone: M3
   roadmap_only: true
+- id: scunet-denoise
+  title: Neural denoise (SCUNet), untested
+  want: >-
+    A candidate `scunet-denoise` workflow (kind denoise, workflows/catalog.yaml) for cleaning noise and grain from
+    generated pictures before the non-generative clean tools. It uses ComfyUI's own Load Upscale Model and Upscale
+    Image (using Model) nodes with scunet_color_real_psnr.pth, so no custom node. Untested: nothing has run it.
+    Build the workflow in ComfyUI, run it by hand, save it, compare the PSNR and GAN files and a tile size on real
+    generated pictures, then mark it.
+  milestone: M3
+  roadmap_only: true
 - id: preview-v1
   title: Preview, first version
   want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK.

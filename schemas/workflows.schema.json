@@ -38,6 +38,7 @@
               "tile",
               "wang-tile",
               "inpaint",
+              "denoise",
               "frames",
               "audio",
               "video"
