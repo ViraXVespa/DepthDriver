@@ -27,15 +27,19 @@ class Layout:
     wip: Path
     export: Path
     lock: Path
+    status: Path        # Working / Broken marks and notes (committed in real mode)
+    build: Path         # the generated Build list
 
     @classmethod
     def real(cls, game: Game) -> "Layout":
-        return cls(game.content / "subjects", game.wip, game.export_dir, game.lock_file)
+        return cls(game.content / "subjects", game.wip, game.export_dir, game.lock_file,
+                   game.content / "status.json", game.content / "BUILD.md")
 
     @classmethod
     def sim(cls, game: Game) -> "Layout":
         root = game.wip / "_sim"
-        return cls(root / "subjects", root / "wip", root / "export", root / "wip" / "_studio" / "lock.json")
+        return cls(root / "subjects", root / "wip", root / "export", root / "wip" / "_studio" / "lock.json",
+                   root / "status.json", root / "BUILD.md")
 
 
 def now() -> str:

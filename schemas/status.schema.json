@@ -1,136 +1,91 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/status.schema.json",
-  "title": "Working / Broken marks and notes (depthdriver/status.json). Written by the studio from M2.",
+  "title": "Working / Broken marks and notes (depthdriver/status.json). Written by the studio; committed in the game repo.",
   "type": "object",
   "required": [
     "schema"
   ],
+  "additionalProperties": false,
+  "$defs": {
+    "note": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "working",
+            "broken"
+          ]
+        },
+        "by": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      }
+    },
+    "noterow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      }
+    }
+  },
   "properties": {
     "schema": {
       "const": "dd.status/1"
     },
     "workflows": {
       "type": "object",
+      "description": "Saved workflow id -> mark. Missing means Untested.",
       "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "enum": [
-              "working",
-              "broken",
-              "untested"
-            ]
-          },
-          "by": {
-            "type": "string"
-          },
-          "at": {
-            "type": "string"
-          },
-          "notes": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "text"
-              ],
-              "properties": {
-                "at": {
-                  "type": "string"
-                },
-                "by": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
+        "$ref": "#/$defs/row"
       }
     },
     "actions": {
       "type": "object",
+      "description": "type/step/action -> mark.",
       "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "enum": [
-              "working",
-              "broken",
-              "untested"
-            ]
-          },
-          "by": {
-            "type": "string"
-          },
-          "at": {
-            "type": "string"
-          },
-          "notes": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "text"
-              ],
-              "properties": {
-                "at": {
-                  "type": "string"
-                },
-                "by": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
+        "$ref": "#/$defs/row"
       }
     },
     "steps": {
       "type": "object",
+      "description": "type/step -> notes.",
       "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "enum": [
-              "working",
-              "broken",
-              "untested"
-            ]
-          },
-          "by": {
-            "type": "string"
-          },
-          "at": {
-            "type": "string"
-          },
-          "notes": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "text"
-              ],
-              "properties": {
-                "at": {
-                  "type": "string"
-                },
-                "by": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
+        "$ref": "#/$defs/noterow"
       }
     }
   }
