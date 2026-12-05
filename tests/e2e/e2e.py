@@ -214,6 +214,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     r.step(f"overview: {len(plan)} steps, all but Start locked", overview)
 
     def hold(locator):
+        # Raw mouse events need viewport coordinates: scroll the target into view first,
+        # or a long press below the fold (the linked-subject chip on a long overview)
+        # lands outside the viewport and never reaches the element.
+        locator.scroll_into_view_if_needed()
         box = locator.bounding_box()
         assert box, "nothing to hold"
         pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
