@@ -1,6 +1,8 @@
 """Compare pictures: pixel diff and heat map, source/target overlay and overlap, side by side, motion."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -40,6 +42,54 @@ def diff(a: Image.Image, b: Image.Image, tol: int = 0, ignore: list | None = Non
         res["bbox"] = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
         res["regions"] = [list(r) for r in region_boxes(mask, merge, limit)]
     return res
+
+
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
+
+
+def list_pictures(folder, pattern: str = "*", recursive: bool = False) -> dict[str, Path]:
+    """{relative name: path} of the pictures in a folder (case-sensitive names, forward slashes), sorted."""
+    root = Path(folder)
+    if not root.is_dir():
+        raise ValueError(f"not a folder: {folder}")
+    it = root.rglob(pattern) if recursive else root.glob(pattern)
+    return {p.relative_to(root).as_posix(): p for p in sorted(it) if p.is_file() and p.suffix.lower() in IMAGE_EXTS}
+
+
+def diff_folders(folder_a, folder_b, tol: int = 0, ignore: list | None = None, pattern: str = "*", recursive: bool = False,
+                 max_ratio: float | None = None, heatmap_dir=None, strict: bool = False) -> dict:
+    """Diff two folders of pictures, pairing files by name (the same relative path in each).
+
+    `ignore` boxes are (left, top, right, bottom) pixel boxes applied to every pair. Returns `files` (one row per pair:
+    name, status, changed_px, ratio, max_delta, bbox), `only_a`, `only_b` (names with no partner), `counts`, and `fail`
+    (true when a pair differs in size, a changed pair is over `max_ratio`, or, with `strict`, a name has no partner).
+    With `heatmap_dir` every changed pair gets `<name>-heatmap.png` there."""
+    from .imgio import load, save
+    la, lb = list_pictures(folder_a, pattern, recursive), list_pictures(folder_b, pattern, recursive)
+    names = sorted(set(la) & set(lb))
+    rows, counts, fail = [], {"same": 0, "changed": 0, "size": 0}, False
+    for name in names:
+        ia, ib = load(la[name]), load(lb[name])
+        res = diff(ia, ib, tol, ignore)
+        row = {"name": name, **{k: res[k] for k in ("status", "changed_px", "ratio", "max_delta", "bbox") if k in res}}
+        if res["status"] == "size":
+            row.update(size_a=res["size_a"], size_b=res["size_b"])
+            fail = True
+        elif res["status"] == "changed":
+            if max_ratio is not None and res["ratio"] > max_ratio:
+                row["over_limit"] = True
+                fail = True
+            if heatmap_dir:
+                target = Path(heatmap_dir) / (Path(name).with_suffix("").as_posix() + "-heatmap.png")
+                save(heatmap(ia, ib, tol, ignore, boxes_on=True), target)
+                row["heatmap"] = str(target)
+        counts[res["status"]] += 1
+        rows.append(row)
+    only_a, only_b = sorted(set(la) - set(lb)), sorted(set(lb) - set(la))
+    if strict and (only_a or only_b):
+        fail = True
+    return {"folders": [str(folder_a), str(folder_b)], "paired": len(names), "counts": {**counts, "only_a": len(only_a), "only_b": len(only_b)},
+            "files": rows, "only_a": only_a, "only_b": only_b, "fail": fail}
 
 
 def heatmap(a: Image.Image, b: Image.Image, tol: int = 0, ignore: list | None = None, boxes_on: bool = False,
@@ -208,6 +258,35 @@ def montage(images: list, labels: list | None = None, cols: int | None = None, g
             rgba.thumbnail((cw, ch), Image.Resampling.NEAREST)
         sheet.paste(checker(rgba.size), (x, y + cap))
         sheet.paste(rgba, (x, y + cap), rgba)
+    return sheet
+
+
+def grid_shape(n: int, w: int, h: int, aspect: float = 16 / 9) -> tuple[int, int]:
+    """(columns, rows) for `n` cells of w x h so the sheet comes out close to `aspect` (wide)."""
+    cols = max(1, min(n, round(((n * w * h * aspect) ** 0.5) / max(1, w))))
+    return cols, -(-n // cols)
+
+
+def compose_group(images: list, labels: list | None = None, max_side: int = 1920, cols: int | None = None,
+                  cell: str | tuple[int, int] = "smallest", gap: int = 8) -> Image.Image:
+    """One review sheet for a group of pictures (the frames of one area, the views of one subject). Each picture is
+    fitted into one cell size ("smallest" picture, "largest" picture, or (w, h)); the columns follow the cell shape
+    unless `cols` is given; then the long side is brought within `max_side` (0 keeps full size)."""
+    if not images:
+        raise ValueError("compose_group needs at least one picture")
+    if isinstance(cell, str):
+        if cell not in ("smallest", "largest"):
+            raise ValueError("cell is smallest, largest or (w, h)")
+        pick = min if cell == "smallest" else max
+        cell = (pick(im.width for im in images), pick(im.height for im in images))
+    if labels is not None and len(labels) != len(images):
+        raise ValueError("give one label per picture, or none")
+    cols = cols or grid_shape(len(images), cell[0], cell[1])[0]
+    sheet = montage([im.copy() for im in images], labels, cols=cols, cell=cell, gap=gap)
+    long_side = max(sheet.size)
+    if max_side and long_side > max_side:
+        k = max_side / long_side
+        sheet = sheet.resize((max(1, round(sheet.width * k)), max(1, round(sheet.height * k))), Image.Resampling.NEAREST)
     return sheet
 
 

@@ -1,0 +1,167 @@
+"""dd clip on tiny clips made here with ffmpeg's own test sources (no video files are committed)."""
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver import clip
+from depthdriver.cli.main import main
+from depthdriver.clip import edit
+from tests.helpers import REPO
+
+needs_ffmpeg = unittest.skipUnless(clip.have_ffmpeg(), "ffmpeg not installed")
+
+
+def make_clip(path: Path, size="160x90", sec=2, rate=12, src="testsrc2") -> Path:
+    clip.run(["-f", "lavfi", "-i", f"{src}=size={size}:rate={rate}:duration={sec}", "-pix_fmt", "yuv420p", "-c:v", "libx264", str(path)])
+    return path
+
+
+def cli(*argv, expect=0):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = main(["clip", *argv])
+    assert code == expect, (argv, code, out.getvalue(), err.getvalue())
+    return out.getvalue(), err.getvalue()
+
+
+@needs_ffmpeg
+class Clips(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.a = make_clip(self.dir / "a.mp4")
+        self.b = make_clip(self.dir / "b.mp4", src="smptebars", sec=2)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_info_and_trim(self):
+        i = edit.info(self.a)
+        self.assertEqual((i["w"], i["h"]), (160, 90))
+        self.assertAlmostEqual(i["sec"], 2, delta=0.2)
+        out = edit.trim(self.a, 0.5, 1.5, self.dir / "t.mp4")
+        self.assertAlmostEqual(edit.info(out)["sec"], 1.0, delta=0.25)
+
+    def test_join_plain_and_crossfade(self):
+        plain = edit.join([self.a, self.b], self.dir / "j.mp4")
+        self.assertAlmostEqual(edit.info(plain)["sec"], 4, delta=0.3)
+        fade = edit.join([self.a, self.b], self.dir / "jf.mp4", fade=0.5, transition="wipeleft")
+        self.assertAlmostEqual(edit.info(fade)["sec"], 3.5, delta=0.3)
+        big = make_clip(self.dir / "big.mp4", size="320x180")
+        self.assertEqual(edit.info(edit.join([self.a, big], self.dir / "jm.mp4"))["w"], 160)    # sizes are matched to the first
+
+    def test_caption_changes_the_picture_only_while_shown(self):
+        out = edit.caption(self.a, self.dir / "c.mp4", text="HELLO", start=1.0, end=2.0, pos="top")
+        frames = edit.frames(out, self.dir / "fr", at=[0.2, 1.5])
+        early, late = (Image.open(self.dir / "fr" / n).convert("RGB") for n in frames)
+        ref = edit.frames(self.a, self.dir / "ref", at=[0.2, 1.5])
+        ref_early, ref_late = (Image.open(self.dir / "ref" / n).convert("RGB") for n in ref)
+        diff = lambda p, q: sum(abs(x - y) for a, b in zip(p.getdata(), q.getdata()) for x, y in zip(a, b))  # noqa: E731
+        self.assertLess(diff(early, ref_early), diff(late, ref_late))
+        self.assertGreater(diff(late, ref_late), 1000)
+
+    def test_side_by_side_wipe_pip(self):
+        s = edit.info(edit.sbs(self.a, self.b, self.dir / "s.mp4"))
+        self.assertEqual(s["w"], 320)
+        v = edit.info(edit.sbs(self.a, self.b, self.dir / "v.mp4", stack="v"))
+        self.assertEqual(v["h"], 180)
+        w = edit.info(edit.wipe(self.a, self.b, self.dir / "w.mp4", hold=0.2, sweep=0.6, back=False))
+        self.assertEqual((w["w"], w["h"]), (160, 90))
+        p = edit.info(edit.pip(self.a, self.b, self.dir / "p.mp4", corner="bl", scale=0.3))
+        self.assertEqual((p["w"], p["h"]), (160, 90))
+
+    def test_crop_zoom_fit(self):
+        c = edit.info(edit.crop(self.a, (0, 0, 80, 45), self.dir / "c.mp4", (160, 90)))
+        self.assertEqual((c["w"], c["h"]), (160, 90))
+        z = edit.info(edit.zoom(self.a, (0, 0, 160, 90), (40, 20, 80, 45), self.dir / "z.mp4"))
+        self.assertEqual((z["w"], z["h"]), (160, 90))
+        for fill in ("pad", "crop", "blur"):
+            f = edit.info(edit.fit(self.a, (90, 160), self.dir / f"f-{fill}.mp4", fill))
+            self.assertEqual((f["w"], f["h"]), (90, 160), fill)
+        self.assertEqual(edit.parse_box("0.5,0,0.5,1", 160, 90), (80.0, 0.0, 80.0, 90.0))
+
+    def test_frames(self):
+        names = edit.frames(self.a, self.dir / "fr", every=0.5)
+        self.assertGreaterEqual(len(names), 3)
+        self.assertTrue(all((self.dir / "fr" / n).is_file() for n in names))
+
+    def test_export_for_x_and_gif(self):
+        big = make_clip(self.dir / "big.mp4", size="1920x1080", sec=1, rate=24)
+        out, over = edit.export(big, self.dir / "x.mp4", "x")
+        i = edit.info(out)
+        self.assertLessEqual((i["w"], i["h"]), (1280, 720))
+        self.assertEqual(over, [])
+        tall = make_clip(self.dir / "tall.mp4", size="1080x1920", sec=1, rate=24)
+        t = edit.info(edit.export(tall, self.dir / "xt.mp4", "x")[0])
+        self.assertLessEqual((t["w"], t["h"]), (720, 1280))
+        self.assertGreater(t["h"], t["w"])
+        gif, over = edit.export(self.a, self.dir / "g.gif", "gif")
+        self.assertEqual(gif.read_bytes()[:3], b"GIF")
+        self.assertEqual(over, [])
+        self.assertTrue(edit.check_limits({"w": 2000, "h": 100, "sec": 200, "mb": 600}, edit.TARGETS["x"]))
+        with self.assertRaises(ValueError):
+            edit.export(self.a, self.dir / "n.mp4", "tiktok")
+
+    def test_the_command_json_and_exit_codes(self):
+        o, _ = cli("info", str(self.a), "--json")
+        self.assertTrue(json.loads(o)["ok"])
+        o, _ = cli("trim", str(self.a), "--start", "0", "--end", "1", "--out", str(self.dir / "t.mp4"), "--json")
+        self.assertTrue(Path(json.loads(o)["outputs"][0]).is_file())
+        o, _ = cli("caption", str(self.a), "--cue", "0,1,One", "--cue", "1,2,Two", "--out", str(self.dir / "c.mp4"), "--json")
+        self.assertTrue(Path(json.loads(o)["outputs"][0]).is_file())
+        cli("export", str(self.a), "--to", "gif", "--out", str(self.dir / "g.gif"))
+        cli("info", str(self.dir / "missing.mp4"), expect=2)
+        junk = self.dir / "junk.mp4"
+        junk.write_bytes(b"not a video")
+        cli("info", str(junk), expect=2)
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main(["clip", "trim"])                       # a clip is required
+
+
+class WithoutFFmpeg(unittest.TestCase):
+    def test_a_plain_message_and_exit_3(self):
+        code = "import sys\nfrom depthdriver.cli.main import main\nsys.exit(main(sys.argv[1:]))\n"
+        with tempfile.TemporaryDirectory() as d:
+            env = {**os.environ, "PYTHONPATH": str(REPO), "PATH": d}
+            env.pop("DD_FFMPEG", None)
+            env.pop("DD_FFPROBE", None)
+            r = subprocess.run([sys.executable, "-c", code, "clip", "info", "x.mp4"], capture_output=True, text=True, env=env, cwd=d)
+            self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+            self.assertIn("ffmpeg", r.stderr.lower())
+            self.assertIn("DD_FFMPEG", r.stderr)
+            r = subprocess.run([sys.executable, "-c", code, "clip", "info", "x.mp4", "--json"], capture_output=True, text=True, env=env, cwd=d)
+            self.assertEqual((r.returncode, json.loads(r.stdout)["error"]), (3, "needs_ffmpeg"))
+            r = subprocess.run([sys.executable, "-c", code, "img", "info", "x.png"], capture_output=True, text=True, env=env, cwd=d)
+            self.assertNotEqual(r.returncode, 3)         # the picture tools never need it
+
+    def test_the_env_variable_points_at_a_program(self):
+        with mock_env(DD_FFMPEG="/no/such/ffmpeg"):
+            self.assertFalse(clip.have_ffmpeg())
+            with self.assertRaises(clip.NeedsFFmpeg):
+                clip.ffmpeg_path()
+
+
+class mock_env:
+    def __init__(self, **kw):
+        self.kw, self.old = kw, {}
+
+    def __enter__(self):
+        for k, v in self.kw.items():
+            self.old[k] = os.environ.get(k)
+            os.environ[k] = v
+
+    def __exit__(self, *a):
+        for k, v in self.old.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,249 @@
+"""``dd clip <tool>``: the video clip tools on the command line (ffmpeg is an optional external program).
+
+Same conventions as ``dd img``: a short plain result, or JSON with ``--json``; new files go under ./dd-clip-out/ unless
+``--out`` says where. Exit codes: 0 done, 1 an export is over its target's limits, 2 a bad argument or unreadable clip,
+3 ffmpeg is not installed.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from depthdriver.cli.runner import run_tool
+
+from . import ClipError, NeedsFFmpeg, edit
+
+OUT_DIR = "dd-clip-out"
+
+
+def _out(a, tool: str, ext: str = ".mp4") -> Path:
+    if a.out:
+        return Path(a.out)
+    return Path(OUT_DIR) / f"{Path(a.clip[0] if isinstance(a.clip, list) else a.clip).stem}-{tool}{ext}"
+
+
+def _done(path, **extra) -> dict:
+    got = edit.info(path)
+    return {**extra, "result": got, "outputs": [str(path)]}
+
+
+def t_info(a):
+    return edit.info(a.clip)
+
+
+def t_trim(a):
+    return _done(edit.trim(a.clip, a.start, a.end, _out(a, "trim")))
+
+
+def t_join(a):
+    return _done(edit.join(a.clip, _out(a, "join"), a.fade, a.transition))
+
+
+def t_caption(a):
+    cues = []
+    for c in a.cue or []:
+        parts = c.split(",", 2)
+        if len(parts) != 3:
+            raise ValueError("--cue is START,END,TEXT (END 0 = to the end)")
+        cues.append((float(parts[0]), float(parts[1]), parts[2]))
+    if not cues and not a.text:
+        raise ValueError("give --text or at least one --cue")
+    return _done(edit.caption(a.clip, _out(a, "caption"), a.text or "", a.start, a.end, a.pos, a.font, cues or None))
+
+
+def t_sbs(a):
+    labs = ([s.strip() for s in a.labels.split(",")] + ["", ""])[:2]
+    return _done(edit.sbs(a.before, a.after, _out(a, "sbs"), (labs[0], labs[1]), a.font, a.stack))
+
+
+def t_wipe(a):
+    labs = ([s.strip() for s in a.labels.split(",")] + ["", ""])[:2]
+    return _done(edit.wipe(a.before, a.after, _out(a, "wipe"), (labs[0], labs[1]), a.hold, a.sweep, not a.once, font=a.font))
+
+
+def t_pip(a):
+    return _done(edit.pip(a.main, a.inset, _out(a, "pip"), a.corner, a.scale, a.start, a.end))
+
+
+def t_crop(a):
+    info = edit.info(a.clip)
+    return _done(edit.crop(a.clip, edit.parse_box(a.box, info["w"], info["h"]), _out(a, "crop"), edit.size_of(a.size) if a.size else (0, 0)))
+
+
+def t_zoom(a):
+    info = edit.info(a.clip)
+    return _done(edit.zoom(a.clip, edit.parse_box(a.box, info["w"], info["h"]), edit.parse_box(a.to, info["w"], info["h"]), _out(a, "zoom"),
+                           edit.size_of(a.size) if a.size else (0, 0), a.start, a.dur))
+
+
+def t_fit(a):
+    return _done(edit.fit(a.clip, edit.size_of(a.size), _out(a, "fit"), a.fill))
+
+
+def t_frames(a):
+    out_dir = Path(a.out) if a.out else Path(OUT_DIR) / f"{Path(a.clip).stem}-frames"
+    names = edit.frames(a.clip, out_dir, a.every, [float(t) for t in a.at.split(",")] if a.at else None, a.width)
+    return {"count": len(names), "folder": str(out_dir), "files": names}
+
+
+def t_export(a):
+    ext = ".gif" if a.to == "gif" else ".mp4"
+    path, over = edit.export(a.clip, _out(a, f"export-{a.to}", ext), a.to, a.width)
+    res = _done(path, target=a.to, over_limits=over)
+    if over:
+        res["fail"] = True
+    return res
+
+
+def _clip(p, name="clip", help_="the clip (a video file)"):
+    p.add_argument(name, help=help_)
+
+
+def _out_flag(p, what="output file"):
+    p.add_argument("--out", help=f"{what} (default: ./{OUT_DIR}/NAME-TOOL.mp4)")
+
+
+def _font_flag(p):
+    p.add_argument("--font", default="", help="a TrueType font file for captions (default: Pillow's built-in font)")
+
+
+def _s_info(p):
+    _clip(p)
+
+
+def _s_trim(p):
+    _clip(p)
+    p.add_argument("--start", type=float, default=0.0, help="seconds to start at (default 0)")
+    p.add_argument("--end", type=float, default=0.0, help="seconds to stop at (default: the end)")
+    _out_flag(p)
+
+
+def _s_join(p):
+    p.add_argument("clip", nargs="+", help="two or more clips, in order")
+    p.add_argument("--fade", type=float, default=0.0, help="seconds of crossfade at each cut (default 0: a plain cut)")
+    p.add_argument("--transition", default="fade", choices=edit.TRANSITIONS, help="the crossfade look (default fade)")
+    _out_flag(p)
+
+
+def _s_caption(p):
+    _clip(p)
+    p.add_argument("--text", help="one caption")
+    p.add_argument("--start", type=float, default=0.0, help="seconds to show it from (default 0)")
+    p.add_argument("--end", type=float, default=0.0, help="seconds to show it until (default: the end)")
+    p.add_argument("--cue", action="append", help="a timed caption START,END,TEXT (repeatable)")
+    p.add_argument("--pos", default="bottom", choices=["top", "bottom", "top-left", "top-right"], help="where it sits (default bottom)")
+    _font_flag(p)
+    _out_flag(p)
+
+
+def _s_sbs(p):
+    p.add_argument("before", help="the first clip")
+    p.add_argument("after", help="the second clip")
+    p.add_argument("--labels", default="Before,After", help="two labels, comma separated (empty for none)")
+    p.add_argument("--stack", default="h", choices=["h", "v"], help="h: side by side, v: first over second (default h)")
+    _font_flag(p)
+    _out_flag(p)
+
+
+def _s_wipe(p):
+    p.add_argument("before", help="the clip shown on the right of the line")
+    p.add_argument("after", help="the clip revealed on the left of the line")
+    p.add_argument("--labels", default="Before,After", help="two labels, comma separated (empty for none)")
+    p.add_argument("--hold", type=float, default=0.6, help="seconds to rest before and after each sweep (default 0.6)")
+    p.add_argument("--sweep", type=float, default=1.6, help="seconds the line takes to cross (default 1.6)")
+    p.add_argument("--once", action="store_true", help="sweep once instead of sweeping back")
+    _font_flag(p)
+    _out_flag(p)
+
+
+def _s_pip(p):
+    p.add_argument("main", help="the big clip")
+    p.add_argument("inset", help="the small clip placed in a corner")
+    p.add_argument("--corner", default="tr", choices=["tl", "tr", "bl", "br"], help="which corner (default tr)")
+    p.add_argument("--scale", type=float, default=0.33, help="inset width as a share of the main width (default 0.33)")
+    p.add_argument("--start", type=float, default=0.0, help="show the inset from this second")
+    p.add_argument("--end", type=float, default=0.0, help="show the inset until this second (default: always)")
+    _out_flag(p)
+
+
+def _s_crop(p):
+    _clip(p)
+    p.add_argument("--box", required=True, help="X,Y,W,H in pixels, or fractions of the frame when all are 1 or less")
+    p.add_argument("--size", help="scale the result to this size: x, x-square, x-portrait or WxH (default: the clip's size)")
+    _out_flag(p)
+
+
+def _s_zoom(p):
+    _clip(p)
+    p.add_argument("--box", required=True, help="the view to start from, X,Y,W,H")
+    p.add_argument("--to", required=True, help="the view to end on, X,Y,W,H")
+    p.add_argument("--start", type=float, default=0.0, help="when the move starts, in seconds")
+    p.add_argument("--dur", type=float, default=0.0, help="how long it takes (default: the whole clip)")
+    p.add_argument("--size", help="output size: x, x-square, x-portrait or WxH")
+    _out_flag(p)
+
+
+def _s_fit(p):
+    _clip(p)
+    p.add_argument("--size", required=True, help="x, x-square, x-portrait or WxH")
+    p.add_argument("--fill", default="pad", choices=["pad", "crop", "blur"], help="pad with bars, crop the edges, or blur a copy behind (default pad)")
+    _out_flag(p)
+
+
+def _s_frames(p):
+    _clip(p)
+    p.add_argument("--every", type=float, default=0.0, help="save a frame every this many seconds")
+    p.add_argument("--at", help="save frames at these seconds, comma separated")
+    p.add_argument("--width", type=int, default=0, help="scale frames to this width")
+    p.add_argument("--out", help=f"folder for the PNG frames (default: ./{OUT_DIR}/NAME-frames)")
+
+
+def _s_export(p):
+    _clip(p)
+    p.add_argument("--to", default="x", choices=sorted(edit.TARGETS), help="x: MP4 inside 1280x720, 140 s, 512 MB; gif: 15 fps, 15 MB (default x)")
+    p.add_argument("--width", type=int, default=0, help="a narrower width than the target's")
+    _out_flag(p)
+
+
+TOOLS = [
+    ("info", "size, frame rate, length, file size and codec of a clip", t_info, _s_info),
+    ("trim", "keep part of a clip", t_trim, _s_trim),
+    ("join", "join clips in order, with a plain cut or a crossfade", t_join, _s_join),
+    ("caption", "write a caption, or timed captions, over a clip", t_caption, _s_caption),
+    ("sbs", "two clips side by side (or stacked), with labels", t_sbs, _s_sbs),
+    ("wipe", "before/after slider: a line sweeps across and reveals the second clip", t_wipe, _s_wipe),
+    ("pip", "a small clip in a corner of a big one", t_pip, _s_pip),
+    ("crop", "cut a clip to a box", t_crop, _s_crop),
+    ("zoom", "animated zoom and pan from one box to another", t_zoom, _s_zoom),
+    ("fit", "scale a clip to an exact size with bars, a crop or a blurred fill", t_fit, _s_fit),
+    ("frames", "save still frames from a clip as PNG", t_frames, _s_frames),
+    ("export", "a copy sized for posting (x or gif), checked against that target's limits", t_export, _s_export),
+]
+
+
+def _epilog() -> str:
+    out = ["tools:"] + [f"    {n:9} {h}" for n, h, _r, _s in TOOLS]
+    out.append("\nClips are written as H.264 MP4 without audio. ffmpeg must be installed (it is optional; set DD_FFMPEG if it is not on PATH).")
+    out.append("Every tool takes --json for machine-readable output. Run `dd clip TOOL --help` for its options.")
+    return "\n".join(out)
+
+
+def add_parser(sub) -> None:
+    p = sub.add_parser("clip", help="video clip tools: trim, join, caption, wipe, export (needs ffmpeg)",
+                       description="Video clip tools (ffmpeg).", epilog=_epilog(), formatter_class=argparse.RawDescriptionHelpFormatter)
+    csub = p.add_subparsers(dest="tool", metavar="TOOL", title=None)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", help="print the result as JSON")
+    for name, help_, run, setup in TOOLS:
+        s = csub.add_parser(name, description=help_[0].upper() + help_[1:] + ".", parents=[common])
+        setup(s)
+        s.set_defaults(clip_run=run)
+    p.set_defaults(fn=_main)
+
+
+def _main(args) -> int:
+    run = getattr(args, "clip_run", None)
+    if run is None:
+        print(_epilog())
+        return 0
+    return run_tool(args, run, missing={NeedsFFmpeg: "needs_ffmpeg"}, bad=(ClipError,))

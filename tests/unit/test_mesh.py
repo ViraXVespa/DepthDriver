@@ -1,0 +1,96 @@
+"""The .glb single-body check, on meshes written here."""
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import numpy as np
+
+from depthdriver.cli.main import main
+from depthdriver.mesh import glb
+
+
+def strip(y0: float, y1: float, rows: int = 12, x: float = 0.0, base: int = 0):
+    """A vertical ribbon of triangles from height y0 to y1 (2 vertices a row)."""
+    ys = np.linspace(y0, y1, rows)
+    pts = np.array([[x + dx, y, 0.0] for y in ys for dx in (0.0, 0.2)])
+    faces = []
+    for r in range(rows - 1):
+        a, b, c, d = base + 2 * r, base + 2 * r + 1, base + 2 * r + 2, base + 2 * r + 3
+        faces += [[a, b, c], [b, d, c]]
+    return pts, np.array(faces)
+
+
+def join(*parts):
+    pts, faces, n = [], [], 0
+    for p, f in parts:
+        pts.append(p)
+        faces.append(f + n)
+        n += len(p)
+    return np.vstack(pts), np.vstack(faces)
+
+
+def cli(*argv, expect=0):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = main(["mesh", *argv])
+    assert code == expect, (argv, code, out.getvalue(), err.getvalue())
+    return out.getvalue()
+
+
+class Glb(unittest.TestCase):
+    def test_one_tall_body_passes(self):
+        pts, faces = strip(0, 2)
+        rep = glb.analyse(pts, faces, min_span=1.0, min_verts=10)
+        self.assertTrue(rep["ok"], rep)
+        self.assertEqual((rep["pieces"], rep["share"]), (1, 1.0))
+        self.assertEqual(rep["empty"], [])
+
+    def test_two_pieces_are_fragmented(self):
+        pts, faces = join(strip(0, 2), strip(0, 2, x=5.0))
+        rep = glb.analyse(pts, faces, min_share=0.6)
+        self.assertFalse(rep["ok"])
+        self.assertEqual(rep["reason"], "fragmented")
+        self.assertEqual(rep["pieces"], 2)
+        self.assertTrue(glb.analyse(pts, faces, min_share=0.4)["ok"])         # the largest piece is half
+
+    def test_a_gap_in_height_fails(self):
+        pts, faces = join(strip(0, 0.8), strip(1.2, 2.0))
+        rep = glb.analyse(pts, faces)
+        self.assertFalse(rep["ok"])
+        self.assertIn("empty height band", rep["reason"])
+        self.assertTrue(rep["empty"])
+
+    def test_small_or_sparse_meshes_fail(self):
+        pts, faces = strip(0, 0.2)
+        self.assertEqual(glb.analyse(pts, faces, min_span=1.0)["reason"], "height span is short")
+        pts, faces = strip(0, 2, rows=3)
+        self.assertEqual(glb.analyse(pts, faces, bands=2, min_verts=100)["reason"], "too few vertices")
+
+    def test_the_up_axis_is_configurable(self):
+        pts, faces = strip(0, 2)
+        sideways = pts[:, [0, 2, 1]]            # the height moved to z
+        self.assertTrue(glb.analyse(sideways, faces, up="z", min_span=1.0)["ok"])
+        self.assertFalse(glb.analyse(sideways, faces, up="y", min_span=1.0)["ok"])
+
+    def test_the_file_roundtrip_and_command(self):
+        with tempfile.TemporaryDirectory() as d:
+            good, bad = Path(d, "good.glb"), Path(d, "bad.glb")
+            glb.write_glb(good, *strip(0, 2))
+            glb.write_glb(bad, *join(strip(0, 2), strip(0, 2, x=5.0)))
+            pts, faces = glb.load(good)
+            self.assertEqual((len(pts), len(faces)), (24, 22))
+            self.assertTrue(glb.check(good)["ok"])
+            doc = json.loads(cli("check", str(good), "--json"))
+            self.assertTrue(doc["ok"] and not doc.get("fail"))
+            doc = json.loads(cli("check", str(bad), "--json", expect=1))
+            self.assertEqual(doc["reason"], "fragmented")
+            cli("check", str(Path(d, "none.glb")), expect=2)
+            Path(d, "junk.glb").write_bytes(b"nope")
+            cli("check", str(Path(d, "junk.glb")), expect=2)
+
+
+if __name__ == "__main__":
+    unittest.main()

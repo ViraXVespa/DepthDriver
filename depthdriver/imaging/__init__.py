@@ -16,13 +16,14 @@ Modules
     stack      layer stacking (restack), sheets, frame alignment
     compare    pixel diff, heat map, source/target overlay and overlap, montage, motion
     key        chroma key (any key colour), plate repaint
+    ocr        read text with Tesseract and rate how readable it is (optional external program)
     look       facts about a picture: describe, probe, regions and layout, contrast, zoom
     tile       seamless tiles and seam checks
     pixelgrid  find and use the grid of art drawn on a coarse grid
     cv         OpenCV checks: template find, edges, sharpness (optional extra)
 
 Dependencies: Pillow and numpy. OpenCV is an optional extra, ``pip install "depthdriver[cv]"``; the few tools
-that need it say so and nothing else changes. No tool assumes an art style: sizes, palettes and key colours are
+that need it say so and nothing else changes. ``ocr`` needs the external Tesseract program, also optional. No tool assumes an art style: sizes, palettes and key colours are
 parameters (a style pack can supply them).
 """
 from __future__ import annotations
@@ -39,6 +40,14 @@ INSTALL_CV = 'pip install "depthdriver[cv]"'
 
 class NeedsOpenCV(RuntimeError):
     """A tool that needs the optional OpenCV extra ran without it."""
+
+
+INSTALL_TESSERACT = ("install Tesseract (`apt install tesseract-ocr`, `brew install tesseract`, the UB-Mannheim build on Windows, "
+                     "or `micromamba install -c conda-forge tesseract`), or set DD_TESSERACT to the tesseract program")
+
+
+class NeedsTesseract(RuntimeError):
+    """The OCR tool ran without the optional external Tesseract program."""
 
 
 def need_cv(what: str):

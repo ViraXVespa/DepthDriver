@@ -7,11 +7,11 @@ contrast, a visible seam), 2 a bad argument or unreadable picture, 3 the tool ne
 from __future__ import annotations
 
 import argparse
-import json
-import sys
 from pathlib import Path
 
-from . import NeedsOpenCV
+from depthdriver.cli.runner import run_tool
+
+from . import NeedsOpenCV, NeedsTesseract
 from . import imgio
 from .imgio import hex_of, parse_box, parse_color, parse_point, parse_size
 
@@ -83,6 +83,20 @@ def t_contrast(a):
     return res
 
 
+def t_ocr(a):
+    from . import ocr
+    limits = {"conf": a.ok_conf, "xh": a.ok_xh, "contrast": a.ok_contrast, "match": a.ok_match}
+    rows, bad = [], False
+    for path in a.images:
+        im = imgio.load(path)
+        box = tuple(int(v) for v in parse_box(a.box, im.size)) if a.box else None
+        r = ocr.analyse(im, box, a.expect or "", a.psm, a.lang, a.ref_height, limits)
+        r["image"] = path
+        bad = bad or r["read"] == "fail" or r["conf"] < a.min_conf
+        rows.append(r)
+    return {"results": rows, "worst": min((r["read"] for r in rows), key=["fail", "weak", "ok"].index), **({"fail": True} if bad else {})}
+
+
 def t_gridlines(a):
     from . import look
     return {"outputs": [_save(look.grid_overlay(imgio.load(a.image), a.step), _out(a, a.image, "gridlines"))]}
@@ -125,6 +139,95 @@ def t_fit(a):
     im = imgio.load(a.image)
     out = crop.fit(im, parse_size(a.size), a.margin, a.anchor, a.alpha_min)
     return {"before": list(im.size), "after": list(out.size), "outputs": [_save(out, _out(a, a.image, "fit"))]}
+
+
+def t_fit_like(a):
+    from . import crop
+    im = imgio.load(a.image)
+    if a.like:
+        ref = imgio.load(a.like)
+    elif a.geometry:
+        v = [int(float(x)) for x in a.geometry.split(",")]
+        if len(v) not in (2, 6):
+            raise ValueError("--geometry is W,H or W,H,LEFT,TOP,RIGHT,BOTTOM")
+        ref = ((v[0], v[1]), tuple(v[2:]) if len(v) == 6 else None)
+    else:
+        raise ValueError("give --like PICTURE or --geometry W,H,LEFT,TOP,RIGHT,BOTTOM")
+    grid = None
+    if a.grid:
+        g = [float(x) for x in a.grid.split(",")]
+        grid = (g[0], g[1] if len(g) > 1 else 0.0, g[2] if len(g) > 2 else 0.0)
+    out = crop.fit_like(im, ref, a.alpha_min, a.method, grid, a.v_align, a.h_align)
+    size, box = crop.geometry(out, a.alpha_min)
+    return {"size": list(size), "body_box": list(box) if box else None, "reference": {"size": list(crop.geometry(ref, a.alpha_min)[0]),
+            "body_box": list(crop.geometry(ref, a.alpha_min)[1] or [])}, "outputs": [_save(out, _out(a, a.image, "fit-like"))]}
+
+
+def t_group(a):
+    from . import compare
+    ims = [imgio.load(p) for p in a.images]
+    labels = [Path(p).stem for p in a.images] if a.names else ([s.strip() for s in a.labels.split(",")] if a.labels else None)
+    cell = parse_size(a.cell) if a.cell not in ("smallest", "largest") else a.cell
+    sheet = compare.compose_group(ims, labels, a.max_side, a.cols, cell)
+    return {"count": len(ims), "size": list(sheet.size), "outputs": [_save(sheet, _out(a, a.images[0], "group"))]}
+
+
+def _material(text):
+    """A picture file, or a colour."""
+    if text is None:
+        return None
+    if Path(text).is_file():
+        return imgio.load(text)
+    return parse_color(text)
+
+
+def t_wang(a):
+    from . import wang
+    kind = wang.check_kind(a.kind)
+    out_dir = Path(a.out_dir or OUT_DIR) / f"wang-{kind}"
+    first, second = _material(a.first) or (90, 120, 80), _material(a.second) or (140, 105, 60)
+    ms = wang.masks(kind)
+    res = {"kind": kind, "tiles": len(ms), "size": a.size, "masks": ms}
+    outs = [_save(wang.mask_sheet(a.size, kind, a.feather), out_dir / "masks.png")]
+    if not a.masks_only:
+        atlas, rows = wang.sheet(a.size, kind, first, second, a.feather)
+        outs += [_save(atlas, out_dir / "sheet.png"), _save(wang.preview(kind, first, second, feather=a.feather), out_dir / "preview.png")]
+        res["atlas"] = rows
+    if a.each:
+        for i, m in enumerate(ms):
+            outs.append(_save(wang.tile_mask(a.size, kind, m, a.feather), out_dir / "masks" / f"mask-{i:02d}.png"))
+    if a.tileset:
+        text = wang.terrain_tileset(kind, a.tileset, a.size, a.name_first, a.name_second)
+        tres = out_dir / "tileset.tres"
+        tres.parent.mkdir(parents=True, exist_ok=True)
+        tres.write_text(text, encoding="utf-8")
+        outs.append(str(tres))
+    res["outputs"] = outs
+    return res
+
+
+def t_filter(a):
+    from . import filters
+    if a.list:
+        return {"filters": {n: {"about": about, "settings": {p[0]: p[2] for p in ps}} for n, (about, ps) in filters.PARAMS.items()}}
+    if not a.name or not a.image:
+        raise ValueError("give a filter name and a picture, or --list")
+    given = {}
+    for item in a.set or []:
+        if "=" not in item:
+            raise ValueError("--set is NAME=VALUE")
+        k, v = item.split("=", 1)
+        given[k.strip()] = v.strip()
+    settings = filters.coerce(a.name, given)
+    out = filters.apply(imgio.load(a.image), a.name, **settings)
+    return {"filter": a.name, "settings": filters.settle(a.name, settings), "outputs": [_save(out, _out(a, a.image, a.name))]}
+
+
+def _render(tool: str, res: dict) -> str | None:
+    """Plain text for `filter --list` (the other tools print key: value lines)."""
+    if tool == "filter" and "filters" in res:
+        return "\n".join(f"{n}: {f['about']}\n    " + ", ".join(f"{k}={v}" for k, v in f["settings"].items()) for n, f in res["filters"].items())
+    return None
 
 
 def t_despeckle(a):
@@ -195,8 +298,24 @@ def _pair(a):
     return imgio.load(a.a), imgio.load(a.b)
 
 
+def _diff_folders(a):
+    from . import compare
+    ign = []
+    for t in a.ignore or []:
+        box = parse_box(t)
+        ign.append(box)
+    res = compare.diff_folders(a.a, a.b, a.tol, ign, a.pattern, a.recursive, a.max_ratio, a.heatmap, a.strict)
+    res["fail"] = bool(res["fail"])
+    return res
+
+
 def t_diff(a):
     from . import compare
+    da, db = Path(a.a).is_dir(), Path(a.b).is_dir()
+    if da != db:
+        raise ValueError("give two pictures or two folders, not one of each")
+    if da:
+        return _diff_folders(a)
     ia, ib = _pair(a)
     ign = _boxes(a.ignore, ia.size)
     res = compare.diff(ia, ib, a.tol, ign)
@@ -436,6 +555,20 @@ def _setup_contrast(p):
     _image(p); _a(p, "--box", required=True, metavar="X,Y,W,H", help="the text and its background"); _a(p, "--large", action="store_true", help="large text needs 3:1 instead of 4.5:1")
 
 
+def _setup_ocr(p):
+    p.add_argument("images", nargs="+", help="one or more pictures")
+    _a(p, "--box", help="read only this region, X,Y,W,H in pixels (or fractions)")
+    _a(p, "--expect", help="text known to be drawn; adds a match ratio and fails the read under --ok-match")
+    _a(p, "--min-conf", type=float, default=70.0, help="the check fails when mean confidence is under this (default 70)")
+    _a(p, "--psm", type=int, default=6, choices=[3, 4, 6, 7, 8, 11, 13], help="Tesseract page mode: 6 block (default), 7 one line, 11 sparse text")
+    _a(p, "--lang", default="eng", help="Tesseract language (default eng)")
+    _a(p, "--ref-height", type=int, default=1080, help="report glyph height as if the picture were this many rows tall (default 1080)")
+    _a(p, "--ok-conf", type=float, default=80.0, help="confidence for a clean read (default 80)")
+    _a(p, "--ok-xh", type=float, default=9.0, help="x-height in px at --ref-height for a clean read (default 9)")
+    _a(p, "--ok-contrast", type=float, default=4.5, help="text contrast ratio for a clean read (default 4.5)")
+    _a(p, "--ok-match", type=float, default=0.8, help="match ratio with --expect for a clean read (default 0.8)")
+
+
 def _setup_grid(p):
     _image(p); _a(p, "--step", type=int, default=100); _out_flag(p)
 
@@ -464,6 +597,50 @@ def _setup_fit(p):
     _image(p); _a(p, "--size", required=True, metavar="WxH", help="canvas size, e.g. 128 or 128x192")
     _a(p, "--margin", type=int, default=0); _a(p, "--anchor", choices=["center", "top", "bottom"], default="center")
     _a(p, "--alpha-min", type=int, default=24, help="faint pixels below this alpha do not count as the subject"); _out_flag(p)
+
+
+def _setup_fit_like(p):
+    _image(p)
+    _a(p, "--like", help="the picture to match: same canvas size, body size and position")
+    _a(p, "--geometry", help="instead of --like, a recorded W,H,LEFT,TOP,RIGHT,BOTTOM (the box is the reference body)")
+    _a(p, "--method", default="area", choices=["area", "nearest", "detail", "keep-interior"], help="how to scale (default area)")
+    _a(p, "--v-align", default="bottom", choices=["top", "center", "bottom"], help="line up the bodies by top, centre or bottom edge (default bottom)")
+    _a(p, "--h-align", default="center", choices=["left", "center", "right"], help="line up the bodies by left, centre or right edge (default center)")
+    _a(p, "--grid", help="PITCH[,X,Y] cell grid of art built on cells; a matching pitch sets the scale so cells stay whole")
+    _a(p, "--alpha-min", type=int, default=128, help="alpha that counts as solid body (default 128)")
+    _out_flag(p)
+
+
+def _setup_group(p):
+    p.add_argument("images", nargs="+", help="the pictures, in order")
+    _a(p, "--labels", help="captions, comma separated, one per picture")
+    _a(p, "--names", action="store_true", help="caption each picture with its file name")
+    _a(p, "--cell", default="smallest", help="cell size: smallest, largest or WxH (default smallest)")
+    _a(p, "--cols", type=int, help="columns (default: a wide sheet)")
+    _a(p, "--max-side", type=int, default=1920, help="shrink so the long side is at most this (0 keeps full size; default 1920)")
+    _out_flag(p)
+
+
+def _setup_wang(p):
+    _a(p, "--kind", default="wang-corner-16", choices=["seamless", "wang-corner-16", "wang-edge-16", "blob-47"], help="the set (default wang-corner-16)")
+    _a(p, "--size", type=int, default=64, help="tile size in px (default 64)")
+    _a(p, "--from", dest="first", help="the first material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--to", dest="second", help="the second material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--feather", type=float, default=0.0, help="blur the border between the materials by this many px (default 0, hard edge)")
+    _a(p, "--masks-only", action="store_true", help="write only the mask sheet (white = second material), e.g. for a masked-edit workflow")
+    _a(p, "--each", action="store_true", help="also write every mask as its own picture")
+    _a(p, "--tileset", metavar="RES_PATH", help="also write a Godot 4 TileSet for the atlas; RES_PATH is where the sheet will be in the project (res://...)")
+    _a(p, "--name-first", default="first", help="terrain name of the first material in the TileSet")
+    _a(p, "--name-second", default="second", help="terrain name of the second material in the TileSet")
+    _a(p, "--out-dir", help=f"folder for the results (default ./{OUT_DIR}/wang-KIND)")
+
+
+def _setup_filter(p):
+    p.add_argument("name", nargs="?", help="the filter (see --list): canny, sobel, scharr, prewitt, laplacian, dog, threshold, blur, ...")
+    p.add_argument("image", nargs="?", help="a picture file")
+    _a(p, "--set", action="append", metavar="NAME=VALUE", help="a setting, for example --set low=30 (repeatable)")
+    _a(p, "--list", action="store_true", help="list the filters with their settings and defaults")
+    _out_flag(p)
 
 
 def _setup_despeckle(p):
@@ -498,11 +675,15 @@ def _setup_snap(p):
 
 
 def _setup_diff(p):
-    p.add_argument("a", help="before"); p.add_argument("b", help="after")
+    p.add_argument("a", help="before: a picture, or a folder of pictures")
+    p.add_argument("b", help="after: a picture, or a folder (files are paired by name)")
     _a(p, "--tol", type=int, default=0, help="per-channel difference that still counts as the same")
-    _a(p, "--ignore", action="append", metavar="X,Y,W,H", help="a box that never counts (repeatable)")
-    _a(p, "--max-ratio", type=float, help="exit 1 when more than this share of pixels changed")
-    _a(p, "--heatmap", metavar="PNG", help="also write the heat map here")
+    _a(p, "--ignore", action="append", metavar="X,Y,W,H", help="a box that never counts (repeatable; in folder mode pixels, applied to every pair)")
+    _a(p, "--max-ratio", type=float, help="exit 1 when more than this share of pixels changed (in a folder: in any pair)")
+    _a(p, "--heatmap", metavar="PNG_OR_FOLDER", help="also write the heat map here (a folder in folder mode: one per changed pair)")
+    _a(p, "--pattern", default="*", help="folder mode: only names matching this glob (default *)")
+    _a(p, "--recursive", action="store_true", help="folder mode: include subfolders (paired by relative path)")
+    _a(p, "--strict", action="store_true", help="folder mode: also exit 1 when a name has no partner in the other folder")
 
 
 def _setup_heatmap(p):
@@ -600,22 +781,26 @@ tool("Look at a picture", "count", "count pixels near a colour or darker than a 
 tool("Look at a picture", "spans", "the subject row by row: runs of pixels and their colours", t_spans, _setup_spans)
 tool("Look at a picture", "regions", "find the elements on a screen and check layout (edges, overlaps, gaps)", t_regions, _setup_regions)
 tool("Look at a picture", "contrast", "text contrast ratio in a box (WCAG)", t_contrast, _setup_contrast)
+tool("Look at a picture", "ocr", "read the text in a picture and rate how readable it is (needs Tesseract)", t_ocr, _setup_ocr)
+tool("Look at a picture", "filter", "edge maps, outlines and other filtered views, for preparing a picture before a vision-model review", t_filter, _setup_filter)
 tool("Look at a picture", "gridlines", "draw a labeled coordinate grid over a picture", t_gridlines, _setup_grid)
 tool("Cut and fit", "crop", "cut out a box, optionally enlarged", t_crop, _setup_crop)
 tool("Cut and fit", "trim", "cut away empty margins", t_trim, _setup_trim)
 tool("Cut and fit", "pad", "add margins or place a picture on a bigger canvas", t_pad, _setup_pad)
 tool("Cut and fit", "fit", "scale the subject to fit a canvas, centred or standing on the bottom edge", t_fit, _setup_fit)
+tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a reference picture (size, body size, position)", t_fit_like, _setup_fit_like)
 tool("Cut and fit", "despeckle", "keep only the main mass of a cut-out, or clear small specks", t_despeckle, _setup_despeckle)
 tool("Cut and fit", "flip", "mirror a picture", t_flip, _setup_flip)
 tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
 tool("Colour", "palette", "dominant colours and how many colours are used", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours", t_snap, _setup_snap)
-tool("Compare", "diff", "count and locate changed pixels between two pictures", t_diff, _setup_diff)
+tool("Compare", "diff", "count and locate changed pixels between two pictures, or pair two folders by file name", t_diff, _setup_diff)
 tool("Compare", "heatmap", "a heat map of what changed between two pictures", t_heatmap, _setup_heatmap)
 tool("Compare", "overlay", "lay a source picture over a target at a scale and anchor point", t_overlay, _setup_overlay)
 tool("Compare", "overlap", "compare two silhouettes: shape overlap score and a red/green/yellow picture", t_overlap, _setup_overlap)
 tool("Compare", "onion", "blend two same-size pictures (onion skin)", t_onion, _setup_onion)
+tool("Compare", "group", "one review sheet for a group of pictures, fitted to one cell size", t_group, _setup_group)
 tool("Compare", "montage", "pictures side by side with captions", t_montage, _setup_montage)
 tool("Compare", "motion", "how much changes from frame to frame", t_motion, _setup_motion)
 tool("Stack and frames", "stack", "stack layers into one picture", t_stack, _setup_stack)
@@ -624,6 +809,7 @@ tool("Stack and frames", "split", "cut a sheet into frames", t_split, _setup_spl
 tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble", t_align, _setup_align)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
 tool("Key and tiles", "plate", "repaint a flat background as one exact colour", t_plate, _setup_plate)
+tool("Key and tiles", "wang", "the tiles, masks and sheet of a Wang or blob tile set for two materials", t_wang, _setup_wang)
 tool("Key and tiles", "seamless", "make a picture tile without a seam", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats", t_seams, lambda p: _image(p))
 tool("Key and tiles", "pixelgrid", "find the cell grid of art made of cells; read or clean it", t_pixelgrid, _setup_pixelgrid)
@@ -631,19 +817,6 @@ tool("OpenCV checks (optional extra)", "find", "find where a small picture appea
 tool("OpenCV checks (optional extra)", "edges", "edge density", t_edges, lambda p: _image(p))
 tool("OpenCV checks (optional extra)", "sharpness", "how sharp a picture is", t_sharpness, lambda p: _image(p))
 tool("OpenCV checks (optional extra)", "rim", "check a cut-out for a leftover coloured fringe", t_rim, _setup_rim)
-
-
-def render_text(res: dict) -> str:
-    lines = []
-    for k, v in res.items():
-        if k in ("outputs", "fail", "ok"):
-            continue
-        if isinstance(v, (dict, list)):
-            v = json.dumps(v, separators=(",", ":"))
-        lines.append(f"{k}: {v}")
-    for o in res.get("outputs", []):
-        lines.append(f"wrote {o}")
-    return "\n".join(lines)
 
 
 def _epilog() -> str:
@@ -677,28 +850,4 @@ def _main(args) -> int:
     if run is None:
         print(_epilog())
         return 0
-    as_json = bool(getattr(args, "json", False))
-    try:
-        res = run(args)
-        failed = bool(res.pop("fail", False))
-        if as_json:
-            print(json.dumps({"ok": not failed, "tool": args.tool, **res}, indent=2))
-        else:
-            print(render_text(res))
-            if failed:
-                print("FAILED the check", file=sys.stderr)
-        return 1 if failed else 0
-    except NeedsOpenCV as e:
-        msg, code, kind = str(e), 3, "needs_opencv"
-    except (ValueError, OSError, KeyError) as e:
-        msg, code, kind = str(e) or e.__class__.__name__, 2, "bad_input"
-    except Exception as e:  # unreadable or corrupt picture, bad image mode, ...
-        if e.__class__.__module__.startswith("PIL"):
-            msg, code, kind = f"cannot read the picture: {e}", 2, "bad_input"
-        else:
-            raise
-    if as_json:
-        print(json.dumps({"ok": False, "tool": args.tool, "error": kind, "message": msg}, indent=2))
-    else:
-        print(f"error: {msg}", file=sys.stderr)
-    return code
+    return run_tool(args, run, missing={NeedsOpenCV: "needs_opencv", NeedsTesseract: "needs_tesseract"}, bad_kinds=("PIL",), render=_render)

@@ -185,6 +185,7 @@ def cmd_doctor(args) -> int:
                 for m in (w.get("models") or {}).get("files") or []:
                     have = Path(m).name in names
                     _line(have, f"model file {m} (for {w['label']})")
+    _doctor_optional()
     blender = _blender(host["blender"].get("path") or "")
     _line(bool(blender), f"Blender: {blender or 'not found (needed from M5: rigging and animation)'}")
     smi = shutil.which("nvidia-smi")
@@ -224,6 +225,16 @@ def cmd_doctor(args) -> int:
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
     return 1 if _FIX[0] else 0
+
+
+def _doctor_optional() -> None:
+    """The optional helpers behind some image and clip tools. Never a fix: each only unlocks a few tools."""
+    from depthdriver.clip import have_ffmpeg
+    from depthdriver.imaging import HAVE_CV2
+    from depthdriver.imaging.ocr import have_tesseract
+    _line(None, "OpenCV (optional extra: dd img find, edges, sharpness, rim; a better keyer): " + ("installed" if HAVE_CV2 else 'not installed (pip install "depthdriver[cv]")'))
+    _line(None, "ffmpeg (optional: dd clip): " + ("found" if have_ffmpeg() else "not found (install ffmpeg, or set DD_FFMPEG)"))
+    _line(None, "Tesseract (optional: dd img ocr): " + ("found" if have_tesseract() else "not found (install tesseract, or set DD_TESSERACT)"))
 
 
 def _doctor_profile(host: dict) -> dict | None:
@@ -399,6 +410,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_status)
     from depthdriver.imaging.cli import add_parser as add_img_parser
     add_img_parser(sub)
+    from depthdriver.clip.cli import add_parser as add_clip_parser
+    add_clip_parser(sub)
+    from depthdriver.mesh.cli import add_parser as add_mesh_parser
+    add_mesh_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p

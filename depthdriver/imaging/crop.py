@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from .resize import resize_rgba
+from .resize import resize_rgba, scale_to
 
 Box = tuple[int, int, int, int]
 
@@ -114,3 +114,59 @@ def split_grid(im: Image.Image, cols: int, rows: int) -> list[Image.Image]:
     """Equal cells, row by row. Leftover pixels on the right and bottom edge are dropped."""
     cw, ch = im.width // cols, im.height // rows
     return [im.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)) for r in range(rows) for c in range(cols)]
+
+
+GRID_TOL = 0.015  # a detected grid sets the scale only when its pitch is this close to the fit scale
+
+
+def geometry(ref, alpha_min: int = 128) -> tuple[tuple[int, int], Box | None]:
+    """((canvas width, height), solid body box) of a reference picture. Save this to fit against later without keeping
+    the picture (a re-run then does not fit against its own output)."""
+    if isinstance(ref, Image.Image):
+        return ref.size, core_box(ref, alpha_min)
+    (w, h), box = ref
+    return (int(w), int(h)), (tuple(int(v) for v in box) if box else None)  # type: ignore[return-value]
+
+
+def fit_like(im: Image.Image, ref, alpha_min: int = 128, method: str = "area", grid: tuple[float, float, float] | None = None,
+             v_align: str = "bottom", h_align: str = "center") -> Image.Image:
+    """Place a cut-out on a canvas exactly like `ref` (the picture it replaces): the canvas has ref's size, the solid body is
+    scaled to the size of ref's body and lined up with it, by default on ref's bottom edge and horizontal centre. No
+    recentring and no padding of its own beyond that.
+
+    `ref` is a picture or a recorded ``geometry(ref)``. `method` is how it is scaled (see resize.scale_to). `grid` is
+    (pitch, phase x, phase y) of art built on a coarse grid (pixelgrid): when the pitch is within GRID_TOL of the fit
+    scale, that pitch becomes the scale and the crop starts on a grid line, so each output cell stays one cell.
+    v_align is top, center or bottom; h_align is left, center or right."""
+    if v_align not in ("top", "center", "bottom") or h_align not in ("left", "center", "right"):
+        raise ValueError("v_align is top, center or bottom; h_align is left, center or right")
+    im = im.convert("RGBA")
+    (W, H), rb = geometry(ref, alpha_min)
+    sb = core_box(im, alpha_min)
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if not rb or not sb:
+        return out
+    rw, rh = rb[2] - rb[0], rb[3] - rb[1]
+    sw, sh = sb[2] - sb[0], sb[3] - sb[1]
+    scale = float(np.sqrt((rw / max(1, sw)) * (rh / max(1, sh))))
+    full = im.getbbox()
+    if grid and abs(grid[0] * scale - 1.0) <= GRID_TOL:
+        pitch, gx, gy = grid
+        scale = 1.0 / pitch
+        x0 = gx + np.floor((full[0] - gx) / pitch) * pitch
+        y0 = gy + np.floor((full[1] - gy) / pitch) * pitch
+        nw = int(np.ceil((full[2] - x0) / pitch))
+        nh = int(np.ceil((full[3] - y0) / pitch))
+        cut = im.transform((max(1, round(nw * pitch)), max(1, round(nh * pitch))), Image.Transform.AFFINE,
+                           (1, 0, x0, 0, 1, y0), Image.Resampling.NEAREST)
+        full = (x0, y0, x0 + nw * pitch, y0 + nh * pitch)
+    else:
+        cut = im.crop(full)
+        nw, nh = max(1, round(cut.width * scale)), max(1, round(cut.height * scale))
+    small = scale_to(cut, (nw, nh), method)
+    bx0, bx1 = (sb[0] - full[0]) * scale, (sb[2] - full[0]) * scale
+    by0, by1 = (sb[1] - full[1]) * scale, (sb[3] - full[1]) * scale
+    ox = {"left": rb[0] - bx0, "right": rb[2] - bx1}.get(h_align, (rb[0] + rb[2]) / 2.0 - (bx0 + bx1) / 2.0)
+    oy = {"top": rb[1] - by0, "center": (rb[1] + rb[3]) / 2.0 - (by0 + by1) / 2.0}.get(v_align, rb[3] - by1)
+    out.paste(small, (round(ox), round(oy)))  # no mask: pasting with alpha as its own mask would square partial alpha
+    return out

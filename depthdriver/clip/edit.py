@@ -1,0 +1,373 @@
+"""The clip tools. Every function takes paths (str or Path), writes an H.264 MP4 (or a GIF, or PNG frames) and returns
+the output path; ``info`` and ``frames`` report facts. Filter graphs are built here and ffmpeg does the work.
+
+Sizes: ``SIZES`` names a few common ones (``x`` 1280x720, ``x-square``, ``x-portrait``); any ``WxH`` also works.
+Targets for ``export`` live in ``TARGETS``; add one there (or pass your own limits) rather than hard-coding numbers.
+"""
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from . import ClipError, probe, run
+
+H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+
+TRANSITIONS = ("fade", "dissolve", "fadeblack", "fadewhite", "wipeleft", "wiperight", "wipeup", "wipedown", "slideleft",
+               "slideright", "slideup", "slidedown", "smoothleft", "smoothright", "circleopen", "circleclose", "radial", "pixelize")
+SIZES = {"x": (1280, 720), "x-square": (720, 720), "x-portrait": (720, 1280)}
+
+# Limits of an export target. A target that is not video-sized (gif) names its own size cap in MB.
+TARGETS = {
+    "x": {"kind": "mp4", "max_w": 1280, "max_h": 720, "max_sec": 140.0, "max_mb": 512.0, "max_fps": 60},
+    "gif": {"kind": "gif", "max_w": 640, "max_h": 0, "max_sec": 0.0, "max_mb": 15.0, "max_fps": 15},
+}
+
+
+def size_of(spec: str) -> tuple[int, int]:
+    """A size name from SIZES, or ``WxH`` (made even: H.264 needs it)."""
+    if spec in SIZES:
+        return SIZES[spec]
+    try:
+        w, h = spec.lower().split("x")
+        w, h = int(w) // 2 * 2, int(h) // 2 * 2
+    except ValueError:
+        raise ValueError(f"size is a name ({', '.join(SIZES)}) or WIDTHxHEIGHT, not {spec!r}") from None
+    if w < 2 or h < 2:
+        raise ValueError("size must be at least 2x2")
+    return w, h
+
+
+def parse_box(spec, w: int, h: int) -> tuple[float, float, float, float]:
+    """X,Y,W,H in pixels, or in fractions of the frame when every value is 1 or less."""
+    v = [float(x) for x in (spec.split(",") if isinstance(spec, str) else spec)]
+    if len(v) != 4 or v[2] <= 0 or v[3] <= 0:
+        raise ValueError("a box is X,Y,W,H with a width and height above zero")
+    if all(x <= 1.0 for x in v):
+        v = [v[0] * w, v[1] * h, v[2] * w, v[3] * h]
+    return v[0], v[1], v[2], v[3]
+
+
+# ---------------------------------------------------------------- facts
+
+def info(path) -> dict:
+    """{w, h, fps, sec, mb, codec, audio} of the first video stream."""
+    d = probe(path)
+    streams = d.get("streams", [])
+    vid = next((s for s in streams if s.get("codec_type") == "video"), None)
+    if vid is None:
+        raise ClipError(f"{path} has no video stream")
+    num, den = (vid.get("r_frame_rate") or "0/1").split("/")
+    fmt = d.get("format", {})
+    return {"w": int(vid["width"]), "h": int(vid["height"]), "fps": round(int(num) / max(1, int(den)), 2),
+            "sec": round(float(fmt.get("duration") or 0), 2), "mb": round(int(fmt.get("size") or 0) / 1048576, 2),
+            "codec": vid.get("codec_name", ""), "audio": any(s.get("codec_type") == "audio" for s in streams)}
+
+
+def _out(out) -> Path:
+    p = Path(out)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _even(n: float) -> int:
+    return int(n) - int(n) % 2
+
+
+# ---------------------------------------------------------------- text as pictures
+# Text is drawn with Pillow and overlaid, so ffmpeg needs no font library (drawtext) at all.
+
+def _font(size: int, font: str = ""):
+    if font:
+        return ImageFont.truetype(font, size)
+    try:
+        return ImageFont.load_default(size)
+    except TypeError:  # Pillow older than 10.1
+        return ImageFont.load_default()
+
+
+def label_png(text: str, frame_h: int, path: Path, *, font: str = "") -> tuple[int, int]:
+    """A caption chip (white text on a dark box) as a transparent PNG; returns its size."""
+    size = max(14, frame_h // 18)
+    f = _font(size, font)
+    probe_draw = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    left, top, right, bottom = probe_draw.textbbox((0, 0), text, font=f)
+    pad = size // 3
+    w, h = right - left + 2 * pad, bottom - top + 2 * pad
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 140))
+    ImageDraw.Draw(im).text((pad - left, pad - top), text, font=f, fill=(255, 255, 255, 255))
+    im.save(path)
+    return w, h
+
+
+def _pos_xy(pos: str, frame_h: int) -> str:
+    """ffmpeg overlay x:y for top/bottom centred, or top-left / top-right."""
+    if pos == "top":
+        return "x=(W-w)/2:y=H*0.05"
+    if pos == "top-left":
+        return "x=W*0.03:y=H*0.04"
+    if pos == "top-right":
+        return "x=W*0.97-w:y=H*0.04"
+    return "x=(W-w)/2:y=H-h-H*0.06"
+
+
+# ---------------------------------------------------------------- tools
+
+def trim(src, start: float, end: float, out) -> Path:
+    """Keep [start, end] seconds (end 0 = to the end)."""
+    if start < 0 or (end and end <= start):
+        raise ValueError("start must be 0 or more and end must come after start")
+    run(["-i", str(src), "-ss", f"{start:.3f}", *(["-to", f"{end:.3f}"] if end > 0 else []), "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def join(srcs: list, out, fade: float = 0.0, transition: str = "fade") -> Path:
+    """Join clips in order. With `fade` > 0 each cut is a `transition` of that many seconds. Every clip is fitted to the
+    first one's size and frame rate."""
+    if len(srcs) < 2:
+        raise ValueError("join needs at least two clips")
+    if transition not in TRANSITIONS:
+        raise ValueError(f"transition is one of: {', '.join(TRANSITIONS)}")
+    infos = [info(s) for s in srcs]
+    first = infos[0]
+    w, h = _even(first["w"]), _even(first["h"])
+    norm = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
+            f"fps={first['fps']},format=yuv420p,settb=AVTB")
+    parts = [f"[{i}:v]{norm}[v{i}]" for i in range(len(srcs))]
+    inputs = [a for s in srcs for a in ("-i", str(s))]
+    if fade > 0:
+        for i, inf in enumerate(infos[:-1]):
+            if fade >= inf["sec"]:
+                raise ValueError(f"the fade ({fade} s) must be shorter than clip {i + 1} ({inf['sec']} s)")
+        last, at = "v0", 0.0
+        for i in range(1, len(srcs)):
+            at += infos[i - 1]["sec"] - fade
+            parts.append(f"[{last}][v{i}]xfade=transition={transition}:duration={fade:.3f}:offset={at:.3f}[x{i}]")
+            last = f"x{i}"
+    else:
+        parts.append("".join(f"[v{i}]" for i in range(len(srcs))) + f"concat=n={len(srcs)}:v=1:a=0[xo]")
+        last = "xo"
+    run([*inputs, "-filter_complex", ";".join(parts), "-map", f"[{last}]", "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def caption(src, out, text: str = "", start: float = 0.0, end: float = 0.0, pos: str = "bottom", font: str = "",
+            cues: list | None = None) -> Path:
+    """One caption (`text`, shown from `start` to `end`; end 0 = to the end) or timed `cues` [(start, end, text), ...]."""
+    cues = cues or [(start, end, text)]
+    if not any(c[2] for c in cues):
+        raise ValueError("a caption needs text")
+    if pos not in ("top", "bottom", "top-left", "top-right"):
+        raise ValueError("pos is top, bottom, top-left or top-right")
+    i = info(src)
+    with tempfile.TemporaryDirectory() as td:
+        inputs, chain, last = ["-i", str(src)], [], "0:v"
+        for n, (s, e, t) in enumerate(cues):
+            png = Path(td) / f"cue{n}.png"
+            label_png(t, i["h"], png, font=font)
+            inputs += ["-i", str(png)]
+            en = f":enable='between(t,{s:.3f},{e:.3f})'" if e > 0 else (f":enable='gte(t,{s:.3f})'" if s > 0 else "")
+            chain.append(f"[{last}][{n + 1}:v]overlay={_pos_xy(pos, i['h'])}{en}[c{n}]")
+            last = f"c{n}"
+        run([*inputs, "-filter_complex", ";".join(chain), "-map", f"[{last}]", "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def sbs(before, after, out, labels: tuple[str, str] = ("Before", "After"), font: str = "", stack: str = "h") -> Path:
+    """Before beside after (stack v: before over after) at the before clip's size; the shorter clip holds its last frame."""
+    if stack not in ("h", "v"):
+        raise ValueError("stack is h or v")
+    a, b = info(before), info(after)
+    h = _even(a["h"])
+    fitk = f"scale=-2:{h}" if stack != "v" else f"scale={_even(a['w'])}:-2"
+    hold = [max(0.0, b["sec"] - a["sec"]), max(0.0, a["sec"] - b["sec"])]
+    with tempfile.TemporaryDirectory() as td:
+        inputs, legs = ["-i", str(before), "-i", str(after)], []
+        for k, lab in enumerate(labels):
+            if lab:
+                png = Path(td) / f"lab{k}.png"
+                label_png(lab, h, png, font=font)
+                inputs += ["-i", str(png)]
+            legs.append((k, lab))
+        parts, idx = [], 2
+        for k, lab in legs:
+            base = f"[{k}:v]{fitk},fps={a['fps']},tpad=stop_mode=clone:stop_duration={hold[k]:.3f},setsar=1"
+            if lab:
+                parts.append(f"{base}[b{k}];[b{k}][{idx}:v]overlay={_pos_xy('top-left', h)}[s{k}]")
+                idx += 1
+            else:
+                parts.append(f"{base}[s{k}]")
+        run([*inputs, "-filter_complex", ";".join(parts) + f";[s0][s1]{'vstack' if stack == 'v' else 'hstack'}=inputs=2[o]",
+             "-map", "[o]", "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def _ease(start: float, dur: float) -> str:
+    p = f"clip((t-{start:.3f})/{max(dur, 0.001):.3f},0,1)"
+    return f"({p}*{p}*(3-2*{p}))"
+
+
+def wipe(before, after, out, labels: tuple[str, str] = ("Before", "After"), hold: float = 0.6, sweep: float = 1.6,
+         back: bool = True, line: int = 3, font: str = "") -> Path:
+    """Slider reveal: a white line sweeps left to right; left of it shows `after`, right of it `before`. Holds `hold` s on
+    before, sweeps over `sweep` s, holds, and (back) sweeps back. Both are fitted to the before clip's size and fps."""
+    if hold < 0 or sweep <= 0:
+        raise ValueError("hold must be 0 or more and sweep above 0")
+    a, b = info(before), info(after)
+    t1 = hold + sweep + max(hold, 1.0)
+    total = max(a["sec"], b["sec"], t1 + (sweep + hold if back else hold))
+    w, h = _even(a["w"]), _even(a["h"])
+    norm = "scale=%d:%d,setsar=1,fps=%s,format=gbrp,tpad=stop_mode=clone:stop_duration=%.3f"
+    la = norm % (w, h, a["fps"], total - a["sec"] + 0.1)
+    lb = norm % (w, h, a["fps"], total - b["sec"] + 0.1)
+    e1, e2 = _ease(hold, sweep), _ease(t1, sweep)
+    f = f"({e1}-{e2})" if back else e1
+    mask = (f"color=c=black:s={w}x{h}:r={a['fps']}:d={total:.3f}[k];color=c=white:s={w}x{h}:r={a['fps']}:d={total:.3f}[wt];"
+            f"[k][wt]overlay=x='W*{f}-W':eval=frame,format=gray[m]")
+    with tempfile.TemporaryDirectory() as td:
+        inputs = ["-i", str(before), "-i", str(after)]
+        pngs = []
+        for k, (lab, pos) in enumerate(((labels[1], "top-left"), (labels[0], "top-right"))):
+            if lab:
+                png = Path(td) / f"lab{k}.png"
+                label_png(lab, h, png, font=font)
+                inputs += ["-i", str(png)]
+                pngs.append(pos)
+        core = (f"[0:v]{la},scale={w}:{h}[a];[1:v]{lb},scale={w}:{h},format=yuva420p[b];{mask};[b][m]alphamerge[bm];"
+                f"[a][bm]overlay=0:0,drawbox=x='iw*{f}-{max(1, line) // 2}':y=0:w={max(1, line)}:h=ih:color=white:t=fill,"
+                f"trim=duration={total:.3f},format=yuv420p[w0]")
+        parts, last = [core], "w0"
+        for n, pos in enumerate(pngs):
+            parts.append(f"[{last}][{2 + n}:v]overlay={_pos_xy(pos, h)}[w{n + 1}]")
+            last = f"w{n + 1}"
+        run([*inputs, "-filter_complex", ";".join(parts), "-map", f"[{last}]", "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def pip(main, inset, out, corner: str = "tr", scale: float = 0.33, start: float = 0.0, end: float = 0.0, border: int = 4) -> Path:
+    """Picture-in-picture: `inset` in a corner (tl, tr, bl, br) of `main`, optionally only from `start` to `end`."""
+    if corner not in ("tl", "tr", "bl", "br"):
+        raise ValueError("corner is tl, tr, bl or br")
+    if not 0 < scale < 1:
+        raise ValueError("scale is a share of the main width, above 0 and below 1")
+    m = info(main)
+    w = int(m["w"] * scale) // 2 * 2
+    mg = max(8, m["h"] // 40)
+    x = f"{mg}" if "l" in corner else f"W-w-{mg}"
+    y = f"{mg}" if "t" in corner else f"H-h-{mg}"
+    en = f":enable='between(t,{start:.3f},{end:.3f})'" if end > 0 else ""
+    fc = (f"[1:v]scale={w}:-2,pad=iw+{2 * border}:ih+{2 * border}:{border}:{border}:white[p];"
+          f"[0:v][p]overlay={x}:{y}:eof_action=pass{en},format=yuv420p[o]")
+    run(["-i", str(main), "-i", str(inset), "-filter_complex", fc, "-map", "[o]", "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def aspect_box(b, aspect: float, w: int, h: int) -> tuple[float, float, float, float]:
+    """Grow box `b` to `aspect` (w/h) around its centre, kept inside a w x h frame."""
+    cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+    bw = min(max(b[2], b[3] * aspect), w, h * aspect)
+    bh = bw / aspect
+    x = min(max(0.0, cx - bw / 2), w - bw)
+    y = min(max(0.0, cy - bh / 2), h - bh)
+    return round(x, 1), round(y, 1), round(bw, 1), round(bh, 1)
+
+
+def crop(src, box, out, size: tuple[int, int] = (0, 0)) -> Path:
+    """Static crop to `box` (grown to the output's aspect ratio), scaled to `size` (default: the source size)."""
+    i = info(src)
+    ow, oh = size if size[0] else (_even(i["w"]), _even(i["h"]))
+    x, y, bw, bh = aspect_box(parse_box(box, i["w"], i["h"]), ow / oh, i["w"], i["h"])
+    run(["-i", str(src), "-vf", f"crop={int(bw)}:{int(bh)}:{int(x)}:{int(y)},scale={ow}:{oh}:flags=lanczos,setsar=1",
+         "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def zoom(src, box_from, box_to, out, size: tuple[int, int] = (0, 0), start: float = 0.0, dur: float = 0.0) -> Path:
+    """Animated zoom and pan: the view moves from one box to another over [start, start+dur] (dur 0 = the whole clip),
+    eased at both ends. Works at twice the output size, then scales down, so the pan does not step a pixel at a time."""
+    i = info(src)
+    ow, oh = size if size[0] else (_even(i["w"]), _even(i["h"]))
+    a = aspect_box(parse_box(box_from, i["w"], i["h"]), ow / oh, i["w"], i["h"])
+    b = aspect_box(parse_box(box_to, i["w"], i["h"]), ow / oh, i["w"], i["h"])
+    e = _ease(start, dur or i["sec"])
+    lerp = lambda k: f"({a[k]:.2f}+({b[k] - a[k]:.2f})*{e})"  # noqa: E731
+    s = f"({2 * ow}/{lerp(2)})"
+    vf = (f"scale=w='trunc({i['w']}*{s}/2)*2':h='trunc({i['h']}*{s}/2)*2':eval=frame:flags=bicubic,"
+          f"crop={2 * ow}:{2 * oh}:'{lerp(0)}*{s}':'{lerp(1)}*{s}',scale={ow}:{oh}:flags=lanczos,setsar=1")
+    run(["-i", str(src), "-vf", vf, "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def fit(src, size: tuple[int, int], out, fill: str = "pad") -> Path:
+    """Scale into an exact size: pad (bars), crop (fill and cut the edges) or blur (a blurred copy behind)."""
+    w, h = size
+    if fill == "crop":
+        fc = f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h},setsar=1[o]"
+    elif fill == "blur":
+        fc = (f"[0:v]split[a][b];[a]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},boxblur=20:2,eq=brightness=-0.08[bg];"
+              f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[o]")
+    elif fill == "pad":
+        fc = f"[0:v]scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1[o]"
+    else:
+        raise ValueError("fill is pad, crop or blur")
+    run(["-i", str(src), "-filter_complex", fc, "-map", "[o]", "-an", *H264, str(_out(out))])
+    return Path(out)
+
+
+def frames(src, out_dir, every: float = 0.0, at: list | None = None, scale_w: int = 0) -> list[str]:
+    """Save PNG frames: one every `every` seconds, or one at each time in `at`. Returns the file names."""
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if not at and every <= 0:
+        raise ValueError("give every (seconds between frames) or at (a list of times)")
+    sc = f",scale={scale_w}:-2:flags=lanczos" if scale_w else ""
+    written = []
+    if at:
+        for n, t in enumerate(at):
+            p = out_dir / f"frame-{n:04d}.png"
+            run(["-ss", f"{float(t):.3f}", "-i", str(src), "-frames:v", "1", *(["-vf", sc[1:]] if sc else []), str(p)])
+            if p.is_file():
+                written.append(p.name)
+    else:
+        run(["-i", str(src), "-vf", f"fps=1/{every}{sc}", str(out_dir / "frame-%04d.png")])
+        written = sorted(p.name for p in out_dir.glob("frame-*.png"))
+    return written
+
+
+def check_limits(got: dict, target: dict) -> list[str]:
+    """What an output is over, in plain words (empty = fits)."""
+    bad = []
+    if target.get("max_w") and got["w"] > target["max_w"]:
+        bad.append(f"wider than {target['max_w']} px")
+    if target.get("max_h") and got["h"] > target["max_h"]:
+        bad.append(f"taller than {target['max_h']} px")
+    if target.get("max_sec") and got["sec"] > target["max_sec"]:
+        bad.append(f"longer than {target['max_sec']:g} s")
+    if target.get("max_mb") and got["mb"] > target["max_mb"]:
+        bad.append(f"{got['mb']:.1f} MB is over the {target['max_mb']:g} MB limit")
+    return bad
+
+
+def export(src, out, target: str = "x", width: int = 0) -> tuple[Path, list[str]]:
+    """A copy sized for posting. `x`: H.264 MP4 inside 1280x720 (720x1280 for a tall source), at most 60 fps. `gif`: a
+    palette GIF at 15 fps, at most 640 px wide. Returns (path, what is over the target's limits)."""
+    if target not in TARGETS:
+        raise ValueError(f"target is one of: {', '.join(TARGETS)}")
+    t = TARGETS[target]
+    i = info(src)
+    limits = dict(t)
+    if t["kind"] == "gif":
+        w = width or min(t["max_w"], i["w"])
+        run(["-i", str(src), "-vf", f"fps={t['max_fps']},scale={w}:-2:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];"
+             "[b][p]paletteuse=dither=bayer:bayer_scale=5", str(_out(out))])
+        got = {**info(out), "mb": round(Path(out).stat().st_size / 1048576, 2)}
+    else:
+        box_w, box_h = (t["max_h"], t["max_w"]) if i["h"] > i["w"] else (t["max_w"], t["max_h"])  # a tall source: the box on its side
+        limits.update(max_w=box_w, max_h=box_h)
+        w = min(width or box_w, box_w)
+        run(["-i", str(src), "-vf", f"scale='min({w},iw)':'min({box_h},ih)':force_original_aspect_ratio=decrease,"
+             f"pad=ceil(iw/2)*2:ceil(ih/2)*2,fps='min({t['max_fps']},source_fps)'", "-an", *H264, str(_out(out))])
+        got = info(out)
+    return Path(out), check_limits(got, limits)
