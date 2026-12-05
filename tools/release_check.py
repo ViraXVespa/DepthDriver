@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Run before every push (CI runs it too). Fails on anything that must not be public in DepthDriver.
+
+Checks every file git would publish (tracked plus untracked-but-not-ignored):
+  secrets         tokens and private keys
+  paths           absolute machine paths (home folders, drive letters, box paths)
+  game words      words from game projects that must stay out of a generic tool. Two lists:
+                  tools/denylist.sha256 (committed, hashed so the words themselves are not published)
+                  and .depthdriver-denylist (untracked, plain words, one per line; optional)
+  workflows       saved ComfyUI workflows are UI format and carry no absolute paths
+  big files       model weights and anything over 1 MB
+
+A line that must keep a hit (for example a temporary alias) carries `release-check: allow` and is listed in the output.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+HASHES = REPO / "tools" / "denylist.sha256"
+PLAIN = REPO / ".depthdriver-denylist"
+ALLOW = "release-check: allow"
+MAX_BYTES = 1024 * 1024
+WEIGHTS = {".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".onnx"}
+SECRETS = [
+    ("GitHub token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}")),
+    ("private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----")),
+    ("AWS key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("Slack token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
+    ("API key", re.compile(r"\b(?:sk|rk)-[A-Za-z0-9_-]{32,}")),
+    ("Hugging Face token", re.compile(r"\bhf_[A-Za-z0-9]{30,}")),
+    ("xAI key", re.compile(r"\bxai-[A-Za-z0-9]{20,}")),
+    ("assigned secret", re.compile(r"(?i)\b(?:api[_-]?key|secret|password|token)\s*[:=]\s*['\"][^'\"\s]{12,}['\"]")),
+]
+PATHS = re.compile(r"(?<![\w.])(?:/home/[a-z][\w.-]*/|/Users/[A-Za-z][\w.-]*/|[A-Za-z]:[\\/]+Users[\\/]|AppData[\\/]|[A-Za-z]:/[A-Za-z]|/workspace/|/cursor/|/root/)")
+TOKEN = re.compile(r"[a-z0-9]+")
+PLACEHOLDERS = {"", "dd-input.png", "dd-input.glb"}
+
+
+def files() -> list[Path]:
+    out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=REPO, capture_output=True, check=True).stdout
+    return sorted(REPO / p for p in out.decode().split("\0") if p and (REPO / p).is_file())
+
+
+def _h(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def load_words() -> tuple[set[str], set[str], int]:
+    hashed = {l.split()[0] for l in HASHES.read_text().splitlines() if l.strip() and not l.startswith("#")} if HASHES.is_file() else set()
+    plain = set()
+    if PLAIN.is_file():
+        plain = {" ".join(TOKEN.findall(l.lower())) for l in PLAIN.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")}
+        plain.discard("")
+    return hashed, plain, len(hashed) + len(plain)
+
+
+def word_hits(line: str, hashed: set[str], plain: set[str]) -> list[str]:
+    # camelCase words count both joined and split: "MyGame" is checked as "mygame" and "my game".
+    split = re.sub(r"([a-z])([A-Z])", r"\1 \2", line).lower()
+    hits = []
+    for text in {line.lower(), split}:
+        toks = TOKEN.findall(text)
+        for n in (1, 2, 3):
+            for i in range(len(toks) - n + 1):
+                gram = " ".join(toks[i:i + n])
+                if gram in plain or _h(gram) in hashed:
+                    hits.append(gram if gram in plain else f"<hashed word #{_h(gram)[:8]}>")
+    return sorted(set(hits))
+
+
+def check_workflow(path: Path, rel: str, bad: list[str]) -> None:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        bad.append(f"{rel}: not JSON ({exc})")
+        return
+    if not isinstance(doc, dict) or not isinstance(doc.get("nodes"), list):
+        bad.append(f"{rel}: not a ComfyUI UI-format workflow (no nodes list); save it from the ComfyUI menu, not the API export")
+        return
+    for node in doc["nodes"]:
+        kind = str(node.get("type") or "")
+        values = node.get("widgets_values") or []
+        if kind in ("LoadImage", "Load3D", "LoadImageMask") and values and values[0] not in PLACEHOLDERS:
+            bad.append(f"{rel}: node {node.get('id')} ({kind}) loads {values[0]!r}; save it with a placeholder ({', '.join(sorted(p for p in PLACEHOLDERS if p))})")
+        if "TextEncode" in kind and any(isinstance(v, str) and v.strip() for v in values):
+            bad.append(f"{rel}: node {node.get('id')} ({kind}) has prompt text; prompt nodes are saved empty (prompts come from recipes)")
+        for value in values:
+            if isinstance(value, str) and (PATHS.search(value) or re.match(r"^[A-Za-z]:\\", value)):
+                bad.append(f"{rel}: node {node.get('id')} ({node.get('title') or node.get('type')}) has an absolute path: {value}")
+
+
+def main() -> int:
+    hashed, plain, nwords = load_words()
+    bad: list[str] = []
+    allowed: list[str] = []
+    paths = files()
+    for path in paths:
+        rel = path.relative_to(REPO).as_posix()
+        if rel in ("tools/denylist.sha256",):
+            continue
+        size = path.stat().st_size
+        if path.name == ".env" or path.name.startswith(".env."):
+            bad.append(f"{rel}: environment files never go in the repo")
+            continue
+        if path.suffix.lower() in WEIGHTS:
+            bad.append(f"{rel}: model weights never go in the repo")
+            continue
+        if size > MAX_BYTES:
+            bad.append(f"{rel}: {size // 1024} KB is over the 1 MB limit")
+        if rel.startswith("workflows/") and path.suffix == ".json":
+            check_workflow(path, rel, bad)
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            found = [name for name, rx in SECRETS if rx.search(line)]
+            if PATHS.search(line) and rel != "tools/release_check.py":
+                found.append("absolute path")
+            words = word_hits(line, hashed, plain)
+            if words:
+                found.append("game word: " + ", ".join(words))
+            if not found:
+                continue
+            where = f"{rel}:{n}: " + "; ".join(found)
+            if ALLOW in line and not any(f in ("private key", "GitHub token", "AWS key") for f in found):
+                allowed.append(where)
+            else:
+                bad.append(where)
+    print(f"release_check: {len(paths)} files, {nwords} game words ({len(hashed)} hashed, {len(plain)} from {PLAIN.name if PLAIN.is_file() else 'no local list'})")
+    for a in allowed:
+        print("  allowed  ", a)
+    for b in bad:
+        print("  FAIL     ", b)
+    print("release_check: " + ("OK" if not bad else f"{len(bad)} problem(s)"))
+    return 1 if bad else 0
+
+
+def add_words(words: list[str]) -> None:
+    """tools/release_check.py --add WORD ...: append hashed words without writing them anywhere."""
+    lines = HASHES.read_text().splitlines() if HASHES.is_file() else ["# sha256 of lowercase game words (tokens joined by one space). Add with: python tools/release_check.py --add WORD"]
+    have = {l.split()[0] for l in lines if l and not l.startswith("#")}
+    for w in words:
+        gram = " ".join(TOKEN.findall(w.lower()))
+        if gram and _h(gram) not in have:
+            lines.append(_h(gram))
+            have.add(_h(gram))
+    HASHES.write_text("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--add"]:
+        add_words(sys.argv[2:])
+        sys.exit(0)
+    sys.exit(main())
