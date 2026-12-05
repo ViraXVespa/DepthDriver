@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/ViraXVespa/DepthDriver/blob/main/SECURITY.md
+    about: Please do not report security problems in public issues. Read SECURITY.md first.
+  - name: How workflows work
+    url: https://github.com/ViraXVespa/DepthDriver/blob/main/docs/WORKFLOWS.md
+    about: The saved-workflow contract (DD:* titles, saved empty, no machine paths).

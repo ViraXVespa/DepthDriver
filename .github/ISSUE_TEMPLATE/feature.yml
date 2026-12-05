@@ -1,0 +1,31 @@
+name: Feature request
+description: An idea for the studio, the pipeline or the docs.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The game-dev problem first, then the idea. "I want my teammate to approve tiles from the couch" beats "add a button".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Fit
+      options:
+        - label: It is generic (useful to any game, not only mine).
+          required: true
+        - label: If it generates pixels, meshes, audio or video, it is a saved ComfyUI workflow (the workflow-first rule).
+          required: true
+  - type: textarea
+    id: roadmap
+    attributes:
+      label: Related roadmap item
+      description: An item or milestone from docs/ROADMAP.md, if there is one.

@@ -1,0 +1,42 @@
+name: Subflow or node proposal
+description: Propose a reusable step block (subflow), a ComfyUI custom node, or a non-generative pipeline step.
+labels: ["subflow"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Extension points are being designed. A **subflow** is a reusable block of steps a subject type can include
+        (for example a layered paper-doll, turnaround to 3D, 8-direction animation, tileset plus Wang tiles).
+        A **node** is either a ComfyUI custom node DepthDriver's workflows need, or a non-generative pipeline step
+        (post-processing, packing, export, a check). Anything that generates stays a saved ComfyUI workflow.
+  - type: dropdown
+    id: what
+    attributes:
+      label: What are you proposing?
+      options:
+        - Subflow (reusable step block)
+        - ComfyUI custom node
+        - Pipeline step (non-generative)
+    validations:
+      required: true
+  - type: textarea
+    id: does
+    attributes:
+      label: What it does
+      description: Steps, fields and actions it brings; inputs it takes and outputs it gives; what Approve waits for.
+    validations:
+      required: true
+  - type: textarea
+    id: needs
+    attributes:
+      label: What it needs
+      description: Workflows (by kind or id), custom nodes with links and licenses, Python packages.
+  - type: textarea
+    id: types
+    attributes:
+      label: Which subject types would use it
+  - type: textarea
+    id: prior
+    attributes:
+      label: Prior art
+      description: Where you have seen this done, or a game that does it by hand today.

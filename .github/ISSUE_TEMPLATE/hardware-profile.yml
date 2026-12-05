@@ -1,0 +1,56 @@
+name: Hardware profile
+description: Report peaks from your card, or confirm or propose a profile in profiles/.
+labels: ["hardware-profile"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Real numbers from real cards are the most useful thing you can send. How to measure: CONTRIBUTING.md,
+        "Add a hardware profile". Never guess a number; write "not measured" instead.
+  - type: input
+    id: card
+    attributes:
+      label: GPU and VRAM
+      placeholder: e.g. RTX 4070, 12 GB
+    validations:
+      required: true
+  - type: input
+    id: ram
+    attributes:
+      label: System RAM
+      placeholder: e.g. 32 GB
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Profile
+      options:
+        - 8gb
+        - 12gb
+        - 16gb
+        - 24gb
+        - A new size (say which below)
+    validations:
+      required: true
+  - type: textarea
+    id: peaks
+    attributes:
+      label: Measured peaks
+      description: One line per setup. Workflow id or model, peak in MiB, resolution, ComfyUI flags, text encoder on CPU or GPU.
+      placeholder: |
+        qwen-int8: 7,980 MiB at 1024 px, text encoder on CPU, no --lowvram
+        hunyuan-2.1: did not fit (out of memory at ...)
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: picks
+    attributes:
+      label: Suggested changes to the profile's picks
+      description: Which kinds should use which workflow on this card, and why.
+  - type: textarea
+    id: env
+    attributes:
+      label: Setup
+      description: OS, driver version, ComfyUI version or commit.

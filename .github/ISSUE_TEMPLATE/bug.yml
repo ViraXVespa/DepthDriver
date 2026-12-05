@@ -1,0 +1,49 @@
+name: Bug report
+description: Something in DepthDriver or the studio does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! A broken **model or workflow result** is usually a Broken mark in your game's studio rather than a
+        DepthDriver bug. Open this when DepthDriver itself misbehaves: the studio, a `dd` command, the store, marks.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Ideally on the fake game (`--game tests/fixtures/minigame`) or a fresh `dd init`, in practice mode.
+      placeholder: |
+        1. dd studio --simulate
+        2. Open ... on the phone
+        3. Tap ...
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Practice mode (--simulate)
+        - Real mode
+        - A dd command (no studio)
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Versions
+      description: Output of `dd version` and `dd doctor` (remove any paths you do not want to share), OS, phone and browser.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshots or logs

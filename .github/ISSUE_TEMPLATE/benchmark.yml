@@ -1,0 +1,59 @@
+name: Benchmark result or setup recommendation
+description: Share how a model setup did on your card, or recommend a setup for a hardware size.
+labels: ["benchmark"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **16 GB of VRAM is the official baseline.** Every other size is a community setup recommendation, and
+        results like yours are how those get better. A built-in benchmark system is planned; until then, please
+        keep runs fair: same prompts, fixed seeds, one model family loaded at a time. Never guess a number:
+        write "not measured".
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you sharing?
+      options:
+        - Benchmark result (I ran setups and compared them)
+        - Setup recommendation for a hardware size
+    validations:
+      required: true
+  - type: input
+    id: card
+    attributes:
+      label: GPU, VRAM and system RAM
+      placeholder: e.g. RTX 4060 Ti 16 GB, 32 GB RAM
+    validations:
+      required: true
+  - type: textarea
+    id: setups
+    attributes:
+      label: Setups compared
+      description: Workflow ids from workflows/catalog.yaml (or model names), with settings (resolution, steps, offload flags, ComfyUI flags).
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: How you ran it
+      description: Subject types and prompts, seeds, how many runs per setup, what counted as approved.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Results
+      description: Per setup, whatever you measured. Time per result, VRAM peak (nvidia-smi), tries until you approved one, notes on accuracy, style and consistency across views.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Side-by-side pictures
+      description: Optional. Drag images here. Only share pictures you are allowed to share (no unreleased game art you do not own).
+  - type: textarea
+    id: recommend
+    attributes:
+      label: Recommendation
+      description: Which setup you would pick per kind on this card, and why. Say which profile in profiles/ it applies to.

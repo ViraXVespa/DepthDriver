@@ -1,0 +1,47 @@
+name: New workflow or model
+description: Propose a ComfyUI workflow or a model for a kind (still, edit, review, mesh, refine, tile, frames, video, audio...).
+labels: ["workflow"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every generation step is a saved ComfyUI workflow (UI format, inputs titled `DD:*`, saved empty).
+        See [docs/WORKFLOWS.md](https://github.com/ViraXVespa/DepthDriver/blob/main/docs/WORKFLOWS.md).
+  - type: input
+    id: kind
+    attributes:
+      label: Kind
+      description: still, edit, multi-ref-still, inpaint, review, mesh, refine, tile, wang-tile, frames, video or audio.
+    validations:
+      required: true
+  - type: textarea
+    id: models
+    attributes:
+      label: Models and license
+      description: Model names, where to download them, and their license. Say if it is non-commercial, gated or region-limited.
+    validations:
+      required: true
+  - type: textarea
+    id: nodes
+    attributes:
+      label: Custom nodes it needs
+      description: Node packs with their repo links (and a commit or version, if you know one that works).
+  - type: textarea
+    id: vram
+    attributes:
+      label: VRAM
+      description: Card, measured peak in MiB (nvidia-smi), resolution, offload flags. Write "not measured" if you have not run it.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this one
+      description: What it does better than the setups already in workflows/catalog.yaml (quality, speed, size, license).
+  - type: checkboxes
+    id: contract
+    attributes:
+      label: Contract
+      options:
+        - label: Saved with Workflow > Save (UI format), inputs titled DD:*, prompts empty, no machine paths.
+        - label: I have run it once in ComfyUI.

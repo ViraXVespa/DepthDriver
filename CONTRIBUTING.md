@@ -1,0 +1,173 @@
+# Contributing to DepthDriver
+
+Thanks for helping. DepthDriver is a generic, local-first art pipeline for games: saved ComfyUI workflows, a
+phone studio, and a Build list that tracks what works. It is at milestone **M2 of M9**
+([docs/ROADMAP.md](docs/ROADMAP.md)), so there is plenty to do, and some of the most useful help needs no code.
+
+**Contributions that help most right now**
+
+- **Hardware numbers.** Run models on your card and report the peaks. See [Add a hardware profile](#add-a-hardware-profile).
+- **Workflows.** Save a ComfyUI workflow that follows [the contract](docs/WORKFLOWS.md). See [Add a workflow](#add-a-workflow).
+- **Studio polish.** Plain JavaScript and CSS, no build step, checked at phone size by the e2e run.
+- **Issues labeled [good first issue](https://github.com/ViraXVespa/DepthDriver/labels/good%20first%20issue).**
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md),
+not public issues.
+
+## Dev setup
+
+```
+git clone https://github.com/ViraXVespa/DepthDriver
+cd DepthDriver
+python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -e ".[e2e]"                            # the dd command, plus Playwright for the phone tests
+python -m playwright install chromium              # or pass --chrome /path/to/chrome to the e2e run
+```
+
+Python 3.11 or newer. No GPU, ComfyUI or Blender is needed for development: practice mode fakes every job.
+
+```
+python dd.py studio --game tests/fixtures/minigame --simulate --host 127.0.0.1
+```
+
+opens the studio on the tiny fake game. Use your browser's phone view (412 px wide) for anything visual.
+
+## Run the checks
+
+Run all of these before you push; CI runs the same set on Python 3.11 and 3.13.
+
+```
+python -m unittest discover -s tests/unit -t .             # unit tests
+python tools/release_check.py                              # secrets, machine paths, game words, weights, sizes
+python dd.py build-list --roadmap --check                  # docs/ROADMAP.md is current
+python dd.py build-list --game tests/fixtures/minigame --check
+python dd.py profiles --check                              # every hardware profile is valid
+python tests/e2e/e2e.py                                    # phone-size run of the studio (Pixel 7), fake game
+python dd.py init /tmp/starter --name Starter --no-host && python tests/e2e/e2e.py --game /tmp/starter   # 13 starter types
+```
+
+Add `--chrome /path/to/chrome` to the e2e runs if Playwright's own Chromium is not installed.
+
+- **Generated files.** `docs/ROADMAP.md` and `tests/fixtures/minigame/depthdriver/BUILD.md` are generated. If a
+  check says one is stale, run `python dd.py build-list --roadmap` or
+  `python dd.py build-list --game tests/fixtures/minigame` and commit the result. Never edit them by hand.
+- **The e2e run** fails on page errors, console errors, technical words on screen (`.png`, `null`, `{`...),
+  sideways scrolling and tap targets under 36 px. Screens are for people, not for debugging.
+- **The release check** refuses model weights, `.env` files, absolute machine paths, anything over 1 MB, and
+  pictures anywhere but `docs/media/` (each under 400 KB). DepthDriver is generic: no game's names, lists or
+  prompts belong here.
+
+## The workflow-first rule
+
+Anything that makes **pixels, meshes, audio or video** is a saved ComfyUI workflow in UI format, stored under
+`workflows/` and listed in `workflows/catalog.yaml`. Python only fills the nodes titled `DD:*`, queues the
+workflow, and post-processes the result.
+
+- No graphs built in Python, no per-type copies of a workflow, no generation outside ComfyUI.
+- Allowed outside ComfyUI, because none of it generates: Blender (rigging, rendering), downscale, palette,
+  packing, restack paste, Godot TileSet writing, and OpenCV checks.
+
+If your change generates something and it is not a workflow, it will be asked to become one.
+
+## Add a workflow
+
+1. **Build and save it in ComfyUI** with *Workflow > Save* (UI format, a `nodes` list), not *Export (API)*.
+2. **Title the inputs.** Every node DepthDriver fills gets a title starting with `DD:`: `DD:prompt`,
+   `DD:negative`, `DD:image`, `DD:image2`..., `DD:mask`, `DD:mesh`, `DD:seed`, `DD:steps`, `DD:strength`,
+   `DD:width`, `DD:height`, and the output `DD:save`. The full table is in [docs/WORKFLOWS.md](docs/WORKFLOWS.md).
+3. **Save it empty.** No prompt text, load nodes on the placeholder `dd-input.png` or `dd-input.glb`, no machine
+   paths. Default prompts live in each game's recipes.
+4. **Add or update its catalog entry** in `workflows/catalog.yaml`: `id`, `kind`, `label` (plain words, shown on a
+   phone), `family` (the one-at-a-time GPU lock), `file`, `models` (`plain` name and the `files` `dd doctor` looks
+   for), `nodes` (custom node packs it needs), and `vram_mib` if you measured the peak.
+5. **Check the model license** and add it to the README's license table if it is new. Say plainly if it is
+   non-commercial or region-limited.
+6. **Run it once for real**, then mark it Working or Broken with a note in your game's studio. In a PR, say what
+   card you ran it on and the peak you saw.
+7. Run the checks above. `docs/ROADMAP.md` will change (one fewer missing workflow); commit it.
+
+Open a [New workflow or model](https://github.com/ViraXVespa/DepthDriver/issues/new?template=workflow.yml) issue
+first if you are unsure where it fits.
+
+## Add a hardware profile
+
+Profiles live in `profiles/<id>.toml` (schema [schemas/profile.schema.json](schemas/profile.schema.json); fields
+and the fit rule in [docs/VRAM.md](docs/VRAM.md#hardware-profiles)). **16 GB is the official baseline**: the one
+setup DepthDriver is built and tested on. 8, 12 and 24 GB are **community setup recommendations**, untested and
+waiting for people with those cards.
+
+**Measure a peak** (the most useful thing you can send):
+
+```
+nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 500 > peaks.txt
+# in another terminal or window: run the workflow once in ComfyUI, then stop nvidia-smi
+sort -n peaks.txt | tail -1                         # the peak in MiB
+```
+
+Note the card, driver, ComfyUI flags (`--lowvram`...), resolution, and whether the text encoder was on the CPU.
+Send it in a [Hardware profile](https://github.com/ViraXVespa/DepthDriver/issues/new?template=hardware-profile.yml)
+issue (or a [Benchmark result](https://github.com/ViraXVespa/DepthDriver/issues/new?template=benchmark.yml) issue
+when you compared setups), or as a PR that updates `vram_mib` in `workflows/catalog.yaml` and the table in `docs/VRAM.md`.
+
+**Improve a community profile.** Run its `[models]` picks on that size of card and send the peaks. Measured
+numbers go into the `[why]` lines (and `vram_mib` in the catalog when they hold on any card); every pick keeps a
+`[why]` line that says what it rests on. Community profiles keep `status = "community"`; only the 16 GB baseline
+is `reference`.
+
+**Add a new size.** Copy the closest profile, set `id` (the file name), `label`, `vram_gb`, `ram_gb`,
+`status = "community"`, and the `[models]` and `[why]` for each kind it can run. Leave a kind out (with a `why`)
+when nothing in the catalog fits. Then:
+
+```
+python dd.py profiles --check
+DD_GPU_PROFILE=<id> python dd.py profiles     # what it picks and how each pick fits
+DD_GPU_PROFILE=<id> python dd.py doctor --game tests/fixtures/minigame
+```
+
+Never write a number you did not measure as measured. Estimates go in `vram_est_mib` and are shown as estimates.
+
+## Add a subject type
+
+Most types belong in **your game's repo** (`depthdriver/types/<id>.yaml` plus recipes); DepthDriver never needs
+to know about them. The 13 **starter types** that `dd init` copies live in `depthdriver/templates/game/`. Add or
+change a starter type only when it is useful to any game:
+
+1. Write `depthdriver/templates/game/depthdriver/types/<id>.yaml` (schema `dd.type/1`, see
+   [docs/CONFIG.md](docs/CONFIG.md#type-file-ddtype1)): steps, fields (shared presets with `use:`), actions from
+   `depthdriver/catalog/actions.yaml`, and `needs` (what Approve this step waits for).
+2. Add a default prompt per pictures step in `depthdriver/templates/game/depthdriver/recipes/<id>/<step>.yaml`.
+3. Add the id to `[types] order` and, if it needs one, a `[style.types.<id>]` block in
+   `depthdriver/templates/game/depthdriver.toml`.
+4. Check it: `dd init` a temp folder, `dd check --game` it, and run `python tests/e2e/e2e.py --game` on it. The
+   e2e run walks every type from Start to Send to the game.
+
+Reusable step blocks that a type can include (for example a layered paper-doll or an 8-direction animation set)
+are being designed; propose one with a [Subflow or node](https://github.com/ViraXVespa/DepthDriver/issues/new?template=subflow-node.yml) issue.
+
+## Marks and the Build list
+
+Every workflow and every action on a step is **Working**, **Broken** or **Untested** in the game's
+`depthdriver/status.json`, with notes; the studio rewrites the game's `depthdriver/BUILD.md` on every change.
+
+- Work from the top of a game's `BUILD.md`: Broken first, then Untested, then what is missing.
+- An item is done when its saved workflow opens in ComfyUI, carries the `DD:*` titles, has run once, and is
+  marked with a note.
+- DepthDriver's own `docs/ROADMAP.md` lists every workflow and action still to come and the open spec items
+  (`depthdriver/catalog/spec.yaml`). Good first issues come from that list.
+- Practice mode keeps its own marks in `depthdriver/wip/_sim/`; they never reach the real list.
+
+## Studio code
+
+`depthdriver/studio/web/` is plain ES modules and one stylesheet: no framework, no bundler. Keep it that way.
+
+- Phone first: 412 px wide, tap targets of at least 36 px, no sideways scrolling.
+- Plain words on screen. File names, ids and JSON stay in the hidden *Details* panels.
+- Every screen works in practice mode. Add a step to `tests/e2e/e2e.py` for anything new you can tap.
+- README screenshots come from `python tools/readme_shots.py` (a made-up game in practice mode).
+
+## Pull requests
+
+- One topic per PR, with clean commits. Fill in the PR checklist.
+- Say what you ran (`dd` checks, e2e, a real ComfyUI run and on which card).
+- Generic only: nothing from a specific game, no outputs, no weights, no host files.
+- By contributing you agree your work is released under the [Apache-2.0 license](LICENSE).
