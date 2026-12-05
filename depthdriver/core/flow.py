@@ -1,0 +1,161 @@
+"""Step flow per subject type: Start, the type's steps in order, then Send to the game.
+
+What each step holds and does comes from the game's type files. Steps run in order; steps that share
+a group open together and may be approved in any order, and the next step waits for the whole group.
+A step is Done only when the user approves it and its needs are met. A Done step after an earlier step
+that changed again is kept Done and flagged "might need a look".
+"""
+from __future__ import annotations
+
+from depthdriver.config.load import Game
+from depthdriver.core import catalog
+
+EMPTY = (None, "", [], {})
+STEP_WORDS = {"start": "Start", "export": "Send to the game"}
+
+
+def prompt_actions() -> set[str]:
+    return {a for a, s in catalog.actions().items() if s.get("prompt")}
+
+
+def picture_makers() -> set[str]:
+    return {a for a, s in catalog.actions().items() if s["makes"] in ("still", "mesh", "clip") and a not in ("reference", "preview")}
+
+
+def action_labels() -> dict[str, str]:
+    return {a: s["label"] for a, s in catalog.actions().items()}
+
+
+def label(game: Game, type_id: str, step_id: str) -> str:
+    if step_id in STEP_WORDS:
+        return STEP_WORDS[step_id]
+    try:
+        spec = game.step_spec(type_id, step_id)
+    except KeyError:
+        spec = {}
+    return spec.get("label") or step_id.replace("-", " ").replace("_", " ").capitalize()
+
+
+def plan(game: Game, type_id: str) -> list[dict]:
+    makers = picture_makers()
+    rows = []
+    for sid in ["start", *game.steps(type_id), "export"]:
+        spec = game.step_spec(type_id, sid)
+        if sid in ("start", "export"):
+            kind = sid
+        elif any(a in makers for a in spec["actions"]):
+            kind = "pictures"
+        else:
+            kind = "fields"
+        rows.append({"id": sid, "label": label(game, type_id, sid), "kind": kind, "actions": list(spec["actions"]),
+                     "needs": list(spec["needs"]), "group": spec.get("group"), "open_question": spec.get("open_question"),
+                     "fields": spec["fields"]})
+    return rows
+
+
+def missing_fields(fields: list[dict], data: dict) -> list[str]:
+    out = [fd["label"] for fd in fields if fd.get("required") and (data or {}).get(fd["key"]) in EMPTY]
+    for fd in fields:
+        have = (data or {}).get(fd["key"]) or []
+        out += [f"{fd['label']}: {m}" for m in fd.get("must") or [] if isinstance(have, list) and have and m not in have]
+    return out
+
+
+def wanted_clips(row: dict, data: dict) -> list[str]:
+    if not any(fd["key"] == "clips" for fd in row["fields"]):
+        return []
+    return [str(c) for c in ((data or {}).get("clips") or [])]
+
+
+def _blocker(row: dict, mine: list[dict], data: dict) -> tuple[str | None, list[str]]:
+    if row["kind"] in ("start", "export"):
+        return None, []
+    live = [s for s in mine if s.get("state") != "hidden"]
+    if any(s.get("state") == "pending" for s in live):
+        return "pending", []
+    if any(s.get("state") == "rejected" for s in live):
+        return "rejected", []
+    gaps = missing_fields(row["fields"], data)
+    if gaps:
+        return "fields", gaps
+    if row["fields"] and not any(v not in EMPTY for v in (data or {}).values()):
+        return "empty", []
+    approved = [s for s in live if s.get("state") == "approved"]
+    if "pictures" in row["needs"] and not any(s.get("kind") == "still" for s in approved):
+        return "no_approved", []
+    if "mesh" in row["needs"] and not any(s.get("kind") == "mesh" for s in approved):
+        return "no_mesh", []
+    if "clips" in row["needs"]:
+        have = {s.get("clip") for s in approved if s.get("kind") == "clip"}
+        lack = [c for c in wanted_clips(row, data) if c not in have]
+        if lack:
+            return "no_clips", lack
+    return None, []
+
+
+def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | None = None) -> list[dict]:
+    """Status of every step. busy maps step id -> running job id."""
+    busy = busy or {}
+    ui = doc.get("studio") or {}
+    marks = ui.get("steps") or {}
+    rows = plan(game, doc["type"])
+    out: list[dict] = []
+    blocked_by: str | None = None
+    group_gate: dict[str, str | None] = {}
+    for i, row in enumerate(rows):
+        sid = row["id"]
+        mark = marks.get(sid) or {}
+        done_at = mark.get("done_at") or ""
+        mine = [s for s in stills if s.get("step") == sid]
+        live = [s for s in mine if s.get("state") != "hidden"]
+        pending = [s for s in live if s.get("state") == "pending"]
+        approved = [s for s in live if s.get("state") == "approved"]
+        data = ((doc.get("sections") or {}).get(sid) or {}).get("data") if row["kind"] not in ("start", "export") else None
+        started = bool(live) or bool(data) or sid in busy or (sid == "start" and bool(ui.get("reference")))
+        if done_at:
+            status = "done"
+        elif sid in busy:
+            status = "in_progress"
+        elif pending:
+            status = "needs_ok"
+        elif started:
+            status = "in_progress"
+        else:
+            status = "not_started"
+        grp = row["group"]
+        gate = group_gate.setdefault(grp, blocked_by) if grp else blocked_by
+        blocker, lack = _blocker(row, mine, data or {}) if not done_at else (None, [])
+        out.append({**row, "status": status, "done_at": done_at or None, "available": gate is None,
+                    "blocked_by": gate, "blocked_by_label": label(game, doc["type"], gate) if gate else None,
+                    "pictures": len(live), "pending": len(pending), "approved": len(approved),
+                    "job": busy.get(sid), "can_finish": gate is None and not done_at and blocker is None and sid != "export",
+                    "finish_blocker": blocker, "finish_missing": lack, "stale": False, "stale_because": None,
+                    "autotune": bool(mark.get("autotune"))})
+        last_in_group = grp and (i + 1 >= len(rows) or rows[i + 1]["group"] != grp)
+        if grp:
+            if last_in_group and blocked_by is None:
+                blocked_by = next((s["id"] for s in out if s["group"] == grp and not s["done_at"]), None)
+        elif not done_at and blocked_by is None:
+            blocked_by = sid
+    for i, st in enumerate(out):
+        if st["status"] != "done":
+            continue
+        for prev in out[:i]:
+            if st["group"] and prev["group"] == st["group"]:
+                continue
+            if prev["status"] != "done" or (prev["done_at"] or "") > (st["done_at"] or ""):
+                st["stale"], st["stale_because"] = True, prev["label"]
+                break
+    return out
+
+
+def available(game: Game, action: str, type_id: str, step: str, simulated: bool) -> tuple[bool, str | None]:
+    """(ok, gap). Practice mode runs everything. Real mode needs the action ported and, if it reads one, the step's recipe."""
+    spec = catalog.actions()[action]
+    if simulated:
+        return True, None
+    if not spec.get("wired"):
+        return False, f"action:{action}"
+    if spec.get("recipe") and game.recipe(type_id, step) is None:
+        return False, f"recipe:{type_id}/{step}"
+    return True, None
