@@ -1,0 +1,69 @@
+# UI: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: ui
+label: UI
+note: Plates and icons
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: kind
+    label: Kind
+    kind: choice
+    options:
+    - panel (stretches)
+    - button
+    - icon
+    - HUD piece
+    - frame
+    - background
+    required: true
+  - key: size
+    label: Size (px)
+    kind: group
+    fields:
+    - key: w
+      label: Width
+      kind: number
+      step: 1
+    - key: h
+      label: Height
+      kind: number
+      step: 1
+- id: art
+  fields:
+  - key: look
+    label: Look
+    kind: long
+    required: true
+  - key: stretch
+    label: Stretch edges (px)
+    kind: group
+    help: 9-slice margins for a panel or button.
+    fields:
+    - key: left
+      label: Left
+      kind: number
+      step: 1
+    - key: top
+      label: Top
+      kind: number
+      step: 1
+    - key: right
+      label: Right
+      kind: number
+      step: 1
+    - key: bottom
+      label: Bottom
+      kind: number
+      step: 1
+  - use: sounds
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - pixel
+  - sound
+  needs:
+  - pictures

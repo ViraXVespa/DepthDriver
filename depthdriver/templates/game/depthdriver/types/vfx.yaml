@@ -1,0 +1,86 @@
+# VFX: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: vfx
+label: VFX
+note: Effect bursts and where they attach
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: trigger
+    label: Plays on
+    kind: choice
+    options:
+    - hit
+    - trail
+    - pickup
+    - level up
+    - telegraph
+    - other
+    required: true
+- id: art
+  fields:
+  - key: look
+    label: Look
+    kind: long
+    required: true
+  - key: frames
+    label: Frames
+    kind: number
+    min: 1
+    max: 24
+    step: 1
+    default: 6
+  - key: fps
+    label: Frames per second
+    kind: number
+    min: 1
+    max: 30
+    step: 1
+    default: 12
+  - key: loop
+    label: Loops
+    kind: bool
+  - key: blend
+    label: Blend
+    kind: choice
+    options:
+    - normal
+    - add
+    default: normal
+  - use: sounds
+  actions:
+  - generate
+  - tune
+  - review
+  - flatanim
+  - pixel
+  - sheet
+  - sound
+  needs:
+  - pictures
+- id: attach
+  label: Attach points
+  fields:
+  - key: points
+    label: Attach points
+    kind: table
+    help: Where the effect is placed when it plays.
+    required: true
+    columns:
+    - key: point
+      label: Where
+      kind: choice
+      options:
+      - feet
+      - aimed point
+      - projectile tip
+      - target
+    - key: flat
+      label: Lies flat on the ground
+      kind: bool
+    - key: size
+      label: Size (metres)
+      kind: number
+      min: 0.1
+      step: 0.1

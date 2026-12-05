@@ -1,0 +1,459 @@
+"""Phone-width end-to-end run of the studio in practice mode (Playwright, Pixel 7).
+
+    python tests/e2e/e2e.py [--game PATH] [--shots DIR] [--chrome PATH]
+
+Starts its own studio on a temp copy of the game (default: the tiny fake game), so nothing in the
+game folder changes. Reads every type and step from the game's config, so it runs against any game.
+Fails on page errors, console errors, technical words on screen, sideways overflow and small tap targets.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+os.environ.setdefault("DD_SIM_DELAY", "0.15")
+
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+from depthdriver.config.load import load_game  # noqa: E402
+from depthdriver.studio.server import make_server  # noqa: E402
+from tests.walk import sample  # noqa: E402
+
+# Words that mean a screen leaked internals. Hidden "Details" panels are left out on purpose.
+TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wired\b|\bundefined\b|\bnull\b|\[object|[{}]")
+
+
+def start(game: Path, pin: str = ""):
+    server = make_server(load_game(game), host="127.0.0.1", port=0, simulate=True, pin=pin)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}"
+
+
+class Run:
+    def __init__(self, base: str, shots: Path, tag: str) -> None:
+        self.base, self.shots, self.tag = base, shots, tag
+        self.errs: list[str] = []
+        self.fails: list[tuple[str, str]] = []
+        self.passed = 0
+        shots.mkdir(parents=True, exist_ok=True)
+
+    # ---- API -----------------------------------------------------------------------
+    def api(self, path: str, body: dict | None = None) -> tuple[int, dict]:
+        req = urllib.request.Request(self.base + "/api/studio" + path, data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+
+    def subj(self, sid: str) -> dict:
+        return self.api(f"/subjects/{sid}")[1]
+
+    def wait_job(self, jid: str) -> dict:
+        for _ in range(600):
+            j = self.api(f"/jobs/{jid}")[1]
+            if j["status"] not in ("queued", "running"):
+                return j
+            time.sleep(0.05)
+        raise AssertionError("job hung")
+
+    def job(self, sid: str, cmd: str, step: str, args: dict) -> dict:
+        st, j = self.api("/jobs", {"cmd": cmd, "subject": sid, "step": step, "args": args, "ack_soft": True})
+        assert st == 200, (cmd, step, st, j)
+        return self.wait_job(j["id"])
+
+    def fill(self, sid: str, step: str) -> dict:
+        row = next(s for s in self.subj(sid)["steps"] if s["id"] == step)
+        data = {f["key"]: sample(f) for f in row["fields"]}
+        st, out = self.api(f"/subjects/{sid}/sections/{step}", {"data": data})
+        assert st == 200, (step, out)
+        return data
+
+    def make(self, sid: str, step: str) -> None:
+        row = next(s for s in self.subj(sid)["steps"] if s["id"] == step)
+        if step == "start":
+            st, out = self.api(f"/subjects/{sid}/steps/start", {"action": "finish"})
+            assert st == 200, out
+            return
+        if step == "export":
+            self.job(sid, "export", "export", {})
+            return
+        data = self.fill(sid, step) if row["fields"] else {}
+        if "mesh" in row["needs"]:
+            self.job(sid, "smooth", step, {})
+        elif "pictures" in row["needs"]:
+            cmd = next(a for a in ("generate", "variant", "tile", "icon", "overlay") if a in row["actions"])
+            self.job(sid, cmd, step, {"generate": {"count": 1}, "variant": {"image": "x.png", "text": "x"}, "tile": {"kind": "floor"},
+                                      "icon": {}, "overlay": {"body": "default"}}[cmd])
+        for c in (data.get("clips") or []) if "clips" in row["needs"] else []:
+            self.job(sid, "animate", step, {"clip": c})
+        for s in self.subj(sid)["stills"]:
+            if s.get("step") == step and s["state"] == "pending":
+                self.api(f"/subjects/{sid}/stills", {"path": s["path"], "state": "approved", "view": s.get("view") or "front"})
+        st, out = self.api(f"/subjects/{sid}/steps/{step}", {"action": "finish"})
+        assert st == 200, (step, st, out)
+
+    def walk_to(self, sid: str, stop: str | None) -> None:
+        rows = self.subj(sid)["steps"]
+        done: set[str] = set()
+        for s in rows:
+            if s["id"] == stop:
+                return
+            if s["status"] == "done" or s["id"] in done:
+                continue
+            members = [r for r in rows if s.get("group") and r.get("group") == s["group"]] or [s]
+            for m in members:
+                done.add(m["id"])
+                if m["status"] != "done":
+                    self.make(sid, m["id"])
+
+    def step(self, name: str, fn) -> None:
+        try:
+            fn()
+            self.passed += 1
+            print("ok  ", self.tag, name)
+        except Exception as e:  # noqa: BLE001
+            self.fails.append((name, repr(e)[:600]))
+            print("FAIL", self.tag, name, repr(e)[:600])
+
+
+def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed) -> Run:
+    r = Run(base, shots, tag)
+    info = r.api("/info")[1]
+    types, steps = info["types"], info["steps"]
+    label = lambda t: info["type_meta"][t]["label"]  # noqa: E731
+    deep = next((t for t in types if any("mesh" in s["needs"] for s in steps[t])), types[0])
+    ctx = browser.new_context(**p.devices["Pixel 7"])
+    pg = ctx.new_page()
+    pg.set_default_timeout(15000)
+    expected = ("status of 409", "status of 501", "status of 403", "status of 400")  # 400s are reported with their URL below  # gates the run tries on purpose
+    pg.on("console", lambda m: m.type == "error" and not any(e in m.text for e in expected) and r.errs.append("console: " + m.text))
+    pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
+    pg.on("response", lambda resp: resp.status == 400 and r.errs.append(f"400 from {resp.request.method} {resp.url.replace(base, '')}"))
+
+    def check(name: str) -> None:
+        pg.wait_for_timeout(250)
+        plain = pg.evaluate("""() => { const v = document.querySelector('#view').cloneNode(true);
+            v.querySelectorAll('details.details, details.card.details').forEach(d => d.remove());
+            const s = document.querySelector('#sheet'); return [v.innerText, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
+        bad = TECH.findall(plain)
+        if bad:
+            r.errs.append(f"{name}: technical words {sorted(set(bad))}")
+        if pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"):
+            r.errs.append(f"{name}: sideways overflow")
+        small = pg.evaluate("""() => [...document.querySelectorAll('button, a.btn, a.item, select, input[type=text], input[type=number], input[type=password], summary, .tabs a')]
+            .filter(e => { const b = e.getBoundingClientRect(); return b.width && b.height && getComputedStyle(e).visibility !== 'hidden' && (b.height < 36 || b.width < 36); })
+            .map(e => (e.innerText || e.getAttribute('aria-label') || e.tagName).trim().slice(0, 24))""")
+        if small:
+            r.errs.append(f"{name}: small tap targets {sorted(set(small))[:6]}")
+
+    def shot(name: str, full: bool = False) -> None:
+        check(name)
+        pg.screenshot(path=str(shots / f"{name}.png"), full_page=full)
+
+    def go(h: str) -> None:
+        same = pg.url == base + "/#" + h
+        pg.goto(base + "/#" + h)
+        if same:
+            pg.reload()
+        pg.wait_for_timeout(450)
+
+    def away() -> None:
+        go("/jobs")
+        pg.wait_for_timeout(150)
+
+    state: dict = {"seed_protected": seed}
+
+    def home():
+        pg.goto(base + "/")
+        pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
+        assert pg.is_visible("#sim-banner"), "practice banner missing"
+        assert pg.locator(".tabs a").count() == 2
+        assert pg.locator(".tile").count() == len(types), (pg.locator(".tile").count(), len(types))
+        assert pg.inner_text("#title") == info["game"]
+        assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
+        shot("01-home", full=True)
+    r.step(f"home: {len(types)} types from config, practice banner, two tabs", home)
+
+    def create():
+        pg.click(f".tile:has-text('{label(deep)}')")
+        pg.wait_for_selector("a.btn.primary")
+        shot("02-type-list")
+        pg.click("a.btn.primary")
+        pg.fill("input[placeholder='Name (required)']", "Test Subject")
+        shot("03-new-subject")
+        pg.click("button:has-text('Create')")
+        pg.wait_for_url("**/step/start")
+        pg.wait_for_selector("text=Approve this step")
+        state["sid"] = pg.url.split("#/s/")[1].split("/")[0]
+        shot("04-start-step")
+    r.step(f"new {label(deep).lower()} lands on Start", create)
+    sid = state.get("sid", "test-subject")
+    plan = steps[deep]
+
+    def overview():
+        go(f"/s/{sid}")
+        pg.wait_for_selector("text=Continue: Start")
+        assert pg.locator(".step-row").count() == len(plan), pg.locator(".step-row").count()
+        assert pg.locator(".step-row.locked").count() == len(plan) - 1
+        shot("05-subject-steps", full=True)
+    r.step(f"overview: {len(plan)} steps, all but Start locked", overview)
+
+    def locked():
+        third = plan[2]
+        go(f"/s/{sid}/step/{third['id']}")
+        pg.wait_for_selector("text=Finish Start first")
+        shot("06-locked-step")
+        if third["actions"]:
+            st, out = r.api("/jobs", {"cmd": third["actions"][0], "subject": sid, "step": third["id"], "args": {}})
+            assert st == 409 and out["gate"] == "steps", out
+    r.step("a later step says Finish Start first (page and server)", locked)
+
+    def start_and_fields():
+        go(f"/s/{sid}/step/start")
+        pg.click("button.primary:has-text('Approve this step')")
+        nxt = plan[1]
+        pg.wait_for_url(f"**/step/{nxt['id']}")
+        if nxt["kind"] == "fields" and any(f.get("required") for f in nxt["fields"]):
+            pg.click("button.primary:has-text('Approve this step')")
+            pg.wait_for_selector("text=Fill in:")
+            shot("07-needs-fields")
+            away()
+            r.fill(sid, nxt["id"])
+            go(f"/s/{sid}/step/{nxt['id']}")
+            shot("08-fields-filled", full=True)
+            pg.click("button.primary:has-text('Approve this step')")
+            pg.wait_for_url(f"**/step/{plan[2]['id']}")
+    r.step("Start, then a field step that asks for its fields first", start_and_fields)
+
+    mesh_step = next((s for s in plan if "mesh" in s["needs"]), None)
+    pic_step = mesh_step or next((s for s in plan if s["kind"] == "pictures"), None)
+
+    def make_pictures():
+        away()
+        r.walk_to(sid, pic_step["id"])
+        go(f"/s/{sid}/step/{pic_step['id']}")
+        shot("09-picture-step-empty")
+        btn = pg.locator("button.primary").first
+        btn.click()
+        if "/do/" in pg.url:
+            shot("10-action-form", full=True)
+            pg.locator("button.primary").last.click()
+        pg.wait_for_url("**/#/job/**")
+        shot("11-job-running")
+        pg.wait_for_selector("text=Finished", timeout=30000)
+        shot("12-job-done")
+        pg.click("text=Back to the step")
+        pg.wait_for_selector("button.primary:has-text('Review pictures')")
+        shot("13-step-with-pictures", full=True)
+    r.step(f"make pictures from the {pic_step['label'] if pic_step else '?'} step", make_pictures)
+
+    def needs_ok():
+        go("/")
+        pg.wait_for_selector("h2:has-text('Needs your OK')")
+        shot("14-home-needs-ok")
+    r.step("home lists what needs your OK", needs_ok)
+
+    def review():
+        go(f"/s/{sid}/step/{pic_step['id']}")
+        pg.click("button.primary:has-text('Review pictures')")
+        pg.wait_for_url("**/pic?**")
+        shot("15-picture")
+        for _ in range(12):
+            if "/pic?" not in pg.url:
+                break
+            if pg.locator(".viewer").count():
+                pg.wait_for_timeout(800)
+                shot("16-picture-3d")
+            if pg.locator(".seg button.on").count() == 0 and pg.locator(".seg").count():
+                pg.click(".seg button:has-text('Other')")
+            pg.click("button.good:has-text('Approve')")
+            pg.wait_for_timeout(600)
+        pg.wait_for_url(f"**/step/{pic_step['id']}")
+        if mesh_step:  # a mesh step wants the 3D model approved too; make it from the API if the page has not
+            if pg.locator("button.primary:has-text('Approve this step')").count() == 0:
+                away()
+                r.make(sid, pic_step["id"])
+                return
+        pg.wait_for_selector("button.primary:has-text('Approve this step')")
+        shot("17-step-ready")
+        pg.click("button.primary:has-text('Approve this step')")
+        pg.wait_for_timeout(600)
+    r.step("approve each picture, then the step", review)
+
+    prompt_step = next((s for s in plan if s["kind"] == "pictures" and s["id"] != pic_step["id"]
+                        and set(s["actions"]) & {"generate", "variant", "tune", "edit", "smooth"}), None)
+
+    def adjust():
+        away()
+        r.walk_to(sid, prompt_step["id"])
+        go(f"/s/{sid}/step/{prompt_step['id']}")
+        pg.click("summary:has-text('More actions')")
+        shot("18-more-actions")
+        pg.click("text=Adjust how pictures are made")
+        pg.wait_for_url("**/adjust")
+        pg.fill("label.field:has-text('Describe what to make') textarea", "Longer legs, green hood.")
+        pg.fill("label.field:has-text('What to avoid') textarea", "No cape.")
+        pg.click("summary:has-text('More settings')")
+        pg.fill("label.field:has-text('Variation number') input", "42")
+        shot("19-adjust", full=True)
+        pg.click("button.primary:has-text('Save')")
+        pg.wait_for_url(f"**/step/{prompt_step['id']}")
+        assert r.subj(sid)["overrides"][prompt_step["id"]]["settings"]["seed"] == 42
+    if prompt_step:
+        r.step("adjust panel saves per-step settings", adjust)
+
+    def export():
+        away()
+        r.walk_to(sid, "export")
+        r.api(f"/subjects/{sid}/mark", {"reason": plan[1]["id"]})
+        go(f"/s/{sid}/step/export")
+        pg.wait_for_selector(".banner.redo")
+        shot("20-export-step", full=True)
+        pg.click("button.primary:has-text('Send to the game')")
+        pg.wait_for_selector("text=Something needs a redo")
+        pg.check("label.check:has-text('Send anyway') input")
+        pg.click("button.primary:has-text('Send to the game')")
+        pg.wait_for_url("**/#/job/**")
+        pg.wait_for_selector("text=Finished", timeout=30000)
+        go(f"/s/{sid}")
+        pg.wait_for_selector("text=Every step is done.")
+        shot("21-all-done", full=True)
+        assert (game_root / load_game(game_root).wip.relative_to(game_root) / "_sim" / "export" / deep / f"{sid}.json").is_file()
+    r.step("Send to the game opens after every step; a redo can be sent anyway", export)
+
+    def guard():
+        protected = info.get("protect") or {}
+        if not protected:
+            return
+        gid, acts = next(iter(protected.items()))
+        if gid not in {s["id"] for s in r.api("/subjects")[1]["subjects"]}:
+            state["seed_protected"](gid, deep)
+        r.make(gid, "start")
+        rows = r.subj(gid)["steps"]
+        target = next((s for s in rows if set(s["actions"]) & set(acts)), None)
+        if target is None:
+            return
+        r.walk_to(gid, target["id"])
+        go(f"/s/{gid}/step/{target['id']}")
+        pg.wait_for_selector("#view h2, #view .card")
+        for a in acts:
+            lab = info["action_labels"][a]
+            assert not pg.get_by_text(lab, exact=True).count(), f"{lab} shown on a protected subject"
+            assert r.api("/jobs", {"cmd": a, "subject": gid, "step": target["id"], "args": {}})[0] == 403
+        shot("22-protected-subject")
+    r.step("protected subject: its guarded actions are hidden and refused", guard)
+
+    def coverage():
+        go("/coverage")
+        pg.wait_for_selector("text=game slots done")
+        shot("23-coverage-slots", full=True)
+        go("/coverage?show=build")
+        pg.wait_for_selector("text=Actions not set up")
+        shot("24-left-to-build", full=True)
+        go("/jobs")
+        pg.wait_for_selector("text=Tell me when work finishes")
+        shot("25-work-list")
+    r.step("coverage: game slots and left to build; work list", coverage)
+
+    def every_type():
+        for i, t in enumerate(types):
+            st, out = r.api("/subjects", {"type": t, "name": f"Look {t}", "id": f"look-{t}"})
+            assert st == 200, out
+            go(f"/s/look-{t}")
+            pg.wait_for_selector("text=Continue: Start")
+            assert pg.locator(".step-row").count() == len(steps[t]), t
+            shot(f"30-{i:02d}-{t}-steps", full=True)
+            r.make(f"look-{t}", "start")
+            first = steps[t][1]
+            go(f"/s/look-{t}/step/{first['id']}")
+            pg.wait_for_selector("#view .card")
+            check(f"30-{i:02d}-{t}-{first['id']}")
+    r.step(f"every type ({len(types)}): steps page and first step read plainly", every_type)
+    ctx.close()
+    return r
+
+
+def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+    server, base = start(game, pin="2468")
+    r = Run(base, shots, tag)
+    ctx = browser.new_context(**p.devices["Pixel 7"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
+
+    def pin():
+        pg.goto(base + "/")
+        pg.wait_for_selector("text=Enter the studio PIN")
+        pg.screenshot(path=str(shots / "40-pin.png"))
+        pg.fill("input[type=password]", "1111")
+        pg.click("button:has-text('Open the studio')")
+        pg.wait_for_selector("text=That PIN is not right")
+        pg.fill("input[type=password]", "2468")
+        pg.click("button:has-text('Open the studio')")
+        pg.wait_for_selector(".tile")
+        pg.screenshot(path=str(shots / "41-after-pin.png"))
+    r.step("PIN: asked once, wrong PIN refused, right PIN opens the studio", pin)
+    ctx.close()
+    server.shutdown()
+    server.server_close()
+    return r
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--game", default=str(REPO / "tests" / "fixtures" / "minigame"))
+    ap.add_argument("--shots", default=str(REPO / "e2e-shots"))
+    ap.add_argument("--chrome", default=os.environ.get("DD_E2E_CHROME") or None)
+    args = ap.parse_args()
+    src = Path(args.game).resolve()
+    tmp = Path(tempfile.mkdtemp(prefix="dd-e2e-"))
+    game = tmp / src.name
+    shutil.copytree(src, game, ignore=shutil.ignore_patterns("wip"))
+    shots = Path(args.shots)
+    server, base = start(game)
+    api = server.RequestHandlerClass.api
+
+    def seed_protected(sid: str, type_id: str) -> None:  # a protected id is also reserved, so it is made behind the API
+        api.b.store.save(api.b.store.blank(type_id, sid, sid.capitalize()), propagate=False)
+
+    runs = []
+    try:
+        with sync_playwright() as p:
+            launch = {"args": ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]}
+            if args.chrome:
+                launch["executable_path"] = args.chrome
+            browser = p.chromium.launch(**launch)
+            runs.append(scenario(p, browser, base, shots, src.name, game, seed_protected))
+            runs.append(pin_scenario(p, browser, game, shots, src.name + " pin"))
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        shutil.rmtree(tmp, ignore_errors=True)
+    errs = [e for r in runs for e in r.errs]
+    fails = [f for r in runs for f in r.fails]
+    passed = sum(r.passed for r in runs)
+    print(f"\n{src.name}: {passed} passed, {len(fails)} failed, {len(errs)} page problems. Screenshots: {shots}")
+    for e in errs:
+        print("  ERROR", e)
+    for name, why in fails:
+        print("  FAIL ", name, why)
+    return 1 if errs or fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
