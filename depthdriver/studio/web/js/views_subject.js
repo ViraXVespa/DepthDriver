@@ -7,7 +7,7 @@ import { app, go, loadSubjects } from "./state.js";
 import { loadMarks, markChip, markOf, markRow, stepNotes } from "./marks.js";
 import { closeSheet, errorBox, h, holdable, openSheet, showError, toast, when } from "./ui.js";
 import {
-  actionLabel, banners, details, finishStep, gateText, guarded, human, loadSubject, primaryFor, reopenStep,
+  actionLabel, banners, details, finishStep, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
   notReady, runAction, statusChip, STATUS, techRows, thumb,
 } from "./subject_ui.js";
 
@@ -17,22 +17,28 @@ const sectionData = (doc, id) => ((doc.sections || {})[id] || {}).data || {};
 
 function linkChip(link) {
   const chip = h("button", { class: "chip link" + (link.missing ? " hard" : "") }, `${human(link.rel)}: ${link.name || human(link.id)}`);
-  return holdable(chip, () => openSheet(
-    h("h2", {}, link.name || human(link.id)),
-    h("p", { class: "muted" }, `${human(link.rel)} - ${link.type ? typeWord(link.type) : "missing"}`),
-    h("div", { class: "list" },
-      h("button", { class: "btn primary full", disabled: link.missing, onclick: () => { closeSheet(); go(`#/s/${link.id}`); } }, "Open it"),
-      h("button", { class: "btn ghost full", onclick: closeSheet }, "Close")),
-  ), () => { if (!link.missing) go(`#/s/${link.id}`); });
+  return holdable(chip, async () => {
+    const target = await firstOpenStep(link.id);
+    openSheet(
+      h("h2", {}, link.name || human(link.id)),
+      h("p", { class: "muted" }, `${human(link.rel)} - ${link.type ? typeWord(link.type) : "missing"}`),
+      h("div", { class: "list" },
+        h("button", { class: "btn primary full", disabled: link.missing, onclick: () => { closeSheet(); go(target.href); } }, "Edit"),
+        h("button", { class: "btn full", disabled: link.missing, onclick: () => { closeSheet(); go(`#/s/${link.id}`); } }, "Open it"),
+        h("button", { class: "btn ghost full", onclick: closeSheet }, "Close")),
+    );
+  }, () => { if (!link.missing) go(`#/s/${link.id}`); });
 }
 
 function stepRow(sid, s, i) {
   const locked = !s.available && s.status !== "done";
-  return h("a", { class: "item step-row" + (locked ? " locked" : ""), href: `#/s/${sid}/step/${s.id}` },
+  const row = h("a", { class: "item step-row" + (locked ? " locked" : ""), href: `#/s/${sid}/step/${s.id}` },
     h("span", { class: "num st-" + (locked ? "locked" : s.status) }, s.status === "done" ? "✓" : String(i + 1)),
     h("div", { class: "grow" }, h("b", {}, s.label),
       h("small", {}, locked ? `Finish ${s.blocked_by_label} first` : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
     s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s));
+  // A long press offers Edit to this step; a normal tap still opens it.
+  return holdable(row, () => openEditSheet(s.label, human(sid), `#/s/${sid}/step/${s.id}`));
 }
 
 // ---- overview ----------------------------------------------------------------------

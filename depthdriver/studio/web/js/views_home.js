@@ -1,17 +1,22 @@
 // Home picker, type lists, new subject, coverage.
 import { get, post } from "./api.js";
 import { app, go, loadSubjects } from "./state.js";
-import { closeSheet, errorBox, h, openSheet, toast, when } from "./ui.js";
+import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
 import { loadMarks, markChip, markRow, stepNotes } from "./marks.js";
-import { human } from "./subject_ui.js";
+import { firstOpenStep, human, openEditSheet } from "./subject_ui.js";
 
 const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
 
 function subjectRow(s) {
-  return h("a", { class: "item", href: `#/s/${s.id}` },
+  const row = h("a", { class: "item", href: `#/s/${s.id}` },
     h("div", { class: "grow" }, h("b", {}, s.name), h("small", {}, `${human(s.type)} - ${when(s.updated)}`)),
     s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
     s.pending ? h("span", { class: "badge pending" }, `${s.pending} to OK`) : null);
+  // A long press offers Edit to the first step still open; a normal tap still opens the subject.
+  return holdable(row, async () => {
+    const target = await firstOpenStep(s.id);
+    openEditSheet(s.name, target.label ? `${human(s.type)} - ${target.label}` : human(s.type), target.href);
+  });
 }
 
 // Everything waiting on you, across subjects: pictures to OK and steps ready to approve.
@@ -25,11 +30,15 @@ async function needsYou(list) {
     for (const st of r.data.steps) {
       if (st.status !== "needs_ok" || !st.available) continue;
       const first = r.data.stills.find((x) => x.step === st.id && x.state === "pending");
-      rows.push(h("a", { class: "item", href: first ? `#/s/${doc.id}/step/${st.id}/pic?path=${encodeURIComponent(first.path)}` : `#/s/${doc.id}/step/${st.id}` },
-        h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${st.label}: ${st.pending} waiting for your OK`)), h("span", { class: "chip st-needs_ok" }, "Needs your OK")));
+      const picHref = first ? `#/s/${doc.id}/step/${st.id}/pic?path=${encodeURIComponent(first.path)}` : `#/s/${doc.id}/step/${st.id}`;
+      const stepHref = `#/s/${doc.id}/step/${st.id}`;
+      rows.push(holdable(h("a", { class: "item", href: picHref },
+        h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${st.label}: ${st.pending} waiting for your OK`)), h("span", { class: "chip st-needs_ok" }, "Needs your OK")),
+        () => openEditSheet(doc.name, st.label, stepHref)));
     }
     const loose = r.data.stills.filter((x) => !x.step && x.state === "pending").length;
-    if (loose) rows.push(h("a", { class: "item", href: `#/s/${doc.id}` }, h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${loose} picture${loose === 1 ? "" : "s"} not on a step`))));
+    if (loose) rows.push(holdable(h("a", { class: "item", href: `#/s/${doc.id}` }, h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${loose} picture${loose === 1 ? "" : "s"} not on a step`))),
+      () => openEditSheet(doc.name, "Pictures not on a step yet", `#/s/${doc.id}`)));
   }
   return rows;
 }
