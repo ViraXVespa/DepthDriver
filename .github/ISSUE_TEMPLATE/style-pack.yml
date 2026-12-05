@@ -1,0 +1,45 @@
+name: Art style pack
+description: Propose an art style preset (pixel art, painted, low-poly, ink...) that a game's style lock can build on.
+labels: ["style-pack"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        DepthDriver assumes no art style. Pixel art is one example (the baseline of the game DepthDriver grew out of). Style packs are
+        planned; the format is not settled, so describe what you use today and it will shape the format.
+  - type: input
+    id: name
+    attributes:
+      label: Style name
+      placeholder: e.g. Hand-painted storybook
+    validations:
+      required: true
+  - type: textarea
+    id: prompts
+    attributes:
+      label: Style prompt and avoid-list
+      description: The text you put in front of every prompt, and what to avoid.
+    validations:
+      required: true
+  - type: textarea
+    id: finish
+    attributes:
+      label: Finish pass
+      description: What happens after generation. For example downscale to 128 and snap to a 16-colour palette, an outline pass, or nothing.
+    validations:
+      required: true
+  - type: textarea
+    id: sizes
+    attributes:
+      label: Sizes
+      description: Generation size (source_px), the size the game draws (canvas_px), and whether previews should look crisp (pixel) or smooth.
+  - type: textarea
+    id: models
+    attributes:
+      label: Suggested workflows and models
+      description: Which workflow ids or models suit this style per kind, with their licenses, and which hardware profile you ran them on.
+  - type: textarea
+    id: examples
+    attributes:
+      label: Example results
+      description: Optional. Only pictures you are allowed to share.

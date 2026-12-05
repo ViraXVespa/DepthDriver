@@ -79,7 +79,8 @@ items:
 - id: game-data
   title: One source of truth for the whole game
   want: >-
-    DepthDriver holds everything about a game's things, not only their art: descriptions, lore, dialog, tags,
+    Subjects become the outline of every feature and asset a thing needs, linked to each other so things can
+    interact. DepthDriver holds everything about them, not only their art: descriptions, lore, dialog, tags,
     typed links between things (an enemy drops an item, an NPC lives in an area, an item uses an icon) and the
     approved assets, in git-friendly files in the game repo. People edit it in plain words from the phone studio;
     agents read and write it through the dd command and a JSON API; the game gets it through export. Planned;
@@ -94,5 +95,22 @@ items:
     result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests
     from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Planned;
     design in progress.
+  milestone: null
+  roadmap_only: true
+- id: style-packs
+  title: Art style packs
+  want: >-
+    Contributable art style presets that a game's style lock builds on: prompts and avoid-lists, reference
+    pictures, the finish pass (for example pixel-art downscale and palette, or none), export sizes, how previews
+    are drawn, and suggested workflows and models. Pixel art becomes one pack (the baseline of the game DepthDriver grew
+    out of), not a default. Planned; design in progress.
+  milestone: null
+  roadmap_only: true
+- id: scenario-routing
+  title: Scenario routing
+  want: >-
+    A catalog of contributed scenarios (subject types, step blocks, workflows, nodes, style packs) that
+    DepthDriver combines into a route for a request such as "an 8-direction character with swappable outfits",
+    suggested in plain words in the studio and readable by agents. Planned; design in progress.
   milestone: null
   roadmap_only: true

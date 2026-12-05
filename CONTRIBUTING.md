@@ -4,6 +4,11 @@ Thanks for helping. DepthDriver is a generic, local-first art pipeline for games
 phone studio, and a Build list that tracks what works. It is at milestone **M2 of M9**
 ([docs/ROADMAP.md](docs/ROADMAP.md)), so there is plenty to do, and some of the most useful help needs no code.
 
+**What you can add.** DepthDriver grows by combining contributed features into routes for what a game needs:
+subject types, reusable step blocks (subflows), ComfyUI workflows, nodes (ComfyUI custom nodes and
+non-generative pipeline steps), and art style packs. Types and workflows can be added today; blocks, nodes,
+style packs and routing are being designed, and proposals are welcome now.
+
 **Contributions that help most right now**
 
 - **Hardware numbers.** Run models on your card and report the peaks. See [Add a hardware profile](#add-a-hardware-profile).
@@ -143,6 +148,21 @@ change a starter type only when it is useful to any game:
 
 Reusable step blocks that a type can include (for example a layered paper-doll or an 8-direction animation set)
 are being designed; propose one with a [Subflow or node](https://github.com/ViraXVespa/DepthDriver/issues/new?template=subflow-node.yml) issue.
+
+## Add an art style pack (planned)
+
+DepthDriver assumes no art style. Pixel art is one example: it is the baseline of the game DepthDriver grew
+out of. A style pack will be a contributable preset that a game's style lock builds on:
+
+- prompt and avoid-list text, and optional reference pictures you have the right to share,
+- the finish pass: for example pixel-art downscale and palette snap, an outline pass, or none,
+- export sizes (`canvas_px`, `source_px`) and how previews are drawn (crisp pixels or smooth),
+- suggested workflows and models per kind, and which hardware profiles they suit.
+
+The file format is not settled yet. Until it is, propose a pack with a
+[Style pack](https://github.com/ViraXVespa/DepthDriver/issues/new?template=style-pack.yml) issue: describe the
+look, the settings you use today, and example results you are allowed to share. Generic code never assumes a
+style; if you find a place that does, open a bug.
 
 ## Marks and the Build list
 
