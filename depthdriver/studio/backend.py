@@ -761,7 +761,38 @@ class Backend:
             return lambda job: self._export(job, subject_id, args)
         if cmd == "pixel":
             return lambda job: self._pixel(job, subject_id, args)
+        if cmd == "frame":
+            return lambda job: self._frame(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
+
+    def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Trim empty edges, drop specks and centre the subject on the game canvas."""
+        from PIL import Image
+
+        from depthdriver.ops import chains
+        from depthdriver.ops.core import Context
+
+        job.emit("stage", "Trimming and centring", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to frame first")
+        src = self.resolve_file(str(args.get("image")))
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        res = chains.run_chain([{"op": "trim"}, {"op": "despeckle"}, {"op": "fit", "size": "canvas"}],
+                               [picture], Context.for_game(self.game))
+        out = res.items[0]
+        name = Path(str(args.get("out") or "")).name or f"{subject_id or 'frame'}-framed-{job.id[:6]}.png"
+        if not name.lower().endswith(".png"):
+            name += ".png"
+        dest = self.wip() / "gen" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        job.emit("log", f"framed {out.width}x{out.height} from {src.name}")
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _pixel(self, job: Job, subject_id: str, args: dict) -> dict:
         """Shrink a picture to the game canvas and keep its colours clean (the pixel finish)."""

@@ -155,6 +155,78 @@ class Guards(unittest.TestCase):
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
         self.assertEqual([s["path"] for s in stills], [job["result"]["out"]])
 
+    def test_frame_runs_in_real_mode(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
+        w.finish("hero", "start")
+        w.fill("hero", w.row("hero", "details"))
+        w.finish("hero", "details")
+        rel = self._frame_picture(api, "hero-loose.png")
+        self.assertNotIn("frame", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("frame", w.row("hero", "body")["not_ready"])
+        job = w.run("hero", "frame", "body", {"image": rel, "out": "depthdriver/wip/gen/hero-framed.png"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual(job["result"]["out"], "depthdriver/wip/gen/hero-framed.png")
+        out = self.root / job["result"]["out"]
+        self.assertTrue(out.is_file(), job)
+        from PIL import Image
+
+        with Image.open(out) as im:
+            self.assertEqual(im.size, (64, 64), "minigame canvas is 64")
+            px = im.load()
+            # A wide subject is centred: its colour fills the middle rows, the top stays clear.
+            self.assertEqual(px[32, 32][:3], (40, 160, 200))
+            self.assertEqual(px[32, 2][3], 0)
+            # The stray speck is gone: its colour appears nowhere in the framed picture.
+            self.assertNotIn((255, 0, 255, 255), [px[x, y] for x in range(64) for y in range(64)])
+        stills = [s for s in w.subject("hero")["stills"] if s.get("step") == "body"]
+        self.assertEqual([s["path"] for s in stills], [job["result"]["out"]])
+
+    def _frame_picture(self, api, name):
+        from PIL import Image
+
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        path = gen / name
+        im = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        # A wide subject, off-centre, with empty edges around it.
+        for x in range(80, 112):
+            for y in range(8, 24):
+                im.putpixel((x, y), (40, 160, 200, 255))
+        # A stray speck far from the subject.
+        for x in range(4, 6):
+            for y in range(120, 122):
+                im.putpixel((x, y), (255, 0, 255, 255))
+        im.save(path)
+        return api.b.rel(path)
+
+    def test_frame_rejects_a_file_that_is_not_a_picture(self):
+        import time
+
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
+        w.finish("hero", "start")
+        w.fill("hero", w.row("hero", "details"))
+        w.finish("hero", "details")
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        bad = gen / "not-a-picture.txt"
+        bad.write_text("this is not a picture")
+        code, job = w.call("POST", "/jobs", {"cmd": "frame", "subject": "hero", "step": "body",
+                                             "args": {"image": api.b.rel(bad), "out": "depthdriver/wip/gen/hero-framed.png"}})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("not a picture", job["error"])
+
     def test_pixel_rejects_a_picture_that_is_not_a_multiple(self):
         import time
 
