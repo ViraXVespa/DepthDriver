@@ -607,7 +607,8 @@ they are and are never returned whole.
 | `catalog_actions` | `wired_only?`, `limit?`, `offset?` | `{actions: [{id, label, about, wired, port, inputs}], total, limit, offset}`. Leaves out each action's `fields` and `makes`/`gpu`/`subject`/`recipe` flags: an agent that needs them reads the catalog file. |
 | `catalog_workflows` | `kind?`, `state?`, `limit?`, `offset?` | `{workflows: [{id, label, kind, family, state, port, heavy, models, fit}], total, limit, offset}`. `state` is `missing` (no saved file yet) or `untested`; `models` is the plain-words model line; `fit` is how the workflow fits this machine's profile (`{state, words, peak_mib, source, why}`). Leaves out the workflow file contents and node details. |
 | `catalog_types` | — | `{types: [{id, label, note, steps: [step ids], facets: [facet ids]}]}`. Leaves out each step's actions and each facet's fields: an agent that needs them reads the type file. |
-| `brick` | `path` | `{brick: {...}}` — one brick file loaded and returned in the new spelling (the old `dd.subflow/1` and `blocks:` spellings load as `dd.bricks/1` and `bricks:`), refused in plain words on an unknown schema. There is no brick registry to list yet, so there is no list tool: listing bricks is a follow-up for when the brick loader lands. |
+| `brick` | `path` | `{brick: {...}}` — one brick file loaded and returned in the new spelling (the old `dd.subflow/1` and `blocks:` spellings load as `dd.bricks/1` and `bricks:`), refused in plain words on an unknown schema. |
+| `bricks` | `limit?`, `offset?` | `{bricks: [{id, version, label, about, source, path, steps}], broken: [{path, problem}], total, limit, offset}` — the game's own bricks first (`depthdriver/bricks/<id>/`), then the in-repo ones (`bricks/<id>/`); a brick file that will not load is listed under `broken` with the reason, and never breaks the list. |
 
 **Build and roadmap tools.** From the same `buildlist` generator as `dd build-list`; the generated markdown
 files are never returned whole.
@@ -619,6 +620,11 @@ files are never returned whole.
 | `roadmap` | `milestone?`, `area?`, `status?`, `limit?`, `offset?` | `{items: [{id, title, status, milestone, area, priority, needs}], total, limit, offset, counts: {by_milestone, by_status}}`. Deliberately leaves out each item's `want` text: that is what `roadmap_item` is for. |
 | `roadmap_item` | `id` | the whole spec item, all fields, as written in `spec.yaml`. |
 
+**Check tool.** `check` (no arguments) returns the same result `dd check` prints, as structured
+data: `{game, root, found_by, counts: {types, recipes, roles}, problems, notes, ok}`. The
+composition lives in one shared function (`depthdriver/core/check.py`), so the CLI and the server
+never hold two copies of it. It only looks.
+
 **Status and mark tools.** The same `status.json` the studio reads and `dd status` lists.
 
 | tool | arguments | returns |
@@ -626,6 +632,18 @@ files are never returned whole.
 | `status` | `scope?` | `{marks: {workflows: {...}, actions: {...}, steps: {...}}, counts: {working, broken, notes}}` — the marks file as it stands, with counts by state. `scope` narrows it to one of `workflows`, `actions`, `steps`. Untested is everything not marked, so it is not stored and not returned as a list. |
 | `mark` | `scope`, `key`, `state`, `note?`, `by?` | `{scope, key, row}` — marks one workflow, action or step `working` or `broken`, with an optional note. Refused in plain words on an unknown scope or key, or a state that is not `working` or `broken`. Keeps `BUILD.md` in step, like the studio. Leaves out the full marks file: ask `status` for that. |
 | `mark_note_delete` | `scope`, `key`, `index` | `{scope, key, row}` — deletes one note from a mark, by its position in the note list. |
+
+**Job tools.** The studio's own job lifecycle: the server keeps the same registry file the
+studio server keeps (`wip/_studio/jobs.json`), and starting a run goes through the same start
+path the studio page uses, so the MCP never holds a second copy of it. `dd mcp --simulate`
+runs practice mode, with fake jobs on the practice store, the same as `dd studio --simulate`.
+
+| tool | arguments | returns |
+|---|---|---|
+| `job_start` | `cmd`, `subject?`, `step?`, `args?`, `ack_soft?` | `{job}` — the run as started (`id`, `cmd`, `subject`, `step`, `status`, `stage`, `pct`, `simulated`, `gpu`, `ask_about`). Refused in plain words on an unknown command, a step the command is not on, a step that is not open yet, or a busy GPU. Needs `--write`. |
+| `job` | `id`, `since?` | `{job}` — the run's status, stage, progress, result and the events since the sequence number given. A finished run also carries its pictures. |
+| `jobs` | `limit?`, `offset?` | `{jobs: [...], total, limit, offset}` — the runs, newest first. |
+| `job_cancel` | `id` | `{job}` — the run after the cancel was asked for. A finished run is returned as it stands. Needs `--write`. |
 
 **Verify tool.** `verify` (`limit?`, `offset?`) returns the same pending checks as the studio's Verify
 screen: `{checked, total, pending: [{scope, key, kind, title, about, how}], pending_total, limit, offset, plan, new_reports}`. `pending`
@@ -643,22 +661,26 @@ Working or Broken is `mark`.
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
-writes are: `set`, `set_many`, `link`, `mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`, and
-every picture tool that writes a file. These picture tools only look, so they run read-only: `info`, `probe`,
+writes are: `set`, `set_many`, `link`, `mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`,
+`job_start`, `job_cancel`, and
+every picture tool that writes a file. These tools only look, so they run read-only: `check`, `bricks`, `job`,
+`jobs`, `info`, `probe`,
 `count`, `spans`, `contrast`, `ocr`, `palette`, `seams`, `motion`, `edges`, `sharpness`, `rim`, `find` — plus
 `diff` without `--heatmap`, `regions` without `--annotate` or `--out`, `pixelgrid` without `--sample` or
 `--fill`, and `filter --list`. Everything else under `img_` writes a picture and needs `--write`. With
 `--write`, all tools run; data writes record `by` like the CLI.
 
-**Not exposed.** `run` (runs a saved ComfyUI workflow: needs the card and the job lifecycle, and the studio
-already runs jobs), `studio` (starts the phone studio itself), `init` (scaffolds a game), `check` and
-`doctor` (validate the game and the machine, and print rather than return structured data), `profiles`
+**Not exposed.** `run` (runs a saved ComfyUI workflow directly: runs go through actions instead, via
+`job_start` or the studio), `studio` (starts the phone studio itself), `init` (scaffolds a game),
+`doctor` (validates the machine, and prints rather than returning structured data), `profiles`
 (hardware profiles; the workflow fit in `catalog_workflows` is the part agents need). These stay CLI-only.
 
-**Follow-ups (noted, not built here).** Listing bricks, for when the brick loader lands and there is a
-registry to list. A structured `check` tool, which needs the `dd check` composition pulled into a shared
-function first so the CLI and the server do not hold two copies of it. Job control (starting, watching and
-cancelling runs), which needs the job lifecycle and a ComfyUI connection, not just a wrapper.
+**Follow-ups (built here).** The three follow-ups from the MCP server PR are built: listing bricks
+(`bricks`, on the minimal registry in `depthdriver/catalog/bricks.py`), a structured `check` tool
+(the `dd check` composition in one shared function, `depthdriver/core/check.py`), and job control
+(`job_start`, `job`, `jobs`, `job_cancel`, on the studio's own job lifecycle). Job control still
+needs a real ComfyUI run to confirm: its spec item stands at pending verification, and the Verify
+screen lists it.
 
 **Slice 1 (built):** `dd data` (`get`, `find`, `set`, `link`, `graph`) and the studio JSON API (`/data/...`)
 with the same shapes — facets, tags and typed links, validated as above. Links are stored once on the `from`
