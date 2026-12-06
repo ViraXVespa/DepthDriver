@@ -85,6 +85,16 @@ export async function feedbackSheet() {
     h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Not now"));
 }
 
+// A check's trait in plain words: a check's id is plain words on a role
+// ("arms straight out"); a prompt-clause check carries a hash id, so the trait
+// shown is the clause text for those instead. Shared by the miss sheet and the
+// "Did that work?" card, so both name a trait the same way.
+export function checkTrait(c, clauses) {
+  const id = c.id || c.check || "";
+  const clause = (clauses || {})[id];
+  return { value: clause ? clause.text : id, label: clause ? clause.text : (c.text || id || "a check") };
+}
+
 const UNLISTED = "not listed";
 
 // The sheet for "The checker missed this", opened from a rated picture: pick the trait
@@ -96,14 +106,8 @@ export async function checkerMissSheet({ sid, stepId, image, checks, clauses }) 
   let said = "";
   const box = h("textarea", { class: "note-input", rows: "4", maxlength: "2000",
     placeholder: "What did the checker get wrong?" });
-  // A check's id is plain words on a role ("arms straight out"); a prompt-clause check
-  // carries a hash id, so the sheet shows the clause text for those instead.
   const seen = new Set();
-  const traitOf = (c) => {
-    const id = c.id || c.check || "";
-    const clause = (clauses || {})[id];
-    return { value: clause ? clause.text : id, label: clause ? clause.text : (c.text || id || "a check") };
-  };
+  const traitOf = (c) => checkTrait(c, clauses);
   const pick = (btn, value, saidText) => {
     trait = value; said = saidText || "";
     [...btn.parentElement.children].forEach((b) => b.classList.remove("primary"));
