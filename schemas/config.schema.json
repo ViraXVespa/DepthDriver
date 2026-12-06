@@ -105,6 +105,9 @@
         "palette": {
           "type": "string"
         },
+        "pack": {
+          "type": "string"
+        },
         "apply_refs_to": {
           "type": "array",
           "items": {

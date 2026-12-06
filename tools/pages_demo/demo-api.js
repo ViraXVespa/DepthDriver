@@ -101,6 +101,7 @@
     if (method === "POST" && path === "/status/notes/delete") return deleteNote(body);
     if (method === "POST" && path === "/models") return setModel(body);
     if (method === "POST" && path === "/style/loras") return setStyleLoras(body);
+    if (method === "POST" && path === "/style/pack") return setPack(body);
     if (method === "GET" && path === "/feedback") return json(feedbackList());
     if (method === "POST" && path === "/feedback") return fileFeedback(body);
     if (method === "POST" && (m = path.match(/^\/feedback\/([0-9a-f]{8})\/seen$/))) return feedbackSeen(m[1], body);
@@ -678,6 +679,18 @@
       loras[i] = { name: l.name.trim(), strength: l.strength };
     }
     S.info.registry.loras = loras;
+    return json({ registry: S.info.registry });
+  }
+
+  function setPack(body) {
+    var ref = body.pack || null;
+    if (!ref) {
+      S.info.registry.pack = null;
+      return json({ registry: S.info.registry });
+    }
+    var found = (S.info.registry.packs.packs || []).filter(function (p) { return p.id + "@" + p.version === ref; });
+    if (!found.length) return err("no pack " + JSON.stringify(ref) + " — see the packs DepthDriver can list", 400);
+    S.info.registry.pack = found[0];
     return json({ registry: S.info.registry });
   }
 

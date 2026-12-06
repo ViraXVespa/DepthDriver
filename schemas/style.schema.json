@@ -1,0 +1,112 @@
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/style.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "about": {
+      "type": "string"
+    },
+    "chain": {
+      "additionalProperties": {
+        "items": {
+          "properties": {
+            "step": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "step"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "id": {
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "loras": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[^/\\\\]+$",
+            "type": "string"
+          },
+          "strength": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "negative": {
+      "type": "string"
+    },
+    "palette": {
+      "type": "string"
+    },
+    "preview": {
+      "enum": [
+        "crisp",
+        "smooth"
+      ]
+    },
+    "prompt": {
+      "type": "string"
+    },
+    "refs": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "dd.style/1"
+    },
+    "sizes": {
+      "additionalProperties": false,
+      "properties": {
+        "canvas_px": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "source_px": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "suggests": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "type": "object"
+    },
+    "version": {
+      "pattern": "^[0-9]+(\\.[0-9]+)*$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id"
+  ],
+  "title": "An art style pack (styles/<id>/style.yaml, or a game's depthdriver/styles/<id>/style.yaml)",
+  "type": "object"
+}

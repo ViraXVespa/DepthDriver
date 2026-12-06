@@ -16,6 +16,7 @@ import traceback
 
 from depthdriver import __version__
 from depthdriver.catalog import bricks as bricks_mod
+from depthdriver.style import packs as packs_mod
 from depthdriver.core import buildlist, catalog, flow, profiles
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
@@ -377,7 +378,35 @@ def _catalog_tools() -> list[_Tool]:
               lambda s, a: {"brick": bricks_mod.load_brick(a["path"])}),
         _Tool("bricks", "The bricks DepthDriver can list: the game's own first, then the in-repo ones.",
               _args(**_paging({})), _h_bricks),
+        _Tool("pack", "One art style pack, by its reference (an id, or an id and version like pixel-art@1).",
+              _args("ref", ref=_str("the pack reference, for example pixel-art@1")),
+              _h_pack),
+        _Tool("packs", "The art style packs DepthDriver can list: the game's own first, then the shipped ones.",
+              _args(**_paging({})), _h_packs),
+        _Tool("set_pack", "Set the game's style pack (or clear it with no reference). Needs --write.",
+              _args(ref=_opt(_str("the pack reference, for example pixel-art@1; empty clears the pack"))),
+              _h_set_pack),
     ]
+
+
+def _h_pack(server: "Server", args: dict) -> dict:
+    pack = packs_mod.resolve_pack(server.backend.game.root, args["ref"])
+    if pack is None:
+        raise ValueError(f"no pack {args['ref']!r} — see the packs DepthDriver can list")
+    return {"pack": packs_mod.public_pack(pack)}
+
+
+def _h_packs(server: "Server", args: dict) -> dict:
+    found = packs_mod.list_packs(server.backend.game.root)
+    page, total, limit, offset = _page(found["packs"], args)
+    return {"packs": page, "broken": found["broken"], "total": total, "limit": limit, "offset": offset}
+
+
+def _h_set_pack(server: "Server", args: dict) -> dict:
+    server._need_write()
+    server.backend.set_pack({"pack": args.get("ref") or None})
+    pack = server.backend.active_pack()
+    return {"pack": packs_mod.public_pack(pack) if pack else None}
 
 
 def _h_bricks(server: "Server", args: dict) -> dict:

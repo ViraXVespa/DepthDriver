@@ -14,6 +14,7 @@ from depthdriver.core import buildlist, catalog, chain
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout
 from depthdriver.data import load_relations
+from depthdriver.style import packs as packs_mod
 
 
 def check_ops(game) -> tuple[list[str], list[str]]:
@@ -42,6 +43,8 @@ def run_check(game, how: str = "") -> dict:
         problem(p)
     for p in chain.check_chains(game):
         problem(p)
+    for b in packs_mod.list_packs(game.root)["broken"]:
+        problem(f"{b['path']}: {b['problem']}")
     for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
                       ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()}),
                       ("spec", buildlist.spec())):
