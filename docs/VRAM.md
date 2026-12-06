@@ -20,7 +20,7 @@ The studio never runs two GPU jobs at once. Numbers are measured peaks unless ma
 | Pixal3D multi-view int8 | 4,580 MiB | Yes | |
 | Hi3D int8 chain 512-1024-1536 | 11,267 MiB | Yes | |
 | Direct3D-V3 stage 1536 | 12,233 MiB | Yes, tight | |
-| Stable Diffusion XL still/edit | *est. up to 10 GB* | Yes | The default SD version. Fixed SDXL VAE loaded beside the checkpoint. |
+| Stable Diffusion XL still/edit | 7,942 MiB | Yes | Measured 2026-12-06 on the 16 GB card at 1024×1024 (still 7,942 MiB, edit 7,920 MiB). The default SD version. Fixed SDXL VAE loaded beside the checkpoint. |
 | Stable Diffusion 1.5 still/edit | *est. up to 4 GB* | Yes | The smallest picture setup; its home size is 512 by 512. |
 | Stable Diffusion 3.5 Medium still/edit | *est. up to 12 GB* | Yes, tight | One checkpoint file; its text encoders are built in. |
 | Stable Audio 3 | 1,830 MiB | Yes | |
