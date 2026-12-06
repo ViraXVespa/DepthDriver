@@ -305,12 +305,14 @@ items:
   needs: none
   area: art
   priority: medium
+  status: done
   want: >-
     Contributable art style presets that a game's style lock builds on: prompts and avoid-lists, reference
     pictures, default processing chains (for example pixel-art downscale and palette in a finish stage, or none), export sizes, how previews
     are drawn, and suggested workflows and models. Pixel art becomes one pack (the baseline of the game DepthDriver grew
     out of), not a default. Planned; design in progress. The signal-chain decisions it waited on are decided (S1–S10, 2026-12-06); the chain itself is in progress.
     Shape note (SpriteKiln audit 2026-12-06): a preset is a data tuple, not a workflow — one line bundling prompt template, size, colour count, LoRA strength and transparency (strong LoRA 1.0 forces chunky pixels, weak 0.35–0.5 lets fine detail through). Use their 37-preset table as the worked example of which fields a pack needs. Hard-coded tables in code do not fit — packs are contributable data.
+    Done 2026-12-06 (PR #62): pack format dd.style/1 (game depthdriver/styles/<id>/style.yaml, then shipped styles/<id>/style.yaml), shipped pixel-art pack, [style] pack = "id@version", pack chain steps merged into chain_for (deduped against the type's own steps), palette-snap action, Build pack card, previews follow the pack, MCP pack/packs/set_pack, dd check reports broken packs. Follow-ups: pack steps in flow.plan + subject edits naming pack steps; model-picker marking of suggested setups.
   milestone: M10
   roadmap_only: true
 - id: scenario-routing

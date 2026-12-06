@@ -129,6 +129,26 @@ class TestPackGameIntegration(unittest.TestCase):
         self.assertEqual(game.style_for("coin")["prompt"], "One shiny coin.")
         self.assertEqual(game.style_for("hero")["pack"]["preview"], "crisp")
 
+    def test_pack_refs_come_first_and_replace_drops_the_pack(self):
+        pack_dir = self.root / "depthdriver" / "styles" / "pixel-art"
+        pack_dir.mkdir(parents=True)
+        (pack_dir / "ref.png").write_bytes(b"")
+        (pack_dir / "style.yaml").write_text(
+            yamlio.dumps({**PIXEL_ART, "refs": ["ref.png"]}), encoding="utf-8")
+        (self.root / "game-ref.png").write_bytes(b"")
+        toml = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        toml = toml.replace('[style]\n', '[style]\npack = "pixel-art@1"\nrefs = ["game-ref.png"]\n')
+        (self.root / "depthdriver.toml").write_text(toml, encoding="utf-8")
+        game = load_game(self.root)
+        self.assertEqual(game.problems, [])
+        refs = game.style_for("hero")["refs"]
+        self.assertEqual([Path(r).name for r in refs], ["ref.png", "game-ref.png"])
+        self.assertTrue(Path(refs[0]).is_absolute())  # the pack ref resolves against the pack folder
+        # A type in replace mode with its own refs keeps only its own.
+        (self.root / "depthdriver.toml").write_text(
+            toml + '\n[style.types.hero]\nmode = "replace"\nrefs = ["hero-ref.png"]\n', encoding="utf-8")
+        self.assertEqual(load_game(self.root).style_for("hero")["refs"], ["hero-ref.png"])
+
     def test_set_style_pack_writes_and_clears_the_toml(self):
         self.assertTrue(set_style_pack(self.root, "pixel-art@1"))
         text = (self.root / "depthdriver.toml").read_text(encoding="utf-8")

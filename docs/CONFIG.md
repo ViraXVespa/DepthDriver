@@ -65,8 +65,13 @@ lock is neutral; you describe your own look. Each step's prompt comes from the g
 
 - **Today:** the style lock, per-type styles and recipes are config with schemas, checked by `dd check`.
 - **M3:** they are composed into every real run. **M4:** Qwen3-VL picture checks and auto-tune catch drift.
-- **Planned: art style packs** — contributable presets your style lock builds on. See the
-  [roadmap](ROADMAP.md).
+- **Art style packs** — contributable presets your style lock builds on (`styles/<id>/style.yaml` in the
+  repo, or your own in the game's `depthdriver/styles/<id>/style.yaml`): prompt template, avoid-list,
+  reference pictures, LoRAs, a default chain, export sizes, how previews are drawn, and suggested workflows
+  and models. A game names one with `[style] pack = "pixel-art@1"`; the pack sits under the game's own
+  `[style]` and the per-type overrides (pack, then game, then type). The shipped pixel-art pack is one pack,
+  not a default. Pick one on the Build page's Style pack card; practice picks stay in practice mode.
+  See the [style packs design](design/style-packs.md) and the [roadmap](ROADMAP.md).
 
 ## Type file (`dd.type/1`)
 
