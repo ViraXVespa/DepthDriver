@@ -74,6 +74,57 @@ class PracticeWalk(unittest.TestCase):
             self.assertEqual(doc["dirty"], {"hard": [], "soft": []}, row["id"])
         self.assertTrue(any(store.load(r["id"])["links"] for r in subjects))
 
+    def test_practice_generate_records_the_seed_on_job_and_result(self):
+        w = Walk(make_api(load_game(self.root), True), "sim")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        job = w.run("gold", "generate", "art", {"count": 2})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        used = job["result"]["used"]
+        self.assertEqual(len(used), 2)
+        seeds = [u["seed"] for u in used]
+        self.assertTrue(all(isinstance(s, int) for s in seeds))
+        self.assertNotEqual(seeds[0], seeds[1])  # each picture in a run rolls its own seed
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual(sorted(u["path"] for u in used), sorted(s["path"] for s in stills))
+        self.assertEqual(sorted(s["seed"] for s in stills), sorted(seeds))
+
+    def test_practice_generate_uses_the_saved_seed(self):
+        w = Walk(make_api(load_game(self.root), True), "sim")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        code, out = w.call("POST", "/subjects/gold/overrides",
+                           {"step": "art", "settings": {"seed": 42, "steps": 9}})
+        self.assertEqual(code, 200, out)
+        job = w.run("gold", "generate", "art", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["used"],
+                         [{"path": job["result"]["added"][0]["path"], "seed": 42, "settings": {"steps": 9}}])
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual([(s["seed"], s["settings"]) for s in stills], [(42, {"steps": 9})])
+
+    def test_practice_tune_re_runs_with_the_recorded_seed(self):
+        w = Walk(make_api(load_game(self.root), True), "sim")
+        w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
+        w.finish("hero", "start")
+        w.fill("hero", w.row("hero", "details"))
+        w.finish("hero", "details")
+        w.fill("hero", w.row("hero", "body"))
+        gen = w.run("hero", "generate", "body", {"count": 1})
+        self.assertEqual(gen["status"], "done", gen)
+        pic = gen["result"]["added"][0]["path"]
+        seed = gen["result"]["used"][0]["seed"]
+        job = w.run("hero", "tune", "body", {"image": pic, "role": "isolated", "turns": 2})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual(job["result"]["seed"], seed)
+        self.assertEqual([u["seed"] for u in job["result"]["used"]], [seed, seed + 1])
+        by_path = {s["path"]: s for s in w.subject("hero")["stills"]}
+        self.assertEqual([by_path[u["path"]]["seed"] for u in job["result"]["used"]], [seed, seed + 1])
+
     def test_template_game_walks(self):
         tmpl = fresh_game(REPO / "depthdriver" / "templates" / "game")
         try:
@@ -602,6 +653,29 @@ class Guards(unittest.TestCase):
         self.assertEqual(len(fake.queued), 1)
         sampler = [n for n in fake.queued[0].values() if n.get("class_type") == "KSampler"][0]
         self.assertEqual((sampler["inputs"]["seed"], sampler["inputs"]["steps"]), (42, 9))
+        # The seed and the settings that reached the workflow are on the job and on the result.
+        self.assertEqual(job["result"]["used"],
+                         [{"path": job["result"]["outs"][0], "seed": 42, "settings": {"steps": 9}}])
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual([(s["seed"], s["settings"]) for s in stills], [(42, {"steps": 9})])
+
+    def test_generate_records_a_rolled_seed(self):
+        api, fake = self._fake_api()
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        job = w.run("gold", "generate", "art", {"count": 2})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        used = job["result"]["used"]
+        self.assertEqual(len(used), 2)
+        seeds = [u["seed"] for u in used]
+        self.assertTrue(all(isinstance(s, int) for s in seeds))
+        self.assertNotEqual(seeds[0], seeds[1])  # each picture in a run rolls its own seed
+        self.assertEqual(sorted(u["path"] for u in used), sorted(job["result"]["outs"]))
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual(sorted(s["seed"] for s in stills), sorted(seeds))
 
     def test_variant_runs_in_real_mode(self):
         api, fake = self._fake_api()

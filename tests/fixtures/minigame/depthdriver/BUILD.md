@@ -81,7 +81,7 @@ Nothing here.
 
 DepthDriver features the plan still owes.
 
-- **Preview, first version** (`preview-v1`, M8): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK.
+- **Preview, first version** (`preview-v1`, M8): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR
 - **Preview, game run** (`preview-v2`, M8): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
 
 ## Notes on steps and actions (0)

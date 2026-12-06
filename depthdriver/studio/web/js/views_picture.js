@@ -89,7 +89,10 @@ export async function picture({ params, query }) {
     h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older")),
     checks.length ? h("div", { class: "card" }, h("b", {}, "Check results"), checks.map(checkCard)) : null,
     refImg && pic.kind === "still" ? h("details", { class: "card" }, h("summary", {}, "Compare with the reference"), h("div", { class: "compare" }, h("img", { src: fileUrl(pic.path, pic.mtime) }), h("img", { src: fileUrl(refImg) }))) : null,
-    details("Details", techRows([["file", pic.path], pic.cmd ? ["made by", `${pic.cmd} (job ${pic.job})`] : null, pic.args ? ["settings", pic.args] : null,
+    details("Details", techRows([["file", pic.path], pic.cmd ? ["made by", `${pic.cmd} (job ${pic.job})`] : null,
+      pic.seed != null ? ["Variation number", String(pic.seed)] : null,
+      pic.settings && Object.keys(pic.settings).length ? ["Settings used", pic.settings] : null,
+      pic.args ? ["settings", pic.args] : null,
       ["size", `${Math.round(pic.size / 1024)} KB`], ["made", when(pic.mtime)], pic.simulated ? ["practice", "yes"] : null])));
   return { title: s ? `${doc.name}: ${s.label}` : doc.name, node, back, tab: "home" };
 }
@@ -112,7 +115,7 @@ export async function adjust({ params, query }) {
   const [sid, stepId] = params;
   const [res, shared] = await Promise.all([loadSubject(sid), get("/prompts")]);
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
-  const { subject: doc, steps, overrides } = res.data;
+  const { subject: doc, steps, overrides, stills } = res.data;
   const s = steps.find((x) => x.id === stepId);
   const back = `#/s/${sid}/step/${stepId}`;
   if (!s || s.kind !== "pictures") return { title: doc.name, node: errorBox({ error: "This step has no pictures to adjust." }), back };
@@ -131,6 +134,9 @@ export async function adjust({ params, query }) {
     if ((mine.settings || {})[k] !== undefined) el.value = mine.settings[k];
     return [k, el];
   }));
+  // Regenerating a picture offers its recorded seed here, so the same number can be reused by hand.
+  const fromPic = query.from ? (stills || []).find((x) => x.path === query.from) : null;
+  if (fromPic && fromPic.seed != null && (mine.settings || {}).seed === undefined) ins.seed.value = fromPic.seed;
   const changes = h("div");
   const collect = () => {
     const out = { step: stepId, settings: {} };

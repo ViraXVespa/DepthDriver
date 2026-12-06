@@ -977,19 +977,23 @@ class Backend:
             if not any(folder.iterdir()):
                 folder.rmdir()
 
-    def register(self, subject_id: str | None, paths: list[Path], job: Job, extra: dict | None = None) -> list[dict]:
+    def register(self, subject_id: str | None, paths: list[Path], job: Job, extra: dict | None = None,
+                 extras: list[dict] | None = None) -> list[dict]:
+        """Record stills on the subject. `extra` goes on every row; `extras` is one dict per path,
+        for things that differ per picture — the seed and settings each picture was made with."""
         if not subject_id or not paths or not self.store.exists(subject_id):
             return []
         doc = self.store.load(subject_id)
         ui = self._ui(doc)
         known = {s["path"] for s in ui["stills"]}
         added = []
-        for p in paths:
+        for i, p in enumerate(paths):
             rel = self.rel(p)
             if rel in known or self.hidden(p.name):
                 continue
+            per = extras[i] if extras and i < len(extras) else {}
             row = {"path": rel, "cmd": job.cmd, "job": job.id, "args": job.args, "at": now(), "simulated": job.simulated,
-                   "step": getattr(job, "step", None), **(extra or {})}
+                   "step": getattr(job, "step", None), **(extra or {}), **per}
             ui["stills"].append(row)
             added.append(row)
         ui["history"] = (ui["history"] + [{"job": job.id, "cmd": job.cmd, "at": now(), "status": "done"}])[-30:]
@@ -1114,6 +1118,7 @@ class Backend:
             size = (side, side)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         made: list[Path] = []
+        used: list[dict] = []  # one entry per picture made, parallel to `made`
         for i in range(count):
             job.emit("stage", f"Making picture {i + 1} of {count}" if count > 1 else "Making the picture",
                      10 + 80 * i // count)
@@ -1126,9 +1131,15 @@ class Backend:
             new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
             if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
                 new.append(plan.dest)
-            made.extend(new)
+            for p in new:
+                made.append(p)
+                used.append({"path": self.rel(p), "seed": plan.used.get("seed"),
+                             "settings": {k: v for k, v in plan.used.items() if k != "seed"}})
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
-        return {"ok": True, "outs": [self.rel(p) for p in made], "added": self.register(subject_id, made, job)}
+        return {"ok": True, "outs": [self.rel(p) for p in made],
+                "added": self.register(subject_id, made, job,
+                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                "used": used}
 
     def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
         """Trim empty edges, drop specks and centre the subject on the game canvas."""

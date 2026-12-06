@@ -111,6 +111,22 @@ class Plan(Base):
         explicit = R.plan(self.game, "still", type_id="coin", step="art", seed=7, settings={"seed": 42})
         self.assertEqual(W.by_title(explicit.api, "DD:seed")[1]["inputs"]["seed"], 7)
 
+    def test_plan_records_the_settings_it_actually_used(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art",
+                   settings={"seed": 11, "steps": 9, "strength": 0.5, "width": 96, "height": 96})
+        # The still workflow takes a seed and steps, but no strength or size: only what reached it is recorded.
+        self.assertEqual(p.used, {"seed": 11, "steps": 9})
+        e = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")], seed=1,
+                   settings={"steps": 5, "strength": 0.6})
+        self.assertEqual(e.used, {"seed": 1, "steps": 5, "strength": 0.6})
+
+    def test_plan_records_a_rolled_seed(self):
+        a = R.plan(self.game, "still", type_id="coin", step="art")
+        b = R.plan(self.game, "still", type_id="coin", step="art")
+        self.assertIsInstance(a.used["seed"], int)
+        self.assertIsInstance(b.used["seed"], int)
+        self.assertNotEqual(a.used["seed"], b.used["seed"])
+
     def test_too_many_pictures_is_plain_words(self):
         with self.assertRaisesRegex(R.RunError, "takes 0 picture"):
             R.plan(self.game, "multi-ref-still", type_id="coin", step="art", images=[Path("a.png")],
