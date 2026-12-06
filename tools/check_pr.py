@@ -80,33 +80,33 @@ def main(argv: list[str] | None = None) -> int:
         print(f"check_pr: {exc}", file=sys.stderr)
         return 2
     modules = affected_tests.all_test_modules() if args.full else affected_tests.select_tests(files)
-    steps: list[tuple[str, list[str] | None]] = []
+    steps: list[tuple[str, list[str], dict[str, str] | None]] = []
     if modules:
         steps.append((f"unit tests ({'full suite' if args.full else 'affected only'})",
                       [VENV, "-m", "unittest", *(["discover", "-s", "tests/unit", "-t", "."]
-                                                 if args.full else sorted(modules)), "-v"]))
+                                                 if args.full else sorted(modules)), "-v"], None))
     else:
         print("check_pr: no unit tests touch this change; skipping the unit step")
-    steps.append(("release check", [VENV, "tools/release_check.py"]))
+    steps.append(("release check", [VENV, "tools/release_check.py"], None))
     steps.append(("generated lists are current",
-                  [VENV, "dd.py", "build-list", "--roadmap", "--check"]))
+                  [VENV, "dd.py", "build-list", "--roadmap", "--check"], None))
     steps.append(("generated game list is current",
-                  [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"]))
-    steps.append(("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"]))
-    steps.append(("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"]))
+                  [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None))
+    steps.append(("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None))
+    steps.append(("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None))
     with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
         tmp_path = Path(tmp)
         host = tmp_path / "host.toml"
         newgame = tmp_path / "newgame"
         steps.append(("dd check on a fresh dd init",
-                      [VENV, "dd.py", "init", str(newgame), "--name", "CI Game"]))
+                      [VENV, "dd.py", "init", str(newgame), "--name", "CI Game"],
+                      {"DD_HOST_FILE": str(host)}))
         steps.append(("dd check on the fresh game",
-                      [VENV, "dd.py", "check", "--game", str(newgame)]))
+                      [VENV, "dd.py", "check", "--game", str(newgame)], None))
         steps.append(("build-list on the fresh game",
-                      [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"]))
-        for name, cmd in steps:
+                      [VENV, "dd.py", "build-list", "--game", str(newgame), "--check"], None))
+        for name, cmd, env in steps:
             print(f"== {name}", flush=True)
-            env = {"DD_HOST_FILE": str(host)} if "fresh" in name else None
             if run(cmd, env=env):
                 print(f"check_pr: FAILED at: {name}")
                 return 1
