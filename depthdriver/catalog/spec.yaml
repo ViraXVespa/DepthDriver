@@ -330,12 +330,19 @@ items:
 - id: scenario-routing
   title: Scenario routing
   needs: none
+  status: in-progress
   area: agents
   priority: medium
   want: >-
     A catalog of contributed scenarios (subject types, bricks, workflows, nodes, style packs) that
     DepthDriver combines into a route for a request such as "an 8-direction character with swappable outfits",
-    suggested in plain words in the studio and readable by agents. Planned; design in progress. Its bricks prerequisite is done (PR #26 merged), so it is unblocked; it waits on design, not on bricks.
+    suggested in plain words in the studio and readable by agents. Its bricks prerequisite is done (PR #26 merged).
+    Design is complete (docs/design/scenarios.md, 2026-12-06): the catalog format (dd.scenario/1, two tiers like
+    bricks and packs), keyword matching, the resolve report (have / would add / conflicts / not available, all in
+    plain words), the studio route card and the apply preview, and the agent surface (dd scenarios, the JSON API,
+    MCP). Nothing is built yet. First implementation slice: catalog load and validation (dd check), keyword find
+    with resolve reports (CLI + MCP read tools), the studio cards, and apply with a file preview, proven on a
+    fixture scenario in the minigame. Open questions for Vira are listed in scenarios.md §5.10.
     Shape note (SpriteKiln audit 2026-12-06): their workflows/index.json shape (id, title, description, node count) is a usable pattern for scenario catalog entries, and their web UI's "Use as input in…" chaining is the manual version of what routing automates.
   milestone: M10
   roadmap_only: true
