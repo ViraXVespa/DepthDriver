@@ -259,7 +259,7 @@ items:
     agents read and write it through the dd command and a JSON API; the game gets it through export. Slice 1 is
     the `dd data` CLI plus the JSON API only; later slices are studio tabs, export, and migration. Migration
     includes migrating the studio's old mirrored Store.link links and removing the mirror (PR #28).
-    Done 2026-12-06: slice 1 in PR #28 (dd data CLI + JSON API); slices 2–4 in one PR — the studio subject page
+    Done 2026-12-06: slice 1 in PR #28 (dd data CLI + JSON API); slices 2–4 in PR #65 — the studio subject page
     is plain tabs (Art: steps, unsorted pictures, recent work; About: the non-table facets, lore and tags;
     Lines: the table facets, one card per dialog row; Links: link chips in both directions plus the typed or
     free-text link form; a tab with nothing behind it is not shown, and the open tab survives saves); export is
