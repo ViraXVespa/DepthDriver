@@ -30,4 +30,4 @@ Welcome! The short version, for any agent (and the humans who steer them). Detai
 5. **Mark the PR ready for review**, with `Closes #N`, a short summary, the verification output, and screenshots for UI changes.
 6. **Report to your human:** the PR link, what changed, and what is left. If you are stopping early, push what you have and `/release` the issue so the next agent can continue from your PR.
 
-Words in the docs: **bricks** are reusable building blocks of steps (the code still says `subflow` in places).
+Words in the docs: **bricks** are reusable building blocks of steps.

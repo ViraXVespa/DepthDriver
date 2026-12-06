@@ -7,8 +7,9 @@ end). Items still waiting on her are marked **PENDING**. Nothing marked PENDING 
 **Name decided (2026-12-05): Bricks.** The reusable step pieces (earlier drafts said "subflows", "blocks",
 "routers", then a "unit" placeholder) are called **bricks**: building blocks that are combined and rearranged to add
 and remove steps in a subject's final ComfyUI workflow. Prose in this draft says "brick". The file and key names
-in code samples still show the old working spelling (`subflow`, `include:`, `blocks:`, `dd.subflow/1`,
-`subflows/`); they will be renamed to `bricks` in code later (roadmap item `bricks-rename`).
+in code samples use the new spelling (`bricks:`, `dd.bricks/1`, `bricks/`); they were renamed from the old
+working spelling in the bricks-rename change (roadmap item `bricks-rename`, done). A brick file written under
+the old spelling still loads: `depthdriver/catalog/bricks.py` accepts `dd.subflow/1` and `blocks:` as an alias.
 
 Scope: seven parts. (1) Bricks: reusable step pieces a subject type includes. (2) Nodes: ComfyUI custom nodes
 DepthDriver needs, and DepthDriver pipeline step plug-ins. (3) The game data store (one source of truth), with
@@ -45,11 +46,11 @@ tileset plus Wang tiles, VFX attach points.
 It is **not** code. A brick is a YAML file (plus optional recipes and checks). Code a brick needs comes from
 the action catalog or a pipeline op plug-in (Part 2.2). This keeps bricks safe to share and easy to review.
 
-### 1.2 The brick file (`dd.subflow/1`)
+### 1.2 The brick file (`dd.bricks/1`)
 
 ```yaml
-# subflows/paperdoll/subflow.yaml
-schema: dd.subflow/1
+# bricks/paperdoll/brick.yaml
+schema: dd.bricks/1
 id: paperdoll
 version: 1.2.0                     # semver; a type pins a major (see 1.4)
 label: Layered paper-doll          # plain words for the studio
@@ -62,7 +63,7 @@ params:                            # what an including type may set
 inputs:                            # what must exist before the first step opens
   - {name: body_mesh, kind: mesh, from: "step:model"}   # an approved mesh on the including type's step
   - {name: clips, kind: clips, optional: true}
-outputs:                           # what later steps or blocks can read
+outputs:                           # what later steps or bricks can read
   - {name: layers, kind: sheet_set}     # one sheet per piece per clip
   - {name: offsets, kind: table}        # the paper-doll numbers the game reads
 requires:
@@ -112,7 +113,7 @@ Rules:
 - `{param: name}` can stand anywhere an option list or default goes. Params resolve at load time, so the studio,
   the Build list and the store see plain, expanded steps. Nothing new happens at run time.
 - `inputs.from` names a step of the including type (`step:model`), an output of an earlier included brick
-  (`block:turnaround.mesh`), or a linked subject (`link:wears`).
+  (`brick:turnaround.mesh`), or a linked subject (`link:wears`).
 - `requires` is what `dd doctor` and the Build list check: missing ops or node packs show as "Not set up yet"
   with the brick name, exactly as a missing workflow does now.
 
@@ -148,7 +149,7 @@ steps:
 ```
 
 - Expansion is deterministic: `flow.plan(game, type)` returns the expanded steps, each tagged
-  `{block: "paperdoll@1.2.0", as: "doll"}`. The studio shows the brick's label as a small heading over its steps.
+  `{brick: "paperdoll@1.2.0", as: "doll"}`. The studio shows the brick's label as a small heading over its steps.
 - Step ids are prefixed (`doll.offsets`) so two bricks never collide and marks stay unique
   (`character/doll.offsets/overlay`). The `as` name is the stable key: renaming it is a migration (like a step
   rename today, `dd check` notes stale marks).
@@ -160,7 +161,7 @@ steps:
 
 - Semver per brick. A type pins a **major** (`paperdoll@1`); DepthDriver uses the newest 1.x it has.
 - A minor may add optional fields, params with defaults, outputs. A major may rename steps or fields.
-- The subject record keeps `blocks: {doll: "paperdoll@1.2.0"}` from when each brick's first step started, so an
+- The subject record keeps `bricks: {doll: "paperdoll@1.2.0"}` from when each brick's first step started, so an
   upgrade can tell which subjects need a look ("Might need a look" uses the existing dirty-flag path).
 - A major bump ships a small `migrate.yaml` (field renames and moves only, no code). `dd check` lists subjects
   that still need it; the studio shows them under the brick's heading.
@@ -187,11 +188,11 @@ replace the game's style lock.
 
 Three tiers, same file format:
 
-1. **In-repo `subflows/`** in DepthDriver: generic, reviewed, tested by CI (the e2e walks a fixture type that
+1. **In-repo `bricks/`** in DepthDriver: generic, reviewed, tested by CI (the e2e walks a fixture type that
    includes each one). Starter types may include these.
-2. **In the game repo** `depthdriver/subflows/<id>/`: game-specific bricks, or a fork. Found first.
-3. **Packages** (later): a git URL or a pip package exposing `depthdriver.subflows` data. Pinned in
-   `depthdriver.toml` `[subflows] paperdoll = {git = "...", rev = "..."}`. Only YAML, recipes and checks are
+2. **In the game repo** `depthdriver/bricks/<id>/`: game-specific bricks, or a fork. Found first.
+3. **Packages** (later): a git URL or a pip package exposing `depthdriver.bricks` data. Pinned in
+   `depthdriver.toml` `[bricks] paperdoll = {git = "...", rev = "..."}`. Only YAML, recipes and checks are
    loaded from a package; any code it needs must come as a separate, explicitly trusted op plug-in (Part 2.2).
 
 ### 1.8 Worked example: the paper-doll, from the w15/w14 code
@@ -716,7 +717,7 @@ makes:                          # the subject outlines it creates and how they l
   - {type: equipment, as: outfit, many: true, link: {rel: worn_by, to: hero}}
 uses:                           # features, each by id and major version
   types: [character@1, equipment@1]
-  subflows: [turnaround-3d@1, paperdoll@1, motion-8dir@1]
+  bricks: [turnaround-3d@1, paperdoll@1, motion-8dir@1]
   kinds: [still, edit, mesh, refine]   # workflow kinds; the game's or profile's pick fills each
   ops: [restack@1, sheet-pack@1]
 styles: [any]                   # or the style packs it is known to work with
@@ -1011,10 +1012,10 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 
 **Bricks**
 
-1. **What to call them.** (a) "Subflows" in docs and code, "blocks" on screen. (b) "Routers" everywhere.
+1. **What to call them.** (a) The old working name in docs and code, "blocks" on screen. (b) "Routers" everywhere.
    (c) "Blocks" everywhere. **Rec: (a)**: "router" means something else to most developers; the studio already
    speaks plain words. *(Vira's answer: **Bricks**.)*
-    - *Status:* **Decided (Vira): "Bricks".** Building blocks that are combined and rearranged to add and remove steps in a subject's final ComfyUI workflow. Prose uses "brick"; code keys (`subflow`, `blocks:`, `dd.subflow/1`) are renamed to `bricks` later (roadmap item `bricks-rename`).
+    - *Status:* **Decided (Vira): "Bricks".** Building blocks that are combined and rearranged to add and remove steps in a subject's final ComfyUI workflow. Prose uses "brick"; code keys were renamed to `bricks` in the bricks-rename change.
 2. **Step ids inside a brick.** (a) Prefixed with the `as` name (`doll.offsets`). (b) Unprefixed, collisions are
    a `dd check` error. **Rec: (a)**: two bricks of one kind on a type stay possible and marks never collide.
     - *Status:* **Decided: rec (a)** (no objection).
@@ -1022,9 +1023,9 @@ Vira answered by annotating the list. Any question she did not annotate takes th
    (c) Nothing; fork to change. **Rec: (a)**.
     - *Status:* **Decided: rec (a).**
 4. **Version pinning.** (a) Major pin (`paperdoll@1`), newest minor used. (b) Exact pin. (c) No versions.
-   **Rec: (a)**, with the per-subject `blocks` record so upgrades flag subjects.
+   **Rec: (a)**, with the per-subject `bricks` record so upgrades flag subjects.
     - *Status:* **Decided: rec (a).**
-5. **Where community bricks live.** (a) In-repo `subflows/` plus game-repo `depthdriver/subflows/` now,
+5. **Where community bricks live.** (a) In-repo `bricks/` plus game-repo `depthdriver/bricks/` now,
    packages later. (b) Packages from day one. (c) In-repo only. **Rec: (a)**.
     - *Status:* **Decided: rec (a).**
 6. **Paper-doll scope.** (a) One `paperdoll` brick with optional `traits` and `defaults` steps. (b) Split into

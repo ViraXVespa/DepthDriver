@@ -237,7 +237,7 @@ change a starter type only when it is useful to any game:
    e2e run walks every type from Start to Send to the game.
 
 Bricks (reusable building blocks of steps) that a type can include (for example a layered paper-doll or an 8-direction animation set)
-are being designed; propose one with a [Brick or node](https://github.com/ViraXVespa/DepthDriver/issues/new?template=subflow-node.yml) issue.
+are being designed; propose one with a [Brick or node](https://github.com/ViraXVespa/DepthDriver/issues/new?template=brick-node.yml) issue.
 
 ## Add an art style pack (planned)
 
