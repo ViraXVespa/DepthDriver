@@ -131,6 +131,13 @@ steps:
 - `override` cannot remove required fields, change kinds, or drop actions; it only relabels, adds help, adds
   fields, or tightens `required`. Anything bigger is a fork (copy the brick into the game).
 
+*As shipped (2026-12-06):* expansion runs at load, in `depthdriver/config/load.py` — an include line is
+replaced by the brick's steps (or placed after the step its `after` names), `{param:}` placeholders resolve
+from the include's `with:` over the brick's defaults (a `from_list` param reads the game's list), and each
+expanded step is tagged with its brick and version. The game's own `depthdriver/bricks/` are found before
+the shipped ones, and the newest version matching the major pin wins. Not yet shipped from §1.4 below: the
+subject record's per-brick version pins and the `migrate.yaml` upgrade path.
+
 ## 1.4 Versioning
 
 - Semver per brick. A type pins a **major** (`paperdoll@1`); DepthDriver uses the newest 1.x it has.

@@ -324,7 +324,7 @@ items:
     are drawn, and suggested workflows and models. Pixel art becomes one pack (the baseline of the game DepthDriver grew
     out of), not a default. Planned; design in progress. The signal-chain decisions it waited on are decided (S1–S10, 2026-12-06); the chain itself is in progress.
     Shape note (SpriteKiln audit 2026-12-06): a preset is a data tuple, not a workflow — one line bundling prompt template, size, colour count, LoRA strength and transparency (strong LoRA 1.0 forces chunky pixels, weak 0.35–0.5 lets fine detail through). Use their 37-preset table as the worked example of which fields a pack needs. Hard-coded tables in code do not fit — packs are contributable data.
-    Done 2026-12-06 (PR #62): pack format dd.style/1 (game depthdriver/styles/<id>/style.yaml, then shipped styles/<id>/style.yaml), shipped pixel-art pack, [style] pack = "id@version", pack chain steps merged into chain_for (deduped against the type's own steps), palette-snap action, Build pack card, previews follow the pack, MCP pack/packs/set_pack, dd check reports broken packs. Follow-ups: pack steps in flow.plan + subject edits naming pack steps; model-picker marking of suggested setups.
+    Done 2026-12-06 (PR #62): pack format dd.style/1 (game depthdriver/styles/<id>/style.yaml, then shipped styles/<id>/style.yaml), shipped pixel-art pack, [style] pack = "id@version", pack chain steps merged into chain_for (deduped against the type's own steps), palette-snap action, Build pack card, previews follow the pack, MCP pack/packs/set_pack, dd check reports broken packs. Follow-ups: pack steps in flow.plan + subject edits naming pack steps (done 2026-12-06 with the signal-chain finishing change — pack steps gate like any step); model-picker marking of suggested setups.
   milestone: M10
   roadmap_only: true
 - id: scenario-routing
@@ -394,17 +394,23 @@ items:
   needs: none
   area: foundations
   priority: medium
-  status: in-progress
+  status: done
   want: >-
     Each subject is a chain from input to output made of ordered stages (Idea, Shape, Extras, Make,
     Finish). Steps can be inserted, reordered, switched off and repeated at several positions, so pixelating is a
     step you can place where it gives the result you want, not a fixed action. Style packs supply default chains,
     and reusable units add or remove whole groups of steps. Replaces the idea of a single finish action. The
-    questions are decided (S1–S10). Shipped so far: the stages with the shipped default stage mapping, kind marks
+    questions are decided (S1–S10). Shipped: the stages with the shipped default stage mapping, kind marks
     and instance marks with the pixel-mark migration, cable checks in `dd check` and at job start, subject chain
     edits (bypass, remove, move) committed with the record, and the studio step list grouped under stage headings.
-    Still to come: inserting a step, the optional per-step preview, compiling a subject chain into one ComfyUI
-    workflow, and the "Change the steps" editor.
+    Done 2026-12-06 (the finishing change): chain edits gain insert, settings (params) and link/unlink (S8);
+    pack steps are steps in flow.plan and the subject step list and gate like any step (they ask for no fields
+    or pictures, so approving one is never blocked by content); the optional per-step preview (S9) as a
+    per-subject switch showing the picture the chain holds after each step; compiling a subject's chain into
+    one ComfyUI workflow (S2, workflows.splice — tool steps stay operations between the generative steps);
+    the "Change the steps" editor on the subject's Art tab with the S6 wording (a marked step "Needs your
+    OK", an unmarked one "Flows through"); a type's include: lines expand into steps at load (bricks.md 1.3);
+    and chain edits through dd data set chain.edits with a dd check sweep over every subject's chain.
   milestone: M10
   roadmap_only: true
 - id: bricks-rename
