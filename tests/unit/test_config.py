@@ -183,9 +183,9 @@ class Catalogs(unittest.TestCase):
         self.assertLess(acts.index("### No hardware needed"), acts.index("(`proportion`"))
         self.assertLess(acts.index("### Needs a GPU / ComfyUI"), acts.index("(`wang`"))
         # Open spec items split both ways too.
-        self.assertIn("### No hardware needed (11)", items)
+        self.assertIn("### No hardware needed (10)", items)
         self.assertIn("### Needs a GPU / ComfyUI (11)", items)
-        self.assertLess(items.index("### No hardware needed"), items.index("(`hold-to-edit`"))
+        self.assertLess(items.index("### No hardware needed"), items.index("(`game-data`"))
         self.assertLess(items.index("### Needs a GPU / ComfyUI"), items.index("(`starter-model`"))
 
     def test_milestone_states_are_pinned(self):
