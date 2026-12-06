@@ -1055,6 +1055,51 @@ class AskPictures(unittest.TestCase):
         self.assertEqual(out["checker_misses"], [{"trait": trait, "count": 1}])
 
 
+class JobRegistry(unittest.TestCase):
+    def test_concurrent_saves_leave_one_good_file(self):
+        """Two jobs finishing at once used to race in Registry.save: both wrote
+        the same jobs.tmp, and the second replace found the file already moved.
+        Saves now run one at a time."""
+        import shutil
+        import tempfile
+        import threading
+        import time
+
+        from depthdriver.core.jobs import Job, Registry
+
+        tmp = tempfile.mkdtemp()
+        try:
+            reg = Registry(Path(tmp) / "jobs.json")
+
+            def run_one():
+                job = Job("generate", "hero-1", {}, gpu=False, simulated=True)
+                reg.start(job, lambda j: {"ok": True})
+
+            threads = [threading.Thread(target=run_one) for _ in range(8)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            end = time.time() + 10
+            while time.time() < end:
+                rows = reg.rows()
+                if len(rows) == 8 and all(r["status"] == "done" for r in rows):
+                    break
+                time.sleep(0.02)
+            rows = reg.rows()
+            self.assertEqual(len(rows), 8, rows)
+            self.assertTrue(all(r["status"] == "done" for r in rows), rows)
+            # One more save from this thread, so any job thread still finishing
+            # its own save has finished before the file is read.
+            reg.save()
+            saved = json.loads((Path(tmp) / "jobs.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(saved["jobs"]), 8)
+        finally:
+            # A job thread may still be writing as the test ends; ignore a
+            # straggler so cleanup never fails the test for it.
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class Pin(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()
