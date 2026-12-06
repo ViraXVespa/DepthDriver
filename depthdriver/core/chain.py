@@ -178,8 +178,8 @@ def chain_for(game: Game, type_id: str) -> dict:
     export are instances too (the input picture, and sending the finished work).
 
     The pack's default steps come after the type's own steps in their stage, except when the
-    stage already has a step of the same kind — the type's step IS that instance (a type's
-    `pixel` step satisfies the pack's pixelate)."""
+    chain already has a step of the same kind — the type's step IS that instance (a type's
+    `pixel` step satisfies the pack's pixelate, wherever it sits)."""
     stages = [{"id": sid, "label": STAGE_LABELS[sid], "about": STAGE_ABOUT[sid], "steps": []}
               for sid in STAGE_IDS]
     by_id = {s["id"]: s for s in stages}
@@ -190,8 +190,8 @@ def chain_for(game: Game, type_id: str) -> dict:
             "id": step_id, "label": _label(game, type_id, step_id), "stage": stage,
             "on": True, "params": {}, "actions": list(game.step_spec(type_id, step_id)["actions"]),
             "takes": sig["takes"], "gives": sig["gives"]})
+    have = {kind_of(a) for s in stages for inst in s["steps"] for a in inst["actions"]}
     for inst in pack_instances(game, type_id):
-        have = {kind_of(a) for s in by_id[inst["stage"]]["steps"] for a in s["actions"]}
         if kind_of(inst["actions"][0]) in have:
             continue
         steps = by_id[inst["stage"]]["steps"]

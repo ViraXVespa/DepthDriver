@@ -1,0 +1,215 @@
+"""Style packs: contributable presets the style lock builds on (dd.style/1)."""
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from depthdriver import yamlio
+from depthdriver.config.load import load_game, set_style_pack
+from depthdriver.core import chain
+from depthdriver.style import packs
+from depthdriver.studio.backend import ApiError
+from depthdriver.studio.sim import SimBackend
+
+FIXTURE = Path("tests/fixtures/minigame")
+
+PIXEL_ART = {"schema": "dd.style/1", "id": "pixel-art", "version": "1.0.0", "label": "Pixel art",
+             "prompt": "Pixel art, readable at {canvas_px} pixels.", "negative": "blur",
+             "chain": {"finish": [{"step": "pixelate", "to": "canvas_px"},
+                                  {"step": "palette-snap", "palette": "from_style_or_game"}]},
+             "sizes": {"canvas_px": 128, "source_px": 256}, "preview": "crisp",
+             "suggests": {"still": ["qwen-int8"]}}
+
+
+class TestPackRefs(unittest.TestCase):
+    def test_parse_ref(self):
+        self.assertEqual(packs.parse_ref("pixel-art"), ("pixel-art", None))
+        self.assertEqual(packs.parse_ref("pixel-art@1"), ("pixel-art", "1"))
+        self.assertEqual(packs.parse_ref("pixel-art@1.2"), ("pixel-art", "1.2"))
+
+    def test_parse_ref_refused_in_plain_words(self):
+        for bad in ("Pixel Art", "pixel-art@", "", "@1", 42, None):
+            with self.assertRaisesRegex(ValueError, "not a pack id"):
+                packs.parse_ref(bad)
+
+    def test_version_matches_is_a_prefix(self):
+        self.assertTrue(packs.version_matches("1.0.0", None))
+        self.assertTrue(packs.version_matches("1.0.0", "1"))
+        self.assertTrue(packs.version_matches("1.2.0", "1"))
+        self.assertTrue(packs.version_matches("1.0.0", "1.0"))
+        self.assertTrue(packs.version_matches("1.0.0", "1.0.0"))
+        self.assertFalse(packs.version_matches("2.0.0", "1"))
+        self.assertFalse(packs.version_matches("1.0.0", "1.0.1"))
+
+
+class TestPackFiles(unittest.TestCase):
+    def test_normalize_fills_defaults(self):
+        pack = packs.normalize_pack({"schema": "dd.style/1", "id": "ink"})
+        self.assertEqual(pack["version"], "1.0.0")
+        self.assertEqual(pack["preview"], "smooth")
+        self.assertEqual(pack["chain"], {})
+        self.assertEqual(pack["loras"], [])
+
+    def test_normalize_refuses_unknown_schema_and_bad_shape(self):
+        with self.assertRaisesRegex(ValueError, "must be 'dd.style/1'"):
+            packs.normalize_pack({"schema": "dd.type/1", "id": "x"})
+        with self.assertRaisesRegex(ValueError, "must be a mapping"):
+            packs.normalize_pack(["dd.style/1"])
+        with self.assertRaisesRegex(ValueError, "preview"):
+            packs.normalize_pack({"schema": "dd.style/1", "id": "x", "preview": "loud"})
+
+    def test_shipped_pixel_art_pack_loads_and_validates(self):
+        found = packs.list_packs(FIXTURE)
+        self.assertEqual(found["broken"], [])
+        self.assertEqual([p["id"] for p in found["packs"]], ["pixel-art"])
+        pack = packs.resolve_pack(FIXTURE, "pixel-art@1")
+        self.assertEqual(pack["version"], "1.0.0")
+        self.assertEqual(pack["preview"], "crisp")
+        self.assertEqual(packs.validate_pack(pack), [])
+
+    def test_resolve_version_rules(self):
+        self.assertIsNotNone(packs.resolve_pack(FIXTURE, "pixel-art"))
+        self.assertIsNotNone(packs.resolve_pack(FIXTURE, "pixel-art@1"))
+        self.assertIsNone(packs.resolve_pack(FIXTURE, "pixel-art@2"))
+        self.assertIsNone(packs.resolve_pack(FIXTURE, "no-such-pack"))
+
+    def test_game_pack_shadows_builtin_and_broken_pack_is_listed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game_dir = root / "depthdriver" / "styles" / "pixel-art"
+            game_dir.mkdir(parents=True)
+            (game_dir / "style.yaml").write_text(
+                yamlio.dumps({**PIXEL_ART, "label": "The game's own pixel art"}), encoding="utf-8")
+            broken_dir = root / "depthdriver" / "styles" / "broken"
+            broken_dir.mkdir()
+            (broken_dir / "style.yaml").write_text("schema: dd.type/1\nid: broken\n", encoding="utf-8")
+            found = packs.list_packs(root)
+            self.assertEqual(found["packs"][0]["source"], "game")
+            self.assertEqual(found["packs"][0]["label"], "The game's own pixel art")
+            self.assertEqual(len(found["broken"]), 1)
+            self.assertIn("style.yaml", found["broken"][0]["path"])
+            self.assertIn("must be 'dd.style/1'", found["broken"][0]["problem"])
+
+    def test_validate_pack_catches_unknown_stage_kind_workflow_ref_and_size(self):
+        pack = packs.normalize_pack({**PIXEL_ART, "chain": {"nowhere": [{"step": "pixelate"}]}})
+        self.assertTrue(any("unknown stage" in p for p in packs.validate_pack(pack)))
+        pack = packs.normalize_pack({**PIXEL_ART, "chain": {"finish": [{"step": "no-such-kind"}]}})
+        self.assertTrue(any("not a step kind" in p for p in packs.validate_pack(pack)))
+        pack = packs.normalize_pack({**PIXEL_ART, "suggests": {"still": ["no-such-workflow"]}})
+        self.assertTrue(any("no workflow" in p for p in packs.validate_pack(pack)))
+        # A size the schema would refuse is built by hand here: validate_pack checks it too.
+        pack = {**PIXEL_ART, "sizes": {"canvas_px": 0}}
+        self.assertTrue(any("whole pixels" in p for p in packs.validate_pack(pack)))
+        pack = packs.normalize_pack({**PIXEL_ART, "refs": ["missing.png"]})
+        pack["_dir"] = Path("/nonexistent")
+        self.assertTrue(any("not in the pack's folder" in p for p in packs.validate_pack(pack)))
+
+
+class TestPackGameIntegration(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "game"
+        shutil.copytree(FIXTURE, self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_pack_merges_into_style_and_export(self):
+        set_style_pack(self.root, "pixel-art@1")
+        game = load_game(self.root)
+        self.assertEqual(game.problems, [])
+        self.assertEqual(game.pack["id"], "pixel-art")
+        # The game's own [export] wins over the pack's sizes; the pack's prompt template
+        # is filled with the game's sizes and comes before the game's own prompt.
+        self.assertEqual(game.export["canvas_px"], 64)
+        self.assertIn("readable at 64 pixels", game.style_for("hero")["prompt"])
+        self.assertIn("Tiny test sprite.", game.style_for("hero")["prompt"])
+        # A type in replace mode keeps only its own prompt.
+        self.assertEqual(game.style_for("coin")["prompt"], "One shiny coin.")
+        self.assertEqual(game.style_for("hero")["pack"]["preview"], "crisp")
+
+    def test_set_style_pack_writes_and_clears_the_toml(self):
+        self.assertTrue(set_style_pack(self.root, "pixel-art@1"))
+        text = (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+        self.assertIn('pack = "pixel-art@1"', text)
+        self.assertTrue(set_style_pack(self.root, None))
+        self.assertNotIn("pack =", (self.root / "depthdriver.toml").read_text(encoding="utf-8"))
+
+    def test_unknown_pack_refused_in_plain_words(self):
+        with self.assertRaisesRegex(ValueError, "no pack 'no-such-pack'"):
+            set_style_pack(self.root, "no-such-pack")
+        with self.assertRaisesRegex(ValueError, "not a pack id"):
+            set_style_pack(self.root, "Pixel Art")
+
+    def test_bad_pack_is_a_game_problem(self):
+        (self.root / "depthdriver.toml").write_text(
+            (self.root / "depthdriver.toml").read_text(encoding="utf-8")
+            .replace('[style]\n', '[style]\npack = "no-such-pack"\n'), encoding="utf-8")
+        game = load_game(self.root)
+        self.assertTrue(any("no pack 'no-such-pack'" in p for p in game.problems))
+        self.assertIsNone(game.pack)
+
+    def test_chain_steps_resolve_params_and_dedup(self):
+        set_style_pack(self.root, "pixel-art@1")
+        game = load_game(self.root)
+        steps = packs.chain_steps(game.pack, game)
+        self.assertEqual([(s["stage"], s["step"]) for s in steps],
+                         [("finish", "pixelate"), ("finish", "palette-snap")])
+        self.assertEqual(steps[0]["params"]["to"], 64)  # the game's canvas, not the pack's 128
+        self.assertEqual(steps[1]["params"]["palette"], "")
+        # coin and hero already offer pixel: the pack's pixelate is their step, not a second one.
+        for t in ("coin", "hero"):
+            finish = [s for s in chain.chain_for(game, t)["stages"] if s["id"] == "finish"][0]
+            self.assertEqual([s["id"] for s in finish["steps"]], ["pack:finish:palette-snap", "export"])
+        # slime offers no pixel: both pack steps land in Finish, before export.
+        finish = [s for s in chain.chain_for(game, "slime")["stages"] if s["id"] == "finish"][0]
+        self.assertEqual([s["id"] for s in finish["steps"]],
+                         ["pack:finish:pixelate", "pack:finish:palette-snap", "export"])
+        self.assertEqual(chain.check_chains(game), [])
+
+
+class TestPackStudio(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "game"
+        shutil.copytree(FIXTURE, self.root)
+        self.backend = SimBackend(load_game(self.root))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_registry_lists_packs_and_no_active_pack(self):
+        reg = self.backend.registry()
+        self.assertEqual([p["id"] for p in reg["packs"]["packs"]], ["pixel-art"])
+        self.assertEqual(reg["packs"]["broken"], [])
+        self.assertIsNone(reg["pack"])
+
+    def test_set_pack_in_practice_mode_stays_in_practice(self):
+        self.backend.set_pack({"pack": "pixel-art@1"})
+        self.assertEqual(self.backend.active_pack()["id"], "pixel-art")
+        self.assertEqual(self.backend.active_pack()["preview"], "crisp")
+        overlay = json.loads((self.backend.layout.subjects.parent / "pack.json").read_text(encoding="utf-8"))
+        self.assertEqual(overlay, {"pack": "pixel-art@1"})
+        # The game's own toml is untouched: practice never writes it.
+        self.assertNotIn("pack =", (self.root / "depthdriver.toml").read_text(encoding="utf-8"))
+        self.backend.set_pack({"pack": None})
+        self.assertIsNone(self.backend.active_pack())
+
+    def test_set_pack_refuses_unknown_pack(self):
+        with self.assertRaisesRegex(ApiError, "no pack 'no-such-pack'"):
+            self.backend.set_pack({"pack": "no-such-pack"})
+
+    def test_palette_snap_job_needs_a_palette(self):
+        from depthdriver.core.jobs import Job
+
+        # The minigame style lock names no palette, so the fake job refuses in plain words.
+        doc = self.backend.store.create("hero", "Test hero")
+        job = Job("palette-snap", doc["id"], {}, gpu=False, simulated=True)
+        job.step = "art"
+        with self.assertRaisesRegex(ApiError, "no palette to snap to"):
+            self.backend.body_for("palette-snap", doc["id"], {})(job)
+
+
+if __name__ == "__main__":
+    unittest.main()
