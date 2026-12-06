@@ -18,6 +18,7 @@
         "required": [
           "label",
           "makes",
+          "takes",
           "gpu",
           "subject"
         ],
@@ -36,6 +37,36 @@
               "sound",
               "check",
               "data"
+            ]
+          },
+          "takes": {
+            "description": "What the action needs before it can run: none (it creates from the step's fields), or the signal it takes. A list means any one of them.",
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "picture",
+                  "mesh",
+                  "clip",
+                  "sound",
+                  "sheet_set",
+                  "table"
+                ]
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "enum": [
+                    "picture",
+                    "mesh",
+                    "clip",
+                    "sound",
+                    "sheet_set",
+                    "table"
+                  ]
+                }
+              }
             ]
           },
           "gpu": {
