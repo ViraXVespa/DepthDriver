@@ -132,6 +132,9 @@ def build(out: Path, game_dir: Path) -> dict:
             "marks": call("GET", "/status")["marks"],
             "feedback": call("GET", "/feedback"),
             "tags": {s["id"]: call("GET", f"/data/{s['type']}/{s['id']}/tags") for s in subjects},
+            "scenarios": {**call("GET", "/scenarios"),
+                          "reports": {s["id"]: call("GET", f"/scenarios/{s['id']}")
+                                      for s in call("GET", "/scenarios")["scenarios"]}},
         }
         data["status_build_file"] = call("GET", "/status")["build_file"]
         # Fixed report ids (the backend picks random ones); the demo must rebuild identically.

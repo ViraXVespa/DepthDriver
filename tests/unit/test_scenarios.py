@@ -1,0 +1,152 @@
+"""Scenarios: contributable routes to an outcome (dd.scenario/1, scenarios.md §5.6-§5.11)."""
+import unittest
+from pathlib import Path
+
+from depthdriver import yamlio
+from depthdriver.catalog import scenarios as sc
+from depthdriver.config.load import load_game
+from depthdriver.core.store import Layout, Store
+from tests.helpers import cleanup, fresh_game
+
+FIXTURE = Path("tests/fixtures/minigame")
+
+BASE = {"schema": "dd.scenario/1", "id": "coin-route", "version": "1.0.0",
+        "label": "A shiny coin", "asks": ["shiny coin"],
+        "makes": [{"type": "coin", "as": "coin"}],
+        "uses": {"types": ["coin@1"], "kinds": ["still"]}}
+
+
+def write_scenario(game_root: Path, doc: dict, tier: str = "game") -> Path:
+    folder = (game_root / "depthdriver" / "scenarios") if tier == "game" else None
+    assert folder is not None
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{doc['id']}.yaml"
+    path.write_text(yamlio.dumps(doc), encoding="utf-8")
+    return path
+
+
+class TestScenarioFiles(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_fixture_scenario_lists_from_the_game_tier(self):
+        found = sc.list_scenarios(self.root)
+        self.assertEqual([s["id"] for s in found["scenarios"]], ["hero-and-coin"])
+        self.assertEqual(found["scenarios"][0]["_source"], "game")
+        self.assertEqual(found["broken"], [])
+
+    def test_shipped_catalog_is_empty(self):
+        # OQ3: no shipped scenarios until the first bricks land; only game-tier files list.
+        found = sc.list_scenarios(Path("/nonexistent-game"))
+        self.assertEqual(found["scenarios"], [])
+        self.assertEqual(found["broken"], [])
+
+    def test_broken_file_is_listed_and_never_breaks_the_list(self):
+        bad = self.root / "depthdriver" / "scenarios" / "broken-one.yaml"
+        bad.write_text("schema: dd.scenario/1\nid: [unclosed\n", encoding="utf-8")
+        found = sc.list_scenarios(self.root)
+        self.assertEqual([s["id"] for s in found["scenarios"]], ["hero-and-coin"])
+        self.assertEqual(len(found["broken"]), 1)
+        self.assertIn("broken-one.yaml", found["broken"][0]["path"])
+
+    def test_bad_shape_is_refused_in_plain_words(self):
+        doc = dict(BASE, schema="dd.scenario/2")
+        with self.assertRaises(ValueError):
+            sc.normalize_scenario(doc)
+
+
+class TestValidate(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_fixture_scenario_is_valid(self):
+        scenario = sc.get_scenario(self.root, "hero-and-coin")
+        self.assertEqual(sc.validate_scenario(self.game, scenario), [])
+
+    def test_unknown_pin_and_kind_are_named(self):
+        doc = sc.normalize_scenario({**BASE, "uses": {"types": ["coin@1", "ghost@1"], "kinds": ["nope"]}})
+        problems = sc.validate_scenario(self.game, doc)
+        self.assertTrue(any("ghost" in p for p in problems), problems)
+        self.assertTrue(any("nope" in p for p in problems), problems)
+
+    def test_makes_type_must_be_pinned(self):
+        doc = sc.normalize_scenario({**BASE, "makes": [{"type": "slime", "as": "slime"}]})
+        problems = sc.validate_scenario(self.game, doc)
+        self.assertTrue(any("does not pin" in p for p in problems), problems)
+
+    def test_link_to_unknown_outline_is_named(self):
+        doc = sc.normalize_scenario({**BASE, "makes": [
+            {"type": "coin", "as": "coin", "link": {"rel": "carried_by", "to": "hero"}}]})
+        problems = sc.validate_scenario(self.game, doc)
+        self.assertTrue(any("does not make" in p for p in problems), problems)
+
+
+class TestResolveAndFind(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.scenario = sc.get_scenario(self.root, "hero-and-coin")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_resolve_sorts_features_into_the_four_buckets(self):
+        report = sc.resolve_scenario(self.game, self.scenario)
+        have_ids = {(f["kind"], f["id"]) for f in report["have"]}
+        self.assertIn(("type", "hero"), have_ids)
+        self.assertIn(("type", "coin"), have_ids)
+        self.assertEqual(report["would_add"], [])
+        self.assertEqual(report["conflicts"], [])
+        self.assertEqual(report["not_available"], [])
+        self.assertEqual(report["styles"], "Works with any style pack")
+        self.assertIn("Makes a hero", report["makes_words"])
+
+    def test_missing_brick_resolves_not_available(self):
+        doc = sc.normalize_scenario({**BASE, "id": "needs-brick",
+                                     "uses": {"types": ["coin@1"], "bricks": ["paperdoll@1"]}})
+        report = sc.resolve_scenario(self.game, doc)
+        self.assertEqual([f["id"] for f in report["not_available"]], ["paperdoll"])
+
+    def test_find_matches_asks_phrases_deterministically(self):
+        matches = sc.find_scenarios(self.game, "please, a hero with a coin")
+        self.assertEqual([m["scenario"]["id"] for m in matches], ["hero-and-coin"])
+        self.assertEqual(sc.find_scenarios(self.game, "unrelated words entirely"), [])
+
+
+class TestApply(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.scenario = sc.get_scenario(self.root, "hero-and-coin")
+        self.store = Store(self.game, Layout.sim(self.game))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_plan_writes_nothing(self):
+        before = self.store.list_subjects()
+        plan = sc.plan_apply(self.game, self.scenario, "Wren")
+        self.assertEqual(len(plan["subjects"]), 2)
+        self.assertEqual(self.store.list_subjects(), before)
+        self.assertFalse(self.store.exists("wren"))
+
+    def test_apply_creates_stamped_linked_subjects(self):
+        result = sc.apply_scenario(self.game, self.store, self.scenario, "Wren")
+        self.assertEqual([c["id"] for c in result["created"]], ["wren", "wren-coin"])
+        hero = self.store.load("wren")
+        self.assertEqual(hero["scenario"], "hero-and-coin@1.0.0")
+        self.assertEqual(hero["links"], [{"rel": "carries", "id": "wren-coin"}])
+        coin = self.store.load("wren-coin")
+        self.assertEqual(coin["scenario"], "hero-and-coin@1.0.0")
+
+
+if __name__ == "__main__":
+    unittest.main()
