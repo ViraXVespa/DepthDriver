@@ -458,6 +458,10 @@ class SimBackend(Backend):
         self._step(job, "Make the normal map", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-normal")], job), "simulated": True}
 
+    def _sim_unfake(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Recover the real pixel grid", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-unfake")], job), "simulated": True}
+
     def _sim_sheet(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("canvas_px") or 128)
         self._step(job, "Packing approved clips", 50)
