@@ -736,13 +736,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("#sheet a:has-text('See your reports')")
         pg.wait_for_selector("text=Checker misses by trait")
         view = pg.inner_text("#view")
-        assert "one_thing — missed 1 time" in view, view
+        # The checker_miss step already filed one_thing once in this game, so this second miss makes two.
+        assert "one_thing — missed 2 times" in view, view
         assert "the arms are bent, not straight out" in view
         shot("47-ask-miss-list", full=True)
         # A miss filed from the sheet never changes a mark by itself.
         assert r.api("/status")[1]["marks"] == before, "filing a miss from the sheet changed a mark"
         out = r.api("/feedback")[1]
-        assert out["checker_misses"] == [{"trait": "one_thing", "count": 1}], out["checker_misses"]
+        assert out["checker_misses"] == [{"trait": "one_thing", "count": 2}], out["checker_misses"]
     r.step("did that work: the sheet shows the job's pictures and traits; the miss button files without changing a mark", ask_miss)
 
     def every_type():
