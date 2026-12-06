@@ -57,6 +57,17 @@ the lock's LoRAs. The recorded LoRA shows on a result's Details, under Settings 
 | `[ops]` | `folder` | Ignored. A leftover `folder = true` does not load ops and is noted by `dd check` and `dd doctor`. Game-folder ops are turned on in the [host file](#host-file-this-machine-only), so a cloned repo cannot enable its own code |
 | `[release]` | `denylist_file` | |
 
+## The style lock
+
+Every game has a **style lock** in its `depthdriver.toml`: a prompt, an avoid-list, reference pictures and an
+optional palette that go in front of every prompt, with per-type additions (`[style.types.enemy]`). The starter
+lock is neutral; you describe your own look. Each step's prompt comes from the game's own recipes, not from code.
+
+- **Today:** the style lock, per-type styles and recipes are config with schemas, checked by `dd check`.
+- **M3:** they are composed into every real run. **M4:** Qwen3-VL picture checks and auto-tune catch drift.
+- **Planned: art style packs** — contributable presets your style lock builds on. See the
+  [roadmap](ROADMAP.md).
+
 ## Type file (`dd.type/1`)
 
 ```yaml

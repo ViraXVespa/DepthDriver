@@ -385,7 +385,7 @@ class McpCase(unittest.TestCase):
         self.assertTrue(all(i["milestone"] == "M3" for i in roadmap["items"]))
         self.assertIn("M3", roadmap["counts"]["by_milestone"])
         item = self.call("roadmap_item", {"id": "mcp-server"})
-        self.assertIn("§3.5a", item["want"])
+        self.assertIn("mcp-server.md", item["want"])
         self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
 
     # ---- status, verify, feedback --------------------------------------------

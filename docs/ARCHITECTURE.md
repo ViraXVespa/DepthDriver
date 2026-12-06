@@ -68,3 +68,73 @@ committed; an approved file whose scratch copy is gone still shows from the stor
 
 **The page.** Plain ES modules, no bundler. It reads everything about types, steps, fields, actions and labels
 from `/api/studio/info`, so a game's type files drive the whole UI.
+
+## Diagrams
+
+**The subject pipeline.** How a subject flows from a description to game-ready assets.
+
+```mermaid
+flowchart LR
+    A["Describe<br/><sub>fields your game defines</sub>"] --> B["Pictures<br/><sub>ComfyUI + style lock</sub>"]
+    B --> C{"Approve<br/>on your phone"}
+    C -- reject / redo --> B
+    C -- approved --> D["3D body<br/><sub>mesh, refine</sub>"]
+    D --> E["Rig and animate<br/><sub>Blender, clips</sub>"]
+    C -- flat art --> F["Finish pass<br/><sub>from your style: e.g. pixel art<br/>downscale + palette, or none</sub>"]
+    E --> F
+    F --> G["Send to the game<br/><sub>record + files</sub>"]
+    classDef now fill:#183a26,stroke:#4fbf7a,color:#f1edf7;
+    classDef later fill:#2c2738,stroke:#a59fb3,color:#f1edf7,stroke-dasharray: 4 3;
+    class A,C,G now;
+    class B,D,E,F later;
+```
+
+<sub>Green: works today (real mode). Dashed: runs in practice mode today, real from M3 (pictures), M5 (3D),
+M7 (animation) and M8 (packing and Godot export).</sub>
+
+**Marks: from a run to the Build list.** After a run the studio asks "Did that work?"; the answer marks the workflow and the action Working or Broken, and the Build list rewrites Broken first.
+
+```mermaid
+flowchart LR
+    R["Run an action<br/>on a step"] --> W["Pictures wait<br/>for your OK"]
+    W --> A{"Approve?"}
+    A -- "Reject / Regenerate" --> R
+    A -- Approve --> Q{"Did that work?"}
+    Q -- "It worked" --> OK["Working<br/>+ your note"]
+    Q -- "It's broken" --> BR["Broken<br/>+ what went wrong"]
+    OK --> S[("status.json<br/>in the game repo")]
+    BR --> S
+    S --> B["BUILD.md<br/>Broken first"]
+    B --> F["Someone fixes the<br/>workflow or action"]
+    F --> R
+```
+
+**How the pieces fit.**
+
+```mermaid
+flowchart TB
+    subgraph Phone["Phone or any browser"]
+        UI["Studio web app<br/><sub>approve, mark, note</sub>"]
+    end
+    subgraph PC["Your PC"]
+        DD["DepthDriver<br/><sub>dd CLI + studio server</sub>"]
+        HOST["Host file<br/><sub>paths, GPU profile, PIN, your name</sub>"]
+        CF["ComfyUI<br/><sub>saved workflows, DD:* inputs</sub>"]
+        BL["Blender<br/><sub>rig, render (M5+)</sub>"]
+    end
+    subgraph Repo["Your game repo"]
+        CFG["depthdriver.toml<br/><sub>style lock, models, protect list</sub>"]
+        CONT["depthdriver/<br/><sub>types, recipes, lists, subjects</sub>"]
+        ST["status.json + BUILD.md"]
+        EX["export/<br/><sub>what the game loads</sub>"]
+    end
+    UI <-- "Wi-Fi" --> DD
+    HOST --> DD
+    DD -- "queue workflow" --> CF
+    CF -- "pictures, meshes" --> DD
+    DD --> BL
+    DD <--> CFG
+    DD <--> CONT
+    DD --> ST
+    DD -- "Send to the game" --> EX
+```
