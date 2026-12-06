@@ -17,8 +17,8 @@ from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
-from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, set_field, tag_pool,
-                              upload_lore, write_data_export)
+from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, linked_flags, set_field,
+                              tag_pool, upload_lore, write_data_export)
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
 
@@ -98,7 +98,9 @@ def cmd_find(args) -> int:
 def cmd_set(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = set_field(_store(args), type_id, subject_id, args.path, _value(args.value), by=args.by)
+        store = _store(args)
+        doc = set_field(store, type_id, subject_id, args.path, _value(args.value), by=args.by)
+        flagged = linked_flags(store, subject_id)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -106,6 +108,8 @@ def cmd_set(args) -> int:
         print(json.dumps(doc, indent=1))
     else:
         print(f"set {args.subject} {args.path}")
+        for row in flagged:
+            print(f"{row['name']} might need a look: linked {doc['name']} changed")
     return 0
 
 

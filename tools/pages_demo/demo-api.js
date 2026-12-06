@@ -819,9 +819,38 @@
     for (var i = 0; i < parts.length - 1; i++) {
       target = target[parts[i]] || (target[parts[i]] = {});
     }
-    target[parts[parts.length - 1]] = body.value;
+    var key = parts[parts.length - 1];
+    var old = target[key];
+    target[key] = body.value;
+    // A description or lore change on a type that opted in (flag_linked in
+    // the type file, carried in type_meta) flags the subjects linked to
+    // this one, in either direction — the demo mirror of the data layer.
+    var flagged = [];
+    var meta = (S.info.type_meta || {})[type] || {};
+    if (meta.flag_linked && (key === "description" || key === "lore") && JSON.stringify(old) !== JSON.stringify(body.value)) {
+      var linked = {};
+      (doc.links || []).forEach(function (l) { linked[l.id] = true; });
+      Object.keys(S.shows).forEach(function (oid) {
+        var other = docOf(oid);
+        if (other && oid !== sid && (other.links || []).some(function (l) { return l.id === sid; })) linked[oid] = true;
+      });
+      Object.keys(linked).sort().forEach(function (oid) {
+        var other = docOf(oid);
+        if (!other) return;
+        other.dirty = other.dirty || { hard: [], soft: [] };
+        other.dirty.soft = other.dirty.soft || [];
+        var reason = "linked " + sid + " changed";
+        var soft = other.dirty.soft.filter(function (f) { return f.source === sid; });
+        if (!soft.length) {
+          var flag = { reason: reason, source: sid, at: FIXED_AT };
+          other.dirty.soft.push(flag);
+          soft = [flag];
+        }
+        flagged.push({ id: oid, type: other.type, name: other.name, soft: soft });
+      });
+    }
     recomputeSteps(showOf(sid));
-    return json({ subject: doc });
+    return json({ subject: doc, flagged: flagged });
   }
 
   function addDataLink(type, sid, body) {

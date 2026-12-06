@@ -13,6 +13,7 @@ from depthdriver.data import add_link as data_link
 from depthdriver.data import find as data_find
 from depthdriver.data import get as data_get
 from depthdriver.data import graph as data_graph
+from depthdriver.data import linked_flags
 from depthdriver.data import set_field as data_set
 from depthdriver.data import tag_pool as data_tags
 from depthdriver.data import upload_lore as data_upload_lore
@@ -43,7 +44,7 @@ class Api:
             ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_get(self.b.store, type, sid)}),
             ("POST", r"/data/lore/upload", lambda q, body: {"subject": self.b.upload_lore(body)}),
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": data_link(self.b.store, type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who())}),
-            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_set(self.b.store, type, sid, str(body.get("path") or ""), body.get("value"), by=body.get("by") or who())}),
+            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: self.data_set(type, sid, body)),
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
             ("POST", rf"/subjects/{sid}/steps/(?P<step>[a-z0-9_.-]+)", lambda q, body, sid, step: self.b.set_step(sid, step, body)),
             ("POST", rf"/subjects/{sid}/compile", lambda q, body, sid: self.b.compile_chain(sid)),
@@ -94,6 +95,14 @@ class Api:
                 except ValueError as exc:
                     return 400, {"error": str(exc)}
         return 404, {"error": f"no route {method} {url.path}"}
+
+    def data_set(self, type_id: str, sid: str, body: dict) -> dict:
+        """One facet edit through the data layer, with the linked subjects it
+        flagged "Might need a look" — the same `flagged` list a section save
+        answers, so the studio can say who was told either way."""
+        doc = data_set(self.b.store, type_id, sid, str(body.get("path") or ""), body.get("value"),
+                       by=body.get("by") or who())
+        return {"subject": doc, "flagged": linked_flags(self.b.store, sid)}
 
     def info(self, q: dict, body: dict) -> dict:
         busy = self.jobs.busy_gpu()

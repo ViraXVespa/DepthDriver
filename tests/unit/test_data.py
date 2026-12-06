@@ -458,6 +458,84 @@ class MirroredLinks(unittest.TestCase):
         self.assertIn("Nothing to migrate", out)
 
 
+class LinkedReviewFlags(unittest.TestCase):
+    """The per-type opt-in (game-data.md §3.6): a description or lore change
+    through the data layer marks linked subjects "Might need a look" only
+    when the changed subject's type opted in (`flag_linked: true` in its
+    type file — the minigame's hero and lore types do; slime and coin do
+    not). Every data-layer edit path goes through `set_field`, so they all
+    flag the same way."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("lore", "The Fall", "the-fall")
+        add_link(self.store, "hero", "hero", "carries", "coin/gold")
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+        add_link(self.store, "lore", "the-fall", "describes", "hero/hero")
+        self.clear_all()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def clear_all(self):
+        for sid in ("hero", "green-slime", "gold", "the-fall"):
+            self.store.clear_flag(sid, kind="soft", all_soft=True)
+
+    def soft_sources(self, sid):
+        return [f.get("source") for f in self.store.load(sid)["dirty"]["soft"]]
+
+    def test_opted_in_description_change_flags_both_directions(self):
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")
+        self.assertEqual(self.soft_sources("gold"), ["hero"], "the subject it links to is told")
+        self.assertEqual(self.soft_sources("the-fall"), ["hero"], "the subject linking here is told")
+        self.assertEqual(self.soft_sources("green-slime"), [], "an unlinked subject is not told")
+
+    def test_opted_in_lore_change_flags_linked(self):
+        set_field(self.store, "lore", "the-fall", "lore.lore", "Ash covered the city.")
+        self.assertEqual(self.soft_sources("hero"), ["the-fall"])
+
+    def test_type_without_the_opt_in_flags_nothing(self):
+        set_field(self.store, "slime", "green-slime", "lore.description", "It wobbles.")
+        self.assertEqual(self.soft_sources("gold"), [])
+        set_field(self.store, "slime", "green-slime", "lore.lore", "Born in a puddle.")
+        self.assertEqual(self.soft_sources("gold"), [])
+
+    def test_other_facets_and_same_words_flag_nothing(self):
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")
+        self.clear_all()
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")  # same words again
+        set_field(self.store, "hero", "hero", "tags", "brave, keeper")
+        set_field(self.store, "hero", "hero", "dialog.lines",
+                  [{"key": "greet", "text": "Hello.", "once": True, "when": ""}])
+        self.assertEqual(self.soft_sources("gold"), [])
+        self.assertEqual(self.soft_sources("the-fall"), [])
+
+    def test_bulk_set_flags_like_a_single_set(self):
+        out = set_many(self.store, type_id="hero", path="lore.description", value="A brave keeper.")
+        self.assertEqual([r["id"] for r in out["applied"]], ["hero"])
+        self.assertEqual(self.soft_sources("gold"), ["hero"])
+
+    def test_cli_names_who_was_flagged(self):
+        code, out = run("data", "set", "--game", str(self.root), "hero/hero",
+                        "lore.description", "A brave keeper.")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Gold might need a look: linked Hero changed", out)
+        self.assertIn("The Fall might need a look: linked Hero changed", out)
+
+    def test_api_answers_the_flagged_list(self):
+        w = Walk(make_api(load_game(self.root), True), "data")
+        code, saved = w.call("POST", "/data/hero/sim-hero",
+                             {"path": "lore.description", "value": "A brave keeper."})
+        self.assertEqual(code, 200, saved)
+        self.assertEqual([f["id"] for f in saved["flagged"]], ["sim-coin", "sim-slime"])
+        self.assertEqual(saved["flagged"][0]["name"], "Sim Coin")
+
+
 class DataExport(unittest.TestCase):
     """`dd data export`: the game's data as one generated file the game loads."""
 
