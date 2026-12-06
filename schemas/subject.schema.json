@@ -74,6 +74,13 @@
         }
       }
     },
+    "facets": {
+      "type": "object",
+      "description": "Non-art record sections (lore, dialog, tags); a list facet holds words, the rest hold field values."
+    },
+    "updated_by": {
+      "type": "string"
+    },
     "studio": {
       "type": "object"
     },

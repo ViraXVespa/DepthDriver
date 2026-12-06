@@ -1,0 +1,325 @@
+"""Game data: facets, tags and typed links on subject records.
+
+Slice 1 of the game-data store (spec item `game-data`): the shared layer
+behind `dd data` and the studio JSON API (`/data/...`). One layer serves
+the CLI, the studio and agents; the MCP server wraps it in a later PR.
+
+A type declares `facets:` like it declares steps — `lore`, `dialog`, `tags`,
+`stats` — and a record carries their values under `facets`. A list facet
+(`tags`) holds words; every other facet holds field values. Typed links are
+named once per game in `depthdriver/relations.yaml` (`dd.relations/1`); a
+link is stored once, on the `from` record, and the inverse is computed when
+reading. Without that file, links stay untyped as today.
+
+Studio tabs, export and migration are later slices: this layer only reads
+and writes records, through the same validation the studio uses.
+"""
+from __future__ import annotations
+
+from depthdriver.config.host import who
+from depthdriver.config.load import Game
+from depthdriver.config.schema import validate as validate_schema
+from depthdriver.core.store import Store
+from depthdriver import yamlio
+
+RELATIONS_SCHEMA = "dd.relations/1"
+RELATIONS_FILE = "relations.yaml"
+PROP_KINDS = ("text", "number", "bool")
+
+
+# ---- relations ---------------------------------------------------------------
+
+def load_relations(game: Game) -> dict:
+    """The game's typed links (`dd.relations/1`), or none when the game has no file.
+
+    Refuses in plain words when the file is malformed, names an unknown type,
+    repeats a relation, or declares a prop of an unknown kind.
+    """
+    path = game.content / RELATIONS_FILE
+    if not path.is_file():
+        return {"schema": RELATIONS_SCHEMA, "relations": []}
+    doc = yamlio.load(path) or {}
+    problems = validate_schema(doc, "relations", RELATIONS_FILE)
+    if problems:
+        raise ValueError("; ".join(problems))
+    seen: set[str] = set()
+    for rel in doc["relations"]:
+        if rel["id"] in seen:
+            raise ValueError(f"relations.yaml: relation {rel['id']!r} is listed twice")
+        seen.add(rel["id"])
+        for side in ("from", "to"):
+            for t in rel[side]:
+                if t not in game.types:
+                    raise ValueError(f"relations.yaml: relation {rel['id']!r} names unknown type {t!r}")
+        for name, kind in (rel.get("props") or {}).items():
+            if kind not in PROP_KINDS:
+                raise ValueError(f"relations.yaml: relation {rel['id']!r} prop {name!r} has kind {kind!r} (want text, number or bool)")
+    return doc
+
+
+def relation_for(relations: dict, rel_id: str) -> dict | None:
+    for rel in relations.get("relations") or []:
+        if rel["id"] == rel_id:
+            return rel
+    return None
+
+
+def inverse_of(relations: dict, rel_id: str) -> str:
+    rel = relation_for(relations, rel_id)
+    return rel["inverse"] if rel else rel_id
+
+
+# ---- reading -----------------------------------------------------------------
+
+def row(doc: dict) -> dict:
+    """The public summary of a record: id, type, name and tags."""
+    return {"id": doc["id"], "type": doc["type"], "name": doc["name"],
+            "tags": list((doc.get("facets") or {}).get("tags") or [])}
+
+
+def get(store: Store, type_id: str, subject_id: str) -> dict:
+    """One record. Refuses when there is no such subject, or it is another type."""
+    if type_id not in store.game.types:
+        raise ValueError(f"unknown type {type_id!r}")
+    doc = store.load(subject_id)
+    if doc["type"] != type_id:
+        raise ValueError(f"{subject_id} is a {doc['type']}, not a {type_id}")
+    return doc
+
+
+def find(store: Store, type_id: str | None = None, tag: str | None = None,
+         name: str | None = None) -> list[dict]:
+    """Subjects matching every filter given: type, one tag, words in the name."""
+    if type_id is not None and type_id not in store.game.types:
+        raise ValueError(f"unknown type {type_id!r}")
+    out: list[dict] = []
+    for entry in store.list_subjects():
+        if type_id is not None and entry["type"] != type_id:
+            continue
+        doc = store.load(entry["id"])
+        if tag is not None and tag not in ((doc.get("facets") or {}).get("tags") or []):
+            continue
+        if name is not None and name.lower() not in doc["name"].lower():
+            continue
+        out.append(row(doc))
+    return out
+
+
+# ---- values ------------------------------------------------------------------
+
+def _bad(kind: str, value: object) -> str | None:
+    """Plain-words reason the value does not fit its kind, or None when it fits."""
+    if kind in ("text", "long", "color", "subject"):
+        return None if isinstance(value, str) else f"want words, got {type(value).__name__}"
+    if kind == "number":
+        return None if isinstance(value, (int, float)) and not isinstance(value, bool) else "want a number"
+    if kind == "bool":
+        return None if isinstance(value, bool) else "want yes or no (true or false)"
+    if kind == "choice":
+        return None if isinstance(value, str) else "want one word, got " + type(value).__name__
+    if kind in ("multi", "list"):
+        if not isinstance(value, list) or any(not isinstance(v, str) for v in value):
+            return "want a list of words"
+        return None
+    if kind == "table":
+        if not isinstance(value, list) or any(not isinstance(v, dict) for v in value):
+            return "want a list of rows"
+        return None
+    if kind == "group":
+        return None if isinstance(value, dict) else "want an object"
+    return f"unknown kind {kind!r}"
+
+
+def check_value(field: dict, value: object, where: str) -> None:
+    """Raise ValueError in plain words when the value does not fit the field."""
+    kind = field.get("kind") or "text"
+    bad = _bad(kind, value)
+    if bad:
+        raise ValueError(f"{where}: {bad}")
+    options = field.get("options")
+    if kind == "choice" and isinstance(options, list) and value not in options:
+        raise ValueError(f"{where}: {value!r} is not one of {', '.join(options)}")
+    if kind == "multi" and isinstance(options, list):
+        missing = [v for v in value if v not in options]  # type: ignore[union-attr]
+        if missing:
+            raise ValueError(f"{where}: {', '.join(missing)} is not in {', '.join(options)}")
+    if kind == "table":
+        columns = {c["key"]: c for c in field.get("columns") or [] if c.get("key")}
+        for i, item in enumerate(value):  # type: ignore[union-attr]
+            for key in item:
+                if key not in columns:
+                    raise ValueError(f"{where} row {i + 1}: no column {key!r}")
+            for key, col in columns.items():
+                if key in item:
+                    check_value(col, item[key], f"{where} row {i + 1} {key}")
+    if kind == "group":
+        subs = {f["key"]: f for f in field.get("fields") or [] if f.get("key")}
+        for key in value:  # type: ignore[union-attr]
+            if key not in subs:
+                raise ValueError(f"{where}: no field {key!r}")
+        for key, sub in subs.items():
+            if key in value:  # type: ignore[operator]
+                check_value(sub, value[key], f"{where}.{key}")
+
+
+def _parse_list_value(value: object) -> list[str]:
+    """A list facet's value: a list already, or words split on commas."""
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        return [v.strip() for v in value.split(",") if v.strip()]
+    raise ValueError("tags want words, separated by commas")
+
+
+def set_field(store: Store, type_id: str, subject_id: str, path: str,
+              value: object, by: str | None = None) -> dict:
+    """Set one facet field (`lore.description`) or a whole list facet (`tags`).
+
+    The value must fit the field the type declares; anything else is refused
+    in plain words and nothing is written.
+    """
+    if not path or not path.strip():
+        raise ValueError("say which facet field to set, for example lore.description")
+    parts = path.strip().split(".")
+    if len(parts) > 2:
+        raise ValueError(f"{path!r} is too deep: set one facet field, for example lore.description")
+    doc = get(store, type_id, subject_id)
+    facet_id, field_key = parts[0], parts[1] if len(parts) == 2 else None
+    spec = store.game.facet_spec(type_id, facet_id)
+    if spec is None:
+        raise ValueError(f"{type_id} has no facet {facet_id!r}")
+    facets = doc.setdefault("facets", {})
+    if spec.get("kind") == "list":
+        if field_key is not None:
+            raise ValueError(f"{facet_id} is a list of words: set the whole list, not {path!r}")
+        words = _parse_list_value(value)
+        bad = _bad("list", words)
+        if bad:
+            raise ValueError(f"{facet_id}: {bad}")
+        facets[facet_id] = words
+    else:
+        if field_key is None:
+            raise ValueError(f"say which field of {facet_id} to set, for example {facet_id}.description")
+        fields = {f["key"]: f for f in spec.get("fields") or [] if f.get("key")}
+        field = fields.get(field_key)
+        if field is None:
+            raise ValueError(f"{type_id} facet {facet_id} has no field {field_key!r}")
+        check_value(field, value, f"{facet_id}.{field_key}")
+        facets.setdefault(facet_id, {})[field_key] = value
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def _sign(doc: dict, by: str | None) -> None:
+    """Record who wrote, from --by or the host file's [me] name; skip when unknown."""
+    name = (by or "").strip() or who()
+    if name:
+        doc["updated_by"] = name
+
+
+# ---- links -------------------------------------------------------------------
+
+def _check_props(rel: dict | None, props: dict) -> None:
+    """Props must be plain values, and match the relation's declared props when there is one."""
+    for key, value in props.items():
+        if not isinstance(value, (str, int, float, bool)):
+            raise ValueError(f"link prop {key!r} must be words, a number or yes/no")
+    if rel is None:
+        return
+    declared = rel.get("props") or {}
+    for key in props:
+        if key not in declared:
+            raise ValueError(f"relation {rel['id']!r} has no prop {key!r}")
+    for key, kind in declared.items():
+        if key not in props:
+            continue
+        value = props[key]
+        if kind == "text" and not isinstance(value, str):
+            raise ValueError(f"link prop {key!r} wants words")
+        if kind == "number" and (not isinstance(value, (int, float)) or isinstance(value, bool)):
+            raise ValueError(f"link prop {key!r} wants a number")
+        if kind == "bool" and not isinstance(value, bool):
+            raise ValueError(f"link prop {key!r} wants yes or no (true or false)")
+
+
+def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
+             target: str, props: dict | None = None, by: str | None = None) -> dict:
+    """Link one subject to another. Stored once, on the `from` record.
+
+    `target` is `type/id`. When the game declares the relation, both ends
+    must be of a declared type, the `max` count is kept, and props must match
+    the declared ones. Otherwise the link is untyped and any props go, as
+    long as they are plain values. Adding the same link twice changes nothing.
+    """
+    if not rel_id or not rel_id.strip():
+        raise ValueError("say which relation to link with, for example drops")
+    rel_id = rel_id.strip()
+    if not target or "/" not in target:
+        raise ValueError("say which subject to link to, as type/id (for example item/wolf-pelt)")
+    target_type, _, target_id = target.partition("/")
+    if not target_type or not target_id:
+        raise ValueError("say which subject to link to, as type/id (for example item/wolf-pelt)")
+    if target_type not in store.game.types:
+        raise ValueError(f"unknown type {target_type!r}")
+    doc = get(store, type_id, subject_id)
+    other = store.load(target_id)
+    if other["type"] != target_type:
+        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
+    relations = load_relations(store.game)
+    rel = relation_for(relations, rel_id)
+    if rel is not None:
+        if type_id not in (rel.get("from") or []):
+            raise ValueError(f"relation {rel_id!r} does not start from {type_id}")
+        if target_type not in (rel.get("to") or []):
+            raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
+        if rel.get("max") is not None:
+            have = [l for l in doc["links"] if l.get("rel") == rel_id]
+            if len(have) >= int(rel["max"]):
+                raise ValueError(f"{subject_id} already has {rel['max']} {rel_id} link(s)")
+    if props is not None and not isinstance(props, dict):
+        raise ValueError("link props must be an object")
+    props = dict(props or {})
+    _check_props(rel, props)
+    link = {"rel": rel_id, "id": target_id, **props}
+    if link in doc["links"]:
+        return doc
+    if any(l.get("rel") == rel_id and l.get("id") == target_id for l in doc["links"]):
+        raise ValueError(f"{subject_id} already links {rel_id} to {target_id} (with different values)")
+    doc["links"].append(link)
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
+def graph(store: Store, type_id: str, subject_id: str) -> dict:
+    """A subject and its neighbours: its own links out, and links in from others.
+
+    Links in are shown under the inverse relation when the game declares one
+    (a `drops` link in reads as `dropped_by`); otherwise under the same name.
+    """
+    doc = get(store, type_id, subject_id)
+    relations = load_relations(store.game)
+    by_id = {r["id"]: r for r in store.list_subjects()}
+    neighbours: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def add(rel: str, other_id: str, direction: str, props: dict) -> None:
+        key = (rel, other_id, direction)
+        if key in seen:
+            return
+        seen.add(key)
+        entry = by_id.get(other_id) or {}
+        neighbours.append({"rel": rel, "id": other_id, "type": entry.get("type"),
+                           "name": entry.get("name"), "direction": direction,
+                           "props": {k: v for k, v in props.items() if k not in ("rel", "id")}})
+
+    for link in doc["links"]:
+        add(link["rel"], link["id"], "out", link)
+    for entry in store.list_subjects():
+        if entry["id"] == subject_id:
+            continue
+        other = store.load(entry["id"])
+        for link in other["links"]:
+            if link.get("id") == subject_id:
+                add(inverse_of(relations, link["rel"]), entry["id"], "in", link)
+    neighbours.sort(key=lambda n: (n["direction"], n["rel"], n["id"]))
+    return {"subject": row(doc), "neighbours": neighbours}
