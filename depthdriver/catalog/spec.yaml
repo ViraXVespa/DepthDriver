@@ -342,7 +342,11 @@ items:
     plain words), the studio route card and the apply preview, and the agent surface (dd scenarios, the JSON API,
     MCP). Nothing is built yet. First implementation slice: catalog load and validation (dd check), keyword find
     with resolve reports (CLI + MCP read tools), the studio cards, and apply with a file preview, proven on a
-    fixture scenario in the minigame. Open questions for Vira are listed in scenarios.md §5.10.
+    fixture scenario in the minigame. The design's open questions are decided (Vira, 2026-12-06,
+    scenarios.md §5.10): Apply stamps each created subject with `scenario: <id>@<version>`
+    provenance (shown, never acted on yet); routes live in the new-subject flow only for v1; and
+    the shipped catalog stays empty until the first bricks land, with the minigame fixture proving
+    the format meanwhile.
     Shape note (SpriteKiln audit 2026-12-06): their workflows/index.json shape (id, title, description, node count) is a usable pattern for scenario catalog entries, and their web UI's "Use as input in…" chaining is the manual version of what routing automates.
   milestone: M10
   roadmap_only: true

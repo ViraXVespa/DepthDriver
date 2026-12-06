@@ -169,8 +169,8 @@ duplicate to suppress.
 ## 5.8 The studio: the route card and Apply
 
 - **Entry.** The new-subject flow gains a second door beside "Start from a type": "Start from a
-  scenario", with one text field ("What do you want to make?") and the match list under it. (Open
-  question OQ2 in §5.10 asks whether routes belong anywhere else; the first build puts them here only.)
+  scenario", with one text field ("What do you want to make?") and the match list under it. (Decided
+  2026-12-06, §5.10: routes live here only for v1 — they are not surfaced from the Build list.)
 - **The card** — one per match, up to three, all of it rendered from the one resolve report (§5.9):
   1. the `label` as the headline;
   2. "Makes …" — the outlines in plain words ("Makes a hero, and outfits worn by the hero");
@@ -215,7 +215,7 @@ what an agent reads is what the user's card says.
 An agent's flow (§5.4): plan from the catalog, `find_scenarios` for the user's words, let the user
 pick from the same cards the studio shows, `apply_scenario`, then work the Build list.
 
-## 5.10 Decisions and open questions
+## 5.10 Decisions
 
 *The design was completed on 2026-12-06 (PR #70); §5.1–§5.5 are the original sketch, and §5.6–§5.9
 pin the details.*
@@ -227,6 +227,16 @@ question 30 — "Use this" may add types, includes and recipes and create the su
 reviewable change with a preview of every file; question 31 — `fits` and quality come only from
 measured evidence, plus anecdotal notes an author may add, always labeled.
 
+**Decided by Vira on 2026-12-06** (the open questions in the first draft of this section, each
+settled as recommended): provenance — each subject Apply creates records
+`scenario: <id>@<version>`, shown on its page and never acted on yet; a "Might need a look" when
+the scenario's major changes, like bricks (bricks.md §1.4), can follow once scenarios actually
+revise in the wild. Where routes live — the new-subject flow only for v1; a route is picked when
+starting something, and the Build list stays for working what you have. The first shipped
+scenario — the shipped catalog stays empty: no bricks ship yet, so no shipped scenario could
+fully resolve, and a shipped route that cannot resolve teaches users that routes are broken; a
+fixture scenario in the minigame proves the format in CI (§5.2) until the first bricks land.
+
 **Design decisions, taken from the repo's own conventions:**
 
 | # | Decision | Follows |
@@ -237,14 +247,6 @@ measured evidence, plus anecdotal notes an author may add, always labeled.
 | R4 | Apply never overwrites a game's differing file silently; a version difference is a previewed choice, and keeping yours relabels the route untested | Question 30's reviewable change; §5.3's never silently compose |
 | R5 | One resolve report behind the CLI, the JSON API, MCP and the studio card | mcp-server.md's parity between surfaces (the pack tools mirror the studio card) |
 
-**Open questions for Vira:**
-
-| # | Question | Options and recommendation |
-|---|---|---|
-| OQ1 | **Provenance.** After Apply, does anything remember that a subject came from a scenario? | (a) Nothing: Apply is a one-time copy and the game owns the result outright. (b) Each created subject records `scenario: <id>@<version>` as provenance, shown on its page, never acted on yet. (c) Provenance plus "Might need a look" when the scenario's major changes, like bricks (bricks.md §1.4). **Rec: (b)** — cheap and reviewable; (c) can follow once scenarios actually revise in the wild. |
-| OQ2 | **Where routes live in the studio.** | (a) The new-subject flow only. (b) Also surfaced from the Build list. **Rec: (a)** for the first build — a route is picked when starting something; the Build list is for working what you have. |
-| OQ3 | **The first shipped scenario.** No bricks ship yet, so no shipped scenario can fully resolve today. | (a) Ship the catalog empty; a fixture scenario in the minigame proves the format in CI (§5.2) until the first bricks land. (b) Ship the §5.2 hero example anyway, resolving partly "Not available". **Rec: (a)** — a shipped route that cannot resolve teaches users that routes are broken. |
-
 ## 5.11 The first implementation
 
 One slice, scoped like the style-packs build:
@@ -254,9 +256,11 @@ One slice, scoped like the style-packs build:
 - Keyword find and resolve reports (§5.7) behind `dd scenarios` (list, show, find), the JSON API,
   and the MCP read tools (`scenarios`, `scenario`, `find_scenarios`).
 - The studio's scenario door, route cards and Apply with the preview sheet (§5.8); CLI apply and
-  the MCP `apply_scenario` write tool beside them.
+  the MCP `apply_scenario` write tool beside them. Apply stamps each subject it creates with its
+  `scenario: <id>@<version>` provenance, shown on the subject's page (§5.10).
 - One fixture scenario in the minigame game, expanded in CI (§5.2), with the minigame e2e walking
-  find → card → apply.
+  find → card → apply. The shipped catalog ships empty in the first build (§5.10) — the fixture
+  is the only scenario.
 
 Deliberately out of the first build, recorded so they are not silently dropped:
 
@@ -267,4 +271,6 @@ Deliberately out of the first build, recorded so they are not silently dropped:
   benchmarks topic (benchmarks.md).
 - Authoring or editing scenarios in the studio — scenarios are contributed as files, like bricks
   and packs.
-- Anything that acts on provenance — it waits on OQ1.
+- Anything that acts on provenance — the stamp is recorded and shown (§5.10), but nothing reads
+  it yet; a bricks-style "Might need a look" on a scenario major change can follow.
+- Surfacing routes from the Build list — decided against for v1 (§5.10).
