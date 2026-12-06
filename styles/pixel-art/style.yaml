@@ -1,0 +1,19 @@
+# The pixel-art pack: flat colours, dark outlines, readable at a small canvas.
+# The baseline pack of the game DepthDriver grew out of — one pack, not a default.
+# A game uses it with `[style] pack = "pixel-art@1"`; its own prompt, negative, refs
+# and palette extend or replace this pack's, the same mode rule as [style.types.*].
+schema: dd.style/1
+id: pixel-art
+version: 1.0.0
+label: Pixel art
+about: Flat colours, dark outlines, readable at a small canvas.
+prompt: "Pixel art, readable at {canvas_px} pixels, flat colors, dark outline."
+negative: "blur, gradient shading, antialiasing, photo"
+refs: []
+chain:
+  finish:
+    - {step: pixelate, to: canvas_px, method: nearest}
+    - {step: palette-snap, palette: from_style_or_game}
+sizes: {canvas_px: 128, source_px: 256}
+preview: crisp
+suggests: {still: [qwen-int8], edit: [qwen-int8-edit]}

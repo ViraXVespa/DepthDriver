@@ -45,7 +45,7 @@ MAKES_TO_CABLE = {"still": "picture", "mesh": "mesh", "clip": "clip", "sound": "
 
 # Actions that are finish work (downscale, pixelate, palette, trim, pack) rather than makers
 # of new pictures. A step that only does these is a finish step.
-FINISH_ACTIONS = frozenset({"pixel", "sheet", "frame"})
+FINISH_ACTIONS = frozenset({"pixel", "palette-snap", "sheet", "frame"})
 
 # The old `pixel` action id is a legacy alias for the pixelate step kind (7.3): it means
 # "the pixelate step at the end of the Finish stage". Kind marks use the kind id.
@@ -151,9 +151,35 @@ def step_signature(game: Game, type_id: str, step_id: str) -> dict:
     return {"takes": sorted(takes), "gives": sorted(gives)}
 
 
+def pack_instances(game: Game, type_id: str) -> list[dict]:
+    """The pack's default chain steps for a type, as step instances (empty when there is no pack).
+
+    A pack step's instance id is `pack:<stage>:<kind>`; its params are resolved against the
+    game (export sizes, the style lock's palette). A step kind the chain does not know is
+    skipped here — the pack's own validation already refuses it at load."""
+    from depthdriver.style import packs as packs_mod  # lazy: packs imports this module
+
+    pack = game.pack
+    if not pack:
+        return []
+    out: list[dict] = []
+    for step in packs_mod.chain_steps(pack, game):
+        info = kinds().get(step["step"])
+        if info is None:
+            continue
+        out.append({"id": f"pack:{step['stage']}:{step['step']}", "label": info["label"], "stage": step["stage"],
+                    "on": True, "params": step["params"], "actions": list(info["actions"]),
+                    "takes": list(info["takes"]), "gives": [info["gives"]] if info["gives"] else []})
+    return out
+
+
 def chain_for(game: Game, type_id: str) -> dict:
     """The type's chain: the five stages, each with its step instances in order. Start and
-    export are instances too (the input picture, and sending the finished work)."""
+    export are instances too (the input picture, and sending the finished work).
+
+    The pack's default steps come after the type's own steps in their stage, except when the
+    chain already has a step of the same kind — the type's step IS that instance (a type's
+    `pixel` step satisfies the pack's pixelate, wherever it sits)."""
     stages = [{"id": sid, "label": STAGE_LABELS[sid], "about": STAGE_ABOUT[sid], "steps": []}
               for sid in STAGE_IDS]
     by_id = {s["id"]: s for s in stages}
@@ -164,6 +190,14 @@ def chain_for(game: Game, type_id: str) -> dict:
             "id": step_id, "label": _label(game, type_id, step_id), "stage": stage,
             "on": True, "params": {}, "actions": list(game.step_spec(type_id, step_id)["actions"]),
             "takes": sig["takes"], "gives": sig["gives"]})
+    have = {kind_of(a) for s in stages for inst in s["steps"] for a in inst["actions"]}
+    for inst in pack_instances(game, type_id):
+        if kind_of(inst["actions"][0]) in have:
+            continue
+        steps = by_id[inst["stage"]]["steps"]
+        # The finish pass runs before the export step sends the work out.
+        at = next((i for i, s in enumerate(steps) if s["id"] == "export"), len(steps))
+        steps.insert(at, inst)
     return {"type": type_id, "stages": stages}
 
 

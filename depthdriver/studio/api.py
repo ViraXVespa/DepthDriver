@@ -56,6 +56,7 @@ class Api:
             ("POST", r"/status", lambda q, body: self.b.set_mark(body)),
             ("POST", r"/models", lambda q, body: self.b.set_model(body)),
             ("POST", r"/style/loras", lambda q, body: self.b.set_style_loras(body)),
+            ("POST", r"/style/pack", lambda q, body: self.b.set_pack(body)),
             ("POST", r"/status/notes/delete", lambda q, body: self.b.delete_note(body)),
             ("GET", r"/build", lambda q, body: self.b.build()),
             ("GET", r"/verify", lambda q, body: self.b.verify()),

@@ -128,6 +128,7 @@ class McpCase(unittest.TestCase):
         names = [t["name"] for t in got[1]["result"]["tools"]]
         for want in ("get", "get_many", "find", "set", "set_many", "link", "graph", "upload_lore", "tag_pool",
                      "catalog_actions", "catalog_workflows", "catalog_types", "brick", "bricks",
+                     "pack", "packs", "set_pack",
                      "build", "build_section", "roadmap", "roadmap_item", "check",
                      "job_start", "job", "jobs", "job_cancel",
                      "status", "mark", "mark_note_delete", "verify",

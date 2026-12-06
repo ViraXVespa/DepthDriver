@@ -1,0 +1,229 @@
+"""Art style packs: contributable presets the style lock builds on (schema dd.style/1).
+
+A pack is a data tuple, not a workflow: prompt, avoid-list, reference pictures, LoRAs,
+a default chain (stages with steps), export sizes, how previews are drawn, and suggested
+workflows and models. The registry lists pack files — in the game under
+`depthdriver/styles/<id>/style.yaml` (found first) and in-repo under `styles/<id>/style.yaml`
+(the shipped packs) — and one file loads through `load_pack`. A game names its pack in
+`[style] pack = "pixel-art@1"`: the id, and the major version it accepts.
+
+Shape note (SpriteKiln audit 2026-12-06): a preset is one line bundling prompt template,
+size, colour count, LoRA strength and transparency. Hard-coded preset tables in code do not
+fit — packs are contributable data. Reimplement the shape; do not copy SpriteKiln's table
+(GPLv3; DepthDriver is Apache-2.0).
+
+A pack's prompt and negative are templates: `{canvas_px}` and `{source_px}` are replaced
+with the game's export sizes when the pack is applied. A chain step's params may name the
+same sizes, and `from_style_or_game` for the palette the style lock resolves to.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from depthdriver import shared, yamlio
+from depthdriver.config.schema import validate
+from depthdriver.core import chain as chain_mod
+
+SCHEMA = "dd.style/1"
+FILE = "style.yaml"
+REF = re.compile(r"^[a-z0-9][a-z0-9_-]*(@[0-9]+(\.[0-9]+)*)?$")
+SYMBOLS = ("canvas_px", "source_px")
+
+
+def parse_ref(ref: object) -> tuple[str, str | None]:
+    """A pack reference `id` or `id@version` as (id, version or None), in plain words when it is not one."""
+    if not isinstance(ref, str) or not REF.match(ref):
+        raise ValueError(f"pack {ref!r} is not a pack id, like 'pixel-art' or 'pixel-art@1'")
+    parts = ref.split("@", 1)
+    return parts[0], parts[1] if len(parts) == 2 else None
+
+
+def version_matches(pack_version: str, ref_version: str | None) -> bool:
+    """A reference version matches when it is a prefix of the pack's version: `@1` accepts 1.0.0 and 1.2.0."""
+    if ref_version is None:
+        return True
+    want = ref_version.split(".")
+    have = str(pack_version or "").split(".")
+    return have[:len(want)] == want
+
+
+def normalize_pack(doc: object) -> dict:
+    """Return a loaded pack file with defaults filled in.
+
+    Refused in plain words on an unknown schema or a bad shape. LoRAs are normalized the
+    way the style lock normalizes them (first entry winning a repeated name)."""
+    from depthdriver.config.load import normalize_loras  # lazy: load.py imports this module
+
+    if not isinstance(doc, dict):
+        raise ValueError("a pack file must be a mapping with schema dd.style/1")
+    problems = validate(doc, "style", "style.yaml")
+    if problems:
+        raise ValueError("; ".join(problems))
+    out = dict(doc)
+    out.setdefault("version", "1.0.0")
+    out.setdefault("label", out.get("id", ""))
+    out.setdefault("about", "")
+    out.setdefault("prompt", "")
+    out.setdefault("negative", "")
+    out.setdefault("refs", [])
+    out.setdefault("loras", [])
+    out.setdefault("palette", "")
+    out.setdefault("sizes", {})
+    out.setdefault("preview", "smooth")
+    out.setdefault("chain", {})
+    out.setdefault("suggests", {})
+    out["loras"] = normalize_loras(out["loras"])
+    out["chain"] = {str(stage): [dict(s) for s in steps if isinstance(s, dict)]
+                    for stage, steps in (out["chain"] or {}).items() if isinstance(steps, list)}
+    return out
+
+
+def load_pack(path: str | Path) -> dict:
+    """Load a pack file from disk and return it with defaults filled in (plus `_dir`, its folder)."""
+    path = Path(path)
+    pack = normalize_pack(yamlio.load(path))
+    pack["_dir"] = path.parent
+    return pack
+
+
+def public_pack(pack: dict) -> dict:
+    """A pack as the studio and the MCP server show it: the file's own keys, no internals."""
+    return {k: v for k, v in pack.items() if not str(k).startswith("_")}
+
+
+def pack_summary(pack: dict, source: str, rel: str) -> dict:
+    """One pack as a list row: what it is, where it lives, what it suggests."""
+    return {"id": pack.get("id"), "version": pack.get("version"), "label": pack.get("label", ""),
+            "about": pack.get("about", ""), "source": source, "path": rel,
+            "preview": pack.get("preview", "smooth"), "sizes": dict(pack.get("sizes") or {}),
+            "chain": {s: [{"step": st.get("step"), **{k: v for k, v in st.items() if k != "step"}}
+                         for st in steps] for s, steps in (pack.get("chain") or {}).items()},
+            "suggests": {k: list(v) for k, v in (pack.get("suggests") or {}).items()},
+            "loras": list(pack.get("loras") or []),
+            "refs": list(pack.get("refs") or []), "palette": pack.get("palette") or ""}
+
+
+def _scan(root: Path, source: str, prefix: str, seen: set, packs: list, broken: list) -> None:
+    """One tier of packs: every `<dir>/<id>/style.yaml` under `root`."""
+    if not root.is_dir():
+        return
+    for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+        path = folder / FILE
+        if not path.is_file():
+            continue
+        rel = f"{prefix}/{folder.name}/{FILE}"
+        try:
+            pack = load_pack(path)
+        except (OSError, ValueError) as exc:
+            broken.append({"path": rel, "problem": str(exc)})
+            continue
+        pid = str(pack.get("id") or folder.name)
+        if pid in seen:
+            continue  # an earlier tier already named this pack; the game is found first
+        seen.add(pid)
+        pack["_source"] = source
+        pack["_path"] = rel
+        packs.append(pack)
+
+
+def list_packs(game_root: str | Path) -> dict:
+    """Every pack DepthDriver can list, as summaries an agent can read.
+
+    The game's own packs (`depthdriver/styles/<id>/style.yaml`) come first; in-repo packs
+    (`styles/<id>/style.yaml`) fill in the ids the game does not name. A pack file that will
+    not load is listed under `broken` with the reason in plain words, and never breaks the list.
+    """
+    game_root = Path(game_root)
+    packs: list[dict] = []
+    broken: list[dict] = []
+    seen: set[str] = set()
+    _scan(game_root / "depthdriver" / "styles", "game", "depthdriver/styles", seen, packs, broken)
+    _scan(shared("styles"), "builtin", "styles", seen, packs, broken)
+    return {"packs": [pack_summary(p, p.get("_source", ""), p.get("_path", "")) for p in packs],
+            "broken": broken}
+
+
+def resolve_pack(game_root: str | Path, ref: object) -> dict | None:
+    """The pack a reference names, or None when no pack answers it.
+
+    A reference without a version takes the first pack with the id (the game's own first);
+    a reference with a version takes the first whose version the reference accepts (`@1`
+    accepts 1.0.0 and 1.2.0). A pack file that will not load is skipped, never an error here:
+    `list_packs` is where broken packs are reported."""
+    pid, version = parse_ref(ref)
+    game_root = Path(game_root)
+    packs: list[dict] = []
+    broken: list[dict] = []
+    seen: set[str] = set()
+    _scan(game_root / "depthdriver" / "styles", "game", "depthdriver/styles", seen, packs, broken)
+    _scan(shared("styles"), "builtin", "styles", seen, packs, broken)
+    for pack in packs:
+        if str(pack.get("id")) == pid and version_matches(str(pack.get("version") or ""), version):
+            return pack
+    return None
+
+
+def validate_pack(pack: dict, where: str = "pack") -> list[str]:
+    """Semantic problems in one loaded pack, in plain words (empty list = the pack is usable).
+
+    The schema already checked the shape; this checks what the schema cannot: chain stages
+    and step kinds the chain knows, suggested workflows that exist, reference pictures that
+    are in the pack's folder, and export sizes that are whole pixels."""
+    from depthdriver.core import catalog, profiles
+
+    out: list[str] = []
+    kinds = chain_mod.kinds()
+    for stage, steps in (pack.get("chain") or {}).items():
+        if stage not in chain_mod.STAGE_IDS:
+            out.append(f"{where}: unknown stage {stage!r} (idea, shape, extras, make, finish)")
+            continue
+        for step in steps:
+            kind = step.get("step") if isinstance(step, dict) else None
+            if kind not in kinds:
+                out.append(f"{where}: chain step {kind!r} is not a step kind DepthDriver knows")
+    for key, value in (pack.get("sizes") or {}).items():
+        if key not in ("canvas_px", "source_px"):
+            out.append(f"{where}: unknown size {key!r} (canvas_px, source_px)")
+        elif not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            out.append(f"{where}: size {key} must be whole pixels, at least 1")
+    for kind, wids in (pack.get("suggests") or {}).items():
+        if kind not in profiles.KINDS:
+            out.append(f"{where}: suggests kind {kind!r} is not a workflow kind")
+            continue
+        for wid in wids:
+            if catalog.workflow(wid) is None:
+                out.append(f"{where}: suggests no workflow {wid!r} in the catalog")
+    folder = pack.get("_dir")
+    for ref in pack.get("refs") or []:
+        if folder is not None and not (Path(folder) / ref).is_file():
+            out.append(f"{where}: reference picture {ref!r} is not in the pack's folder")
+    return out
+
+
+def resolve_symbols(value: object, game, pack: dict) -> object:
+    """A chain step param with the pack's sizes and palette filled in.
+
+    `canvas_px` / `source_px` become the game's export sizes; `from_style_or_game` becomes
+    the palette the style lock resolves to (the pack's own palette, else the game's). Anything
+    else comes back as written."""
+    if value == "canvas_px":
+        return int(game.export.get("canvas_px") or 128)
+    if value == "source_px":
+        return int(game.export.get("source_px") or 256)
+    if value == "from_style_or_game":
+        style = game.config.get("style") or {}
+        return pack.get("palette") or style.get("palette") or ""
+    return value
+
+
+def chain_steps(pack: dict, game) -> list[dict]:
+    """The pack's default chain steps, in order, with their params resolved: {stage, step, params}."""
+    out: list[dict] = []
+    for stage, steps in (pack.get("chain") or {}).items():
+        for step in steps:
+            if not isinstance(step, dict) or not step.get("step"):
+                continue
+            out.append({"stage": stage, "step": step["step"],
+                        "params": {k: resolve_symbols(v, game, pack) for k, v in step.items() if k != "step"}})
+    return out

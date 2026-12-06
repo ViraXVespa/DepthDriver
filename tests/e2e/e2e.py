@@ -655,6 +655,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_timeout(600)
         assert "e2e-added.safetensors" not in lora_card.inner_text()
         shot("50-lora-card", full=True)
+        pack_card = pg.locator("div.card:has(b:has-text('Style pack'))")
+        assert pack_card.count() == 1, "Build page lacks the style pack card"
+        assert "Pixel art" in pack_card.inner_text(), "Build page lacks the shipped pixel-art pack"
+        pack_card.locator("select").select_option("pixel-art@1.0.0")
+        pg.wait_for_selector("text=Preview: crisp")
+        assert r.api("/info")[1]["registry"]["pack"]["id"] == "pixel-art"
+        assert "preview-crisp" in pg.evaluate("document.body.className"), "picking a crisp pack did not set the preview class"
+        shot("51-pack-card", full=True)
+        pack_card.locator("select").select_option("")
+        pg.wait_for_selector("text=No pack: the style lock stands on its own")
+        assert r.api("/info")[1]["registry"]["pack"] is None
+        assert "preview-crisp" not in pg.evaluate("document.body.className")
         go("/coverage?show=build")  # same page: reloads, so the pick must survive a fresh /info
         pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
         go("/jobs")
