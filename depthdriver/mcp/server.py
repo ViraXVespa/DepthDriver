@@ -17,6 +17,7 @@ import traceback
 from depthdriver import __version__
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.core import buildlist, catalog, flow, profiles
+from depthdriver.core.check import run_check
 from depthdriver.data import add_link, find, get, graph, set_field, set_many, tag_pool, upload_lore
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
@@ -491,6 +492,20 @@ def _h_roadmap_item(server: "Server", args: dict) -> dict:
     return dict(item)
 
 
+def _check_tools() -> list[_Tool]:
+    return [
+        _Tool("check", "Validate the game and its catalogs: counts, problems, notes, ok.",
+              _args(), _h_check),
+    ]
+
+
+def _h_check(server: "Server", args: dict) -> dict:
+    """The same result `dd check` prints, as structured data. It only looks."""
+    result = run_check(server.backend.game)
+    result.pop("entries", None)
+    return result
+
+
 def _status_tools() -> list[_Tool]:
     return [
         _Tool("status", "The game's Working / Broken marks and notes, with counts by state.",
@@ -620,7 +635,7 @@ class Server:
         self.write = bool(write)
         self.by = by
         self._tools: dict[str, _Tool] = {}
-        for tool in _data_tools() + _catalog_tools() + _build_tools() + _status_tools() + _feedback_tools():
+        for tool in _data_tools() + _catalog_tools() + _build_tools() + _check_tools() + _status_tools() + _feedback_tools():
             self._tools[tool.name] = tool
         for _group, name, help_, setup, run in IMG_TOOLS:
             schema, handler = _make_img_handler(name, setup, run)
