@@ -238,7 +238,7 @@ function packCard(onChange) {
     active ? h("div", {},
       h("p", { class: "small" }, active.about || ""),
       h("p", { class: "small muted" }, [
-        `Preview: ${active.preview === "crisp" ? "crisp (pixels drawn hard)" : "smooth"}`,
+        `Preview: ${active.preview === "crisp" ? "crisp (pixels stay sharp)" : "smooth"}`,
         active.sizes && (active.sizes.canvas_px || active.sizes.source_px)
           ? `Canvas ${active.sizes.canvas_px || "—"}, source ${active.sizes.source_px || "—"}` : null,
         chain ? `Default chain — ${chain}` : null,
