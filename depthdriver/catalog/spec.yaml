@@ -223,6 +223,36 @@ items:
     per-band cut warping, consensus and arbitration are per axis.
   milestone: M10
   roadmap_only: true
+- id: wfc-tile-layout
+  title: WFC tile-layout generation for the TileSet export
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    The wang / TileSet export makes tiles but not places. A model-free
+    WaveFunctionCollapse layout generator (thank-you-repos audit 2026-12-06
+    §4, WaveFunctionCollapse, MIT — Copyright (c) 2016 Maxim Gumin; clean-room
+    from the algorithm description with attribution kept, and its bundled
+    sample bitmaps and tile art are expressly excluded from the MIT grant
+    and never copied) derives the propagator from the wang tiles' existing
+    peering-bit signatures — no hand-authored neighbour lists — and collapses
+    a seed-driven grid lowest-entropy-first with no backtracking and bounded
+    retries over recorded seeds, so layouts are reproducible per seed.
+    Pre-fixed cells are pre-observed and propagation fills the rest
+    (constrained completion); a contradiction is reported in plain words
+    ("this tile set admits no completion") through the layout check, never
+    as a silently broken layout. The overlapping model is the sibling op:
+    from one small sample picture it synthesizes a larger field where every
+    N x N neighbourhood occurs in the sample, periodic by default so it
+    tiles by construction. Done 2026-12-06 (this PR): imaging/wfc.py, wired
+    as the dd img wfc and wfc-sample tools and the wfc-layout / wfc-sample
+    ops, feeding the existing wang sheet + TileSet export. Judgment call,
+    flagged in the PR: no separate X/I/L/T/F symmetry expansion — the wang
+    sets already enumerate every mask, so every rotation/reflection of a
+    tile is already a tile in the set with its own peering signature.
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none
