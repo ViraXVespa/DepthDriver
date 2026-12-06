@@ -1482,7 +1482,7 @@ class Backend:
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
                               adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
                               prompt=over.get("prompt") or None, negative=over.get("negative") or None, size=size,
-                              settings=over.get("settings"))
+                              settings=over.get("settings"), store=self.store)
             new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
             if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
                 new.append(plan.dest)

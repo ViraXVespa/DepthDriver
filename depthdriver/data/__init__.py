@@ -428,23 +428,38 @@ def upload_lore(store: Store, filename: str, text: str, name: str | None = None,
 def tag_pool(store: Store, type_id: str, subject_id: str) -> dict:
     """The tags a prompt can reference for one subject: its own tags, then the tags of
     everything it links to (in either direction), each named once with the subject it came
-    from. Hand-written tags only; how tags are picked is still open (design-questions.md question 42)."""
+    from and the relation it came through (`rel`, None for the subject's own tags — the
+    name a recipe's `{tags: <relation>}` form matches, as `graph` names the link).
+    Hand-written tags only; how tags are picked is decided (question 42)."""
     doc = get(store, type_id, subject_id)
     out: list[dict] = []
     seen: set[str] = set()
 
-    def add(tag: str, source: str, source_name: str) -> None:
+    def add(tag: str, source: str, source_name: str, rel: str | None) -> None:
         if isinstance(tag, str) and tag.strip() and tag not in seen:
             seen.add(tag)
-            out.append({"tag": tag, "from": source, "name": source_name})
+            out.append({"tag": tag, "from": source, "name": source_name, "rel": rel})
 
     for tag in (doc.get("facets") or {}).get("tags") or []:
-        add(tag, f"{type_id}/{subject_id}", doc["name"])
+        add(tag, f"{type_id}/{subject_id}", doc["name"], None)
     for n in graph(store, type_id, subject_id)["neighbours"]:
         other = store.load(n["id"])
         for tag in (other.get("facets") or {}).get("tags") or []:
-            add(tag, f"{n['type']}/{n['id']}", n.get("name") or n["id"])
+            add(tag, f"{n['type']}/{n['id']}", n.get("name") or n["id"], n["rel"])
     return {"tags": out}
+
+
+def known_relations(game: Game) -> set[str] | None:
+    """Every relation name as it reads from a subject (declared ids and their inverses),
+    or None when the game declares no relations — its links are untyped, so any name goes."""
+    relations = load_relations(game)
+    if not relations.get("relations"):
+        return None
+    out: set[str] = set()
+    for rel in relations["relations"]:
+        out.add(rel["id"])
+        out.add(rel["inverse"])
+    return out
 
 
 # ---- mirrored links (migration) -------------------------------------------------

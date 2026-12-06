@@ -67,7 +67,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          seed: int | None = None, workflow: str | None = None,
          adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
          passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
-         settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None) -> Plan:
+         settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None,
+         store=None) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
 
@@ -88,7 +89,23 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     recipe = game.recipe(type_id, step) or {}
     w = choose(game, kind, workflow=workflow, recipe_model=recipe.get("model"), host=host)
     ui = W.load(shared("workflows") / w["file"])
-    composed = compose(game, type_id, step, kind=w["kind"], fields=fields, adjust=adjust, prompt=prompt, negative=negative)
+    # Tag-pool names in the recipe expand from the subject's pool; the caller that knows
+    # where the records live (real or practice) passes its store. No store, no subject, or
+    # a subject the store does not hold means no pool, and the names expand to nothing.
+    pool, known_rels = None, None
+    if store is not None and subject:
+        from depthdriver.data import known_relations, tag_pool
+
+        try:
+            pool = tag_pool(store, type_id, subject)["tags"]
+            known_rels = known_relations(game)
+        except ValueError:
+            pool, known_rels = None, None
+    try:
+        composed = compose(game, type_id, step, kind=w["kind"], fields=fields, adjust=adjust,
+                           prompt=prompt, negative=negative, tags_pool=pool, known_rels=known_rels)
+    except ValueError as exc:
+        raise RunError(str(exc)) from None
     if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references
         composed = dict(composed, prompt=prompt or "", negative="", refs=[])
     pictures = [Path(p) for p in images or []]
