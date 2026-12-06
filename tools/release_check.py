@@ -122,13 +122,20 @@ def stale_generated() -> list[str]:
 
 
 def stale_packages() -> list[str]:
-    """Every importable subpackage must be listed in pyproject.toml, or the wheel ships without it."""
+    """Every importable subpackage must be listed in pyproject.toml, or the wheel ships without it.
+
+    A directory counts as a package when it holds .py files, with or without an
+    __init__.py: a namespace folder (depthdriver/catalog/ before PR #32 gave it one)
+    still imports locally, so the guard must see it even though the old
+    __init__.py-only check did not.
+    """
     import tomllib
 
     doc = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
     listed = set(doc["tool"]["setuptools"]["packages"])
     have = {p.parent.relative_to(REPO).as_posix().replace("/", ".")
-            for p in (REPO / "depthdriver").rglob("__init__.py")}
+            for p in (REPO / "depthdriver").rglob("*.py")
+            if "__pycache__" not in p.parts}
     # packages mapped from elsewhere (schemas/, workflows/, profiles/)
     have |= {"depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles"}
     out = []
