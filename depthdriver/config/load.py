@@ -116,6 +116,12 @@ class Game:
                 return f
         return None
 
+    def flag_linked(self, type_id: str) -> bool:
+        """Whether this type opted in (`flag_linked: true` in its type file) to having
+        linked subjects marked "Might need a look" when one of its subjects'
+        description or lore changes (game-data.md §3.6). Off unless a type asks."""
+        return bool(self.types[type_id].get("flag_linked"))
+
     def step_spec(self, type_id: str, step: str) -> dict:
         if step == "start":
             return {"id": "start", "fields": [], "actions": ["reference"], "needs": [], "group": None, "open_question": None}
@@ -667,6 +673,7 @@ def load_game(root: Path) -> Game:
         doc.setdefault("label", t.replace("-", " ").capitalize())
         doc.setdefault("note", "")
         doc.setdefault("draw_scale", 1)
+        doc.setdefault("flag_linked", False)
         game.types[t] = doc
 
     for path in sorted((content / "recipes").glob("*/*.yaml")):
