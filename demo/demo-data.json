@@ -2911,16 +2911,22 @@
           "actions": [
             "reference"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [],
           "group": null,
           "id": "start",
           "kind": "start",
           "label": "Start",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "idea",
-          "stage_label": "Idea"
+          "stage_label": "Idea",
+          "step_kind": null
         },
         {
           "actions": [
@@ -2930,6 +2936,8 @@
             "wang",
             "pixel"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3018,17 +3026,23 @@
           "id": "art",
           "kind": "pictures",
           "label": "Art",
+          "link": null,
           "needs": [
             "pictures"
           ],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "shape",
-          "stage_label": "Shape"
+          "stage_label": "Shape",
+          "step_kind": null
         },
         {
           "actions": [
             "sound"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3071,26 +3085,36 @@
           "id": "stats",
           "kind": "fields",
           "label": "Stats",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "shape",
-          "stage_label": "Shape"
+          "stage_label": "Shape",
+          "step_kind": null
         },
         {
           "actions": [
             "export",
             "preview"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [],
           "group": null,
           "id": "export",
           "kind": "export",
           "label": "Send to the game",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "finish",
-          "stage_label": "Finish"
+          "stage_label": "Finish",
+          "step_kind": null
         }
       ],
       "hero": [
@@ -3098,19 +3122,27 @@
           "actions": [
             "reference"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [],
           "group": null,
           "id": "start",
           "kind": "start",
           "label": "Start",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "idea",
-          "stage_label": "Idea"
+          "stage_label": "Idea",
+          "step_kind": null
         },
         {
           "actions": [],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3125,10 +3157,14 @@
           "id": "details",
           "kind": "fields",
           "label": "Details",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "idea",
-          "stage_label": "Idea"
+          "stage_label": "Idea",
+          "step_kind": null
         },
         {
           "actions": [
@@ -3142,6 +3178,8 @@
             "proportion",
             "edit"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3156,12 +3194,16 @@
           "id": "body",
           "kind": "pictures",
           "label": "Body",
+          "link": null,
           "needs": [
             "mesh"
           ],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "shape",
-          "stage_label": "Shape"
+          "stage_label": "Shape",
+          "step_kind": null
         },
         {
           "actions": [
@@ -3171,6 +3213,8 @@
             "sheet",
             "rig"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3197,28 +3241,38 @@
           "id": "animation",
           "kind": "pictures",
           "label": "Animation",
+          "link": null,
           "needs": [
             "clips"
           ],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "make",
-          "stage_label": "Make"
+          "stage_label": "Make",
+          "step_kind": null
         },
         {
           "actions": [
             "export",
             "preview"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [],
           "group": null,
           "id": "export",
           "kind": "export",
           "label": "Send to the game",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "finish",
-          "stage_label": "Finish"
+          "stage_label": "Finish",
+          "step_kind": null
         }
       ],
       "lore": [
@@ -3226,19 +3280,27 @@
           "actions": [
             "reference"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [],
           "group": null,
           "id": "start",
           "kind": "start",
           "label": "Start",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "idea",
-          "stage_label": "Idea"
+          "stage_label": "Idea",
+          "step_kind": null
         },
         {
           "actions": [],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3252,26 +3314,36 @@
           "id": "text",
           "kind": "fields",
           "label": "Text",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "idea",
-          "stage_label": "Idea"
+          "stage_label": "Idea",
+          "step_kind": null
         },
         {
           "actions": [
             "export",
             "preview"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [],
           "group": null,
           "id": "export",
           "kind": "export",
           "label": "Send to the game",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "finish",
-          "stage_label": "Finish"
+          "stage_label": "Finish",
+          "step_kind": null
         }
       ],
       "slime": [
@@ -3279,19 +3351,27 @@
           "actions": [
             "reference"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [],
           "group": null,
           "id": "start",
           "kind": "start",
           "label": "Start",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "idea",
-          "stage_label": "Idea"
+          "stage_label": "Idea",
+          "step_kind": null
         },
         {
           "actions": [],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3315,10 +3395,14 @@
           "id": "details",
           "kind": "fields",
           "label": "Details",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "idea",
-          "stage_label": "Idea"
+          "stage_label": "Idea",
+          "step_kind": null
         },
         {
           "actions": [
@@ -3326,6 +3410,8 @@
             "variant",
             "review"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3340,17 +3426,23 @@
           "id": "look",
           "kind": "pictures",
           "label": "Look",
+          "link": null,
           "needs": [
             "pictures"
           ],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "shape",
-          "stage_label": "Shape"
+          "stage_label": "Shape",
+          "step_kind": null
         },
         {
           "actions": [
             "variant"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3366,17 +3458,23 @@
           "id": "big",
           "kind": "pictures",
           "label": "Big",
+          "link": null,
           "needs": [
             "pictures"
           ],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "make",
-          "stage_label": "Make"
+          "stage_label": "Make",
+          "step_kind": null
         },
         {
           "actions": [
             "variant"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [
             {
@@ -3392,28 +3490,38 @@
           "id": "small",
           "kind": "pictures",
           "label": "Small",
+          "link": null,
           "needs": [
             "pictures"
           ],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "make",
-          "stage_label": "Make"
+          "stage_label": "Make",
+          "step_kind": null
         },
         {
           "actions": [
             "export",
             "preview"
           ],
+          "as": null,
+          "brick": null,
           "bypassed": false,
           "fields": [],
           "group": null,
           "id": "export",
           "kind": "export",
           "label": "Send to the game",
+          "link": null,
           "needs": [],
           "open_question": null,
+          "params": {},
+          "source": "type",
           "stage": "finish",
-          "stage_label": "Finish"
+          "stage_label": "Finish",
+          "step_kind": null
         }
       ]
     },
@@ -3511,6 +3619,384 @@
   },
   "shows": {
     "sim-coin": {
+      "chain_info": {
+        "base": [
+          {
+            "actions": [
+              "reference"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "start",
+            "kind": null,
+            "label": "Start",
+            "params": {},
+            "source": "type",
+            "stage": "idea",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "generate",
+              "icon",
+              "tile",
+              "wang",
+              "pixel"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "art",
+            "kind": null,
+            "label": "Art",
+            "params": {},
+            "source": "type",
+            "stage": "shape",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "sound"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "sound"
+            ],
+            "id": "stats",
+            "kind": null,
+            "label": "Stats",
+            "params": {},
+            "source": "type",
+            "stage": "shape",
+            "takes": []
+          },
+          {
+            "actions": [
+              "export",
+              "preview"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "export",
+            "kind": null,
+            "label": "Send to the game",
+            "params": {},
+            "source": "type",
+            "stage": "finish",
+            "takes": [
+              "clip",
+              "mesh",
+              "picture",
+              "sound"
+            ]
+          }
+        ],
+        "edits": [],
+        "kinds": [
+          {
+            "actions": [
+              "animate"
+            ],
+            "gives": "clip",
+            "id": "animate",
+            "label": "Make the animation",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "body"
+            ],
+            "gives": "mesh",
+            "id": "body",
+            "label": "Build the 3D body",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "correct"
+            ],
+            "gives": null,
+            "id": "correct",
+            "label": "Correct",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "edit"
+            ],
+            "gives": "mesh",
+            "id": "edit",
+            "label": "Change something",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "export"
+            ],
+            "gives": null,
+            "id": "export",
+            "label": "Send to the game",
+            "takes": [
+              "picture",
+              "mesh",
+              "clip",
+              "sound"
+            ]
+          },
+          {
+            "actions": [
+              "flatanim"
+            ],
+            "gives": "clip",
+            "id": "flatanim",
+            "label": "Make flat frames",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "frame"
+            ],
+            "gives": "picture",
+            "id": "frame",
+            "label": "Center and trim a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "generate"
+            ],
+            "gives": "picture",
+            "id": "generate",
+            "label": "Make pictures",
+            "takes": []
+          },
+          {
+            "actions": [
+              "i2v"
+            ],
+            "gives": "picture",
+            "id": "i2v",
+            "label": "Prepare a video seed",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "icon"
+            ],
+            "gives": "picture",
+            "id": "icon",
+            "label": "Make the inventory icon",
+            "takes": []
+          },
+          {
+            "actions": [
+              "keyframes"
+            ],
+            "gives": "picture",
+            "id": "keyframes",
+            "label": "Make reference frames",
+            "takes": [
+              "clip"
+            ]
+          },
+          {
+            "actions": [
+              "mesh"
+            ],
+            "gives": null,
+            "id": "mesh",
+            "label": "Check the 3D model",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "overlay"
+            ],
+            "gives": "picture",
+            "id": "overlay",
+            "label": "Make the worn pictures",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "palette-snap"
+            ],
+            "gives": "picture",
+            "id": "palette-snap",
+            "label": "Snap to a palette",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "pixel"
+            ],
+            "gives": "picture",
+            "id": "pixelate",
+            "label": "Turn into pixel art",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "preview"
+            ],
+            "gives": "picture",
+            "id": "preview",
+            "label": "Preview in the game",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "proportion"
+            ],
+            "gives": null,
+            "id": "proportion",
+            "label": "Measure proportions",
+            "takes": [
+              "picture",
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "reference"
+            ],
+            "gives": "picture",
+            "id": "reference",
+            "label": "Read the reference picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "review"
+            ],
+            "gives": null,
+            "id": "review",
+            "label": "Check a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "rig"
+            ],
+            "gives": null,
+            "id": "rig",
+            "label": "Probe the rigger",
+            "takes": []
+          },
+          {
+            "actions": [
+              "sheet"
+            ],
+            "gives": null,
+            "id": "sheet",
+            "label": "Pack the frames for the game",
+            "takes": [
+              "clip"
+            ]
+          },
+          {
+            "actions": [
+              "smooth"
+            ],
+            "gives": "picture",
+            "id": "smooth",
+            "label": "Make the four body pictures",
+            "takes": []
+          },
+          {
+            "actions": [
+              "sound"
+            ],
+            "gives": "sound",
+            "id": "sound",
+            "label": "Make a sound",
+            "takes": []
+          },
+          {
+            "actions": [
+              "tile"
+            ],
+            "gives": "picture",
+            "id": "tile",
+            "label": "Make a seamless tile",
+            "takes": []
+          },
+          {
+            "actions": [
+              "tune"
+            ],
+            "gives": "picture",
+            "id": "tune",
+            "label": "Auto-tune a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "variant"
+            ],
+            "gives": "picture",
+            "id": "variant",
+            "label": "Make a variant",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "wang"
+            ],
+            "gives": "picture",
+            "id": "wang",
+            "label": "Make Wang tileset",
+            "takes": []
+          }
+        ],
+        "marked": [],
+        "preview": false
+      },
       "facets": [
         {
           "fields": [
@@ -3575,10 +4061,12 @@
             "reference"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": true,
           "blocked_by": null,
           "blocked_by_label": null,
+          "brick": null,
           "bypassed": false,
           "can_finish": true,
           "done_at": 0,
@@ -3591,16 +4079,20 @@
           "job": null,
           "kind": "start",
           "label": "Start",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
@@ -3611,10 +4103,12 @@
             "pixel"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -3711,28 +4205,34 @@
           "job": null,
           "kind": "pictures",
           "label": "Art",
+          "link": null,
           "needs": [
             "pictures"
           ],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "shape",
           "stage_label": "Shape",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
             "sound"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -3783,16 +4283,20 @@
           "job": null,
           "kind": "fields",
           "label": "Stats",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "shape",
           "stage_label": "Shape",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
@@ -3800,10 +4304,12 @@
             "preview"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -3816,16 +4322,20 @@
           "job": null,
           "kind": "export",
           "label": "Send to the game",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "finish",
           "stage_label": "Finish",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         }
       ],
       "stills": [],
@@ -3867,6 +4377,412 @@
       }
     },
     "sim-hero": {
+      "chain_info": {
+        "base": [
+          {
+            "actions": [
+              "reference"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "start",
+            "kind": null,
+            "label": "Start",
+            "params": {},
+            "source": "type",
+            "stage": "idea",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [],
+            "as": null,
+            "brick": null,
+            "gives": [],
+            "id": "details",
+            "kind": null,
+            "label": "Details",
+            "params": {},
+            "source": "type",
+            "stage": "idea",
+            "takes": []
+          },
+          {
+            "actions": [
+              "generate",
+              "tune",
+              "review",
+              "frame",
+              "smooth",
+              "body",
+              "mesh",
+              "proportion",
+              "edit"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "mesh",
+              "picture"
+            ],
+            "id": "body",
+            "kind": null,
+            "label": "Body",
+            "params": {},
+            "source": "type",
+            "stage": "shape",
+            "takes": [
+              "mesh",
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "keyframes",
+              "animate",
+              "pixel",
+              "sheet",
+              "rig"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "clip",
+              "picture"
+            ],
+            "id": "animation",
+            "kind": null,
+            "label": "Animation",
+            "params": {},
+            "source": "type",
+            "stage": "make",
+            "takes": [
+              "clip",
+              "mesh",
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "export",
+              "preview"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "export",
+            "kind": null,
+            "label": "Send to the game",
+            "params": {},
+            "source": "type",
+            "stage": "finish",
+            "takes": [
+              "clip",
+              "mesh",
+              "picture",
+              "sound"
+            ]
+          }
+        ],
+        "edits": [],
+        "kinds": [
+          {
+            "actions": [
+              "animate"
+            ],
+            "gives": "clip",
+            "id": "animate",
+            "label": "Make the animation",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "body"
+            ],
+            "gives": "mesh",
+            "id": "body",
+            "label": "Build the 3D body",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "correct"
+            ],
+            "gives": null,
+            "id": "correct",
+            "label": "Correct",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "edit"
+            ],
+            "gives": "mesh",
+            "id": "edit",
+            "label": "Change something",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "export"
+            ],
+            "gives": null,
+            "id": "export",
+            "label": "Send to the game",
+            "takes": [
+              "picture",
+              "mesh",
+              "clip",
+              "sound"
+            ]
+          },
+          {
+            "actions": [
+              "flatanim"
+            ],
+            "gives": "clip",
+            "id": "flatanim",
+            "label": "Make flat frames",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "frame"
+            ],
+            "gives": "picture",
+            "id": "frame",
+            "label": "Center and trim a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "generate"
+            ],
+            "gives": "picture",
+            "id": "generate",
+            "label": "Make pictures",
+            "takes": []
+          },
+          {
+            "actions": [
+              "i2v"
+            ],
+            "gives": "picture",
+            "id": "i2v",
+            "label": "Prepare a video seed",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "icon"
+            ],
+            "gives": "picture",
+            "id": "icon",
+            "label": "Make the inventory icon",
+            "takes": []
+          },
+          {
+            "actions": [
+              "keyframes"
+            ],
+            "gives": "picture",
+            "id": "keyframes",
+            "label": "Make reference frames",
+            "takes": [
+              "clip"
+            ]
+          },
+          {
+            "actions": [
+              "mesh"
+            ],
+            "gives": null,
+            "id": "mesh",
+            "label": "Check the 3D model",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "overlay"
+            ],
+            "gives": "picture",
+            "id": "overlay",
+            "label": "Make the worn pictures",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "palette-snap"
+            ],
+            "gives": "picture",
+            "id": "palette-snap",
+            "label": "Snap to a palette",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "pixel"
+            ],
+            "gives": "picture",
+            "id": "pixelate",
+            "label": "Turn into pixel art",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "preview"
+            ],
+            "gives": "picture",
+            "id": "preview",
+            "label": "Preview in the game",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "proportion"
+            ],
+            "gives": null,
+            "id": "proportion",
+            "label": "Measure proportions",
+            "takes": [
+              "picture",
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "reference"
+            ],
+            "gives": "picture",
+            "id": "reference",
+            "label": "Read the reference picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "review"
+            ],
+            "gives": null,
+            "id": "review",
+            "label": "Check a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "rig"
+            ],
+            "gives": null,
+            "id": "rig",
+            "label": "Probe the rigger",
+            "takes": []
+          },
+          {
+            "actions": [
+              "sheet"
+            ],
+            "gives": null,
+            "id": "sheet",
+            "label": "Pack the frames for the game",
+            "takes": [
+              "clip"
+            ]
+          },
+          {
+            "actions": [
+              "smooth"
+            ],
+            "gives": "picture",
+            "id": "smooth",
+            "label": "Make the four body pictures",
+            "takes": []
+          },
+          {
+            "actions": [
+              "sound"
+            ],
+            "gives": "sound",
+            "id": "sound",
+            "label": "Make a sound",
+            "takes": []
+          },
+          {
+            "actions": [
+              "tile"
+            ],
+            "gives": "picture",
+            "id": "tile",
+            "label": "Make a seamless tile",
+            "takes": []
+          },
+          {
+            "actions": [
+              "tune"
+            ],
+            "gives": "picture",
+            "id": "tune",
+            "label": "Auto-tune a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "variant"
+            ],
+            "gives": "picture",
+            "id": "variant",
+            "label": "Make a variant",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "wang"
+            ],
+            "gives": "picture",
+            "id": "wang",
+            "label": "Make Wang tileset",
+            "takes": []
+          }
+        ],
+        "marked": [],
+        "preview": false
+      },
       "facets": [
         {
           "fields": [
@@ -4038,10 +4954,12 @@
             "reference"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": true,
           "blocked_by": null,
           "blocked_by_label": null,
+          "brick": null,
           "bypassed": false,
           "can_finish": true,
           "done_at": 0,
@@ -4054,24 +4972,30 @@
           "job": null,
           "kind": "start",
           "label": "Start",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4094,16 +5018,20 @@
           "job": null,
           "kind": "fields",
           "label": "Details",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
@@ -4118,10 +5046,12 @@
             "edit"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4142,18 +5072,22 @@
           "job": null,
           "kind": "pictures",
           "label": "Body",
+          "link": null,
           "needs": [
             "mesh"
           ],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 1,
           "pictures": 1,
+          "source": "type",
           "stage": "shape",
           "stage_label": "Shape",
           "stale": false,
           "stale_because": null,
-          "status": "needs_ok"
+          "status": "needs_ok",
+          "step_kind": null
         },
         {
           "actions": [
@@ -4164,10 +5098,12 @@
             "rig"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4202,18 +5138,22 @@
           "job": null,
           "kind": "pictures",
           "label": "Animation",
+          "link": null,
           "needs": [
             "clips"
           ],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "make",
           "stage_label": "Make",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
@@ -4221,10 +5161,12 @@
             "preview"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4237,16 +5179,20 @@
           "job": null,
           "kind": "export",
           "label": "Send to the game",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "finish",
           "stage_label": "Finish",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         }
       ],
       "stills": [
@@ -4347,6 +5293,357 @@
       }
     },
     "sim-lore": {
+      "chain_info": {
+        "base": [
+          {
+            "actions": [
+              "reference"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "start",
+            "kind": null,
+            "label": "Start",
+            "params": {},
+            "source": "type",
+            "stage": "idea",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [],
+            "as": null,
+            "brick": null,
+            "gives": [],
+            "id": "text",
+            "kind": null,
+            "label": "Text",
+            "params": {},
+            "source": "type",
+            "stage": "idea",
+            "takes": []
+          },
+          {
+            "actions": [
+              "export",
+              "preview"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "export",
+            "kind": null,
+            "label": "Send to the game",
+            "params": {},
+            "source": "type",
+            "stage": "finish",
+            "takes": [
+              "clip",
+              "mesh",
+              "picture",
+              "sound"
+            ]
+          }
+        ],
+        "edits": [],
+        "kinds": [
+          {
+            "actions": [
+              "animate"
+            ],
+            "gives": "clip",
+            "id": "animate",
+            "label": "Make the animation",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "body"
+            ],
+            "gives": "mesh",
+            "id": "body",
+            "label": "Build the 3D body",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "correct"
+            ],
+            "gives": null,
+            "id": "correct",
+            "label": "Correct",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "edit"
+            ],
+            "gives": "mesh",
+            "id": "edit",
+            "label": "Change something",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "export"
+            ],
+            "gives": null,
+            "id": "export",
+            "label": "Send to the game",
+            "takes": [
+              "picture",
+              "mesh",
+              "clip",
+              "sound"
+            ]
+          },
+          {
+            "actions": [
+              "flatanim"
+            ],
+            "gives": "clip",
+            "id": "flatanim",
+            "label": "Make flat frames",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "frame"
+            ],
+            "gives": "picture",
+            "id": "frame",
+            "label": "Center and trim a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "generate"
+            ],
+            "gives": "picture",
+            "id": "generate",
+            "label": "Make pictures",
+            "takes": []
+          },
+          {
+            "actions": [
+              "i2v"
+            ],
+            "gives": "picture",
+            "id": "i2v",
+            "label": "Prepare a video seed",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "icon"
+            ],
+            "gives": "picture",
+            "id": "icon",
+            "label": "Make the inventory icon",
+            "takes": []
+          },
+          {
+            "actions": [
+              "keyframes"
+            ],
+            "gives": "picture",
+            "id": "keyframes",
+            "label": "Make reference frames",
+            "takes": [
+              "clip"
+            ]
+          },
+          {
+            "actions": [
+              "mesh"
+            ],
+            "gives": null,
+            "id": "mesh",
+            "label": "Check the 3D model",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "overlay"
+            ],
+            "gives": "picture",
+            "id": "overlay",
+            "label": "Make the worn pictures",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "palette-snap"
+            ],
+            "gives": "picture",
+            "id": "palette-snap",
+            "label": "Snap to a palette",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "pixel"
+            ],
+            "gives": "picture",
+            "id": "pixelate",
+            "label": "Turn into pixel art",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "preview"
+            ],
+            "gives": "picture",
+            "id": "preview",
+            "label": "Preview in the game",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "proportion"
+            ],
+            "gives": null,
+            "id": "proportion",
+            "label": "Measure proportions",
+            "takes": [
+              "picture",
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "reference"
+            ],
+            "gives": "picture",
+            "id": "reference",
+            "label": "Read the reference picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "review"
+            ],
+            "gives": null,
+            "id": "review",
+            "label": "Check a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "rig"
+            ],
+            "gives": null,
+            "id": "rig",
+            "label": "Probe the rigger",
+            "takes": []
+          },
+          {
+            "actions": [
+              "sheet"
+            ],
+            "gives": null,
+            "id": "sheet",
+            "label": "Pack the frames for the game",
+            "takes": [
+              "clip"
+            ]
+          },
+          {
+            "actions": [
+              "smooth"
+            ],
+            "gives": "picture",
+            "id": "smooth",
+            "label": "Make the four body pictures",
+            "takes": []
+          },
+          {
+            "actions": [
+              "sound"
+            ],
+            "gives": "sound",
+            "id": "sound",
+            "label": "Make a sound",
+            "takes": []
+          },
+          {
+            "actions": [
+              "tile"
+            ],
+            "gives": "picture",
+            "id": "tile",
+            "label": "Make a seamless tile",
+            "takes": []
+          },
+          {
+            "actions": [
+              "tune"
+            ],
+            "gives": "picture",
+            "id": "tune",
+            "label": "Auto-tune a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "variant"
+            ],
+            "gives": "picture",
+            "id": "variant",
+            "label": "Make a variant",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "wang"
+            ],
+            "gives": "picture",
+            "id": "wang",
+            "label": "Make Wang tileset",
+            "takes": []
+          }
+        ],
+        "marked": [],
+        "preview": false
+      },
       "facets": [
         {
           "fields": [
@@ -4431,10 +5728,12 @@
             "reference"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": true,
           "blocked_by": null,
           "blocked_by_label": null,
+          "brick": null,
           "bypassed": false,
           "can_finish": true,
           "done_at": 0,
@@ -4447,24 +5746,30 @@
           "job": null,
           "kind": "start",
           "label": "Start",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4484,16 +5789,20 @@
           "job": null,
           "kind": "fields",
           "label": "Text",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
@@ -4501,10 +5810,12 @@
             "preview"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4517,16 +5828,20 @@
           "job": null,
           "kind": "export",
           "label": "Send to the game",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "finish",
           "stage_label": "Finish",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         }
       ],
       "stills": [],
@@ -4562,6 +5877,416 @@
       }
     },
     "sim-slime": {
+      "chain_info": {
+        "base": [
+          {
+            "actions": [
+              "reference"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "start",
+            "kind": null,
+            "label": "Start",
+            "params": {},
+            "source": "type",
+            "stage": "idea",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [],
+            "as": null,
+            "brick": null,
+            "gives": [],
+            "id": "details",
+            "kind": null,
+            "label": "Details",
+            "params": {},
+            "source": "type",
+            "stage": "idea",
+            "takes": []
+          },
+          {
+            "actions": [
+              "generate",
+              "variant",
+              "review"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "look",
+            "kind": null,
+            "label": "Look",
+            "params": {},
+            "source": "type",
+            "stage": "shape",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "variant"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "big",
+            "kind": null,
+            "label": "Big",
+            "params": {},
+            "source": "type",
+            "stage": "make",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "variant"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "small",
+            "kind": null,
+            "label": "Small",
+            "params": {},
+            "source": "type",
+            "stage": "make",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "export",
+              "preview"
+            ],
+            "as": null,
+            "brick": null,
+            "gives": [
+              "picture"
+            ],
+            "id": "export",
+            "kind": null,
+            "label": "Send to the game",
+            "params": {},
+            "source": "type",
+            "stage": "finish",
+            "takes": [
+              "clip",
+              "mesh",
+              "picture",
+              "sound"
+            ]
+          }
+        ],
+        "edits": [],
+        "kinds": [
+          {
+            "actions": [
+              "animate"
+            ],
+            "gives": "clip",
+            "id": "animate",
+            "label": "Make the animation",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "body"
+            ],
+            "gives": "mesh",
+            "id": "body",
+            "label": "Build the 3D body",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "correct"
+            ],
+            "gives": null,
+            "id": "correct",
+            "label": "Correct",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "edit"
+            ],
+            "gives": "mesh",
+            "id": "edit",
+            "label": "Change something",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "export"
+            ],
+            "gives": null,
+            "id": "export",
+            "label": "Send to the game",
+            "takes": [
+              "picture",
+              "mesh",
+              "clip",
+              "sound"
+            ]
+          },
+          {
+            "actions": [
+              "flatanim"
+            ],
+            "gives": "clip",
+            "id": "flatanim",
+            "label": "Make flat frames",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "frame"
+            ],
+            "gives": "picture",
+            "id": "frame",
+            "label": "Center and trim a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "generate"
+            ],
+            "gives": "picture",
+            "id": "generate",
+            "label": "Make pictures",
+            "takes": []
+          },
+          {
+            "actions": [
+              "i2v"
+            ],
+            "gives": "picture",
+            "id": "i2v",
+            "label": "Prepare a video seed",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "icon"
+            ],
+            "gives": "picture",
+            "id": "icon",
+            "label": "Make the inventory icon",
+            "takes": []
+          },
+          {
+            "actions": [
+              "keyframes"
+            ],
+            "gives": "picture",
+            "id": "keyframes",
+            "label": "Make reference frames",
+            "takes": [
+              "clip"
+            ]
+          },
+          {
+            "actions": [
+              "mesh"
+            ],
+            "gives": null,
+            "id": "mesh",
+            "label": "Check the 3D model",
+            "takes": [
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "overlay"
+            ],
+            "gives": "picture",
+            "id": "overlay",
+            "label": "Make the worn pictures",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "palette-snap"
+            ],
+            "gives": "picture",
+            "id": "palette-snap",
+            "label": "Snap to a palette",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "pixel"
+            ],
+            "gives": "picture",
+            "id": "pixelate",
+            "label": "Turn into pixel art",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "preview"
+            ],
+            "gives": "picture",
+            "id": "preview",
+            "label": "Preview in the game",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "proportion"
+            ],
+            "gives": null,
+            "id": "proportion",
+            "label": "Measure proportions",
+            "takes": [
+              "picture",
+              "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "reference"
+            ],
+            "gives": "picture",
+            "id": "reference",
+            "label": "Read the reference picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "review"
+            ],
+            "gives": null,
+            "id": "review",
+            "label": "Check a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "rig"
+            ],
+            "gives": null,
+            "id": "rig",
+            "label": "Probe the rigger",
+            "takes": []
+          },
+          {
+            "actions": [
+              "sheet"
+            ],
+            "gives": null,
+            "id": "sheet",
+            "label": "Pack the frames for the game",
+            "takes": [
+              "clip"
+            ]
+          },
+          {
+            "actions": [
+              "smooth"
+            ],
+            "gives": "picture",
+            "id": "smooth",
+            "label": "Make the four body pictures",
+            "takes": []
+          },
+          {
+            "actions": [
+              "sound"
+            ],
+            "gives": "sound",
+            "id": "sound",
+            "label": "Make a sound",
+            "takes": []
+          },
+          {
+            "actions": [
+              "tile"
+            ],
+            "gives": "picture",
+            "id": "tile",
+            "label": "Make a seamless tile",
+            "takes": []
+          },
+          {
+            "actions": [
+              "tune"
+            ],
+            "gives": "picture",
+            "id": "tune",
+            "label": "Auto-tune a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "variant"
+            ],
+            "gives": "picture",
+            "id": "variant",
+            "label": "Make a variant",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "wang"
+            ],
+            "gives": "picture",
+            "id": "wang",
+            "label": "Make Wang tileset",
+            "takes": []
+          }
+        ],
+        "marked": [],
+        "preview": false
+      },
       "facets": [
         {
           "fields": [
@@ -4648,10 +6373,12 @@
             "reference"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": true,
           "blocked_by": null,
           "blocked_by_label": null,
+          "brick": null,
           "bypassed": false,
           "can_finish": true,
           "done_at": 0,
@@ -4664,24 +6391,30 @@
           "job": null,
           "kind": "start",
           "label": "Start",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4714,16 +6447,20 @@
           "job": null,
           "kind": "fields",
           "label": "Details",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "idea",
           "stage_label": "Idea",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
@@ -4732,10 +6469,12 @@
             "review"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4758,28 +6497,34 @@
           "job": null,
           "kind": "pictures",
           "label": "Look",
+          "link": null,
           "needs": [
             "pictures"
           ],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "shape",
           "stage_label": "Shape",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
             "variant"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4803,28 +6548,34 @@
           "job": null,
           "kind": "pictures",
           "label": "Big",
+          "link": null,
           "needs": [
             "pictures"
           ],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "make",
           "stage_label": "Make",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
             "variant"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4848,18 +6599,22 @@
           "job": null,
           "kind": "pictures",
           "label": "Small",
+          "link": null,
           "needs": [
             "pictures"
           ],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "make",
           "stage_label": "Make",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         },
         {
           "actions": [
@@ -4867,10 +6622,12 @@
             "preview"
           ],
           "approved": 0,
+          "as": null,
           "autotune": false,
           "available": false,
           "blocked_by": "start",
           "blocked_by_label": "Start",
+          "brick": null,
           "bypassed": false,
           "can_finish": false,
           "done_at": 0,
@@ -4883,16 +6640,20 @@
           "job": null,
           "kind": "export",
           "label": "Send to the game",
+          "link": null,
           "needs": [],
           "not_ready": [],
           "open_question": null,
+          "params": {},
           "pending": 0,
           "pictures": 0,
+          "source": "type",
           "stage": "finish",
           "stage_label": "Finish",
           "stale": false,
           "stale_because": null,
-          "status": "not_started"
+          "status": "not_started",
+          "step_kind": null
         }
       ],
       "stills": [],

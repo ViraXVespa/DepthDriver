@@ -107,6 +107,7 @@ function stepRow(sid, s, i) {
     h("span", { class: "num st-" + (locked ? "locked" : s.status) }, s.status === "done" ? "✓" : String(i + 1)),
     h("div", { class: "grow" }, h("b", {}, s.label),
       h("small", {}, s.status === "bypassed" ? "Switched off on this subject" : locked ? `Finish ${s.blocked_by_label} first` : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
+    s.preview ? h("img", { class: "step-thumb", src: fileUrl(s.preview), alt: "", loading: "lazy" }) : null,
     s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s));
   // A long press offers Edit to this step; a normal tap still opens it.
   return holdable(row, () => openEditSheet(s.label, human(sid), `#/s/${sid}/step/${s.id}`));
@@ -125,6 +126,137 @@ function stageGroups(sid, steps) {
                                  h("div", { class: "list" }, g.rows.map(([s, i]) => stepRow(sid, s, i)))]);
 }
 
+// S9: per-step previews on or off for this subject (a test-run view; nothing new is made).
+function previewToggle(sid, info) {
+  const box = h("input", { type: "checkbox" });
+  box.checked = !!(info && info.preview);
+  box.onchange = async () => {
+    const r = await post(`/subjects/${sid}/preview`, { on: box.checked });
+    if (!r.ok) { box.checked = !box.checked; return showError(r); }
+    refresh();
+  };
+  return h("label", { class: "check card" }, box, h("span", {}, h("b", {}, "Step previews"),
+    h("small", { class: "help" }, " Shows the picture the chain holds after each step, like a test run. Nothing new is made.")));
+}
+
+const paramText = (params) => Object.entries(params || {}).map(([k, v]) => `${k} = ${Array.isArray(v) ? v.join(", ") : v}`).join("\n");
+
+function parseParams(text, current) {
+  const out = {};
+  for (const line of String(text || "").split("\n")) {
+    const t = line.trim();
+    if (!t) continue;
+    const at = t.indexOf("=");
+    if (at < 0) continue;
+    const key = t.slice(0, at).trim();
+    let val = t.slice(at + 1).trim();
+    const was = (current || {})[key];
+    if (Array.isArray(was)) val = val ? val.split(",").map((x) => x.trim()).filter(Boolean) : [];
+    else if (typeof was === "number") val = Number(val);
+    else if (typeof was === "boolean") val = val === "true";
+    out[key] = val;
+  }
+  return out;
+}
+
+// "Change the steps": the editor for a subject's own chain (S5 edits, S8 linked
+// settings). Every control rewrites the subject's list of changes and saves it;
+// the server checks the list against the chain and refuses in plain words.
+function stepsEditor(sid, data) {
+  const info = data.chain_info || { edits: [], base: [], kinds: [], marked: [] };
+  const marked = new Set(info.marked || []);
+  const working = data.steps.filter((s) => !["start", "export"].includes(s.id));
+  const byId = Object.fromEntries(data.steps.map((s) => [s.id, s]));
+  const err = h("div");
+  const save = async (next) => {
+    const r = await post(`/subjects/${sid}/chain`, { edits: next });
+    if (!r.ok) return err.replaceChildren(errorBox(r.data));
+    toast("Steps saved"); refresh();
+  };
+  const edits = () => JSON.parse(JSON.stringify(info.edits || []));
+  const without = (list, pred) => list.filter((e) => !pred(e));
+  const act = (fn) => () => save(fn(edits()));
+
+  const rowFor = (s, i) => {
+    const kids = [h("div", { class: "row between" },
+      h("b", {}, s.label),
+      h("span", { class: "chip" }, marked.has(s.id) ? "Needs your OK" : "Flows through")),
+      h("p", { class: "small muted" }, [s.source === "pack" ? "From the style pack" : s.source === "added" ? "Added on this subject" : null,
+        s.bypassed ? "Switched off" : null].filter(Boolean).join(" - ") || s.stage_label || "")];
+    const moves = h("div", { class: "row" },
+      i > 0 ? h("button", { class: "btn", onclick: act((l) => [...l, { op: "move", step: s.id, to: working[i - 1].id }]) }, "Move up") : null,
+      i < working.length - 1 ? h("button", { class: "btn", onclick: act((l) => [...l, { op: "move", step: s.id, to: i + 2 < working.length ? working[i + 2].id : null }]) }, "Move down") : null,
+      s.bypassed
+        ? h("button", { class: "btn", onclick: act((l) => without(l, (e) => e.op === "bypass" && e.step === s.id)) }, "Switch on")
+        : h("button", { class: "btn", onclick: act((l) => [...l, { op: "bypass", step: s.id }]) }, "Switch off"),
+      h("button", { class: "btn", onclick: act((l) => s.source === "added"
+          ? without(l, (e) => e.step === s.id || e.with === s.id)
+          : [...without(l, (e) => e.op === "bypass" && e.step === s.id), { op: "remove", step: s.id }]) }, "Take out"));
+    kids.push(moves);
+    if (s.link) {
+      kids.push(h("p", { class: "small" }, `Takes its settings from ${byId[s.link] ? byId[s.link].label : s.link}.`),
+        h("button", { class: "btn full", onclick: act((l) => [...l, { op: "unlink", step: s.id }]) }, "Use its own settings"));
+    } else {
+      const area = h("textarea", { rows: 3, placeholder: "No settings" });
+      area.value = paramText(s.params);
+      const linkSel = h("select", {}, h("option", { value: "" }, "Take settings from a step"),
+        working.filter((x) => x.id !== s.id && !x.link).map((x) => h("option", { value: x.id }, x.label)));
+      kids.push(h("label", { class: "field" }, h("span", {}, "Settings, one per line as name = value"), area),
+        h("div", { class: "row" },
+          h("button", { class: "btn", onclick: act((l) => [...without(l, (e) => e.op === "params" && e.step === s.id),
+            { op: "params", step: s.id, params: parseParams(area.value, s.params) }]) }, "Save settings"),
+          linkSel,
+          h("button", { class: "btn", onclick: () => { if (linkSel.value) save([...edits(), { op: "link", step: s.id, with: linkSel.value }]); else toast("Pick a step first"); } }, "Link settings")));
+    }
+    return h("div", { class: "card step-edit" }, ...kids);
+  };
+
+  const current = new Set(working.map((s) => s.id));
+  const removed = (info.base || []).filter((b) => !["start", "export"].includes(b.id) && !current.has(b.id));
+  const taken = new Set([...current, ...(info.base || []).map((b) => b.id)]);
+  const kindSel = h("select", {}, (info.kinds || []).map((k) => h("option", { value: k.id }, k.label)));
+  const posSel = h("select", {}, working.map((s) => h("option", { value: s.id }, `Before ${s.label}`)), h("option", { value: "" }, "At the end"));
+  const nameIn = h("input", { type: "text" });
+  const suggest = () => {
+    const base = (kindSel.value || "step").replace(/[^a-z0-9]+/g, "-");
+    let n = 2, id = base;
+    while (taken.has(id)) { id = `${base}-${n}`; n += 1; }
+    nameIn.value = id;
+  };
+  kindSel.addEventListener("change", suggest);
+  suggest();
+  const compiled = h("div");
+  const compile = async () => {
+    const r = await post(`/subjects/${sid}/compile`, {});
+    if (!r.ok) return compiled.replaceChildren(errorBox(r.data));
+    const words = [];
+    if (r.data.steps.length) words.push(`Put together: ${r.data.steps.map((s) => s.label).join(", ")}.`);
+    if (r.data.ops.length) words.push(`Staying as their own steps: ${r.data.ops.map((s) => s.label).join(", ")}.`);
+    if (r.data.missing.length) words.push(`Not saved yet, so left out: ${r.data.missing.map((s) => s.label).join(", ")}.`);
+    compiled.replaceChildren(h("p", { class: "small" }, words.join(" ")));
+  };
+  return h("details", { class: "card" }, h("summary", {}, "Change the steps"),
+    h("p", { class: "small muted" }, "Your own version of this subject's steps. A step with a mark on it needs your OK before the next step; a step without one flows through."),
+    ...working.map(rowFor),
+    removed.length ? [h("h4", {}, "Taken out"), ...removed.map((b) => h("div", { class: "row between" },
+      h("span", {}, b.label),
+      h("button", { class: "btn", onclick: act((l) => without(l, (e) => e.op === "remove" && e.step === b.id)) }, "Put back")))] : null,
+    h("h4", {}, "Add a step"),
+    h("label", { class: "field" }, h("span", {}, "Kind"), kindSel),
+    h("label", { class: "field" }, h("span", {}, "Name"), nameIn),
+    h("label", { class: "field" }, h("span", {}, "Where"), posSel),
+    h("button", { class: "btn full", onclick: () => {
+      const id = nameIn.value.trim();
+      if (!id) return toast("Give the step a name");
+      save([...edits(), { op: "insert", step: id, kind: kindSel.value, to: posSel.value || null }]);
+    } }, "Add the step"),
+    h("h4", {}, "One workflow"),
+    h("p", { class: "small muted" }, "Put the steps that run as workflows together into one workflow for this subject. The steps stay separate too, and run one by one as usual."),
+    h("button", { class: "btn full", onclick: compile }, "Put the steps together"),
+    compiled, err,
+    (info.edits || []).length ? h("button", { class: "btn ghost full", onclick: () => save([]) }, "Start over with the usual steps") : null);
+}
+
 // ---- overview ----------------------------------------------------------------------
 
 // The subject page's open tab, per subject (design game-data.md §3.6). Kept
@@ -137,7 +269,7 @@ export async function subject({ params }) {
   const res = await loadSubject(sid);
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
   if (!app.subjects) await loadSubjects();
-  const { subject: doc, links, stills, steps, facets, relations, source_file } = res.data;
+  const { subject: doc, links, stills, steps, facets, relations, source_file, chain_info } = res.data;
   const done = steps.filter((s) => s.status === "done").length;
   const current = steps.find((s) => s.status !== "done");
   const unsorted = stills.filter((s) => !s.step);
@@ -184,8 +316,10 @@ export async function subject({ params }) {
     banners(doc, null, refresh),
     seg,
     panel("art",
+      previewToggle(sid, chain_info),
       h("h3", {}, "Steps"),
       ...stageGroups(sid, steps),
+      stepsEditor(sid, res.data),
       unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
         h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,
       recent.length ? [h("h3", {}, "Recent work"), h("div", { class: "list" }, recent.map((j) => h("a", { class: "item", href: `#/job/${j.id}` },
@@ -274,6 +408,7 @@ export async function step({ params }) {
     !readOnly && s.available && TUNABLE.some((a) => s.actions.includes(a)) ? autotuneRow(sid, s) : null,
     more.length ? h("details", { class: "card more" }, h("summary", {}, "More actions"), h("div", { class: "list" }, more)) : null,
     body,
+    s.preview ? h("div", { class: "card" }, h("b", {}, "Picture after this step"), h("img", { class: "big-img", src: fileUrl(s.preview) })) : null,
     marksCard(doc, s),
     next ? h("a", { class: "btn ghost full", href: `#/s/${sid}/step/${next.id}`, style: { marginTop: "12px" } }, `Next: ${next.label}`) : null,
     details("Details", techRows([["step", s.id], ["kind", s.kind], ["actions", s.actions.join(", ") || "-"], ["not set up", (s.not_ready || []).join(", ") || "-"], ["status", s.status],
