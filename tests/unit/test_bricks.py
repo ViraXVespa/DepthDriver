@@ -74,7 +74,7 @@ class TestNoSubflowNames(unittest.TestCase):
         }
         # The done spec item's title names the rename itself; it is history, not a live name.
         spec_title = "title: Rename subflows to bricks in code"
-        skip_dirs = {".git", ".venv", "__pycache__", "e2e-shots", "node_modules"}
+        skip_dirs = {".git", ".venv", "__pycache__", "e2e-shots", "node_modules", "build"}
         bad = []
         for path in root.rglob("*"):
             if not path.is_file() or path in allowed:
