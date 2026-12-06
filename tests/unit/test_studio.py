@@ -58,9 +58,9 @@ class PracticeWalk(unittest.TestCase):
         w = Walk(make_api(load_game(self.root), True), "minigame")
         made = w.every_type()
         self.assertEqual(w.bad, [])
-        self.assertEqual(len(made), 3)
+        self.assertEqual(len(made), 4)
         sim_export = self.root / "depthdriver/wip/_sim/export"
-        for sid, t in zip(made, ("hero", "slime", "coin")):
+        for sid, t in zip(made, ("hero", "slime", "coin", "lore")):
             self.assertTrue((sim_export / t / f"{sid}.json").is_file())
         self.assertFalse((self.root / "export").exists(), "practice mode wrote to the real export folder")
 
@@ -100,7 +100,7 @@ class PracticeWalk(unittest.TestCase):
         w = Walk(make_api(load_game(self.root), True))
         info = w.info
         self.assertEqual(info["game"], "Minigame")
-        self.assertEqual(info["types"], ["hero", "slime", "coin"])
+        self.assertEqual(info["types"], ["hero", "slime", "coin", "lore"])
         self.assertEqual(info["type_meta"]["slime"]["note"], "Look, then versions in any order")
         self.assertEqual(info["protect"], {"keeper": ["edit", "body", "smooth"]})
         self.assertEqual(info["reserved"], ["keeper"])
