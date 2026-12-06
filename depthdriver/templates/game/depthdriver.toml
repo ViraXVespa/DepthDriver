@@ -78,14 +78,16 @@ prompt = "One interface plate or icon, centered."
 mode = "extend"
 prompt = "One effect burst, centered, plain background."
 
-# NOTE: Qwen-Image (still, edit) is under a NON-COMMERCIAL license. This starter default is a placeholder until a
+# Which model each job uses. Left commented out on purpose: your machine's hardware profile picks models that
+# fit it. Uncomment a line (and the [models] heading) to pin that job to one model on every machine.
+# NOTE: Qwen-Image (still, edit) is under a NON-COMMERCIAL license. The picks below are placeholders until a
 # commercially usable model is picked (see docs/ROADMAP.md). Selling your game? Change still and edit now.
-[models]
-still = "qwen-int8"
-edit = "qwen-int8-edit"
-review = "qwen3-vl-int8"
-mesh = "hunyuan-2.1"
-refine = "hi3d-int8"
+# [models]
+# still = "qwen-int8"
+# edit = "qwen-int8-edit"
+# review = "qwen3-vl-int8"
+# mesh = "hunyuan-2.1"
+# refine = "hi3d-int8"
 
 # Subjects or actions to keep safe (uncomment to use):
 # [[protect]]
