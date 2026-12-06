@@ -1,9 +1,11 @@
 """Working / Broken / Untested marks and notes: <game>/depthdriver/status.json (practice mode: <wip>/_sim/status.json).
 
-Three kinds of row, all keyed by plain ids:
+Five kinds of row, all keyed by plain ids:
   workflows  a saved workflow id from workflows/catalog.yaml (each model choice is its own row)
   actions    "type/step/action", e.g. "enemy/description/generate"
   steps      "type/step", notes only
+  kinds      a step kind id, e.g. "pixelate" — kind marks drive the Build list and the Working state (S3)
+  instances  "type/step", a mark on that step instance, for position-specific results (S3)
 A row with no state is Untested. Untested things stay runnable; the studio asks "Did that work?" after a run.
 """
 from __future__ import annotations
@@ -14,10 +16,10 @@ from pathlib import Path
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate
 
-from . import catalog, flow
+from . import catalog, chain, flow
 
 SCHEMA = "dd.status/1"
-SCOPES = ("workflows", "actions", "steps")
+SCOPES = ("workflows", "actions", "steps", "kinds", "instances")
 STATES = ("working", "broken", "untested")
 MAX_NOTE = 2000
 
@@ -35,7 +37,7 @@ class Status:
     # ---- file ----------------------------------------------------------------------
     def load(self) -> dict:
         if not self.path.is_file():
-            return {"schema": SCHEMA, "workflows": {}, "actions": {}, "steps": {}}
+            return {"schema": SCHEMA, **{s: {} for s in SCOPES}}
         doc = json.loads(self.path.read_text(encoding="utf-8"))
         problems = validate(doc, "status")
         if problems:
@@ -55,10 +57,14 @@ class Status:
     # ---- keys ----------------------------------------------------------------------
     def check_key(self, scope: str, key: str) -> None:
         if scope not in SCOPES:
-            raise ValueError("scope is workflows, actions or steps")
+            raise ValueError("scope is workflows, actions, steps, kinds or instances")
         if scope == "workflows":
             if catalog.workflow(key) is None:
                 raise ValueError(f"no workflow called {key}")
+            return
+        if scope == "kinds":
+            if key not in chain.kinds():
+                raise ValueError(f"no step kind called {key}")
             return
         parts = key.split("/")
         want = 3 if scope == "actions" else 2
@@ -122,3 +128,31 @@ class Status:
         doc[scope][key] = row
         self.save(doc)
         return row
+
+
+def migrate_pixel_marks(game: Game, path: Path) -> list[str]:
+    """Move old ``type/step/pixel`` action marks to the ``pixelate`` kind mark (S3): pixelate
+    sits at the end of Finish, and the old marks counted as kind marks too. A kind mark that
+    already has a state keeps it; the old row's notes are appended either way. Returns what
+    moved, in plain words (empty when there is nothing to move)."""
+    status = Status(game, path)
+    doc = status.load()
+    moved: list[str] = []
+    for key in sorted(list(doc.get("actions", {}))):
+        if len(key.split("/")) != 3 or key.split("/")[2] != "pixel":
+            continue
+        row = doc["actions"].pop(key)
+        target = doc.setdefault("kinds", {}).setdefault("pixelate", {})
+        state = row.get("state")
+        if state and target.get("state"):
+            kept = f" (kept kinds/pixelate as {target['state']})"
+        else:
+            kept = ""
+            for field in ("state", "at", "by"):
+                if row.get(field):
+                    target[field] = row[field]
+        target["notes"] = list(target.get("notes") or []) + list(row.get("notes") or [])
+        moved.append(f"moved {key} -> kinds/pixelate{kept}")
+    if moved:
+        status.save(doc)
+    return moved

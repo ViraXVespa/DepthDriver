@@ -87,6 +87,20 @@
       "additionalProperties": {
         "$ref": "#/$defs/noterow"
       }
+    },
+    "kinds": {
+      "type": "object",
+      "description": "Step kind id -> mark. Kind marks drive the Build list and the Working state.",
+      "additionalProperties": {
+        "$ref": "#/$defs/row"
+      }
+    },
+    "instances": {
+      "type": "object",
+      "description": "type/step -> mark on that step instance, for position-specific results.",
+      "additionalProperties": {
+        "$ref": "#/$defs/row"
+      }
     }
   }
 }
