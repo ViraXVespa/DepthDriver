@@ -3561,7 +3561,7 @@
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
-          "rel": "uses",
+          "rel": "used_by",
           "type": "hero"
         }
       ],
@@ -3845,12 +3845,7 @@
           ]
         },
         "id": "sim-coin",
-        "links": [
-          {
-            "id": "sim-hero",
-            "rel": "uses"
-          }
-        ],
+        "links": [],
         "name": "Sim Coin",
         "prompts": {
           "detail": "",
@@ -3965,18 +3960,18 @@
       },
       "links": [
         {
-          "id": "sim-slime",
-          "missing": false,
-          "name": "Sim Slime",
-          "rel": "uses",
-          "type": "slime"
-        },
-        {
           "id": "sim-coin",
           "missing": false,
           "name": "Sim Coin",
           "rel": "uses",
           "type": "coin"
+        },
+        {
+          "id": "sim-slime",
+          "missing": false,
+          "name": "Sim Slime",
+          "rel": "uses",
+          "type": "slime"
         }
       ],
       "overrides": {},
@@ -4625,7 +4620,7 @@
           "id": "sim-hero",
           "missing": false,
           "name": "Sim Hero",
-          "rel": "uses",
+          "rel": "used_by",
           "type": "hero"
         }
       ],
@@ -4917,12 +4912,7 @@
           ]
         },
         "id": "sim-slime",
-        "links": [
-          {
-            "id": "sim-hero",
-            "rel": "uses"
-          }
-        ],
+        "links": [],
         "name": "Sim Slime",
         "prompts": {
           "detail": "",
