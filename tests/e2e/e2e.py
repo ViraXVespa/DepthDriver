@@ -208,12 +208,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.goto(base + "/")
         pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 3
+        assert pg.locator(".tabs a").count() == 4
+        assert pg.locator(".tabs a[data-tab='build']").count() == 1
         assert pg.locator(".tile").count() == len(types), (pg.locator(".tile").count(), len(types))
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
-    r.step(f"home: {len(types)} types from config, practice banner, two tabs", home)
+    r.step(f"home: {len(types)} types from config, practice banner, the four tabs", home)
 
     def create():
         pg.click(f".tile:has-text('{label(deep)}')")
@@ -568,7 +569,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("29-step-marks", full=True)
         if state.get("working"):
             assert pg.locator(".marks-card .chip.mark-working").count() >= 1, "Working mark not shown"
-        pg.locator(".marks-card button.item").first.click()
+        pg.locator(".marks-card button.chip").first.click()
         pg.wait_for_selector("#sheet:has-text('Right now')")
         shot("35-mark-sheet")
         pg.click("#sheet button:has-text('Close')")
@@ -620,16 +621,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go("/coverage")
         pg.wait_for_selector("text=game slots done")
         shot("23-coverage-slots", full=True)
-        go("/coverage?show=build")
+        go("/build")
         pg.wait_for_selector("text=Missing actions")
         heads = pg.locator(".build-sec h3").all_inner_texts()
         assert heads[0].lower().startswith("broken"), heads
         if state.get("broken"):
             assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
+        # The Untested queue is only counted on the Build page; it is worked on Verify.
+        assert "Go to Verify" in pg.locator(".build-sec[data-sec=untested]").inner_text()
         shot("24-build-list", full=True)
-        pg.click("summary:has-text('Mark any of the')")
-        row = pg.locator("details:has(summary:has-text('Mark any of the')) button.item").nth(1)
-        row.click()
+        go("/build?show=setups")
+        pg.wait_for_selector("section[data-kind='still']")
+        pg.locator("[data-workflow='qwen-bf16'] button.chip").click()
         pg.wait_for_selector("#sheet:has-text('Right now')")
         pg.click("#sheet button.good:has-text('It works')")
         pg.wait_for_timeout(600)
@@ -664,25 +667,28 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pack_card.locator("select").select_option("pixel-art@1.0.0")
         pg.wait_for_selector("text=Preview: crisp")
         assert r.api("/info")[1]["registry"]["pack"]["id"] == "pixel-art"
+        # The pack's suggested setups say so in the picker, not only on the pack card.
+        assert "Suggested by" in pg.locator("[data-workflow='qwen-int8']").inner_text()
         assert "preview-crisp" in pg.evaluate("document.body.className"), "picking a crisp pack did not set the preview class"
         shot("51-pack-card", full=True)
         pack_card.locator("select").select_option("")
         pg.wait_for_selector("text=No pack: the style lock stands on its own")
         assert r.api("/info")[1]["registry"]["pack"] is None
         assert "preview-crisp" not in pg.evaluate("document.body.className")
-        go("/coverage?show=build")  # same page: reloads, so the pick must survive a fresh /info
+        go("/build?show=setups")  # same page: reloads, so the pick must survive a fresh /info
         pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
         go("/jobs")
         pg.wait_for_selector("text=Tell me when work finishes")
         shot("25-work-list")
-    r.step("coverage: game slots and the Build list (Broken first, mark a setup); work list", coverage)
+    r.step("coverage: game slots; the Build page (list Broken first, mark a setup from the picker); work list", coverage)
 
     def verify():
         before = r.api("/verify")[1]
         assert before["pending"], "nothing pending to verify"
         go("/verify")
         pg.wait_for_selector("text=still to check")
-        assert pg.inner_text("#view").count("It works") == len(before["pending"])
+        assert pg.locator(".verify-row").count() == len(before["pending"]) + len(before["plan"])
+        assert pg.locator(".verify-row button.good").count() == len(before["pending"])
         assert f"{before['checked']} of {before['total']} checked" in pg.inner_text("#view")
         shot("38-verify", full=True)
         pg.locator(".verify-row button.good").first.click()
@@ -804,8 +810,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "Variation number" in view and str(seed) in view, view
         pg.click("button:has-text('The checker missed this')")
         pg.wait_for_selector("#sheet:has-text('The checker missed this')")
-        assert "one_thing" in pg.inner_text("#sheet"), "sheet did not offer the checklist traits"
-        pg.click("#sheet button:has-text('one_thing')")
+        assert "Exactly one subject" in pg.inner_text("#sheet"), "sheet did not offer the checklist traits in plain words"
+        assert "one_thing" not in pg.inner_text("#sheet"), "sheet still shows a raw checklist id"
+        pg.click("#sheet button:has-text('Exactly one subject')")
         pg.fill("#sheet textarea", "the arms are bent, not straight out")
         shot("44-miss-sheet", full=True)
         pg.click("#sheet button:has-text('Flag the miss')")
@@ -813,14 +820,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("#sheet a:has-text('See your reports')")
         pg.wait_for_selector("text=Checker misses by trait")
         view = pg.inner_text("#view")
-        assert "one_thing — missed 1 time" in view, view
+        assert "Exactly one subject — missed 1 time" in view, view
         assert "Checker miss" in view
         assert "the arms are bent, not straight out" in view
         shot("45-miss-list", full=True)
         # A miss never changes a mark by itself.
         assert r.api("/status")[1]["marks"] == before, "filing a miss changed a mark"
         out = r.api("/feedback")[1]
-        assert out["checker_misses"] == [{"trait": "one_thing", "count": 1}], out["checker_misses"]
+        assert out["checker_misses"] == [{"trait": "one_thing", "label": "Exactly one subject", "count": 1}], out["checker_misses"]
     r.step("checker miss: the picture offers the miss button, the trait files, counts show, no mark changes", checker_miss)
 
     def ask_miss():
@@ -846,26 +853,27 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             [asid, pic_step["id"], pic])
         pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
         assert pg.locator("#sheet img").count(), "the sheet did not show the job's picture"
-        assert "one_thing" in pg.inner_text("#sheet"), "the sheet did not show the checklist traits"
+        assert "Exactly one subject" in pg.inner_text("#sheet"), "the sheet did not show the checklist traits in plain words"
+        assert "one_thing" not in pg.inner_text("#sheet"), "the sheet still shows a raw checklist id"
         assert pg.locator("#sheet button:has-text('The checker missed this')").count(), "the sheet offered no miss button"
         shot("46-ask-miss-sheet", full=True)
         pg.click("#sheet button:has-text('The checker missed this')")
         pg.wait_for_selector("#sheet:has-text('The checker missed this')")
-        pg.click("#sheet button:has-text('one_thing')")
+        pg.click("#sheet button:has-text('Exactly one subject')")
         pg.fill("#sheet textarea", "the arms are bent, not straight out")
         pg.click("#sheet button:has-text('Flag the miss')")
         pg.wait_for_selector("#sheet:has-text('Miss flagged')")
         pg.click("#sheet a:has-text('See your reports')")
         pg.wait_for_selector("text=Checker misses by trait")
         view = pg.inner_text("#view")
-        # The checker_miss step already filed one_thing once in this game, so this second miss makes two.
-        assert "one_thing — missed 2 times" in view, view
+        # The checker_miss step already filed that trait once in this game, so this second miss makes two.
+        assert "Exactly one subject — missed 2 times" in view, view
         assert "the arms are bent, not straight out" in view
         shot("47-ask-miss-list", full=True)
         # A miss filed from the sheet never changes a mark by itself.
         assert r.api("/status")[1]["marks"] == before, "filing a miss from the sheet changed a mark"
         out = r.api("/feedback")[1]
-        assert out["checker_misses"] == [{"trait": "one_thing", "count": 2}], out["checker_misses"]
+        assert out["checker_misses"] == [{"trait": "one_thing", "label": "Exactly one subject", "count": 2}], out["checker_misses"]
     r.step("did that work: the sheet shows the job's pictures and traits; the miss button files without changing a mark", ask_miss)
 
     def steps_editor():
