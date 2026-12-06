@@ -247,6 +247,22 @@ class McpCase(unittest.TestCase):
         bad.write_text("schema: dd.nope/1\n", encoding="utf-8")
         self.assertTrue(self.call("brick", {"path": str(bad)}).get("isError"))
 
+    def test_bricks_tool_lists_game_bricks(self):
+        game_bricks = self.root / "depthdriver" / "bricks"
+        (game_bricks / "paperdoll").mkdir(parents=True)
+        (game_bricks / "paperdoll" / "brick.yaml").write_text(
+            "schema: dd.bricks/1\nid: paperdoll\nversion: 1.2.0\nlabel: Layered paper-doll\n"
+            "steps:\n- {id: pieces}\n- {id: offsets}\n", encoding="utf-8")
+        (game_bricks / "broken").mkdir()
+        (game_bricks / "broken" / "brick.yaml").write_text("schema: dd.nope/1\n", encoding="utf-8")
+        out = self.call("bricks", {})
+        self.assertEqual([b["id"] for b in out["bricks"]], ["paperdoll"])
+        self.assertEqual(out["bricks"][0]["source"], "game")
+        self.assertEqual(out["bricks"][0]["steps"], ["pieces", "offsets"])
+        self.assertEqual(out["total"], 1)
+        self.assertEqual(len(out["broken"]), 1)
+        self.assertIn("unknown brick schema", out["broken"][0]["problem"])
+
     def test_build_and_roadmap(self):
         build = self.call("build", {})
         self.assertIn("untested", build["counts"])

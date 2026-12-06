@@ -1,17 +1,18 @@
 """Brick records: the reusable step building blocks (schema dd.bricks/1).
 
-Bricks are not built yet — no loader reads brick files today. This module is
-the naming contract the loader will use when it lands, and the alias that
-keeps old records loading: the old working spelling was `subflow` (schema
-dd.subflow/1, record key `blocks:`), renamed to `bricks` (schema dd.bricks/1,
-record key `bricks:`) in the bricks-rename change. A file written under the
-old spelling loads and behaves as the new name.
+The registry lists brick files — in the game under `depthdriver/bricks/<id>/`
+(found first) and in-repo under `bricks/<id>/` — and one file loads through
+`load_brick`. The old working spelling was `subflow` (schema dd.subflow/1,
+record key `blocks:`), renamed to `bricks` (schema dd.bricks/1, record key
+`bricks:`) in the bricks-rename change. A file written under the old spelling
+loads and behaves as the new name. Expanding a type's `include:` lines into
+steps is still later work; the list is what the MCP server reads today.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-from depthdriver import yamlio
+from depthdriver import shared, yamlio
 
 SCHEMA = "dd.bricks/1"
 OLD_SCHEMA = "dd.subflow/1"
@@ -47,6 +48,53 @@ def normalize_brick(doc: object) -> dict:
 def load_brick(path: str | Path) -> dict:
     """Load a brick file from disk and return it in the new spelling."""
     return normalize_brick(yamlio.load(Path(path)))
+
+
+def _scan(root: Path, source: str, prefix: str, seen: set, bricks: list, broken: list) -> None:
+    """One tier of bricks: every `<dir>/<id>/brick.yaml` under `root`."""
+    if not root.is_dir():
+        return
+    for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+        path = folder / "brick.yaml"
+        if not path.is_file():
+            continue
+        rel = f"{prefix}/{folder.name}/brick.yaml"
+        try:
+            doc = load_brick(path)
+        except (OSError, ValueError) as exc:
+            broken.append({"path": rel, "problem": str(exc)})
+            continue
+        bid = str(doc.get("id") or folder.name)
+        if bid in seen:
+            continue  # an earlier tier already named this brick; the game is found first
+        seen.add(bid)
+        bricks.append({
+            "id": bid,
+            "version": doc.get("version"),
+            "label": doc.get("label", ""),
+            "about": doc.get("about", ""),
+            "source": source,
+            "path": rel,
+            "steps": [s["id"] for s in doc.get("steps") or []
+                      if isinstance(s, dict) and s.get("id")],
+        })
+
+
+def list_bricks(game_root: str | Path) -> dict:
+    """Every brick DepthDriver can list, as summaries an agent can read.
+
+    The game's own bricks (`depthdriver/bricks/<id>/brick.yaml`) come first;
+    in-repo bricks (`bricks/<id>/brick.yaml`) fill in the ids the game does
+    not name. A brick file that will not load is listed under `broken` with
+    the reason in plain words, and never breaks the list.
+    """
+    game_root = Path(game_root)
+    bricks: list[dict] = []
+    broken: list[dict] = []
+    seen: set[str] = set()
+    _scan(game_root / "depthdriver" / "bricks", "game", "depthdriver/bricks", seen, bricks, broken)
+    _scan(shared("bricks"), "builtin", "bricks", seen, bricks, broken)
+    return {"bricks": bricks, "broken": broken}
 
 
 def normalize_brick_refs(record: object) -> dict:
