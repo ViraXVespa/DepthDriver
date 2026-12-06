@@ -422,8 +422,8 @@ items:
   area: studio
   priority: medium
   want: >-
-    Decide how tags are picked: written by hand, or suggested by a local
-    model for a person to accept. Open question 42 in the design doc.
+    Decided 2026-12-06 (Q42): tags are suggested by a local model by default,
+    for a person to accept; hand-written tags stay as an alternate route/option.
     Follow-up from studio lore upload (PR #40).
   milestone: null
   roadmap_only: true
