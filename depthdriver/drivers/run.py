@@ -13,6 +13,10 @@ the random seed (an explicit ``seed`` wins over a settings seed); settings width
 the matching side of ``size`` (an icon's 128x128, say), keeping the other side from ``size``.
 For a Qwen workflow a square run size sets the encode resolution instead of the game's
 ``source_px``. Unknown setting keys are refused in plain words.
+
+The plan records what it actually used in ``used``: the numeric settings that reached the
+workflow (seed, steps, strength, width, height — only the ones the workflow takes), so a
+run can be repeated from the record, and the seed is never lost when it was rolled.
 """
 from __future__ import annotations
 
@@ -40,6 +44,7 @@ class Plan:
     composed: dict
     uploads: list[Path] = field(default_factory=list)
     dest: Path | None = None
+    used: dict = field(default_factory=dict)  # the settings that actually reached the workflow
 
 
 def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
@@ -125,6 +130,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         values["strength"] = clean["strength"]
     have = {n[3:] for n in W.inputs(ui)}
     values = {k: v for k, v in values.items() if k in have}
+    used = {k: v for k, v in values.items() if k in SETTING_KEYS}
     api = W.to_api(ui, values, set_widgets=set_widgets)
     if any(n.get("class_type") == "TextEncodeQwenImage21" for n in api.values()):
         qwen_size = width if width is not None and width == height else int(game.export.get("source_px") or 0) or None
@@ -140,7 +146,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         uploads = uploads + [Path(mesh)]
     if mask is not None and "mask" in have:
         uploads = uploads + [Path(mask)]
-    return Plan(workflow=w, api=api, composed=composed, uploads=uploads)
+    return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used)
 
 
 def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800, **kw) -> Plan:

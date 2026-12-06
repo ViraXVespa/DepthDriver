@@ -730,6 +730,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go(f"/s/{msid}/step/{pic_step['id']}/pic?path={urllib.parse.quote(pic, safe='')}")
         pg.wait_for_selector("button:has-text('The checker missed this')")
         shot("43-miss-button")
+        # The generation's result shows the seed it was made with, so it can be reused by hand.
+        seed = pics[0]["seed"]
+        assert isinstance(seed, int), pics[0]
+        pg.click("summary:has-text('Details')")
+        view = pg.inner_text("#view")
+        assert "Variation number" in view and str(seed) in view, view
         pg.click("button:has-text('The checker missed this')")
         pg.wait_for_selector("#sheet:has-text('The checker missed this')")
         assert "one_thing" in pg.inner_text("#sheet"), "sheet did not offer the checklist traits"

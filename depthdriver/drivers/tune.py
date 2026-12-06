@@ -5,6 +5,10 @@ correction (the checklist's fix library, or a proportion measure's small-step se
 turn, and a repeated miss edits the newest still rather than redrawing. A role whose flow is ``rebuild`` stops
 instead of editing. The report (report.json + report.md next to the turns) keeps every in-between picture.
 
+``run_tune`` takes the seed the starting picture was made with and records the seed each turn used
+(turn N was made with seed + N), so a tune can be repeated from the record; ``comfy_editor`` takes
+the same seed and moves it on by one each turn.
+
 ``review(path) -> {verdict, failed, checks, [clauses], [proportion]}`` and
 ``edit(prompt, negatives, turn, current_path, target_path) -> path`` are callables, so the loop runs without a
 model; ``comfy_editor`` builds the real edit from the catalog's edit workflow (drivers/run.py).
@@ -32,8 +36,14 @@ def edit_prompt(adds: list[str]) -> str:
 
 
 def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Callable[[Path], dict], edit: Callable,
-             *, turns: int = DEFAULT_TURNS, first_review: dict | None = None, gates: dict | None = None) -> dict:
-    """Drive review and an edit of the current still until pass, hold, rebuild, error, or the turn limit."""
+             *, turns: int = DEFAULT_TURNS, first_review: dict | None = None, gates: dict | None = None,
+             seed: int | None = None) -> dict:
+    """Drive review and an edit of the current still until pass, hold, rebuild, error, or the turn limit.
+
+    `seed` is the seed the starting picture was made with. Each step records the seed the picture it
+    reviewed was made with (turn N used seed + N), and the report records the base seed, so the tune
+    can be repeated from the record.
+    """
     image, dest = Path(image), Path(dest)
     if turns < 1:
         raise ValueError("turns must be at least 1")
@@ -44,7 +54,8 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
     current = dest / "turn-0.png"
     shutil.copy2(image, current)
     report: dict = {"schema": "dd.tune/1", "role": role, "status": "error", "turns": 0, "limit": turns,
-                    "image": "turn-0.png", "steps": []}
+                    "image": "turn-0.png", "steps": [],
+                    **({"seed": seed} if seed is not None else {})}
     made = 0
     while True:
         reviewed = first_review if first_review is not None and not report["steps"] else review(current)
@@ -53,6 +64,8 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
         if not isinstance(failed, list):
             raise ValueError("review has no failed list")
         step = _step(len(report["steps"]), current.name, reviewed)
+        if seed is not None:
+            step["seed"] = seed + step["turn"]
         report["steps"].append(step)
         report["image"] = current.name
         replace = None
@@ -146,6 +159,8 @@ def _write_report(dest: Path, report: dict) -> None:
         lines.append("")
         failed = ", ".join(step["failed"]) or "none"
         lines.append(f"{step['verdict'].upper()} failed={failed}")
+        if "seed" in step:
+            lines.append(f"Seed {step['seed']}.")
         for cid, reason in (step.get("reasons") or {}).items():
             if reason:
                 lines.append(f"- {cid}: {reason}")
