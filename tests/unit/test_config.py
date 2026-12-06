@@ -279,7 +279,7 @@ class Catalogs(unittest.TestCase):
         import copy
 
         bad = copy.deepcopy(buildlist.spec())
-        next(i for i in bad["items"] if i["id"] == "game-data").pop("priority")
+        next(i for i in bad["items"] if i["id"] == "interaction-history").pop("priority")
         self.assertTrue(any("missing priority" in p for p in validate(bad, "spec")), validate(bad, "spec"))
         bad = copy.deepcopy(buildlist.spec())
         next(i for i in bad["items"] if i["id"] == "style-packs")["area"] = "misc"
@@ -326,11 +326,17 @@ class Catalogs(unittest.TestCase):
         # no-hardware action is wired), so it is not re-pinned here.
         self.assertLess(acts.index("### M6"), acts.index("(`wang`"))
         self.assertLess(acts.index("(`wang`"), acts.index("### M7"))
-        # Open spec items group by milestone (M3, M4, M5, M8) then Not scheduled, and keep the
-        # needs split inside each group.
+        # Open spec items group by milestone (M10, M3, M4, M5, M8) then Not scheduled, and keep the
+        # needs split inside each group. M10 is the current phase (no GPU needed); M3 holds the
+        # GPU picture work and the VRAM measurement; Not scheduled keeps only the two deliberate
+        # leftovers (mcp-job-control is pending verification, interaction-history is deferred).
+        self.assertLess(items.index("### M10"), items.index("### M3"))
         self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
-        self.assertLess(items.index("### Not scheduled"), items.index("(`game-data`"))
-        self.assertLess(items.index("(`game-data`"), items.index("(`measure-estimates`"))
+        self.assertLess(items.index("### M10"), items.index("(`game-data`"))
+        self.assertLess(items.index("(`game-data`"), items.index("### M3"))
+        self.assertLess(items.index("### M3"), items.index("(`measure-estimates`"))
+        self.assertLess(items.index("### Not scheduled"), items.index("(`mcp-job-control`"))
+        self.assertLess(items.index("### Not scheduled"), items.index("(`interaction-history`"))
 
     def test_roadmap_orders_unscheduled_items_high_first(self):
         from depthdriver.core import buildlist
@@ -361,9 +367,12 @@ class Catalogs(unittest.TestCase):
         from depthdriver.core import buildlist
 
         # M1 and M2 are done; M3 is in progress (scunet has no saved workflow, starter-model is
-        # blocked, studio-drivers still has unwired actions); M4 and later are planned, blank.
-        self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4")],
-                         ["Done", "Done", "In Progress", ""])
+        # blocked, studio-drivers still has unwired actions); M10 is the current phase, also in
+        # progress; M4 and later are planned, blank.
+        self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4", "M10")],
+                         ["Done", "Done", "In Progress", "", "In Progress"])
+        self.assertEqual([buildlist.milestone_state(m) for m in ("M5", "M6", "M7", "M8", "M9")],
+                         ["", "", "", "", ""])
         self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
         states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
         self.assertEqual(states["studio-drivers"], "in-progress")
@@ -371,6 +380,7 @@ class Catalogs(unittest.TestCase):
         self.assertNotIn("mark-the-model", states)
         road = buildlist.roadmap_markdown()
         self.assertIn("| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker.", road)
+        self.assertIn("| M10 | Current work that does not need a GPU:", road)
         self.assertIn("| In Progress |", road)
         self.assertIn("(`studio-drivers`, roadmap only, in progress)", road)
 
