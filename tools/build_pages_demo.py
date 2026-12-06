@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Build the GitHub Pages demo of the studio in practice mode.
+
+Assembles a static demo of the studio: the real frontend (depthdriver/studio/web/)
+plus a JS demo shim (tools/pages_demo/demo-api.js) that answers the studio API
+(/api/studio/...) from demo data in the browser, so the demo runs on static
+hosting with no server. The demo game is the minigame fixture, run through the
+real practice-mode backend once at build time; its answers are snapshotted
+into demo-data.json, and the pictures jobs make come from a small pool of
+generated placeholder files.
+
+The demo is generated output: never edit the output dir by hand, and never
+copy the shim into depthdriver/studio/web/ — the real studio must not change.
+The build also rewrites fileUrl in the *copied* api.js so pictures load as
+plain static files (a <img> src is not a fetch call, so the shim cannot
+intercept it); the real api.js is untouched.
+
+    python tools/build_pages_demo.py [--out DIR] [--game DIR]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from depthdriver.config.load import load_game  # noqa: E402
+from depthdriver.core.jobs import Job, Registry  # noqa: E402
+from depthdriver.studio import fakes  # noqa: E402
+from depthdriver.studio.api import Api  # noqa: E402
+from depthdriver.studio.sim import SimBackend  # noqa: E402
+
+WEB_DIR = REPO / "depthdriver" / "studio" / "web"
+SHIM = REPO / "tools" / "pages_demo" / "demo-api.js"
+FIXTURE = REPO / "tests" / "fixtures" / "minigame"
+
+FIXED_TIME = "2026-12-06T00:00"
+TIME_KEYS = {"at", "created", "finished", "exported_at", "done_at", "reopened_at", "seen_at", "updated"}
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".glb", ".wav")
+
+# The fileUrl line in depthdriver/studio/web/js/api.js, and what the demo's
+# copy says instead: a plain relative path, so <img> and <audio> load the file
+# from static hosting. The build fails loudly if the line is not found, so a
+# change to api.js cannot silently leave the demo pointing at /api/studio/file.
+FILEURL_REAL = 'return "/api/studio/file?path=" + encodeURIComponent(path) + (bust ? "&t=" + Math.round(bust) : "");'
+FILEURL_DEMO = 'return path + (bust ? "?t=" + Math.round(bust) : ""); // demo build: static files, no server'
+
+
+def scrub(value):
+    """Replace volatile values so rebuilds are stable: fixed timestamps, zero
+    mtimes, no builder name. The demo data is made up; its dates do not matter."""
+    if isinstance(value, dict):
+        out = {}
+        for key, val in value.items():
+            if key in TIME_KEYS:
+                out[key] = FIXED_TIME if isinstance(val, str) else 0
+            elif key == "mtime":
+                out[key] = 0
+            elif key == "by":
+                out[key] = None
+            else:
+                out[key] = scrub(val)
+        return out
+    if isinstance(value, list):
+        return [scrub(v) for v in value]
+    return value
+
+
+def build(out: Path, game_dir: Path) -> dict:
+    tmp = Path(tempfile.mkdtemp(prefix="pages-demo-"))
+    try:
+        game_root = tmp / "game"
+        shutil.copytree(game_dir, game_root)
+        game = load_game(game_root)
+        backend = SimBackend(game)
+        registry = Registry(backend.layout.wip / "_studio" / "jobs.json")
+        api = Api(backend, registry)
+
+        def call(method: str, path: str, body: dict | None = None) -> dict:
+            status, data = api.handle(method, "/api/studio" + path, body or {})
+            if status != 200:
+                raise RuntimeError(f"{method} {path} -> {status}: {data}")
+            return data
+
+        # One lore subject for the shim to clone when the demo uploads lore,
+        # one picture with a review on the hero, and two seeded reports so the
+        # feedback list and the checker-miss card are not empty.
+        backend.store.create("lore", "Demo Lore", "sim-lore")
+        hero = backend._load("sim-hero")
+        step = "body"
+        job = Job("generate", "sim-hero", {}, gpu=False, simulated=True)
+        job.id = "dead00000001"  # fixed, so rebuilds are stable
+        job.step = step
+        still = fakes.still_png(backend.wip() / "gen" / "sim-hero-sim-front.png",
+                                label="Sim Hero", view="front", seed=11)
+        backend.register("sim-hero", [still], job, extras=[{"seed": 11, "settings": {}}])
+        checks = backend._checks("isolated")
+        review = fakes.review(checks, seed=11)
+        backend._write_review(backend.rel(still), "isolated", review)
+        backend.file_feedback({"kind": "gap", "words": "Demo report: the hero's front picture is missing a sword.",
+                               "location": {"subject_id": "sim-hero", "step_id": step}})
+        backend.file_feedback({"kind": "checker-miss", "trait": "Exactly one subject", "checker_said": "passed",
+                               "words": "Demo report: the checker passed this, but there are two figures in the picture.",
+                               "location": {"subject_id": "sim-hero", "step_id": step, "image": backend.rel(still)}})
+        setups = call("GET", "/info")["registry"]["setups"]
+        first_setup = next(iter(setups))
+        backend.set_mark({"scope": "workflows", "key": first_setup, "state": "working",
+                          "note": "Demo mark: this setup works in practice mode."})
+        # Tags on the demo subjects, so the tag pool the adjust panel offers is not empty.
+        from depthdriver.data import set_field as data_set
+
+        data_set(backend.store, "hero", "sim-hero", "tags", ["hero", "tiny"])
+        data_set(backend.store, "slime", "sim-slime", "tags", ["slime", "tiny"])
+        data_set(backend.store, "coin", "sim-coin", "tags", ["coin", "shiny"])
+
+        info = call("GET", "/info")
+        info["me"] = None  # never leak the builder's name into the demo
+        subjects = call("GET", "/subjects")["subjects"]
+        data = {
+            "info": info,
+            "subjects": subjects,
+            "shows": {s["id"]: call("GET", f"/subjects/{s['id']}") for s in subjects},
+            "coverage": call("GET", "/coverage"),
+            "build": call("GET", "/build"),
+            "verify": call("GET", "/verify"),
+            "prompts": call("GET", "/prompts"),
+            "marks": call("GET", "/status")["marks"],
+            "feedback": call("GET", "/feedback"),
+            "tags": {s["id"]: call("GET", f"/data/{s['type']}/{s['id']}/tags") for s in subjects},
+        }
+        data["status_build_file"] = call("GET", "/status")["build_file"]
+        # Fixed report ids (the backend picks random ones); the demo must rebuild identically.
+        for i, report in enumerate(data["feedback"]["reports"]):
+            report["id"] = f"dead000{i + 1}"
+
+        if out.exists():
+            shutil.rmtree(out)
+        files_dir = out / "files"
+        files_dir.mkdir(parents=True)
+
+        def rewrite(value):
+            """A game-relative file the snapshot points at becomes files/<name>,
+            copied into the output so the demo serves it as a static file."""
+            if isinstance(value, dict):
+                return {k: rewrite(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [rewrite(v) for v in value]
+            if isinstance(value, str) and value.startswith("files/"):
+                return value
+            if isinstance(value, str) and value.lower().endswith(IMAGE_EXTS):
+                src = game_root / value
+                if src.is_file():
+                    dest = files_dir / src.name
+                    if not dest.is_file():
+                        shutil.copy2(src, dest)
+                    return f"files/{src.name}"
+            return value
+
+        data = rewrite(data)
+
+        # The picture pool jobs draw from: one per demo subject, plus spares.
+        pool = []
+        for name, label, seed, view, sid in [
+            ("hero-1", "Sim Hero", 21, "front", "sim-hero"),
+            ("hero-2", "Sim Hero", 22, "front", "sim-hero"),
+            ("hero-3", "Sim Hero", 23, "front", "sim-hero"),
+            ("hero-side", "Sim Hero", 24, "left", "sim-hero"),
+            ("slime-1", "Sim Slime", 31, "front", "sim-slime"),
+            ("coin-1", "Sim Coin", 41, "front", "sim-coin"),
+        ]:
+            path = fakes.still_png(files_dir / f"{name}.png", label=label, view=view, seed=seed)
+            pool.append({"path": f"files/{name}.png", "label": label, "seed": seed,
+                         "view": view, "subject": sid, "size": path.stat().st_size})
+        fakes.tpose_glb(files_dir / "body.glb")
+        fakes.silent_wav(files_dir / "sound.wav")
+        fakes.wang_sheet(files_dir / "wang-sheet.png", kind="wang-corner-16", a="a", b="b", size=128, seed=51)
+        fakes.wang_preview(files_dir / "wang-preview.png", kind="wang-corner-16", seed=51)
+        data["files"] = {"stills": pool, "glb": "files/body.glb", "wav": "files/sound.wav",
+                         "wang_sheet": "files/wang-sheet.png", "wang_preview": "files/wang-preview.png"}
+
+        shutil.copytree(WEB_DIR, out, dirs_exist_ok=True)
+        shutil.copy2(SHIM, out / "js" / "demo-api.js")
+        (out / "demo-data.json").write_text(
+            json.dumps(scrub(data), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        index = out / "index.html"
+        html = index.read_text(encoding="utf-8")
+        tag = '<script type="module" src="js/app.js"></script>'
+        if tag not in html:
+            raise RuntimeError("index.html does not load js/app.js as expected")
+        index.write_text(html.replace(tag, '<script src="js/demo-api.js"></script>\n  ' + tag),
+                         encoding="utf-8")
+        api_js = out / "js" / "api.js"
+        api_text = api_js.read_text(encoding="utf-8")
+        if FILEURL_REAL not in api_text:
+            raise RuntimeError("js/api.js fileUrl line changed; update FILEURL_REAL in tools/build_pages_demo.py")
+        api_js.write_text(api_text.replace(FILEURL_REAL, FILEURL_DEMO), encoding="utf-8")
+        return {"out": str(out), "subjects": len(subjects),
+                "files": len(list(files_dir.iterdir()))}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", default="dist/pages-demo", help="output directory for the demo")
+    parser.add_argument("--game", default=str(FIXTURE), help="game to snapshot (default: the minigame fixture)")
+    args = parser.parse_args()
+    result = build(Path(args.out), Path(args.game))
+    print(f"wrote {result['out']} ({result['subjects']} subjects, {result['files']} files)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
