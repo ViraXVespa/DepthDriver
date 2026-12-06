@@ -5,8 +5,9 @@ The registry lists brick files — in the game under `depthdriver/bricks/<id>/`
 `load_brick`. The old working spelling was `subflow` (schema dd.subflow/1,
 record key `blocks:`), renamed to `bricks` (schema dd.bricks/1, record key
 `bricks:`) in the bricks-rename change. A file written under the old spelling
-loads and behaves as the new name. Expanding a type's `include:` lines into
-steps is still later work; the list is what the MCP server reads today.
+loads and behaves as the new name. `resolve_brick` loads one brick in full
+for a type's `include:` line; the expansion itself lives with type loading
+(`depthdriver/config/load.py`), where the params resolve.
 """
 from __future__ import annotations
 
@@ -95,6 +96,61 @@ def list_bricks(game_root: str | Path) -> dict:
     _scan(game_root / "depthdriver" / "bricks", "game", "depthdriver/bricks", seen, bricks, broken)
     _scan(shared("bricks"), "builtin", "bricks", seen, bricks, broken)
     return {"bricks": bricks, "broken": broken}
+
+
+def _version_key(version: object) -> tuple[int, ...]:
+    """A brick version as a comparable key: "1.10.0" over "1.9.0"; junk sorts as 0."""
+    out = []
+    for part in str(version or "0").split("."):
+        digits = "".join(c for c in part if c.isdigit())
+        out.append(int(digits) if digits else 0)
+    return tuple(out)
+
+
+def resolve_brick(game_root: str | Path, ref: object) -> dict:
+    """One brick file for an include line, as the full normalized document.
+
+    `ref` is `paperdoll` or `paperdoll@1` (a major-version pin, the newest
+    matching version wins). The game's own bricks are found first, then the
+    in-repo ones. The document gains `_dir` and `_path` for the folder it came
+    from. Refusals are plain words: no brick by that name, no version matching
+    the pin, or a file that will not load.
+    """
+    if not isinstance(ref, str) or not ref.strip():
+        raise ValueError("an include line names a brick, for example paperdoll@1")
+    name, _, pin = ref.strip().partition("@")
+    name, pin = name.strip(), pin.strip() or None
+    if not name:
+        raise ValueError(f"{ref!r} is not a brick name I can use (for example paperdoll@1)")
+    game_root = Path(game_root)
+    found: list[dict] = []
+    errors: list[str] = []
+    for root, source in ((game_root / "depthdriver" / "bricks", "game"), (shared("bricks"), "builtin")):
+        path = root / name / "brick.yaml"
+        if not path.is_file():
+            continue
+        try:
+            doc = load_brick(path)
+        except (OSError, ValueError) as exc:
+            errors.append(str(exc))
+            continue
+        if str(doc.get("id") or name) != name:
+            errors.append(f"{path}: the brick inside is called {doc.get('id')!r}, not {name!r}")
+            continue
+        doc["_dir"] = str(path.parent)
+        doc["_path"] = str(path)
+        doc["_source"] = source
+        found.append(doc)
+    if not found:
+        if errors:
+            raise ValueError(errors[0])
+        raise ValueError(f"no brick called {name!r} — see the bricks DepthDriver can list")
+    matching = [d for d in found if pin is None or str(d.get("version") or "").split(".")[0] == pin]
+    if not matching:
+        have = ", ".join(f"{d.get('version')} ({d['_source']})" for d in found)
+        raise ValueError(f"no version of brick {name!r} matches @{pin} (found {have})")
+    matching.sort(key=lambda d: (d["_source"] != "game", tuple(-n for n in _version_key(d.get("version")))))
+    return matching[0]
 
 
 def normalize_brick_refs(record: object) -> dict:
