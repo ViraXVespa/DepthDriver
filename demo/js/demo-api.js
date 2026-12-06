@@ -1011,11 +1011,21 @@
     counts.untested = untested.length;
     counts.missing = missing.length;
     counts.unwired = ((snap.counts || {}).unwired) || 0;
+    // The hardware subgroups, recomputed for the re-bucketed sections (the
+    // snapshot's other sections keep the groups they were built with).
+    var NEEDS_TITLES = { none: "No hardware needed", gpu: "Needs a GPU / ComfyUI" };
+    function groupsOf(rows) {
+      return ["none", "gpu"].filter(function (n) {
+        return rows.some(function (r) { return (r.needs === "gpu" ? "gpu" : "none") === n; });
+      }).map(function (n) {
+        return { needs: n, title: NEEDS_TITLES[n], rows: rows.filter(function (r) { return (r.needs === "gpu" ? "gpu" : "none") === n; }) };
+      });
+    }
     var sections = snap.sections.map(function (sec) {
-      if (sec.id === "broken") return Object.assign({}, sec, { rows: broken });
-      if (sec.id === "untested") return Object.assign({}, sec, { rows: untested });
-      if (sec.id === "missing") return Object.assign({}, sec, { rows: missing });
-      if (sec.id === "notes") return Object.assign({}, sec, { rows: notes });
+      if (sec.id === "broken") return Object.assign({}, sec, { rows: broken, groups: groupsOf(broken) });
+      if (sec.id === "untested") return Object.assign({}, sec, { rows: untested, groups: groupsOf(untested) });
+      if (sec.id === "missing") return Object.assign({}, sec, { rows: missing, groups: groupsOf(missing) });
+      if (sec.id === "notes") return Object.assign({}, sec, { rows: notes, groups: groupsOf(notes) });
       return sec;
     });
     return { path: snap.path, markdown: snap.markdown, current: true, marks: S.marks, counts: counts, sections: sections };
