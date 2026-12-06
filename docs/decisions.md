@@ -3,7 +3,7 @@
 Short, dated, final. State lives in `status.json`, not here.
 
 - 2026-12: Name is DepthDriver; command `dd`; package `depthdriver`.
-- 2026-12: Apache-2.0. Model weights are never shipped; the README links each model's license.
+- 2026-12: Apache-2.0. Model weights are never shipped; docs/MODELS.md links each model's license.
 - 2026-12: A game holds `depthdriver.toml` (TOML) plus a `depthdriver/` folder with YAML types, lists and recipes.
 - 2026-12: Generic starter types ship as templates; `dd init` copies them.
 - 2026-12: Subjects are committed in the game repo (`depthdriver/subjects/`); scratch (`depthdriver/wip/`) is not.
@@ -27,7 +27,7 @@ Short, dated, final. State lives in `status.json`, not here.
 - 2026-12-05: A thin MCP server over the same JSON API as `dd data` and `dd img` starts early, so agents use it in Build sessions and its mistakes shape the design.
 - 2026-12-05: Lore is a `lore` subject type, and markdown files can be uploaded in the studio and organized with associations. Lore and descriptions also act as a pool of tags that prompts can reference.
 - 2026-12-05: Scenario routes built from parts carry an "untested together" label but free assembly is never blocked; authors may add notes labeled anecdotal.
-- 2026-12-05: The "finish action" idea is replaced by a signal-chain model (stages, with steps that can sit at several positions, style packs supplying default chains). Draft in docs/design/part-b.md; its open questions are not decided.
+- 2026-12-05: The "finish action" idea is replaced by a signal-chain model (stages, with steps that can sit at several positions, style packs supplying default chains). Draft in docs/design/signal-chain.md; its open questions are listed in docs/design/design-questions.md.
 - 2026-12-05: Security and conduct reports go to viraxvespa@gmail.com; GitHub private vulnerability reporting is also wanted.
 - 2026-12-05: The reusable step building blocks are called **Bricks** (not 'blocks' or 'routers'). Code and file names used the old working spelling and were renamed to `bricks` in the bricks-rename change (spec item `bricks-rename`, done); old records still load through an alias.
 - 2026-12-05: Work is claimed before it starts: `/claim`, `/checkin` and `/release` comments on GitHub issues, run by a GitHub Action with the built-in token only. One claimant per issue, 10 open claims per person. The claimant opens a draft PR with `Closes #N` right away and pushes to it; with no activity (a push to the PR, a comment by the holder, or `/checkin`) there is a warning at 90 minutes and a release at 120, about, since the 30-minute sweep and GitHub's scheduler can run late (timings in `.github/claims.yml`). The next claimant continues from the released draft PR. PRs say `Closes #N`; a soft check warns when they do not.
