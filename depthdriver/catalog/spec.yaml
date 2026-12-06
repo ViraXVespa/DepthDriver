@@ -174,6 +174,7 @@ items:
   needs: none
   area: art
   priority: low
+  status: done
   want: >-
     Sprites get normal maps so 2D lights can shade them (Godot
     CanvasTexture.normal_texture + lights). Model-free in the reference
@@ -183,6 +184,13 @@ items:
     the same layout. The cheapest capability DepthDriver entirely lacks.
     Reimplement from scratch; SpriteKiln is GPLv3, so do not copy its code.
     Real confirmation needs the op run on a real sprite.
+    Done 2026-12-06 (PR #88): imaging/normal.py builds the height from a
+    chamfer-distance pillow inside the silhouette plus relief from the
+    picture's brightness and turns its slope into normals (OpenGL green-up);
+    wired as the normal-map action (takes a picture, makes a still, finish
+    work) with a normal-map op, a dd img tool, the real studio runner and
+    the practice-mode fake. Real confirmation still needs the op run on a
+    real sprite.
   milestone: M10
   roadmap_only: true
 - id: hold-to-edit

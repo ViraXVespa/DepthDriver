@@ -292,6 +292,13 @@ def t_snap(a):
     return {"palette_size": used, "outputs": [_save(out, _out(a, a.image, "snap"))]}
 
 
+def t_normal_map(a):
+    from . import normal
+    im = imgio.load(a.image)
+    out = normal.normal_map(im, a.strength, a.pillow, a.relief)
+    return {"size": list(out.size), "outputs": [_save(out, _out(a, a.image, "normal"))]}
+
+
 # ------------------------------------------------------------------ compare
 
 def _pair(a):
@@ -674,6 +681,12 @@ def _setup_snap(p):
     _a(p, "--space", choices=["lab", "rgb"], default="lab", help="how closeness is measured"); _out_flag(p)
 
 
+def _setup_normal_map(p):
+    _image(p); _a(p, "--strength", type=float, default=2.0, help="how steep the slopes read (0 makes a flat map)")
+    _a(p, "--pillow", type=float, default=1.0, help="how much the silhouette's rounded pillow counts (0 = none)")
+    _a(p, "--relief", type=float, default=1.0, help="how much the picture's own shading counts (0 = none)"); _out_flag(p)
+
+
 def _setup_diff(p):
     p.add_argument("a", help="before: a picture, or a folder of pictures")
     p.add_argument("b", help="after: a picture, or a folder (files are paired by name)")
@@ -795,6 +808,7 @@ tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, 
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
 tool("Colour", "palette", "dominant colours and how many colours are used", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours", t_snap, _setup_snap)
+tool("Colour", "normal-map", "make a normal map from the picture itself (silhouette pillow plus shading relief)", t_normal_map, _setup_normal_map)
 tool("Compare", "diff", "count and locate changed pixels between two pictures, or pair two folders by file name", t_diff, _setup_diff)
 tool("Compare", "heatmap", "a heat map of what changed between two pictures", t_heatmap, _setup_heatmap)
 tool("Compare", "overlay", "lay a source picture over a target at a scale and anchor point", t_overlay, _setup_overlay)
