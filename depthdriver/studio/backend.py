@@ -198,6 +198,8 @@ class Backend:
             "registry": self.registry(),
             "setting_keys": list(SETTING_KEYS),
             "roles": sorted((self.game.checks.get("roles") or {})),
+            "role_about": {r: str(role.get("about") or "") for r, role in
+                           (self.game.checks.get("roles") or {}).items() if isinstance(role, dict)},
             "canvas": int(self.game.export["canvas_px"]),
             "views": list(VIEWS),
             "store_root": self.rel(self.layout.subjects),
@@ -329,6 +331,8 @@ class Backend:
     def verify(self) -> dict:
         """Pending checks for the Verify screen: saved workflows and this game's step actions nobody has
         marked Working or Broken yet, each in plain words (what it is, what to do, what to look for).
+        Each row carries a `group` (the setup kind for workflows, the type and step for actions,
+        "Step kinds" for kinds) so the screen can fold the long list into sections.
         `checked` counts the ones already marked, so the screen can say \"X of Y checked\".
         `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
         pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
@@ -344,6 +348,7 @@ class Backend:
             if catalog.workflow_state(w) == "missing":
                 continue
             pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
+                            "group": KIND_WORDS.get(w["kind"], w["kind"]),
                             "about": (w.get("models") or {}).get("plain") or KIND_WORDS.get(w["kind"], w["kind"]),
                             "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."
                             + (" It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries."
@@ -366,7 +371,7 @@ class Backend:
                         how = f"Run it from the step ({spec['inputs']}) and check the result looks right."
                     else:
                         how = "Run it from the step and check the result looks right."
-                    pending.append({"scope": "actions", "key": key, "kind": "action",
+                    pending.append({"scope": "actions", "key": key, "kind": "action", "group": where,
                                     "title": f"{spec.get('label', a)} on {where}",
                                     "about": spec.get("about", ""), "how": how})
         kind_marks = marks.get("kinds", {})
@@ -380,7 +385,7 @@ class Backend:
             if state in ("working", "broken"):
                 checked += 1
                 continue
-            pending.append({"scope": "kinds", "key": kind, "kind": "kind",
+            pending.append({"scope": "kinds", "key": kind, "kind": "kind", "group": "Step kinds",
                             "title": f"{spec['label']} (kind)",
                             "about": "A step kind, used by: " + ", ".join(spec["actions"]),
                             "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
@@ -414,7 +419,14 @@ class Backend:
                 if row is not None:
                     rows.append((p.stat().st_mtime, row))
         rows.sort(key=lambda t: (t[1].get("at") or "", t[0], t[1].get("id") or ""), reverse=True)
-        return [row for _, row in rows]
+        out = [row for _, row in rows]
+        labels = self.check_labels()
+        for row in out:
+            if row.get("kind") == "checker-miss" and row.get("trait"):
+                # Reports filed before traits carried plain words may hold a raw checklist
+                # id; show the checklist's own words for it, never the id.
+                row["trait_label"] = labels.get(str(row["trait"]), str(row["trait"]))
+        return out
 
     def feedback_new_count(self) -> int:
         return sum(1 for r in self.feedback_list() if r.get("state") == "new")
@@ -430,7 +442,9 @@ class Backend:
                 continue
             trait = str(r.get("trait") or CHECKER_MISS_UNLISTED).strip() or CHECKER_MISS_UNLISTED
             counts[trait] = counts.get(trait, 0) + 1
-        return [{"trait": t, "count": n} for t, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+        labels = self.check_labels()
+        return [{"trait": t, "label": labels.get(t, t), "count": n}
+                for t, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
 
     def _feedback_where(self, loc: dict) -> str:
         """The location in plain words: subject name, step label, action — or the view name."""
@@ -1115,9 +1129,29 @@ class Backend:
         out.sort(key=lambda r: -r["mtime"])
         return out
 
+    def check_labels(self) -> dict[str, str]:
+        """Plain-words label for every checklist id, from the game's own checklist file:
+        the fix library's wording for the trait (what a good picture has) when the game
+        gives one, else the checklist row's own description of the failure. Surfaces that
+        show check results use these, so a raw id like `no_text` never reaches the screen."""
+        checks = self.game.checks or {}
+        out: dict[str, str] = {}
+        for role in (checks.get("roles") or {}).values():
+            if not isinstance(role, dict):
+                continue
+            for row in (role.get("checks") or []) + (role.get("optional") or []):
+                if isinstance(row, dict) and row.get("id") and row.get("fail_if"):
+                    out.setdefault(str(row["id"]), str(row["fail_if"]))
+        for cid, entry in (checks.get("fix_library") or {}).items():
+            add = (entry or {}).get("add") if isinstance(entry, dict) else None
+            if add:
+                out[str(cid)] = str(add).rstrip(".")
+        return out
+
     def reviews(self, doc: dict) -> list[dict]:
         import json
         base = self.wip() / "review"
+        labels = self.check_labels()
         out = []
         if base.is_dir():
             for p in sorted(base.glob(f"{doc['id']}*.json"), key=lambda q: -q.stat().st_mtime)[:20]:
@@ -1128,8 +1162,10 @@ class Backend:
                 except (OSError, ValueError):
                     continue
                 if isinstance(data, dict) and isinstance(data.get("checks"), list):
+                    labeled = [{**c, "label": labels[str(c["id"])]} if isinstance(c, dict)
+                               and str(c.get("id") or "") in labels else c for c in data["checks"]]
                     out.append({"path": self.rel(p), "mtime": p.stat().st_mtime, "verdict": data.get("verdict"),
-                                "role": data.get("role") or p.stem.split("-", 1)[-1], "checks": data["checks"],
+                                "role": data.get("role") or p.stem.split("-", 1)[-1], "checks": labeled,
                                 "clauses": data.get("clauses") or {},
                                 "image": data.get("image"), "simulated": bool(data.get("simulated"))})
         return out
