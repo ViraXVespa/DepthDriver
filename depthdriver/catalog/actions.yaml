@@ -586,6 +586,26 @@ actions:
       kind: still
       label: Picture
       required: true
+  normal-map:
+    label: Make a normal map
+    about: Makes a normal map from the picture itself, so 2D lights can shade it. No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [normal-map]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
   sheet:
     label: Pack the frames for the game
     about: Packs the approved animations into sheets for the game.

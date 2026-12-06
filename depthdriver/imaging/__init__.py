@@ -13,6 +13,7 @@ Modules
     clean      keep the main mass of a cut-out, clear specks
     resize     scale up and down without fringes, hard-edge rules for alpha
     palette    dominant colours, quantize, snap to a palette
+    normal     sprite normal maps from the picture itself (silhouette pillow + shading relief)
     stack      layer stacking (restack), sheets, frame alignment
     compare    pixel diff, heat map, source/target overlay and overlap, montage, motion
     key        chroma key (any key colour), plate repaint
