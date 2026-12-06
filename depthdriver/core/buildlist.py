@@ -2,6 +2,9 @@
 
   game     <game>/depthdriver/BUILD.md from the workflow catalog, the game's status.json and depthdriver.toml:
            Broken (with notes), Untested, Missing, the game's seams, open spec items, then step and action notes.
+           Each section's rows are split by hardware need (the same split as the roadmap: no hardware
+           needed vs needs a GPU / ComfyUI); every row carries its `needs`, and each section carries
+           `groups` so the studio's Build page renders the same subgroups.
   roadmap  DepthDriver's docs/ROADMAP.md from the catalogs alone (no game marks).
 Output is deterministic (no clock), so `dd build-list --check` can fail CI when a file is stale.
 """
@@ -184,6 +187,31 @@ def _row(md: str, kind: str, label: str, **extra: object) -> dict:
     return {"md": md, "kind": kind, "label": label, **extra}
 
 
+def _action_needs(action_id: str) -> str:
+    return needs_of(catalog.actions()[action_id], "action", action_id)
+
+
+def _kind_needs(kind_id: str) -> str:
+    """A kind's hardware need: a GPU when any of its actions needs one."""
+    if any(_action_needs(a) == "gpu" for a in chain.kinds()[kind_id]["actions"]):
+        return "gpu"
+    return "none"
+
+
+def _step_needs(game: Game, type_id: str, step_id: str) -> str:
+    """A step's hardware need: a GPU when any action the step offers needs one."""
+    for st in flow.plan(game, type_id):
+        if st["id"] == step_id:
+            return "gpu" if any(_action_needs(a) == "gpu" for a in st["actions"]) else "none"
+    return "none"
+
+
+def _groups(rows: list[dict]) -> list[dict]:
+    """One section's rows split by hardware need, in roadmap order, leaving out an empty group."""
+    return [{"needs": n, "title": NEEDS_WORDS[n], "rows": [r for r in rows if r.get("needs") == n]}
+            for n in ("none", "gpu") if any(r.get("needs") == n for r in rows)]
+
+
 def game_rows(game: Game, status: dict) -> dict:
     """The Build list as data: {"counts": {...}, "sections": [{id, title, about, rows}]}."""
     picks: dict[str, list[str]] = {}
@@ -196,7 +224,7 @@ def game_rows(game: Game, status: dict) -> dict:
     def wf(w: dict, mark: dict, port: bool = False) -> dict:
         return {"scope": "workflows", "key": w["id"], "models": (w.get("models") or {}).get("plain") or "",
                 "port": w.get("port"), "picked": bool(picks.get(w["id"])), "state": mark.get("state") or "untested",
-                "notes": list(mark.get("notes") or [])}
+                "needs": needs_of(w, "workflow", w["id"]), "notes": list(mark.get("notes") or [])}
 
     for w in catalog.workflows():
         mark = wf_marks.get(w["id"]) or {}
@@ -212,7 +240,8 @@ def game_rows(game: Game, status: dict) -> dict:
     for key, mark in sorted(act_marks.items()):
         if mark.get("state") == "broken" and _known(game, "actions", key):
             broken.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action)", "action", _action_label(game, key),
-                               scope="actions", key=key, state="broken", notes=list(mark.get("notes") or [])))
+                               scope="actions", key=key, state="broken", needs=_action_needs(key.split("/")[2]),
+                               notes=list(mark.get("notes") or [])))
         elif mark.get("state") == "working":
             working += 1
     for key, mark in sorted(kind_marks.items()):
@@ -221,7 +250,8 @@ def game_rows(game: Game, status: dict) -> dict:
         label = f"{chain.kinds()[key]['label']} (kind)"
         if mark.get("state") == "broken":
             broken.append(_row(f"- **{label}** (`{key}`, kind)", "kind", label,
-                               scope="kinds", key=key, state="broken", notes=list(mark.get("notes") or [])))
+                               scope="kinds", key=key, state="broken", needs=_kind_needs(key),
+                               notes=list(mark.get("notes") or [])))
         elif mark.get("state") == "working":
             working += 1
     for key, mark in sorted(inst_marks.items()):
@@ -231,7 +261,8 @@ def game_rows(game: Game, status: dict) -> dict:
         label = f"{_step_label(game, t, st)} (step)"
         if mark.get("state") == "broken":
             broken.append(_row(f"- **{label}** (`{key}`, step)", "instance", label,
-                               scope="instances", key=key, state="broken", notes=list(mark.get("notes") or [])))
+                               scope="instances", key=key, state="broken", needs=_step_needs(game, t, st),
+                               notes=list(mark.get("notes") or [])))
         elif mark.get("state") == "working":
             working += 1
     notes = []
@@ -239,7 +270,7 @@ def game_rows(game: Game, status: dict) -> dict:
         if mark.get("notes") and _known(game, "steps", key):
             t, st = key.split("/")
             notes.append(_row(f"- **{_step_label(game, t, st)}** (`{key}`, step)", "step", _step_label(game, t, st),
-                              scope="steps", key=key, notes=list(mark["notes"])))
+                              scope="steps", key=key, needs=_step_needs(game, t, st), notes=list(mark["notes"])))
     for w in catalog.workflows():
         mark = wf_marks.get(w["id"]) or {}
         if mark.get("state") != "broken" and mark.get("notes"):
@@ -248,18 +279,21 @@ def game_rows(game: Game, status: dict) -> dict:
     for key, mark in sorted(act_marks.items()):
         if mark.get("state") != "broken" and mark.get("notes") and _known(game, "actions", key):
             notes.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action, {mark.get('state') or 'untested'})", "action",
-                              _action_label(game, key), scope="actions", key=key, state=mark.get("state") or "untested", notes=list(mark["notes"])))
+                              _action_label(game, key), scope="actions", key=key, state=mark.get("state") or "untested",
+                              needs=_action_needs(key.split("/")[2]), notes=list(mark["notes"])))
     for key, mark in sorted(kind_marks.items()):
         if mark.get("state") != "broken" and mark.get("notes") and key in chain.kinds():
             label = f"{chain.kinds()[key]['label']} (kind)"
             notes.append(_row(f"- **{label}** (`{key}`, kind, {mark.get('state') or 'untested'})", "kind",
-                              label, scope="kinds", key=key, state=mark.get("state") or "untested", notes=list(mark["notes"])))
+                              label, scope="kinds", key=key, state=mark.get("state") or "untested",
+                              needs=_kind_needs(key), notes=list(mark["notes"])))
     for key, mark in sorted(inst_marks.items()):
         if mark.get("state") != "broken" and mark.get("notes") and _known(game, "instances", key):
             t, st = key.split("/")
             label = f"{_step_label(game, t, st)} (step)"
             notes.append(_row(f"- **{label}** (`{key}`, step, {mark.get('state') or 'untested'})", "instance",
-                              label, scope="instances", key=key, state=mark.get("state") or "untested", notes=list(mark["notes"])))
+                              label, scope="instances", key=key, state=mark.get("state") or "untested",
+                              needs=_step_needs(game, t, st), notes=list(mark["notes"])))
     unwired: dict[str, list[str]] = {}
     no_recipe: list[dict] = []
     undecided: list[dict] = []
@@ -268,7 +302,8 @@ def game_rows(game: Game, status: dict) -> dict:
         for st in flow.plan(game, t):
             where = _step_label(game, t, st["id"])
             if st.get("open_question"):
-                undecided.append(_row(f"- **{where}**: {st['open_question']}", "question", where, text=st["open_question"]))
+                undecided.append(_row(f"- **{where}**: {st['open_question']}", "question", where, text=st["open_question"],
+                                      needs="none"))
             for a in st["actions"]:
                 spec_a = acts.get(a) or {}
                 if not spec_a.get("wired"):
@@ -276,13 +311,15 @@ def game_rows(game: Game, status: dict) -> dict:
                 elif spec_a.get("recipe") and not game.recipe(t, st["id"]):
                     path = f"depthdriver/recipes/{t}/{st['id']}.yaml"
                     no_recipe.append(_row(f"- {spec_a['label']} on **{where}** needs a recipe (`{path}`)", "recipe",
-                                          f"{spec_a['label']} on {where}", text="Needs its default recipe."))
+                                          f"{spec_a['label']} on {where}", text="Needs its default recipe.",
+                                          needs=needs_of(spec_a, "action", a)))
     missing_actions = []
     for a, where in sorted(unwired.items(), key=lambda kv: (str(acts[kv[0]].get("port") or "M~"), kv[0])):
         port = acts[a].get("port") or "not scheduled"
         missing_actions.append(_row(f"- **{acts[a]['label']}** (`{a}`, arrives {port}): {len(where)} step"
                                     f"{'' if len(where) == 1 else 's'}: " + ", ".join(where),
-                                    "unwired", acts[a]["label"], key=a, port=acts[a].get("port"), where=where))
+                                    "unwired", acts[a]["label"], key=a, port=acts[a].get("port"), where=where,
+                                    needs=_action_needs(a)))
     items = open_items(roadmap=False)
     sections = [
         ("broken", "Broken", "Marked Broken in the studio, with the notes left there.", broken),
@@ -291,16 +328,17 @@ def game_rows(game: Game, status: dict) -> dict:
         ("unwired", "Missing actions", "Actions this game's steps offer that DepthDriver has not set up yet. Real mode says "
          "\"Not set up yet\" on each; practice mode runs them with made-up results.", missing_actions + no_recipe),
         ("seams", "Game seams", "Work this game still needs on its own side (`[[seams]]` in depthdriver.toml).",
-         [_row(f"- `{x['id']}`: {x['want']}", "seam", x["id"], text=x["want"]) for x in game.seams]),
+         [_row(f"- `{x['id']}`: {x['want']}", "seam", x["id"], text=x["want"], needs="none") for x in game.seams]),
         ("decide", "Still to decide", "Open questions written on this game's steps (`open_question` in the type files).", undecided),
         ("spec", "Open spec items", "DepthDriver features the plan still owes.",
          [_row(f"- **{i['title']}** (`{i['id']}`, {', '.join(item_bits(i))}): {i['want']}", "item", i["title"],
-               key=i["id"], port=i["milestone"], text=i["want"]) for i in items]),
+               key=i["id"], port=i["milestone"], text=i["want"], needs=needs_of(i, "spec item", i["id"])) for i in items]),
         ("notes", "Notes on steps and actions", "Notes left in the studio on rows that are not Broken.", notes),
     ]
     counts = {"working": working, "broken": len(broken), "untested": len(untested), "missing": len(missing),
               "unwired": len(missing_actions)}
-    return {"counts": counts, "sections": [{"id": i, "title": t, "about": ab, "rows": r} for i, t, ab, r in sections]}
+    return {"counts": counts, "sections": [{"id": i, "title": t, "about": ab, "rows": r, "groups": _groups(r)}
+                                            for i, t, ab, r in sections]}
 
 
 def game_markdown(game: Game, status: dict) -> str:
@@ -311,7 +349,8 @@ def game_markdown(game: Game, status: dict) -> str:
              "(the marks and notes set in the studio) and `depthdriver.toml`. Do not edit it by hand; the studio "
              "rewrites it whenever a mark or note changes, and `dd build-list --check` fails when it is stale.", "",
              "Work from the top: Broken first, then Untested, then Missing, then the game's seams. A workflow counts "
-             "once it opens in ComfyUI, carries the `DD:*` titles, has run once and is marked Working or Broken.", "",
+             "once it opens in ComfyUI, carries the `DD:*` titles, has run once and is marked Working or Broken. "
+             "Each section is split by hardware need, the same split as the roadmap.", "",
              f"Working: {c['working']}. Broken: {c['broken']}. Untested: {c['untested']}. Missing: {c['missing']} workflows, "
              f"{c['unwired']} actions.", ""]
     for sec in data["sections"]:
@@ -319,10 +358,12 @@ def game_markdown(game: Game, status: dict) -> str:
         if not sec["rows"]:
             lines.extend(["Nothing here.", ""])
             continue
-        for r in sec["rows"]:
-            lines.append(r["md"])
-            lines.extend(_notes(r))
-        lines.append("")
+        for group in sec["groups"]:
+            lines.extend([f"### {group['title']} ({len(group['rows'])})", ""])
+            for r in group["rows"]:
+                lines.append(r["md"])
+                lines.extend(_notes(r))
+            lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
 

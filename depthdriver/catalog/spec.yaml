@@ -559,11 +559,20 @@ items:
   needs: none
   area: studio
   priority: low
+  status: done
   want: >-
     The per-game BUILD.md shows the same split as the roadmap (no hardware
     needed vs needs a GPU / ComfyUI). Needs the studio Build page to render
     the subgroups too, so it is a UI change, not docs-only. Follow-up from
-    the M3 batch (PR #20).
+    the M3 batch (PR #20). Done 2026-12-06: every Build list row carries
+    its hardware need (workflows and spec items from their catalog `needs`,
+    actions from theirs, a kind or step from its actions — a GPU when any
+    of them needs one; game seams and still-to-decide questions need no
+    hardware), each section carries its `groups`, BUILD.md prints the two
+    headings inside every section, and the studio Build page renders the
+    same subgroups (the Pages demo shim recomputes them for the sections
+    it re-buckets). The list's contents and order inside a subgroup do
+    not change.
   milestone: M10
   roadmap_only: true
 - id: starter-models-comment
