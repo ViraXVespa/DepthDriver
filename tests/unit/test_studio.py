@@ -129,6 +129,30 @@ class Guards(unittest.TestCase):
         self.assertEqual(code, 400)
         self.assertIn("reserved", out["error"])
 
+    def test_lore_upload_show_and_typed_link(self):
+        import base64
+        api = make_api(self.game, True)
+        text = "# The Fall\n\nAsh covered the city."
+        code, out = api.handle("POST", "/api/studio/data/lore/upload",
+                               {"filename": "fall.md", "data": base64.b64encode(text.encode()).decode()})
+        self.assertEqual(code, 200, out)
+        lid = out["subject"]["id"]
+        self.assertEqual(lid, "the-fall")
+        code, out = api.handle("GET", f"/api/studio/subjects/{lid}", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual([f["id"] for f in out["facets"]], ["lore", "tags"])
+        self.assertEqual([r["id"] for r in out["relations"]], ["describes", "related"])
+        self.assertEqual(out["source_file"], "depthdriver/wip/_sim/subjects/lore/the-fall.md")
+        # The typed link form posts to the data layer, not the old mirrored links.
+        api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})
+        code, out = api.handle("POST", f"/api/studio/data/lore/{lid}/links",
+                               {"rel": "describes", "target": "hero/hero"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["subject"]["links"], [{"rel": "describes", "id": "hero"}])
+        code, out = api.handle("GET", "/api/studio/data/hero/hero/graph", {})
+        self.assertIn(("described_by", lid, "in"),
+                      [(n["rel"], n["id"], n["direction"]) for n in out["neighbours"]])
+
     def test_steps_gate(self):
         api = make_api(self.game, True)
         api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})
