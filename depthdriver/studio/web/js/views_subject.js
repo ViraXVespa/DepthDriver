@@ -38,8 +38,8 @@ function facetBlock(doc, spec, sourceFile) {
       if (!r.ok) return sugBox.replaceChildren(errorBox(r.data));
       const rows = (r.data.suggestions || []).map((tag) => {
         const box = h("input", { type: "checkbox", checked: true });
-        const input = h("input", { type: "text", value: tag });
-        return { box, input, row: h("label", { class: "field row" }, box, input) };
+        const input = h("input", { type: "text", value: tag, class: "grow" });
+        return { box, input, row: h("label", { class: "row" }, box, input) };
       });
       if (!rows.length) return sugBox.replaceChildren(
         h("p", { class: "small muted" }, "The model had no new tags to suggest. You can still write tags by hand above."));
