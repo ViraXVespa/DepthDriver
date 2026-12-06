@@ -779,6 +779,7 @@ class Backend:
         }
         scenario_label = ""
         if doc.get("scenario"):
+            from depthdriver.catalog import scenarios as scenarios_mod
             scenario = scenarios_mod.get_scenario(self.game.root, str(doc["scenario"]).rpartition("@")[0])
             scenario_label = (scenario or {}).get("label") or ""
         return {"subject": doc, "links": links, "stills": stills, "reviews": self.reviews(doc),
