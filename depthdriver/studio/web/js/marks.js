@@ -114,9 +114,13 @@ export function askCard(job, { onDone, compact } = {}) {
   const about = job.ask_about || {};
   const setup = about.workflow && app.info.registry.setups[about.workflow];
   const box = noteBox();
+  const markModel = h("input", { type: "checkbox" });
+  markModel.checked = true;
   const answer = async (state) => {
     if (state === "broken" && !box.value.trim()) { box.focus(); return toast("Say what went wrong first."); }
-    const res = await post(`/jobs/${job.id}/worked`, signed({ state, note: box.value.trim() || null }));
+    const body = { state, note: box.value.trim() || null };
+    if (setup && !markModel.checked) body.marks = ["action"];
+    const res = await post(`/jobs/${job.id}/worked`, signed(body));
     if (!res.ok) return showError(res);
     await loadMarks();
     toast(state === "working" ? "Marked working" : state === "broken" ? "Marked broken. It is at the top of the Build list." : "OK");
@@ -126,6 +130,8 @@ export function askCard(job, { onDone, compact } = {}) {
     h("h2", {}, "Did that work?"),
     h("p", { class: "small muted" }, "Your answer goes on the Build list, so whoever sets things up knows what to fix first."),
     setup ? h("p", { class: "small" }, "It used: ", h("b", {}, setup.label)) : null,
+    setup ? h("label", { class: "check card" }, markModel, h("span", {}, h("b", {}, "Mark the model too"),
+      h("small", { class: "help" }, " On: your answer marks this step's action and the model setup it used. Off: only the action is marked."))) : null,
     h("label", { class: "field" }, h("span", {}, "Notes"), box),
     h("div", { class: "btn-row" },
       h("button", { class: "btn good", onclick: () => answer("working") }, "It worked"),

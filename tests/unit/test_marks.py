@@ -96,8 +96,7 @@ class Marks(unittest.TestCase):
         self.assertNotIn("starter-model", text)
         self.assertNotIn("mark-the-model", text)
         self.assertIn("(`starter-model`, M3, roadmap only)", road)
-        self.assertIn("(`mark-the-model`, M3, roadmap only)", road)
-        self.assertIn("Mark the model too", road)
+        self.assertNotIn("(`mark-the-model`, M3, roadmap only)", road, "the checkbox landed, so the item is done")
 
 
 class DidThatWork(unittest.TestCase):
@@ -136,6 +135,14 @@ class DidThatWork(unittest.TestCase):
             self.assertEqual(self.w.call("POST", "/status", {"scope": scope, "key": key, "state": "working"})[0], 200)
         again = self.w.run("sim-coin", "generate", "art")
         self.assertFalse(again["ask"])
+
+    def test_worked_with_the_model_unmarked_marks_only_the_action(self):
+        job = self.make_art()
+        code, out = self.w.call("POST", f"/jobs/{job['id']}/worked", {"state": "working", "marks": ["action"]})
+        self.assertEqual(code, 200, out)
+        marks = self.w.call("GET", "/status")[1]["marks"]
+        self.assertEqual(marks["actions"]["coin/art/generate"]["state"], "working")
+        self.assertNotIn("qwen-int8", marks["workflows"], "the workflow keeps its old mark")
 
     def test_worked_needs_a_finished_job_and_a_known_state(self):
         job = self.make_art()
