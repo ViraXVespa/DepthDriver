@@ -57,6 +57,9 @@ def _show(doc: dict) -> None:
         props = {k: v for k, v in link.items() if k not in ("rel", "id")}
         extra = (" " + " ".join(f"{k}={v}" for k, v in props.items())) if props else ""
         print(f"  {link['rel']} -> {link['id']}{extra}")
+    edits = (doc.get("chain") or {}).get("edits") or []
+    if edits:
+        print(f"  chain edits: {len(edits)} (see the record's chain.edits, or set them with dd data set)")
 
 
 def cmd_get(args) -> int:
@@ -213,10 +216,10 @@ def add_parser(sub) -> None:
     f.add_argument("--game", default=argparse.SUPPRESS)
     f.add_argument("--json", action="store_true")
     f.set_defaults(fn=cmd_find)
-    t = d.add_parser("set", help="set one facet field, for example lore.description")
+    t = d.add_parser("set", help="set one facet field, for example lore.description; or chain.edits for the subject's step changes")
     t.add_argument("subject", help="the subject, as type/id")
-    t.add_argument("path", help="facet.field, or a list facet such as tags")
-    t.add_argument("value", help="the new value (JSON when it parses, else words; commas split a list facet)")
+    t.add_argument("path", help="facet.field, a list facet such as tags, or chain.edits")
+    t.add_argument("value", help="the new value (JSON when it parses, else words; commas split a list facet; chain.edits wants a JSON list of changes)")
     t.add_argument("--game", default=argparse.SUPPRESS)
     t.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
     t.add_argument("--json", action="store_true", help="print the whole record")
