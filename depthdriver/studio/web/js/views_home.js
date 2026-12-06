@@ -208,6 +208,48 @@ function modelPicker(onChange) {
 // uses. The lock only names them — the files themselves stay on the person's PC. Saving one
 // writes the game's [style] loras (a practice pick in practice mode). A LoRA only reaches a
 // run whose model setup takes one.
+function packCard(onChange) {
+  const reg = app.info.registry;
+  const found = reg.packs || { packs: [], broken: [] };
+  const active = reg.pack || null;
+  const err = h("div");
+  const select = h("select", { onchange: async (ev) => {
+    const ref = ev.currentTarget.value || null;
+    const res = await post("/style/pack", { pack: ref });
+    if (!res.ok) { err.replaceChildren(errorBox(res.data)); ev.currentTarget.value = active ? `${active.id}@${active.version}` : ""; return; }
+    app.info.registry = res.data.registry;
+    toast(ref ? `Style pack ${ref}` : "Style pack cleared");
+    await loadInfo();
+    onChange();
+  } },
+    h("option", { value: "" }, "No pack"),
+    found.packs.map((p) => h("option", { value: `${p.id}@${p.version}` }, `${p.label} (${p.id} ${p.version})`)));
+  select.value = active ? `${active.id}@${active.version}` : "";
+  const chain = active ? Object.entries(active.chain || {}).map(([stage, steps]) =>
+    `${stage}: ${steps.map((s) => s.step).join(", ")}`).join(" · ") : "";
+  const suggests = active ? Object.entries(active.suggests || {}).map(([kind, wids]) =>
+    `${kind}: ${wids.map((w) => (reg.setups[w] || {}).label || w).join(", ")}`).join(" · ") : "";
+  return h("div", { class: "card" },
+    h("b", {}, "Style pack"),
+    h("p", { class: "small muted" }, "A preset the style lock builds on: words, a default chain, sizes, how previews are drawn. " +
+      (app.info.simulated ? "Practice changes stay in practice mode; the game's real pack only changes in real mode."
+        : "Saved in the game's depthdriver.toml as [style] pack.")),
+    h("div", { class: "row" }, select),
+    active ? h("div", {},
+      h("p", { class: "small" }, active.about || ""),
+      h("p", { class: "small muted" }, [
+        `Preview: ${active.preview === "crisp" ? "crisp (pixels drawn hard)" : "smooth"}`,
+        active.sizes && (active.sizes.canvas_px || active.sizes.source_px)
+          ? `Canvas ${active.sizes.canvas_px || "—"}, source ${active.sizes.source_px || "—"}` : null,
+        chain ? `Default chain — ${chain}` : null,
+        suggests ? `Suggests — ${suggests}` : null].filter(Boolean).join(" · ")))
+      : h("p", { class: "small muted" }, "No pack: the style lock stands on its own, and previews are smooth."),
+    found.broken.length ? h("div", {},
+      h("p", { class: "small muted" }, "Packs that will not load:"),
+      found.broken.map((b) => h("p", { class: "small muted" }, `${b.path}: ${b.problem}`))) : null,
+    err);
+}
+
 function loraLockCard(onChange) {
   const reg = app.info.registry;
   const loras = reg.loras || [];
@@ -294,6 +336,7 @@ async function buildList(onChange) {
     h("h3", {}, "Every model setup"),
     profileCard(),
     modelPicker(onChange),
+    packCard(onChange),
     loraLockCard(onChange),
     h("details", { class: "card" }, h("summary", {}, `Mark any of the ${setups.length} setups`),
       h("div", { class: "list" }, setups.map(([id, st]) => markRow({ scope: "workflows", key: id, title: st.label,
