@@ -516,10 +516,22 @@ items:
   needs: none
   area: studio
   priority: medium
+  status: done
   want: >-
     Decided 2026-12-06 (Q42): tags are suggested by a local model by default,
     for a person to accept; hand-written tags stay as an alternate route/option.
-    Follow-up from studio lore upload (PR #40).
+    Follow-up from studio lore upload (PR #40). Done 2026-12-06: the tags
+    editor on the subject page offers "Suggest tags" — a local model (Ollama,
+    from the host file) reads the subject's recorded words (name, description
+    and lore, neighbours' names and tags) and proposes short tags; each can be
+    ticked and its words changed before accepting, nothing is written by
+    asking or until the ticked ones are added, and accepting saves through
+    the data layer so the tags are ordinary tags in the pool. One shared
+    shape (depthdriver/data/suggest.py) also serves `dd data suggest-tags`,
+    GET /data/<type>/<id>/tag-suggestions and MCP `suggest_tags`; practice
+    mode fakes the suggestions deterministically and runs no model. Real
+    confirmation (a real Ollama model proposing sensible tags) is left for
+    the Verify screen.
   milestone: M10
   roadmap_only: true
 - id: linked-subject-review-flags
