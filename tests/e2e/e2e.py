@@ -182,7 +182,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.goto(base + "/")
         pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 2
+        assert pg.locator(".tabs a").count() == 3
         assert pg.locator(".tile").count() == len(types), (pg.locator(".tile").count(), len(types))
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
@@ -534,6 +534,24 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Tell me when work finishes")
         shot("25-work-list")
     r.step("coverage: game slots and the Build list (Broken first, mark a setup); work list", coverage)
+
+    def verify():
+        before = r.api("/verify")[1]
+        assert before["pending"], "nothing pending to verify"
+        go("/verify")
+        pg.wait_for_selector("text=still to check")
+        assert pg.inner_text("#view").count("It works") == len(before["pending"])
+        assert f"{before['checked']} of {before['total']} checked" in pg.inner_text("#view")
+        shot("38-verify", full=True)
+        pg.locator(".verify-row button.good").first.click()
+        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} checked")
+        after = r.api("/verify")[1]
+        assert after["checked"] == before["checked"] + 1, (before, after)
+        assert len(after["pending"]) == len(before["pending"]) - 1
+        assert after["pending"][0]["key"] != before["pending"][0]["key"]
+        assert r.api("/build")[1]["counts"]["working"] >= 1, "the Build list did not move"
+        shot("39-verify-checked", full=True)
+    r.step("verify: confirm one check, the count moves and the Build list updates", verify)
 
     def every_type():
         for i, t in enumerate(types):
