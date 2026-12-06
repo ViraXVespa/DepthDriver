@@ -255,8 +255,11 @@ items:
   want: >-
     A thin MCP server (`dd mcp`) started early as a wrapper over the same JSON API as `dd data` and `dd img`, so
     agents use it during Build sessions and the mistakes they make with it shape the API before it hardens. Local
-    only, read-only unless started with `--write`. The CLI and the studio never depend on it. Planned; design in
-    progress (docs/design/part-b.md). It follows game-data slice 1 (PR4) — the API it wraps has to land first.
+    only, read-only unless started with `--write`. The CLI and the studio never depend on it. The full spec is
+    written in docs/design/part-b.md §3.5a: every tool with its name, arguments and return shape (`get`, `find`,
+    `set`, `link`, `graph` plus one `img_<name>` tool per `dd img` tool), the read-only default and what `--write`
+    enables, plain-words refusals, local-only stdio operation, and the wrapper-only rule — the server calls the
+    same layer as the CLI and the studio JSON API and adds no behaviour of its own. It follows game-data slice 1 (PR4) — the API it wraps has to land first.
   milestone: null
   roadmap_only: true
 - id: studio-lore-upload
