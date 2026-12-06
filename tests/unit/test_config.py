@@ -279,7 +279,7 @@ class Catalogs(unittest.TestCase):
         import copy
 
         bad = copy.deepcopy(buildlist.spec())
-        next(i for i in bad["items"] if i["id"] == "game-data").pop("priority")
+        next(i for i in bad["items"] if i["id"] == "interaction-history").pop("priority")
         self.assertTrue(any("missing priority" in p for p in validate(bad, "spec")), validate(bad, "spec"))
         bad = copy.deepcopy(buildlist.spec())
         next(i for i in bad["items"] if i["id"] == "style-packs")["area"] = "misc"
