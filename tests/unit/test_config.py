@@ -204,20 +204,49 @@ class Catalogs(unittest.TestCase):
         wf = road.split("## Workflows not saved yet")[1].split("## Actions not wired yet")[0]
         acts = road.split("## Actions not wired yet")[1].split("## Open spec items")[0]
         items = road.split("## Open spec items")[1]
-        # Every missing workflow needs a card; none of the sections is empty of a gpu group.
-        self.assertIn("### Needs a GPU / ComfyUI (5)", wf)
-        self.assertNotIn("### No hardware needed", wf)
+        # Workflows group by milestone first, then by need; every missing workflow needs a card.
+        self.assertIn("### M3 (1)", wf)
+        self.assertIn("#### Needs a GPU / ComfyUI (1)", wf)
+        self.assertNotIn("#### No hardware needed", wf)
         self.assertIn("(`scunet-denoise`, denoise, M3)", wf)
-        # Unwired actions split both ways: proportion and sheet need no card, review and wang do.
-        self.assertIn("### No hardware needed (5)", acts)
-        self.assertIn("### Needs a GPU / ComfyUI (15)", acts)
-        self.assertLess(acts.index("### No hardware needed"), acts.index("(`proportion`"))
-        self.assertLess(acts.index("### Needs a GPU / ComfyUI"), acts.index("(`wang`"))
-        # Open spec items split both ways too.
-        self.assertIn("### No hardware needed (10)", items)
-        self.assertIn("### Needs a GPU / ComfyUI (11)", items)
-        self.assertLess(items.index("### No hardware needed"), items.index("(`game-data`"))
-        self.assertLess(items.index("### Needs a GPU / ComfyUI"), items.index("(`starter-model`"))
+        self.assertLess(wf.index("### M3"), wf.index("### M5"))
+        self.assertLess(wf.index("### M5"), wf.index("### M6"))
+        self.assertLess(wf.index("### M6"), wf.index("### M7"))
+        # Unwired actions split both ways inside their milestone: proportion and sheet need no
+        # card, review and wang do.
+        self.assertIn("### M4 (4)", acts)
+        self.assertIn("### M5 (5)", acts)
+        self.assertIn("#### No hardware needed (2)", acts)
+        self.assertIn("#### Needs a GPU / ComfyUI (3)", acts)
+        self.assertLess(acts.index("### M5"), acts.index("(`proportion`"))
+        self.assertLess(acts.index("### M6"), acts.index("(`wang`"))
+        self.assertLess(acts.index("(`wang`"), acts.index("### M7"))
+        # Open spec items group by milestone (M3, M4, M8) then Not scheduled, and keep the
+        # needs split inside each group.
+        self.assertIn("### M3 (3)", items)
+        self.assertIn("### M4 (1)", items)
+        self.assertIn("### M8 (2)", items)
+        self.assertIn("### Not scheduled (15)", items)
+        self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
+        self.assertLess(items.index("### Not scheduled"), items.index("(`game-data`"))
+        self.assertLess(items.index("(`game-data`"), items.index("(`measure-estimates`"))
+
+    def test_roadmap_orders_unscheduled_items_high_first(self):
+        from depthdriver.core import buildlist
+
+        road = buildlist.roadmap_markdown()
+        rest = road.split("### Not scheduled")[1]
+        # Within each hardware subgroup of Not scheduled, high comes before medium before low.
+        rank = {"high": 0, "medium": 1, "low": 2}
+        for group in rest.split("#### ")[1:]:
+            rows = [ln for ln in group.splitlines() if ln.startswith("- **")]
+            self.assertTrue(rows, group[:40])
+            prios = [next(p for p in rank if f"{p} priority" in ln) for ln in rows]
+            self.assertEqual(prios, sorted(prios, key=rank.get), prios)
+            self.assertIn("area: ", rows[0])
+        # The first checks an agent meets are the high-priority ones.
+        first = [ln.split("(`")[1].split("`")[0] for ln in rest.splitlines() if ln.startswith("- **")][:4]
+        self.assertEqual(first, ["game-data", "mcp-server", "bricks-rename", "style-packs"])
 
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
@@ -234,7 +263,7 @@ class Catalogs(unittest.TestCase):
         road = buildlist.roadmap_markdown()
         self.assertIn("| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker.", road)
         self.assertIn("| In Progress |", road)
-        self.assertIn("(`studio-drivers`, M3, roadmap only, in progress)", road)
+        self.assertIn("(`studio-drivers`, roadmap only, in progress)", road)
 
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
