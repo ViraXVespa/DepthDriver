@@ -128,7 +128,7 @@ class McpCase(unittest.TestCase):
         names = [t["name"] for t in got[1]["result"]["tools"]]
         for want in ("get", "get_many", "find", "set", "set_many", "link", "graph", "upload_lore", "tag_pool",
                      "catalog_actions", "catalog_workflows", "catalog_types", "brick", "bricks",
-                     "pack", "packs", "set_pack",
+                     "pack", "packs", "set_pack", "export_data",
                      "build", "build_section", "roadmap", "roadmap_item", "check",
                      "job_start", "job", "jobs", "job_cancel",
                      "status", "mark", "mark_note_delete", "verify",
@@ -223,6 +223,14 @@ class McpCase(unittest.TestCase):
         self.assertTrue(got.get("isError"))
         self.assertIn("upload a markdown file", got["text"])
 
+    def test_export_data_tool(self):
+        got = self.call("export_data", {})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("read-only", got["text"])
+        out = self.call("export_data", {}, write=True)
+        self.assertEqual(out["subjects"], 3)
+        self.assertTrue(Path(out["path"]).is_file())
+
     # ---- picture tools -------------------------------------------------------
 
     def test_img_info_runs_read_only_and_crop_needs_write(self):
@@ -293,6 +301,7 @@ class McpCase(unittest.TestCase):
         self.assertIn("unknown brick schema", out["broken"][0]["problem"])
 
     def test_check_tool_returns_the_same_result_as_dd_check(self):
+        self.call("export_data", {}, write=True)  # a game with subjects checks clean once exported
         out = self.call("check", {})
         self.assertTrue(out["ok"])
         self.assertEqual(out["problems"], [])

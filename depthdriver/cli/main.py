@@ -369,13 +369,18 @@ def cmd_status(args) -> int:
 
 
 def cmd_migrate(args) -> int:
-    """Move old type/step/pixel action marks to the pixelate kind mark (S3)."""
+    """Move old type/step/pixel action marks to the pixelate kind mark (S3), and
+    remove the mirrored link copies the old store wrote (the data layer stores
+    a link once and computes the inverse when reading)."""
     from depthdriver.core.status import migrate_pixel_marks
+    from depthdriver.core.store import Store
+    from depthdriver.data import migrate_mirrored_links
 
     game, _ = _game(args)
     moved = migrate_pixel_marks(game, Layout.real(game).status)
+    moved += migrate_mirrored_links(Store(game, Layout.real(game)))
     if not moved:
-        print("Nothing to migrate: no type/step/pixel marks left.")
+        print("Nothing to migrate: no type/step/pixel marks and no mirrored links left.")
         return 0
     for line in moved:
         print(line)
@@ -461,7 +466,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_init)
     for name, fn, text in (("check", cmd_check, "validate the game's config, types, recipes and lists (offline)"),
                            ("doctor", cmd_doctor, "check this machine and the game; runs nothing"),
-                           ("migrate", cmd_migrate, "move old type/step/pixel marks to the pixelate kind mark")):
+                           ("migrate", cmd_migrate, "move old marks to their new homes and remove mirrored link copies")):
         s = sub.add_parser(name, help=text)
         s.add_argument("--game")
         s.set_defaults(fn=fn)

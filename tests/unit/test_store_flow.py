@@ -34,7 +34,9 @@ class StoreTests(unittest.TestCase):
         self.store.create("coin", "Gold")
         self.store.link("hero", "carries", "gold")
         gold = self.store.load("gold")
-        self.assertIn({"rel": "carries", "id": "hero"}, gold["links"])
+        # The link is stored once, on hero; gold holds no copy, but is flagged.
+        self.assertEqual(gold["links"], [])
+        self.assertIn({"rel": "carries", "id": "gold"}, self.store.load("hero")["links"])
         self.assertTrue(gold["dirty"]["soft"])
         self.store.clear_flag("gold", kind="soft", all_soft=True)
         self.assertFalse(self.store.load("gold")["dirty"]["soft"])

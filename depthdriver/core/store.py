@@ -205,6 +205,28 @@ class Store:
         doc["dirty"]["soft"].append({"reason": reason, "source": source, "at": now()})
         return True
 
+    def linked_ids(self, subject_id: str) -> set[str]:
+        """Every subject linked to this one, in either direction.
+
+        A link is stored once, on the record that made it; the other side is
+        found by reading the index, the same way `dd data graph` computes the
+        inverse. A link to a subject that no longer exists is skipped, and a
+        subject that links to itself names itself.
+        """
+        out: set[str] = set()
+        path = self._find(subject_id)
+        if path is not None:
+            out.update(link["id"] for link in _read(path)["links"])
+        for row in self.load_index()["subjects"]:
+            if row["id"] == subject_id:
+                continue
+            other_path = self._path(row["type"], row["id"])
+            if not other_path.is_file():
+                continue
+            if any(link.get("id") == subject_id for link in _read(other_path)["links"]):
+                out.add(row["id"])
+        return out
+
     def save(self, doc: dict, *, propagate: bool = True) -> dict:
         self.validate(doc)
         doc["name"] = doc["name"].strip()
@@ -212,14 +234,16 @@ class Store:
         _write(self._path(doc["type"], doc["id"]), doc)
         self._upsert_index(doc)
         if propagate:
-            for link in doc["links"]:
-                other_path = self._find(link["id"])
+            # Linked subjects are told this one changed ("Might need a look"),
+            # in either direction. The link itself is never copied onto the
+            # other record: it is stored once and the inverse is computed
+            # when reading (older records may still hold mirrored copies;
+            # `dd migrate` removes them).
+            for other_id in sorted(self.linked_ids(doc["id"]) - {doc["id"]}):
+                other_path = self._find(other_id)
                 if other_path is None:
                     continue
                 other = _read(other_path)
-                reverse = {"rel": link["rel"], "id": doc["id"]}
-                if reverse not in other["links"]:
-                    other["links"].append(reverse)
                 self._soft(other, f"linked {doc['id']} changed", doc["id"])
                 self.save(other, propagate=False)
         return doc

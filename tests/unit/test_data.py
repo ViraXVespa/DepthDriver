@@ -7,7 +7,9 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import add_link, find, get, graph, load_relations, set_field, set_many, tag_pool, upload_lore
+from depthdriver.data import (add_link, data_export_path, export_data, export_problems, find,
+                              find_mirrored_links, get, graph, load_relations, migrate_mirrored_links,
+                              set_field, set_many, tag_pool, upload_lore, write_data_export)
 from depthdriver.studio.server import make_api
 from tests.helpers import cleanup, fresh_game
 from tests.walk import Walk
@@ -332,6 +334,172 @@ class DataApi(unittest.TestCase):
         code, body = w.call("POST", "/data/lore/upload", {"filename": "fall.md", "data": "not-base64!!"})
         self.assertEqual(code, 400)
         self.assertIn("not base64", body["error"])
+
+
+class MirroredLinks(unittest.TestCase):
+    """Records written before the data layer hold mirrored link copies: saving
+    a subject copied each link onto the other record. The migration removes
+    the copies; the link stays on the record that made it."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def write_links(self, sid, links):
+        doc = self.store.load(sid)
+        doc["links"] = links
+        self.store.save(doc, propagate=False)
+
+    def test_typed_mirror_is_found_and_removed(self):
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+        self.write_links("gold", [{"rel": "drops", "id": "green-slime"}])  # the old store's copy
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "green-slime", "drop": "gold", "rel": "drops"}])
+        removed = migrate_mirrored_links(self.store)
+        self.assertEqual(len(removed), 1)
+        self.assertIn("gold no longer holds a copy of the drops link from green-slime", removed[0])
+        self.assertEqual(self.store.load("gold")["links"], [])
+        self.assertIn({"rel": "drops", "id": "gold", "chance": 0.25},
+                      self.store.load("green-slime")["links"])
+        # the neighbour reads once now, under the inverse name
+        neighbours = graph(self.store, "coin", "gold")["neighbours"]
+        self.assertEqual([(n["rel"], n["id"], n["direction"]) for n in neighbours],
+                         [("dropped_by", "green-slime", "in")])
+        self.assertEqual(migrate_mirrored_links(self.store), [], "the migration is idempotent")
+
+    def test_declared_relation_keeps_the_from_side(self):
+        self.write_links("hero", [{"rel": "uses", "id": "gold"}])
+        self.write_links("gold", [{"rel": "uses", "id": "hero"}])
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "hero", "drop": "gold", "rel": "uses"}])
+
+    def test_untyped_mirror_keeps_the_first_id(self):
+        self.write_links("hero", [{"rel": "owes", "id": "gold"}])
+        self.write_links("gold", [{"rel": "owes", "id": "hero"}])
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "gold", "drop": "hero", "rel": "owes"}])
+        migrate_mirrored_links(self.store)
+        self.assertEqual(self.store.load("hero")["links"], [])
+        self.assertEqual(self.store.load("gold")["links"], [{"rel": "owes", "id": "hero"}])
+
+    def test_the_propped_side_is_the_original(self):
+        self.write_links("green-slime", [{"rel": "drops", "id": "gold", "chance": 0.25}])
+        self.write_links("gold", [{"rel": "drops", "id": "green-slime"}])
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "green-slime", "drop": "gold", "rel": "drops"}])
+
+    def test_two_propped_links_are_not_a_mirror(self):
+        self.write_links("hero", [{"rel": "trades", "id": "gold", "note": "swords"}])
+        self.write_links("gold", [{"rel": "trades", "id": "hero", "note": "gems"}])
+        self.assertEqual(find_mirrored_links(self.store), [])
+
+    def test_one_way_and_dangling_links_are_left_alone(self):
+        self.write_links("hero", [{"rel": "uses", "id": "gold"}, {"rel": "uses", "id": "nobody"}])
+        self.assertEqual(find_mirrored_links(self.store), [])
+
+    def test_save_stores_once_and_flags_both_directions(self):
+        self.store.link("hero", "uses", "gold")
+        self.assertEqual(self.store.load("gold")["links"], [], "no mirror copy is written")
+        soft = self.store.load("gold")["dirty"]["soft"]
+        self.assertTrue(any(f.get("source") == "hero" for f in soft), soft)
+        self.store.clear_flag("gold", kind="soft", all_soft=True)
+        self.store.clear_flag("hero", kind="soft", all_soft=True)
+        doc = self.store.load("gold")
+        doc["name"] = "Gold Coin"
+        self.store.save(doc)  # the subject linking here is told, though it stores no copy
+        soft = self.store.load("hero")["dirty"]["soft"]
+        self.assertTrue(any(f.get("source") == "gold" for f in soft), soft)
+
+    def test_check_names_mirrored_links(self):
+        from depthdriver.core.check import run_check
+
+        self.write_links("hero", [{"rel": "uses", "id": "gold"}])
+        self.write_links("gold", [{"rel": "uses", "id": "hero"}])
+        problems = run_check(self.game, "test")["problems"]
+        self.assertTrue(any("mirrored copy" in p and "dd migrate" in p for p in problems), problems)
+
+    def test_migrate_cli(self):
+        self.write_links("hero", [{"rel": "owes", "id": "gold"}])
+        self.write_links("gold", [{"rel": "owes", "id": "hero"}])
+        code, out = run("migrate", "--game", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("hero no longer holds a copy of the owes link from gold", out)
+        code, out = run("migrate", "--game", str(self.root))
+        self.assertIn("Nothing to migrate", out)
+
+
+class DataExport(unittest.TestCase):
+    """`dd data export`: the game's data as one generated file the game loads."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_export_document(self):
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")
+        set_field(self.store, "hero", "hero", "tags", "brave, keeper")
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", {"chance": 0.25})
+        doc = export_data(self.store)
+        self.assertEqual(doc["schema"], "dd.data-export/1")
+        self.assertIn("do not edit", doc["generated"])
+        self.assertEqual([s["id"] for s in doc["subjects"]], ["gold", "green-slime", "hero"])
+        hero = [s for s in doc["subjects"] if s["id"] == "hero"][0]
+        self.assertEqual(hero["facets"]["lore"]["description"], "A brave keeper.")
+        self.assertEqual(hero["facets"]["tags"], ["brave", "keeper"])
+        slime = [s for s in doc["subjects"] if s["id"] == "green-slime"][0]
+        self.assertEqual(slime["links"], [{"rel": "drops", "id": "gold", "chance": 0.25}])
+        self.assertEqual(export_data(self.store), doc, "an unchanged game exports the same document")
+
+    def test_write_and_staleness(self):
+        self.assertEqual(export_problems(self.store),
+                         ["the game data has not been exported: run dd data export"])
+        path, doc = write_data_export(self.store)
+        self.assertTrue(path.is_file())
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), doc)
+        self.assertEqual(export_problems(self.store), [])
+        set_field(self.store, "hero", "hero", "tags", "brave")
+        self.assertEqual(export_problems(self.store),
+                         ["the data export is out of date: run dd data export"])
+        write_data_export(self.store)
+        self.assertEqual(export_problems(self.store), [])
+
+    def test_a_game_with_no_subjects_needs_no_export(self):
+        root = fresh_game()
+        try:
+            store = Store(load_game(root), Layout.real(load_game(root)))
+            self.assertEqual(export_problems(store), [])
+        finally:
+            cleanup(root)
+
+    def test_export_cli(self):
+        code, out = run("data", "export", "--game", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("3 subjects", out)
+        self.assertTrue(data_export_path(self.store).is_file())
+
+    def test_check_reports_a_missing_export(self):
+        from depthdriver.core.check import run_check
+
+        problems = run_check(self.game, "test")["problems"]
+        self.assertTrue(any(p.startswith("the game data has not been exported") for p in problems), problems)
+        write_data_export(self.store)
+        problems = run_check(self.game, "test")["problems"]
+        self.assertFalse(any(p.startswith("the game data has not been exported")
+                             or p.startswith("the data export is") for p in problems), problems)
 
 
 if __name__ == "__main__":
