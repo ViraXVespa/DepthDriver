@@ -392,9 +392,9 @@ function packCard(onChange) {
     found.packs.map((p) => h("option", { value: `${p.id}@${p.version}` }, `${p.label} (${p.id} ${p.version})`)));
   select.value = active ? `${active.id}@${active.version}` : "";
   const chain = active ? Object.entries(active.chain || {}).map(([stage, steps]) =>
-    `${stage}: ${steps.map((s) => s.step).join(", ")}`).join(" · ") : "";
+    `${human(stage)}: ${steps.map((s) => human(s.step)).join(", ")}`).join(" · ") : "";
   const suggests = active ? Object.entries(active.suggests || {}).map(([kind, wids]) =>
-    `${kind}: ${wids.map((w) => (reg.setups[w] || {}).label || w).join(", ")}`).join(" · ") : "";
+    `${SETUP_KIND[kind] || human(kind)}: ${wids.map((w) => (reg.setups[w] || {}).label || w).join(", ")}`).join(" · ") : "";
   return h("div", { class: "card" },
     h("b", {}, "Style pack"),
     h("p", { class: "small muted" }, "A preset the style lock builds on: words, a default chain, sizes, how previews are drawn. " +
