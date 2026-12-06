@@ -189,6 +189,74 @@ class TestPackGameIntegration(unittest.TestCase):
         self.assertEqual(chain.check_chains(game), [])
 
 
+class TestPackStepsInThePlan(unittest.TestCase):
+    """Pack steps are steps in flow.plan and the subject step list: they gate like
+    any step, and a subject's own edits can name them."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "game"
+        shutil.copytree(FIXTURE, self.root)
+        set_style_pack(self.root, "pixel-art@1")
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_plan_rows_include_pack_steps(self):
+        from depthdriver.core import flow
+
+        rows = flow.plan(self.game, "slime")
+        self.assertEqual([r["id"] for r in rows][-3:],
+                         ["pack:finish:pixelate", "pack:finish:palette-snap", "export"])
+        snap = rows[-2]
+        self.assertEqual(snap["source"], "pack")
+        self.assertEqual(snap["step_kind"], "palette-snap")
+        self.assertEqual(snap["actions"], ["palette-snap"])
+        self.assertEqual(snap["stage"], "finish")
+        self.assertEqual(snap["fields"], [])
+        self.assertEqual(snap["params"], {"palette": ""})
+        # hero's own pixel step IS the pack's pixelate: only palette-snap is added.
+        hero = flow.plan(self.game, "hero")
+        self.assertEqual([r["id"] for r in hero if r["source"] == "pack"], ["pack:finish:palette-snap"])
+
+    def test_pack_steps_gate_and_can_be_approved(self):
+        from depthdriver.core import flow
+        from depthdriver.core.store import Layout, Store
+
+        store = Store(self.game, Layout.sim(self.game))
+        doc = store.create("slime", "Packy")
+        rows = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        self.assertEqual(rows["pack:finish:palette-snap"]["blocked_by"], "start")
+        self.assertFalse(rows["pack:finish:palette-snap"]["available"])
+        # With everything before them approved, the pack steps gate each other in
+        # order — and nothing else holds them: no fields, no pictures needed.
+        done = {sid: {"done_at": "2026-01-01 00:00"} for sid in ("start", "details", "look", "small", "big")}
+        doc["studio"] = {"steps": done}
+        rows = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        pixel = rows["pack:finish:pixelate"]
+        self.assertTrue(pixel["available"])
+        self.assertTrue(pixel["can_finish"])
+        snap = rows["pack:finish:palette-snap"]
+        self.assertEqual(snap["blocked_by"], "pack:finish:pixelate")
+        self.assertEqual(snap["blocked_by_label"], "Turn into pixel art")
+        done["pack:finish:pixelate"] = {"done_at": "2026-01-01 00:01"}
+        rows = {r["id"]: r for r in flow.states(self.game, doc, [])}
+        self.assertTrue(rows["pack:finish:palette-snap"]["can_finish"])
+        self.assertTrue(rows["export"]["available"] is False)  # export waits for the snap
+
+    def test_edits_can_name_pack_steps(self):
+        steps, problems = chain.apply_edits(self.game, "slime", [
+            {"op": "bypass", "step": "pack:finish:pixelate"},
+            {"op": "move", "step": "pack:finish:pixelate", "to": "big"},
+        ])
+        self.assertEqual(problems, [])
+        self.assertEqual([(s["id"], s["bypassed"]) for s in steps if s["source"] == "pack"],
+                         [("pack:finish:pixelate", True), ("pack:finish:palette-snap", False)])
+        ids = [s["id"] for s in steps]
+        self.assertLess(ids.index("pack:finish:pixelate"), ids.index("big"))
+
+
 class TestPackStudio(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
