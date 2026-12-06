@@ -6,6 +6,15 @@
       "items": {
         "additionalProperties": false,
         "properties": {
+          "area": {
+            "enum": [
+              "foundations",
+              "studio",
+              "agents",
+              "art",
+              "hardware"
+            ]
+          },
           "id": {
             "pattern": "^[a-z0-9][a-z0-9-]*$",
             "type": "string"
@@ -20,6 +29,13 @@
             "enum": [
               "none",
               "gpu"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
             ]
           },
           "roadmap_only": {
@@ -47,6 +63,22 @@
           "milestone",
           "needs"
         ],
+        "if": {
+          "properties": {
+            "milestone": {
+              "const": null
+            }
+          },
+          "required": [
+            "milestone"
+          ]
+        },
+        "then": {
+          "required": [
+            "area",
+            "priority"
+          ]
+        },
         "type": "object"
       },
       "type": "array"
