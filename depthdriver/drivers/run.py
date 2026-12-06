@@ -173,10 +173,15 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used)
 
 
-def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800, **kw) -> Plan:
+def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800,
+        cancelled=None, **kw) -> Plan:
     """Plan, upload, queue, wait and save the outputs under <wip>/gen/. Returns the plan with `dest` set.
 
-    Extra keywords go to `plan()` — including `settings`, the adjust panel's numeric settings."""
+    Extra keywords go to `plan()` — including `settings`, the adjust panel's numeric settings.
+
+    `cancelled` is a no-arg callable the wait polls (the studio passes the job's cancel flag):
+    when it turns true, `Client.wait` interrupts the run and raises `ComfyCancelled`, so a
+    cancelled run saves nothing here."""
     if dry:
         return plan(game, kind, **kw)
     if client is None:
@@ -186,7 +191,7 @@ def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = F
     first = plan(game, kind, **kw)
     names = {p: client.upload(p) for p in first.uploads}
     p = plan(game, kind, names=names, **{k: v for k, v in kw.items() if k != "names"})
-    item = client.wait(client.queue(W.strip_meta(p.api)), timeout)
+    item = client.wait(client.queue(W.strip_meta(p.api)), timeout, cancelled=cancelled)
     leaf = f"{kw.get('subject') or kw.get('type_id')}-{kw.get('step')}"
     folder = dest or (game.wip / "gen" / leaf)
     keys = {"mesh": ("3d",), "refine": ("3d",), "audio": ("audio",), "review": ("text", "images")}.get(p.workflow["kind"], ("images",))
