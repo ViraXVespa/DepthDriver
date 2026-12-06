@@ -99,7 +99,7 @@ class McpCase(unittest.TestCase):
     def test_tools_list_names_and_schemas(self):
         got = self.drive(self.req(1, "tools/list"))
         names = [t["name"] for t in got[1]["result"]["tools"]]
-        for want in ("get", "get_many", "find", "set", "set_many", "link", "graph",
+        for want in ("get", "get_many", "find", "set", "set_many", "link", "graph", "upload_lore", "tag_pool",
                      "catalog_actions", "catalog_workflows", "catalog_types", "brick",
                      "build", "build_section", "roadmap", "roadmap_item",
                      "status", "mark", "mark_note_delete", "verify",
@@ -163,6 +163,7 @@ class McpCase(unittest.TestCase):
                 ("set", {"type": "hero", "id": "hero", "path": "tags", "value": "x"}),
                 ("set_many", {"path": "tags", "value": "x"}),
                 ("link", {"type": "hero", "id": "hero", "rel": "carries", "target": "coin/gold"}),
+                ("upload_lore", {"filename": "fall.md", "text": "# The Fall"}),
                 ("mark", {"scope": "workflows", "key": "qwen-int8", "state": "working"}),
                 ("feedback_report", {"kind": "Bug", "words": "something broke"}),
                 ("feedback_seen", {"id": "deadbeef"})):
@@ -179,6 +180,19 @@ class McpCase(unittest.TestCase):
         doc = self.call("link", {"type": "hero", "id": "hero", "rel": "carries",
                                  "target": "coin/gold"}, write=True)
         self.assertIn({"rel": "carries", "id": "gold"}, doc["links"])
+
+    def test_upload_lore_and_tag_pool(self):
+        doc = self.call("upload_lore", {"filename": "fall.md", "text": "# The Fall\n\nAsh covered the city."}, write=True)
+        self.assertEqual((doc["type"], doc["id"], doc["name"]), ("lore", "the-fall", "The Fall"))
+        self.assertEqual(doc["facets"]["lore"]["lore"], "# The Fall\n\nAsh covered the city.")
+        self.call("set", {"type": "lore", "id": "the-fall", "path": "tags", "value": "ash"}, write=True)
+        self.call("link", {"type": "lore", "id": "the-fall", "rel": "describes", "target": "hero/hero"}, write=True)
+        pool = self.call("tag_pool", {"type": "hero", "id": "hero"})
+        self.assertEqual([t["tag"] for t in pool["tags"]], ["ash"])
+        self.assertEqual(pool["tags"][0]["from"], "lore/the-fall")
+        got = self.call("upload_lore", {"filename": "fall.txt", "text": "x"}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("upload a markdown file", got["text"])
 
     # ---- picture tools -------------------------------------------------------
 

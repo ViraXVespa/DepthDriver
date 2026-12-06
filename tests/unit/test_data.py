@@ -7,7 +7,7 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import add_link, find, get, graph, load_relations, set_field, set_many
+from depthdriver.data import add_link, find, get, graph, load_relations, set_field, set_many, tag_pool, upload_lore
 from depthdriver.studio.server import make_api
 from tests.helpers import cleanup, fresh_game
 from tests.walk import Walk
@@ -177,6 +177,36 @@ class DataLayer(unittest.TestCase):
         loaded = self.store.load("hero")
         self.assertEqual(loaded["facets"]["tags"], [])
 
+    def test_upload_lore_becomes_a_subject(self):
+        text = "# The Fall\n\nAsh covered the city."
+        doc = upload_lore(self.store, "fall.md", text)
+        self.assertEqual((doc["type"], doc["id"], doc["name"]), ("lore", "the-fall", "The Fall"))
+        self.assertEqual(doc["facets"]["lore"]["lore"], text)
+        kept = self.root / "depthdriver/subjects/lore/the-fall.md"
+        self.assertTrue(kept.is_file())
+        self.assertEqual(kept.read_text(encoding="utf-8"), text)
+
+    def test_upload_lore_name_from_filename(self):
+        doc = upload_lore(self.store, "fall-of-ash.md", "Ash covered the city.")
+        self.assertEqual((doc["id"], doc["name"]), ("fall-of-ash", "fall of ash"))
+
+    def test_upload_lore_refusals(self):
+        for filename, text, why in (("fall.txt", "x", "upload a markdown file"),
+                                    ("fall.md", "   ", "the file is empty"),
+                                    ("a/b.md", "x", "not a path")):
+            with self.assertRaisesRegex(ValueError, why):
+                upload_lore(self.store, filename, text)
+
+    def test_tag_pool_own_and_linked(self):
+        set_field(self.store, "hero", "hero", "tags", ["brave", "keeper"])
+        lore = upload_lore(self.store, "fall.md", "# The Fall\n\nAsh.")
+        set_field(self.store, "lore", lore["id"], "tags", ["ash", "brave"])
+        add_link(self.store, "lore", lore["id"], "describes", "hero/hero")
+        pool = tag_pool(self.store, "hero", "hero")
+        self.assertEqual([t["tag"] for t in pool["tags"]], ["brave", "keeper", "ash"])
+        self.assertEqual((pool["tags"][2]["from"], pool["tags"][2]["name"]),
+                         ("lore/the-fall", "The Fall"))
+
 
 class DataCli(unittest.TestCase):
     def setUp(self):
@@ -217,6 +247,24 @@ class DataCli(unittest.TestCase):
         code, out = run("data", "get", "--game", str(self.root), "hero")
         self.assertEqual(code, 1)
         self.assertIn("as type/id", out)
+
+    def test_upload_lore_and_tags(self):
+        md = self.root / "fall.md"
+        md.write_text("# The Fall\n\nAsh covered the city.", encoding="utf-8")
+        code, out = run("data", "upload-lore", "--game", str(self.root), str(md))
+        self.assertEqual(code, 0, out)
+        self.assertIn("uploaded lore/the-fall: The Fall", out)
+        code, out = run("data", "tags", "--game", str(self.root), "lore/the-fall")
+        self.assertEqual(code, 0, out)
+        self.assertIn("(no tags)", out)
+        code, out = run("data", "set", "--game", str(self.root), "lore/the-fall", "tags", "ash, grey city")
+        self.assertEqual(code, 0, out)
+        code, out = run("data", "tags", "--game", str(self.root), "lore/the-fall")
+        self.assertIn("ash (from The Fall)", out)
+        self.assertIn("grey city (from The Fall)", out)
+        code, out = run("data", "upload-lore", "--game", str(self.root), str(self.root / "depthdriver.toml"))
+        self.assertEqual(code, 1)
+        self.assertIn("upload a markdown file", out)
 
 
 class DataApi(unittest.TestCase):
@@ -261,6 +309,29 @@ class DataApi(unittest.TestCase):
                             {"rel": "drops", "target": "slime/sim-slime"})
         self.assertEqual(code, 400)
         self.assertIn("does not start from coin", body["error"])
+
+    def test_lore_upload_and_tags_routes(self):
+        import base64
+        w = Walk(make_api(load_game(self.root), True), "data")
+        text = "# The Fall\n\nAsh covered the city."
+        b64 = base64.b64encode(text.encode()).decode()
+        code, out = w.call("POST", "/data/lore/upload", {"filename": "fall.md", "data": b64})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["subject"]["id"], "the-fall")
+        self.assertEqual(out["subject"]["facets"]["lore"]["lore"], text)
+        code, pool = w.call("GET", "/data/lore/the-fall/tags")
+        self.assertEqual(code, 200, pool)
+        self.assertEqual(pool["tags"], [])
+        code, saved = w.call("POST", "/data/lore/the-fall", {"path": "tags", "value": ["ash"]})
+        self.assertEqual(code, 200, saved)
+        code, pool = w.call("GET", "/data/lore/the-fall/tags")
+        self.assertEqual([t["tag"] for t in pool["tags"]], ["ash"])
+        code, body = w.call("POST", "/data/lore/upload", {"filename": "fall.txt", "data": b64})
+        self.assertEqual(code, 400)
+        self.assertIn("upload a markdown file", body["error"])
+        code, body = w.call("POST", "/data/lore/upload", {"filename": "fall.md", "data": "not-base64!!"})
+        self.assertEqual(code, 400)
+        self.assertIn("not base64", body["error"])
 
 
 if __name__ == "__main__":
