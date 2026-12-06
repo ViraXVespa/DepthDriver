@@ -545,6 +545,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_ops_parser(sub)
     from depthdriver.data.cli import add_parser as add_data_parser
     add_data_parser(sub)
+    from depthdriver.mcp.cli import add_parser as add_mcp_parser
+    add_mcp_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p

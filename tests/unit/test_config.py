@@ -228,7 +228,7 @@ class Catalogs(unittest.TestCase):
         self.assertIn("### M4 (2)", items)
         self.assertIn("### M5 (1)", items)
         self.assertIn("### M8 (2)", items)
-        self.assertIn("### Not scheduled (15)", items)
+        self.assertIn("### Not scheduled (14)", items)
         self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
         self.assertLess(items.index("### Not scheduled"), items.index("(`game-data`"))
         self.assertLess(items.index("(`game-data`"), items.index("(`measure-estimates`"))
@@ -249,7 +249,7 @@ class Catalogs(unittest.TestCase):
         # The first checks an agent meets are the high-priority ones, then the
         # mediums in roadmap order.
         first = [ln.split("(`")[1].split("`")[0] for ln in rest.splitlines() if ln.startswith("- **")][:4]
-        self.assertEqual(first, ["game-data", "mcp-server", "lora-style-locks", "style-packs"])
+        self.assertEqual(first, ["game-data", "lora-style-locks", "style-packs", "scenario-routing"])
 
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
