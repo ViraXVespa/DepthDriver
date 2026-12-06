@@ -24,7 +24,7 @@ from depthdriver.core import buildlist, catalog, chain, flow, profiles
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
-from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, load_relations
+from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, linked_flags, load_relations
 from depthdriver.data.suggest import ollama_ask, suggest_tags as data_suggest_tags
 from depthdriver.data import graph as data_graph
 from depthdriver.data import upload_lore as data_upload_lore
@@ -192,7 +192,8 @@ class Backend:
             "simulated": self.simulated,
             "game": self.game.name,
             "types": types,
-            "type_meta": {t: {"label": self.game.types[t]["label"], "note": self.game.types[t].get("note", "")} for t in types},
+            "type_meta": {t: {"label": self.game.types[t]["label"], "note": self.game.types[t].get("note", ""),
+                              "flag_linked": self.game.flag_linked(t)} for t in types},
             "commands": self.commands,
             "steps": {t: flow.plan(self.game, t) for t in types},
             "action_labels": flow.action_labels(),
@@ -1074,14 +1075,7 @@ class Backend:
             saved = self.store.save(doc)
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
-        flagged = []
-        for other_id in sorted(self.store.linked_ids(saved["id"]) - {saved["id"]}):
-            if not self.store.exists(other_id):
-                continue
-            soft = [f for f in self.store.load(other_id)["dirty"]["soft"] if f.get("source") == saved["id"]]
-            if soft:
-                flagged.append({"id": other_id, "soft": soft})
-        return {"subject": saved, "flagged": flagged}
+        return {"subject": saved, "flagged": linked_flags(self.store, saved["id"])}
 
     def link(self, subject_id: str, body: dict) -> dict:
         try:

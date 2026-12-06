@@ -235,6 +235,30 @@ class Store:
                 out.add(row["id"])
         return out
 
+    def _flag_linked(self, doc: dict) -> list[str]:
+        """Tell every subject linked to this one, in either direction, that it
+        changed ("Might need a look"). The link itself is never copied onto
+        the other record: it is stored once and the inverse is computed when
+        reading (older records may still hold mirrored copies; `dd migrate`
+        removes them). Returns the ids a new flag was added to."""
+        flagged: list[str] = []
+        for other_id in sorted(self.linked_ids(doc["id"]) - {doc["id"]}):
+            other_path = self._find(other_id)
+            if other_path is None:
+                continue
+            other = _read(other_path)
+            if self._soft(other, f"linked {doc['id']} changed", doc["id"]):
+                flagged.append(other_id)
+            self.save(other, propagate=False)
+        return flagged
+
+    def flag_linked(self, subject_id: str) -> list[str]:
+        """Flag this subject's linked subjects "Might need a look" (see
+        `_flag_linked`). The data layer calls this for the one change the
+        design flags from there: a description or lore change on a type that
+        opted in (`flag_linked` in the type file, game-data.md §3.6)."""
+        return self._flag_linked(self.load(subject_id))
+
     def save(self, doc: dict, *, propagate: bool = True) -> dict:
         self.validate(doc)
         doc["name"] = doc["name"].strip()
@@ -242,18 +266,7 @@ class Store:
         _write(self._path(doc["type"], doc["id"]), doc)
         self._upsert_index(doc)
         if propagate:
-            # Linked subjects are told this one changed ("Might need a look"),
-            # in either direction. The link itself is never copied onto the
-            # other record: it is stored once and the inverse is computed
-            # when reading (older records may still hold mirrored copies;
-            # `dd migrate` removes them).
-            for other_id in sorted(self.linked_ids(doc["id"]) - {doc["id"]}):
-                other_path = self._find(other_id)
-                if other_path is None:
-                    continue
-                other = _read(other_path)
-                self._soft(other, f"linked {doc['id']} changed", doc["id"])
-                self.save(other, propagate=False)
+            self._flag_linked(doc)
         return doc
 
     def create(self, type_name: str, name: str, subject_id: str | None = None, template: str | None = None) -> dict:
