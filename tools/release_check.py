@@ -121,6 +121,25 @@ def stale_generated() -> list[str]:
     return out
 
 
+def stale_packages() -> list[str]:
+    """Every importable subpackage must be listed in pyproject.toml, or the wheel ships without it."""
+    import tomllib
+
+    doc = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
+    listed = set(doc["tool"]["setuptools"]["packages"])
+    have = {p.parent.relative_to(REPO).as_posix().replace("/", ".")
+            for p in (REPO / "depthdriver").rglob("__init__.py")}
+    # packages mapped from elsewhere (schemas/, workflows/, profiles/)
+    have |= {"depthdriver.schemas", "depthdriver.workflows", "depthdriver.profiles"}
+    out = []
+    if missing := sorted(have - listed):
+        out.append("pyproject.toml [tool.setuptools] packages is missing: " + ", ".join(missing)
+                   + " (the wheel would ship without them)")
+    if extra := sorted(listed - have):
+        out.append("pyproject.toml [tool.setuptools] packages lists packages that are not here: " + ", ".join(extra))
+    return out
+
+
 def media_problem(rel: str, size: int) -> list[str]:
     """Pictures go only in docs/media/ (README screenshots), each one small. Game art never goes in this repo."""
     if not rel.startswith(MEDIA_DIR):
@@ -180,6 +199,7 @@ def main() -> int:
     if media_total > MEDIA_TOTAL:
         bad.append(f"{MEDIA_DIR}: {media_total // 1024} KB of pictures is over the {MEDIA_TOTAL // 1024 // 1024} MB total")
     bad.extend(stale_generated())
+    bad.extend(stale_packages())
     print(f"release_check: {len(paths)} files, {nwords} game words ({len(hashed)} hashed, {len(plain)} from {PLAIN.name if PLAIN.is_file() else 'no local list'})")
     for a in allowed:
         print("  allowed  ", a)
