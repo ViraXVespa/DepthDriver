@@ -38,11 +38,11 @@ function resultView(j) {
   const sid = j.subject;
   const added = (r.added || []).map((a) => ({ ...a, kind: /\.glb$/i.test(a.path) ? "mesh" : "still", state: "pending", mtime: 0 }));
   const failed = (r.checks || []).filter((c) => c.pass === false || c.ok === false);
-  return h("div", { class: "card" },
+  return h("div", { class: "card reveal-in" },
     h("b", {}, j.status === "done" ? "Finished" : "It did not pass"),
     r.adjusted ? h("p", { class: "small muted" }, "Used your adjusted settings.") : null,
     failed.length ? h("ul", { class: "small" }, failed.map((c) => h("li", {}, c.note || c.why || c.text || c.check || "a check"))) : null,
-    added.length && sid ? [h("p", { class: "small" }, "New - open each to approve or reject:"), h("div", { class: "thumbs" }, added.map((a) => thumb(a, sid, j.step)))] : null);
+    added.length && sid ? [h("p", { class: "small" }, "New - open each to approve or reject:"), h("div", { class: "thumbs reveal" }, added.map((a) => thumb(a, sid, j.step)))] : null);
 }
 
 export async function jobView({ params }) {

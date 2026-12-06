@@ -7,7 +7,7 @@ import { app, go, loadSubjects } from "./state.js";
 import { loadMarks, markChipButton, markOf, stepNotes } from "./marks.js";
 import { closeSheet, errorBox, h, holdable, openSheet, showError, toast, when } from "./ui.js";
 import {
-  actionLabel, banners, checkLabel, details, finishStep, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
+  actionLabel, banners, checkLabel, details, faceOf, finishStep, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
   notReady, runAction, statusChip, STATUS, techRows, thumb,
 } from "./subject_ui.js";
 
@@ -183,30 +183,42 @@ function stepsEditor(sid, data) {
       h("span", { class: "chip" }, marked.has(s.id) ? "Needs your OK" : "Flows through")),
       h("p", { class: "small muted" }, [s.source === "pack" ? "From the style pack" : s.source === "added" ? "Added on this subject" : null,
         s.bypassed ? "Switched off" : null].filter(Boolean).join(" - ") || s.stage_label || "")];
-    const moves = h("div", { class: "row" },
-      i > 0 ? h("button", { class: "btn", onclick: act((l) => [...l, { op: "move", step: s.id, to: working[i - 1].id }]) }, "Move up") : null,
-      i < working.length - 1 ? h("button", { class: "btn", onclick: act((l) => [...l, { op: "move", step: s.id, to: i + 2 < working.length ? working[i + 2].id : null }]) }, "Move down") : null,
+    // The row's everyday controls are two chevrons; the rest lives under More,
+    // so a page of steps is a page of compact rows, not a wall of grey buttons.
+    const more = [
       s.bypassed
-        ? h("button", { class: "btn", onclick: act((l) => without(l, (e) => e.op === "bypass" && e.step === s.id)) }, "Switch on")
-        : h("button", { class: "btn", onclick: act((l) => [...l, { op: "bypass", step: s.id }]) }, "Switch off"),
-      h("button", { class: "btn", onclick: act((l) => s.source === "added"
+        ? h("button", { class: "btn full", onclick: act((l) => without(l, (e) => e.op === "bypass" && e.step === s.id)) }, "Switch on")
+        : h("button", { class: "btn full", onclick: act((l) => [...l, { op: "bypass", step: s.id }]) }, "Switch off"),
+      h("button", { class: "btn full", onclick: act((l) => s.source === "added"
           ? without(l, (e) => e.step === s.id || e.with === s.id)
-          : [...without(l, (e) => e.op === "bypass" && e.step === s.id), { op: "remove", step: s.id }]) }, "Take out"));
-    kids.push(moves);
+          : [...without(l, (e) => e.op === "bypass" && e.step === s.id), { op: "remove", step: s.id }]) }, "Take out"),
+    ];
+    if (!s.link) {
+      const linkSel = h("select", {}, h("option", { value: "" }, "Take settings from a step"),
+        working.filter((x) => x.id !== s.id && !x.link).map((x) => h("option", { value: x.id }, x.label)));
+      more.push(h("label", { class: "field" }, h("span", {}, "Settings come from"), linkSel),
+        h("button", { class: "btn full", onclick: () => { if (linkSel.value) save([...edits(), { op: "link", step: s.id, with: linkSel.value }]); else toast("Pick a step first"); } }, "Link settings"));
+    }
+    kids.push(h("div", { class: "row" },
+      i > 0 ? h("button", { class: "btn tiny", "aria-label": "Move up", onclick: act((l) => [...l, { op: "move", step: s.id, to: working[i - 1].id }]) }, "↑") : null,
+      i < working.length - 1 ? h("button", { class: "btn tiny", "aria-label": "Move down", onclick: act((l) => [...l, { op: "move", step: s.id, to: i + 2 < working.length ? working[i + 2].id : null }]) }, "↓") : null,
+      h("details", { class: "more-fold" }, h("summary", {}, "More"), h("div", { class: "list" }, more))));
     if (s.link) {
       kids.push(h("p", { class: "small" }, `Takes its settings from ${byId[s.link] ? byId[s.link].label : s.link}.`),
         h("button", { class: "btn full", onclick: act((l) => [...l, { op: "unlink", step: s.id }]) }, "Use its own settings"));
     } else {
+      // Settings are labelled fields, like everywhere else in the studio; the
+      // raw name = value text stays available under Edit as text.
+      const ed = fieldsEditor(s.params || {}, {});
       const area = h("textarea", { rows: 3, placeholder: "No settings" });
       area.value = paramText(s.params);
-      const linkSel = h("select", {}, h("option", { value: "" }, "Take settings from a step"),
-        working.filter((x) => x.id !== s.id && !x.link).map((x) => h("option", { value: x.id }, x.label)));
-      kids.push(h("label", { class: "field" }, h("span", {}, "Settings, one per line as name = value"), area),
-        h("div", { class: "row" },
-          h("button", { class: "btn", onclick: act((l) => [...without(l, (e) => e.op === "params" && e.step === s.id),
-            { op: "params", step: s.id, params: parseParams(area.value, s.params) }]) }, "Save settings"),
-          linkSel,
-          h("button", { class: "btn", onclick: () => { if (linkSel.value) save([...edits(), { op: "link", step: s.id, with: linkSel.value }]); else toast("Pick a step first"); } }, "Link settings")));
+      kids.push(ed.node,
+        h("button", { class: "btn full", onclick: act((l) => [...without(l, (e) => e.op === "params" && e.step === s.id),
+          { op: "params", step: s.id, params: ed.read() }]) }, "Save settings"),
+        h("details", { class: "card details" }, h("summary", {}, "Edit as text"),
+          h("label", { class: "field" }, h("span", {}, "Settings, one per line as name = value"), area),
+          h("button", { class: "btn full", onclick: act((l) => [...without(l, (e) => e.op === "params" && e.step === s.id),
+            { op: "params", step: s.id, params: parseParams(area.value, s.params) }]) }, "Save the text")));
     }
     return h("div", { class: "card step-edit" }, ...kids);
   };
@@ -307,23 +319,27 @@ export async function subject({ params }) {
   };
   const panel = (id, ...children) => (panels[id] = h("div", { style: subjectTabs[sid] === id ? {} : { display: "none" } }, ...children));
   const seg = h("div", { class: "seg" }, tabs.map((t) => (tabBtns[t.id] = h("button", { class: subjectTabs[sid] === t.id ? "on" : "", onclick: () => showTab(t.id) }, t.label))));
+  const face = faceOf(res.data);
   const node = h("div", {},
     h("div", { class: "card" },
-      h("div", { class: "row between" }, h("b", {}, human(doc.type)), h("span", { class: "small muted" }, `${done} of ${steps.length} steps done`)),
-      h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${Math.round((100 * done) / steps.length)}%` } })),
+      h("div", { class: "row" },
+        face ? h("img", { class: "subject-face", src: fileUrl(face.path, face.mtime), alt: "" }) : null,
+        h("div", { class: "grow" },
+          h("div", { class: "row between" }, h("b", {}, human(doc.type)), h("span", { class: "small muted" }, `${done} of ${steps.length} steps done`)),
+          h("div", { class: "bar celebrate", style: { marginTop: "8px" } }, h("div", { style: { width: `${Math.round((100 * done) / steps.length)}%` } })))),
       current ? h("a", { class: "btn primary full", style: { marginTop: "12px" }, href: `#/s/${sid}/step/${current.id}` }, `Continue: ${current.label}`)
         : h("p", { class: "ok-text" }, "Every step is done.")),
     banners(doc, null, refresh),
     seg,
     panel("art",
-      previewToggle(sid, chain_info),
-      h("h3", {}, "Steps"),
-      ...stageGroups(sid, steps),
-      stepsEditor(sid, res.data),
-      unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
-        h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,
-      recent.length ? [h("h3", {}, "Recent work"), h("div", { class: "list" }, recent.map((j) => h("a", { class: "item", href: `#/job/${j.id}` },
-        h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, when(j.created))), h("span", { class: "badge " + j.status }, jobWord(j.status)))))] : null),
+      h("div", { class: "art-cols" },
+        h("div", {}, previewToggle(sid, chain_info), h("h3", {}, "Steps"), ...stageGroups(sid, steps)),
+        h("div", {},
+          unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
+            h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,
+          recent.length ? [h("h3", {}, "Recent work"), h("div", { class: "list" }, recent.map((j) => h("a", { class: "item", href: `#/job/${j.id}` },
+            h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, when(j.created))), h("span", { class: "badge " + j.status }, jobWord(j.status)))))] : null)),
+      stepsEditor(sid, res.data)),
     aboutFacets.length ? panel("about", aboutFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
     lineFacets.length ? panel("lines", lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
     panel("links",
@@ -354,7 +370,7 @@ export async function step({ params }) {
   const readOnly = s.status === "done";
   const head = h("div", { class: "step-head" },
     h("div", { class: "row between" }, h("span", { class: "small muted" }, `Step ${idx + 1} of ${steps.length}`), s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s)),
-    h("div", { class: "dots" }, steps.map((x, i) => h("a", { class: "dot st-" + (!x.available && x.status !== "done" ? "locked" : x.status) + (i === idx ? " here" : ""), href: `#/s/${sid}/step/${x.id}`, "aria-label": x.label }))));
+    h("div", { class: "dots" }, steps.map((x, i) => h("a", { class: "dot st-" + (!x.available && x.status !== "done" ? "locked" : x.status) + (i === idx ? " here" : ""), href: `#/s/${sid}/step/${x.id}`, "aria-label": x.label, style: `--i:${i}` }))));
   if (locked) {
     const node = h("div", {}, head,
       h("div", { class: "card locked-card" }, h("b", {}, `Finish ${s.blocked_by_label} first`),
@@ -413,7 +429,9 @@ export async function step({ params }) {
 // One list for the step's actions: tap a row to run the action, tap its mark to say
 // whether it works. This is the only list of actions on the page — the step used to
 // list the same actions twice, once to run and once to mark, with no word about why.
-// On an approved step the rows offer the mark only; running waits for a reopen.
+// The card is titled by the making and stands open: running an action again is the
+// playful door on this page, not something to unfold. On an approved step the rows
+// offer the mark only; running waits for a reopen.
 function marksCard(doc, s, data, primary, readOnly) {
   const key = `${doc.type}/${s.id}`;
   const sid = doc.id;
@@ -438,9 +456,11 @@ function marksCard(doc, s, data, primary, readOnly) {
         h("b", {}, actionLabel(cmd)), gateLine),
       chip);
   };
-  return h("details", { class: "card marks-card", open: !!broken },
-    h("summary", {}, "Does it work?" + (summary ? ` (${summary})` : "")),
-    h("p", { class: "small muted" }, "Tap an action to run it. Tap its mark to say whether it works — Untested things still run, and Broken ones go to the top of the Build list."),
+  return h("details", { class: "card marks-card", open: true },
+    h("summary", {}, "Make more" + (summary ? ` (${summary})` : "")),
+    h("p", { class: "small muted" }, readOnly
+      ? "This step is approved, so these run again once it is reopened. You can still tap a mark to say whether each one works."
+      : "Tap an action to run it — make more, or try a different one. Tap its mark to say whether it works — Untested things still run, and Broken ones go to the top of the Build list."),
     acts.length ? h("div", { class: "list" }, acts.map(rowFor)) : h("p", { class: "small muted" }, "Nothing on this step runs yet."),
     h("h3", {}, "Notes on this step"),
     stepNotes(key));
@@ -578,7 +598,13 @@ function startPanel(data, s) {
 function exportPanel(data, s) {
   const doc = data.subject;
   const sid = doc.id;
-  if (s.status === "done") return h("div", { class: "card" }, h("p", { class: "ok-text" }, `Sent to the game ${when(doc.exported_at || s.done_at)}.`));
+  if (s.status === "done") {
+    // The one full-screen beat in the app: the art, large, in the game.
+    const face = faceOf(data);
+    return h("div", { class: "card in-game" }, h("h2", {}, "In the game"),
+      face ? h("img", { class: "big-img", src: fileUrl(face.path, face.mtime), alt: "" }) : null,
+      h("p", { class: "ok-text" }, `Sent to the game ${when(doc.exported_at || s.done_at)}.`));
+  }
   const sections = data.steps.filter((x) => !["start", "export"].includes(x.id));
   const bypass = h("input", { type: "checkbox" });
   const hard = doc.dirty.hard;
