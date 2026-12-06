@@ -580,10 +580,15 @@ items:
   needs: none
   area: foundations
   priority: low
+  status: done
   want: >-
     `dd init` writes `[models]` commented out in a new game's host file, so
     the hardware profile decides the picks instead of the game pinning
     all-16 GB picks. New games only; the reference game keeps its picks.
-    Decided (design-questions.md question 37, recommendation b); not built yet.
+    Decided (design-questions.md question 37, recommendation b). Done
+    2026-12-06: the starter template's `[models]` section is commented out
+    under a note saying the profile picks models that fit and how to pin a
+    pick by uncommenting; the Qwen non-commercial placeholder note stays
+    with the commented picks.
   milestone: M10
   roadmap_only: true
