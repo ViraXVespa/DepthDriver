@@ -269,8 +269,8 @@ items:
     page reads links through the computed graph, and `dd migrate` removes mirrored copies from older records
     while `dd check` names any game still holding one. Follow-ups, none blocking: `.po` source entries in the
     export (nothing reads or writes `.po` files yet); marking linked subjects "Might need a look" when a
-    description or lore line changes stays a type opt-in for later; the YAML-per-subject record format is
-    still question 15.
+    description or lore line changes is done (the linked-subject-review-flags item: `flag_linked: true`
+    in a type file opts its subjects in); the YAML-per-subject record format is still question 15.
   milestone: M10
   roadmap_only: true
 - id: benchmarks
@@ -539,10 +539,19 @@ items:
   needs: none
   area: studio
   priority: medium
+  status: done
   want: >-
     When a description or lore line changes, the subjects linked to it are
     marked "Might need a look". A per-type opt-in. Follow-up from studio
-    lore upload (PR #40).
+    lore upload (PR #40). Done 2026-12-06: a type opts in with
+    `flag_linked: true` in its type file; the data layer's one set_field —
+    behind `dd data set`, the JSON API / studio facet editor, MCP `set`,
+    the bulk set and lore uploads — flags linked subjects in either
+    direction through the store's existing soft flags when a description
+    or lore field actually changes on an opted-in type (the gap PR #65
+    recorded: facet edits flagged nothing). The API answers the flagged
+    list, `dd data set` names who was flagged, and the studio facet
+    editor toasts them, like a section save already did.
   milestone: M10
   roadmap_only: true
 - id: game-build-split
