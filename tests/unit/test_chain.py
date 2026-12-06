@@ -46,6 +46,16 @@ class Stages(unittest.TestCase):
                          "make": ["model", "portrait", "looks", "equipment", "animation"],
                          "finish": ["export"]})
 
+    def test_plan_rows_carry_their_stage(self):
+        from depthdriver.core import flow
+
+        game = load_game(MINIGAME)
+        rows = flow.plan(game, "hero")
+        self.assertEqual([(r["id"], r["stage"], r["stage_label"]) for r in rows],
+                         [("start", "idea", "Idea"), ("details", "idea", "Idea"),
+                          ("body", "shape", "Shape"), ("animation", "make", "Make"),
+                          ("export", "finish", "Finish")])
+
     def test_stage_override_wins_and_unknown_stage_is_a_problem(self):
         root = fresh_game()
         try:

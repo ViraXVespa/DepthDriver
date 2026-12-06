@@ -613,11 +613,14 @@ class Guards(unittest.TestCase):
         self.assertEqual(len(job["result"]["added"]), 1)
 
     def test_sheet_refuses_without_approved_clips(self):
+        # The cable check refuses it at job start now (S4), instead of starting
+        # a job that finds no clips and fails.
         api = make_api(self.game, False)
         w = Walk(api, "real")
         self._hero_animation_open(api, w)
-        job = self._job_error(w, "sheet", "hero", "animation", {})
-        self.assertIn("no approved animations yet", job["error"])
+        code, out = w.call("POST", "/jobs", {"cmd": "sheet", "subject": "hero", "step": "animation", "args": {}})
+        self.assertEqual(code, 400, out)
+        self.assertIn("Pack the frames for the game needs a clip, but this subject has none yet.", out["error"])
 
     def _fake_api(self):
         api = make_api(self.game, False)
@@ -922,6 +925,64 @@ class StyleLoras(unittest.TestCase):
         added = job["result"]["added"][0]["path"]
         still = next(s for s in w.subject("blob")["stills"] if s["path"] == added)
         self.assertEqual(still["settings"], {"lora": "tiny-test-style.safetensors", "lora_strength": 0.7})
+
+
+class CableRefusal(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.b = make_api(self.game, False).b  # real mode: the refusal applies
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _open_body(self, backend):
+        """Finish Start and Details so Body is the open step."""
+        backend.set_step("test-hero", "start", {"action": "finish"})
+        doc = backend._load("test-hero")
+        doc.setdefault("sections", {})["details"] = {"data": {"summary": "A test hero."}}
+        backend.store.save(doc, propagate=False)
+        backend.set_step("test-hero", "details", {"action": "finish"})
+
+    def test_blocked_action_is_refused_in_plain_words(self):
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.studio.backend import ApiError
+
+        Store(self.game, Layout.real(self.game)).create("hero", "Test Hero")
+        self._open_body(self.b)
+        with self.assertRaises(ApiError) as ctx:
+            self.b.check_step_job("mesh", "test-hero", "body", {})
+        self.assertEqual(ctx.exception.status, 400)
+        self.assertIn("Check the 3D model needs a 3D model, but this subject has none yet.",
+                      ctx.exception.message)
+
+    def test_practice_mode_never_blocks(self):
+        from depthdriver.core.store import Layout, Store
+
+        sim = make_api(self.game, True).b  # seeds the demo subjects, including sim-hero
+        doc = Store(self.game, Layout.sim(self.game)).load("sim-hero")
+        doc.setdefault("sections", {})["details"] = {"data": {"summary": "A demo hero."}}
+        sim.store.save(doc, propagate=False)
+        sim.set_step("sim-hero", "start", {"action": "finish"})
+        sim.set_step("sim-hero", "details", {"action": "finish"})
+        self.assertEqual(sim.check_step_job("mesh", "sim-hero", "body", {}), "body")
+
+    def test_cable_block_sources(self):
+        doc = {"id": "x", "type": "hero", "studio": {}}
+        self.assertIn("needs a picture", self.b._cable_block(doc, "animation", "pixel", {}) or "")
+        self.assertIsNone(self.b._cable_block(doc, "animation", "pixel", {},
+                                              [{"kind": "still", "state": "approved"}]))
+        self.assertIsNone(self.b._cable_block(doc, "animation", "pixel", {"image": "x.png"}))
+        self.assertIsNone(self.b._cable_block(
+            {"id": "x", "type": "hero", "studio": {"reference": "r.png"}}, "animation", "pixel", {}))
+        self.assertIn("needs a 3D model", self.b._cable_block(doc, "animation", "mesh", {}) or "")
+        self.assertIsNone(self.b._cable_block(doc, "animation", "generate", {}))
+        self.assertIn("What it has so far: a 3D model.",
+                      self.b._cable_block(doc, "animation", "pixel", {},
+                                          [{"kind": "mesh", "state": "approved"}]) or "")
+        self.assertIn("needs a picture",
+                      self.b._cable_block(doc, "animation", "pixel", {},
+                                          [{"kind": "still", "state": "pending"}]) or "")
 
 
 class Verify(unittest.TestCase):

@@ -8,7 +8,7 @@ that changed again is kept Done and flagged "might need a look".
 from __future__ import annotations
 
 from depthdriver.config.load import Game
-from depthdriver.core import catalog
+from depthdriver.core import catalog, chain
 
 EMPTY = (None, "", [], {})
 STEP_WORDS = {"start": "Start", "export": "Send to the game"}
@@ -49,6 +49,8 @@ def plan(game: Game, type_id: str) -> list[dict]:
             kind = "fields"
         rows.append({"id": sid, "label": label(game, type_id, sid), "kind": kind, "actions": list(spec["actions"]),
                      "needs": list(spec["needs"]), "group": spec.get("group"), "open_question": spec.get("open_question"),
+                     "stage": chain.stage_for(game, type_id, sid),
+                     "stage_label": chain.STAGE_LABELS[chain.stage_for(game, type_id, sid)],
                      "fields": spec["fields"]})
     return rows
 
