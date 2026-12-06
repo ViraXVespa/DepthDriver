@@ -60,6 +60,28 @@ class ReleaseCheck(unittest.TestCase):
     def test_packages_must_be_listed(self):
         self.assertEqual(rc.stale_packages(), [])
 
+    def test_namespace_package_without_init_is_still_listed(self):
+        # PR #32: depthdriver/catalog/ held .py files but no __init__.py, so the old
+        # guard (which only looked for __init__.py) missed it and the wheel shipped
+        # without bricks.py. A directory with .py files is a package either way.
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "depthdriver" / "ns").mkdir(parents=True)
+            (root / "depthdriver" / "__init__.py").write_text("", encoding="utf-8")
+            (root / "depthdriver" / "ns" / "mod.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "pyproject.toml").write_text(
+                "[tool.setuptools]\npackages = [\"depthdriver\"]\n", encoding="utf-8")
+            with mock.patch.object(rc, "REPO", root):
+                self.assertIn("depthdriver.ns", " ".join(rc.stale_packages()))
+            (root / "pyproject.toml").write_text(
+                "[tool.setuptools]\npackages = [\"depthdriver\", \"depthdriver.ns\", "
+                "\"depthdriver.schemas\", \"depthdriver.workflows\", \"depthdriver.profiles\"]\n",
+                encoding="utf-8")
+            with mock.patch.object(rc, "REPO", root):
+                self.assertEqual(rc.stale_packages(), [])
+
     def test_repo_is_clean(self):
         self.assertEqual(rc.main(), 0)
 
