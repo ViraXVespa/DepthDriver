@@ -210,6 +210,31 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     return store.save(doc, propagate=False)
 
 
+def set_many(store: Store, type_id: str | None = None, tag: str | None = None,
+             name: str | None = None, path: str = "", value: object = None,
+             by: str | None = None) -> dict:
+    """Apply one facet-field change to everything `find` matches, in order.
+
+    The bulk form the design doc left undesigned (part-b.md §3.5): each subject goes
+    through the same `set_field` validation, so a bad value is refused the same way
+    a single set is. It stops at the first refusal, so the answer says exactly what
+    changed, what was refused and why, and what was never attempted. No matches
+    means nothing applied and no refusal.
+    """
+    applied: list[dict] = []
+    skipped: list[dict] = []
+    rows = find(store, type_id, tag, name)
+    for i, row in enumerate(rows):
+        try:
+            set_field(store, row["type"], row["id"], path, value, by=by)
+        except ValueError as exc:
+            return {"applied": applied,
+                    "refused": {"type": row["type"], "id": row["id"], "reason": str(exc)},
+                    "skipped": [{"type": r["type"], "id": r["id"]} for r in rows[i + 1:]]}
+        applied.append({"type": row["type"], "id": row["id"]})
+    return {"applied": applied, "refused": None, "skipped": skipped}
+
+
 def _sign(doc: dict, by: str | None) -> None:
     """Record who wrote, from --by or the host file's [me] name; skip when unknown."""
     name = (by or "").strip() or who()

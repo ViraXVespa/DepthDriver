@@ -7,7 +7,7 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import add_link, find, get, graph, load_relations, set_field
+from depthdriver.data import add_link, find, get, graph, load_relations, set_field, set_many
 from depthdriver.studio.server import make_api
 from tests.helpers import cleanup, fresh_game
 from tests.walk import Walk
@@ -57,6 +57,24 @@ class DataLayer(unittest.TestCase):
         lines = [{"key": "greet", "text": "Hello.", "once": True, "when": ""}]
         doc = set_field(self.store, "hero", "hero", "dialog.lines", lines)
         self.assertEqual(doc["facets"]["dialog"]["lines"], lines)
+
+    def test_set_many_applies_to_matches(self):
+        out = set_many(self.store, path="tags", value="brave")
+        self.assertEqual([r["id"] for r in out["applied"]], ["gold", "green-slime", "hero"])
+        self.assertIsNone(out["refused"])
+        self.assertEqual(out["skipped"], [])
+        self.assertEqual(len(find(self.store, tag="brave")), 3)
+
+    def test_set_many_stops_at_first_refusal(self):
+        out = set_many(self.store, path="stats.hp", value=40)
+        self.assertEqual(out["applied"], [])
+        self.assertEqual(out["refused"]["id"], "gold")
+        self.assertIn("has no facet", out["refused"]["reason"])
+        self.assertEqual([r["id"] for r in out["skipped"]], ["green-slime", "hero"])
+
+    def test_set_many_no_matches_is_empty(self):
+        out = set_many(self.store, type_id="hero", name="nobody", path="tags", value="x")
+        self.assertEqual(out, {"applied": [], "refused": None, "skipped": []})
 
     def test_set_refusals(self):
         with self.assertRaisesRegex(ValueError, "has no facet 'stats'"):

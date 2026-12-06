@@ -1,0 +1,682 @@
+"""The MCP server for agents (docs/design/part-b.md §3.5a).
+
+A wrapper over the same layers as the CLI and the studio JSON API — the
+`depthdriver.data` functions, the `dd img` tools, the catalog loaders, the
+build-list generator, `Status` and the studio `Backend`. It adds no behaviour
+of its own. Standard library only: the MCP protocol here is JSON-RPC 2.0 over
+standard input/output, one message per line. Standard output carries only the
+protocol; anything for a person goes to standard error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import traceback
+
+from depthdriver import __version__
+from depthdriver.catalog import bricks as bricks_mod
+from depthdriver.core import buildlist, catalog, flow, profiles
+from depthdriver.data import add_link, find, get, graph, set_field, set_many
+from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
+from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
+from depthdriver.studio.backend import ApiError, Backend
+
+PROTOCOL_VERSION = "2024-11-05"
+READ_ONLY_MESSAGE = "read-only: start `dd mcp --write` to change anything"
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 200
+
+# Picture tools that only look: they run read-only. Everything else under `img_`
+# writes a picture and needs --write, except the conditional ones in `_img_writes`.
+IMG_LOOK_ONLY = {"info", "probe", "count", "spans", "contrast", "ocr", "palette",
+                 "seams", "motion", "edges", "sharpness", "rim", "find"}
+
+
+class _ParamsError(ValueError):
+    """Arguments that do not fit a tool: answered as JSON-RPC -32602, not as a tool error."""
+
+
+class _UnknownMethod(ValueError):
+    """A method the server does not have: -32601, not an argument problem."""
+
+
+# The kind a feedback report is filed under. The studio stores the lowercase id
+# ("gap", "bug", "feedback"); the display word ("Gap", "Bug", "Feedback") is
+# accepted too and stored the same way.
+_FEEDBACK_KIND_IDS = {"gap": "gap", "bug": "bug", "feedback": "feedback",
+                      "Gap": "gap", "Bug": "bug", "Feedback": "feedback"}
+
+
+class _StrictParser(argparse.ArgumentParser):
+    """An argparse parser that raises instead of printing and exiting."""
+
+    def error(self, message: str):  # noqa: D102 - argparse hook
+        raise _ParamsError(message)
+
+
+# ---- argument validation -----------------------------------------------------
+
+def _check_value(schema: dict, value: object, where: str) -> None:
+    """Raise _ParamsError when one value does not fit its schema shape."""
+    if value is None:
+        return  # explicit null means "absent" for an optional argument
+    kind = schema.get("type")
+    if kind == "string" and not isinstance(value, str):
+        raise _ParamsError(f"{where} must be words")
+    if kind == "integer" and (not isinstance(value, int) or isinstance(value, bool)):
+        raise _ParamsError(f"{where} must be a whole number")
+    if kind == "number" and (not isinstance(value, (int, float)) or isinstance(value, bool)):
+        raise _ParamsError(f"{where} must be a number")
+    if kind == "boolean" and not isinstance(value, bool):
+        raise _ParamsError(f"{where} must be yes or no (true or false)")
+    if kind == "array":
+        if not isinstance(value, list):
+            raise _ParamsError(f"{where} must be a list")
+        item_schema = schema.get("items") or {}
+        for i, item in enumerate(value):
+            _check_value(item_schema, item, f"{where}[{i}]")
+    if kind == "object":
+        if not isinstance(value, dict):
+            raise _ParamsError(f"{where} must be an object")
+        _validate(schema, value, where)
+    if "enum" in schema and value not in schema["enum"]:
+        raise _ParamsError(f"{where} must be one of {', '.join(str(v) for v in schema['enum'])}")
+
+
+def _validate(schema: dict, args: object, where: str = "arguments") -> None:
+    """Raise _ParamsError when the arguments do not fit the tool's shape."""
+    if not isinstance(args, dict):
+        raise _ParamsError(f"{where} must be an object")
+    props = schema.get("properties", {})
+    for key, value in args.items():
+        if key not in props:
+            if schema.get("additionalProperties") is False:
+                raise _ParamsError(f"no argument {key!r}")
+            continue
+        _check_value(props[key], value, f"{where}.{key}")
+    for key in schema.get("required", []):
+        if key not in args or args[key] is None:
+            raise _ParamsError(f"missing argument {key!r}")
+
+
+def _page(items: list, args: dict) -> tuple[list, int, int, int]:
+    """One page of a list: (page, total, limit, offset). Limits are part of the shape."""
+    limit = args.get("limit", DEFAULT_LIMIT)
+    offset = args.get("offset", 0)
+    if limit is None:
+        limit = DEFAULT_LIMIT
+    if offset is None:
+        offset = 0
+    if not 1 <= limit <= MAX_LIMIT:
+        raise _ParamsError(f"limit must be a whole number from 1 to {MAX_LIMIT}")
+    if offset < 0:
+        raise _ParamsError("offset must be a whole number from 0")
+    return items[offset:offset + limit], len(items), limit, offset
+
+
+def _plain(exc: BaseException) -> str:
+    """The plain-words message of an error, as the CLI would print it."""
+    return str(getattr(exc, "message", None) or exc) or exc.__class__.__name__
+
+
+# ---- argument shapes ---------------------------------------------------------
+
+def _args(*required: str, **props: dict) -> dict:
+    return {"type": "object", "properties": props, "required": list(required),
+            "additionalProperties": False}
+
+
+def _str(desc: str) -> dict:
+    return {"type": "string", "description": desc}
+
+
+def _int(desc: str) -> dict:
+    return {"type": "integer", "description": desc}
+
+
+def _bool(desc: str) -> dict:
+    return {"type": "boolean", "description": desc}
+
+
+def _any(desc: str) -> dict:
+    return {"description": desc}
+
+
+def _obj(desc: str) -> dict:
+    return {"type": "object", "description": desc}
+
+
+def _opt(schema: dict) -> dict:
+    return schema
+
+
+def _paging(props: dict) -> dict:
+    props["limit"] = {"type": "integer",
+                      "description": f"how many rows to return (default {DEFAULT_LIMIT}, at most {MAX_LIMIT})"}
+    props["offset"] = {"type": "integer", "description": "rows to skip (default 0)"}
+    return props
+
+
+# ---- image tools: schemas from the same argparse definitions -----------------
+
+def _json_type(action: argparse.Action) -> dict:
+    """The JSON shape of one argparse action (the same definitions as `dd img`)."""
+    if isinstance(action, (argparse._StoreTrueAction, argparse._StoreFalseAction)):
+        return {"type": "boolean"}
+    base = {"type": "integer"} if action.type is int else \
+        {"type": "number"} if action.type is float else {"type": "string"}
+    if action.nargs in ("+", "*") or isinstance(action, argparse._AppendAction):
+        return {"type": "array", "items": base}
+    return base
+
+
+def _img_schema(parser: argparse.ArgumentParser) -> dict:
+    """The input shape of one `dd img` tool, read off its own argparse parser."""
+    props: dict[str, dict] = {}
+    required: list[str] = []
+    for action in parser._actions:
+        if isinstance(action, argparse._HelpAction) or action.dest == "json":
+            continue
+        if action.default is argparse.SUPPRESS:
+            continue
+        prop = _json_type(action)
+        prop["description"] = action.help or ""
+        if action.choices is not None:
+            prop["enum"] = list(action.choices)
+        props[action.dest] = prop
+        if action.required:
+            required.append(action.dest)
+    return {"type": "object", "properties": props, "required": required,
+            "additionalProperties": False}
+
+
+def _img_tokens(parser: argparse.ArgumentParser, args: dict) -> list[str]:
+    """The command-line words for one `dd img` call, from the tool arguments."""
+    tokens: list[str] = []
+    for action in parser._actions:
+        if isinstance(action, argparse._HelpAction) or action.dest == "json":
+            continue
+        value = args.get(action.dest)
+        if value is None:
+            continue
+        if isinstance(action, (argparse._StoreTrueAction, argparse._StoreFalseAction)):
+            if value:
+                tokens.append(action.option_strings[0])
+        elif isinstance(action, argparse._AppendAction):
+            for item in value:
+                tokens.extend([action.option_strings[0], str(item)])
+        elif action.nargs in ("+", "*"):
+            tokens.extend(str(item) for item in value)
+        elif not action.option_strings:
+            tokens.append(str(value))
+        else:
+            tokens.extend([action.option_strings[0], str(value)])
+    return tokens
+
+
+def _img_writes(name: str, ns: argparse.Namespace) -> bool:
+    """Whether this `dd img` call would write a file (read-only mode refuses it)."""
+    if name in IMG_LOOK_ONLY:
+        return False
+    if name == "diff":
+        return bool(ns.heatmap)
+    if name == "regions":
+        return bool(ns.annotate or ns.out)
+    if name == "pixelgrid":
+        return bool(ns.sample or ns.fill)
+    if name == "filter":
+        return not ns.list
+    return True
+
+
+def _make_img_handler(name: str, setup, run):
+    """One `img_<name>` tool: the same parser, the same function, as `dd img`."""
+    parser = _StrictParser(prog=f"dd img {name}")
+    setup(parser)
+    schema = _img_schema(parser)
+
+    def handler(server: "Server", args: dict) -> dict:
+        try:
+            ns = parser.parse_args(_img_tokens(parser, args))
+        except SystemExit:
+            raise _ParamsError("arguments do not fit this tool") from None
+        ns.tool = name
+        ns.json = False
+        if not server.write and _img_writes(name, ns):
+            raise ValueError(READ_ONLY_MESSAGE)
+        try:
+            res = run(ns)
+        except (NeedsOpenCV, NeedsTesseract) as exc:
+            raise ValueError(str(exc)) from None
+        except Exception as exc:  # keep the server alive; the message is the error
+            if exc.__class__.__module__.startswith("PIL"):
+                raise ValueError(f"cannot read the input: {exc}") from None
+            raise
+        failed = bool(res.pop("fail", False))
+        return {"ok": not failed, "tool": name, **res}
+
+    return schema, handler
+
+
+# ---- the tools ---------------------------------------------------------------
+
+class _Tool:
+    def __init__(self, name: str, description: str, schema: dict, handler) -> None:
+        self.name = name
+        self.description = description
+        self.schema = schema
+        self.handler = handler
+
+
+def _data_tools() -> list[_Tool]:
+    return [
+        _Tool("get", "One subject record, whole.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              lambda s, a: get(s.backend.store, a["type"], a["id"])),
+        _Tool("get_many", "Several subject records in one call, in order.",
+              _args("subjects", subjects={"type": "array", "description": "the subjects to read",
+                                           "items": _args("type", "id", type=_str("the subject type"),
+                                                          id=_str("the subject id"))}),
+              lambda s, a: {"subjects": [_get_one(s, item) for item in a["subjects"]]}),
+        _Tool("find", "Subjects by type, tag or name: the public summary rows.",
+              _args(type=_opt(_str("only this type")), tag=_opt(_str("only subjects with this tag")),
+                     name=_opt(_str("only subjects whose name holds these words")),
+                     **_paging({})),
+              _h_find),
+        _Tool("set", "Set one facet field, for example lore.description.",
+              _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
+                     path=_str("facet.field, or a list facet such as tags"),
+                     value=_any("the new value: words, a number, true/false, a list or an object"),
+                     by=_opt(_str("who wrote it"))),
+              _h_set),
+        _Tool("set_many", "One change applied to everything a find matches, in order; stops at the first refusal.",
+              _args("path", "value", type=_opt(_str("only this type")), tag=_opt(_str("only subjects with this tag")),
+                     name=_opt(_str("only subjects whose name holds these words")),
+                     path=_str("facet.field, or a list facet such as tags"),
+                     value=_any("the new value: words, a number, true/false, a list or an object"),
+                     by=_opt(_str("who wrote it"))),
+              _h_set_many),
+        _Tool("link", "Link one subject to another.",
+              _args("type", "id", "rel", "target", type=_str("the subject type"), id=_str("the subject id"),
+                     rel=_str("the relation, for example drops"), target=_str("the other subject, as type/id"),
+                     props=_opt(_obj("link values, plain words, numbers or yes/no")),
+                     by=_opt(_str("who wrote it"))),
+              _h_link),
+        _Tool("graph", "One subject and its neighbours.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              lambda s, a: graph(s.backend.store, a["type"], a["id"])),
+    ]
+
+
+def _get_one(server: "Server", item: dict) -> dict:
+    try:
+        return {"type": item["type"], "id": item["id"],
+                "subject": get(server.backend.store, item["type"], item["id"])}
+    except ValueError as exc:
+        return {"type": item["type"], "id": item["id"], "error": str(exc)}
+
+
+def _h_find(server: "Server", args: dict) -> dict:
+    rows = find(server.backend.store, args.get("type"), args.get("tag"), args.get("name"))
+    page, total, limit, offset = _page(rows, args)
+    return {"subjects": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_set(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return set_field(server.backend.store, args["type"], args["id"], args["path"], args["value"],
+                     by=args.get("by") or server.by)
+
+
+def _h_set_many(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return set_many(server.backend.store, args.get("type"), args.get("tag"), args.get("name"),
+                    args["path"], args["value"], by=args.get("by") or server.by)
+
+
+def _h_link(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return add_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
+                    props=args.get("props") or {}, by=args.get("by") or server.by)
+
+
+def _catalog_tools() -> list[_Tool]:
+    return [
+        _Tool("catalog_actions", "The actions a step can offer: id, label, what it does, wired or not.",
+              _args(wired_only=_opt(_bool("only actions DepthDriver has set up")),
+                     **_paging({})),
+              _h_catalog_actions),
+        _Tool("catalog_workflows", "The saved ComfyUI workflows: id, label, kind, state, fit for this machine.",
+              _args(kind=_opt(_str("only workflows of this kind")),
+                     state=_opt({"type": "string", "enum": ["missing", "untested"],
+                                 "description": "only workflows with no saved file yet, or untested ones"}),
+                     **_paging({})),
+              _h_catalog_workflows),
+        _Tool("catalog_types", "The game's subject types: id, label, steps and facets.",
+              _args(), _h_catalog_types),
+        _Tool("brick", "Load one brick file and return it in the new spelling.",
+              _args("path", path=_str("the brick file, for example bricks/paperdoll/brick.yaml")),
+              lambda s, a: {"brick": bricks_mod.load_brick(a["path"])}),
+    ]
+
+
+def _h_catalog_actions(server: "Server", args: dict) -> dict:
+    rows = [{"id": a, "label": s.get("label", ""), "about": s.get("about", ""), "wired": bool(s.get("wired")),
+             "port": s.get("port"), "inputs": s.get("inputs", "")}
+            for a, s in catalog.actions().items()]
+    if args.get("wired_only"):
+        rows = [r for r in rows if r["wired"]]
+    page, total, limit, offset = _page(rows, args)
+    return {"actions": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_catalog_workflows(server: "Server", args: dict) -> dict:
+    rows = []
+    for w in catalog.workflows():
+        state = catalog.workflow_state(w)
+        if args.get("kind") and w.get("kind") != args["kind"]:
+            continue
+        if args.get("state") and state != args["state"]:
+            continue
+        rows.append({"id": w["id"], "label": w.get("label", ""), "kind": w.get("kind"),
+                     "family": w.get("family"), "state": state, "port": w.get("port"),
+                     "heavy": bool(w.get("heavy")), "models": (w.get("models") or {}).get("plain", ""),
+                     "fit": profiles.fit(server.backend.profile, w)})
+    page, total, limit, offset = _page(rows, args)
+    return {"workflows": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_catalog_types(server: "Server", args: dict) -> dict:
+    game = server.backend.game
+    out = []
+    for t in game.type_ids():
+        spec = game.types[t]
+        out.append({"id": t, "label": spec.get("label", ""), "note": spec.get("note", ""),
+                    "steps": [s["id"] for s in flow.plan(game, t)],
+                    "facets": [f["id"] for f in spec.get("facets") or [] if f.get("id")]})
+    return {"types": out}
+
+
+def _build_tools() -> list[_Tool]:
+    return [
+        _Tool("build", "The game's Build list as counts and per-section sizes.",
+              _args(), _h_build),
+        _Tool("build_section", "One section of the Build list, rows included.",
+              _args("section", section={"type": "string",
+                                        "enum": ["broken", "untested", "missing", "unwired", "seams",
+                                                 "decide", "spec", "notes"],
+                                        "description": "which section of the Build list"},
+                     **_paging({})),
+              _h_build_section),
+        _Tool("roadmap", "DepthDriver's open spec items: id, title, status, milestone, area, priority, needs.",
+              _args(milestone=_opt(_str("only items in this milestone, for example M3")),
+                     area=_opt({"type": "string", "enum": ["foundations", "studio", "agents", "art", "hardware"],
+                                "description": "only items in this area"}),
+                     status=_opt({"type": "string", "enum": ["open", "in-progress", "pending-verification"],
+                                  "description": "only items in this state"}),
+                     **_paging({})),
+              _h_roadmap),
+        _Tool("roadmap_item", "One spec item, whole, as written in spec.yaml.",
+              _args("id", id=_str("the spec item, for example mcp-server")),
+              _h_roadmap_item),
+    ]
+
+
+def _h_build(server: "Server", args: dict) -> dict:
+    rows = buildlist.game_rows(server.backend.game, server.backend.marks())
+    return {"counts": rows["counts"],
+            "sections": [{"id": s["id"], "title": s["title"], "about": s["about"], "rows": len(s["rows"])}
+                         for s in rows["sections"]]}
+
+
+def _h_build_section(server: "Server", args: dict) -> dict:
+    rows = buildlist.game_rows(server.backend.game, server.backend.marks())
+    section = next((s for s in rows["sections"] if s["id"] == args["section"]), None)
+    if section is None:
+        raise ValueError(f"no build section {args['section']!r}")
+    page, total, limit, offset = _page(section["rows"], args)
+    return {"section": section["id"], "title": section["title"], "rows": page,
+            "total": total, "limit": limit, "offset": offset}
+
+
+def _h_roadmap(server: "Server", args: dict) -> dict:
+    items = buildlist.open_items(roadmap=True)
+    counts = {"by_milestone": {}, "by_status": {}}
+    for i in items:
+        milestone = i.get("milestone") or "unscheduled"
+        counts["by_milestone"][milestone] = counts["by_milestone"].get(milestone, 0) + 1
+        state = i.get("status", "open")
+        counts["by_status"][state] = counts["by_status"].get(state, 0) + 1
+    rows = items
+    if args.get("milestone"):
+        rows = [r for r in rows if r.get("milestone") == args["milestone"]]
+    if args.get("area"):
+        rows = [r for r in rows if r.get("area") == args["area"]]
+    if args.get("status"):
+        rows = [r for r in rows if r.get("status", "open") == args["status"]]
+    summaries = [{"id": i["id"], "title": i.get("title", ""), "status": i.get("status", "open"),
+                  "milestone": i.get("milestone"), "area": i.get("area"), "priority": i.get("priority"),
+                  "needs": i.get("needs")} for i in rows]
+    page, total, limit, offset = _page(summaries, args)
+    return {"items": page, "total": total, "limit": limit, "offset": offset, "counts": counts}
+
+
+def _h_roadmap_item(server: "Server", args: dict) -> dict:
+    item = next((i for i in buildlist.spec().get("items") or [] if i["id"] == args["id"]), None)
+    if item is None:
+        raise ValueError(f"no spec item {args['id']!r}")
+    return dict(item)
+
+
+def _status_tools() -> list[_Tool]:
+    return [
+        _Tool("status", "The game's Working / Broken marks and notes, with counts by state.",
+              _args(scope=_opt({"type": "string", "enum": ["workflows", "actions", "steps"],
+                                "description": "only marks in this scope"})),
+              _h_status),
+        _Tool("mark", "Mark one workflow, action or step working or broken, with an optional note.",
+              _args("scope", "key", "state",
+                     scope={"type": "string", "enum": ["workflows", "actions", "steps"],
+                            "description": "what the mark is on"},
+                     key=_str("the workflow id, the action key (type/step/action) or the step key (type/step)"),
+                     state={"type": "string", "enum": ["working", "broken"],
+                            "description": "the mark to leave"},
+                     note=_opt(_str("a note to leave with the mark")),
+                     by=_opt(_str("who marked it"))),
+              _h_mark),
+        _Tool("mark_note_delete", "Delete one note from a mark, by its position in the note list.",
+              _args("scope", "key", "index",
+                     scope={"type": "string", "enum": ["workflows", "actions", "steps"],
+                            "description": "what the mark is on"},
+                     key=_str("the workflow id, the action key or the step key"),
+                     index=_int("which note to delete, counting from 0")),
+              _h_mark_note_delete),
+        _Tool("verify", "The pending Verify checks: what nobody has marked Working or Broken yet.",
+              _args(**_paging({})), _h_verify),
+    ]
+
+
+def _h_status(server: "Server", args: dict) -> dict:
+    marks = server.backend.marks()
+    counts = {"working": 0, "broken": 0, "notes": 0}
+    for scope_rows in marks.values():
+        if not isinstance(scope_rows, dict):
+            continue
+        for row in scope_rows.values():
+            if row.get("state") == "working":
+                counts["working"] += 1
+            elif row.get("state") == "broken":
+                counts["broken"] += 1
+            counts["notes"] += len(row.get("notes") or [])
+    scope = args.get("scope")
+    if scope:
+        return {"marks": {scope: marks.get(scope, {})}, "counts": counts}
+    return {"marks": marks, "counts": counts}
+
+
+def _h_mark(server: "Server", args: dict) -> dict:
+    server._need_write()
+    row = server.backend.set_mark({"scope": args["scope"], "key": args["key"], "state": args["state"],
+                                  "note": args.get("note"), "by": args.get("by") or server.by})
+    return {"scope": args["scope"], "key": args["key"], "row": row["row"]}
+
+
+def _h_mark_note_delete(server: "Server", args: dict) -> dict:
+    server._need_write()
+    row = server.backend.delete_note({"scope": args["scope"], "key": args["key"], "index": args["index"]})
+    return {"scope": args["scope"], "key": args["key"], "row": row["row"]}
+
+
+def _h_verify(server: "Server", args: dict) -> dict:
+    result = server.backend.verify()
+    page, pending_total, limit, offset = _page(result["pending"], args)
+    return {"checked": result["checked"], "total": result["total"], "pending": page,
+            "plan": result["plan"], "new_reports": result["new_reports"],
+            "pending_total": pending_total, "limit": limit, "offset": offset}
+
+
+def _feedback_tools() -> list[_Tool]:
+    return [
+        _Tool("feedback", "The feedback reports, newest first.",
+              _args(state=_opt({"type": "string", "enum": ["new", "seen"],
+                                "description": "only reports in this state"}),
+                     kind=_opt({"type": "string", "enum": ["Gap", "Bug", "Feedback"],
+                                "description": "only reports of this kind"}),
+                     **_paging({})),
+              _h_feedback),
+        _Tool("feedback_report", "File one feedback report: what is wrong, and where.",
+              _args("kind", "words",
+                     kind={"type": "string", "enum": ["Gap", "Bug", "Feedback"],
+                           "description": "what kind of report this is"},
+                     words=_str("what is wrong (required, under 2000 characters)"),
+                     location=_opt(_obj("where in the studio: route, view, subject_id, subject_type, "
+                                        "step_id, action, job_id")),
+                     by=_opt(_str("who filed it"))),
+              _h_feedback_report),
+        _Tool("feedback_seen", "Mark one feedback report seen.",
+              _args("id", id=_str("the report id"), by=_opt(_str("who saw it"))),
+              _h_feedback_seen),
+    ]
+
+
+def _h_feedback(server: "Server", args: dict) -> dict:
+    reports = server.backend.feedback_list()
+    if args.get("state"):
+        reports = [r for r in reports if r.get("state") == args["state"]]
+    if args.get("kind"):
+        kind = _FEEDBACK_KIND_IDS.get(args["kind"], args["kind"])
+        reports = [r for r in reports if r.get("kind") == kind]
+    page, total, limit, offset = _page(reports, args)
+    return {"reports": page, "new": server.backend.feedback_new_count(),
+            "total": total, "limit": limit, "offset": offset}
+
+
+def _h_feedback_report(server: "Server", args: dict) -> dict:
+    server._need_write()
+    body = {"kind": _FEEDBACK_KIND_IDS[args["kind"]], "words": args["words"],
+            "location": args.get("location") or {}, "by": args.get("by") or server.by}
+    return server.backend.file_feedback(body)
+
+
+def _h_feedback_seen(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return server.backend.feedback_seen(args["id"], {"by": args.get("by") or server.by})
+
+
+# ---- the server --------------------------------------------------------------
+
+class Server:
+    """One MCP session on one game: the tools, the read-only gate, the protocol."""
+
+    def __init__(self, backend: Backend, write: bool = False, by: str | None = None) -> None:
+        self.backend = backend
+        self.write = bool(write)
+        self.by = by
+        self._tools: dict[str, _Tool] = {}
+        for tool in _data_tools() + _catalog_tools() + _build_tools() + _status_tools() + _feedback_tools():
+            self._tools[tool.name] = tool
+        for _group, name, help_, setup, run in IMG_TOOLS:
+            schema, handler = _make_img_handler(name, setup, run)
+            self._tools[f"img_{name}"] = _Tool(f"img_{name}", help_, schema, handler)
+
+    def _need_write(self) -> None:
+        if not self.write:
+            raise ValueError(READ_ONLY_MESSAGE)
+
+    def _error(self, mid: object, code: int, message: str) -> str:
+        return json.dumps({"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}})
+
+    def _call(self, method: str, params: object) -> object:
+        """One request's result (raises _ParamsError for argument problems)."""
+        if method == "initialize":
+            return {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "depthdriver", "version": __version__}}
+        if method == "ping":
+            return {}
+        if method == "tools/list":
+            return {"tools": [{"name": t.name, "description": t.description, "inputSchema": t.schema}
+                            for t in self._tools.values()]}
+        if method == "tools/call":
+            return self._call_tool(params)
+        raise _UnknownMethod(f"no such method {method!r}")
+
+    def _call_tool(self, params: object) -> dict:
+        if not isinstance(params, dict):
+            raise _ParamsError("tools/call needs an object with name and arguments")
+        name = params.get("name")
+        if not isinstance(name, str):
+            raise _ParamsError("tools/call needs a tool name")
+        tool = self._tools.get(name)
+        if tool is None:
+            raise _ParamsError(f"no tool {name!r}")
+        arguments = params.get("arguments") or {}
+        _validate(tool.schema, arguments)
+        try:
+            result = tool.handler(self, arguments)
+        except _ParamsError:
+            raise
+        except (ApiError, ValueError, OSError, KeyError) as exc:
+            return {"content": [{"type": "text", "text": _plain(exc)}], "isError": True}
+        except Exception as exc:  # keep the server alive; the traceback goes to stderr
+            traceback.print_exc()
+            return {"content": [{"type": "text", "text": _plain(exc)}], "isError": True}
+        return {"content": [{"type": "text", "text": json.dumps(result)}]}
+
+    def handle(self, line: str) -> str | None:
+        """One input line: the response line, or None for a notification."""
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            return self._error(None, -32700, "not JSON: send one JSON message per line")
+        if not isinstance(msg, dict):
+            return self._error(None, -32600, "a message must be an object")
+        method = msg.get("method")
+        if not isinstance(method, str):
+            return self._error(msg.get("id"), -32600, "a message needs a method")
+        mid = msg.get("id")
+        if mid is None:
+            return None  # a notification: no answer
+        try:
+            result = self._call(method, msg.get("params") or {})
+        except _UnknownMethod as exc:
+            return self._error(mid, -32601, str(exc))
+        except _ParamsError as exc:
+            return self._error(mid, -32602, str(exc))
+        return json.dumps({"jsonrpc": "2.0", "id": mid, "result": result})
+
+
+def serve(backend: Backend, write: bool = False, by: str | None = None,
+          inp=None, out=None) -> int:
+    """Run the server on the given streams (standard input/output by default)."""
+    server = Server(backend, write=write, by=by)
+    inp = sys.stdin if inp is None else inp
+    out = sys.stdout if out is None else out
+    for line in inp:
+        if not line.strip():
+            continue
+        response = server.handle(line)
+        if response is not None:
+            out.write(response + "\n")
+            out.flush()
+    return 0
