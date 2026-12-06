@@ -418,6 +418,40 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_timeout(600)
     r.step("approve each picture, then the step", review)
 
+    def lora_variant():
+        # The lock's LoRA has to reach the generation in practice mode: pick the Krea edit
+        # setup, name a LoRA on the lock, run a variant, and the result's settings carry it.
+        var_type = next((t for t in types if any(s["kind"] == "pictures" and "variant" in s["actions"] for s in steps[t])), None)
+        assert var_type, "no step with a variant action in this game"
+        var_step = next(s for s in steps[var_type] if s["kind"] == "pictures" and "variant" in s["actions"])
+        away()
+        st, out = r.api("/subjects", {"type": var_type, "name": "LoRa check"})
+        assert st == 200, out
+        vsid = out["subject"]["id"]
+        r.walk_to(vsid, var_step["id"])
+        row = next(s for s in r.subj(vsid)["steps"] if s["id"] == var_step["id"])
+        if row["fields"]:
+            r.fill(vsid, row["id"])
+        job = r.job(vsid, "generate", var_step["id"], {"count": 1})
+        assert job["status"] == "done", job
+        pic = job["result"]["added"][0]["path"]
+        st, out = r.api("/models", {"kind": "edit", "workflow": "krea2-turbo-edit"})
+        assert st == 200, out
+        st, out = r.api("/style/loras", {"loras": [{"name": "e2e-style.safetensors", "strength": 0.6}]})
+        assert st == 200, out
+        job = r.job(vsid, "variant", var_step["id"], {"image": pic, "text": "Greener."})
+        assert job["status"] == "done", job
+        assert job["result"]["used"][0]["settings"] == {"lora": "e2e-style.safetensors", "lora_strength": 0.6}, job["result"]
+        added = job["result"]["added"][0]["path"]
+        go(f"/s/{vsid}/step/{var_step['id']}/pic?path={urllib.parse.quote(added)}")
+        pg.wait_for_selector("summary:has-text('Details')")
+        pg.click("summary:has-text('Details')")
+        pg.wait_for_selector("text=e2e-style.safetensors")
+        shot("51-lora-variant", full=True)
+        st, out = r.api("/style/loras", {"loras": []})
+        assert st == 200, out
+    r.step("style lock LoRA: a variant run through the Krea edit setup records the lock's LoRA", lora_variant)
+
     prompt_step = next((s for s in plan if s["kind"] == "pictures" and s["id"] != pic_step["id"]
                         and set(s["actions"]) & {"generate", "variant", "tune", "edit", "smooth"}), None)
 
@@ -433,6 +467,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.fill("label.field:has-text('What to avoid') textarea", "No cape.")
         pg.click("summary:has-text('More settings')")
         pg.fill("label.field:has-text('Variation number') input", "42")
+        assert "Style lock LoRAs" in pg.inner_text("#view")
+        for lora in r.api("/info")[1]["registry"]["loras"]:
+            assert lora["name"] in pg.inner_text("#view"), "adjust page lacks the lock's LoRA"
         shot("19-adjust", full=True)
         pg.click("button.primary:has-text('Save')")
         pg.wait_for_url(f"**/step/{prompt_step['id']}")
@@ -604,6 +641,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
         assert r.api("/info")[1]["registry"]["picks"]["still"] == {"id": "zimage-turbo", "by": "game"}
         shot("37-model-picker-picked", full=True)
+        lora_card = pg.locator("div.card:has(b:has-text('Style lock LoRAs'))")
+        assert lora_card.count() == 1, "Build page lacks the LoRA card"
+        assert "Takes a LoRA" in lora_card.inner_text()
+        for lora in r.api("/info")[1]["registry"]["loras"]:
+            assert lora["name"] in lora_card.inner_text(), "Build page lacks the lock's LoRA"
+        lora_card.locator("input[type=text]").fill("e2e-added.safetensors")
+        lora_card.locator("input[type=number]").fill("0.6")
+        lora_card.locator("button:has-text('Add')").click()
+        pg.wait_for_selector("text=e2e-added.safetensors")
+        assert any(l["name"] == "e2e-added.safetensors" for l in r.api("/info")[1]["registry"]["loras"])
+        lora_card.locator("button:has-text('Remove')").last.click()
+        pg.wait_for_timeout(600)
+        assert "e2e-added.safetensors" not in lora_card.inner_text()
+        shot("50-lora-card", full=True)
         go("/coverage?show=build")  # same page: reloads, so the pick must survive a fresh /info
         pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
         go("/jobs")

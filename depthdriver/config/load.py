@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import fnmatch
+import json
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -131,9 +132,12 @@ class Game:
             return " ".join(p.strip() for p in parts if p and p.strip())
 
         refs = ([] if replace and over.get("refs") else list(style.get("refs") or [])) + list(over.get("refs") or [])
+        loras = normalize_loras(([] if replace and over.get("loras") else list(style.get("loras") or []))
+                                + list(over.get("loras") or []))
         return {"prompt": join("prompt"), "negative": join("negative"), "refs": refs,
                 "palette": over.get("palette") or style.get("palette") or "",
-                "apply_refs_to": list(style.get("apply_refs_to") or []), "mode": "replace" if replace else "extend"}
+                "apply_refs_to": list(style.get("apply_refs_to") or []), "mode": "replace" if replace else "extend",
+                "loras": loras}
 
     # ---- coverage sources ------------------------------------------------------------
     def coverage_slots(self) -> list[dict]:
@@ -197,6 +201,93 @@ def _resolve_field(fd: dict, presets: dict, lists: dict, where: str, problems: l
     return fd
 
 
+def normalize_loras(raw: object) -> list[dict]:
+    """The style lock's LoRAs as {name, strength} (strength 1 when omitted), first entry winning a repeated name.
+
+    The name is a LoRA file name as installed in ComfyUI's models/loras, never a path and never the file
+    itself: the lock only names it, so the repo stays free of weights."""
+    out: list[dict] = []
+    for entry in raw if isinstance(raw, list) else []:
+        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str) or not entry["name"]:
+            continue
+        if any(e["name"] == entry["name"] for e in out):
+            continue
+        try:
+            strength = float(entry.get("strength", 1))
+        except (TypeError, ValueError):
+            continue
+        out.append({"name": entry["name"], "strength": strength})
+    return out
+
+
+def validate_loras(entries: object) -> list[dict]:
+    """The LoRAs a write may save, in plain words when one is not a usable LoRA entry."""
+    if not isinstance(entries, list):
+        raise ValueError("LoRAs must be a list of {name, strength}")
+    seen: set[str] = set()
+    out: list[dict] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("each LoRA must name a file, like {name: 'my-style.safetensors'}")
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("each LoRA must name a file, like {name: 'my-style.safetensors'}")
+        if "/" in name or "\\" in name:
+            raise ValueError(f"LoRA {name!r} must be a file name, not a path")
+        if name in seen:
+            raise ValueError(f"LoRA {name!r} is listed twice")
+        seen.add(name)
+        strength = entry.get("strength", 1)
+        if isinstance(strength, bool) or not isinstance(strength, (int, float)):
+            raise ValueError(f"LoRA {name!r} needs a strength from 0 to 1")
+        if not 0 <= float(strength) <= 1:
+            raise ValueError(f"LoRA {name!r} needs a strength from 0 to 1")
+        out.append({"name": name, "strength": float(strength)})
+    return out
+
+
+def set_style_loras(root: Path, loras: list[dict]) -> bool:
+    """Set the game-wide [style] loras in depthdriver.toml (or clear them, when the list is empty).
+
+    A surgical text edit, not a rewrite: the file is the game's own, comments and order stay as they are.
+    Returns True when the file changed.
+    """
+    loras = validate_loras(loras)
+    path = Path(root) / CONFIG_NAME
+    text = path.read_text(encoding="utf-8")
+    tomllib.loads(text)  # the file must still parse before it is touched
+    lines = text.splitlines(keepends=True)
+    header = re.compile(r"^\s*\[style\]\s*(#.*)?$")
+    entry = re.compile(r"^(\s*)loras\s*=.*$")
+    start = next((i for i, line in enumerate(lines) if header.match(line.rstrip("\n"))), None)
+    if start is None:
+        if not loras:
+            return False
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.extend(["\n", "[style]\n", _loras_line(loras)])
+    else:
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+        at = next((i for i in range(start + 1, end) if entry.match(lines[i].rstrip("\n"))), None)
+        if not loras:
+            if at is None:
+                return False
+            del lines[at]
+        elif at is not None:
+            lines[at] = _loras_line(loras)
+        else:
+            lines.insert(start + 1, _loras_line(loras))
+    new = "".join(lines)
+    tomllib.loads(new)  # the edited file must still parse before it is written
+    path.write_text(new, encoding="utf-8")
+    return True
+
+
+def _loras_line(loras: list[dict]) -> str:
+    parts = ", ".join("{name = " + json.dumps(e["name"]) + f", strength = {e['strength']!r}" + "}" for e in loras)
+    return f"loras = [{parts}]\n"
+
+
 def read_config(root: Path) -> dict:
     with open(root / CONFIG_NAME, "rb") as fh:
         return tomllib.load(fh)
@@ -246,6 +337,17 @@ def load_game(root: Path) -> Game:
     except (OSError, tomllib.TOMLDecodeError) as exc:
         return Game(root=root, config={"name": root.name}, problems=[f"{CONFIG_NAME}: {exc}"])
     problems += validate(config, "config", CONFIG_NAME)
+    style = config.get("style") or {}
+    for where, entries in [("[style]", style.get("loras"))] + [
+            (f"[style.types.{t}]", (style.get("types") or {}).get(t, {}).get("loras"))
+            for t in (style.get("types") or {})]:
+        seen: set[str] = set()
+        for entry in entries or []:
+            name = entry.get("name") if isinstance(entry, dict) else None
+            if isinstance(name, str) and name in seen:
+                problems.append(f"{where}: LoRA {name!r} is listed twice")
+            if isinstance(name, str):
+                seen.add(name)
     game = Game(root=root, config=config, problems=problems)
     content = game.content
     if not content.is_dir():

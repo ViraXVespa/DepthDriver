@@ -127,6 +127,36 @@ class Plan(Base):
         self.assertIsInstance(b.used["seed"], int)
         self.assertNotEqual(a.used["seed"], b.used["seed"])
 
+    def test_lock_lora_reaches_a_workflow_that_takes_one(self):
+        p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")], seed=1,
+                   workflow="krea2-turbo-edit")
+        node = W.by_class(p.api, "LoraLoaderModelOnly")[0][1]
+        self.assertEqual(node["inputs"]["lora_name"], "tiny-test-style.safetensors")
+        self.assertEqual(node["inputs"]["strength_model"], 0.7)
+        self.assertEqual(p.used["lora"], "tiny-test-style.safetensors")
+        self.assertEqual(p.used["lora_strength"], 0.7)
+
+    def test_lock_lora_is_dropped_by_a_workflow_that_takes_none(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=1)
+        self.assertFalse(W.by_class(p.api, "LoraLoaderModelOnly"))
+        self.assertNotIn("lora", p.used)
+
+    def test_no_lock_leaves_the_workflow_default(self):
+        self.game.config["style"] = {k: v for k, v in self.game.config["style"].items() if k != "loras"}
+        p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")], seed=1,
+                   workflow="krea2-turbo-edit")
+        node = W.by_class(p.api, "LoraLoaderModelOnly")[0][1]
+        self.assertEqual(node["inputs"]["lora_name"], "krea2_style_reference.safetensors")
+        self.assertEqual(node["inputs"]["strength_model"], 1.0)
+        self.assertNotIn("lora", p.used)
+
+    def test_only_the_first_lock_lora_reaches(self):
+        self.game.config["style"]["loras"] = [{"name": "first.safetensors", "strength": 0.3},
+                                              {"name": "second.safetensors", "strength": 0.9}]
+        p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")], seed=1,
+                   workflow="krea2-turbo-edit")
+        self.assertEqual(p.used, {"seed": 1, "lora": "first.safetensors", "lora_strength": 0.3})
+
     def test_too_many_pictures_is_plain_words(self):
         with self.assertRaisesRegex(R.RunError, "takes 0 picture"):
             R.plan(self.game, "multi-ref-still", type_id="coin", step="art", images=[Path("a.png")],

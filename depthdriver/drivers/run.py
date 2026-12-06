@@ -15,8 +15,9 @@ For a Qwen workflow a square run size sets the encode resolution instead of the 
 ``source_px``. Unknown setting keys are refused in plain words.
 
 The plan records what it actually used in ``used``: the numeric settings that reached the
-workflow (seed, steps, strength, width, height — only the ones the workflow takes), so a
-run can be repeated from the record, and the seed is never lost when it was rolled.
+workflow (seed, steps, strength, width, height — only the ones the workflow takes), plus the
+style lock's LoRA (name and strength) when the workflow takes DD:lora, so a run can be
+repeated from the record, and the seed is never lost when it was rolled.
 """
 from __future__ import annotations
 
@@ -128,9 +129,15 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         values["steps"] = clean["steps"]
     if "strength" in clean:
         values["strength"] = clean["strength"]
+    loras = composed.get("loras") or []
+    if loras:
+        # The style lock's first LoRA reaches a workflow that takes DD:lora; the rest are dropped,
+        # never faked. A workflow that takes no LoRA keeps its own saved default, if it has one.
+        values["lora"] = str(loras[0]["name"])
+        values["lora_strength"] = float(loras[0]["strength"])
     have = {n[3:] for n in W.inputs(ui)}
     values = {k: v for k, v in values.items() if k in have}
-    used = {k: v for k, v in values.items() if k in SETTING_KEYS}
+    used = {k: v for k, v in values.items() if k in SETTING_KEYS or k in ("lora", "lora_strength")}
     api = W.to_api(ui, values, set_widgets=set_widgets)
     if any(n.get("class_type") == "TextEncodeQwenImage21" for n in api.values()):
         qwen_size = width if width is not None and width == height else int(game.export.get("source_px") or 0) or None

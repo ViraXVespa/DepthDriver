@@ -204,6 +204,52 @@ function modelPicker(onChange) {
     }));
 }
 
+// The style lock's LoRAs, next to the model picker: pick and configure the LoRA files a game
+// uses. The lock only names them — the files themselves stay on the person's PC. Saving one
+// writes the game's [style] loras (a practice pick in practice mode). A LoRA only reaches a
+// run whose model setup takes one.
+function loraLockCard(onChange) {
+  const reg = app.info.registry;
+  const loras = reg.loras || [];
+  const takes = Object.values(reg.setups).filter((st) => st.lora);
+  const name = h("input", { type: "text", placeholder: "LoRA file name, e.g. my-style.safetensors" });
+  const strength = h("input", { type: "number", step: "0.05", min: "0", max: "1", placeholder: "Strength (0-1)" });
+  const err = h("div");
+  const save = async (next, what) => {
+    const res = await post("/style/loras", { loras: next });
+    if (!res.ok) { err.replaceChildren(errorBox(res.data)); return false; }
+    app.info.registry = res.data.registry;
+    toast(what);
+    await loadInfo();
+    onChange();
+    return true;
+  };
+  return h("div", { class: "card" },
+    h("b", {}, "Style lock LoRAs"),
+    h("p", { class: "small muted" }, "LoRA files the style lock names, so runs that take one use them. " +
+      (app.info.simulated ? "Practice changes stay in practice mode; the game's real lock only changes in real mode."
+        : "Saved in the game's depthdriver.toml; the Build page and dd run use them.")),
+    loras.length
+      ? h("div", { class: "list" }, loras.map((l, i) => h("div", { class: "item" },
+        h("div", { class: "grow" }, h("b", {}, l.name), h("small", {}, `at ${l.strength}`)),
+        h("button", { class: "btn", onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          await save(loras.filter((_, j) => j !== i), `Removed ${l.name} from the style lock`);
+        } }, "Remove"))))
+      : h("p", { class: "small muted" }, "No LoRAs in the style lock."),
+    h("div", { class: "row" }, name, strength,
+      h("button", { class: "btn primary", onclick: async (ev) => {
+        ev.currentTarget.disabled = true;
+        const next = [...loras, { name: name.value.trim(), strength: strength.value === "" ? 1 : Number(strength.value) }];
+        if (await save(next, `Added ${name.value.trim()} to the style lock`)) { name.value = ""; strength.value = ""; }
+        else ev.currentTarget.disabled = false;
+      } }, "Add")),
+    err,
+    h("p", { class: "small muted" }, takes.length
+      ? `Takes a LoRA: ${takes.map((st) => st.label).join(", ")}. The rest use the lock's words only.`
+      : "No model setup here takes a LoRA yet."));
+}
+
 function buildRow(r, onChange) {
   if (r.kind === "workflow" || r.kind === "action") {
     const sub = r.kind === "workflow" ? [r.models, fitWords(r.key), r.picked ? "this game uses it" : null, r.port ? `arrives in ${r.port}` : null].filter(Boolean).join(" - ") : "An action on a step";
@@ -248,6 +294,7 @@ async function buildList(onChange) {
     h("h3", {}, "Every model setup"),
     profileCard(),
     modelPicker(onChange),
+    loraLockCard(onChange),
     h("details", { class: "card" }, h("summary", {}, `Mark any of the ${setups.length} setups`),
       h("div", { class: "list" }, setups.map(([id, st]) => markRow({ scope: "workflows", key: id, title: st.label,
         sub: [SETUP_KIND[st.kind] || human(st.kind), (st.fit || {}).words, inUse(id) ? "used here" : null, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - "), onChange })))));

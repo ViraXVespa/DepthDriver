@@ -245,6 +245,7 @@ items:
 - id: lora-style-locks
   title: LoRA connections for game style locks
   needs: none
+  status: done
   area: art
   priority: medium
   want: >-
