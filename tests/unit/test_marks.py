@@ -95,7 +95,7 @@ class Marks(unittest.TestCase):
         road = buildlist.roadmap_markdown()
         self.assertNotIn("starter-model", text)
         self.assertNotIn("mark-the-model", text)
-        self.assertIn("(`starter-model`, M3, roadmap only)", road)
+        self.assertIn("(`starter-model`, roadmap only)", road)
         self.assertNotIn("(`mark-the-model`, M3, roadmap only)", road, "the checkbox landed, so the item is done")
 
 
