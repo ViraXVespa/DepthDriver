@@ -16,6 +16,7 @@ from pathlib import Path
 from depthdriver import CONFIG_NAME, PKG_DIR, yamlio
 from depthdriver.config.schema import validate
 from depthdriver.core import catalog, chain
+from depthdriver.style import packs as packs_mod
 
 DEFAULT_CHECKS = PKG_DIR / "templates" / "game" / "depthdriver" / "style" / "checks.yaml"
 SPECIAL_STEPS = ("start", "export")
@@ -30,6 +31,7 @@ class Game:
     recipes: dict[str, dict] = field(default_factory=dict)    # "type/step" -> recipe
     checks: dict = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
+    pack: dict | None = None  # the resolved [style] pack (None when the game names none)
 
     # ---- paths ---------------------------------------------------------------
     def _path(self, key: str, default: str) -> Path:
@@ -59,8 +61,12 @@ class Game:
     # ---- config sections -------------------------------------------------------
     @property
     def export(self) -> dict:
+        """Export defaults: the pack's sizes under the game's own [export].
+
+        The pack's sizes are defaults (a pixel-art pack says 128/256); the game's [export]
+        wins over them, and the hardcoded sizes stay the fallback (question 34)."""
         return {"target": "godot", "canvas_px": 128, "source_px": 256, "pixels_per_metre": 128, "tileset": "tres",
-                **(self.config.get("export") or {})}
+                **((self.pack or {}).get("sizes") or {}), **(self.config.get("export") or {})}
 
     @property
     def protect(self) -> dict[str, list[str]]:
@@ -121,23 +127,49 @@ class Game:
         return self.recipes.get(f"{type_id}/{step}")
 
     # ---- style lock ----------------------------------------------------------------
-    def style_for(self, type_id: str) -> dict:
-        """Game-wide style plus the per-type override (extend by default, or replace)."""
+    def style_for(self, type_id: str, pack: dict | None = None) -> dict:
+        """Game-wide style plus the per-type override (extend by default, or replace).
+
+        The pack's defaults sit underneath both: its prompt and avoid-list come first, then
+        the game's, then the type's (extend mode); a type in `mode = "replace"` replaces the
+        pack and the game below it. The pack's `{canvas_px}` / `{source_px}` templates are
+        filled with the game's export sizes. Refs from the pack resolve against the pack's
+        folder and come after the game's and the type's. LoRAs are game, then type, then pack
+        (the game's entry wins a repeated name, matching the game-over-type rule). Palette:
+        type, then game, then pack — first non-empty wins. `pack=None` means the game's own
+        pack; pass a pack to apply a different one (practice mode does this). The result
+        names the pack it used, or None when there is none."""
+        pack = self.pack if pack is None else pack
         style = self.config.get("style") or {}
         over = (style.get("types") or {}).get(type_id) or {}
         replace = over.get("mode") == "replace"
+        sizes = self.export
 
         def join(key: str) -> str:
-            parts = ([] if replace and over.get(key) else [style.get(key) or ""]) + [over.get(key) or ""]
+            base = [] if replace and over.get(key) else [self._template((pack or {}).get(key) or "", sizes),
+                                                         style.get(key) or ""]
+            parts = base + [over.get(key) or ""]
             return " ".join(p.strip() for p in parts if p and p.strip())
 
-        refs = ([] if replace and over.get("refs") else list(style.get("refs") or [])) + list(over.get("refs") or [])
+        base_refs = [] if replace and over.get("refs") else list(style.get("refs") or [])
+        for ref in (pack or {}).get("refs") or []:
+            folder = (pack or {}).get("_dir")
+            base_refs.append(str(Path(folder) / ref) if folder else ref)
+        refs = base_refs + list(over.get("refs") or [])
         loras = normalize_loras(([] if replace and over.get("loras") else list(style.get("loras") or []))
-                                + list(over.get("loras") or []))
+                                + list(over.get("loras") or []) + list((pack or {}).get("loras") or []))
+        pack_info = ({"id": pack.get("id"), "version": pack.get("version"), "label": pack.get("label", ""),
+                      "preview": pack.get("preview", "smooth"), "path": pack.get("_path") or ""} if pack else None)
         return {"prompt": join("prompt"), "negative": join("negative"), "refs": refs,
-                "palette": over.get("palette") or style.get("palette") or "",
+                "palette": over.get("palette") or style.get("palette") or (pack or {}).get("palette") or "",
                 "apply_refs_to": list(style.get("apply_refs_to") or []), "mode": "replace" if replace else "extend",
-                "loras": loras}
+                "loras": loras, "pack": pack_info}
+
+    @staticmethod
+    def _template(text: str, sizes: dict) -> str:
+        """A pack prompt template with the game's export sizes filled in."""
+        return (text or "").replace("{canvas_px}", str(sizes.get("canvas_px") or 128)) \
+            .replace("{source_px}", str(sizes.get("source_px") or 256))
 
     # ---- coverage sources ------------------------------------------------------------
     def coverage_slots(self) -> list[dict]:
@@ -283,6 +315,46 @@ def set_style_loras(root: Path, loras: list[dict]) -> bool:
     return True
 
 
+def set_style_pack(root: Path, ref: str | None) -> bool:
+    """Set the game-wide [style] pack in depthdriver.toml (or clear it, when ref is None).
+
+    A surgical text edit, not a rewrite: the file is the game's own, comments and order stay
+    as they are. The pack must exist and answer the reference, or the change is refused in
+    plain words. Returns True when the file changed."""
+    if ref:
+        packs_mod.parse_ref(ref)
+        if packs_mod.resolve_pack(root, ref) is None:
+            raise ValueError(f"no pack {ref!r} — see the packs DepthDriver can list")
+    path = Path(root) / CONFIG_NAME
+    text = path.read_text(encoding="utf-8")
+    tomllib.loads(text)  # the file must still parse before it is touched
+    lines = text.splitlines(keepends=True)
+    header = re.compile(r"^\s*\[style\]\s*(#.*)?$")
+    entry = re.compile(r"^(\s*)pack\s*=.*$")
+    start = next((i for i, line in enumerate(lines) if header.match(line.rstrip("\n"))), None)
+    if start is None:
+        if not ref:
+            return False
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.extend(["\n", "[style]\n", f"pack = {json.dumps(ref)}\n"])
+    else:
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+        at = next((i for i in range(start + 1, end) if entry.match(lines[i].rstrip("\n"))), None)
+        if not ref:
+            if at is None:
+                return False
+            del lines[at]
+        elif at is not None:
+            lines[at] = f"pack = {json.dumps(ref)}\n"
+        else:
+            lines.insert(start + 1, f"pack = {json.dumps(ref)}\n")
+    new = "".join(lines)
+    tomllib.loads(new)  # the edited file must still parse before it is written
+    path.write_text(new, encoding="utf-8")
+    return True
+
+
 def _loras_line(loras: list[dict]) -> str:
     parts = ", ".join("{name = " + json.dumps(e["name"]) + f", strength = {e['strength']!r}" + "}" for e in loras)
     return f"loras = [{parts}]\n"
@@ -349,6 +421,18 @@ def load_game(root: Path) -> Game:
             if isinstance(name, str):
                 seen.add(name)
     game = Game(root=root, config=config, problems=problems)
+    ref = style.get("pack")
+    if ref is not None:
+        try:
+            pack = packs_mod.resolve_pack(root, ref)
+        except ValueError as exc:
+            problems.append(f"[style].pack: {exc}")
+        else:
+            if pack is None:
+                problems.append(f"[style].pack: no pack {ref!r} — see the packs DepthDriver can list")
+            else:
+                problems += packs_mod.validate_pack(pack, f"[style].pack {ref}")
+                game.pack = pack
     content = game.content
     if not content.is_dir():
         problems.append(f"content folder {content} does not exist")
