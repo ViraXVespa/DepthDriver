@@ -460,6 +460,16 @@ function buildRow(r, onChange) {
   return h("div", { class: "item block" }, h("div", { class: "grow" }, h("b", {}, human(r.label)), r.text ? h("small", {}, r.text) : null, r.port ? h("small", { class: "muted" }, "Comes later") : null));
 }
 
+// One section's rows under their hardware subgroups — the same split as BUILD.md
+// and the roadmap ("No hardware needed" first, then "Needs a GPU / ComfyUI").
+// Older data without groups falls back to one untitled list.
+function buildGroups(sec, onChange) {
+  const groups = sec.groups && sec.groups.length ? sec.groups : [{ title: null, rows: sec.rows }];
+  return h("div", {}, groups.map((g) => h("div", { class: "build-group", "data-needs": g.needs || "" },
+    g.title ? h("h4", {}, `${g.title} (${g.rows.length})`) : null,
+    h("div", { class: "list" }, g.rows.map((r) => buildRow(r, onChange))))));
+}
+
 async function buildList(onChange) {
   const res = await get("/build");
   if (!res.ok) return errorBox(res.data);
@@ -488,8 +498,8 @@ async function buildList(onChange) {
       : h("section", { class: "build-sec", "data-sec": sec.id },
           h("h3", {}, `${sec.title} (${sec.rows.length})`),
           sec.rows.length ? [h("p", { class: "small muted about" }, sec.about.replace(/ \([^)]*\)/g, "")),
-            sec.rows.length > 8 && sec.id !== "broken" ? h("details", { class: "card" }, h("summary", {}, `Show all ${sec.rows.length}`), h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange))))
-              : h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange)))]
+            sec.rows.length > 8 && sec.id !== "broken" ? h("details", { class: "card" }, h("summary", {}, `Show all ${sec.rows.length}`), buildGroups(sec, onChange))
+              : buildGroups(sec, onChange)]
             : h("p", { class: "small muted" }, "Nothing here."))));
 }
 

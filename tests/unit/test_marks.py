@@ -135,6 +135,31 @@ class Marks(unittest.TestCase):
         self.assertIn("Room list should come from the game.", text)
         self.assertEqual(text, buildlist.game_markdown(self.game, self.status.load()), "deterministic")
 
+    def test_build_list_hardware_split(self):
+        # Every row carries its hardware need; each section groups its rows the
+        # roadmap way (no hardware first), in the data and in BUILD.md alike.
+        self.status.mark("workflows", "zimage-turbo", state="broken", note="Seams show at the corners.")
+        self.status.mark("kinds", "pixelate", state="broken", note="Rounds the corners off.")
+        data = buildlist.game_rows(self.game, self.status.load())
+        for sec in data["sections"]:
+            for row in sec["rows"]:
+                self.assertIn(row["needs"], ("none", "gpu"), f"{sec['id']} row {row.get('key')} has no needs")
+            flat = [r for g in sec["groups"] for r in g["rows"]]
+            self.assertEqual(sorted(r["md"] for r in flat), sorted(r["md"] for r in sec["rows"]),
+                             f"{sec['id']} groups do not cover exactly the section's rows")
+            self.assertEqual([g["needs"] for g in sec["groups"]],
+                             sorted((g["needs"] for g in sec["groups"]), key=("none", "gpu").index))
+        broken = next(s for s in data["sections"] if s["id"] == "broken")
+        self.assertEqual([(g["title"], len(g["rows"])) for g in broken["groups"]],
+                         [("No hardware needed", 1), ("Needs a GPU / ComfyUI", 1)],
+                         "the pixelate kind needs no hardware; the workflow does")
+        text = buildlist.game_markdown(self.game, self.status.load())
+        untested = text[text.index("## Untested"):text.index("## Missing workflows")]
+        self.assertIn("### Needs a GPU / ComfyUI (18)", untested)
+        self.assertNotIn("### No hardware needed", untested)
+        spec_sec = text[text.index("## Open spec items"):]
+        self.assertLess(spec_sec.index("### Needs a GPU / ComfyUI"), spec_sec.index("`preview-v1`"))
+
     def test_cli_build_list_check(self):
         self.assertEqual(run("build-list", "--game", str(self.root), "--check")[0], 0, "fixture BUILD.md is current")
         self.status.mark("workflows", "qwen-int8", state="working")
