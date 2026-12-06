@@ -448,7 +448,8 @@ def cmd_run(args) -> int:
     if args.strength is not None:
         settings["strength"] = args.strength
     kw = dict(type_id=args.type, step=args.step, subject=args.subject, fields=fields,
-              images=[Path(p) for p in args.image or []], mesh=Path(args.mesh) if args.mesh else None, seed=args.seed,
+              images=[Path(p) for p in args.image or []], mesh=Path(args.mesh) if args.mesh else None,
+              mask=Path(args.mask) if args.mask else None, seed=args.seed,
               workflow=args.workflow, adjust=args.adjust or "", prompt=args.prompt, negative=args.negative,
               set_widgets=_set_widgets(args.set), passes=tuple(args.passes.split(",")) if args.passes else None,
               seconds=args.seconds, size=size, settings=settings or None, host=load_host())
@@ -513,6 +514,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--subject", help="subject id: its fields for that step join the prompt; [[protect]] applies")
     s.add_argument("--image", action="append", help="input picture, repeat for more (filled in DD:image, DD:image2, ...)")
     s.add_argument("--mesh", help="input 3D model (DD:mesh)")
+    s.add_argument("--mask", help="mask picture (DD:mask)")
     s.add_argument("--workflow", help="catalog id; default: the recipe's model, the game's [models], the profile's pick")
     s.add_argument("--seed", type=int)
     s.add_argument("--adjust", help="extra words after the recipe (the studio's adjust panel)")

@@ -33,7 +33,7 @@ Saved workflows nobody has marked yet. Run each once from the studio and answer 
 - **3D model from four pictures (Pixal3D)** (`pixal3d-mv`, mesh): Pixal3D multiview int8
 - **Refine a 3D model from a picture (Hi3D)** (`hi3d-int8`, refine): Hi3D v1.0 int8
 - **Refine a 3D model from a picture (Direct3D-V3)** (`direct3d-v3-1536`, refine): Direct3D-V3 stage 1536 int8
-- **Seamless tile** (`tile-seamless`, tile)
+- **Seamless tile** (`tile-seamless`, tile): Qwen Image 2.1 int8, text encoder kept on the CPU
 - **Sound effect (Stable Audio)** (`stable-audio-3`, audio): Stable Audio 3
 
 ## Missing workflows (5)

@@ -146,6 +146,47 @@ class SavedWorkflows(unittest.TestCase):
                 if "TextEncode" in node["type"]:
                     self.assertFalse([v for v in node["widgets_values"] if isinstance(v, str) and v.strip()], path.name)
 
+    def test_catalog_inputs_match_the_files(self):
+        for w in catalog.workflows():
+            if not w.get("file"):
+                continue
+            self.assertEqual(sorted(w.get("inputs") or []), W.inputs(W.load(WF / w["file"])), w["id"])
+
+    def test_catalog_weights_match_the_files(self):
+        for w in catalog.workflows():
+            if not w.get("file"):
+                continue
+            ui = W.load(WF / w["file"])
+            loaded = {v for n in ui.get("nodes") or [] for v in (n.get("widgets_values") or [])
+                      if isinstance(v, str) and v.endswith((".safetensors", ".pth"))}
+            self.assertEqual(set((w.get("models") or {}).get("files") or []), loaded, w["id"])
+
+    def test_mask_slot_is_dropped_when_empty_and_filled_when_given(self):
+        ui = {"nodes": [
+            {"id": 1, "type": "LoadImageMask", "title": "DD:mask",
+             "inputs": [{"name": "image", "link": None}],
+             "outputs": [{"name": "MASK", "links": [1]}],
+             "properties": {"dd_widgets": ["image"]}, "widgets_values": ["dd-input.png"]},
+            {"id": 2, "type": "LoadImage", "title": "DD:image",
+             "inputs": [{"name": "image", "link": None}],
+             "outputs": [{"name": "IMAGE", "links": [2]}],
+             "properties": {"dd_widgets": ["image"]}, "widgets_values": ["dd-input.png"]},
+            {"id": 3, "type": "InpaintFoo", "title": "Edit",
+             "inputs": [{"name": "mask", "link": 1}, {"name": "image", "link": 2}],
+             "outputs": [{"name": "IMAGE", "links": [3]}],
+             "properties": {"dd_widgets": []}, "widgets_values": []},
+            {"id": 4, "type": "SaveImage", "title": "DD:save",
+             "inputs": [{"name": "images", "link": 3}],
+             "properties": {"dd_widgets": ["filename_prefix"]}, "widgets_values": ["dd/m"]},
+        ], "links": [[1, 1, 0, 3, 0, "MASK"], [2, 2, 0, 3, 1, "IMAGE"], [3, 3, 0, 4, 0, "IMAGE"]]}
+        empty = W.to_api(ui, {"image": "a.png", "save": "dd/m"})
+        self.assertNotIn("1", empty)
+        self.assertNotIn("mask", empty["3"]["inputs"])
+        self.assertEqual(empty["3"]["inputs"]["image"], ["2", 0])
+        filled = W.to_api(ui, {"image": "a.png", "mask": "m.png", "save": "dd/m"})
+        self.assertEqual(filled["1"]["inputs"]["image"], "m.png")
+        self.assertEqual(filled["3"]["inputs"]["mask"], ["1", 0])
+
     def test_qwen_text_still(self):
         ui = W.load(WF / "still/qwen-int8.json")
         api = W.qwen_references(W.to_api(ui, {"prompt": "A figure.", "negative": "blur", "seed": 4, "save": "dd/s"}), 0, size=256)
