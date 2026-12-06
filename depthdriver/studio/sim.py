@@ -16,6 +16,8 @@ from depthdriver.core import catalog
 from depthdriver.core.jobs import Job
 from depthdriver.core.store import Layout
 
+from depthdriver.data.suggest import fake_ask
+
 from . import fakes
 from .backend import ApiError, Backend, mesh_layout
 
@@ -67,6 +69,10 @@ class SimBackend(Backend):
     # ---- seams that differ in practice mode ---------------------------------------
     def cancel(self, job: Job) -> None:
         job.cancel_requested = True
+
+    def tag_ask(self):
+        """Practice tag suggestions are faked deterministically; no model runs."""
+        return fake_ask
 
     def _practice_models_path(self) -> Path:
         return self.layout.subjects.parent / "models.json"

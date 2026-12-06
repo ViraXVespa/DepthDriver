@@ -101,10 +101,23 @@ mostly prose in `design/`.
   subject and the thing it is worn by" instead of copying text. What shipped: a tag pool per subject — its own tags
   first, then the tags of everything it links to in either direction, each named once with the subject it came
   from (`dd data tags`, `GET /data/<type>/<id>/tags`, MCP `tag_pool`) — offered as chips where a prompt is written
-  (the adjust panel), where tapping one adds it to the description. Tags are hand-written for now. Not built:
+  (the adjust panel), where tapping one adds it to the description. Not built:
   marking linked subjects "Might need a look" when a description or lore line changes (a type opt-in for later).
-  How tags are picked (written by hand, or suggested by a local model for a person to accept) is decided
-  (question 42: suggested by a local model by default, for a person to accept).
+- **Picking tags (shipped).** How tags are picked is decided (question 42: suggested by a local model by
+  default, for a person to accept; hand-written tags stay as an alternate route). The tags editor on the
+  subject page offers **Suggest tags**: a local model (Ollama, at the host file's `[ollama]` url; the model
+  is `[ollama] model` when set, else the first one installed) reads the subject's recorded words — its name,
+  its description and lore, and the names and tags of the subjects it links to — and proposes short tags.
+  When no local model answers, the ask refuses in plain words and the hand-written route is right there.
+  The suggestions come back as a list to pick from: each one can be ticked or left, and its words can be
+  changed before accepting. Nothing is written by asking, and nothing suggested is saved until the person
+  adds the ticked ones — accepting saves through the same data layer as a hand-written save, so accepted
+  tags are ordinary subject tags and join the tag pool. Suggestions the subject already has are not offered
+  again. Every surface shares the one shape in `depthdriver/data/suggest.py`: `dd data suggest-tags
+  <type>/<id>` (prints the list, saves nothing), `GET /data/<type>/<id>/tag-suggestions`, and the MCP
+  `suggest_tags` tool (read-only — it writes nothing). Practice mode fakes the suggestions
+  deterministically from the subject's own words (its name, then its description and lore, then its
+  neighbours' names and tags), so the whole flow can be tried with no model running.
 - **Naming a tag pool in a prompt recipe (shipped).** A recipe's `prompt` or `negative` — and a prompt written
   in the adjust panel in place of the recipe's — may name the tag pool of the subject being made, with the
   same `{...}` shape the style packs already use for `{canvas_px}`:
@@ -160,7 +173,8 @@ mostly prose in `design/`.
 - `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
   lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --chance 0.25`, `dd data graph
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
-  `dd data tags <type>/<id>` (the tags a prompt can reference for one subject). Every write goes through the same validation the studio uses.
+  `dd data tags <type>/<id>` (the tags a prompt can reference for one subject),
+  `dd data suggest-tags <type>/<id>` (tag suggestions from the local model; saves nothing). Every write goes through the same validation the studio uses.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
