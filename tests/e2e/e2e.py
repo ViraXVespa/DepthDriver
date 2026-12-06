@@ -701,6 +701,50 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert out["checker_misses"] == [{"trait": "one_thing", "count": 1}], out["checker_misses"]
     r.step("checker miss: the picture offers the miss button, the trait files, counts show, no mark changes", checker_miss)
 
+    def ask_miss():
+        # The "Did that work?" sheet for a review job shows the picture and its
+        # checklist traits, and offers "The checker missed this" from the sheet.
+        asid = "ask-miss-hero"
+        before = r.api("/status")[1]["marks"]
+        st, out = r.api("/subjects", {"type": deep, "name": "Ask Miss Hero", "id": asid})
+        assert st == 200, out
+        r.walk_to(asid, pic_step["id"])
+        if pic_step["fields"]:
+            r.fill(asid, pic_step["id"])
+        # A picture first, made from the API so no sheet pops up yet.
+        job = r.job(asid, "generate", pic_step["id"], {"count": 1})
+        assert job["status"] == "done", job
+        pics = [s for s in r.subj(asid)["stills"] if s.get("step") == pic_step["id"] and s["state"] == "pending"]
+        assert pics, "no pending picture on the step"
+        pic = pics[0]["path"]
+        go(f"/s/{asid}/step/{pic_step['id']}")
+        pg.wait_for_selector("summary:has-text('Does it work?')")
+        pg.evaluate("""async ([sid, step, pic]) => { const jobs = await import('/js/jobs.js');
+            await jobs.start('review', sid, { image: pic, role: 'isolated' }, { step, ackSoft: true }); }""",
+            [asid, pic_step["id"], pic])
+        pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
+        assert pg.locator("#sheet img").count(), "the sheet did not show the job's picture"
+        assert "one_thing" in pg.inner_text("#sheet"), "the sheet did not show the checklist traits"
+        assert pg.locator("#sheet button:has-text('The checker missed this')").count(), "the sheet offered no miss button"
+        shot("46-ask-miss-sheet", full=True)
+        pg.click("#sheet button:has-text('The checker missed this')")
+        pg.wait_for_selector("#sheet:has-text('The checker missed this')")
+        pg.click("#sheet button:has-text('one_thing')")
+        pg.fill("#sheet textarea", "the arms are bent, not straight out")
+        pg.click("#sheet button:has-text('Flag the miss')")
+        pg.wait_for_selector("#sheet:has-text('Miss flagged')")
+        pg.click("#sheet a:has-text('See your reports')")
+        pg.wait_for_selector("text=Checker misses by trait")
+        view = pg.inner_text("#view")
+        assert "one_thing — missed 1 time" in view, view
+        assert "the arms are bent, not straight out" in view
+        shot("47-ask-miss-list", full=True)
+        # A miss filed from the sheet never changes a mark by itself.
+        assert r.api("/status")[1]["marks"] == before, "filing a miss from the sheet changed a mark"
+        out = r.api("/feedback")[1]
+        assert out["checker_misses"] == [{"trait": "one_thing", "count": 1}], out["checker_misses"]
+    r.step("did that work: the sheet shows the job's pictures and traits; the miss button files without changing a mark", ask_miss)
+
     def every_type():
         for i, t in enumerate(types):
             st, out = r.api("/subjects", {"type": t, "name": f"Look {t}", "id": f"look-{t}"})

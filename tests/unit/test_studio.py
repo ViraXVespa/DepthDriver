@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import threading
+import time
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
@@ -956,6 +957,102 @@ class Feedback(unittest.TestCase):
         code, after = self.w.call("GET", "/status")
         self.assertEqual(code, 200, after)
         self.assertEqual(after["marks"], before["marks"])
+
+
+class AskPictures(unittest.TestCase):
+    """The single-job view carries the job's pictures and their check reviews,
+    so the \"Did that work?\" sheet can show them (PR #38)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.w = Walk(make_api(self.game, True))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _walk_to(self, sid, step):
+        for row in self.w.subject(sid)["steps"]:
+            if row["id"] == step:
+                break
+            if row["fields"]:
+                self.w.fill(sid, row)
+            code, out = self.w.call("POST", f"/subjects/{sid}/steps/{row['id']}", {"action": "finish"})
+            self.assertEqual(code, 200, (row["id"], out))
+
+    def _run(self, sid, cmd, step, args):
+        # Like Walk.run, but a review may end "failed" — the review file is still
+        # written, and that is the interesting case for the sheet.
+        code, job = self.w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                                 "args": args, "ack_soft": True})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = self.w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertIn(job.get("status"), ("done", "failed"), job)
+        return job
+
+    def _picture(self, sid="ask-hero"):
+        code, out = self.w.call("POST", "/subjects", {"type": "hero", "name": "Ask Hero", "id": sid})
+        self.assertEqual(code, 200, out)
+        self._walk_to(sid, "body")
+        job = self._run(sid, "generate", "body", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        code, view = self.w.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual(code, 200, view)
+        return view["pictures"][0]["path"]
+
+    def test_generate_job_view_names_its_pictures_with_no_review_yet(self):
+        pic = self._picture()
+        code, out = self.w.call("GET", "/jobs")
+        self.assertEqual(code, 200, out)
+        job = next(j for j in out["jobs"] if j["cmd"] == "generate")
+        code, view = self.w.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual(code, 200, view)
+        self.assertEqual(len(view["pictures"]), 1, view)
+        self.assertEqual(view["pictures"][0]["path"], pic)
+        self.assertEqual(view["pictures"][0]["checks"], [])
+        self.assertEqual(view["pictures"][0]["clauses"], {})
+
+    def test_review_job_view_carries_the_picture_and_its_checklist(self):
+        pic = self._picture()
+        job = self._run("ask-hero", "review", "body", {"image": pic, "role": "isolated"})
+        code, view = self.w.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual(code, 200, view)
+        self.assertEqual(len(view["pictures"]), 1, view)
+        self.assertEqual(view["pictures"][0]["path"], pic)
+        self.assertEqual([c["id"] for c in view["pictures"][0]["checks"]],
+                         ["one_thing", "magenta", "no_text", "no_border"])
+
+    def test_jobs_list_stays_light(self):
+        self._picture()
+        code, out = self.w.call("GET", "/jobs")
+        self.assertEqual(code, 200, out)
+        self.assertTrue(out["jobs"])
+        self.assertNotIn("pictures", out["jobs"][0], "the list must not carry every job's pictures")
+
+    def test_a_miss_filed_from_the_job_view_traits_counts_and_changes_no_mark(self):
+        pic = self._picture()
+        job = self._run("ask-hero", "review", "body", {"image": pic, "role": "isolated"})
+        code, view = self.w.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual(code, 200, view)
+        trait = view["pictures"][0]["checks"][0]["id"]
+        code, before = self.w.call("GET", "/status")
+        self.assertEqual(code, 200, before)
+        code, out = self.w.call("POST", "/feedback", {
+            "kind": "checker-miss", "trait": trait, "checker_said": "passed",
+            "words": "the arms are bent, not straight out",
+            "location": {"route": "/s/ask-hero/step/body", "subject_id": "ask-hero",
+                         "step_id": "body", "image": pic}})
+        self.assertEqual(code, 200, out)
+        code, after = self.w.call("GET", "/status")
+        self.assertEqual(code, 200, after)
+        self.assertEqual(after["marks"], before["marks"], "filing a miss changed a mark")
+        code, out = self.w.call("GET", "/feedback")
+        self.assertEqual(out["checker_misses"], [{"trait": trait, "count": 1}])
 
 
 class Pin(unittest.TestCase):
