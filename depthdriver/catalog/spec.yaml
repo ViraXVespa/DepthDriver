@@ -299,7 +299,7 @@ items:
     `get_many` and bulk `set_many`), the `dd img` tools, catalogs (actions, workflows, types, bricks), the
     build list and roadmap, status and Working/Broken marks, Verify checks and feedback reports. Local only,
     read-only unless started with `--write`. The CLI and the studio never depend on it. The full spec is
-    written in docs/design/part-b.md §3.5a: every tool with its name, arguments and return shape, the
+    written in docs/design/mcp-server.md: every tool with its name, arguments and return shape, the
     token-optimization rules (compact returns, pagination, summaries, batch tools), plain-words refusals,
     local-only stdio operation, and the wrapper-only rule — the server calls the same layers as the CLI and
     the studio JSON API and adds no behaviour of its own; anything needing a genuinely new backend capability
@@ -377,7 +377,7 @@ items:
     interactions different subjects have had: an authored history on subject links, global progression flags
     (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene
     plays only if character A's story has reached these requirements and character B's has reached these
-    other ones). Builds on typed links and the game data store; see docs/design/part-b.md.
+    other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
   milestone: null
   roadmap_only: true
 - id: mcp-brick-list
@@ -472,6 +472,6 @@ items:
     `dd init` writes `[models]` commented out in a new game's host file, so
     the hardware profile decides the picks instead of the game pinning
     all-16 GB picks. New games only; the reference game keeps its picks.
-    Decided (design doc question 37, recommendation b); not built yet.
+    Decided (design-questions.md question 37, recommendation b); not built yet.
   milestone: M10
   roadmap_only: true

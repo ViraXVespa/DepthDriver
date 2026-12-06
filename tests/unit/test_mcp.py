@@ -1,4 +1,4 @@
-"""The MCP server, against the spec (docs/design/part-b.md §3.5a).
+"""The MCP server, against the spec (docs/design/mcp-server.md).
 
 Drives the server in-process over its stdio loop: JSON-RPC lines in, response
 lines out. The game is a fresh copy of the minigame fixture.
