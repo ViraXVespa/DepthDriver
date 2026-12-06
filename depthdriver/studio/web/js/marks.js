@@ -95,6 +95,15 @@ export function markRow({ scope, key, title, sub, about, onChange }) {
     markChip(cur.state));
 }
 
+// A mark chip that is also the way in: tapping it opens the same mark sheet as
+// everywhere else, so a chip is never a dead label. Used where a full markRow
+// does not fit (the model picker's rows).
+export function markChipButton({ scope, key, title, about, onChange }) {
+  const cur = markOf(scope, key);
+  return h("button", { class: "chip mark-" + cur.state, "aria-label": `Mark for ${title}: ${MARK[cur.state]}. Tap to change.`,
+    onclick: (ev) => { ev.stopPropagation(); markSheet({ scope, key, title, about, onChange }); } }, MARK[cur.state]);
+}
+
 // Notes on a step (no mark: steps hold notes only).
 export function stepNotes(key, onChange) {
   const box = noteBox("A note about this step, for whoever builds it next");
@@ -127,30 +136,36 @@ export function askCard(job, { onDone, compact } = {}) {
     toast(state === "working" ? "Marked working" : state === "broken" ? "Marked broken. It is at the top of the Build list." : "OK");
     onDone && onDone(res.data);
   };
-  // The pictures this job made or checked, with their checklist traits. A picture
-  // with a review offers "The checker missed this", the same sheet as the results
-  // view; a picture with no review yet has nothing for the checker to have missed.
-  const picRows = (job.pictures || []).filter((p) => p && p.path).map((pic) => {
-    const checks = pic.checks || [];
-    const passed = (c) => c.pass !== false && c.ok !== false && c.result !== "fail";
-    const traitLine = (c) => {
+  // The pictures this job made or checked. Their checklist traits are listed
+  // once for the whole job, not once per picture: a multi-try run used to repeat
+  // the same list under every try. A trait the checker failed on any picture is
+  // listed as failed, with that picture's reason. Each picture keeps its own
+  // "The checker missed this" button — a miss is about one picture.
+  const pics = (job.pictures || []).filter((p) => p && p.path);
+  const passed = (c) => c.pass !== false && c.ok !== false && c.result !== "fail";
+  const traits = new Map();
+  for (const pic of pics) {
+    for (const c of pic.checks || []) {
       const { label } = checkTrait(c, pic.clauses || {});
-      const reason = c.reason || c.note || c.why || "";
-      return h("li", {}, h("b", {}, label), ` — checker ${passed(c) ? "passed" : "failed"} it${reason ? ` — ${reason}` : ""}`);
-    };
-    return h("div", { class: "card" },
-      h("img", { class: "big-img", src: fileUrl(pic.path, pic.mtime), alt: "picture" }),
-      checks.length
-        ? h("ul", { class: "small" }, checks.map(traitLine))
-        : h("p", { class: "small muted" }, "No checklist review for this picture yet."),
-      checks.length ? h("button", { class: "btn ghost full", onclick: () => checkerMissSheet({
-        sid: job.subject, stepId: job.step, image: pic.path, checks, clauses: pic.clauses || {},
-      }) }, "The checker missed this") : null);
-  });
+      const cur = traits.get(label) || { label, failed: false, reason: "" };
+      if (!passed(c)) { cur.failed = true; cur.reason = cur.reason || c.reason || c.note || c.why || ""; }
+      traits.set(label, cur);
+    }
+  }
+  const picRows = pics.map((pic) => h("div", { class: "card" },
+    h("img", { class: "big-img", src: fileUrl(pic.path, pic.mtime), alt: "picture" }),
+    (pic.checks || []).length ? h("button", { class: "btn ghost full", onclick: () => checkerMissSheet({
+      sid: job.subject, stepId: job.step, image: pic.path, checks: pic.checks, clauses: pic.clauses || {},
+    }) }, "The checker missed this") : null));
   return h("div", { class: compact ? "" : "card ask-card" },
     h("h2", {}, "Did that work?"),
     h("p", { class: "small muted" }, "Your answer goes on the Build list, so whoever sets things up knows what to fix first."),
     ...picRows,
+    traits.size
+      ? h("div", {}, h("p", { class: "small muted" }, pics.length > 1 ? `What the checker said, across the ${pics.length} pictures:` : "What the checker said:"),
+          h("ul", { class: "small" }, [...traits.values()].map((t) =>
+            h("li", {}, h("b", {}, t.label), ` — checker ${t.failed ? "failed" : "passed"} it${t.failed && t.reason ? ` — ${t.reason}` : ""}`))))
+      : pics.length ? h("p", { class: "small muted" }, "No checklist review for these pictures yet.") : null,
     setup ? h("p", { class: "small" }, "It used: ", h("b", {}, setup.label)) : null,
     setup ? h("label", { class: "check card" }, markModel, h("span", {}, h("b", {}, "Mark the model too"),
       h("small", { class: "help" }, " On: your answer marks this step's action and the model setup it used. Off: only the action is marked."))) : null,

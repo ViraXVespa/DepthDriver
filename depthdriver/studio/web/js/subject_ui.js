@@ -151,3 +151,8 @@ export function techRows(rows) {
 }
 
 export const pictureName = (still) => basename(still.path);
+
+// One checklist trait in plain words: the label the backend attached from the game's
+// own checklist file, else the picture's clause text for it, else the id spelled out
+// as words — a raw id like `no_text` never reaches the screen.
+export const checkLabel = (c, clauses = {}) => c.label || (clauses[c.id] || {}).text || c.text || human(c.id || "a check");
