@@ -1670,6 +1670,15 @@ class PlainWordsAndGroups(unittest.TestCase):
             self.assertEqual(row["about"], "", row)
             self.assertIn("specs", row, row)
 
+    def test_show_names_the_scenario_in_words(self):
+        # The subject's Details showed only the raw provenance stamp
+        # (hero-and-coin@1.0.0); the page payload also carries the route's own
+        # label, so the row can lead with words a person recognizes.
+        doc = self.backend.store.create("hero", "Routed hero")
+        doc["scenario"] = "hero-and-coin@1.0.0"
+        self.backend.store.save(doc, propagate=False)
+        self.assertEqual(self.backend.show(doc["id"])["scenario_label"], "A hero who carries a coin")
+
     def test_verify_rows_carry_groups(self):
         data = self.backend.verify()
         self.assertTrue(data["pending"])
