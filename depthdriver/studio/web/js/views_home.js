@@ -72,8 +72,30 @@ export async function typeList({ params }) {
     h("div", { class: "btn-row" },
       h("a", { class: "btn primary", href: `#/new/${type}` }, `New ${human(type).toLowerCase()}`),
       h("a", { class: "btn", href: `#/new/${type}?ref=1` }, "From a reference")),
+    type === "lore" ? uploadCard() : null,
     rows.length ? h("div", { class: "list" }, rows.map(subjectRow)) : h("p", { class: "muted" }, "None yet."));
   return { title: human(type), node, tab: "home", back: "#/" };
+}
+
+// A markdown file becomes a lore subject: its text is the lore, the name comes from the file's first heading or its file name.
+function uploadCard() {
+  const file = h("input", { type: "file", accept: ".md,.markdown" });
+  const name = h("input", { type: "text", placeholder: "Name (optional — the file's first heading if left blank)", autocomplete: "off" });
+  const err = h("div");
+  const upload = async () => {
+    const f = file.files[0];
+    if (!f) return toast("Pick a markdown file");
+    const b64 = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(f); });
+    const res = await post("/data/lore/upload", { filename: f.name, data: b64, name: name.value.trim() || null });
+    if (!res.ok) return err.replaceChildren(errorBox(res.data));
+    toast(`Uploaded ${res.data.subject.name}`);
+    go(`#/s/${res.data.subject.id}`);
+  };
+  return h("details", { class: "card", open: true }, h("summary", {}, "Upload a markdown file"),
+    h("p", { class: "small muted" }, "The file's text is kept as the lore, and the original file is kept with the subject."),
+    h("label", { class: "field" }, h("span", {}, "File"), file),
+    h("label", { class: "field" }, h("span", {}, "Name"), name),
+    err, h("button", { class: "btn full", onclick: upload }, "Upload"));
 }
 
 const slug = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);

@@ -77,7 +77,7 @@ export function fieldsEditor(initial, { readOnly = false, onChange = () => {} } 
 // Keys the list does not name are kept as they are and stay editable as text in Details.
 const blank = (f) => (f.default !== undefined && f.default !== null ? JSON.parse(JSON.stringify(f.default)) : f.kind === "multi" || f.kind === "list" || f.kind === "table" ? [] : f.kind === "group" ? {} : f.kind === "bool" ? false : "");
 
-function typed(f, value, readOnly, onChange) {
+function typed(f, value, readOnly, onChange, opts = {}) {
   const v = value === undefined ? blank(f) : value;
   const word = (o) => (f.labels || {})[o] || human(o);
   const wrap = (el, cls = "field") => h("div", { class: cls }, h("span", {}, f.label + (f.required ? "" : " (optional)")), f.help ? h("small", { class: "help" }, f.help) : null, el);
@@ -145,18 +145,18 @@ function typed(f, value, readOnly, onChange) {
     return { el: h("fieldset", { class: "group" }, h("legend", {}, f.label + (f.required ? "" : " (optional)")), f.help ? h("small", { class: "help" }, f.help) : null, list, add),
       read: () => rows.map((r) => Object.fromEntries(r.parts.map(([k, p]) => [k, p.read()]))) };
   }
-  const el = h(f.kind === "long" ? "textarea" : "input", { type: "text", rows: 3, disabled: readOnly, onchange: onChange });
+  const el = h(f.kind === "long" ? "textarea" : "input", { type: "text", rows: opts.longRows || 3, disabled: readOnly, onchange: onChange });
   el.value = v ?? "";
   return { el: wrap(el), read: () => el.value.trim() };
 }
 
-export function schemaEditor(fields, initial, { readOnly = false, onChange = () => {} } = {}) {
+export function schemaEditor(fields, initial, { readOnly = false, onChange = () => {}, longRows = 3 } = {}) {
   let data = JSON.parse(JSON.stringify(initial || {}));
   const box = h("div");
   let parts = [];
   const known = new Set(fields.map((f) => f.key));
   const draw = () => {
-    parts = fields.map((f) => [f.key, typed(f, data[f.key], readOnly, onChange)]);
+    parts = fields.map((f) => [f.key, typed(f, data[f.key], readOnly, onChange, { longRows })]);
     box.replaceChildren(...parts.map(([, p]) => p.el));
   };
   draw();

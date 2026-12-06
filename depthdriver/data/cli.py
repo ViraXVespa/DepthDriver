@@ -10,11 +10,13 @@ from __future__ import annotations
 import argparse
 import json
 
+from pathlib import Path
+
 from depthdriver import NAME
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import add_link, find, get, graph, set_field
+from depthdriver.data import LORE_EXTS, add_link, find, get, graph, set_field, tag_pool, upload_lore
 
 
 def _split(subject: str) -> tuple[str, str]:
@@ -146,6 +148,41 @@ def cmd_graph(args) -> int:
     return 0
 
 
+def cmd_upload_lore(args) -> int:
+    path = Path(args.file)
+    if path.suffix.lower() not in LORE_EXTS:
+        print(f"{NAME}: upload a markdown file (.md)")
+        return 1
+    try:
+        text = path.read_text(encoding="utf-8")
+        doc = upload_lore(_store(args), path.name, text, name=args.name, by=args.by)
+    except (ValueError, OSError) as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"uploaded {doc['type']}/{doc['id']}: {doc['name']}")
+    return 0
+
+
+def cmd_tags(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        result = tag_pool(_store(args), type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0
+    for entry in result["tags"]:
+        print(f"  {entry['tag']} (from {entry['name']})")
+    if not result["tags"]:
+        print("  (no tags)")
+    return 0
+
+
 def add_parser(sub) -> None:
     s = sub.add_parser("data", help="read and write game data: facets, tags and typed links")
     s.add_argument("--game", help="the game folder (default: this folder or its parents)")
@@ -184,3 +221,15 @@ def add_parser(sub) -> None:
     h.add_argument("--game", default=argparse.SUPPRESS)
     h.add_argument("--json", action="store_true")
     h.set_defaults(fn=cmd_graph)
+    u = d.add_parser("upload-lore", help="upload a markdown file as a lore subject")
+    u.add_argument("file", help="the markdown file")
+    u.add_argument("--name", help="the lore name (default: the file's first heading, else the file name)")
+    u.add_argument("--game", default=argparse.SUPPRESS)
+    u.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    u.add_argument("--json", action="store_true", help="print the whole record")
+    u.set_defaults(fn=cmd_upload_lore)
+    p = d.add_parser("tags", help="show the tags a prompt can reference for one subject")
+    p.add_argument("subject", help="the subject, as type/id")
+    p.add_argument("--game", default=argparse.SUPPRESS)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_tags)

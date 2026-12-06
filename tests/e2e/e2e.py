@@ -440,6 +440,56 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     if prompt_step:
         r.step("adjust panel saves per-step settings", adjust)
 
+    def lore_upload():
+        # A markdown file uploaded on the Lore type page becomes a lore subject: its text is
+        # the lore, the original file is kept, it links to the subject with a declared relation,
+        # and its tags show where a prompt is written. This sits here, not at the end, because
+        # the tag chips need the prompt step still open: export walks every step to done.
+        lore_dir = Path(tempfile.mkdtemp(prefix="dd-lore-"))
+        lore_file = lore_dir / "fall.md"
+        lore_file.write_text("# The Fall\n\nAsh covered the city, grey and still.", encoding="utf-8")
+        go("/type/lore")
+        pg.wait_for_selector("summary:has-text('Upload a markdown file')")
+        pg.set_input_files("details:has(summary:has-text('Upload a markdown file')) input[type=file]", str(lore_file))
+        pg.click("details:has(summary:has-text('Upload a markdown file')) button:has-text('Upload')")
+        pg.wait_for_url("**/s/the-fall")
+        pg.wait_for_selector("text=About")
+        view = pg.inner_text("#view")
+        # A textarea's value is not in innerText, so read the lore field itself.
+        lore_text = pg.locator("div.card:has(b:has-text('About')) textarea").nth(1).input_value()
+        assert "Ash covered the city" in lore_text, lore_text
+        assert "Original file" in view, view
+        shot("48-lore-upload", full=True)
+        pg.fill("div.card:has(b:has-text('Tags')) textarea", "ash\ngrey city")
+        pg.click("div.card:has(b:has-text('Tags')) button:has-text('Save tags')")
+        pg.wait_for_timeout(600)
+        pool = r.api("/data/lore/the-fall/tags")[1]
+        assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
+        form = pg.locator("details:has(summary:has-text('Link to something'))")
+        form.locator("summary").click()
+        form.locator("select").nth(0).select_option(label="Describes")
+        form.locator("select").nth(1).select_option(label=f"Test Subject ({deep})")
+        form.locator("button:has-text('Connect')").click()
+        pg.wait_for_timeout(600)
+        graph = r.api("/data/lore/the-fall/graph")[1]
+        assert ("describes", sid, "out") in [(n["rel"], n["id"], n["direction"]) for n in graph["neighbours"]], graph
+        # The Text step approves with the notes empty: the lore text is the content.
+        r.walk_to("the-fall", "text")
+        go("/s/the-fall/step/text")
+        pg.wait_for_selector("text=Approve this step")
+        pg.click("button.primary:has-text('Approve this step')")
+        pg.wait_for_timeout(600)
+        rows = {s["id"]: s for s in r.subj("the-fall")["steps"]}
+        assert rows["text"]["status"] == "done", rows["text"]
+        if prompt_step:
+            go(f"/s/{sid}/step/{prompt_step['id']}/adjust")
+            pg.wait_for_selector("text=Tags to use")
+            assert "ash" in pg.inner_text("#view")
+            pg.click("button.chip:has-text('ash')")
+            assert "ash" in pg.locator("label.field:has-text('Describe what to make') textarea").input_value()
+            shot("49-lore-tags", full=True)
+    r.step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
+
     # A pictures step with Make pictures, on any type: the "Did that work?" sheet for a run started from this phone.
     ask_type, ask_step = next(((t, st) for t in types for st in steps[t] if st["kind"] == "pictures" and "generate" in st["actions"]), (None, None))
 

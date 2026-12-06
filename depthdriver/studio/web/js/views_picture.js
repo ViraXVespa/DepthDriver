@@ -116,6 +116,7 @@ export async function adjust({ params, query }) {
   const s = steps.find((x) => x.id === stepId);
   const back = `#/s/${sid}/step/${stepId}`;
   if (!s || s.kind !== "pictures") return { title: doc.name, node: errorBox({ error: "This step has no pictures to adjust." }), back };
+  const pool = await get(`/data/${doc.type}/${sid}/tags`);
   const p = shared.ok ? shared.data : {};
   const std = {
     prompt: [(p.types || {})[doc.type], (doc.prompts || {}).detail].filter(Boolean).join(" "),
@@ -148,6 +149,14 @@ export async function adjust({ params, query }) {
   };
   for (const el of [prompt, negative, ...Object.values(ins)]) el.addEventListener("input", drawChanges);
   drawChanges();
+  const tags = pool && pool.ok ? (pool.data.tags || []) : [];
+  const tagChips = tags.length ? h("div", { class: "card" }, h("b", {}, "Tags to use"),
+    h("p", { class: "small muted" }, "From this subject and what it links to. Tap one to add it to the description."),
+    h("div", { class: "row" }, tags.map((t) => h("button", { class: "chip", title: `from ${t.name}`, onclick: () => {
+      if (prompt.disabled) return;
+      if (!prompt.value.includes(t.tag)) prompt.value = (prompt.value.trim() + " " + t.tag).trim();
+      drawChanges();
+    } }, t.tag)))) : null;
   const err = h("div");
   const save = async () => {
     const r = await post(`/subjects/${sid}/overrides`, collect());
@@ -159,6 +168,7 @@ export async function adjust({ params, query }) {
   const node = h("div", {},
     h("p", { class: "small muted" }, `These settings apply to new pictures on ${s.label} for ${doc.name} only.`),
     h("label", { class: "field" }, h("span", {}, "Describe what to make"), prompt),
+    tagChips,
     h("label", { class: "field" }, h("span", {}, "What to avoid"), negative),
     h("details", { class: "card" }, h("summary", {}, "More settings"),
       SETTINGS.map(([k, label, hint]) => h("label", { class: "field" }, h("span", {}, label), ins[k], h("small", { class: "muted" }, hint)))),

@@ -271,11 +271,17 @@ items:
   needs: none
   area: studio
   priority: medium
+  status: done
   want: >-
     Lore is a subject type, and the studio lets a person upload markdown files and organize them with
-    associations however they like. An uploaded file becomes a lore subject that can be linked to enemies, items,
-    areas and other lore. Plain markdown only. Lore and descriptions also act as a pool of tags that prompts can
-    reference. Planned; design in progress. It depends on the game-data store, so after PR4 (game-data slice 1).
+    associations however they like. An uploaded file becomes a lore subject (its text is the lore facet,
+    the original file is kept next to the record, the name comes from the file's first heading or its
+    file name) that can be linked to enemies, items, areas and other lore with the relations the game
+    declares. Plain markdown only, through the shared game-data layer. Lore and descriptions also act
+    as a pool of tags that prompts can reference: a subject's own tags, then the tags of what it links
+    to, offered as chips where a prompt is written. Follow-ups: naming a tag pool in a prompt recipe
+    (syntax not designed yet), how tags are picked (question 42), and marking linked subjects when a
+    description or lore line changes.
   milestone: null
   roadmap_only: true
 - id: checker-miss-flags

@@ -17,7 +17,7 @@ import traceback
 from depthdriver import __version__
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.core import buildlist, catalog, flow, profiles
-from depthdriver.data import add_link, find, get, graph, set_field, set_many
+from depthdriver.data import add_link, find, get, graph, set_field, set_many, tag_pool, upload_lore
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.backend import ApiError, Backend
@@ -306,6 +306,14 @@ def _data_tools() -> list[_Tool]:
         _Tool("graph", "One subject and its neighbours.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: graph(s.backend.store, a["type"], a["id"])),
+        _Tool("upload_lore", "Upload a markdown file as a lore subject: its text is the lore, the name comes from the file's first heading or its file name.",
+              _args("filename", "text", filename=_str("the file name, ending .md"), text=_str("the markdown text"),
+                     name=_opt(_str("the lore name (default: first heading, else the file name)")),
+                     by=_opt(_str("who wrote it"))),
+              _h_upload_lore),
+        _Tool("tag_pool", "The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              lambda s, a: tag_pool(s.backend.store, a["type"], a["id"])),
     ]
 
 
@@ -339,6 +347,12 @@ def _h_link(server: "Server", args: dict) -> dict:
     server._need_write()
     return add_link(server.backend.store, args["type"], args["id"], args["rel"], args["target"],
                     props=args.get("props") or {}, by=args.get("by") or server.by)
+
+
+def _h_upload_lore(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return upload_lore(server.backend.store, args["filename"], args["text"],
+                       name=args.get("name"), by=args.get("by") or server.by)
 
 
 def _catalog_tools() -> list[_Tool]:
