@@ -137,6 +137,39 @@
     "parent_field": {
       "type": "string"
     },
+    "facets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "gated": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "list"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/field"
+            }
+          }
+        }
+      }
+    },
     "steps": {
       "type": "array",
       "minItems": 1,

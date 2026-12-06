@@ -1,0 +1,67 @@
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/relations.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "relations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "type": "string"
+          },
+          "inverse": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "type": "string"
+          },
+          "max": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "props": {
+            "additionalProperties": {
+              "enum": [
+                "text",
+                "number",
+                "bool"
+              ]
+            },
+            "type": "object"
+          },
+          "to": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "inverse"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "dd.relations/1"
+    }
+  },
+  "required": [
+    "schema",
+    "relations"
+  ],
+  "title": "Typed links between subjects (depthdriver/relations.yaml)",
+  "type": "object"
+}

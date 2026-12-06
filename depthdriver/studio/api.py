@@ -9,6 +9,11 @@ from depthdriver.config.host import who
 from depthdriver.core import flow
 from depthdriver.core.jobs import Job, Registry
 from depthdriver.core.status import now_minute
+from depthdriver.data import add_link as data_link
+from depthdriver.data import find as data_find
+from depthdriver.data import get as data_get
+from depthdriver.data import graph as data_graph
+from depthdriver.data import set_field as data_set
 
 from .backend import ApiError, Backend, NotWired
 
@@ -29,6 +34,11 @@ class Api:
             ("GET", r"/coverage", lambda q, body: self.b.coverage()),
             ("GET", r"/subjects", lambda q, body: {"subjects": self.b.list_subjects()}),
             ("POST", r"/subjects", lambda q, body: {"subject": self.b.create(body)}),
+            ("GET", r"/data", lambda q, body: {"subjects": data_find(self.b.store, q.get("type"), q.get("tag"), q.get("name"))}),
+            ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/graph", lambda q, body, type, sid: data_graph(self.b.store, type, sid)),
+            ("GET", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_get(self.b.store, type, sid)}),
+            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)/links", lambda q, body, type, sid: {"subject": data_link(self.b.store, type, sid, str(body.get("rel") or ""), str(body.get("target") or ""), props=body.get("props") or {}, by=body.get("by") or who())}),
+            ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_set(self.b.store, type, sid, str(body.get("path") or ""), body.get("value"), by=body.get("by") or who())}),
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
             ("POST", rf"/subjects/{sid}/steps/(?P<step>[a-z0-9_-]+)", lambda q, body, sid, step: self.b.set_step(sid, step, body)),
             ("POST", rf"/subjects/{sid}/overrides", lambda q, body, sid: self.b.set_overrides(sid, body)),

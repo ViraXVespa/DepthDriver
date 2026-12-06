@@ -499,6 +499,10 @@ mostly prose in `design/`.
 - Writes from agents record `by` (from `[me] name` or `--by agent-name`) like marks, and land as normal file
   changes for review in git.
 
+**Slice 1 (built):** `dd data` (`get`, `find`, `set`, `link`, `graph`) and the studio JSON API (`/data/...`)
+with the same shapes — facets, tags and typed links, validated as above. Links are stored once on the `from`
+record; the inverse is computed when reading. Studio tabs, export and migration are later slices.
+
 ### 3.6 How the studio edits it (non-technical first)
 
 - Each subject page gets plain tabs: **Art** (today's steps), **About** (description, lore), **Lines** (dialog
