@@ -1,6 +1,6 @@
 name: Brick or node proposal
 description: Propose a brick (a reusable group of steps), a ComfyUI custom node, or a non-generative pipeline step.
-labels: ["subflow"]
+labels: ["brick"]
 body:
   - type: markdown
     attributes:

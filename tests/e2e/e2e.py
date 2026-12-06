@@ -26,7 +26,17 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 os.environ.setdefault("DD_SIM_DELAY", "0.15")
 
-from playwright.sync_api import sync_playwright  # noqa: E402
+try:
+    from playwright.sync_api import sync_playwright  # noqa: E402
+except ImportError:
+    print(
+        "Playwright is not installed for this Python, so the phone tests cannot run.\n"
+        "Run them with the repo's venv instead: .venv/bin/python tests/e2e/e2e.py\n"
+        "To set the venv up: python -m venv .venv, then .venv/bin/pip install -e \".[e2e]\", "
+        "then .venv/bin/python -m playwright install chromium.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
 from depthdriver.config.load import load_game  # noqa: E402
 from depthdriver.studio.server import make_server  # noqa: E402
