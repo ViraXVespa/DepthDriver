@@ -662,6 +662,45 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=See past reports")
     r.step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
 
+    def checker_miss():
+        msid = "miss-hero"
+        before = r.api("/status")[1]["marks"]
+        st, out = r.api("/subjects", {"type": deep, "name": "Miss Hero", "id": msid})
+        assert st == 200, out
+        r.walk_to(msid, pic_step["id"])
+        job = r.job(msid, "generate", pic_step["id"], {"count": 1})
+        assert job["status"] == "done", job
+        pics = [s for s in r.subj(msid)["stills"] if s.get("step") == pic_step["id"] and s["state"] == "pending"]
+        assert pics, "no pending picture on the step"
+        pic = pics[0]["path"]
+        # The checklist runs in practice mode too, so the sheet can offer its traits.
+        # A failing verdict still writes the review — that is the interesting case here.
+        job = r.job(msid, "review", pic_step["id"], {"image": pic, "role": "isolated"})
+        assert job["result"].get("review"), job
+        go(f"/s/{msid}/step/{pic_step['id']}/pic?path={urllib.parse.quote(pic, safe='')}")
+        pg.wait_for_selector("button:has-text('The checker missed this')")
+        shot("43-miss-button")
+        pg.click("button:has-text('The checker missed this')")
+        pg.wait_for_selector("#sheet:has-text('The checker missed this')")
+        assert "one_thing" in pg.inner_text("#sheet"), "sheet did not offer the checklist traits"
+        pg.click("#sheet button:has-text('one_thing')")
+        pg.fill("#sheet textarea", "the arms are bent, not straight out")
+        shot("44-miss-sheet", full=True)
+        pg.click("#sheet button:has-text('Flag the miss')")
+        pg.wait_for_selector("#sheet:has-text('Miss flagged')")
+        pg.click("#sheet a:has-text('See your reports')")
+        pg.wait_for_selector("text=Checker misses by trait")
+        view = pg.inner_text("#view")
+        assert "one_thing — missed 1 time" in view, view
+        assert "Checker miss" in view
+        assert "the arms are bent, not straight out" in view
+        shot("45-miss-list", full=True)
+        # A miss never changes a mark by itself.
+        assert r.api("/status")[1]["marks"] == before, "filing a miss changed a mark"
+        out = r.api("/feedback")[1]
+        assert out["checker_misses"] == [{"trait": "one_thing", "count": 1}], out["checker_misses"]
+    r.step("checker miss: the picture offers the miss button, the trait files, counts show, no mark changes", checker_miss)
+
     def every_type():
         for i, t in enumerate(types):
             st, out = r.api("/subjects", {"type": t, "name": f"Look {t}", "id": f"look-{t}"})

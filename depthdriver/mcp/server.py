@@ -42,10 +42,10 @@ class _UnknownMethod(ValueError):
 
 
 # The kind a feedback report is filed under. The studio stores the lowercase id
-# ("gap", "bug", "feedback"); the display word ("Gap", "Bug", "Feedback") is
-# accepted too and stored the same way.
-_FEEDBACK_KIND_IDS = {"gap": "gap", "bug": "bug", "feedback": "feedback",
-                      "Gap": "gap", "Bug": "bug", "Feedback": "feedback"}
+# ("gap", "bug", "feedback", "checker-miss"); the display word ("Gap", "Bug",
+# "Feedback", "Checker miss") is accepted too and stored the same way.
+_FEEDBACK_KIND_IDS = {"gap": "gap", "bug": "bug", "feedback": "feedback", "checker-miss": "checker-miss",
+                      "Gap": "gap", "Bug": "bug", "Feedback": "feedback", "Checker miss": "checker-miss"}
 
 
 class _StrictParser(argparse.ArgumentParser):
@@ -541,17 +541,20 @@ def _feedback_tools() -> list[_Tool]:
         _Tool("feedback", "The feedback reports, newest first.",
               _args(state=_opt({"type": "string", "enum": ["new", "seen"],
                                 "description": "only reports in this state"}),
-                     kind=_opt({"type": "string", "enum": ["Gap", "Bug", "Feedback"],
+                     kind=_opt({"type": "string", "enum": ["Gap", "Bug", "Feedback", "Checker miss"],
                                 "description": "only reports of this kind"}),
                      **_paging({})),
               _h_feedback),
         _Tool("feedback_report", "File one feedback report: what is wrong, and where.",
               _args("kind", "words",
-                     kind={"type": "string", "enum": ["Gap", "Bug", "Feedback"],
+                     kind={"type": "string", "enum": ["Gap", "Bug", "Feedback", "Checker miss"],
                            "description": "what kind of report this is"},
                      words=_str("what is wrong (required, under 2000 characters)"),
+                     trait=_opt(_str("for a checker miss: which checklist trait the checker got wrong, "
+                                     "in plain words, or \"not listed\" when the checklist does not list it")),
+                     checker_said=_opt(_str("for a checker miss: what the checker said about that trait")),
                      location=_opt(_obj("where in the studio: route, view, subject_id, subject_type, "
-                                        "step_id, action, job_id")),
+                                        "step_id, action, job_id, image")),
                      by=_opt(_str("who filed it"))),
               _h_feedback_report),
         _Tool("feedback_seen", "Mark one feedback report seen.",
@@ -575,6 +578,7 @@ def _h_feedback(server: "Server", args: dict) -> dict:
 def _h_feedback_report(server: "Server", args: dict) -> dict:
     server._need_write()
     body = {"kind": _FEEDBACK_KIND_IDS[args["kind"]], "words": args["words"],
+            "trait": args.get("trait"), "checker_said": args.get("checker_said"),
             "location": args.get("location") or {}, "by": args.get("by") or server.by}
     return server.backend.file_feedback(body)
 

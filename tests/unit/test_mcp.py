@@ -289,6 +289,20 @@ class McpCase(unittest.TestCase):
         self.assertTrue(self.call("feedback_report", {"kind": "Bug", "words": ""},
                                   write=True).get("isError"))
 
+    def test_feedback_checker_miss_files_trait_and_filters_by_kind(self):
+        filed = self.call("feedback_report", {"kind": "Checker miss", "trait": "arms straight out",
+                                              "checker_said": "passed: arms look straight",
+                                              "words": "the arms are bent, not straight out",
+                                              "location": {"route": "/verify"}, "by": "tester"}, write=True)
+        self.assertEqual(filed["report"]["kind"], "checker-miss")
+        self.assertEqual(filed["report"]["trait"], "arms straight out")
+        self.assertEqual(filed["report"]["checker_said"], "passed: arms look straight")
+        self.assertEqual(len(self.call("feedback", {"kind": "Checker miss"})["reports"]), 1)
+        self.assertEqual(self.call("feedback", {"kind": "Gap"})["reports"], [])
+        # A checker miss with no trait is refused, in plain words.
+        self.assertTrue(self.call("feedback_report", {"kind": "Checker miss", "words": "x"},
+                                  write=True).get("isError"))
+
     # ---- the real command ----------------------------------------------------
 
     def test_dd_mcp_starts_and_answers(self):

@@ -283,11 +283,12 @@ items:
   needs: none
   area: studio
   priority: medium
+  status: done
   want: >-
-    A "the checker missed this" button on rated or rejected results, for when the picture checklist passes
-    something a person fails or does not list the trait that matters. The misses are counted per checklist trait
-    and feed improving the checklist. Never changes a Working / Broken mark by itself. Planned; design in
-    progress. It builds on the shipped feedback reporting (PR #22 plumbing, `kind: "checker-miss"`).
+    A "the checker missed this" button on rated or rejected picture results, filed through the
+    feedback reporting as kind "checker-miss" with the missed trait in plain words (or "not
+    listed" when the checklist does not list the problem), counted per trait on the feedback
+    list. A miss never changes a Working / Broken mark by itself.
   milestone: null
   roadmap_only: true
 - id: signal-chain

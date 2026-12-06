@@ -619,8 +619,8 @@ Working or Broken is `mark`.
 
 | tool | arguments | returns |
 |---|---|---|
-| `feedback` | `state?`, `kind?`, `limit?`, `offset?` | `{reports: [...], new, total, limit, offset}` — newest first. Each report is stored as filed (`id`, `kind`, `words`, `where`, `location`, `by`, `at`, `state`, `seen_by`, `seen_at`); `new` counts the unseen ones. |
-| `feedback_report` | `kind`, `words`, `location?`, `by?` | `{report}` — files one report. `kind` is `Gap`, `Bug` or `Feedback` (stored as the lowercase id `gap`, `bug` or `feedback`, exactly as the studio stores it); `words` is what is wrong (required, under 2000 characters); `location` names where in the studio (`route`, `view`, `subject_id`, `subject_type`, `step_id`, `action`, `job_id`). Refused in plain words on a missing kind or empty words, or a location naming a subject or step that is not there. |
+| `feedback` | `state?`, `kind?`, `limit?`, `offset?` | `{reports: [...], new, total, limit, offset}` — newest first. Each report is stored as filed (`id`, `kind`, `words`, `trait`, `checker_said`, `where`, `location`, `by`, `at`, `state`, `seen_by`, `seen_at`); `trait` and `checker_said` are set only on a checker miss, `null` otherwise; `new` counts the unseen ones. |
+| `feedback_report` | `kind`, `words`, `trait?`, `checker_said?`, `location?`, `by?` | `{report}` — files one report. `kind` is `Gap`, `Bug`, `Feedback` or `Checker miss` (stored as the lowercase id `gap`, `bug`, `feedback` or `checker-miss`, exactly as the studio stores it); `words` is what is wrong (required, under 2000 characters); `location` names where in the studio (`route`, `view`, `subject_id`, `subject_type`, `step_id`, `action`, `job_id`, `image`). A checker miss also needs `trait` — which checklist trait the checker got wrong, in plain words, or `"not listed"` when the checklist does not list the problem — and may carry `checker_said`, what the checker said about that trait. Refused in plain words on a missing kind or empty words, a checker miss with no trait, or a location naming a subject, step or picture that is not there. |
 | `feedback_seen` | `id`, `by?` | `{report}` — marks one report seen. |
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
@@ -806,14 +806,17 @@ list the trait that actually matters. Vira wants a way to flag that, so the chec
   normal "Did that work?" or review step) there is one extra button. It records the picture, which checklist
   trait the checker got wrong or "a problem the checklist does not list" with a few words in the person's own
   language, what the checker said, and what the person says. Plain words only; no ids on screen.
-- **Where it goes.** One small record per miss (`dd.bench.miss/1`, JSON lines next to the batch; pictures stay
-  local like other results, a summary is committed). It never changes a mark by itself (question 23 still
-  holds).
-- **How it feeds improvement.** The studio and `dd bench misses` list traits by how often the checker was wrong
-  ("arms straight out: missed 5 of 12"), and the unlisted problems people keep writing in. A person then rewords a
-  trait, splits it, or adds a new one to the suite's `expect` list or the generic checklist; checklist and prompt
+- **Where it goes.** A checker miss is filed through the shipped feedback reporting, as kind
+  `checker-miss` on a `dd.feedback/1` record: the picture, which checklist trait the checker got wrong
+  (or `"not listed"` when the problem is one the checklist does not list), what the checker said about
+  that trait, and the person's own words. It never changes a mark by itself (question 23 still
+  holds) — filing one touches no mark.
+- **How it feeds improvement.** The feedback list counts misses per trait ("arms straight out: missed 5
+  of 12"), and the unlisted problems people keep writing in. A person then rewords a trait, splits it,
+  or adds a new one to the suite's `expect` list or the generic checklist; checklist and prompt
   template versions are recorded in run records so a before/after rate can be compared. Whether an agent may
-  propose the wording changes is left for later.
+  propose the wording changes is left for later. When benchmark batches exist, the same counts belong on
+  the batch too (`dd bench misses`); until then the feedback list is where they live.
 - Roadmap item: `checker-miss-flags`.
 
 ### 4.6 Feeding hardware profiles
