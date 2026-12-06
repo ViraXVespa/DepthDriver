@@ -689,7 +689,8 @@ class Backend:
         chain_info = {
             "edits": copy.deepcopy((doc.get("chain") or {}).get("edits") or []),
             "base": chain.base_instances(self.game, doc["type"]),
-            "kinds": [{"id": k, "label": v["label"], "takes": v["takes"], "gives": v["gives"]}
+            "kinds": [{"id": k, "label": v["label"], "takes": v["takes"], "gives": v["gives"],
+                       "actions": v["actions"]}
                       for k, v in sorted(chain.kinds().items())],
             "marked": [r["id"] for r in steps if f"{doc['type']}/{r['id']}" in inst_marks],
             "preview": bool((doc.get(UI_KEY) or {}).get("preview")),
