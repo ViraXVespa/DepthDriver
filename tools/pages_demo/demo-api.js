@@ -1,0 +1,1089 @@
+// Demo API for the GitHub Pages demo of the DepthDriver studio.
+//
+// The real studio talks to a Python server under /api/studio/. This shim answers
+// the same calls from demo data in the browser, so the demo runs on static
+// hosting with no server. It only exists in the built demo (tools/build_pages_demo.py
+// copies it in); the real studio never loads it.
+//
+// State starts as a copy of demo-data.json and lives only for the page visit:
+// jobs run, marks land, feedback is filed — reload and the demo starts over.
+// File URLs are plain static paths (the build rewrites fileUrl in the copied
+// api.js), so pictures, meshes and sound load as ordinary files.
+(function () {
+  "use strict";
+
+  var realFetch = window.fetch.bind(window);
+  var API = "/api/studio";
+  var FIXED_AT = "2026-12-06T00:00";
+  var STAGE_DELAY = 900; // ms per stage, like DD_SIM_DELAY in practice mode
+  var SCOPES = ["workflows", "actions", "steps", "kinds", "instances"];
+  var STATES = ["working", "broken", "untested"];
+  var FEEDBACK_KINDS = ["gap", "bug", "feedback", "checker-miss"];
+
+  var S = null; // demo snapshot (demo-data.json), mutated in place
+  var ready = null;
+  var jobs = new Map(); // id -> job view (in-memory registry, like the server's)
+  var timers = new Map(); // id -> [timeout ids], so cancel stops the run
+  var poolCursor = 0;
+
+  // ---- small helpers -------------------------------------------------------
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function json(data, status) {
+    return new Response(JSON.stringify(data), {
+      status: status || 200, headers: { "Content-Type": "application/json" },
+    });
+  }
+  function err(message, status) { return json({ error: message }, status || 400); }
+  function hexId(n) {
+    var b = new Uint8Array(n);
+    crypto.getRandomValues(b);
+    return Array.from(b, function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+  }
+  function slug(text) {
+    return String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "demo";
+  }
+  function showOf(sid) { return S.shows[sid] || null; }
+  function docOf(sid) { var s = showOf(sid); return s ? s.subject : null; }
+  function markState(scope, key) {
+    var row = ((S.marks || {})[scope] || {})[key] || {};
+    return row.state || "untested";
+  }
+
+  // ---- load ----------------------------------------------------------------
+  function load() {
+    if (!ready) {
+      ready = realFetch("demo-data.json").then(function (r) {
+        if (!r.ok) throw new Error("demo data did not load (" + r.status + ")");
+        return r.json();
+      }).then(function (d) { S = d; return S; });
+    }
+    return ready;
+  }
+
+  // ---- fetch wrapper: only /api/studio goes to the demo; the rest is real --
+  window.fetch = function (url, opts) {
+    var u;
+    try { u = new URL(url, location.href); } catch (e) { return realFetch(url, opts); }
+    if (u.pathname.indexOf(API) === -1) return realFetch(url, opts);
+    var method = (opts && opts.method) || "GET";
+    var body = {};
+    if (opts && opts.body) { try { body = JSON.parse(opts.body); } catch (e) { body = {}; } }
+    return load().then(function () { return route(method, u, body); });
+  };
+
+  // ---- routing -------------------------------------------------------------
+  function route(method, u, body) {
+    var path = u.pathname.slice(u.pathname.indexOf(API) + API.length) || "/";
+    var q = u.searchParams;
+    var m;
+    if (method === "GET" && path === "/info") return json(Object.assign({}, S.info, { busy: null }));
+    if (method === "GET" && path === "/subjects") return json({ subjects: listRows() });
+    if (method === "POST" && path === "/subjects") return createSubject(body);
+    if (method === "GET" && (m = path.match(/^\/subjects\/([\w-]+)$/))) return showSubject(m[1]);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/steps\/([\w-]+)$/))) return setStep(m[1], m[2], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/overrides$/))) return setOverrides(m[1], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/sections\/([\w-]+)$/))) return saveSection(m[1], m[2], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/links$/))) return addSubjectLink(m[1], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/mark$/))) return markSubject(m[1], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/clear$/))) return clearFlag(m[1], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/reference$/))) return setReference(m[1], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/stills$/))) return setStillState(m[1], body);
+    if (method === "POST" && path === "/data/lore/upload") return uploadLore(body);
+    if (method === "POST" && (m = path.match(/^\/data\/([\w-]+)\/([\w-]+)\/links$/))) return addDataLink(m[1], m[2], body);
+    if (method === "POST" && (m = path.match(/^\/data\/([\w-]+)\/([\w-]+)$/))) return setDataField(m[1], m[2], body);
+    if (method === "GET" && (m = path.match(/^\/data\/([\w-]+)\/([\w-]+)\/tags$/))) return json(S.tags[m[1] + "/" + m[2]] || { tags: [] });
+    if (method === "GET" && path === "/prompts") return json(S.prompts);
+    if (method === "GET" && path === "/coverage") return json(S.coverage);
+    if (method === "GET" && path === "/build") return json(buildList());
+    if (method === "GET" && path === "/verify") return json(verifyList());
+    if (method === "GET" && path === "/status") return json({ marks: S.marks, build_file: S.status_build_file });
+    if (method === "POST" && path === "/status") return setMark(body);
+    if (method === "POST" && path === "/status/notes/delete") return deleteNote(body);
+    if (method === "POST" && path === "/models") return setModel(body);
+    if (method === "POST" && path === "/style/loras") return setStyleLoras(body);
+    if (method === "GET" && path === "/feedback") return json(feedbackList());
+    if (method === "POST" && path === "/feedback") return fileFeedback(body);
+    if (method === "POST" && (m = path.match(/^\/feedback\/([0-9a-f]{8})\/seen$/))) return feedbackSeen(m[1], body);
+    if (method === "GET" && path === "/jobs") return json({ jobs: Array.from(jobs.values(), jobRow) });
+    if (method === "POST" && path === "/jobs") return startJob(body);
+    if (method === "GET" && (m = path.match(/^\/jobs\/([a-f0-9]+)$/))) return jobView(m[1], parseInt(q.get("since") || "0", 10) || 0);
+    if (method === "POST" && (m = path.match(/^\/jobs\/([a-f0-9]+)\/cancel$/))) return cancelJob(m[1]);
+    if (method === "POST" && (m = path.match(/^\/jobs\/([a-f0-9]+)\/worked$/))) return workedJob(m[1], body);
+    if (method === "POST" && path === "/login") return json({ ok: true });
+    if (method === "GET" && path === "/file") return serveFile(q.get("path") || "");
+    return err("no route " + method + " " + u.pathname, 404);
+  }
+
+  // ---- subjects ------------------------------------------------------------
+  function listRows() {
+    return Object.keys(S.shows).map(function (sid) {
+      var show = S.shows[sid];
+      var doc = show.subject;
+      var row = (S.subjects.filter(function (r) { return r.id === sid; })[0]) || { id: sid, type: doc.type, name: doc.name };
+      return Object.assign({}, row, {
+        id: doc.id, type: doc.type, name: doc.name,
+        hard: ((doc.dirty || {}).hard || []).length,
+        soft: ((doc.dirty || {}).soft || []).length,
+        exported_at: doc.exported_at || null,
+        pending: (show.stills || []).filter(function (s) { return s.state === "pending"; }).length,
+      });
+    });
+  }
+
+  function showSubject(sid) {
+    var show = showOf(sid);
+    if (!show) return err("no subject " + sid, 404);
+    recomputeSteps(show);
+    return json(show);
+  }
+
+  function freshSteps(templateSteps) {
+    return (templateSteps || []).map(function (s) {
+      var row = clone(s);
+      row.status = "open";
+      delete row.job;
+      return row;
+    });
+  }
+
+  function createSubject(body) {
+    var type = String(body.type || "");
+    var name = String(body.name || "").trim();
+    if (!S.info.types.includes(type)) return err("no type " + type, 400);
+    if (!name) return err("name is required", 400);
+    var id = String(body.id || "").trim() || slug(name);
+    if (S.shows[id]) return err("a subject called " + id + " already exists", 400);
+    var template = null;
+    Object.keys(S.shows).forEach(function (sid) {
+      if (!template && S.shows[sid].subject.type === type) template = S.shows[sid];
+    });
+    if (!template) return err("no type " + type, 400);
+    var show = clone(template);
+    var doc = show.subject;
+    doc.id = id;
+    doc.type = type;
+    doc.name = name;
+    doc.facets = {};
+    doc.sections = {};
+    Object.keys(template.subject.sections || {}).forEach(function (k) {
+      doc.sections[k] = { data: {} };
+    });
+    doc.links = [];
+    doc.dirty = { hard: [], soft: [] };
+    doc.exported_at = null;
+    doc.studio = { schema: "dd.studio/1", stills: [], approvals: {}, history: [], steps: {}, overrides: {} };
+    show.links = [];
+    show.stills = [];
+    show.reviews = [];
+    show.steps = freshSteps(template.steps);
+    show.overrides = {};
+    show.source_file = null;
+    S.shows[id] = show;
+    S.subjects.push({ id: id, type: type, name: name });
+    return json({ subject: doc });
+  }
+
+  // ---- step states ---------------------------------------------------------
+  // Mirrors depthdriver/core/flow.py states()/_blocker()/missing_fields() and
+  // depthdriver/studio/backend.py finish_message(): a step is open when every
+  // earlier step is approved (steps in a group open together), and it can be
+  // approved only when nothing blocks it. Recomputed after anything that can
+  // change a step: finishing/reopening, saving a section, a reference, a
+  // facet, a picture's state, a job finishing. The snapshot's rows already
+  // carry the plan (fields/kind/needs/group); only the computed columns move.
+  function isEmpty(v) {
+    return v === undefined || v === null || v === "" ||
+      (Array.isArray(v) && !v.length) ||
+      (typeof v === "object" && v && !Object.keys(v).length);
+  }
+  function hasFacetText(facets) {
+    var found = false;
+    Object.keys(facets || {}).forEach(function (k) {
+      var v = facets[k];
+      if (Array.isArray(v)) found = found || v.some(function (x) { return typeof x === "string" && x.trim(); });
+      else if (v && typeof v === "object") found = found || Object.keys(v).some(function (x) { return typeof v[x] === "string" && v[x].trim(); });
+      else if (typeof v === "string" && v.trim()) found = true;
+    });
+    return found;
+  }
+  function missingFields(fields, data) {
+    var out = [];
+    (fields || []).forEach(function (fd) {
+      if (fd.required && isEmpty((data || {})[fd.key])) out.push(fd.label);
+      var have = (data || {})[fd.key] || [];
+      (fd.must || []).forEach(function (m) {
+        if (Array.isArray(have) && have.length && have.indexOf(m) === -1) out.push(fd.label + ": " + m);
+      });
+    });
+    return out;
+  }
+  function wantedClips(row, data) {
+    if (!(row.fields || []).some(function (fd) { return fd.key === "clips"; })) return [];
+    return ((data || {}).clips || []).map(String);
+  }
+  function stepBlocker(row, mine, data, facets) {
+    if (row.kind === "start" || row.kind === "export") return { blocker: null, missing: [] };
+    var live = mine.filter(function (s) { return s.state !== "hidden"; });
+    if (live.some(function (s) { return s.state === "pending"; })) return { blocker: "pending", missing: [] };
+    if (live.some(function (s) { return s.state === "rejected"; })) return { blocker: "rejected", missing: [] };
+    var gaps = missingFields(row.fields, data);
+    if (gaps.length) return { blocker: "fields", missing: gaps };
+    if ((row.fields || []).length && !Object.keys(data || {}).some(function (k) { return !isEmpty(data[k]); }) && !hasFacetText(facets)) return { blocker: "empty", missing: [] };
+    var approved = live.filter(function (s) { return s.state === "approved"; });
+    if ((row.needs || []).indexOf("pictures") !== -1 && !approved.some(function (s) { return s.kind === "still"; })) return { blocker: "no_approved", missing: [] };
+    if ((row.needs || []).indexOf("mesh") !== -1 && !approved.some(function (s) { return s.kind === "mesh"; })) return { blocker: "no_mesh", missing: [] };
+    if ((row.needs || []).indexOf("clips") !== -1) {
+      var have = {};
+      approved.forEach(function (s) { if (s.kind === "clip") have[s.clip] = true; });
+      var lack = wantedClips(row, data).filter(function (c) { return !have[c]; });
+      if (lack.length) return { blocker: "no_clips", missing: lack };
+    }
+    return { blocker: null, missing: [] };
+  }
+  function finishMessage(row) {
+    var lack = (row.finish_missing || []).join(", ");
+    var map = {
+      pending: "Some pictures on " + row.label + " still need your OK.",
+      rejected: "Regenerate or hide the rejected pictures first.",
+      fields: "Fill in: " + lack + ".",
+      empty: "Fill something in first.",
+      no_approved: "Approve at least one picture first.",
+      no_mesh: "Approve the 3D model first.",
+      no_clips: "Approve an animation for: " + lack + "."
+    };
+    return map[row.finish_blocker || ""] || "Not ready yet.";
+  }
+  function stepLabel(show, sid) {
+    var row = (show.steps || []).filter(function (s) { return s.id === sid; })[0];
+    return row ? row.label : sid;
+  }
+  function recomputeSteps(show) {
+    var doc = show.subject;
+    var ui = doc.studio || {};
+    var marks = ui.steps || {};
+    var blockedBy = null;
+    var groupGate = {};
+    (show.steps || []).forEach(function (row, i) {
+      var mark = marks[row.id] || {};
+      var doneAt = mark.done_at || "";
+      var mine = (show.stills || []).filter(function (s) { return s.step === row.id; });
+      var live = mine.filter(function (s) { return s.state !== "hidden"; });
+      var pending = live.filter(function (s) { return s.state === "pending"; });
+      var approved = live.filter(function (s) { return s.state === "approved"; });
+      var data = (row.kind === "start" || row.kind === "export") ? null :
+        (((doc.sections || {})[row.id] || {}).data || {});
+      var busy = null;
+      jobs.forEach(function (j) {
+        if (j.subject === doc.id && j.step === row.id && (j.status === "queued" || j.status === "running")) busy = j.id;
+      });
+      var started = !!live.length || (data && Object.keys(data).length > 0) ||
+        !!busy || (row.id === "start" && !!ui.reference);
+      var gate = row.group ? (groupGate[row.group] !== undefined ? groupGate[row.group] : (groupGate[row.group] = blockedBy)) : blockedBy;
+      var b = doneAt ? { blocker: null, missing: [] } : stepBlocker(row, mine, data || {}, doc.facets);
+      row.status = doneAt ? "done" : busy ? "in_progress" : pending.length ? "needs_ok" : started ? "in_progress" : "not_started";
+      row.done_at = doneAt || null;
+      row.available = gate === null;
+      row.blocked_by = gate;
+      row.blocked_by_label = gate ? stepLabel(show, gate) : null;
+      row.pictures = live.length;
+      row.pending = pending.length;
+      row.approved = approved.length;
+      row.job = busy;
+      row.can_finish = gate === null && !doneAt && !b.blocker && row.id !== "export";
+      row.finish_blocker = b.blocker;
+      row.finish_missing = b.missing;
+      row.autotune = !!mark.autotune;
+      var lastInGroup = row.group && (i + 1 >= (show.steps || []).length || (show.steps || [])[i + 1].group !== row.group);
+      if (row.group) {
+        if (lastInGroup && blockedBy === null) {
+          (show.steps || []).forEach(function (s) {
+            if (s.group === row.group && !(marks[s.id] || {}).done_at && blockedBy === null) blockedBy = s.id;
+          });
+        }
+      } else if (!doneAt && blockedBy === null) {
+        blockedBy = row.id;
+      }
+    });
+  }
+
+  function setStep(sid, step, body) {
+    var show = showOf(sid);
+    if (!show) return err("no subject " + sid, 404);
+    var row = (show.steps || []).filter(function (s) { return s.id === step; })[0];
+    if (!row) return err("no step " + step + " on a " + show.subject.type, 404);
+    var action = body.action;
+    var ui = show.subject.studio || (show.subject.studio = {});
+    var marks = ui.steps || (ui.steps = {});
+    var mark = marks[step] || (marks[step] = {});
+    if (action === "finish") {
+      if (step === "export") return err("Send to the game finishes this step.", 400);
+      recomputeSteps(show);
+      if (!row.available) return err("Finish " + (row.blocked_by_label || "the earlier steps") + " first.", 409);
+      if (row.status === "done") return err(row.label + " is approved. Reopen it to change it.", 409);
+      if (row.finish_blocker) return err(finishMessage(row), 409);
+      row.status = "done";
+      mark.done_at = FIXED_AT;
+      delete mark.reopened_at;
+    } else if (action === "reopen") {
+      recomputeSteps(show);
+      if (row.status !== "done") return err(row.label + " is not approved.", 400);
+      if (!row.available) return err("Finish " + (row.blocked_by_label || "the earlier steps") + " first.", 409);
+      row.status = "open";
+      delete mark.done_at;
+      mark.reopened_at = FIXED_AT;
+    } else if (action === "autotune") {
+      mark.autotune = !!body.on;
+    } else {
+      return err("action is finish, reopen or autotune", 400);
+    }
+    recomputeSteps(show);
+    return json({ steps: show.steps });
+  }
+
+  function setOverrides(sid, body) {
+    var show = showOf(sid);
+    if (!show) return err("no subject " + sid, 404);
+    var step = String(body.step || "");
+    if (!(show.steps || []).some(function (s) { return s.id === step; })) return err("no step " + step, 404);
+    var overrides = show.overrides || (show.overrides = {});
+    if (body.reset) {
+      delete overrides[step];
+    } else {
+      var entry = {};
+      if (typeof body.prompt === "string" && body.prompt.trim()) entry.prompt = body.prompt.trim();
+      if (typeof body.negative === "string" && body.negative.trim()) entry.negative = body.negative.trim();
+      var settings = body.settings || {};
+      var clean = {};
+      ["seed", "steps", "strength", "width", "height"].forEach(function (k) {
+        if (settings[k] !== undefined && settings[k] !== null && settings[k] !== "") clean[k] = settings[k];
+      });
+      if (Object.keys(clean).length) entry.settings = clean;
+      if (Object.keys(entry).length) { entry.at = FIXED_AT; overrides[step] = entry; }
+      else delete overrides[step];
+    }
+    return json({ overrides: overrides });
+  }
+
+  function saveSection(sid, sec, body) {
+    var doc = docOf(sid);
+    if (!doc) return err("no subject " + sid, 404);
+    if (!doc.sections || !doc.sections[sec]) return err("no section " + sec, 404);
+    if (body.data === undefined || body.data === null || typeof body.data !== "object") return err("data must be an object", 400);
+    doc.sections[sec].data = body.data;
+    if (sec === "details" && body.name !== undefined && body.name !== null) {
+      if (!String(body.name).trim()) return err("name is required", 400);
+      doc.name = String(body.name).trim();
+    }
+    recomputeSteps(showOf(sid));
+    return json({ subject: doc, flagged: [] });
+  }
+
+  function addSubjectLink(sid, body) {
+    var show = showOf(sid);
+    if (!show) return err("no subject " + sid, 404);
+    var to = String(body.to || "");
+    var target = S.shows[to];
+    if (!target) return err("no subject " + to, 400);
+    var link = { rel: String(body.rel || ""), id: to, type: target.subject.type, name: target.subject.name };
+    show.subject.links.push(link);
+    show.links.push(Object.assign({}, link, { missing: false }));
+    return json({ subject: show.subject });
+  }
+
+  function markSubject(sid, body) {
+    var doc = docOf(sid);
+    if (!doc) return err("no subject " + sid, 404);
+    var reason = String(body.reason || "").trim();
+    if (!reason) return err("reason is required", 400);
+    doc.dirty = doc.dirty || { hard: [], soft: [] };
+    doc.dirty.hard.push({ reason: reason, at: FIXED_AT });
+    return json({ subject: doc });
+  }
+
+  function clearFlag(sid, body) {
+    var doc = docOf(sid);
+    if (!doc) return err("no subject " + sid, 404);
+    if (body.kind !== "hard" && body.kind !== "soft") return err("kind is hard or soft", 400);
+    doc.dirty = doc.dirty || { hard: [], soft: [] };
+    if (body.kind === "soft" && body.all) doc.dirty.soft = [];
+    else doc.dirty[body.kind] = (doc.dirty[body.kind] || []).filter(function (f) { return f.reason !== body.reason; });
+    return json({ subject: doc });
+  }
+
+  function setReference(sid, body) {
+    var doc = docOf(sid);
+    if (!doc) return err("no subject " + sid, 404);
+    var kind = body.kind;
+    var ref = { kind: kind, at: FIXED_AT };
+    if (kind === "upload") {
+      if (body.filename) ref.filename = String(body.filename);
+    } else if (kind === "url") {
+      if (body.url) ref.url = String(body.url);
+    } else if (kind !== "clear") {
+      return err("kind is upload, url or clear", 400);
+    }
+    doc.studio = doc.studio || {};
+    if (kind === "clear") delete doc.studio.reference;
+    else doc.studio.reference = ref;
+    recomputeSteps(showOf(sid));
+    return json({ reference: doc.studio.reference || null });
+  }
+
+  function setStillState(sid, body) {
+    var show = showOf(sid);
+    if (!show) return err("no subject " + sid, 404);
+    var rel = String(body.path || "");
+    var state = body.state;
+    if (["approved", "rejected", "pending", "hidden"].indexOf(state) === -1) {
+      return err("state is approved, rejected, pending or hidden", 400);
+    }
+    var still = (show.stills || []).filter(function (s) { return s.path === rel; })[0];
+    if (!still) return err("no such still on this subject", 404);
+    still.state = state;
+    if (body.view) still.view = body.view;
+    if (body.step) still.step = body.step;
+    var doc = show.subject;
+    doc.studio = doc.studio || {};
+    var approvals = doc.studio.approvals || (doc.studio.approvals = {});
+    var entry = approvals[rel] || (approvals[rel] = {});
+    entry.state = state;
+    entry.at = FIXED_AT;
+    if (body.view) entry.view = body.view;
+    if (body.step) entry.step = body.step;
+    recomputeSteps(show);
+    return json({ path: rel, state: state, view: still.view || "front", kept: null });
+  }
+
+  // ---- game data -----------------------------------------------------------
+  function setDataField(type, sid, body) {
+    var doc = docOf(sid);
+    if (!doc || doc.type !== type) return err("no subject " + sid, 404);
+    var path = String(body.path || "");
+    if (!path) return err("path is required", 400);
+    doc.facets = doc.facets || {};
+    var parts = path.split(".");
+    var target = doc.facets;
+    for (var i = 0; i < parts.length - 1; i++) {
+      target = target[parts[i]] || (target[parts[i]] = {});
+    }
+    target[parts[parts.length - 1]] = body.value;
+    recomputeSteps(showOf(sid));
+    return json({ subject: doc });
+  }
+
+  function addDataLink(type, sid, body) {
+    var show = showOf(sid);
+    if (!show || show.subject.type !== type) return err("no subject " + sid, 404);
+    var rel = String(body.rel || "");
+    var target = String(body.target || "");
+    var bits = target.split("/");
+    var other = S.shows[bits[1]];
+    if (!rel || !other) return err("pick a relation and a subject to link to", 400);
+    var link = { rel: rel, id: bits[1], type: bits[0], name: other.subject.name, props: body.props || {} };
+    show.subject.links.push(link);
+    show.links.push(Object.assign({}, link, { missing: false }));
+    return json({ subject: show.subject });
+  }
+
+  function uploadLore(body) {
+    var filename = String(body.filename || "");
+    if (!/\.md$/i.test(filename)) return err("upload a markdown file (.md)", 400);
+    var text = "";
+    try { text = decodeURIComponent(escape(window.atob(String(body.data || "")))); } catch (e) { return err("upload data is not base64", 400); }
+    if (!text || text.length > 1024 * 1024) return err("upload is empty or over 1 MB", 400);
+    var name = (String(body.name || "").trim()) || filename.replace(/\.md$/i, "");
+    var template = S.shows["sim-lore"];
+    if (!template) return err("no lore type in this demo", 400);
+    var show = clone(template);
+    var id = slug(name);
+    var n = 2;
+    while (S.shows[id]) { id = slug(name) + "-" + (n++); }
+    var doc = show.subject;
+    doc.id = id;
+    doc.name = name;
+    doc.facets = { lore: text, tags: [] };
+    doc.links = [];
+    doc.dirty = { hard: [], soft: [] };
+    doc.exported_at = null;
+    doc.studio = { schema: "dd.studio/1", stills: [], approvals: {}, history: [], steps: {}, overrides: {} };
+    show.links = [];
+    show.stills = [];
+    show.reviews = [];
+    show.steps = freshSteps(template.steps);
+    show.overrides = {};
+    show.source_file = null;
+    S.shows[id] = show;
+    S.subjects.push({ id: id, type: "lore", name: name });
+    return json({ subject: doc });
+  }
+
+  function serveFile(path) {
+    if (!path || path.indexOf("files/") !== 0) return err("no file " + path, 404);
+    return realFetch(path);
+  }
+
+  // ---- marks, build list, verify -------------------------------------------
+  function setMark(body) {
+    var scope = String(body.scope || "");
+    var key = String(body.key || "");
+    var state = body.state || null;
+    if (SCOPES.indexOf(scope) === -1) return err("scope is workflows, actions, steps, kinds or instances", 400);
+    if (!key) return err("key is required", 400);
+    if (state !== null && STATES.indexOf(state) === -1) return err("state is working, broken or untested", 400);
+    if (scope === "steps" && state !== null && state !== "untested") return err("steps take notes only", 400);
+    var note = String(body.note || "").trim();
+    if (state === null && !note) return err("give a state or a note", 400);
+    var rows = S.marks[scope] || (S.marks[scope] = {});
+    var row = clone(rows[key] || {});
+    if (state === "untested") {
+      delete row.state; delete row.at; delete row.by;
+    } else if (state) {
+      row.state = state;
+      row.at = FIXED_AT;
+    }
+    if (note) {
+      row.notes = (row.notes || []).concat([{ at: FIXED_AT, text: note }]);
+    }
+    rows[key] = row;
+    return json({ scope: scope, key: key, row: row, marks: S.marks });
+  }
+
+  function deleteNote(body) {
+    var scope = String(body.scope || "");
+    var key = String(body.key || "");
+    if (SCOPES.indexOf(scope) === -1) return err("scope is workflows, actions, steps, kinds or instances", 400);
+    var rows = S.marks[scope] || {};
+    var row = clone(rows[key] || {});
+    var notes = row.notes || [];
+    var index = parseInt(body.index, 10);
+    if (isNaN(index) || index < 0 || index >= notes.length) return err("no such note", 400);
+    notes.splice(index, 1);
+    row.notes = notes;
+    rows[key] = row;
+    return json({ scope: scope, key: key, row: row, marks: S.marks });
+  }
+
+  // The Build list, re-bucketed from the snapshot rows by the current marks:
+  // a row moves when its mark changes, so marking something Working or Broken
+  // moves it on the page, like the real studio. The unwired, seams, decide and
+  // spec sections never depend on marks, so they stay as snapshotted.
+  function buildList() {
+    var snap = S.build;
+    var counts = { working: 0, broken: 0, untested: 0, missing: 0, unwired: 0 };
+    var broken = [];
+    var untested = [];
+    var missing = [];
+    var notes = [];
+    var seen = {};
+    function stateOf(row) { return markState(row.scope, row.key); }
+    function noteRow(row, mark) {
+      return Object.assign({}, row, { state: mark.state || "untested", notes: mark.notes || [] });
+    }
+    // Workflow rows: the snapshot's untested + missing sections hold them all.
+    ["untested", "missing"].forEach(function (secId) {
+      (snap.sections.filter(function (s) { return s.id === secId; })[0] || { rows: [] }).rows.forEach(function (row) {
+        var state = stateOf(row);
+        var setup = (S.info.registry.setups || {})[row.key] || {};
+        if (state === "broken") { broken.push(Object.assign({}, row, { state: "broken", notes: noteRow(row, (S.marks.workflows || {})[row.key] || {}).notes })); }
+        else if (state === "working") { counts.working++; }
+        else if (setup.status === "missing") { missing.push(row); }
+        else { untested.push(row); }
+        seen[row.scope + "/" + row.key] = true;
+      });
+    });
+    // Broken rows the snapshot already holds (actions, kinds, instances).
+    (snap.sections.filter(function (s) { return s.id === "broken"; })[0] || { rows: [] }).rows.forEach(function (row) {
+      if (stateOf(row) === "broken") { broken.push(row); seen[row.scope + "/" + row.key] = true; }
+    });
+    // Any mark the demo made that the snapshot has no row for.
+    SCOPES.forEach(function (scope) {
+      Object.keys(S.marks[scope] || {}).forEach(function (key) {
+        var mark = S.marks[scope][key];
+        var id = scope + "/" + key;
+        if (seen[id]) return;
+        if (mark.state === "working") { counts.working++; return; }
+        if (mark.state === "broken") {
+          broken.push({ kind: scope === "workflows" ? "workflow" : scope === "actions" ? "action" : "kind",
+            label: key, scope: scope, key: key, state: "broken", notes: mark.notes || [] });
+          seen[id] = true;
+        }
+      });
+    });
+    // Notes on rows that are not Broken.
+    SCOPES.forEach(function (scope) {
+      Object.keys(S.marks[scope] || {}).forEach(function (key) {
+        var mark = S.marks[scope][key];
+        if (!mark.notes || !mark.notes.length || mark.state === "broken") return;
+        var snapRow = null;
+        snap.sections.forEach(function (sec) {
+          (sec.rows || []).forEach(function (r) { if (r.scope === scope && r.key === key) snapRow = r; });
+        });
+        notes.push(noteRow(snapRow || { kind: scope, label: key, scope: scope, key: key }, mark));
+      });
+    });
+    counts.broken = broken.length;
+    counts.untested = untested.length;
+    counts.missing = missing.length;
+    counts.unwired = ((snap.counts || {}).unwired) || 0;
+    var sections = snap.sections.map(function (sec) {
+      if (sec.id === "broken") return Object.assign({}, sec, { rows: broken });
+      if (sec.id === "untested") return Object.assign({}, sec, { rows: untested });
+      if (sec.id === "missing") return Object.assign({}, sec, { rows: missing });
+      if (sec.id === "notes") return Object.assign({}, sec, { rows: notes });
+      return sec;
+    });
+    return { path: snap.path, markdown: snap.markdown, current: true, marks: S.marks, counts: counts, sections: sections };
+  }
+
+  // Verify, recomputed from the snapshot's pending rows by the current marks:
+  // a row leaves the list once it is marked Working or Broken.
+  function verifyList() {
+    var snap = S.verify;
+    var pending = (snap.pending || []).filter(function (row) {
+      return markState(row.scope, row.key) !== "working" && markState(row.scope, row.key) !== "broken";
+    });
+    var checked = snap.total - pending.length;
+    return { checked: checked, pending: pending, total: snap.total, plan: snap.plan || [],
+      new_reports: (S.feedback.reports || []).filter(function (r) { return r.state === "new"; }).length };
+  }
+
+  // ---- models and style lock ------------------------------------------------
+  function setModel(body) {
+    var kind = String(body.kind || "");
+    var wid = String(body.workflow || "") || null;
+    var kinds = Object.keys((S.info.registry.setups || {})).map(function (id) { return S.info.registry.setups[id].kind; });
+    if (kinds.indexOf(kind) === -1 && Object.keys(S.info.registry.picks || {}).indexOf(kind) === -1) {
+      return err("unknown model kind " + JSON.stringify(kind), 400);
+    }
+    if (wid !== null) {
+      var setup = (S.info.registry.setups || {})[wid];
+      if (!setup) return err("no model setup " + JSON.stringify(wid), 400);
+      if (setup.kind !== kind) return err(setup.label + " makes " + setup.kind + ", not " + kind, 400);
+      S.info.registry.picks[kind] = { id: wid, by: "demo" };
+    } else {
+      delete S.info.registry.picks[kind];
+    }
+    return json({ registry: S.info.registry });
+  }
+
+  function setStyleLoras(body) {
+    var loras = body.loras;
+    if (!Array.isArray(loras)) return err("loras must be a list", 400);
+    for (var i = 0; i < loras.length; i++) {
+      var l = loras[i] || {};
+      if (typeof l.name !== "string" || !l.name.trim()) return err("each LoRA needs a file name", 400);
+      if (typeof l.strength !== "number" || l.strength < 0 || l.strength > 1) {
+        return err("strength is 0 to 1", 400);
+      }
+      loras[i] = { name: l.name.trim(), strength: l.strength };
+    }
+    S.info.registry.loras = loras;
+    return json({ registry: S.info.registry });
+  }
+
+  // ---- feedback --------------------------------------------------------------
+  function feedbackList() {
+    var reports = (S.feedback.reports || []).slice().sort(function (a, b) {
+      return String(b.at || "").localeCompare(String(a.at || "")) || String(b.id).localeCompare(String(a.id));
+    });
+    var misses = {};
+    reports.forEach(function (r) {
+      if (r.kind !== "checker-miss") return;
+      var trait = (r.trait || "not listed").trim() || "not listed";
+      misses[trait] = (misses[trait] || 0) + 1;
+    });
+    return { reports: reports,
+      new: reports.filter(function (r) { return r.state === "new"; }).length,
+      checker_misses: Object.keys(misses).sort(function (a, b) { return misses[b] - misses[a] || (a < b ? -1 : 1); })
+        .map(function (t) { return { trait: t, count: misses[t] }; }) };
+  }
+
+  function feedbackWhere(loc) {
+    var parts = [];
+    if (loc.subject_id) {
+      var doc = docOf(loc.subject_id);
+      if (doc) {
+        parts.push(doc.name || loc.subject_id);
+        if (loc.step_id) {
+          var steps = (S.info.steps || {})[doc.type] || [];
+          var step = steps.filter(function (s) { return s.id === loc.step_id; })[0];
+          if (step) parts.push(step.label);
+        }
+      }
+    }
+    if (loc.action) parts.push(((S.info.action_labels || {})[loc.action]) || loc.action);
+    if (parts.length) return parts.join(" › ");
+    return { "": "Home", "/": "Home", "/coverage": "Coverage", "/verify": "Verify", "/jobs": "Jobs", "/feedback": "Feedback" }[loc.route || ""] || "the studio";
+  }
+
+  function fileFeedback(body) {
+    var kind = String(body.kind || "");
+    if (FEEDBACK_KINDS.indexOf(kind) === -1) return err("pick Gap, Bug, Feedback or Checker miss", 400);
+    var words = String(body.words || "").trim();
+    if (!words) return err("write what is wrong first", 400);
+    if (words.length > 2000) return err("keep it under 2000 characters", 400);
+    var trait = String(body.trait || "").trim();
+    var checkerSaid = String(body.checker_said || "").trim();
+    if (kind === "checker-miss") {
+      if (!trait) return err("say which trait the checker got wrong first", 400);
+      if (trait.length > 200) return err("keep the trait under 200 characters", 400);
+      if (checkerSaid.length > 500) return err("keep what the checker said under 500 characters", 400);
+    } else {
+      trait = "";
+      checkerSaid = "";
+    }
+    var location = body.location || {};
+    if (typeof location !== "object") return err("location must be an object", 400);
+    var loc = {};
+    ["route", "view", "subject_id", "subject_type", "step_id", "action", "job_id", "image"].forEach(function (k) {
+      if (location[k] !== undefined && location[k] !== null && String(location[k]).trim()) loc[k] = String(location[k]).trim();
+    });
+    if (loc.subject_id && !docOf(loc.subject_id)) return err("no subject " + loc.subject_id, 400);
+    var record = { schema: "dd.feedback/1", id: hexId(4), kind: kind, words: words,
+      trait: trait || null, checker_said: checkerSaid || null,
+      where: feedbackWhere(loc), location: loc,
+      simulated: true, game: S.info.game,
+      by: null, at: FIXED_AT, state: "new", seen_by: null, seen_at: null };
+    S.feedback.reports = [record].concat(S.feedback.reports || []);
+    return json({ report: record });
+  }
+
+  function feedbackSeen(rid) {
+    var report = (S.feedback.reports || []).filter(function (r) { return r.id === rid; })[0];
+    if (!report) return err("no such report", 404);
+    if (report.state !== "seen") {
+      report.state = "seen";
+      report.seen_by = null;
+      report.seen_at = FIXED_AT;
+    }
+    return json({ report: report });
+  }
+
+  // ---- jobs ------------------------------------------------------------------
+  function jobRow(job) {
+    var v = clone(job);
+    delete v.events;
+    return v;
+  }
+
+  function jobViewData(job, since) {
+    var v = clone(job);
+    v.events = (job.events || []).filter(function (e) { return e.seq > since; });
+    v.last_seq = job.events.length;
+    v.ask = computeAsk(job);
+    if (job.status !== "queued" && job.status !== "running") v.pictures = jobPictures(job);
+    return v;
+  }
+
+  function computeAsk(job) {
+    if (["done", "failed", "error"].indexOf(job.status) === -1) return false;
+    if (job.answer) return false;
+    var about = job.ask_about || {};
+    var keys = [];
+    if (about.action) keys.push(["actions", about.action]);
+    if (about.workflow) keys.push(["workflows", about.workflow]);
+    if (!keys.length) return false;
+    return keys.some(function (pair) { return markState(pair[0], pair[1]) !== "working"; });
+  }
+
+  function reviewForImage(sid, path) {
+    var show = showOf(sid);
+    if (!show) return null;
+    return (show.reviews || []).filter(function (r) { return r.image === path; })[0] || null;
+  }
+
+  function jobPictures(job) {
+    var paths = [];
+    ((job.result || {}).added || []).forEach(function (row) {
+      var p = row && row.path;
+      if (p && /\.(png|jpg|jpeg|webp)$/i.test(p) && paths.indexOf(p) === -1) paths.push(p);
+    });
+    var acted = job.args && job.args.image;
+    if (acted && /\.(png|jpg|jpeg|webp)$/i.test(String(acted)) && paths.indexOf(String(acted)) === -1) paths.push(String(acted));
+    return paths.map(function (p) {
+      var review = job.subject ? reviewForImage(job.subject, p) : null;
+      return { path: p, mtime: 0, checks: (review && review.checks) || [], clauses: (review && review.clauses) || {} };
+    });
+  }
+
+  function poolStills(sid, n) {
+    var pool = (S.files.stills || []).filter(function (p) { return p.subject === sid; });
+    if (!pool.length) pool = S.files.stills || [];
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(pool[(poolCursor + i) % pool.length]);
+    poolCursor += n;
+    return out;
+  }
+
+  function addStill(sid, entry, job, extra) {
+    var show = showOf(sid);
+    if (!show) return null;
+    var row = { path: entry.path, cmd: job.cmd, job: job.id, args: job.args, at: FIXED_AT,
+      simulated: true, step: job.step || null, seed: entry.seed, settings: {},
+      kind: "still", mtime: 0, size: entry.size || 0, state: "pending", kept: null,
+      view: entry.view || "front", view_set: false };
+    if (extra) Object.assign(row, extra);
+    if (!show.stills.some(function (s) { return s.path === row.path; })) show.stills.push(row);
+    return row;
+  }
+
+  function addMesh(sid, job) {
+    var show = showOf(sid);
+    if (!show) return null;
+    var row = { path: S.files.glb, cmd: job.cmd, job: job.id, args: job.args, at: FIXED_AT,
+      simulated: true, step: job.step || null, kind: "mesh", mtime: 0, size: 0,
+      state: "pending", kept: null, view: "front", view_set: false };
+    if (!show.stills.some(function (s) { return s.path === row.path; })) show.stills.push(row);
+    return row;
+  }
+
+  // What a finished job returns, and what it leaves on the subject — the same
+  // shapes as the practice-mode backend, with the demo picture pool standing
+  // in for generated files.
+  function jobResult(job) {
+    var sid = job.subject;
+    var cmd = job.cmd;
+    var show = sid ? showOf(sid) : null;
+    function stills(n) {
+      return poolStills(sid, n).map(function (entry) { return addStill(sid, entry, job); });
+    }
+    function usedOf(added) {
+      return added.map(function (row) { return { path: row.path, seed: row.seed, settings: row.settings || {} }; });
+    }
+    switch (cmd) {
+      case "generate": {
+        var made = stills(2);
+        return { ok: true, added: made, used: usedOf(made), tuned: false, simulated: true };
+      }
+      case "tune": {
+        var tuned = stills(2);
+        var review = show && show.reviews[0];
+        return { ok: true, verdict: "pass", turns: 2, review: review ? review.path : null,
+          seed: tuned.length ? tuned[0].seed : 0, used: usedOf(tuned), added: tuned, simulated: true };
+      }
+      case "variant":
+      case "icon":
+      case "tile":
+      case "pixel":
+      case "frame": {
+        var one = stills(1);
+        return { ok: true, added: one, used: usedOf(one), simulated: true };
+      }
+      case "overlay": {
+        var four = stills(4);
+        return { ok: true, added: four, simulated: true };
+      }
+      case "keyframes": {
+        var keys = stills(3).map(function (row, i) { row.clip = job.args.clip; return row; });
+        return { ok: true, clip: job.args.clip, added: keys, simulated: true };
+      }
+      case "animate":
+      case "flatanim": {
+        var clip = stills(1).map(function (row) { row.clip = job.args.clip || "play"; row.kind = "clip"; return row; });
+        return { ok: true, clip: job.args.clip || "play", added: clip, simulated: true };
+      }
+      case "smooth":
+      case "body": {
+        var mesh = addMesh(sid, job);
+        var views = stills(1);
+        return { ok: true, glb: S.files.glb, verts: 3024, added: [mesh].concat(views), simulated: true };
+      }
+      case "edit": {
+        var edited = stills(1);
+        var glb = addMesh(sid, job);
+        return { ok: true, still: edited[0].path, glb: S.files.glb, text: job.args.text || null,
+          added: edited.concat([glb]), simulated: true };
+      }
+      case "review": {
+        var rev = show && show.reviews[0];
+        return { ok: true, verdict: "pass", failed: [], review: rev ? rev.path : null, simulated: true };
+      }
+      case "correct": {
+        var failed = [];
+        if (job.args.from && show) {
+          var rev2 = (show.reviews || []).filter(function (r) { return r.path === job.args.from; })[0];
+          if (rev2) failed = (rev2.checks || []).filter(function (c) { return c.pass === false || c.ok === false; }).map(function (c) { return c.id || c.check || ""; }).filter(Boolean);
+        }
+        return { ok: true, action: failed.length ? "prompt" : "pass", failed: failed,
+          out: "wip/gen/demo-correct.json", simulated: true };
+      }
+      case "proportion":
+        return { ok: true, target: job.args.image || job.args.glb || null,
+          measures: { height: 1.8, head: 0.24, shoulders: 0.42 }, simulated: true };
+      case "mesh":
+        return { ok: true, glb: job.args.glb || null, verts: 3024, bands: { ok: true }, simulated: true };
+      case "rig":
+      case "i2v":
+        return { ok: true, simulated: true, summary: "not-run" };
+      case "sound": {
+        var wav = { path: S.files.wav, cmd: job.cmd, job: job.id, args: job.args, at: FIXED_AT,
+          simulated: true, step: job.step || null, kind: "sound", mtime: 0, size: 0,
+          state: "pending", kept: null, view: "front", view_set: false };
+        if (show && !show.stills.some(function (s) { return s.path === wav.path; })) show.stills.push(wav);
+        return { ok: true, cue: job.args.cue, placeholder: true, added: [wav], simulated: true };
+      }
+      case "wang":
+        return { ok: true, kind: job.args.kind || "wang-corner-16",
+          tiles: 16, columns: 4, size: job.args.size || 128, layout: job.args.layout || "sheet",
+          added: [{ path: S.files.wang_sheet, cmd: job.cmd, job: job.id, args: job.args, at: FIXED_AT,
+            simulated: true, step: job.step || null, kind: "still", mtime: 0, size: 0,
+            state: "pending", kept: null, view: "front", view_set: false },
+            { path: S.files.wang_preview, cmd: job.cmd, job: job.id, args: job.args, at: FIXED_AT,
+            simulated: true, step: job.step || null, kind: "still", mtime: 0, size: 0,
+            state: "pending", kept: null, view: "front", view_set: false }], simulated: true };
+      case "sheet":
+        return { ok: true, frames: {}, simulated: true };
+      case "reference": {
+        var refStill = stills(1);
+        if (show) {
+          var ref = (show.subject.studio || {}).reference || {};
+          ref.ingest = { image: refStill[0].path,
+            description: "(simulated) One figure, full body, three-quarter view, long dark hair, light armor.",
+            base: ["(simulated) slightly longer legs than the base body", "(simulated) narrower shoulders"],
+            traits: ["hair: long, dark", "eyes: green", "outfit: light armor, belt pouches"], simulated: true };
+        }
+        return { ok: true, image: refStill[0].path, description: ref.ingest.description,
+          base: ref.ingest.base, traits: ref.ingest.traits, added: refStill, simulated: true };
+      }
+      case "preview": {
+        var prev = stills(1);
+        return { ok: true, added: prev, simulated: true };
+      }
+      case "export": {
+        if (show) {
+          var steps = show.steps || [];
+          var exp = steps.filter(function (s) { return s.id === "export"; })[0];
+          if (exp) exp.status = "done";
+          show.subject.exported_at = FIXED_AT;
+        }
+        return { ok: true, export: "export/demo.json", areas: ["hero"], exported_at: FIXED_AT,
+          bypassed: [], simulated: true };
+      }
+      default:
+        return { ok: true, simulated: true };
+    }
+  }
+
+  function stagesFor(cmd) {
+    switch (cmd) {
+      case "generate": return [["Picture 1 of 2", 10], ["Picture 2 of 2", 55]];
+      case "tune": return [["Turn 1 of 2: making a picture", 5], ["Turn 1 of 2: checking it", 35],
+        ["Turn 2 of 2: making a picture", 55], ["Turn 2 of 2: checking it", 85]];
+      case "review": return [["Freeing the GPU", 10], ["Loading the vision model", 25],
+        ["Checks 1-4 of 8", 50], ["Unloading the vision model", 95]];
+      case "correct": return [["Reading the review", 20], ["Restating the misses as prompt changes", 60]];
+      case "smooth": return [["T-pose front: make and tune", 5], ["T-pose left: make and tune", 23],
+        ["T-pose back: make and tune", 41], ["T-pose right: make and tune", 59], ["3D body from the front", 80]];
+      case "body": return [["Loading the shape", 15], ["One run from front, left, back and right", 45],
+        ["Surface", 75], ["Shape and proportion checks", 90]];
+      case "edit": return [["Drawing the change on a whole-body picture", 20], ["Checking the picture", 45],
+        ["Detail pass 512", 55], ["Detail pass 1024", 67], ["Detail pass 1536", 79]];
+      case "wang": return [["wang-corner-16: a to b, every tile", 30], ["Preview on a random map", 70]];
+      case "export": return [["Collecting sections", 20], ["Writing the game contract", 60]];
+      case "preview": return [["Copy of the game, pack, launch, capture", 50]];
+      default: return [["Working", 50]];
+    }
+  }
+
+  function emit(job, kind, msg, pct) {
+    if (pct !== undefined && pct !== null) job.pct = Math.max(0, Math.min(100, pct));
+    if (kind === "stage") job.stage = msg;
+    job.events.push({ seq: job.events.length + 1, t: Math.round(Date.now() / 1000 * 1000) / 1000,
+      kind: kind, msg: msg, pct: Math.round(job.pct * 10) / 10 });
+  }
+
+  function startJob(body) {
+    var cmd = String(body.cmd || "");
+    var spec = (S.info.commands || {})[cmd];
+    if (!spec) return err("unknown command " + cmd, 400);
+    var sid = body.subject || null;
+    var show = sid ? showOf(sid) : null;
+    if (sid && !show) return err("no subject " + sid, 404);
+    var step = body.step || null;
+    if (sid && !step && cmd !== "export") return err("step is required", 400);
+    if (sid && step && !(show.steps || []).some(function (s) { return s.id === step; })) {
+      return err("no step " + step, 400);
+    }
+    var job = { id: hexId(6), cmd: cmd, subject: sid, args: body.args || {}, status: "queued",
+      stage: "", pct: 0, simulated: true, gpu: !!spec.gpu, step: step || null,
+      ask_about: {}, answer: null, created: Date.now() / 1000, finished: null,
+      result: null, error: null, events: [] };
+    if (sid && step) job.ask_about.action = show.subject.type + "/" + step + "/" + cmd;
+    var setups = S.info.registry.setups || {};
+    Object.keys(setups).forEach(function (wid) {
+      if (!job.ask_about.workflow && setups[wid].kind === spec.workflow_kind) job.ask_about.workflow = wid;
+    });
+    jobs.set(job.id, job);
+    timers.set(job.id, []);
+    job.status = "running";
+    emit(job, "stage", "Starting", 0);
+    var stages = stagesFor(cmd);
+    var i = 0;
+    (function next() {
+      if (job.status !== "running") return;
+      if (i < stages.length) {
+        var s = stages[i++];
+        emit(job, "stage", s[0], s[1]);
+        emit(job, "log", "[simulated] " + s[0]);
+        timers.get(job.id).push(setTimeout(next, STAGE_DELAY));
+      } else {
+        var result = jobResult(job);
+        if (show) recomputeSteps(show);
+        job.result = result;
+        job.status = result && result.ok === false ? "failed" : "done";
+        job.finished = Date.now() / 1000;
+        emit(job, "stage", job.status === "done" ? "Done" : "Finished with a fail", 100);
+      }
+    })();
+    return json(jobRow(job));
+  }
+
+  function jobView(id, since) {
+    var job = jobs.get(id);
+    if (!job) return err("no such job", 404);
+    return json(jobViewData(job, since));
+  }
+
+  function cancelJob(id) {
+    var job = jobs.get(id);
+    if (!job) return err("no such job", 404);
+    if (job.status === "queued" || job.status === "running") {
+      (timers.get(id) || []).forEach(clearTimeout);
+      timers.set(id, []);
+      job.status = "cancelled";
+      job.finished = Date.now() / 1000;
+      emit(job, "stage", "Cancelled");
+    }
+    return json(jobViewData(job, 0));
+  }
+
+  function workedJob(id, body) {
+    var job = jobs.get(id);
+    if (!job) return err("no such job", 404);
+    if (["done", "failed", "error"].indexOf(job.status) === -1) {
+      return err("Ask again when the job has finished.", 409);
+    }
+    var state = body.state;
+    if (["working", "broken", "skip"].indexOf(state) === -1) {
+      return err("state is working, broken or skip", 400);
+    }
+    var note = String(body.note || "").trim();
+    var about = job.ask_about || {};
+    var which = body.marks || ["action", "workflow"];
+    if (state !== "skip") {
+      [["action", "actions"], ["workflow", "workflows"]].forEach(function (pair) {
+        if (which.indexOf(pair[0]) !== -1 && about[pair[0]]) {
+          var rows = S.marks[pair[1]] || (S.marks[pair[1]] = {});
+          var row = clone(rows[about[pair[0]]] || {});
+          row.state = state;
+          row.at = FIXED_AT;
+          if (note) row.notes = (row.notes || []).concat([{ at: FIXED_AT, text: note }]);
+          rows[about[pair[0]]] = row;
+        }
+      });
+    }
+    job.answer = { state: state, at: FIXED_AT };
+    if (note) job.answer.note = note;
+    return json(jobViewData(job, 0));
+  }
+})();
