@@ -109,6 +109,21 @@ class TestResolveAndFind(unittest.TestCase):
         self.assertEqual(report["styles"], "Works with any style pack")
         self.assertIn("Makes a hero", report["makes_words"])
 
+    def test_kind_words_are_plain_not_ids(self):
+        # The route card read "still work (Picture from a description (Qwen
+        # Image))" — a raw kind id and nested parentheses. Kind rows and the
+        # have-list name the kind in plain words and the setup by its label.
+        report = sc.resolve_scenario(self.game, self.scenario)
+        (row,) = report["kinds"]
+        self.assertEqual(row["kind"], "still")
+        self.assertFalse(row["words"].startswith("still"), row["words"])
+        self.assertNotIn(" work", row["words"])
+        kind_feats = [f for f in report["have"] if f["kind"] == "kind"]
+        self.assertTrue(kind_feats)
+        for feat in kind_feats:
+            self.assertTrue(feat["words"].startswith("Pictures"), feat["words"])
+            self.assertNotIn(" work (", feat["words"])
+
     def test_missing_brick_resolves_not_available(self):
         doc = sc.normalize_scenario({**BASE, "id": "needs-brick",
                                      "uses": {"types": ["coin@1"], "bricks": ["paperdoll@1"]}})

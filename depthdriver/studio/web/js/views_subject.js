@@ -248,17 +248,20 @@ function stepsEditor(sid, data) {
         h("button", { class: "btn full", onclick: act((l) => [...l, { op: "unlink", step: s.id }]) }, "Use its own settings"));
     } else {
       // Settings are labelled fields, like everywhere else in the studio; the
-      // raw name = value text stays available under Edit as text.
+      // raw name = value text stays available under Edit as text. A step with
+      // no settings yet folds the whole block into one row — a page of steps
+      // was mostly empty-settings blocks before it did.
       const ed = fieldsEditor(s.params || {}, {});
       const area = h("textarea", { rows: 3, placeholder: "No settings" });
       area.value = paramText(s.params);
-      kids.push(ed.node,
+      const saveBtn = h("button", { class: "btn full", onclick: act((l) => [...without(l, (e) => e.op === "params" && e.step === s.id),
+        { op: "params", step: s.id, params: ed.read() }]) }, "Save settings");
+      const textFold = h("details", { class: "card details" }, h("summary", {}, "Edit as text"),
+        h("label", { class: "field" }, h("span", {}, "Settings, one per line as name = value"), area),
         h("button", { class: "btn full", onclick: act((l) => [...without(l, (e) => e.op === "params" && e.step === s.id),
-          { op: "params", step: s.id, params: ed.read() }]) }, "Save settings"),
-        h("details", { class: "card details" }, h("summary", {}, "Edit as text"),
-          h("label", { class: "field" }, h("span", {}, "Settings, one per line as name = value"), area),
-          h("button", { class: "btn full", onclick: act((l) => [...without(l, (e) => e.op === "params" && e.step === s.id),
-            { op: "params", step: s.id, params: parseParams(area.value, s.params) }]) }, "Save the text")));
+          { op: "params", step: s.id, params: parseParams(area.value, s.params) }]) }, "Save the text"));
+      if (Object.keys(s.params || {}).length) kids.push(ed.node, saveBtn, textFold);
+      else kids.push(h("details", { class: "more-fold" }, h("summary", {}, "Settings: none — Add"), ed.node, saveBtn, textFold));
     }
     return h("div", { class: "card step-edit" }, ...kids);
   };
@@ -266,17 +269,22 @@ function stepsEditor(sid, data) {
   const current = new Set(working.map((s) => s.id));
   const removed = (info.base || []).filter((b) => !["start", "export"].includes(b.id) && !current.has(b.id));
   const taken = new Set([...current, ...(info.base || []).map((b) => b.id)]);
-  const kindSel = h("select", {}, (info.kinds || []).map((k) => h("option", { value: k.id }, k.label)));
-  const posSel = h("select", {}, working.map((s) => h("option", { value: s.id }, `Before ${s.label}`)), h("option", { value: "" }, "At the end"));
+  const kindSel = h("select", {}, h("option", { value: "" }, "Pick a kind"),
+    (info.kinds || []).map((k) => h("option", { value: k.id }, k.label)));
+  const posSel = h("select", {}, h("option", { value: "" }, "At the end"),
+    working.map((s) => h("option", { value: s.id }, `Before ${s.label}`)));
   const nameIn = h("input", { type: "text" });
+  // The Name starts as the chosen kind's own label, in words; the step's id is
+  // made from the name when the step is added. Kind starts unpicked, so no
+  // step is ever added as a kind nobody chose, and a name the person typed is
+  // never overwritten by picking another kind.
+  let autoName = "";
   const suggest = () => {
-    const base = (kindSel.value || "step").replace(/[^a-z0-9]+/g, "-");
-    let n = 2, id = base;
-    while (taken.has(id)) { id = `${base}-${n}`; n += 1; }
-    nameIn.value = id;
+    const kind = (info.kinds || []).find((k) => k.id === kindSel.value);
+    if (!kind) return;
+    if (!nameIn.value.trim() || nameIn.value === autoName) { nameIn.value = kind.label; autoName = kind.label; }
   };
   kindSel.addEventListener("change", suggest);
-  suggest();
   const compiled = h("div");
   const compile = async () => {
     const r = await post(`/subjects/${sid}/compile`, {});
@@ -295,12 +303,17 @@ function stepsEditor(sid, data) {
       h("button", { class: "btn", onclick: act((l) => without(l, (e) => e.op === "remove" && e.step === b.id)) }, "Put back")))] : null,
     h("h4", {}, "Add a step"),
     h("label", { class: "field" }, h("span", {}, "Kind"), kindSel),
-    h("label", { class: "field" }, h("span", {}, "Name"), nameIn),
+    h("label", { class: "field" }, h("span", {}, "Name"), nameIn,
+      h("span", { class: "small muted" }, "A short name for this step in the list. It starts as the kind's name — change it if this step needs its own.")),
     h("label", { class: "field" }, h("span", {}, "Where"), posSel),
     h("button", { class: "btn full", onclick: () => {
-      const id = nameIn.value.trim();
-      if (!id) return toast("Give the step a name");
-      save([...edits(), { op: "insert", step: id, kind: kindSel.value, to: posSel.value || null }]);
+      if (!kindSel.value) return toast("Pick a kind first");
+      const words = nameIn.value.trim();
+      if (!words) return toast("Give the step a name");
+      const base = words.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "step";
+      let n = 2, id = base;
+      while (taken.has(id)) { id = `${base}-${n}`; n += 1; }
+      save([...edits(), { op: "insert", step: id, kind: kindSel.value, to: posSel.value || null, label: words }]);
     } }, "Add the step"),
     h("h4", {}, "One workflow"),
     h("p", { class: "small muted" }, "Put the steps that run as workflows together into one workflow for this subject. The steps stay separate too, and run one by one as usual."),
@@ -387,7 +400,7 @@ export async function subject({ params }) {
       links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
     details("Details", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
-      ...(doc.scenario ? [["from scenario", doc.scenario]] : []), ["sent to the game", doc.exported_at || "never"], ["redo flags", doc.dirty.hard], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
+      ...(doc.scenario ? [["from scenario", res.data.scenario_label ? `${res.data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at || "never"], [\"redo flags\", doc.dirty.hard], [\"look flags\", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };
 }
 

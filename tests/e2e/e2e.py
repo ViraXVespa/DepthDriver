@@ -39,6 +39,7 @@ except ImportError:
     sys.exit(2)
 
 from depthdriver.config.load import load_game  # noqa: E402
+from depthdriver.core import catalog, chain  # noqa: E402
 from depthdriver.studio.server import make_server  # noqa: E402
 from tests.walk import sample  # noqa: E402
 
@@ -56,6 +57,17 @@ def retry(fn, *, attempts=3):
 
 # Words that mean a screen leaked internals. Hidden "Details" panels are left out on purpose.
 TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wired\b|\bundefined\b|\bnull\b|\[object|[{}]")
+
+# Action and step-kind ids are internal names: on a screen they must always
+# arrive as their plain-words labels (the audit #3 Verify leak — "A step kind,
+# used by: animate" — is the class this catches). Ids that are also ordinary
+# words in the studio's own copy (a step called Body, "Edit as text",
+# "previews are smooth") cannot be told from the words themselves, so they
+# stay out; a leaked list still trips on the ids around them.
+_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
+                   "reference", "review", "smooth", "sound", "tile", "tune", "variant"}
+_ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
+TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
 
 def start(game: Path, pin: str = ""):
@@ -175,6 +187,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         bad = TECH.findall(plain)
         if bad:
             r.errs.append(f"{name}: technical words {sorted(set(bad))}")
+        ids = TECH_IDS.findall(plain)
+        if ids:
+            r.errs.append(f"{name}: action ids on screen {sorted(set(ids))}")
         if pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"):
             r.errs.append(f"{name}: sideways overflow")
         small = pg.evaluate("""() => [...document.querySelectorAll('button, a.btn, a.item, select, input[type=text], input[type=number], input[type=password], summary, .tabs a')]
