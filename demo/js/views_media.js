@@ -30,7 +30,7 @@ export async function jobsView() {
     h("div", { class: "card" }, h("b", {}, "Tell me when work finishes"), status,
       h("button", { class: "btn full", onclick: async () => { status.textContent = await notify.enable(); } }, "Turn on alerts")),
     list);
-  return { title: "Work", node, back: "#/" };
+  return { title: "Work on the PC", node, back: "#/" };
 }
 
 function resultView(j) {
@@ -49,7 +49,7 @@ export async function jobView({ params }) {
   const id = params[0];
   if (!app.subjects) await loadSubjects();
   let job = jobs.byId(id) && jobs.byId(id).events && jobs.byId(id).events.length ? jobs.byId(id) : await jobs.load(id);
-  if (!job) return { title: "Work", node: errorBox({ error: "This work is no longer listed." }), back: "#/jobs" };
+  if (!job) return { title: "Work on the PC", node: errorBox({ error: "This work is no longer listed." }), back: "#/jobs" };
   const head = h("div"), bar = h("div"), result = h("div"), actions = h("div"), ask = h("div");
   const log = h("pre", { class: "log" });
   const tech = h("div");
