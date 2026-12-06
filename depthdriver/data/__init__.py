@@ -28,6 +28,10 @@ from depthdriver.core import chain
 from depthdriver.core.store import Store, _write
 from depthdriver import yamlio
 
+# Facet fields that carry a subject's words about itself: a change to one of
+# these is "a description or lore line changes" (game-data.md §3.3a/§3.6).
+WORDS_FIELDS = ("description", "lore")
+
 RELATIONS_SCHEMA = "dd.relations/1"
 RELATIONS_FILE = "relations.yaml"
 PROP_KINDS = ("text", "number", "bool")
@@ -225,6 +229,7 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
     if spec is None:
         raise ValueError(f"{type_id} has no facet {facet_id!r}")
     facets = doc.setdefault("facets", {})
+    words_changed = False
     if spec.get("kind") == "list":
         if field_key is not None:
             raise ValueError(f"{facet_id} is a list of words: set the whole list, not {path!r}")
@@ -241,9 +246,38 @@ def set_field(store: Store, type_id: str, subject_id: str, path: str,
         if field is None:
             raise ValueError(f"{type_id} facet {facet_id} has no field {field_key!r}")
         check_value(field, value, f"{facet_id}.{field_key}")
-        facets.setdefault(facet_id, {})[field_key] = value
+        holder = facets.setdefault(facet_id, {})
+        # A description or lore field set to the words it already holds
+        # changes nothing, so it flags nothing.
+        words_changed = field_key in WORDS_FIELDS and holder.get(field_key) != value
+        holder[field_key] = value
     _sign(doc, by)
-    return store.save(doc, propagate=False)
+    saved = store.save(doc, propagate=False)
+    if words_changed and store.game.flag_linked(type_id):
+        # The type opted in (game-data.md §3.6): the subjects linked to this
+        # one, in either direction, are told its words changed. Every facet
+        # edit goes through here — the CLI, the JSON API the studio uses,
+        # the MCP set tool, the bulk set and lore uploads — so they all flag
+        # the same way. Other facet edits flag nothing from this layer, the
+        # way they never did; the store's own saves still flag as before.
+        store.flag_linked(subject_id)
+    return saved
+
+
+def linked_flags(store: Store, subject_id: str) -> list[dict]:
+    """The subjects linked to this one that hold a "Might need a look" flag
+    from it: each with its id, type, name and the flag(s) it holds. Surfaces
+    that save through the data layer (or the store) use this to say who was
+    flagged, the same list whichever way the save went."""
+    out: list[dict] = []
+    for other_id in sorted(store.linked_ids(subject_id) - {subject_id}):
+        if not store.exists(other_id):
+            continue
+        other = store.load(other_id)
+        soft = [f for f in other["dirty"]["soft"] if f.get("source") == subject_id]
+        if soft:
+            out.append({"id": other_id, "type": other["type"], "name": other["name"], "soft": soft})
+    return out
 
 
 def set_many(store: Store, type_id: str | None = None, tag: str | None = None,

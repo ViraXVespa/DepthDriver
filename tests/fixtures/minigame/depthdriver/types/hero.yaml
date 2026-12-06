@@ -2,6 +2,7 @@ schema: dd.type/1
 id: hero
 label: Hero
 note: Body, then animation
+flag_linked: true
 facets:
 - id: lore
   label: About
