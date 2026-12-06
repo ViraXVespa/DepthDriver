@@ -3535,18 +3535,22 @@
     "store_root": "depthdriver/wip/_sim/subjects",
     "type_meta": {
       "coin": {
+        "flag_linked": false,
         "label": "Coin",
         "note": "Art and value"
       },
       "hero": {
+        "flag_linked": true,
         "label": "Hero",
         "note": "Body, then animation"
       },
       "lore": {
+        "flag_linked": true,
         "label": "Lore",
         "note": "World history, factions, places \u2014 written, not drawn"
       },
       "slime": {
+        "flag_linked": false,
         "label": "Slime",
         "note": "Look, then versions in any order"
       }

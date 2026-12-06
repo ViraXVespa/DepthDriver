@@ -26,7 +26,9 @@ function facetBlock(doc, spec, sourceFile) {
     const saveTags = async () => {
       const r = await post(`/data/${doc.type}/${doc.id}`, { path: spec.id, value: readTags() });
       if (!r.ok) return err.replaceChildren(errorBox(r.data));
-      toast("Saved"); refresh();
+      toast("Saved");
+      if (r.data.flagged && r.data.flagged.length) toast(`Connected things might need a look: ${r.data.flagged.map((f) => f.name || human(f.id)).join(", ")}`, 4000);
+      refresh();
     };
     // Tag suggestions (question 42): a local model proposes, a person accepts.
     // Nothing is saved by asking, and nothing suggested is saved until the
@@ -67,12 +69,18 @@ function facetBlock(doc, spec, sourceFile) {
   const ed = schemaEditor(spec.fields, current || {}, { longRows: 8 });
   const saveFields = async () => {
     const values = ed.read();
+    let flagged = [];
     for (const [key, value] of Object.entries(values)) {
       if (JSON.stringify(value) === JSON.stringify((current || {})[key])) continue;
       const r = await post(`/data/${doc.type}/${doc.id}`, { path: `${spec.id}.${key}`, value });
       if (!r.ok) return err.replaceChildren(errorBox(r.data));
+      if (r.data.flagged && r.data.flagged.length) flagged = r.data.flagged;
     }
-    toast("Saved"); refresh();
+    toast("Saved");
+    // A description or lore change on a type that opted in flags the things
+    // connected to this one; say who, the way a step save does.
+    if (flagged.length) toast(`Connected things might need a look: ${flagged.map((f) => f.name || human(f.id)).join(", ")}`, 4000);
+    refresh();
   };
   return h("div", { class: "card" }, h("b", {}, spec.label), ed.node,
     spec.id === "lore" && sourceFile ? h("p", { class: "small muted" }, h("a", { href: fileUrl(sourceFile) }, "Original file")) : null,
