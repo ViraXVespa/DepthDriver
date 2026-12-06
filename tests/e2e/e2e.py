@@ -553,6 +553,59 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("39-verify-checked", full=True)
     r.step("verify: confirm one check, the count moves and the Build list updates", verify)
 
+    def wired_actions():
+        # The deep type (first with a mesh need) has the body step with mesh/proportion and the
+        # animation step with keyframes/rig/sheet on both games — hero on the minigame, boss on
+        # the starter. A fresh subject keeps this step independent of what earlier steps marked.
+        body_step = next(s["id"] for s in steps[deep] if "mesh" in (s.get("actions") or []))
+        anim_step = next(s["id"] for s in steps[deep] if "keyframes" in (s.get("actions") or []))
+        wsid = "wired-hero"
+        st, out = r.api("/subjects", {"type": deep, "name": "Wired Hero", "id": wsid})
+        assert st == 200, out
+        r.walk_to(wsid, body_step)
+        # Wired means the step row no longer lists the action as not ready — independent of
+        # which row the verify step happened to confirm first.
+        rows = {s["id"]: s for s in r.subj(wsid)["steps"]}
+        for key in ("mesh", "proportion"):
+            assert key not in rows[body_step]["not_ready"], f"{key} still not ready on the {body_step} step"
+        for key in ("keyframes", "rig", "sheet"):
+            assert key not in rows[anim_step]["not_ready"], f"{key} still not ready on the {anim_step} step"
+        # Any of the five still waiting on Verify must not say "Not set up yet". Verify keys are
+        # type/step/action, so the fresh subject's type is the key — hero on the minigame, boss
+        # on the starter. The verify step confirms a workflow row first, so these are still pending.
+        before = r.api("/verify")[1]
+        for key in (f"{deep}/{body_step}/mesh", f"{deep}/{body_step}/proportion",
+                    f"{deep}/{anim_step}/keyframes", f"{deep}/{anim_step}/rig", f"{deep}/{anim_step}/sheet"):
+            row = next((p for p in before["pending"] if p["key"] == key), None)
+            assert row is not None, f"{key} is not pending to verify"
+            assert "Not set up yet" not in row["how"], f"{key} still says Not set up yet: {row['how']}"
+        # One wired action end to end, from the phone's job flow: a mesh on disk, and
+        # Check the 3D model runs through to Finished.
+        from depthdriver.mesh import glb as glb_mod
+
+        import numpy as np
+
+        gen = sim_root / "wip" / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        pts = []
+        for i in range(10):
+            pts.append((0.0, (i + 0.5) / 10, 0.0))
+            pts.append((0.1, (i + 0.5) / 10, 0.0))
+        faces = []
+        for i in range(9):
+            a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+            faces.append((a, b, c))
+            faces.append((b, d, c))
+        glb_mod.write_glb(gen / f"{wsid}-mesh.glb", np.array(pts, dtype=np.float32),
+                          np.array(faces, dtype=np.uint64))
+        job = r.job(wsid, "mesh", body_step, {"glb": f"depthdriver/wip/_sim/wip/gen/{wsid}-mesh.glb"})
+        assert job["status"] == "done", job
+        assert job["result"]["ok"], job
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector("text=Finished")
+        shot("42-wired-mesh")
+    r.step("wired actions: the five no longer say Not set up yet on Verify; mesh runs end to end", wired_actions)
+
     def feedback():
         step_id, step_label = plan[1]["id"], plan[1]["label"]
         go(f"/s/{sid}/step/{step_id}")

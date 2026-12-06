@@ -131,7 +131,7 @@ actions:
     prompt: false
     workflow_kind: null
     family: null
-    wired: false
+    wired: true
     port: M5
     ops: [overlap]
     inputs: picture or 3D model, the subject's measures
@@ -213,7 +213,7 @@ actions:
     prompt: false
     workflow_kind: null
     family: null
-    wired: false
+    wired: true
     port: M5
     ops: [glb-check]
     inputs: 3D model
@@ -417,9 +417,9 @@ actions:
     prompt: false
     workflow_kind: null
     family: null
-    wired: false
+    wired: true
     port: M7
-    inputs: clip frames already on disk, or three procedural poses when none exist
+    inputs: clip frames already on disk
     fields:
     - name: clip
       kind: clip
@@ -453,7 +453,7 @@ actions:
     prompt: false
     workflow_kind: null
     family: rig
-    wired: false
+    wired: true
     port: M7
     inputs: optional 3D model. The probe does not launch a rigger
     fields:
@@ -555,7 +555,7 @@ actions:
     prompt: false
     workflow_kind: null
     family: null
-    wired: false
+    wired: true
     port: M8
     ops: [sheet, align]
     inputs: approved clips

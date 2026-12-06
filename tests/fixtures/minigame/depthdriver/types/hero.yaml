@@ -9,10 +9,10 @@ steps:
 - id: body
   fields:
   - {use: shape}
-  actions: [generate, tune, review, frame, smooth, body, mesh, edit]
+  actions: [generate, tune, review, frame, smooth, body, mesh, proportion, edit]
   needs: [mesh]
 - id: animation
   fields:
   - {key: clips, label: Clips, kind: multi, options: {list: clips}, default: [idle, walk], required: true, must: [walk]}
-  actions: [keyframes, animate, pixel, sheet]
+  actions: [keyframes, animate, pixel, sheet, rig]
   needs: [clips]

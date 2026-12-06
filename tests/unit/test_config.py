@@ -212,13 +212,14 @@ class Catalogs(unittest.TestCase):
         self.assertLess(wf.index("### M3"), wf.index("### M5"))
         self.assertLess(wf.index("### M5"), wf.index("### M6"))
         self.assertLess(wf.index("### M6"), wf.index("### M7"))
-        # Unwired actions split both ways inside their milestone: proportion and sheet need no
-        # card, review and wang do.
+        # Unwired actions are all GPU work now: mesh, proportion, keyframes, rig and sheet
+        # are wired, so no unwired action needs no card at all.
         self.assertIn("### M4 (4)", acts)
-        self.assertIn("### M5 (5)", acts)
-        self.assertIn("#### No hardware needed (2)", acts)
+        self.assertIn("### M5 (3)", acts)
+        self.assertIn("### M7 (4)", acts)
+        self.assertIn("### M8 (2)", acts)
+        self.assertNotIn("#### No hardware needed", acts)
         self.assertIn("#### Needs a GPU / ComfyUI (3)", acts)
-        self.assertLess(acts.index("### M5"), acts.index("(`proportion`"))
         self.assertLess(acts.index("### M6"), acts.index("(`wang`"))
         self.assertLess(acts.index("(`wang`"), acts.index("### M7"))
         # Open spec items group by milestone (M3, M4, M8) then Not scheduled, and keep the
@@ -267,9 +268,11 @@ class Catalogs(unittest.TestCase):
 
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
-        # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon; M1: export).
+        # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
+        # M1: export; M5: mesh, proportion; M7: keyframes, rig; M8: sheet).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["export", "frame", "generate", "icon", "pixel", "variant"])
+                         ["export", "frame", "generate", "icon", "keyframes", "mesh", "pixel", "proportion",
+                          "rig", "sheet", "variant"])
 
     def test_every_action_kind_has_a_workflow(self):
         kinds = {w["kind"] for w in catalog.workflows()}
