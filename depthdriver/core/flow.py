@@ -36,10 +36,13 @@ def label(game: Game, type_id: str, step_id: str) -> str:
     return spec.get("label") or step_id.replace("-", " ").replace("_", " ").capitalize()
 
 
-def plan(game: Game, type_id: str) -> list[dict]:
+def plan(game: Game, type_id: str, edits: object = None) -> list[dict]:
+    """The type's steps in order, after a subject's own chain edits (None = as the type says)."""
     makers = picture_makers()
     rows = []
-    for sid in ["start", *game.steps(type_id), "export"]:
+    order, _problems = chain.apply_edits(game, type_id, edits)
+    for entry in order:
+        sid = entry["id"]
         spec = game.step_spec(type_id, sid)
         if sid in ("start", "export"):
             kind = sid
@@ -51,6 +54,7 @@ def plan(game: Game, type_id: str) -> list[dict]:
                      "needs": list(spec["needs"]), "group": spec.get("group"), "open_question": spec.get("open_question"),
                      "stage": chain.stage_for(game, type_id, sid),
                      "stage_label": chain.STAGE_LABELS[chain.stage_for(game, type_id, sid)],
+                     "bypassed": entry["bypassed"],
                      "fields": spec["fields"]})
     return rows
 
@@ -115,7 +119,7 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
     busy = busy or {}
     ui = doc.get("studio") or {}
     marks = ui.get("steps") or {}
-    rows = plan(game, doc["type"])
+    rows = plan(game, doc["type"], (doc.get("chain") or {}).get("edits"))
     out: list[dict] = []
     blocked_by: str | None = None
     group_gate: dict[str, str | None] = {}
@@ -129,7 +133,9 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
         approved = [s for s in live if s.get("state") == "approved"]
         data = ((doc.get("sections") or {}).get(sid) or {}).get("data") if row["kind"] not in ("start", "export") else None
         started = bool(live) or bool(data) or sid in busy or (sid == "start" and bool(ui.get("reference")))
-        if done_at:
+        if row.get("bypassed"):
+            status = "bypassed"
+        elif done_at:
             status = "done"
         elif sid in busy:
             status = "in_progress"
@@ -141,23 +147,25 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
             status = "not_started"
         grp = row["group"]
         gate = group_gate.setdefault(grp, blocked_by) if grp else blocked_by
-        blocker, lack = _blocker(row, mine, data or {}, doc.get("facets")) if not done_at else (None, [])
-        out.append({**row, "status": status, "done_at": done_at or None, "available": gate is None,
+        blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(row, mine, data or {}, doc.get("facets"))
+        out.append({**row, "status": status, "done_at": done_at or None, "available": gate is None and not row.get("bypassed"),
                     "blocked_by": gate, "blocked_by_label": label(game, doc["type"], gate) if gate else None,
                     "pictures": len(live), "pending": len(pending), "approved": len(approved),
-                    "job": busy.get(sid), "can_finish": gate is None and not done_at and blocker is None and sid != "export",
+                    "job": busy.get(sid), "can_finish": gate is None and not done_at and not row.get("bypassed") and blocker is None and sid != "export",
                     "finish_blocker": blocker, "finish_missing": lack, "stale": False, "stale_because": None,
                     "autotune": bool(mark.get("autotune"))})
         last_in_group = grp and (i + 1 >= len(rows) or rows[i + 1]["group"] != grp)
         if grp:
             if last_in_group and blocked_by is None:
-                blocked_by = next((s["id"] for s in out if s["group"] == grp and not s["done_at"]), None)
-        elif not done_at and blocked_by is None:
+                blocked_by = next((s["id"] for s in out if s["group"] == grp and not s["done_at"] and not s.get("bypassed")), None)
+        elif not done_at and not row.get("bypassed") and blocked_by is None:
             blocked_by = sid
     for i, st in enumerate(out):
         if st["status"] != "done":
             continue
         for prev in out[:i]:
+            if prev["status"] == "bypassed":
+                continue
             if st["group"] and prev["group"] == st["group"]:
                 continue
             if prev["status"] != "done" or (prev["done_at"] or "") > (st["done_at"] or ""):

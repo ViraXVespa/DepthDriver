@@ -669,6 +669,8 @@ class Backend:
     def require_open(self, doc: dict, step: str) -> dict:
         """A step can change only when every earlier step is Done and it is not Done itself."""
         row = self._step_row(doc, step)
+        if row.get("bypassed"):
+            raise ApiError(409, f"{row['label']} is switched off on this subject.", gate="bypassed", step=step)
         if not row["available"]:
             raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
         if row["status"] == "done":
