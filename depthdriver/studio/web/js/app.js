@@ -6,6 +6,7 @@ import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
 import { coverage, home, newSubject, typeList } from "./views_home.js";
 import { verify } from "./views_verify.js";
+import { feedback, feedbackSheet } from "./views_feedback.js";
 import { step, subject } from "./views_subject.js";
 import { action, adjust, picture } from "./views_picture.js";
 import { jobView, jobsView } from "./views_media.js";
@@ -30,6 +31,7 @@ const ROUTES = [
   [/^\/preview$/, toHome],
   [/^\/coverage$/, coverage],
   [/^\/verify$/, verify],
+  [/^\/feedback$/, feedback],
   [/^\/jobs$/, jobsView],
   [/^\/job\/([a-f0-9]+)$/, jobView],
 ];
@@ -114,6 +116,7 @@ let pinShown = false;
 window.addEventListener("dd-pin", () => { if (!pinShown) { pinShown = true; pinBox(); } });
 
 async function boot() {
+  document.getElementById("feedback-btn").onclick = () => { feedbackSheet(); };
   const res = await loadInfo();
   if (res.status === 401 && res.data.pin_required) return;
   if (!res.ok) { view.replaceChildren(errorBox(res.data, h("details", { class: "small" }, h("summary", {}, "Details"), h("p", { class: "mono" }, "dd studio")))); return; }

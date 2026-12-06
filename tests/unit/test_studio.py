@@ -545,6 +545,96 @@ class Verify(unittest.TestCase):
         self.assertIn("real hardware", v["plan"][0]["how"])
 
 
+class Feedback(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.w = Walk(make_api(self.game, True))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _file(self, api=None, **body):
+        w = api or self.w
+        code, out = w.call("POST", "/feedback", {"kind": "gap", "words": "the picker shows the wrong fit word",
+                                                 "location": {"route": "/verify"}, **body})
+        self.assertEqual(code, 200, out)
+        return out["report"]
+
+    def test_filing_a_gap_saves_a_file_and_lists_it_newest_first(self):
+        first = self._file()
+        self.assertEqual(first["schema"], "dd.feedback/1")
+        self.assertEqual(first["kind"], "gap")
+        self.assertEqual(first["state"], "new")
+        self.assertEqual(first["where"], "Verify")
+        self.assertTrue(first["simulated"])
+        self.assertEqual(first["game"], "Minigame")
+        self.assertNotEqual(first.get("by"), "None", "an unset name must stay unset, not the word None")
+        path = self.root / "depthdriver/wip/_sim/feedback" / f"{first['at'][:10]}-{first['id']}.json"
+        self.assertTrue(path.is_file(), "practice report was not saved under _sim/feedback")
+        self.assertFalse((self.root / "depthdriver/feedback").exists(), "practice report leaked into the real folder")
+        second = self._file(kind="bug", words="it crashed")
+        code, out = self.w.call("GET", "/feedback")
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["new"], 2)
+        self.assertEqual([r["id"] for r in out["reports"]], [second["id"], first["id"]])
+
+    def test_location_line_names_the_subject_step_and_action(self):
+        code, out = self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero", "id": "hero-1"})
+        self.assertEqual(code, 200, out)
+        report = self._file(location={"route": "/s/hero-1/step/body/do/generate", "subject_id": "hero-1",
+                                     "step_id": "body", "action": "generate"})
+        self.assertEqual(report["where"], "Hero › Body › Make pictures")
+
+    def test_bad_reports_are_refused_in_plain_words(self):
+        code, out = self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero", "id": "hero-1"})
+        self.assertEqual(code, 200, out)
+        for body, why in (
+                ({"kind": "rant", "words": "x"}, "unknown kind"),
+                ({"kind": "gap", "words": "   "}, "empty words"),
+                ({"kind": "gap", "words": "x" * 2001}, "words over the cap"),
+                ({"kind": "gap", "words": "x", "location": {"subject_id": "nobody"}}, "unknown subject"),
+                ({"kind": "gap", "words": "x", "location": {"subject_id": "hero-1", "step_id": "nope"}},
+                 "unknown step")):
+            code, out = self.w.call("POST", "/feedback", {"location": {"route": "/verify"}, **body})
+            self.assertEqual(code, 400, (why, out))
+            self.assertIn("error", out)
+
+    def test_mark_seen_sticks_and_unknown_reports_404(self):
+        report = self._file()
+        code, out = self.w.call("POST", f"/feedback/{report['id']}/seen", {"by": "Vira"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["report"]["state"], "seen")
+        self.assertEqual(out["report"]["seen_by"], "Vira")
+        self.assertTrue(out["report"]["seen_at"])
+        code, out = self.w.call("GET", "/feedback")
+        self.assertEqual(out["new"], 0)
+        self.assertEqual(out["reports"][0]["state"], "seen")
+        code, out = self.w.call("POST", "/feedback/01234567/seen", {})
+        self.assertEqual(code, 404, out)
+
+    def test_practice_and_real_reports_never_mix(self):
+        practice = self._file()
+        real = Walk(make_api(self.game, False))
+        code, out = real.call("POST", "/feedback", {"kind": "feedback", "words": "a real-mode idea",
+                                                    "location": {"route": "/verify"}})
+        self.assertEqual(code, 200, out)
+        real_report = out["report"]
+        self.assertFalse(real_report["simulated"])
+        self.assertTrue((self.root / "depthdriver/feedback" / f"{real_report['at'][:10]}-{real_report['id']}.json").is_file())
+        code, out = self.w.call("GET", "/feedback")
+        self.assertEqual([r["id"] for r in out["reports"]], [practice["id"]])
+        code, out = real.call("GET", "/feedback")
+        self.assertEqual([r["id"] for r in out["reports"]], [real_report["id"]])
+
+    def test_verify_screen_counts_new_reports(self):
+        code, out = self.w.call("GET", "/verify")
+        self.assertEqual(out["new_reports"], 0)
+        self._file()
+        code, out = self.w.call("GET", "/verify")
+        self.assertEqual(out["new_reports"], 1)
+
+
 class Pin(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()
