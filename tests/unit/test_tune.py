@@ -54,6 +54,49 @@ class Tune(unittest.TestCase):
         self.assertEqual([e[3] for e in self.edits], ["turn-0.png", "turn-1.png"])
         self.assertTrue((self.root / "t" / "turn-2.png").is_file())
 
+    def test_tune_records_the_seed_each_turn_used(self):
+        rep = T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: fake(["no_nose"]), self.edit,
+                         turns=2, seed=100)
+        self.assertEqual(rep["status"], "limit")
+        self.assertEqual(rep["seed"], 100)
+        self.assertEqual([s["seed"] for s in rep["steps"]], [100, 101, 102])
+        self.assertIn("Seed 101.", (self.root / "t" / "report.md").read_text(encoding="utf-8"))
+
+    def test_tune_without_a_seed_records_none(self):
+        rep = T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: fake(["no_nose"]), self.edit, turns=1)
+        self.assertNotIn("seed", rep)
+        self.assertTrue(all("seed" not in s for s in rep["steps"]))
+
+    def test_editor_re_runs_with_the_recorded_seed(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from tests.helpers import cleanup, fresh_game
+
+        from depthdriver.config.load import load_game
+
+        root = fresh_game()
+        try:
+            game = load_game(root)
+            seen = []
+
+            def fake_run(_game, _kind, **kw):
+                seen.append(kw["seed"])
+                dest = Path(kw["dest"])
+                dest.mkdir(parents=True, exist_ok=True)
+                out = dest / "edit-out.png"
+                Image.new("RGB", (8, 8), (1, 0, 0)).save(out)
+                return SimpleNamespace(dest=out)
+
+            edit = T.comfy_editor(game, type_id="coin", step="art", seed=100)
+            with mock.patch("depthdriver.drivers.run.run", side_effect=fake_run):
+                rep = T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: fake(["no_nose"]), edit,
+                                 turns=2, seed=100)
+            self.assertEqual(seen, [101, 102])
+            self.assertEqual([s["seed"] for s in rep["steps"]], [100, 101, 102])
+        finally:
+            cleanup(root)
+
     def test_rebuild_and_hold_stop(self):
         rep = T.run_tune(DOC, self.pic, "mesh", self.root / "a", lambda _p: fake(["no_nose"]), self.edit)
         self.assertEqual(rep["status"], "rebuild")
