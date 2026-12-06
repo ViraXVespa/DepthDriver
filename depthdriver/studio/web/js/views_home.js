@@ -2,7 +2,7 @@
 import { get, post } from "./api.js";
 import { app, go, loadInfo, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
-import { loadMarks, markChip, markRow, stepNotes } from "./marks.js";
+import { loadMarks, markChipButton, markRow, stepNotes } from "./marks.js";
 import { firstOpenStep, human, openEditSheet } from "./subject_ui.js";
 
 const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
@@ -48,7 +48,10 @@ export async function home() {
   if (!subs.ok) return { title: app.info.game || "DepthDriver", node: errorBox(subs.data) };
   const list = app.subjects;
   const count = (t) => list.filter((s) => s.type === t).length;
-  const recent = [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 6);
+  // Recent skips anything already listed above in Needs your OK, so a subject
+  // waiting on you is not shown twice on the same screen.
+  const recent = [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated)))
+    .filter((s) => !s.pending).slice(0, 6);
   const queue = await needsYou(list);
   const node = h("div", {},
     queue.length ? [h("h2", {}, "Needs your OK"), h("div", { class: "list" }, queue)] : null,
@@ -142,7 +145,6 @@ const SETUP_KIND = { still: "Pictures", edit: "Changing pictures", "multi-ref-st
 
 // How a model setup fits this PC's hardware profile (profiles/<id>.toml), in words.
 const fitWords = (id) => ((app.info.registry.setups[id] || {}).fit || {}).words || "";
-const inUse = (id) => Object.values(app.info.registry.picks || {}).some((p) => p.id === id);
 
 function profileCard() {
   const p = app.info.profile || {};
@@ -160,6 +162,7 @@ const PICK_BY = { game: "the game's pick", profile: "this PC's pick", catalog: "
 
 function modelPicker(onChange) {
   const reg = app.info.registry;
+  const pack = reg.pack || null;
   const kinds = PICKER_KINDS.filter((k) => Object.values(reg.setups).some((st) => st.kind === k));
   return h("div", {},
     h("h3", {}, "Model picker"),
@@ -178,9 +181,13 @@ function modelPicker(onChange) {
         tooBig ? h("p", { class: "small" }, "Too big for this PC. The game still uses this pick — it may run out of memory.") : null,
         h("div", { class: "list" }, rows.map(([id, st]) => {
           const isPicked = pick.id === id;
+          const suggested = !!((pack && pack.suggests && pack.suggests[kind]) || []).includes(id);
           return h("div", { class: "item", "data-workflow": id },
             h("div", { class: "grow" }, h("b", {}, st.label),
-              h("small", {}, [st.models, (st.fit || {}).words, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - "))),
+              h("small", {}, [st.models, (st.fit || {}).words, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - ")),
+              h("div", { class: "row", style: { marginTop: "6px" } },
+                markChipButton({ scope: "workflows", key: id, title: st.label, onChange }),
+                suggested ? h("span", { class: "small muted" }, `Suggested by ${pack.label}`) : null)),
             isPicked ? h("span", { class: "chip fit-fits" }, "Picked")
               : h("button", { class: "btn", onclick: async (ev) => {
                 ev.currentTarget.disabled = true;
@@ -294,7 +301,7 @@ function loraLockCard(onChange) {
 
 function buildRow(r, onChange) {
   if (r.kind === "workflow" || r.kind === "action") {
-    const sub = r.kind === "workflow" ? [r.models, fitWords(r.key), r.picked ? "this game uses it" : null, r.port ? `arrives in ${r.port}` : null].filter(Boolean).join(" - ") : "An action on a step";
+    const sub = r.kind === "workflow" ? [r.models, fitWords(r.key), r.picked ? "this game uses it" : null, r.port ? "comes later" : null].filter(Boolean).join(" - ") : "An action on a step";
     const row = markRow({ scope: r.scope, key: r.key, title: r.label, sub, onChange });
     if (!r.notes || !r.notes.length) return row;
     return h("div", { class: "build-row" }, row, h("ul", { class: "notes small" }, r.notes.slice(-3).map((n) => h("li", {}, n.text, h("small", { class: "muted" }, n.at ? ` - ${when(n.at)}` : "")))));
@@ -305,10 +312,10 @@ function buildRow(r, onChange) {
     h("div", { class: "grow" }, h("b", {}, r.label), h("ul", { class: "notes small" }, r.notes.map((n) => h("li", {}, n.text)))));
   }
   if (r.kind === "unwired") {
-    return h("details", { class: "item block" }, h("summary", {}, h("b", {}, r.label), h("small", { class: "muted" }, ` - ${r.where.length} step${r.where.length === 1 ? "" : "s"}${r.port ? ", arrives in " + r.port : ""}`)),
+    return h("details", { class: "item block" }, h("summary", {}, h("b", {}, r.label), h("small", { class: "muted" }, ` - ${r.where.length} step${r.where.length === 1 ? "" : "s"}${r.port ? ", comes later" : ""}`)),
       h("p", { class: "small" }, r.where.join(", ")));
   }
-  return h("div", { class: "item block" }, h("div", { class: "grow" }, h("b", {}, human(r.label)), r.text ? h("small", {}, r.text) : null, r.port ? h("small", { class: "muted" }, `Planned for ${r.port}`) : null));
+  return h("div", { class: "item block" }, h("div", { class: "grow" }, h("b", {}, human(r.label)), r.text ? h("small", {}, r.text) : null, r.port ? h("small", { class: "muted" }, "Comes later") : null));
 }
 
 async function buildList(onChange) {
@@ -317,41 +324,63 @@ async function buildList(onChange) {
   await loadMarks();
   const b = res.data, c = b.counts;
   const secs = b.sections;
-  const reg = app.info.registry;
-  const setups = Object.entries(reg.setups);
   return h("div", {},
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, "Build list"), app.info.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
-      h("div", { class: "row", style: { marginTop: "8px", flexWrap: "wrap", gap: "6px" } },
-        markChip("broken"), h("span", { class: "small" }, String(c.broken)), markChip("untested"), h("span", { class: "small" }, String(c.untested)),
-        markChip("working"), h("span", { class: "small" }, String(c.working)), h("span", { class: "chip locked" }, "Not built"), h("span", { class: "small" }, String(c.missing + c.unwired))),
-      h("p", { class: "small muted" }, "Broken first, then Untested, then what is not built yet. Tap a row to mark it or add a note. " +
+      h("div", { class: "count-pills" },
+        h("span", { class: "chip mark-broken" }, `Broken ${c.broken}`),
+        h("span", { class: "chip mark-untested" }, `Untested ${c.untested}`),
+        h("span", { class: "chip mark-working" }, `Working ${c.working}`),
+        h("span", { class: "chip locked" }, `Not built ${c.missing + c.unwired}`)),
+      h("p", { class: "small muted" }, "Broken first, then what is not built yet. Tap a row to mark it or add a note. " +
         (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode." : "The game's Build list file updates on every change."))),
-    secs.map((sec) => h("section", { class: "build-sec", "data-sec": sec.id },
-      h("h3", {}, `${sec.title} (${sec.rows.length})`),
-      sec.rows.length ? [h("p", { class: "small muted about" }, sec.about.replace(/ \([^)]*\)/g, "")),
-        sec.rows.length > 8 && sec.id !== "broken" ? h("details", { class: "card" }, h("summary", {}, `Show all ${sec.rows.length}`), h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange))))
-          : h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange)))]
-        : h("p", { class: "small muted" }, "Nothing here."))),
-    h("h3", {}, "Every model setup"),
+    secs.map((sec) => sec.id === "untested" && sec.rows.length
+      // The Untested queue is worked on Verify, with the same marks — this section
+      // only counts it and points there, so the two pages never offer two rituals.
+      ? h("section", { class: "build-sec", "data-sec": sec.id },
+          h("h3", {}, `${sec.title} (${sec.rows.length})`),
+          h("div", { class: "card" },
+            h("p", { class: "small" }, `${sec.rows.length} model setup${sec.rows.length === 1 ? "" : "s"} ha${sec.rows.length === 1 ? "s" : "ve"} not been run and marked yet.`),
+            h("p", { class: "small muted" }, "Work them on the Verify page: run each one, look at the result, then say if it worked. A mark there counts here too."),
+            h("a", { class: "btn full", href: "#/verify" }, "Go to Verify")))
+      : h("section", { class: "build-sec", "data-sec": sec.id },
+          h("h3", {}, `${sec.title} (${sec.rows.length})`),
+          sec.rows.length ? [h("p", { class: "small muted about" }, sec.about.replace(/ \([^)]*\)/g, "")),
+            sec.rows.length > 8 && sec.id !== "broken" ? h("details", { class: "card" }, h("summary", {}, `Show all ${sec.rows.length}`), h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange))))
+              : h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange)))]
+            : h("p", { class: "small muted" }, "Nothing here."))));
+}
+
+// The Build page's other half: this PC's profile and every global choice — the model
+// picker, the style pack, the style lock's LoRAs. It used to sit at the bottom of the
+// Build list, under the Coverage heading; it is its own view here.
+function setupsList(onChange) {
+  return h("div", {},
     profileCard(),
     modelPicker(onChange),
     packCard(onChange),
-    loraLockCard(onChange),
-    h("details", { class: "card" }, h("summary", {}, `Mark any of the ${setups.length} setups`),
-      h("div", { class: "list" }, setups.map(([id, st]) => markRow({ scope: "workflows", key: id, title: st.label,
-        sub: [SETUP_KIND[st.kind] || human(st.kind), (st.fit || {}).words, inUse(id) ? "used here" : null, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - "), onChange })))));
+    loraLockCard(onChange));
+}
+
+export async function buildPage({ query }) {
+  const show = query.show === "setups" ? "setups" : "list";
+  const seg = h("div", { class: "seg" }, [["list", "Build list"], ["setups", "Model setups"]].map(([v, l]) =>
+    h("button", { class: v === show ? "on" : "", onclick: () => go(v === "setups" ? "#/build?show=setups" : "#/build") }, l)));
+  const holder = h("div");
+  const draw = async () => {
+    const y = window.scrollY;
+    holder.replaceChildren(show === "setups" ? setupsList(draw) : await buildList(draw));
+    window.scrollTo(0, y);
+  };
+  await draw();
+  return { title: "Build", node: h("div", {}, seg, h("div", { style: { height: "8px" } }), holder), tab: "build" };
 }
 
 export async function coverage({ query }) {
-  const show = query.show === "build" ? "build" : "slots";
-  const seg = h("div", { class: "seg" }, [["slots", "Game slots"], ["build", "Build list"]].map(([v, l]) =>
-    h("button", { class: v === show ? "on" : "", onclick: () => go(v === "build" ? "#/coverage?show=build" : "#/coverage") }, l)));
-  if (show === "build") {
-    const holder = h("div");
-    const draw = async () => { const y = window.scrollY; holder.replaceChildren(await buildList(draw)); window.scrollTo(0, y); };
-    await draw();
-    return { title: "Coverage", node: h("div", {}, seg, h("div", { style: { height: "8px" } }), holder), tab: "coverage" };
+  // The Build list has its own page now (the Build tab); old links land there.
+  if (query.show === "build") {
+    go("#/build");
+    return { title: "Build", node: h("p", { class: "muted pad" }, "Taking you to the Build page…"), tab: "build" };
   }
   const res = await get("/coverage");
   if (!res.ok) return { title: "Coverage", node: errorBox(res.data), tab: "coverage" };
@@ -376,7 +405,7 @@ export async function coverage({ query }) {
   }
   drawChips(); draw();
   const done = cov.slots - cov.open;
-  const node = h("div", {}, seg, h("div", { style: { height: "8px" } }),
+  const node = h("div", {},
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, `${done} of ${cov.slots} game slots done`), cov.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
       h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${cov.slots ? (100 * done) / cov.slots : 0}%` } })),
