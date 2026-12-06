@@ -95,10 +95,14 @@ def cmd_check(args) -> int:
         print("  problem:", p)
     problems = list(game.problems)
     for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
-                      ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()})):
+                      ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()}),
+                      ("spec", buildlist.spec())):
         for p in validate(doc, name, f"{NAME} {name} catalog"):
             print("  problem:", p)
             problems.append(p)
+    for p in buildlist.spec_problems():
+        print("  problem:", p)
+        problems.append(p)
     problems += _check_ops(game)
     status_file = Layout.real(game).status
     try:
@@ -438,11 +442,17 @@ def cmd_run(args) -> int:
     if args.size:
         w, _, h = args.size.lower().partition("x")
         size = (int(w), int(h or w))
+    settings = {}
+    if args.steps is not None:
+        settings["steps"] = args.steps
+    if args.strength is not None:
+        settings["strength"] = args.strength
     kw = dict(type_id=args.type, step=args.step, subject=args.subject, fields=fields,
-              images=[Path(p) for p in args.image or []], mesh=Path(args.mesh) if args.mesh else None, seed=args.seed,
+              images=[Path(p) for p in args.image or []], mesh=Path(args.mesh) if args.mesh else None,
+              mask=Path(args.mask) if args.mask else None, seed=args.seed,
               workflow=args.workflow, adjust=args.adjust or "", prompt=args.prompt, negative=args.negative,
               set_widgets=_set_widgets(args.set), passes=tuple(args.passes.split(",")) if args.passes else None,
-              seconds=args.seconds, size=size, host=load_host())
+              seconds=args.seconds, size=size, settings=settings or None, host=load_host())
     try:
         plan = runner.run(game, args.kind, dry=args.dry_run, dest=Path(args.out) if args.out else None, **kw)
     except (runner.RunError, WorkflowError, ComfyError) as exc:
@@ -504,6 +514,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--subject", help="subject id: its fields for that step join the prompt; [[protect]] applies")
     s.add_argument("--image", action="append", help="input picture, repeat for more (filled in DD:image, DD:image2, ...)")
     s.add_argument("--mesh", help="input 3D model (DD:mesh)")
+    s.add_argument("--mask", help="mask picture (DD:mask)")
     s.add_argument("--workflow", help="catalog id; default: the recipe's model, the game's [models], the profile's pick")
     s.add_argument("--seed", type=int)
     s.add_argument("--adjust", help="extra words after the recipe (the studio's adjust panel)")
@@ -512,6 +523,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--passes", help="refine passes to keep, for example 512,1024")
     s.add_argument("--seconds", type=float, help="sound length")
     s.add_argument("--size", help="WxH for workflows that take DD:width / DD:height")
+    s.add_argument("--steps", type=int, help="sampler steps (workflows that take DD:steps)")
+    s.add_argument("--strength", type=float, help="edit strength 0-1 (workflows that take DD:strength)")
     s.add_argument("--set", action="append", help="'Node title.setting=value' for one run (repeat)")
     s.add_argument("--out", help="folder for the outputs (default <wip>/gen/<subject>-<step>)")
     s.add_argument("--dry-run", action="store_true", help="print the filled workflow; contacts nothing")

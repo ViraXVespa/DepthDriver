@@ -4,6 +4,10 @@
 # ops: built-in ops (dd ops list) the action uses. A recipe can also run its own `ops` chain on the pictures an action makes.
 # prepare: true means the action sends pictures to a vision-language model, so it uses the recipe's or role's `prepare` views.
 # An op has no mark of its own: it is marked Working or Broken through the action that uses it.
+# needs: the roadmap split (dd build-list) follows the gpu flag, which is also the job lock: an action
+# whose job occupies the card is gpu. Only where gpu does not answer the hardware question is needs
+# set outright: i2v prepares for a video run, wang makes its tileset through a model, preview needs a
+# real game run — all three need real hardware to run or confirm, so needs: gpu despite gpu: false.
 schema: dd.actions/1
 actions:
   reference:
@@ -30,7 +34,7 @@ actions:
     prompt: true
     workflow_kind: still
     family: image
-    wired: false
+    wired: true
     port: M3
     inputs: subject prompt layers, the step's adjusted settings, count
     fields:
@@ -104,7 +108,7 @@ actions:
     prompt: false
     workflow_kind: null
     family: null
-    wired: false
+    wired: true
     port: M3
     ops: [trim, despeckle, fit]
     inputs: picture
@@ -266,7 +270,7 @@ actions:
     prompt: true
     workflow_kind: edit
     family: image
-    wired: false
+    wired: true
     port: M3
     inputs: approved picture, what should differ
     fields:
@@ -288,7 +292,7 @@ actions:
     prompt: true
     workflow_kind: still
     family: image
-    wired: false
+    wired: true
     port: M3
     inputs: approved picture or description
     fields:
@@ -347,6 +351,7 @@ actions:
     about: Makes a tileset that blends where two materials meet.
     makes: still
     gpu: false
+    needs: gpu
     subject: required
     recipe: false
     prompt: false
@@ -460,6 +465,7 @@ actions:
     about: Prepares a picture and a description for a short video. It does not make the video yet.
     makes: still
     gpu: false
+    needs: gpu
     subject: required
     recipe: false
     prompt: false
@@ -580,6 +586,7 @@ actions:
     about: Shows what you changed, before and after.
     makes: still
     gpu: false
+    needs: gpu
     subject: required
     recipe: false
     prompt: false

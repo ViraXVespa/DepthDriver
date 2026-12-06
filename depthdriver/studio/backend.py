@@ -27,6 +27,11 @@ MESH_EXT = {".glb"}
 SOUND_EXT = {".wav", ".ogg", ".flac"}
 MAX_UPLOAD = 25 * 1024 * 1024
 SETTING_KEYS = ("seed", "strength", "steps", "width", "height")
+# What one workflow kind makes, in the words the Verify screen uses.
+KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
+              "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
+              "tile": "Tiles", "wang-tile": "Tile edges", "frames": "Flat frames", "video": "Video", "audio": "Sound",
+              "denoise": "Cleaning pictures"}
 POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
@@ -135,6 +140,7 @@ class Backend:
         self.commands = commands(game)
         self.host = load_host()
         self.profile = profiles.active(self.host)
+        self.comfy_client = None  # tests inject a fake ComfyUI client here; None runs against the real server
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
@@ -209,15 +215,56 @@ class Backend:
             types[t] = {"label": self.game.types[t]["label"], "steps": rows}
         picks = {}
         for kind in profiles.KINDS:
-            wid, by = profiles.pick(kind, self.game.models, self.profile)
+            wid, by = profiles.pick(kind, self.model_picks(), self.profile)
             if wid:
                 picks[kind] = {"id": wid, "by": by}
         return {"setups": setups, "actions": actions, "types": types, "seams": self.game.seams, "picks": picks,
                 "recipes_ready": sorted(self.game.recipes)}
 
+    def model_picks(self) -> dict:
+        """The game's [models] picks, with practice-mode picks overlaid (None clears one)."""
+        picks = dict(self.game.models)
+        for kind, wid in self._practice_models().items():
+            if wid is None:
+                picks.pop(kind, None)
+            else:
+                picks[kind] = wid
+        return picks
+
+    def _practice_models(self) -> dict:
+        return {}
+
+    def set_model(self, body: dict) -> dict:
+        """Pick the workflow for one kind: the game's [models] pick in real mode, a practice pick otherwise."""
+        kind = str(body.get("kind") or "")
+        wid = str(body.get("workflow") or "") or None
+        if kind not in profiles.KINDS:
+            raise ApiError(400, f"unknown model kind {kind!r}")
+        if wid is not None:
+            w = catalog.workflow(wid)
+            if w is None:
+                raise ApiError(400, f"no model setup {wid!r}")
+            if w["kind"] != kind:
+                raise ApiError(400, f"{w['label']} makes {w['kind']}, not {kind}")
+        if self.simulated:
+            self._set_practice_model(kind, wid)
+        else:
+            from depthdriver.config.load import set_model_pick
+
+            set_model_pick(self.game.root, kind, wid)
+            models = self.game.config.setdefault("models", {})
+            if wid is None:
+                models.pop(kind, None)
+            else:
+                models[kind] = wid
+        return {"registry": self.registry()}
+
+    def _set_practice_model(self, kind: str, wid: str | None) -> None:
+        raise ApiError(400, "model picks are not set up here")
+
     def setup_for(self, kind: str | None) -> str | None:
         """The workflow an action of this kind uses: the game's [models] pick, else this machine's profile, else the first of that kind."""
-        return profiles.pick(kind, self.game.models, self.profile)[0]
+        return profiles.pick(kind, self.model_picks(), self.profile)[0]
 
     # ---- marks and the Build list -------------------------------------------------
     def marks(self) -> dict:
@@ -258,6 +305,52 @@ class Backend:
         on_disk = self.layout.build.read_text(encoding="utf-8") if self.layout.build.is_file() else None
         return {"path": self.rel(self.layout.build), "markdown": text, "current": on_disk == text,
                 "marks": marks, **buildlist.game_rows(self.game, marks)}
+
+    def verify(self) -> dict:
+        """Pending checks for the Verify screen: saved workflows and this game's step actions nobody has
+        marked Working or Broken yet, each in plain words (what it is, what to do, what to look for).
+        `checked` counts the ones already marked, so the screen can say \"X of Y checked\".
+        `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
+        pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
+        the plan, so they carry no mark buttons — only the words. Today that list is empty."""
+        marks = self.marks()
+        wf_marks, act_marks = marks.get("workflows", {}), marks.get("actions", {})
+        pending, checked = [], 0
+        for w in catalog.workflows():
+            state = (wf_marks.get(w["id"]) or {}).get("state")
+            if state in ("working", "broken"):
+                checked += 1
+                continue
+            if catalog.workflow_state(w) == "missing":
+                continue
+            pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
+                            "about": (w.get("models") or {}).get("plain") or KIND_WORDS.get(w["kind"], w["kind"]),
+                            "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."})
+        acts = catalog.actions()
+        for t in self.game.type_ids():
+            for st in flow.plan(self.game, t):
+                where = f"{self.game.types[t]['label']} > {st['label']}"
+                for a in st["actions"]:
+                    key = f"{t}/{st['id']}/{a}"
+                    state = (act_marks.get(key) or {}).get("state")
+                    if state in ("working", "broken"):
+                        checked += 1
+                        continue
+                    spec = acts.get(a) or {}
+                    if not spec.get("wired"):
+                        how = ("Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs "
+                               "with made-up results: run it from the step and check the result looks right.")
+                    elif spec.get("inputs"):
+                        how = f"Run it from the step ({spec['inputs']}) and check the result looks right."
+                    else:
+                        how = "Run it from the step and check the result looks right."
+                    pending.append({"scope": "actions", "key": key, "kind": "action",
+                                    "title": f"{spec.get('label', a)} on {where}",
+                                    "about": spec.get("about", ""), "how": how})
+        plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
+                 "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
+                for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
+        return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan}
 
     def ask_about(self, cmd: str, subject_id: str | None, step: str | None) -> dict:
         """What one "Did that work?" answer marks: the action on this step, and the workflow it ran."""
@@ -761,7 +854,78 @@ class Backend:
             return lambda job: self._export(job, subject_id, args)
         if cmd == "pixel":
             return lambda job: self._pixel(job, subject_id, args)
+        if cmd == "frame":
+            return lambda job: self._frame(job, subject_id, args)
+        if cmd in ("generate", "variant", "icon"):
+            return lambda job: self._picture(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
+
+    def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Queue the step's picture workflow through the driver and keep what comes back."""
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        kind = "edit" if job.cmd == "variant" else "still"
+        count = 1
+        if job.cmd == "generate":
+            try:
+                count = max(1, min(int(args.get("count") or 2), 6))
+            except (TypeError, ValueError):
+                raise ApiError(400, "How many must be a whole number") from None
+        images = [self.resolve_file(str(args["image"]))] if args.get("image") else []
+        size = None
+        if job.cmd == "icon":
+            side = int(self.game.export.get("icon_px") or 128)
+            size = (side, side)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        made: list[Path] = []
+        for i in range(count):
+            job.emit("stage", f"Making picture {i + 1} of {count}" if count > 1 else "Making the picture",
+                     10 + 80 * i // count)
+            before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+            plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
+                              adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
+                              prompt=over.get("prompt") or None, negative=over.get("negative") or None, size=size,
+                              settings=over.get("settings"))
+            new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
+            if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
+                new.append(plan.dest)
+            made.extend(new)
+        job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
+        return {"ok": True, "outs": [self.rel(p) for p in made], "added": self.register(subject_id, made, job)}
+
+    def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Trim empty edges, drop specks and centre the subject on the game canvas."""
+        from PIL import Image
+
+        from depthdriver.ops import chains
+        from depthdriver.ops.core import Context
+
+        job.emit("stage", "Trimming and centring", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to frame first")
+        src = self.resolve_file(str(args.get("image")))
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        res = chains.run_chain([{"op": "trim"}, {"op": "despeckle"}, {"op": "fit", "size": "canvas"}],
+                               [picture], Context.for_game(self.game))
+        out = res.items[0]
+        name = Path(str(args.get("out") or "")).name or f"{subject_id or 'frame'}-framed-{job.id[:6]}.png"
+        if not name.lower().endswith(".png"):
+            name += ".png"
+        dest = self.wip() / "gen" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        job.emit("log", f"framed {out.width}x{out.height} from {src.name}")
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _pixel(self, job: Job, subject_id: str, args: dict) -> dict:
         """Shrink a picture to the game canvas and keep its colours clean (the pixel finish)."""

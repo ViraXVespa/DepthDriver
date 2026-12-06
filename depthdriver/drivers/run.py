@@ -5,6 +5,14 @@ else the hardware profile's pick, else the first catalog entry of that kind. A w
 cannot run (it is on the Build list as Missing). Protected subjects (``[[protect]]``) refuse the action.
 
 ``dry=True`` returns the filled API prompt without contacting ComfyUI, so the fill can be checked anywhere.
+
+``settings`` maps the adjust panel's numeric settings to workflow widgets: seed, steps, strength,
+width and height become the DD:<key> values (``DD:seed`` etc.), so a setting only reaches a
+workflow that takes that DD input — the rest is dropped, never faked. A settings seed replaces
+the random seed (an explicit ``seed`` wins over a settings seed); settings width/height replace
+the matching side of ``size`` (an icon's 128x128, say), keeping the other side from ``size``.
+For a Qwen workflow a square run size sets the encode resolution instead of the game's
+``source_px``. Unknown setting keys are refused in plain words.
 """
 from __future__ import annotations
 
@@ -18,6 +26,7 @@ from depthdriver.core import catalog, profiles
 from depthdriver.style.compose import PICTURE_KINDS, compose
 
 PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review")
+SETTING_KEYS = ("seed", "steps", "strength", "width", "height")
 
 
 class RunError(ValueError):
@@ -48,14 +57,28 @@ def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | 
 
 
 def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None, fields: dict | None = None,
-         images: list[Path] | None = None, mesh: Path | None = None, seed: int | None = None, workflow: str | None = None,
+         images: list[Path] | None = None, mesh: Path | None = None, mask: Path | None = None,
+         seed: int | None = None, workflow: str | None = None,
          adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
          passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
-         host: dict | None = None, names: dict[Path, str] | None = None) -> Plan:
+         settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
-    entries use the file name, which is what a dry run shows."""
+    entries use the file name, which is what a dry run shows.
+
+    `settings` is the adjust panel's numeric settings (seed, steps, strength, width, height). Each one
+    becomes the matching DD:<key> value, so it only reaches a workflow that takes that input; a
+    workflow that does not take it is left alone. An explicit `seed` wins over a settings seed, and
+    settings width/height replace the matching side of `size`, keeping the other side."""
     if subject and game.protected(subject, kind):
         raise RunError(f"{subject} is protected from {kind}")
+    settings = dict(settings or {})
+    unknown = [k for k in settings if k not in SETTING_KEYS]
+    if unknown:
+        raise RunError(f"unknown setting {', '.join(sorted(unknown))}: use {', '.join(SETTING_KEYS)}")
+    try:
+        clean = {k: (float(settings[k]) if k == "strength" else int(settings[k])) for k in settings}
+    except (TypeError, ValueError):
+        raise RunError("every setting must be a number") from None
     recipe = game.recipe(type_id, step) or {}
     w = choose(game, kind, workflow=workflow, recipe_model=recipe.get("model"), host=host)
     ui = W.load(shared("workflows") / w["file"])
@@ -67,11 +90,18 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         pictures += [Path(r) for r in composed["refs"] if Path(r).is_file()]
     slots = W.picture_slots(ui)
     if len(pictures) > len(slots):
-        pictures = pictures[:len(slots)] if w["kind"] in PICTURE_KINDS else pictures
-        if len(pictures) > len(slots):
-            raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
+        raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
     names = names or {}
+    if seed is None:
+        seed = clean.get("seed")
     seed = random.randint(1, 2**31 - 1) if seed is None else int(seed)
+    width = height = None
+    if size is not None:
+        width, height = int(size[0]), int(size[1])
+    if "width" in clean:
+        width = clean["width"]
+    if "height" in clean:
+        height = clean["height"]
     values: dict[str, object] = {"seed": seed, "save": f"dd/{subject or type_id}-{step}"}
     if w["kind"] in PROMPT_KINDS:
         if not composed["prompt"] and w["kind"] != "review":
@@ -81,27 +111,42 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         values[slot] = names.get(pic, pic.name)
     if mesh is not None:
         values["mesh"] = names.get(Path(mesh), Path(mesh).name)
+    if mask is not None:
+        values["mask"] = names.get(Path(mask), Path(mask).name)
     if seconds is not None:
         values["seconds"] = float(seconds)
-    if size is not None:
-        values["width"], values["height"] = int(size[0]), int(size[1])
+    if width is not None:
+        values["width"] = width
+    if height is not None:
+        values["height"] = height
+    if "steps" in clean:
+        values["steps"] = clean["steps"]
+    if "strength" in clean:
+        values["strength"] = clean["strength"]
     have = {n[3:] for n in W.inputs(ui)}
     values = {k: v for k, v in values.items() if k in have}
     api = W.to_api(ui, values, set_widgets=set_widgets)
     if any(n.get("class_type") == "TextEncodeQwenImage21" for n in api.values()):
+        qwen_size = width if width is not None and width == height else int(game.export.get("source_px") or 0) or None
         W.qwen_references(api, len(pictures), negative=composed["negative"], match_size=bool(pictures),
-                          size=int(game.export.get("source_px") or 0) or None)
+                          size=qwen_size)
     if passes and any(n.get("class_type") == "Hi3DRefineStage" for n in api.values()):
         W.hi3d_passes(api, tuple(passes), seed=seed)
     if mesh is not None:
         for _nid, node in W.by_class(api, "Load3D"):
             node["inputs"]["image"] = W.load3d_preview(values.get("image", "dd-input.png"))
-    uploads = pictures + ([Path(mesh)] if mesh is not None else [])
+    uploads = pictures
+    if mesh is not None and "mesh" in have:
+        uploads = uploads + [Path(mesh)]
+    if mask is not None and "mask" in have:
+        uploads = uploads + [Path(mask)]
     return Plan(workflow=w, api=api, composed=composed, uploads=uploads)
 
 
 def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800, **kw) -> Plan:
-    """Plan, upload, queue, wait and save the outputs under <wip>/gen/. Returns the plan with `dest` set."""
+    """Plan, upload, queue, wait and save the outputs under <wip>/gen/. Returns the plan with `dest` set.
+
+    Extra keywords go to `plan()` — including `settings`, the adjust panel's numeric settings."""
     if dry:
         return plan(game, kind, **kw)
     if client is None:

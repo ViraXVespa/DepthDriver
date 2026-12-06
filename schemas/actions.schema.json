@@ -91,6 +91,13 @@
           "prepare": {
             "type": "boolean",
             "description": "The action sends pictures to a vision-language model and uses the recipe's or role's `prepare` views."
+          },
+          "needs": {
+            "enum": [
+              "none",
+              "gpu"
+            ],
+            "description": "Hardware need, only where the gpu flag does not answer it; otherwise needs follows gpu."
           }
         }
       }

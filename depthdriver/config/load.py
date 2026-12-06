@@ -192,6 +192,42 @@ def read_config(root: Path) -> dict:
         return tomllib.load(fh)
 
 
+def set_model_pick(root: Path, kind: str, wid: str | None) -> bool:
+    """Set (or clear, when wid is None) one game's [models] pick in depthdriver.toml.
+
+    A surgical text edit, not a rewrite: the file is the game's own, comments and order stay as they are.
+    Returns True when the file changed.
+    """
+    path = Path(root) / CONFIG_NAME
+    text = path.read_text(encoding="utf-8")
+    tomllib.loads(text)  # the file must still parse before it is touched
+    lines = text.splitlines(keepends=True)
+    header = re.compile(r"^\s*\[models\]\s*(#.*)?$")
+    entry = re.compile(r"^(\s*)" + re.escape(kind) + r"\s*=.*$")
+    start = next((i for i, line in enumerate(lines) if header.match(line.rstrip("\n"))), None)
+    if start is None:
+        if wid is None:
+            return False
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.extend(["\n", "[models]\n", f"{kind} = \"{wid}\"\n"])
+    else:
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+        at = next((i for i in range(start + 1, end) if entry.match(lines[i].rstrip("\n"))), None)
+        if wid is None:
+            if at is None:
+                return False
+            del lines[at]
+        elif at is not None:
+            lines[at] = f"{kind} = \"{wid}\"\n"
+        else:
+            lines.insert(start + 1, f"{kind} = \"{wid}\"\n")
+    new = "".join(lines)
+    tomllib.loads(new)  # the edited file must still parse before it is written
+    path.write_text(new, encoding="utf-8")
+    return True
+
+
 def load_game(root: Path) -> Game:
     root = Path(root).resolve()
     problems: list[str] = []

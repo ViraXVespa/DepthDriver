@@ -110,10 +110,166 @@ class Catalogs(unittest.TestCase):
         self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()}, "actions"), [])
         self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()}, "workflows"), [])
 
+    def test_spec_validates(self):
+        from depthdriver.core import buildlist
+
+        self.assertEqual(validate(buildlist.spec(), "spec"), [])
+        self.assertEqual(buildlist.spec_problems(), [])
+
+    def test_spec_problems_catch_bad_states(self):
+        from unittest import mock
+
+        from depthdriver.core import buildlist
+
+        bad = {"schema": "dd.spec/1", "milestones": {"M1": "x"}, "milestone_states": {"M9": "done", "M1": "halfway"},
+               "items": [{"id": "x", "title": "X", "want": "w", "milestone": "M9", "status": "halfway"}]}
+        self.assertTrue(any("halfway" in p for p in validate(bad, "spec")))
+        with mock.patch.object(buildlist, "spec", return_value=bad):
+            problems = buildlist.spec_problems()
+        self.assertTrue(any("M9" in p for p in problems), problems)
+
+    def test_every_catalog_entry_carries_a_hardware_need(self):
+        from depthdriver.core import buildlist
+
+        # Every workflow runs a model in ComfyUI, so every one needs a card to run or confirm.
+        for w in catalog.workflows():
+            self.assertEqual(buildlist.needs_of(w, "workflow", w["id"]), "gpu", w["id"])
+        # Actions follow their gpu flag (the job lock) unless needs is set outright; only the three
+        # where gpu does not answer the question carry one.
+        self.assertEqual(sorted(a for a, s in catalog.actions().items() if "needs" in s),
+                         ["i2v", "preview", "wang"])
+        self.assertEqual(sorted(a for a, s in catalog.actions().items()
+                                if buildlist.needs_of(s, "action", a) == "gpu"),
+                         ["animate", "body", "correct", "edit", "flatanim", "generate", "i2v", "icon",
+                          "overlay", "preview", "reference", "review", "smooth", "sound", "tile", "tune",
+                          "variant", "wang"])
+        self.assertEqual(sorted(a for a, s in catalog.actions().items()
+                                if buildlist.needs_of(s, "action", a) == "none"),
+                         ["export", "frame", "keyframes", "mesh", "pixel", "proportion", "rig", "sheet"])
+        # Every spec item carries needs; a missing value fails the schema, so new items cannot
+        # sneak in unlabelled.
+        items = {i["id"]: i for i in buildlist.spec()["items"]}
+        self.assertEqual(len(items), 24)
+        for i in items.values():
+            self.assertEqual(buildlist.needs_of(i, "spec item", i["id"]), i["needs"], i["id"])
+        self.assertEqual([items[k]["needs"] for k in
+                          ("starter-model", "scunet-denoise", "studio-drivers", "benchmarks")],
+                         ["gpu"] * 4)
+        self.assertEqual([items[k]["needs"] for k in
+                          ("hold-to-edit", "game-data", "mcp-server", "bricks-rename")],
+                         ["none"] * 4)
+        self.assertEqual(validate(buildlist.spec(), "spec"), [])
+        self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()},
+                                  "workflows"), [])
+        self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()},
+                                  "actions"), [])
+        with self.assertRaises(ValueError):
+            buildlist.needs_of({"id": "x"}, "workflow", "x")
+
+    def test_unscheduled_spec_items_carry_area_and_priority(self):
+        from depthdriver.core import buildlist
+
+        items = {i["id"]: i for i in buildlist.spec()["items"]}
+        nulls = [i for i in items.values() if i.get("milestone") is None]
+        self.assertEqual(len(nulls), 16)
+        for i in nulls:
+            self.assertIn(i["area"], ("foundations", "studio", "agents", "art", "hardware"), i["id"])
+            self.assertIn(i["priority"], ("high", "medium", "low"), i["id"])
+        # The pinned assignments: high first because other work builds on them or the
+        # API hardens without them; low last because they wait on measured work.
+        self.assertEqual([(k, items[k]["area"], items[k]["priority"]) for k in
+                          ("game-data", "mcp-server", "measure-estimates", "bricks-rename")],
+                         [("game-data", "foundations", "high"), ("mcp-server", "agents", "high"),
+                          ("measure-estimates", "hardware", "high"), ("bricks-rename", "foundations", "high")])
+        self.assertEqual([(k, items[k]["priority"]) for k in
+                          ("profile-8gb", "profile-12gb", "profile-24gb", "telemetry", "interaction-history")],
+                         [(k, "low") for k in ("profile-8gb", "profile-12gb", "profile-24gb", "telemetry",
+                                               "interaction-history")])
+        # The schema refuses a missing value, so a new unscheduled item cannot sneak in unlabelled.
+        from depthdriver.config.schema import validate
+
+        import copy
+
+        bad = copy.deepcopy(buildlist.spec())
+        next(i for i in bad["items"] if i["id"] == "game-data").pop("priority")
+        self.assertTrue(any("missing priority" in p for p in validate(bad, "spec")), validate(bad, "spec"))
+        bad = copy.deepcopy(buildlist.spec())
+        next(i for i in bad["items"] if i["id"] == "style-packs")["area"] = "misc"
+        self.assertTrue(any("misc" in p for p in validate(bad, "spec")), validate(bad, "spec"))
+
+    def test_roadmap_splits_by_hardware_need(self):
+        from depthdriver.core import buildlist
+
+        road = buildlist.roadmap_markdown()
+        wf = road.split("## Workflows not saved yet")[1].split("## Actions not wired yet")[0]
+        acts = road.split("## Actions not wired yet")[1].split("## Open spec items")[0]
+        items = road.split("## Open spec items")[1]
+        # Workflows group by milestone first, then by need; every missing workflow needs a card.
+        self.assertIn("### M3 (1)", wf)
+        self.assertIn("#### Needs a GPU / ComfyUI (1)", wf)
+        self.assertNotIn("#### No hardware needed", wf)
+        self.assertIn("(`scunet-denoise`, denoise, M3)", wf)
+        self.assertLess(wf.index("### M3"), wf.index("### M5"))
+        self.assertLess(wf.index("### M5"), wf.index("### M6"))
+        self.assertLess(wf.index("### M6"), wf.index("### M7"))
+        # Unwired actions split both ways inside their milestone: proportion and sheet need no
+        # card, review and wang do.
+        self.assertIn("### M4 (4)", acts)
+        self.assertIn("### M5 (5)", acts)
+        self.assertIn("#### No hardware needed (2)", acts)
+        self.assertIn("#### Needs a GPU / ComfyUI (3)", acts)
+        self.assertLess(acts.index("### M5"), acts.index("(`proportion`"))
+        self.assertLess(acts.index("### M6"), acts.index("(`wang`"))
+        self.assertLess(acts.index("(`wang`"), acts.index("### M7"))
+        # Open spec items group by milestone (M3, M4, M8) then Not scheduled, and keep the
+        # needs split inside each group.
+        self.assertIn("### M3 (3)", items)
+        self.assertIn("### M4 (1)", items)
+        self.assertIn("### M8 (2)", items)
+        self.assertIn("### Not scheduled (15)", items)
+        self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
+        self.assertLess(items.index("### Not scheduled"), items.index("(`game-data`"))
+        self.assertLess(items.index("(`game-data`"), items.index("(`measure-estimates`"))
+
+    def test_roadmap_orders_unscheduled_items_high_first(self):
+        from depthdriver.core import buildlist
+
+        road = buildlist.roadmap_markdown()
+        rest = road.split("### Not scheduled")[1]
+        # Within each hardware subgroup of Not scheduled, high comes before medium before low.
+        rank = {"high": 0, "medium": 1, "low": 2}
+        for group in rest.split("#### ")[1:]:
+            rows = [ln for ln in group.splitlines() if ln.startswith("- **")]
+            self.assertTrue(rows, group[:40])
+            prios = [next(p for p in rank if f"{p} priority" in ln) for ln in rows]
+            self.assertEqual(prios, sorted(prios, key=rank.get), prios)
+            self.assertIn("area: ", rows[0])
+        # The first checks an agent meets are the high-priority ones.
+        first = [ln.split("(`")[1].split("`")[0] for ln in rest.splitlines() if ln.startswith("- **")][:4]
+        self.assertEqual(first, ["game-data", "mcp-server", "bricks-rename", "style-packs"])
+
+    def test_milestone_states_are_pinned(self):
+        from depthdriver.core import buildlist
+
+        # M1 and M2 are done; M3 is in progress (scunet has no saved workflow, starter-model is
+        # blocked, studio-drivers still has unwired actions); M4 and later are planned, blank.
+        self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4")],
+                         ["Done", "Done", "In Progress", ""])
+        self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
+        states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
+        self.assertEqual(states["studio-drivers"], "in-progress")
+        self.assertNotIn("picker-fit", states, "done items leave the open list")
+        self.assertNotIn("mark-the-model", states)
+        road = buildlist.roadmap_markdown()
+        self.assertIn("| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker.", road)
+        self.assertIn("| In Progress |", road)
+        self.assertIn("(`studio-drivers`, roadmap only, in progress)", road)
+
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
-        # deliberately when the next action lands (M3: pixel; M1: export).
-        self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")), ["export", "pixel"])
+        # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon; M1: export).
+        self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
+                         ["export", "frame", "generate", "icon", "pixel", "variant"])
 
     def test_every_action_kind_has_a_workflow(self):
         kinds = {w["kind"] for w in catalog.workflows()}
