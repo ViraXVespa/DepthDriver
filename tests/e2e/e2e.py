@@ -674,8 +674,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pics, "no pending picture on the step"
         pic = pics[0]["path"]
         # The checklist runs in practice mode too, so the sheet can offer its traits.
+        # A failing verdict still writes the review — that is the interesting case here.
         job = r.job(msid, "review", pic_step["id"], {"image": pic, "role": "isolated"})
-        assert job["status"] == "done", job
+        assert job["result"].get("review"), job
         go(f"/s/{msid}/step/{pic_step['id']}/pic?path={urllib.parse.quote(pic, safe='')}")
         pg.wait_for_selector("button:has-text('The checker missed this')")
         shot("43-miss-button")
