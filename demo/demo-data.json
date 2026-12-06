@@ -1240,6 +1240,7 @@
       "icon": "Make the inventory icon",
       "keyframes": "Make reference frames",
       "mesh": "Check the 3D model",
+      "normal-map": "Make a normal map",
       "overlay": "Make the worn pictures",
       "palette-snap": "Snap to a palette",
       "pixel": "Turn into pixel art",
@@ -1753,6 +1754,35 @@
         "recipe": false,
         "subject": "optional",
         "takes": "mesh",
+        "wired": true,
+        "workflow_kind": null
+      },
+      "normal-map": {
+        "about": "Makes a normal map from the picture itself, so 2D lights can shade it. No model is used.",
+        "family": null,
+        "fields": [
+          {
+            "default": null,
+            "kind": "still",
+            "label": "Picture",
+            "name": "image",
+            "options": null,
+            "required": true
+          }
+        ],
+        "gpu": false,
+        "id": "optional",
+        "inputs": "picture",
+        "label": "Make a normal map",
+        "makes": "still",
+        "ops": [
+          "normal-map"
+        ],
+        "port": "M10",
+        "prompt": false,
+        "recipe": false,
+        "subject": "optional",
+        "takes": "picture",
         "wired": true,
         "workflow_kind": null
       },
@@ -2407,6 +2437,14 @@
           "inputs": "3D model",
           "label": "Check the 3D model",
           "port": "M5",
+          "recipe": false,
+          "setup": null,
+          "wired": true
+        },
+        "normal-map": {
+          "inputs": "picture",
+          "label": "Make a normal map",
+          "port": "M10",
           "recipe": false,
           "setup": null,
           "wired": true
@@ -4534,6 +4572,17 @@
           },
           {
             "actions": [
+              "normal-map"
+            ],
+            "gives": "picture",
+            "id": "normal-map",
+            "label": "Make a normal map",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
               "overlay"
             ],
             "gives": "picture",
@@ -5316,6 +5365,17 @@
             "label": "Check the 3D model",
             "takes": [
               "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "normal-map"
+            ],
+            "gives": "picture",
+            "id": "normal-map",
+            "label": "Make a normal map",
+            "takes": [
+              "picture"
             ]
           },
           {
@@ -6185,6 +6245,17 @@
           },
           {
             "actions": [
+              "normal-map"
+            ],
+            "gives": "picture",
+            "id": "normal-map",
+            "label": "Make a normal map",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
               "overlay"
             ],
             "gives": "picture",
@@ -6824,6 +6895,17 @@
             "label": "Check the 3D model",
             "takes": [
               "mesh"
+            ]
+          },
+          {
+            "actions": [
+              "normal-map"
+            ],
+            "gives": "picture",
+            "id": "normal-map",
+            "label": "Make a normal map",
+            "takes": [
+              "picture"
             ]
           },
           {
