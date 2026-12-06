@@ -102,11 +102,11 @@ function linkChip(link) {
 }
 
 function stepRow(sid, s, i) {
-  const locked = !s.available && s.status !== "done";
+  const locked = !s.available && s.status !== "done" && s.status !== "bypassed";
   const row = h("a", { class: "item step-row" + (locked ? " locked" : ""), href: `#/s/${sid}/step/${s.id}` },
     h("span", { class: "num st-" + (locked ? "locked" : s.status) }, s.status === "done" ? "✓" : String(i + 1)),
     h("div", { class: "grow" }, h("b", {}, s.label),
-      h("small", {}, locked ? `Finish ${s.blocked_by_label} first` : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
+      h("small", {}, s.status === "bypassed" ? "Switched off on this subject" : locked ? `Finish ${s.blocked_by_label} first` : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
     s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s));
   // A long press offers Edit to this step; a normal tap still opens it.
   return holdable(row, () => openEditSheet(s.label, human(sid), `#/s/${sid}/step/${s.id}`));

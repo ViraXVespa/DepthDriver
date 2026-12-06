@@ -985,6 +985,44 @@ class CableRefusal(unittest.TestCase):
                                           [{"kind": "still", "state": "pending"}]) or "")
 
 
+class ChainEdits(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.b = make_api(self.game, True).b  # practice mode: gating does not depend on it
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_bypassed_step_does_not_gate_later_steps(self):
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.studio.backend import ApiError
+
+        doc = Store(self.game, Layout.sim(self.game)).create("hero", "Test Hero")
+        doc["chain"] = {"edits": [{"op": "bypass", "step": "details"}]}
+        self.b.store.save(doc, propagate=False)
+        self.b.set_step(doc["id"], "start", {"action": "finish"})
+        rows = {r["id"]: r for r in self.b.step_states(self.b._load(doc["id"]))}
+        self.assertEqual(rows["details"]["status"], "bypassed")
+        self.assertFalse(rows["details"]["available"])
+        self.assertFalse(rows["details"]["can_finish"])
+        self.assertTrue(rows["body"]["available"])
+        self.assertIsNone(rows["body"]["blocked_by"])
+        with self.assertRaises(ApiError) as ctx:
+            self.b.check_step_job("mesh", doc["id"], "details", {})
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertIn("Details is switched off on this subject.", ctx.exception.message)
+
+    def test_bad_edits_cannot_be_saved(self):
+        from depthdriver.core.store import Layout, Store
+
+        doc = Store(self.game, Layout.sim(self.game)).create("hero", "Test Hero")
+        doc["chain"] = {"edits": [{"op": "bypass", "step": "nope"}]}
+        with self.assertRaises(ValueError) as ctx:
+            self.b.store.save(doc, propagate=False)
+        self.assertIn("there is no step 'nope' on a hero", str(ctx.exception))
+
+
 class Verify(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()

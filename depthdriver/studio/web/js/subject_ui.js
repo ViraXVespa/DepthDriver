@@ -5,7 +5,7 @@ import * as jobs from "./jobs.js";
 import { app, go } from "./state.js";
 import { basename, choose, closeSheet, h, holdable, openSheet, showError, toast } from "./ui.js";
 
-export const STATUS = { not_started: "Not started", in_progress: "In progress", needs_ok: "Needs your OK", done: "Done" };
+export const STATUS = { not_started: "Not started", in_progress: "In progress", needs_ok: "Needs your OK", done: "Done", bypassed: "Switched off" };
 export const PICTURE_STATE = { pending: "Waiting for your OK", approved: "Approved", rejected: "Rejected", hidden: "Hidden" };
 export const VIEW_WORD = { front: "Front", side: "Side", back: "Back", other: "Other" };
 
@@ -23,7 +23,7 @@ export async function loadSubject(id) { return get(`/subjects/${id}`); }
 export async function firstOpenStep(sid) {
   const res = await loadSubject(sid);
   if (!res.ok) return { href: `#/s/${sid}`, label: null };
-  const cur = (res.data.steps || []).find((s) => s.status !== "done");
+  const cur = (res.data.steps || []).find((s) => s.status !== "done" && s.status !== "bypassed");
   return cur ? { href: `#/s/${sid}/step/${cur.id}`, label: cur.label } : { href: `#/s/${sid}`, label: null };
 }
 
@@ -39,6 +39,7 @@ export function openEditSheet(title, detail, target) {
 }
 
 export function statusChip(step) {
+  if (step.status === "bypassed") return h("span", { class: "chip st-bypassed" }, "Switched off");
   if (!step.available && step.status !== "done") return h("span", { class: "chip locked" }, "Locked");
   return h("span", { class: "chip st-" + step.status }, STATUS[step.status]);
 }

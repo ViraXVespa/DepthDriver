@@ -119,6 +119,7 @@ details > summary { cursor: pointer; min-height: 44px; display: flex; align-item
 .thumb .view-tag { position: absolute; right: 4px; top: 4px; font-size: 10px; padding: 2px 6px; border-radius: 6px; background: #0f0d13cc; color: var(--text); text-transform: uppercase; letter-spacing: .04em; }
 /* Step flow */
 .chip.st-not_started { color: var(--muted); }
+.chip.st-bypassed { color: var(--muted); }
 .chip.st-in_progress { background: #1d2c40; border-color: var(--info); }
 .chip.st-needs_ok { background: #3d3418; border-color: var(--accent); color: var(--accent); }
 .chip.st-done { background: #183a26; border-color: var(--good); color: var(--good); }
