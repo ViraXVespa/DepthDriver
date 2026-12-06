@@ -31,6 +31,9 @@ Vira answered by annotating the list. Any question she did not annotate takes th
   through DepthDriver; the remaining old tools in the reference game are a separate cleanup there, for later.
 - **Tag picking (42):** suggested by a local model by default, for a person to accept; hand-written tags stay as
   an alternate route/option.
+- **SpriteKiln (2026-12-06):** ideas, approaches and model choices may be taken from SpriteKiln; its code,
+  workflow JSON and node implementations may not be copied into DepthDriver — SpriteKiln is GPLv3, DepthDriver
+  is Apache-2.0. See inspirations.md.
 - **Security contact (40):** viraxvespa@gmail.com. Private vulnerability reporting was chosen too; it was **not
   yet switched on** when this was written (the API call needs more permission than the available token has, so
   the repository owner turns it on in Settings, Code security). `SECURITY.md` offers the email now.

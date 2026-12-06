@@ -215,6 +215,14 @@ rows to a second brick.
 The protect list still applies: a protected subject keeps `edit`, `body`, `smooth` refused. A brick's actions are checked
 against `[[protect]]` like any other action.
 
+**AI-generated equipment layers** (SpriteKiln audit, 2026-12-06): to make a worn layer from a picture, re-dress
+every frame with klein from a reference picture of the item at the same seed, snap back to the base's exact grid,
+and keep only the pixels that differ from the base as a transparent layer — the layer sheet then matches the base
+sheet frame-for-frame. DepthDriver already has the pieces (`dd img diff`, `stack`, `fit-like`); the klein re-dress
+step and the layer-diff op are the missing pieces. Carry the documented limits over: AI re-dressing can wobble
+between frames, and parts hidden behind the body only appear where visible. Reimplement from scratch;
+SpriteKiln is GPLv3, so do not copy its code.
+
 ## 1.9 Worked example: the reference game's character type with bricks
 
 Today its `character.yaml` has details, body, model, portrait, traits, defaults, equipment, animation steps

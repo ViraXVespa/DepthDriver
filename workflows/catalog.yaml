@@ -257,7 +257,7 @@ workflows:
   family: wan
   vram_mib: null
   vram_est_mib: 14336   # upper end of the docs/VRAM.md estimate, not measured
-  note: Text encoder on the CPU, short clips. Wan 14B does not fit 16 GB.
+  note: Text encoder on the CPU, short clips. Wan 14B does not fit 16 GB. SpriteKiln tested and rejected the 5B (colour-corrupted video on MPS, slower than 14B Q4 + Lightning); evaluate 14B Q4 + Lightning alongside 5B before committing, measured on a real card. SpriteKiln's timings are Apple M5 Pro / MPS — relative costs only.
 # ---- audio ------------------------------------------------------------------------------------
 - id: stable-audio-3
   kind: audio

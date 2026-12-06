@@ -15,6 +15,8 @@ Scope: seven parts, each its own doc.
 
 Every open choice is in the numbered list in [design-questions.md](design-questions.md).
 
+Also: [External inspirations](inspirations.md) — what DepthDriver learned from SpriteKiln (2026-12-06), and the standing license rule (ideas only, never copy).
+
 Ground rules this design keeps:
 
 - **Workflow-first.** Anything that makes pixels, meshes, audio or video is a saved ComfyUI workflow (UI format,
