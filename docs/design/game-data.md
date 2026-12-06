@@ -118,6 +118,9 @@ mostly prose in `design/`.
     `Worn and weathered, {tags: worn_by}` and take the wearer's tags without copying them.
   - A name may have spaces around it (`{tags : worn_by}` reads the same). Relation names are the link names
     the game uses: lower-case words with underscores, like the ids in `relations.yaml`.
+  - In a recipe file, a prompt that names a filtered pool is quoted (`prompt: "… {tags: worn_by}"`): plain
+    YAML words cannot hold the `: ` inside the name, and an unquoted one is refused when the game loads,
+    like any other malformed recipe.
   - When the pool (or the named relation's part of it) is empty, the name expands to nothing and the prompt
     closes up around it — a recipe that names tags never fails a run just because a subject has none yet.
   - When the game declares its relations in `relations.yaml` and a recipe names one the game does not

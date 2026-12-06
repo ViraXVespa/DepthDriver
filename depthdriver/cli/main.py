@@ -21,7 +21,7 @@ from depthdriver.config.schema import validate
 from depthdriver.core import buildlist, catalog, profiles
 from depthdriver.core.check import run_check
 from depthdriver.core.status import Status
-from depthdriver.core.store import Layout
+from depthdriver.core.store import Layout, Store
 
 TEMPLATE_DIR = PKG_DIR / "templates" / "game"
 
@@ -434,7 +434,8 @@ def cmd_run(args) -> int:
               mask=Path(args.mask) if args.mask else None, seed=args.seed,
               workflow=args.workflow, adjust=args.adjust or "", prompt=args.prompt, negative=args.negative,
               set_widgets=_set_widgets(args.set), passes=tuple(args.passes.split(",")) if args.passes else None,
-              seconds=args.seconds, size=size, settings=settings or None, host=load_host())
+              seconds=args.seconds, size=size, settings=settings or None, host=load_host(),
+              store=Store(game, Layout.real(game)))
     try:
         plan = runner.run(game, args.kind, dry=args.dry_run, dest=Path(args.out) if args.out else None, **kw)
     except (runner.RunError, WorkflowError, ComfyError) as exc:

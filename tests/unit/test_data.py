@@ -208,6 +208,29 @@ class DataLayer(unittest.TestCase):
         self.assertEqual([t["tag"] for t in pool["tags"]], ["brave", "keeper", "ash"])
         self.assertEqual((pool["tags"][2]["from"], pool["tags"][2]["name"]),
                          ("lore/the-fall", "The Fall"))
+        # Each entry names the relation it came through, as graph names the link from
+        # this subject (a link in reads under its inverse); own tags name none.
+        self.assertEqual([t["rel"] for t in pool["tags"]], [None, None, "described_by"])
+
+    def test_known_relations_declared_and_undeclared(self):
+        from depthdriver.data import known_relations
+        self.assertEqual(known_relations(self.game),
+                         {"drops", "dropped_by", "carries", "carried_by", "uses", "used_by",
+                          "describes", "described_by", "related"})
+
+    def test_check_names_a_recipe_tag_relation_the_game_does_not_declare(self):
+        from depthdriver.core.check import recipe_tag_problems, run_check
+
+        recipe = self.root / "depthdriver/recipes/coin/art.yaml"
+        recipe.write_text("schema: dd.recipe/1\nrole: isolated\n"
+                          "prompt: \"One coin. {tags} {tags: carried_by} {tags: worn_by}\"\n"
+                          "negative: extra coins\nmodel: null\n", encoding="utf-8")
+        game = load_game(self.root)
+        problems = recipe_tag_problems(game)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("worn_by", problems[0])
+        self.assertIn("no relation with that name", problems[0])
+        self.assertTrue(any("worn_by" in p for p in run_check(game, "test")["problems"]))
 
 
 class DataCli(unittest.TestCase):
