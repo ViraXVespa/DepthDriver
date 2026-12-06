@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Click-through of the GitHub Pages demo build (Playwright, Pixel 7).
+
+    python tests/e2e/pages_demo.py [--out DIR] [--shots DIR] [--chrome PATH]
+
+Builds the demo into a temp dir (or --out), serves it over plain HTTP, and
+walks it in the browser: Home, a subject, a Generate job to completion,
+Coverage, Verify (mark one working), and filing a feedback report. Fails on
+page errors, console errors, failed requests, technical words on screen, or
+a step that does not finish. Nothing here touches the real studio: the demo
+is a static build with a JS shim answering the API.
+"""
+from __future__ import annotations
+
+import argparse
+import functools
+import http.server
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+
+try:
+    from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError  # noqa: E402
+except ImportError:
+    print(
+        "Playwright is not installed for this Python, so the demo click-through cannot run.\n"
+        "Run it with the repo's venv instead: .venv/bin/python tests/e2e/pages_demo.py",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+# Words that mean a screen leaked internals. Hidden "Details" panels are left out on purpose.
+TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wired\b|\bundefined\b|\bnull\b|\[object|[{}]")
+
+
+def retry(fn, *, attempts=3):
+    """Run fn, retrying transient Playwright timeouts on capture or navigation."""
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except PlaywrightTimeoutError:
+            if attempt == attempts - 1:
+                raise
+
+
+def serve(out: Path) -> tuple[http.server.ThreadingHTTPServer, str]:
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}"
+
+
+class Run:
+    def __init__(self, base: str, shots: Path) -> None:
+        self.base, self.shots = base, shots
+        self.errs: list[str] = []
+        self.fails: list[tuple[str, str]] = []
+        self.passed = 0
+        shots.mkdir(parents=True, exist_ok=True)
+
+    def step(self, name: str, fn) -> None:
+        try:
+            fn()
+            self.passed += 1
+            print("ok  ", name)
+        except Exception as e:  # noqa: BLE001
+            self.fails.append((name, repr(e)[:600]))
+            print("FAIL", name, repr(e)[:600])
+
+    def check(self, pg, name: str) -> None:
+        pg.wait_for_timeout(250)
+        plain = pg.evaluate("""() => { const v = document.querySelector('#view').cloneNode(true);
+            v.querySelectorAll('details.details, details.card.details').forEach(d => d.remove());
+            const s = document.querySelector('#sheet'); return [v.innerText, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
+        bad = TECH.findall(plain)
+        if bad:
+            raise AssertionError(f"technical words on {name}: {sorted(set(bad))}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", default="", help="use this demo build instead of building one")
+    parser.add_argument("--shots", default="e2e-shots/pages-demo", help="screenshots go here")
+    parser.add_argument("--chrome", default="", help="path to a Chromium binary (default: Playwright's)")
+    args = parser.parse_args()
+
+    tmp = None
+    out = Path(args.out) if args.out else None
+    if out is None:
+        tmp = Path(tempfile.mkdtemp(prefix="pages-demo-"))
+        out = tmp / "demo"
+        subprocess.run([sys.executable, "tools/build_pages_demo.py", "--out", str(out)],
+                       cwd=REPO, check=True, capture_output=True, text=True)
+    server, base = serve(out)
+    shots = Path(args.shots)
+    r = Run(base, shots)
+    try:
+        with sync_playwright() as p:
+            launch = {"executable_path": args.chrome} if args.chrome else {}
+            browser = p.chromium.launch(**launch)
+            ctx = browser.new_context(**p.devices["Pixel 7"])
+            pg = ctx.new_page()
+            pg.set_default_timeout(15000)
+            pg.on("console", lambda m: m.type == "error" and r.errs.append("console: " + m.text))
+            pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
+            pg.on("response", lambda resp: resp.status >= 400 and r.errs.append(
+                f"{resp.status} from {resp.request.method} {resp.url.replace(base, '')}"))
+            pg.on("requestfailed", lambda req: r.errs.append("request failed: " + req.url.replace(base, "")))
+
+            def go(url: str) -> None:
+                retry(lambda: pg.goto(base + url, wait_until="networkidle"))
+
+            def shot(name: str) -> None:
+                retry(lambda: pg.screenshot(path=str(shots / f"{name}.png"), full_page=True))
+
+            def home() -> None:
+                go("/#/")
+                pg.get_by_text("Sim Hero", exact=False).first.wait_for()
+                assert pg.locator("#sim-banner").is_visible(), "practice banner hidden"
+                assert "Practice mode" in pg.locator("#sim-banner").inner_text()
+                r.check(pg, "home")
+
+            r.step("home renders with demo subjects and the practice banner", home)
+
+            def subject() -> None:
+                pg.get_by_text("Sim Hero", exact=True).first.click()
+                pg.locator('a[href="#/s/sim-hero/step/body"]').first.wait_for()
+                r.check(pg, "subject")
+                shot("subject")
+
+            r.step("subject page renders its steps", subject)
+
+            def approve_steps() -> None:
+                # Steps open in order: approve Start, then fill in Details and approve it, and Body opens.
+                pg.locator('a[href="#/s/sim-hero/step/start"]').first.click()
+                pg.get_by_text("Step 1 of 5", exact=False).first.wait_for()
+                pg.get_by_role("button", name="Approve this step").first.click()
+                pg.get_by_text("Step 2 of 5", exact=False).first.wait_for()
+                # The field's label is a plain span, not a <label>, so find the textarea by its field.
+                pg.locator("div.field", has_text="What it is").locator("textarea").fill(
+                    "A small hero with a sword, drawn for the demo.")
+                # The editor autosaves on blur, and the approve button's save refuses
+                # while a save is in flight, so wait for the autosave's "Saved" toast first.
+                # (There is no network request to wait on: the demo shim answers in memory.)
+                pg.keyboard.press("Tab")
+                pg.locator("#toast", has_text="Saved").wait_for(timeout=5000)
+                pg.get_by_role("button", name="Approve this step").first.click()
+                pg.get_by_text("Step 3 of 5", exact=False).first.wait_for()
+                pg.get_by_text("More actions", exact=False).first.wait_for()
+                r.check(pg, "steps approved")
+
+            r.step("approving Start and Details opens the Body step", approve_steps)
+
+            def generate() -> None:
+                pg.get_by_text("More actions", exact=False).first.click()
+                pg.get_by_text("Make pictures", exact=True).first.click()
+                pg.get_by_role("button", name="Make pictures").first.wait_for()
+                pg.get_by_role("button", name="Make pictures").first.click()
+                # The job page: wait until the run finishes.
+                pg.get_by_text("Finished", exact=False).first.wait_for(timeout=30000)
+                assert "Did that work?" in pg.locator("#view").inner_text()
+                r.check(pg, "job")
+                shot("job-done")
+
+            r.step("generate job runs to completion and asks Did that work", generate)
+
+            def answer() -> None:
+                pg.get_by_role("button", name="It worked").first.click()
+                pg.get_by_text("You said", exact=False).first.wait_for()
+                r.check(pg, "job answered")
+
+            r.step("answering Did that work marks the run", answer)
+
+            def coverage() -> None:
+                go("/#/coverage")
+                pg.get_by_text("Game slots", exact=False).first.wait_for()
+                pg.get_by_role("button", name="Build list").first.click()
+                pg.get_by_text("Working", exact=False).first.wait_for()
+                assert "Working" in pg.locator("#view").inner_text()
+                r.check(pg, "coverage")
+                shot("coverage-build")
+
+            r.step("coverage renders slots and the build list", coverage)
+
+            def verify() -> None:
+                go("/#/verify")
+                pg.get_by_text("checked", exact=False).first.wait_for()
+                before = pg.locator("#view").inner_text()
+                pg.get_by_role("button", name="It works").first.click()
+                pg.wait_for_timeout(1000)
+                after = pg.locator("#view").inner_text()
+                assert before != after, "verify list did not change after marking one working"
+                r.check(pg, "verify")
+                shot("verify")
+
+            r.step("verify renders and marking one working moves it", verify)
+
+            def feedback() -> None:
+                go("/#/feedback")
+                pg.get_by_text("Demo report", exact=False).first.wait_for()
+                pg.locator("#feedback-btn").click()
+                pg.get_by_placeholder("What is missing, wrong, or could be better?").wait_for(timeout=5000)
+                pg.get_by_placeholder("What is missing, wrong, or could be better?").fill(
+                    "Demo click-through: the hero picture looks fine.")
+                pg.get_by_role("button", name="Send the report").click()
+                pg.get_by_text("Report saved", exact=False).first.wait_for()
+                # The "See your reports" link points at the page we are already on,
+                # so it does not re-render: go away and back to see the new report.
+                pg.get_by_role("link", name="See your reports").click()
+                go("/#/")
+                go("/#/feedback")
+                pg.get_by_text("Demo click-through", exact=False).first.wait_for()
+                r.check(pg, "feedback")
+
+            r.step("filing a feedback report shows it in the list", feedback)
+            browser.close()
+    finally:
+        server.shutdown()
+        if tmp is not None:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    for e in r.errs:
+        print("ERR ", e)
+        r.fails.append(("page/console/network", e))
+    print(f"{r.passed} passed, {len(r.fails)} failed")
+    return 1 if r.fails else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
