@@ -3624,6 +3624,123 @@
       "slime": "Tiny test sprite."
     }
   },
+  "scenarios": {
+    "broken": [],
+    "reports": {
+      "hero-and-coin": {
+        "conflicts": [],
+        "fits": "Measured on a PC like yours (16 GB)",
+        "have": [
+          {
+            "id": "hero",
+            "kind": "type",
+            "ref": "hero@1",
+            "words": "Hero type"
+          },
+          {
+            "id": "coin",
+            "kind": "type",
+            "ref": "coin@1",
+            "words": "Coin type"
+          },
+          {
+            "id": "still",
+            "kind": "kind",
+            "ref": "still",
+            "words": "still work (Picture from a description (Qwen Image))"
+          }
+        ],
+        "kinds": [
+          {
+            "kind": "still",
+            "state": "working",
+            "words": "still: Picture from a description (Qwen Image) \u2014 Working",
+            "workflow": "qwen-int8",
+            "workflow_label": "Picture from a description (Qwen Image)"
+          }
+        ],
+        "label": "A hero who carries a coin",
+        "makes": [
+          {
+            "as": "hero",
+            "type": "hero"
+          },
+          {
+            "as": "coin",
+            "link": {
+              "rel": "carried_by",
+              "to": "hero"
+            },
+            "type": "coin"
+          }
+        ],
+        "makes_words": "Makes a hero, and a coin carried by the hero",
+        "not_available": [],
+        "notes": [],
+        "problems": [],
+        "route_label": "",
+        "scenario": {
+          "asks": [
+            "hero with a coin",
+            "hero and coin",
+            "a hero who carries a coin"
+          ],
+          "fits": [
+            "16gb"
+          ],
+          "id": "hero-and-coin",
+          "label": "A hero who carries a coin",
+          "makes": [
+            {
+              "as": "hero",
+              "type": "hero"
+            },
+            {
+              "as": "coin",
+              "link": {
+                "rel": "carried_by",
+                "to": "hero"
+              },
+              "type": "coin"
+            }
+          ],
+          "notes": [],
+          "schema": "dd.scenario/1",
+          "styles": [
+            "any"
+          ],
+          "uses": {
+            "bricks": [],
+            "kinds": [
+              "still"
+            ],
+            "ops": [],
+            "types": [
+              "hero@1",
+              "coin@1"
+            ]
+          },
+          "version": "1.0.0"
+        },
+        "styles": "Works with any style pack",
+        "would_add": []
+      }
+    },
+    "scenarios": [
+      {
+        "asks": [
+          "hero with a coin",
+          "hero and coin",
+          "a hero who carries a coin"
+        ],
+        "id": "hero-and-coin",
+        "label": "A hero who carries a coin",
+        "path": "depthdriver/scenarios/hero-and-coin.yaml",
+        "source": "game",
+        "version": "1.0.0"
+      }
+    ]
+  },
   "shows": {
     "sim-coin": {
       "chain_info": {
@@ -6761,21 +6878,25 @@
         {
           "from": "coin/sim-coin",
           "name": "Sim Coin",
+          "rel": null,
           "tag": "coin"
         },
         {
           "from": "coin/sim-coin",
           "name": "Sim Coin",
+          "rel": null,
           "tag": "shiny"
         },
         {
           "from": "hero/sim-hero",
           "name": "Sim Hero",
+          "rel": "used_by",
           "tag": "hero"
         },
         {
           "from": "hero/sim-hero",
           "name": "Sim Hero",
+          "rel": "used_by",
           "tag": "tiny"
         }
       ]
@@ -6785,26 +6906,31 @@
         {
           "from": "hero/sim-hero",
           "name": "Sim Hero",
+          "rel": null,
           "tag": "hero"
         },
         {
           "from": "hero/sim-hero",
           "name": "Sim Hero",
+          "rel": null,
           "tag": "tiny"
         },
         {
           "from": "coin/sim-coin",
           "name": "Sim Coin",
+          "rel": "uses",
           "tag": "coin"
         },
         {
           "from": "coin/sim-coin",
           "name": "Sim Coin",
+          "rel": "uses",
           "tag": "shiny"
         },
         {
           "from": "slime/sim-slime",
           "name": "Sim Slime",
+          "rel": "uses",
           "tag": "slime"
         }
       ]
@@ -6817,16 +6943,19 @@
         {
           "from": "slime/sim-slime",
           "name": "Sim Slime",
+          "rel": null,
           "tag": "slime"
         },
         {
           "from": "slime/sim-slime",
           "name": "Sim Slime",
+          "rel": null,
           "tag": "tiny"
         },
         {
           "from": "hero/sim-hero",
           "name": "Sim Hero",
+          "rel": "used_by",
           "tag": "hero"
         }
       ]
