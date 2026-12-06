@@ -14,6 +14,7 @@ actions:
     label: Read the reference picture
     about: Reads a reference picture and writes down what it shows.
     makes: still
+    takes: picture
     gpu: true
     subject: required
     recipe: false
@@ -28,6 +29,7 @@ actions:
     label: Make pictures
     about: Makes new pictures from this step's description and settings.
     makes: still
+    takes: none
     gpu: true
     subject: required
     recipe: true
@@ -46,6 +48,7 @@ actions:
     label: Auto-tune a picture
     about: Checks a picture and changes it until the checklist passes, or it runs out of tries.
     makes: still
+    takes: picture
     gpu: true
     subject: optional
     recipe: true
@@ -76,6 +79,7 @@ actions:
     label: Check a picture
     about: Checks a picture against a checklist and says what missed.
     makes: check
+    takes: picture
     gpu: true
     subject: optional
     recipe: false
@@ -102,6 +106,7 @@ actions:
     label: Center and trim a picture
     about: Centers the picture and trims the empty edges.
     makes: still
+    takes: picture
     gpu: false
     subject: optional
     recipe: false
@@ -125,6 +130,7 @@ actions:
     label: Measure proportions
     about: Measures a picture or 3D model against this subject's allowed ranges.
     makes: check
+    takes: [picture, mesh]
     gpu: false
     subject: required
     recipe: false
@@ -149,6 +155,7 @@ actions:
     label: Make the four body pictures
     about: Makes the four body pictures (front, left, back, right), then the 3D body from the front.
     makes: still
+    takes: none
     gpu: true
     subject: required
     recipe: false
@@ -167,6 +174,7 @@ actions:
     label: Build the 3D body
     about: Builds the 3D body from approved pictures. The standard way uses one front picture.
     makes: mesh
+    takes: picture
     gpu: true
     subject: required
     recipe: false
@@ -207,6 +215,7 @@ actions:
     label: Check the 3D model
     about: Checks the 3D model is one clean piece of the right height. Not a look approval.
     makes: check
+    takes: mesh
     gpu: false
     subject: optional
     recipe: false
@@ -226,6 +235,7 @@ actions:
     label: Change something
     about: Draws a change on a whole-body picture, then updates a copy of the 3D model to match.
     makes: mesh
+    takes: mesh
     gpu: true
     subject: required
     recipe: false
@@ -264,6 +274,7 @@ actions:
     label: Make a variant
     about: Makes a changed copy of a picture you approved.
     makes: still
+    takes: picture
     gpu: true
     subject: required
     recipe: true
@@ -286,6 +297,7 @@ actions:
     label: Make the inventory icon
     about: Makes the small inventory icon.
     makes: still
+    takes: none
     gpu: true
     subject: required
     recipe: true
@@ -303,6 +315,7 @@ actions:
     label: Make the worn pictures
     about: Makes the worn and held pictures for every facing.
     makes: still
+    takes: picture
     gpu: true
     subject: required
     recipe: false
@@ -326,6 +339,7 @@ actions:
     label: Make a seamless tile
     about: Makes a ground or wall tile that repeats without seams.
     makes: still
+    takes: none
     gpu: true
     subject: required
     recipe: false
@@ -350,6 +364,7 @@ actions:
     label: Make Wang tileset
     about: Makes a tileset that blends where two materials meet.
     makes: still
+    takes: none
     gpu: false
     needs: gpu
     subject: required
@@ -411,6 +426,7 @@ actions:
     label: Make reference frames
     about: Picks a few key poses for an animation.
     makes: still
+    takes: clip
     gpu: false
     subject: required
     recipe: false
@@ -429,6 +445,7 @@ actions:
     label: Make the animation
     about: Makes one animation from the approved 3D model, for every facing.
     makes: clip
+    takes: mesh
     gpu: true
     subject: required
     recipe: false
@@ -447,6 +464,7 @@ actions:
     label: Probe the rigger
     about: Says what the auto-rigger still needs. It does not rig yet.
     makes: check
+    takes: none
     gpu: false
     subject: required
     recipe: false
@@ -464,6 +482,7 @@ actions:
     label: Prepare a video seed
     about: Prepares a picture and a description for a short video. It does not make the video yet.
     makes: still
+    takes: picture
     gpu: false
     needs: gpu
     subject: required
@@ -508,6 +527,7 @@ actions:
     label: Make flat frames
     about: Makes animation frames from one picture.
     makes: clip
+    takes: picture
     gpu: true
     subject: required
     recipe: false
@@ -530,6 +550,7 @@ actions:
     label: Turn into pixel art
     about: Shrinks the picture to game size and keeps its colours clean.
     makes: still
+    takes: picture
     gpu: false
     subject: required
     recipe: false
@@ -549,6 +570,7 @@ actions:
     label: Pack the frames for the game
     about: Packs the approved animations into sheets for the game.
     makes: data
+    takes: clip
     gpu: false
     subject: required
     recipe: false
@@ -564,6 +586,7 @@ actions:
     label: Make a sound
     about: Makes a sound effect from a description.
     makes: sound
+    takes: none
     gpu: true
     subject: required
     recipe: false
@@ -585,6 +608,7 @@ actions:
     label: Preview in the game
     about: Shows what you changed, before and after.
     makes: still
+    takes: picture
     gpu: false
     needs: gpu
     subject: required
@@ -600,6 +624,7 @@ actions:
     label: Send to the game
     about: Writes everything approved into the game's files.
     makes: data
+    takes: [picture, mesh, clip, sound]
     gpu: false
     subject: required
     recipe: false
@@ -620,6 +645,7 @@ actions:
     label: Correct
     about: Turns what a check missed into prompt changes. Makes no picture.
     makes: check
+    takes: picture
     gpu: true
     subject: optional
     recipe: false
