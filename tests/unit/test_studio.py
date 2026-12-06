@@ -6,8 +6,10 @@ import time
 import unittest
 from http.client import HTTPConnection
 from pathlib import Path
+from unittest import mock
 
 from depthdriver.config.load import load_game
+from depthdriver.studio import fakes
 from depthdriver.studio.server import make_api, make_server, simulate_on
 from tests.helpers import REPO, cleanup, fresh_game
 from tests.walk import Walk
@@ -117,16 +119,27 @@ class PracticeWalk(unittest.TestCase):
         self.assertEqual(gen["status"], "done", gen)
         pic = gen["result"]["added"][0]["path"]
         seed = gen["result"]["used"][0]["seed"]
-        # A tune run stops early when a turn passes, and the fake review passes by
-        # luck, so a two-turn run is not guaranteed: retry until one happens.
-        job = None
-        for _ in range(5):
-            attempt = w.run("hero", "tune", "body", {"image": pic, "role": "isolated", "turns": 2})
-            self.assertEqual(attempt["status"], "done", attempt)
-            if len(attempt["result"]["used"]) == 2:
-                job = attempt
-                break
-        self.assertIsNotNone(job, "no two-turn tune run in 5 tries")
+        # A tune run stops early when a turn passes, and the fake review's luck is
+        # seeded from the job's random id, so whether turn 1 passes is chance:
+        # with this game's four checks it passes about one time in three, and five
+        # retries still fail about three runs in a thousand. Make turn 1 fail by
+        # construction instead: stub the fake review so its first call fails
+        # (fail_rate 1.0 fails every check, in the real review shape). The sim
+        # force-passes turn 2, so the run always takes both turns and the seed
+        # progression below is always what is exercised.
+        real_review = fakes.review
+        calls = {"n": 0}
+
+        def first_turn_fails(checks, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return real_review(checks, seed=0, fail_rate=1.0)
+            return real_review(checks, **kwargs)
+
+        with mock.patch.object(fakes, "review", first_turn_fails):
+            job = w.run("hero", "tune", "body", {"image": pic, "role": "isolated", "turns": 2})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(len(job["result"]["used"]), 2, job)
         self.assertEqual(w.bad, [])
         self.assertEqual(job["result"]["seed"], seed)
         self.assertEqual([u["seed"] for u in job["result"]["used"]], [seed, seed + 1])
