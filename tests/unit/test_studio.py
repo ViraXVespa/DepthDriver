@@ -117,8 +117,16 @@ class PracticeWalk(unittest.TestCase):
         self.assertEqual(gen["status"], "done", gen)
         pic = gen["result"]["added"][0]["path"]
         seed = gen["result"]["used"][0]["seed"]
-        job = w.run("hero", "tune", "body", {"image": pic, "role": "isolated", "turns": 2})
-        self.assertEqual(job["status"], "done", job)
+        # A tune run stops early when a turn passes, and the fake review passes by
+        # luck, so a two-turn run is not guaranteed: retry until one happens.
+        job = None
+        for _ in range(5):
+            attempt = w.run("hero", "tune", "body", {"image": pic, "role": "isolated", "turns": 2})
+            self.assertEqual(attempt["status"], "done", attempt)
+            if len(attempt["result"]["used"]) == 2:
+                job = attempt
+                break
+        self.assertIsNotNone(job, "no two-turn tune run in 5 tries")
         self.assertEqual(w.bad, [])
         self.assertEqual(job["result"]["seed"], seed)
         self.assertEqual([u["seed"] for u in job["result"]["used"]], [seed, seed + 1])
