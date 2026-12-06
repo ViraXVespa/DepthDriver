@@ -370,6 +370,7 @@ items:
 - id: mcp-brick-list
   title: List bricks from the MCP server
   needs: none
+  status: done
   area: agents
   priority: low
   want: >-
@@ -381,6 +382,7 @@ items:
 - id: mcp-check-tool
   title: Structured check tool on the MCP server
   needs: none
+  status: done
   area: agents
   priority: medium
   want: >-
@@ -393,6 +395,7 @@ items:
 - id: mcp-job-control
   title: Job control on the MCP server
   needs: gpu
+  status: pending-verification
   area: agents
   priority: medium
   want: >-

@@ -68,6 +68,33 @@ class McpCase(unittest.TestCase):
             return {"isError": True, "text": content[0]["text"]}
         return json.loads(content[0]["text"])
 
+    def call_server(self, server, name, args=None, mid=1):
+        """One tools/call through one Server, so a job started in one call is
+        watched in the next (a fresh Server per call would re-read the jobs
+        file and call a running job lost)."""
+        req = {"jsonrpc": "2.0", "id": mid, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        line = server.handle(json.dumps(req))
+        row = json.loads(line)
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def _watch(self, server, jid, want=("done", "failed", "error", "cancelled"), timeout=30):
+        """Poll `job` until the job reaches a finished status; returns the view."""
+        import time
+        deadline = time.time() + timeout
+        view = None
+        while time.time() < deadline:
+            view = self.call_server(server, "job", {"id": jid})["job"]
+            if view["status"] in want:
+                return view
+            time.sleep(0.2)
+        self.fail(f"job {jid} never finished: {view}")
+
     def req(self, mid, method, params=None):
         return {"jsonrpc": "2.0", "id": mid, "method": method, "params": params or {}}
 
@@ -100,8 +127,9 @@ class McpCase(unittest.TestCase):
         got = self.drive(self.req(1, "tools/list"))
         names = [t["name"] for t in got[1]["result"]["tools"]]
         for want in ("get", "get_many", "find", "set", "set_many", "link", "graph", "upload_lore", "tag_pool",
-                     "catalog_actions", "catalog_workflows", "catalog_types", "brick",
-                     "build", "build_section", "roadmap", "roadmap_item",
+                     "catalog_actions", "catalog_workflows", "catalog_types", "brick", "bricks",
+                     "build", "build_section", "roadmap", "roadmap_item", "check",
+                     "job_start", "job", "jobs", "job_cancel",
                      "status", "mark", "mark_note_delete", "verify",
                      "feedback", "feedback_report", "feedback_seen",
                      "img_info", "img_crop", "img_diff", "img_filter"):
@@ -280,6 +308,69 @@ class McpCase(unittest.TestCase):
         out = self.call("check", {})
         self.assertFalse(out["ok"])
         self.assertTrue(any("unknown-op" in p for p in out["problems"]), out["problems"])
+
+    # ---- job control -----------------------------------------------------------
+
+    def _sim_server(self):
+        """A write-mode Server over practice mode, with a Gold coin ready to generate on."""
+        from depthdriver.studio.sim import SimBackend
+        from tests.walk import Walk
+        server = Server(SimBackend(self.game), write=True)
+        w = Walk(server.api, "mcp-jobs")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        self.assertEqual(w.bad, [], w.bad)
+        return server
+
+    def test_job_start_watch_and_list_in_practice_mode(self):
+        server = self._sim_server()
+        out = self.call_server(server, "job_start",
+                               {"cmd": "generate", "subject": "gold", "step": "art", "args": {"count": 2}})
+        self.assertNotIn("isError", out, out)
+        jid = out["job"]["id"]
+        self.assertIn(out["job"]["status"], ("queued", "running"))
+        view = self._watch(server, jid)
+        self.assertEqual(view["status"], "done", view)
+        self.assertTrue(view["result"]["ok"])
+        self.assertTrue(view["result"]["simulated"])
+        listed = self.call_server(server, "jobs", {})
+        self.assertIn(jid, [j["id"] for j in listed["jobs"]])
+        self.assertEqual(listed["total"], 1)
+
+    def test_job_cancel_stops_a_running_job(self):
+        import os
+        from unittest import mock
+        server = self._sim_server()
+        with mock.patch.dict("os.environ", {"DD_SIM_DELAY": "5"}):
+            out = self.call_server(server, "job_start",
+                                   {"cmd": "generate", "subject": "gold", "step": "art", "args": {"count": 2}})
+            jid = out["job"]["id"]
+            self.call_server(server, "job_cancel", {"id": jid})
+            view = self._watch(server, jid, want=("cancelled",), timeout=10)
+            self.assertEqual(view["status"], "cancelled")
+
+    def test_job_start_and_cancel_need_write(self):
+        from depthdriver.studio.sim import SimBackend
+        server = Server(SimBackend(self.game))  # read-only
+        out = self.call_server(server, "job_start",
+                               {"cmd": "generate", "subject": "gold", "step": "art"})
+        self.assertTrue(out.get("isError"))
+        self.assertIn("read-only", out["text"])
+        out = self.call_server(server, "job_cancel", {"id": "abc"})
+        self.assertTrue(out.get("isError"))
+        self.assertIn("read-only", out["text"])
+
+    def test_job_start_refuses_an_unknown_command_and_job_an_unknown_id(self):
+        from depthdriver.studio.sim import SimBackend
+        server = Server(SimBackend(self.game), write=True)
+        out = self.call_server(server, "job_start",
+                               {"cmd": "nope", "subject": "gold", "step": "art"})
+        self.assertTrue(out.get("isError"))
+        self.assertIn("unknown command", out["text"])
+        out = self.call_server(server, "job", {"id": "deadbeefcafe"})
+        self.assertTrue(out.get("isError"))
+        self.assertIn("no such job", out["text"])
 
     def test_build_and_roadmap(self):
         build = self.call("build", {})
