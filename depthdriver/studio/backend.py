@@ -421,8 +421,6 @@ class Backend:
                         parts.append(row["label"])
         if loc.get("action"):
             parts.append(flow.action_labels().get(str(loc["action"]), str(loc["action"])))
-        if loc.get("image"):
-            parts.append(Path(str(loc["image"])).name)
         if parts:
             return " › ".join(parts)
         return {"": "Home", "/": "Home", "/coverage": "Coverage", "/verify": "Verify", "/jobs": "Jobs",
