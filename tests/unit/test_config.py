@@ -235,7 +235,7 @@ class Catalogs(unittest.TestCase):
                           "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "none"),
-                         ["export", "frame", "keyframes", "mesh", "palette-snap", "pixel", "proportion", "rig", "sheet"])
+                         ["export", "frame", "keyframes", "mesh", "normal-map", "palette-snap", "pixel", "proportion", "rig", "sheet"])
         # Every spec item carries needs; a missing value fails the schema, so new items cannot
         # sneak in unlabelled.
         items = {i["id"]: i for i in buildlist.spec()["items"]}
@@ -326,14 +326,16 @@ class Catalogs(unittest.TestCase):
         # no-hardware action is wired), so it is not re-pinned here.
         self.assertLess(acts.index("### M6"), acts.index("(`wang`"))
         self.assertLess(acts.index("(`wang`"), acts.index("### M7"))
-        # Open spec items group by milestone (M10, M3, M4, M5, M8) then Not scheduled, and keep the
-        # needs split inside each group. M10 is the current phase (no GPU needed); M3 holds the
-        # GPU picture work and the VRAM measurement; Not scheduled keeps only the two deliberate
+        # Open spec items group by milestone (M3, M4, M5, M8) then Not scheduled, and keep the
+        # needs split inside each group. M10 has no open items left (normal-maps, its last one,
+        # is done), so the first group is M3, which holds the GPU picture work and the VRAM
+        # measurement; its first item in catalog order is starter-model, which takes the pin
+        # normal-maps held. Not scheduled keeps only the two deliberate
         # leftovers (mcp-job-control is pending verification, interaction-history is deferred).
-        self.assertLess(items.index("### M10"), items.index("### M3"))
+        self.assertNotIn("### M10", items)
         self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
-        self.assertLess(items.index("### M10"), items.index("(`normal-maps`"))
-        self.assertLess(items.index("(`normal-maps`"), items.index("### M3"))
+        self.assertLess(items.index("### M3"), items.index("(`starter-model`"))
+        self.assertLess(items.index("(`starter-model`"), items.index("### M4"))
         self.assertLess(items.index("### M3"), items.index("(`measure-estimates`"))
         self.assertLess(items.index("### Not scheduled"), items.index("(`mcp-job-control`"))
         self.assertLess(items.index("### Not scheduled"), items.index("(`interaction-history`"))
@@ -387,9 +389,9 @@ class Catalogs(unittest.TestCase):
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
         # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
-        # M1: export; M5: mesh, proportion; M7: keyframes, rig; M8: sheet; M10: palette-snap).
+        # M1: export; M5: mesh, proportion; M7: keyframes, rig; M8: sheet; M10: palette-snap, normal-map).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["export", "frame", "generate", "icon", "keyframes", "mesh", "palette-snap", "pixel",
+                         ["export", "frame", "generate", "icon", "keyframes", "mesh", "normal-map", "palette-snap", "pixel",
                           "proportion", "rig", "sheet", "variant"])
 
     def test_every_action_kind_has_a_workflow(self):
