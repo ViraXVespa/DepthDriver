@@ -105,6 +105,96 @@ class Loading(unittest.TestCase):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
 
 
+class StyleLoras(unittest.TestCase):
+    def test_fixture_lock_names_a_lora(self):
+        g = load_game(MINIGAME)
+        self.assertEqual(g.style_for("hero")["loras"], [{"name": "tiny-test-style.safetensors", "strength": 0.7}])
+
+    def test_style_lora_extend_and_replace(self):
+        root = fresh_game()
+        try:
+            toml = root / "depthdriver.toml"
+            text = toml.read_text(encoding="utf-8")
+            text = text.replace('loras = [{name = "tiny-test-style.safetensors", strength = 0.7}]',
+                                'loras = [{name = "tiny-test-style.safetensors", strength = 0.7},\n'
+                                '         {name = "second-style.safetensors", strength = 0.4}]')
+            text = text.replace('[style.types.coin]\nmode = "replace"',
+                                '[style.types.coin]\nmode = "replace"\nloras = [{name = "coin-only.safetensors"}]')
+            toml.write_text(text, encoding="utf-8")
+            g = load_game(root)
+            self.assertEqual(g.problems, [], g.problems)
+            self.assertEqual([l["name"] for l in g.style_for("hero")["loras"]],
+                             ["tiny-test-style.safetensors", "second-style.safetensors"])
+            self.assertEqual(g.style_for("coin")["loras"], [{"name": "coin-only.safetensors", "strength": 1.0}])
+        finally:
+            cleanup(root)
+
+    def test_duplicate_lora_name_is_a_problem(self):
+        root = fresh_game()
+        try:
+            toml = root / "depthdriver.toml"
+            toml.write_text(toml.read_text(encoding="utf-8").replace(
+                'loras = [{name = "tiny-test-style.safetensors", strength = 0.7}]',
+                'loras = [{name = "tiny-test-style.safetensors", strength = 0.7},\n'
+                '         {name = "tiny-test-style.safetensors", strength = 0.2}]'), encoding="utf-8")
+            g = load_game(root)
+            self.assertIn("LoRA 'tiny-test-style.safetensors' is listed twice", "\n".join(g.problems))
+        finally:
+            cleanup(root)
+
+    def test_schema_refuses_bad_loras(self):
+        from depthdriver.config.load import validate_loras
+
+        base = {"schema": "dd.config/1", "name": "x", "style": {}}
+        for bad in ([{"name": "dir/a.safetensors"}], [{"name": "a.safetensors", "strength": 1.5}],
+                    [{"strength": 0.5}], [{"name": "a.safetensors", "file": "x"}]):
+            self.assertTrue(validate(dict(base, style={"loras": bad}), "config"))
+        for bad, words in (([{"name": "dir/a.safetensors"}], "not a path"),
+                           ([{"name": "a.safetensors", "strength": 2}], "0 to 1"),
+                           ([{"name": "a.safetensors"}, {"name": "a.safetensors"}], "listed twice"),
+                           ([{"name": ""}], "must name a file")):
+            with self.assertRaisesRegex(ValueError, words):
+                validate_loras(bad)
+        self.assertEqual(validate_loras([{"name": "a.safetensors"}]),
+                         [{"name": "a.safetensors", "strength": 1.0}])
+
+    def test_set_style_loras_writes_and_clears(self):
+        from depthdriver.config.load import set_style_loras
+
+        root = fresh_game()
+        try:
+            toml = root / "depthdriver.toml"
+            before = toml.read_text(encoding="utf-8")
+            self.assertTrue(set_style_loras(root, [{"name": "new-style.safetensors", "strength": 0.5}]))
+            text = toml.read_text(encoding="utf-8")
+            self.assertIn("# A tiny fake game", text, "the game's own file keeps its comments")
+            self.assertIn('loras = [{name = "new-style.safetensors", strength = 0.5}]', text)
+            self.assertEqual(load_game(root).style_for("hero")["loras"],
+                             [{"name": "new-style.safetensors", "strength": 0.5}])
+            self.assertTrue(set_style_loras(root, []))
+            self.assertNotIn("loras", toml.read_text(encoding="utf-8"))
+            self.assertFalse(set_style_loras(root, []), "clearing an empty lock changes nothing")
+            self.assertEqual(load_game(root).problems, [])
+            self.assertIn('prompt = "Tiny test sprite."', toml.read_text(encoding="utf-8"))
+            self.assertNotEqual(before, toml.read_text(encoding="utf-8"))
+        finally:
+            cleanup(root)
+
+    def test_set_style_loras_refuses_bad_entries(self):
+        from depthdriver.config.load import set_style_loras
+
+        root = fresh_game()
+        try:
+            toml = root / "depthdriver.toml"
+            before = toml.read_text(encoding="utf-8")
+            for bad in ([{"name": "dir/a.safetensors"}], [{"name": "a.safetensors", "strength": 2}]):
+                with self.assertRaises(ValueError):
+                    set_style_loras(root, bad)
+            self.assertEqual(toml.read_text(encoding="utf-8"), before, "a refused write leaves the file alone")
+        finally:
+            cleanup(root)
+
+
 class Catalogs(unittest.TestCase):
     def test_actions_and_workflows_validate(self):
         self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()}, "actions"), [])
