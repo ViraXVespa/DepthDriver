@@ -31,8 +31,12 @@ MAX_UPLOAD = 25 * 1024 * 1024
 SETTING_KEYS = ("seed", "strength", "steps", "width", "height")
 # In-studio gap/feedback reports: one JSON file per report, never a mark and never sent anywhere.
 FEEDBACK_SCHEMA = "dd.feedback/1"
-FEEDBACK_KINDS = {"gap": "Gap", "bug": "Bug", "feedback": "Feedback"}
+FEEDBACK_KINDS = {"gap": "Gap", "bug": "Bug", "feedback": "Feedback", "checker-miss": "Checker miss"}
 FEEDBACK_WORDS_MAX = 2000
+# A checker miss about a problem the checklist does not list has no trait of its own.
+CHECKER_MISS_UNLISTED = "not listed"
+CHECKER_MISS_TRAIT_MAX = 200
+CHECKER_MISS_SAID_MAX = 500
 # What one workflow kind makes, in the words the Verify screen uses.
 KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
               "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
@@ -388,6 +392,19 @@ class Backend:
     def feedback_new_count(self) -> int:
         return sum(1 for r in self.feedback_list() if r.get("state") == "new")
 
+    def checker_miss_counts(self) -> list[dict]:
+        """Checker misses counted per trait, most-missed first. A miss about a problem
+        the checklist does not list counts under \"not listed\", so it shows up as a gap
+        of its own. Seen or not, a miss still counts: it says how often the checker was
+        wrong, not whether someone has read the report."""
+        counts: dict[str, int] = {}
+        for r in self.feedback_list():
+            if r.get("kind") != "checker-miss":
+                continue
+            trait = str(r.get("trait") or CHECKER_MISS_UNLISTED).strip() or CHECKER_MISS_UNLISTED
+            counts[trait] = counts.get(trait, 0) + 1
+        return [{"trait": t, "count": n} for t, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+
     def _feedback_where(self, loc: dict) -> str:
         """The location in plain words: subject name, step label, action — or the view name."""
         parts = []
@@ -412,17 +429,32 @@ class Backend:
     def file_feedback(self, body: dict) -> dict:
         kind = str(body.get("kind") or "")
         if kind not in FEEDBACK_KINDS:
-            raise ApiError(400, "pick Gap, Bug or Feedback")
+            raise ApiError(400, "pick Gap, Bug, Feedback or Checker miss")
         words = str(body.get("words") or "").strip()
         if not words:
             raise ApiError(400, "write what is wrong first")
         if len(words) > FEEDBACK_WORDS_MAX:
             raise ApiError(400, f"keep it under {FEEDBACK_WORDS_MAX} characters")
+        # A checker miss names the trait the checker got wrong, in plain words — or
+        # "not listed" when the problem is one the checklist does not list. What the
+        # checker said about that trait rides along when the sheet knows it.
+        trait = str(body.get("trait") or "").strip()
+        checker_said = str(body.get("checker_said") or "").strip()
+        if kind == "checker-miss":
+            if not trait:
+                raise ApiError(400, "say which trait the checker got wrong first")
+            if len(trait) > CHECKER_MISS_TRAIT_MAX:
+                raise ApiError(400, f"keep the trait under {CHECKER_MISS_TRAIT_MAX} characters")
+            if len(checker_said) > CHECKER_MISS_SAID_MAX:
+                raise ApiError(400, f"keep what the checker said under {CHECKER_MISS_SAID_MAX} characters")
+        else:
+            trait = ""
+            checker_said = ""
         location = body.get("location") or {}
         if not isinstance(location, dict):
             raise ApiError(400, "location must be an object")
         loc = {k: str(v).strip() for k, v in location.items() if k in
-               ("route", "view", "subject_id", "subject_type", "step_id", "action", "job_id") and str(v or "").strip()}
+               ("route", "view", "subject_id", "subject_type", "step_id", "action", "job_id", "image") and str(v or "").strip()}
         # A report about a subject or step that is not there is a mistake, not a report.
         if loc.get("subject_id") and not self.store.exists(loc["subject_id"]):
             raise ApiError(400, f"no subject {loc['subject_id']}")
@@ -430,6 +462,10 @@ class Backend:
             doc = self._load(loc["subject_id"])
             if not any(s["id"] == loc["step_id"] for s in flow.plan(self.game, doc["type"])):
                 raise ApiError(400, f"no step {loc['step_id']} on a {doc['type']}")
+        if loc.get("image") and loc.get("subject_id"):
+            doc = self._load(loc["subject_id"])
+            if not any(s["path"] == loc["image"] for s in self.stills(doc)):
+                raise ApiError(400, f"no such picture on {doc.get('name') or loc['subject_id']}")
         folder = self.feedback_dir()
         folder.mkdir(parents=True, exist_ok=True)
         for _ in range(8):
@@ -440,6 +476,7 @@ class Backend:
         else:
             raise ApiError(500, "could not pick a report id")
         record = {"schema": FEEDBACK_SCHEMA, "id": rid, "kind": kind, "words": words,
+                  "trait": trait or None, "checker_said": checker_said or None,
                   "where": self._feedback_where(loc), "location": loc,
                   "simulated": bool(self.simulated), "game": self.game.name,
                   "by": str(body.get("by") or who() or "") or None, "at": now_minute(), "state": "new",
@@ -801,6 +838,7 @@ class Backend:
                 if isinstance(data, dict) and isinstance(data.get("checks"), list):
                     out.append({"path": self.rel(p), "mtime": p.stat().st_mtime, "verdict": data.get("verdict"),
                                 "role": data.get("role") or p.stem.split("-", 1)[-1], "checks": data["checks"],
+                                "clauses": data.get("clauses") or {},
                                 "image": data.get("image"), "simulated": bool(data.get("simulated"))})
         return out
 

@@ -10,6 +10,7 @@ export const KINDS = {
   gap: { label: "Gap", about: "something is missing or not set up" },
   bug: { label: "Bug", about: "something went wrong" },
   feedback: { label: "Feedback", about: "an idea or a wording fix" },
+  "checker-miss": { label: "Checker miss", about: "the checker passed something a person fails" },
 };
 const VIEW_WORDS = { "/": "Home", "/coverage": "Coverage", "/verify": "Verify", "/jobs": "Jobs", "/feedback": "Feedback" };
 
@@ -84,6 +85,69 @@ export async function feedbackSheet() {
     h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Not now"));
 }
 
+const UNLISTED = "not listed";
+
+// The sheet for "The checker missed this", opened from a rated picture: pick the trait
+// the checker got wrong (or that the checklist does not list) and say what is wrong in
+// your own words. It files a feedback report of kind checker-miss and changes no mark.
+export async function checkerMissSheet({ sid, stepId, image, checks, clauses }) {
+  if (!app.info) { toast("The studio is still loading."); return; }
+  let trait = "";
+  let said = "";
+  const box = h("textarea", { class: "note-input", rows: "4", maxlength: "2000",
+    placeholder: "What did the checker get wrong?" });
+  // A check's id is plain words on a role ("arms straight out"); a prompt-clause check
+  // carries a hash id, so the sheet shows the clause text for those instead.
+  const seen = new Set();
+  const traitOf = (c) => {
+    const id = c.id || c.check || "";
+    const clause = (clauses || {})[id];
+    return { value: clause ? clause.text : id, label: clause ? clause.text : (c.text || id || "a check") };
+  };
+  const pick = (btn, value, saidText) => {
+    trait = value; said = saidText || "";
+    [...btn.parentElement.children].forEach((b) => b.classList.remove("primary"));
+    btn.classList.add("primary");
+  };
+  const traitBtns = (checks || []).flatMap((c) => {
+    const { value, label } = traitOf(c);
+    if (!value || seen.has(value)) return [];
+    seen.add(value);
+    const passed = c.pass !== false && c.ok !== false && c.result !== "fail";
+    const reason = c.reason || c.note || c.why || "";
+    const saidText = `${passed ? "passed" : "failed"}${reason ? ": " + reason : ""}`;
+    return [h("button", { class: "btn full", onclick: (ev) => pick(ev.currentTarget, value, saidText) },
+      h("b", {}, label), ` — checker ${passed ? "passed" : "failed"} it${reason ? ` — ${reason}` : ""}`)];
+  });
+  traitBtns.push(h("button", { class: "btn full", onclick: (ev) => pick(ev.currentTarget, UNLISTED, "") },
+    h("b", {}, "A problem the checklist does not list"), " — the trait that matters is not on the checklist"));
+  const send = async (ev) => {
+    if (!trait) { toast("Pick the trait the checker got wrong first."); return; }
+    const words = box.value.trim();
+    if (!words) { box.focus(); toast("Write what is wrong first."); return; }
+    ev.currentTarget.disabled = true;
+    const loc = { route: stepId ? `/s/${sid}/step/${stepId}` : `/s/${sid}`, subject_id: sid };
+    if (stepId) loc.step_id = stepId;
+    if (image) loc.image = image;
+    const res = await post("/feedback", { kind: "checker-miss", trait, checker_said: said || undefined,
+      words, location: loc, by: app.info.me || undefined });
+    if (!res.ok) { showError(res); ev.currentTarget.disabled = false; return; }
+    toast("Thanks — the miss is counted");
+    openSheet(
+      h("h2", {}, "Miss flagged"),
+      h("p", { class: "muted" }, "It is in the game under Feedback, counted with the other misses for that trait. It changes no mark."),
+      h("a", { class: "btn primary full", href: "#/feedback", onclick: closeSheet }, "See your reports"),
+      h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Close"));
+  };
+  openSheet(
+    h("h2", {}, "The checker missed this"),
+    h("p", { class: "small muted" }, "Which trait did the checker get wrong?"),
+    h("div", { class: "list" }, traitBtns),
+    h("label", { class: "field" }, h("span", {}, "What did the checker get wrong?"), box),
+    h("button", { class: "btn primary full", onclick: send }, "Flag the miss"),
+    h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Not now"));
+}
+
 function reportRow(r, onChange) {
   const seen = r.state === "seen";
   return h("div", { class: "card" },
@@ -91,6 +155,10 @@ function reportRow(r, onChange) {
       h("b", {}, KINDS[r.kind] ? KINDS[r.kind].label : r.kind),
       h("span", { class: "chip " + (seen ? "mark-working" : "mark-untested") }, seen ? "Seen" : "New")),
     h("p", { class: "small muted" }, `${r.where || "the studio"} · ${when(r.at)}${r.by ? " · " + r.by : ""}`),
+    r.kind === "checker-miss" && r.trait
+      ? h("p", { class: "small" }, r.trait === UNLISTED ? "A problem the checklist does not list" : `Trait: ${r.trait}`) : null,
+    r.kind === "checker-miss" && r.checker_said
+      ? h("p", { class: "small muted" }, `Checker said: ${r.checker_said}`) : null,
     h("p", {}, r.words),
     seen
       ? h("p", { class: "small muted" }, `Seen by ${r.seen_by || "someone"}${r.seen_at ? " · " + when(r.seen_at) : ""}`)
@@ -109,11 +177,17 @@ export async function feedback() {
     const res = await get("/feedback");
     if (!res.ok) { holder.replaceChildren(errorBox(res.data)); return; }
     const rows = res.data.reports || [];
+    const misses = res.data.checker_misses || [];
     holder.replaceChildren(h("div", {},
       h("div", { class: "card" },
         h("p", { class: "small muted" }, rows.length
           ? `${rows.length} report${rows.length === 1 ? "" : "s"}, newest first. These stay in the game — nothing here is sent anywhere.`
           : "No reports yet. When something is missing or wrong, tell us from any screen and it lands here.")),
+      misses.length ? h("div", { class: "card" },
+        h("b", {}, "Checker misses by trait"),
+        h("p", { class: "small muted" }, "How often the checker was wrong, per trait. Flagging a miss never changes a mark."),
+        h("ul", { class: "small" }, misses.map((m) => h("li", {}, h("b", {}, m.trait === UNLISTED ? "Not listed in the checklist" : m.trait),
+          ` — missed ${m.count} time${m.count === 1 ? "" : "s"}`)))) : null,
       rows.length ? h("div", { class: "list" }, rows.map((r) => reportRow(r, draw))) : null));
   };
   await draw();

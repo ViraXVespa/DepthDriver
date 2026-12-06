@@ -889,6 +889,74 @@ class Feedback(unittest.TestCase):
         code, out = self.w.call("GET", "/verify")
         self.assertEqual(out["new_reports"], 1)
 
+    def _miss(self, trait="arms straight out", **body):
+        code, out = self.w.call("POST", "/feedback", {"kind": "checker-miss", "trait": trait,
+                                                      "words": "the arms are bent, not straight out",
+                                                      "location": {"route": "/verify"}, **body})
+        self.assertEqual(code, 200, out)
+        return out["report"]
+
+    def test_checker_miss_files_trait_and_what_the_checker_said(self):
+        report = self._miss(checker_said="passed: arms look straight")
+        self.assertEqual(report["kind"], "checker-miss")
+        self.assertEqual(report["trait"], "arms straight out")
+        self.assertEqual(report["checker_said"], "passed: arms look straight")
+        self.assertEqual(report["state"], "new")
+
+    def test_checker_miss_names_the_picture_in_the_location_line(self):
+        from PIL import Image
+
+        from depthdriver.core.jobs import Job
+
+        code, out = self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero", "id": "hero-1"})
+        self.assertEqual(code, 200, out)
+        pic = self.w.api.b.wip() / "gen" / "hero-1-body.png"
+        pic.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGBA", (64, 64), (40, 160, 200, 255)).save(pic)
+        self.w.api.b.register("hero-1", [pic], Job("generate", "hero-1", {}, gpu=False, simulated=True), {})
+        report = self._miss(location={"route": "/s/hero-1/step/body", "subject_id": "hero-1",
+                                      "step_id": "body", "image": self.w.api.b.rel(pic)})
+        # The picture is recorded on the report (location.image); the where line stays
+        # plain words, with no file name on screen.
+        self.assertEqual(report["where"], "Hero › Body")
+        self.assertEqual(report["location"]["image"], self.w.api.b.rel(pic))
+
+    def test_checker_miss_without_a_trait_is_refused_in_plain_words(self):
+        code, out = self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero", "id": "hero-1"})
+        self.assertEqual(code, 200, out)
+        for body, why in (
+                ({"kind": "checker-miss", "words": "x"}, "no trait"),
+                ({"kind": "checker-miss", "trait": "   ", "words": "x"}, "blank trait"),
+                ({"kind": "checker-miss", "trait": "x" * 201, "words": "x"}, "trait over the cap"),
+                ({"kind": "checker-miss", "trait": "arms", "words": "x",
+                  "location": {"subject_id": "hero-1", "image": "depthdriver/wip/gen/nope.png"}},
+                 "unknown picture")):
+            code, out = self.w.call("POST", "/feedback", {"location": {"route": "/verify"}, **body})
+            self.assertEqual(code, 400, (why, out))
+            self.assertIn("error", out)
+
+    def test_checker_misses_are_counted_per_trait(self):
+        self._miss(trait="arms straight out")
+        self._miss(trait="arms straight out")
+        self._miss(trait="feet apart")
+        self._miss(trait="not listed")
+        self._file(kind="gap")  # a plain gap is not a miss and must not count
+        code, out = self.w.call("GET", "/feedback")
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["checker_misses"], [
+            {"trait": "arms straight out", "count": 2},
+            {"trait": "feet apart", "count": 1},
+            {"trait": "not listed", "count": 1},
+        ])
+
+    def test_checker_miss_never_changes_a_mark(self):
+        code, before = self.w.call("GET", "/status")
+        self.assertEqual(code, 200, before)
+        self._miss()
+        code, after = self.w.call("GET", "/status")
+        self.assertEqual(code, 200, after)
+        self.assertEqual(after["marks"], before["marks"])
+
 
 class Pin(unittest.TestCase):
     def setUp(self):
