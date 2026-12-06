@@ -19,7 +19,8 @@
           "id",
           "kind",
           "label",
-          "family"
+          "family",
+          "needs"
         ],
         "additionalProperties": false,
         "properties": {
@@ -103,6 +104,12 @@
           },
           "note": {
             "type": "string"
+          },
+          "needs": {
+            "enum": [
+              "none",
+              "gpu"
+            ]
           }
         }
       }
