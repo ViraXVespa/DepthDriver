@@ -332,8 +332,8 @@ class Catalogs(unittest.TestCase):
         # leftovers (mcp-job-control is pending verification, interaction-history is deferred).
         self.assertLess(items.index("### M10"), items.index("### M3"))
         self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
-        self.assertLess(items.index("### M10"), items.index("(`game-data`"))
-        self.assertLess(items.index("(`game-data`"), items.index("### M3"))
+        self.assertLess(items.index("### M10"), items.index("(`scenario-routing`"))
+        self.assertLess(items.index("(`scenario-routing`"), items.index("### M3"))
         self.assertLess(items.index("### M3"), items.index("(`measure-estimates`"))
         self.assertLess(items.index("### Not scheduled"), items.index("(`mcp-job-control`"))
         self.assertLess(items.index("### Not scheduled"), items.index("(`interaction-history`"))

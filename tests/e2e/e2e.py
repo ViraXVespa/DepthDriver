@@ -277,6 +277,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_url("**/step/start")
         # A long press on a linked subject offers Edit to that subject's first open step.
         go(f"/s/{sid}")
+        pg.get_by_role("button", name="Links", exact=True).click()
         pg.wait_for_selector(".chip.link")
         hold(pg.locator(".chip.link").first)
         shot("34-hold-link")
@@ -491,6 +492,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("details:has(summary:has-text('Upload a markdown file')) button:has-text('Upload')")
         pg.wait_for_url("**/s/the-fall")
         pg.wait_for_selector("text=About")
+        pg.get_by_role("button", name="About", exact=True).click()
         view = pg.inner_text("#view")
         # A textarea's value is not in innerText, so read the lore field itself.
         lore_text = pg.locator("div.card:has(b:has-text('About')) textarea").nth(1).input_value()
@@ -502,6 +504,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_timeout(600)
         pool = r.api("/data/lore/the-fall/tags")[1]
         assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
+        pg.get_by_role("button", name="Links", exact=True).click()
         form = pg.locator("details:has(summary:has-text('Link to something'))")
         form.locator("summary").click()
         form.locator("select").nth(0).select_option(label="Describes")
