@@ -32,7 +32,15 @@ items:
 - id: starter-model
   title: Commercially usable starter model
   needs: gpu
-  want: The starter still/edit default (Qwen-Image 2.1) is non-commercial. Switch the starter to a commercially usable model once the model comparison picks one, and update the README note. Games already on Qwen-Image keep their own choice.
+  want: >-
+    The starter still/edit default (Qwen-Image 2.1) is non-commercial. Switch the
+    starter to a commercially usable model once the model comparison picks one, and
+    update the README note. Games already on Qwen-Image keep their own choice.
+    Candidates for the comparison (SpriteKiln audit 2026-12-06): Z-Image Turbo
+    (Apache-2.0, fastest text-to-image in their suite at 8 steps, pixel-art LoRA
+    ecosystem) alongside SDXL; FLUX.2 klein 4B also belongs in the comparison as the
+    reference/edit/rotation workhorse. SpriteKiln's timings are Apple M5 Pro / MPS —
+    relative costs only, never profile numbers.
   milestone: M3
   roadmap_only: true
 - id: mark-the-model
@@ -74,9 +82,12 @@ items:
     Picture actions can take a reference picture through IPAdapter or similar tools where
     one applies, so a generated still can follow a reference for character, style or
     composition. This also fills the known gap that Klein, Krea and Z-Image stills are
-    text-only by file today: reference support for those needs new saved graphs. No
-    weights or reference pictures are ever committed. Real confirmation needs the custom
-    node and models in ComfyUI on a real card.
+    text-only by file today: reference support for those needs new saved graphs. Try
+    klein's own reference inputs first (SpriteKiln audit 2026-12-06): klein is an edit
+    model, so a klein still/edit workflow with reference inputs is the cheapest path —
+    SpriteKiln's suite has no IPAdapter anywhere. Keep IPAdapter for models that
+    genuinely need it. No weights or reference pictures are ever committed. Real
+    confirmation needs the custom node and models in ComfyUI on a real card.
   milestone: M3
   roadmap_only: true
 - id: stable-diffusion
@@ -134,8 +145,12 @@ items:
     One image generation produces the angles a turnaround needs (for example front, side
     and back) instead of one generation per angle, so the views match each other. The
     design is open: one workflow that emits all angles, or one call that runs the angles
-    together. Feeds the turnaround and mesh steps in M5. Real confirmation needs a
-    multi-view-capable model and workflow in ComfyUI on a real card.
+    together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view
+    LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one
+    pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring
+    the west views is a free consistency win for any per-angle approach. Feeds the
+    turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model
+    and workflow in ComfyUI on a real card.
   milestone: M5
   roadmap_only: true
 - id: tile-seam-pass
@@ -146,8 +161,29 @@ items:
   want: >-
     The tile workflow gains a wrap/seam pass, so its output is guaranteed
     seamless. Today the workflow has no seam pass and its own note says so.
+    Approach to prototype (SpriteKiln audit 2026-12-06): make the model itself
+    tileable — roll the latent by a timestep-derived offset each step so the seam
+    moves into the middle where the model paints across it, plus a wrap-pad VAE
+    decode; compare `dd img seams` verdicts before/after. Reimplement from
+    scratch; SpriteKiln is GPLv3, so do not copy its code.
     Real confirmation needs the tile workflow run in ComfyUI.
   milestone: M6
+  roadmap_only: true
+- id: normal-maps
+  title: Sprite normal maps
+  needs: none
+  area: art
+  priority: low
+  want: >-
+    Sprites get normal maps so 2D lights can shade them (Godot
+    CanvasTexture.normal_texture + lights). Model-free in the reference
+    approach (SpriteKiln workflow 28, audit 2026-12-06): a rounded "pillow"
+    from the silhouette plus relief from the art's shading, pixel-exact at
+    native resolution, about 10 s per sprite; a whole sheet gets normals in
+    the same layout. The cheapest capability DepthDriver entirely lacks.
+    Reimplement from scratch; SpriteKiln is GPLv3, so do not copy its code.
+    Real confirmation needs the op run on a real sprite.
+  milestone: M10
   roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
@@ -274,6 +310,7 @@ items:
     pictures, default processing chains (for example pixel-art downscale and palette in a finish stage, or none), export sizes, how previews
     are drawn, and suggested workflows and models. Pixel art becomes one pack (the baseline of the game DepthDriver grew
     out of), not a default. Planned; design in progress. The signal-chain decisions it waited on are decided (S1–S10, 2026-12-06); the chain itself is in progress.
+    Shape note (SpriteKiln audit 2026-12-06): a preset is a data tuple, not a workflow — one line bundling prompt template, size, colour count, LoRA strength and transparency (strong LoRA 1.0 forces chunky pixels, weak 0.35–0.5 lets fine detail through). Use their 37-preset table as the worked example of which fields a pack needs. Hard-coded tables in code do not fit — packs are contributable data.
   milestone: M10
   roadmap_only: true
 - id: scenario-routing
@@ -285,6 +322,7 @@ items:
     A catalog of contributed scenarios (subject types, bricks, workflows, nodes, style packs) that
     DepthDriver combines into a route for a request such as "an 8-direction character with swappable outfits",
     suggested in plain words in the studio and readable by agents. Planned; design in progress. Its bricks prerequisite is done (PR #26 merged), so it is unblocked; it waits on design, not on bricks.
+    Shape note (SpriteKiln audit 2026-12-06): their workflows/index.json shape (id, title, description, node count) is a usable pattern for scenario catalog entries, and their web UI's "Use as input in…" chaining is the manual version of what routing automates.
   milestone: M10
   roadmap_only: true
 - id: mcp-server
