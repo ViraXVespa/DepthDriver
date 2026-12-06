@@ -92,7 +92,12 @@ class Api:
             since = int(q.get("since") or 0)
         except ValueError:
             since = 0
-        return self._asks(job.view(since))
+        view = self._asks(job.view(since))
+        # Finished jobs only: the page polls a running job every second, and the
+        # pictures come from the files on disk, so there is nothing to show yet.
+        if job.status not in ("queued", "running"):
+            view["pictures"] = self.b.job_pictures(job)
+        return view
 
     # ---- "Did that work?" ----------------------------------------------------------
     ASK_STATUSES = ("done", "failed", "error")

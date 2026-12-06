@@ -120,6 +120,9 @@ class Registry:
             self.jobs[job.id] = job
 
     def save(self) -> None:
+        # The whole write runs under the lock: two jobs finishing at once used to
+        # write the same jobs.tmp, and the second replace found the file already
+        # moved (FileNotFoundError in CI). The file stays small, so this is cheap.
         with self._lock:
             jobs = sorted(self.jobs.values(), key=lambda j: j.created)
             done = [j for j in jobs if j.status not in ACTIVE][-KEEP:]
@@ -129,10 +132,10 @@ class Registry:
                 v = j.view(0)
                 v["events"] = v["events"][-200:]
                 rows.append(v)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"schema": "dd.studio.jobs/1", "jobs": rows}, indent=1) + "\n", encoding="utf-8")
-        tmp.replace(self.path)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"schema": "dd.studio.jobs/1", "jobs": rows}, indent=1) + "\n", encoding="utf-8")
+            tmp.replace(self.path)
 
     def busy_gpu(self) -> Job | None:
         with self._lock:

@@ -842,6 +842,41 @@ class Backend:
                                 "image": data.get("image"), "simulated": bool(data.get("simulated"))})
         return out
 
+    def job_pictures(self, job: Job) -> list[dict]:
+        """Pictures the job made or acted on, each with its check review if one exists.
+
+        The pictures come from the stills the job registered (`result.added`) and,
+        for jobs that act on one picture, `args.image`. The checks come from the
+        review files on disk (`reviews()`), matched by picture path. Nothing is
+        generated here; a picture with no review yet simply has no checks.
+        """
+        result = job.result or {}
+        paths: list[str] = []
+        for row in result.get("added") or []:
+            path = row.get("path") if isinstance(row, dict) else None
+            if path and Path(path).suffix.lower() in STILL_EXT and path not in paths:
+                paths.append(path)
+        acted = (job.args or {}).get("image")
+        if acted and Path(str(acted)).suffix.lower() in STILL_EXT and str(acted) not in paths:
+            paths.append(str(acted))
+        by_image: dict[str, dict] = {}
+        if job.subject:
+            try:
+                by_image = {r.get("image"): r for r in self.reviews(self._load(job.subject))}
+            except ApiError:
+                by_image = {}
+        out = []
+        for path in paths:
+            review = by_image.get(path) or {}
+            try:
+                mtime = (self.root / path).stat().st_mtime
+            except OSError:
+                mtime = 0
+            out.append({"path": path, "mtime": mtime,
+                        "checks": review.get("checks") or [],
+                        "clauses": review.get("clauses") or {}})
+        return out
+
     def set_still_state(self, subject_id: str, body: dict) -> dict:
         doc = self._load(subject_id)
         rel, state = str(body.get("path") or ""), body.get("state")
