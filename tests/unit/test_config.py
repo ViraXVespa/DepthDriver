@@ -128,6 +128,66 @@ class Catalogs(unittest.TestCase):
             problems = buildlist.spec_problems()
         self.assertTrue(any("M9" in p for p in problems), problems)
 
+    def test_every_catalog_entry_carries_a_hardware_need(self):
+        from depthdriver.core import buildlist
+
+        # Every workflow runs a model in ComfyUI, so every one needs a card to run or confirm.
+        for w in catalog.workflows():
+            self.assertEqual(buildlist.needs_of(w, "workflow", w["id"]), "gpu", w["id"])
+        # Actions follow their gpu flag (the job lock) unless needs is set outright; only the three
+        # where gpu does not answer the question carry one.
+        self.assertEqual(sorted(a for a, s in catalog.actions().items() if "needs" in s),
+                         ["i2v", "preview", "wang"])
+        self.assertEqual(sorted(a for a, s in catalog.actions().items()
+                                if buildlist.needs_of(s, "action", a) == "gpu"),
+                         ["animate", "body", "correct", "edit", "flatanim", "generate", "i2v", "icon",
+                          "overlay", "preview", "reference", "review", "smooth", "sound", "tile", "tune",
+                          "variant", "wang"])
+        self.assertEqual(sorted(a for a, s in catalog.actions().items()
+                                if buildlist.needs_of(s, "action", a) == "none"),
+                         ["export", "frame", "keyframes", "mesh", "pixel", "proportion", "rig", "sheet"])
+        # Every spec item carries needs; a missing value fails the schema, so new items cannot
+        # sneak in unlabelled.
+        items = {i["id"]: i for i in buildlist.spec()["items"]}
+        self.assertEqual(len(items), 24)
+        for i in items.values():
+            self.assertEqual(buildlist.needs_of(i, "spec item", i["id"]), i["needs"], i["id"])
+        self.assertEqual([items[k]["needs"] for k in
+                          ("starter-model", "scunet-denoise", "studio-drivers", "benchmarks")],
+                         ["gpu"] * 4)
+        self.assertEqual([items[k]["needs"] for k in
+                          ("hold-to-edit", "game-data", "mcp-server", "bricks-rename")],
+                         ["none"] * 4)
+        self.assertEqual(validate(buildlist.spec(), "spec"), [])
+        self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()},
+                                  "workflows"), [])
+        self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()},
+                                  "actions"), [])
+        with self.assertRaises(ValueError):
+            buildlist.needs_of({"id": "x"}, "workflow", "x")
+
+    def test_roadmap_splits_by_hardware_need(self):
+        from depthdriver.core import buildlist
+
+        road = buildlist.roadmap_markdown()
+        wf = road.split("## Workflows not saved yet")[1].split("## Actions not wired yet")[0]
+        acts = road.split("## Actions not wired yet")[1].split("## Open spec items")[0]
+        items = road.split("## Open spec items")[1]
+        # Every missing workflow needs a card; none of the sections is empty of a gpu group.
+        self.assertIn("### Needs a GPU / ComfyUI (5)", wf)
+        self.assertNotIn("### No hardware needed", wf)
+        self.assertIn("(`scunet-denoise`, denoise, M3)", wf)
+        # Unwired actions split both ways: proportion and sheet need no card, review and wang do.
+        self.assertIn("### No hardware needed (5)", acts)
+        self.assertIn("### Needs a GPU / ComfyUI (15)", acts)
+        self.assertLess(acts.index("### No hardware needed"), acts.index("(`proportion`"))
+        self.assertLess(acts.index("### Needs a GPU / ComfyUI"), acts.index("(`wang`"))
+        # Open spec items split both ways too.
+        self.assertIn("### No hardware needed (11)", items)
+        self.assertIn("### Needs a GPU / ComfyUI (11)", items)
+        self.assertLess(items.index("### No hardware needed"), items.index("(`hold-to-edit`"))
+        self.assertLess(items.index("### Needs a GPU / ComfyUI"), items.index("(`starter-model`"))
+
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
 

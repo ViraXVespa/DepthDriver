@@ -16,6 +16,12 @@
               "null"
             ]
           },
+          "needs": {
+            "enum": [
+              "none",
+              "gpu"
+            ]
+          },
           "roadmap_only": {
             "type": "boolean"
           },
@@ -38,7 +44,8 @@
           "id",
           "title",
           "want",
-          "milestone"
+          "milestone",
+          "needs"
         ],
         "type": "object"
       },

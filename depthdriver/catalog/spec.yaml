@@ -1,5 +1,6 @@
 # DepthDriver's own plan: milestones and the open spec items that are not one workflow or action.
 # dd build-list reads it for the game's Build list (open items) and for docs/ROADMAP.md.
+# needs: none (buildable and verifiable here or in practice mode) or gpu (needs a real card and ComfyUI to run or confirm).
 schema: dd.spec/1
 milestones:
   M1: "Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI"
@@ -18,11 +19,13 @@ milestone_states:
 items:
 - id: starter-model
   title: Commercially usable starter model
+  needs: gpu
   want: The starter still/edit default (Qwen-Image 2.1) is non-commercial. Switch the starter to a commercially usable model once the model comparison picks one, and update the README note. Games already on Qwen-Image keep their own choice.
   milestone: M3
   roadmap_only: true
 - id: mark-the-model
   title: Mark the model too
+  needs: none
   status: done
   want: >-
     "Did that work?" still marks both the action and the workflow it used. When the model picker
@@ -32,6 +35,7 @@ items:
   roadmap_only: true
 - id: scunet-denoise
   title: Neural denoise (SCUNet), untested
+  needs: gpu
   want: >-
     A candidate `scunet-denoise` workflow (kind denoise, workflows/catalog.yaml) for cleaning noise and grain from
     generated pictures before the non-generative clean tools. It uses ComfyUI's own Load Upscale Model and Upscale
@@ -43,6 +47,7 @@ items:
   roadmap_only: true
 - id: studio-drivers
   title: Studio actions on the drivers
+  needs: gpu
   status: in-progress
   want: >-
     The pipeline steps exist as library calls and `dd run` (depthdriver/drivers/: run, review, tune, proportion,
@@ -52,6 +57,7 @@ items:
   roadmap_only: true
 - id: tune-source-match
   title: Auto-tune matches a source picture
+  needs: gpu
   want: >-
     Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's
     silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating
@@ -60,18 +66,22 @@ items:
   roadmap_only: true
 - id: preview-v1
   title: Preview, first version
+  needs: gpu
   want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK.
   milestone: M8
 - id: preview-v2
   title: Preview, game run
+  needs: gpu
   want: On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
   milestone: M8
 - id: hold-to-edit
   title: Hold to edit
+  needs: none
   want: Holding anything the studio shows (for example an item an enemy drops) offers Edit and jumps straight to that thing's step.
   milestone: null
 - id: picker-fit
   title: Model picker shows what fits
+  needs: none
   status: done
   want: >-
     The M3 model picker lists each kind's setups with how they fit this PC's hardware profile (Fits, Tight,
@@ -80,6 +90,7 @@ items:
   roadmap_only: true
 - id: measure-estimates
   title: Measure the estimated peaks
+  needs: gpu
   want: >-
     Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks
     (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and
@@ -88,6 +99,7 @@ items:
   roadmap_only: true
 - id: profile-8gb
   title: Measure the 8 GB community setup
+  needs: gpu
   want: >-
     profiles/8gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with an
     8 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit.
@@ -95,6 +107,7 @@ items:
   roadmap_only: true
 - id: profile-12gb
   title: Measure the 12 GB community setup
+  needs: gpu
   want: >-
     profiles/12gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
     12 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit. A
@@ -103,6 +116,7 @@ items:
   roadmap_only: true
 - id: profile-24gb
   title: Measure the 24 GB community setup
+  needs: gpu
   want: >-
     profiles/24gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
     24 GB card runs its picks, records peaks in its why lines (including Qwen Image bf16, unmeasured so far), and
@@ -111,6 +125,7 @@ items:
   roadmap_only: true
 - id: game-data
   title: One source of truth for the whole game
+  needs: none
   want: >-
     Subjects become the outline of every feature and asset a thing needs, linked to each other so things can
     interact. DepthDriver holds everything about them, not only their art: descriptions, lore, dialog, tags,
@@ -122,6 +137,7 @@ items:
   roadmap_only: true
 - id: benchmarks
   title: Benchmarks for model setups
+  needs: gpu
   want: >-
     A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to
     approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every
@@ -132,6 +148,7 @@ items:
   roadmap_only: true
 - id: telemetry
   title: Opt-in anonymous telemetry (far future, after benchmarks)
+  needs: none
   want: >-
     Optional and off by default: a user who opts in shares anonymous numbers only (a hardware hash, which models
     ran and their VRAM, generation speed, tune iteration counts and pass / fail results) to feed the community
@@ -141,6 +158,7 @@ items:
   roadmap_only: true
 - id: style-packs
   title: Art style packs
+  needs: none
   want: >-
     Contributable art style presets that a game's style lock builds on: prompts and avoid-lists, reference
     pictures, default processing chains (for example pixel-art downscale and palette in a finish stage, or none), export sizes, how previews
@@ -150,6 +168,7 @@ items:
   roadmap_only: true
 - id: scenario-routing
   title: Scenario routing
+  needs: none
   want: >-
     A catalog of contributed scenarios (subject types, bricks, workflows, nodes, style packs) that
     DepthDriver combines into a route for a request such as "an 8-direction character with swappable outfits",
@@ -158,6 +177,7 @@ items:
   roadmap_only: true
 - id: mcp-server
   title: MCP server for agents
+  needs: none
   want: >-
     A thin MCP server (`dd mcp`) started early as a wrapper over the same JSON API as `dd data` and `dd img`, so
     agents use it during Build sessions and the mistakes they make with it shape the API before it hardens. Local
@@ -167,6 +187,7 @@ items:
   roadmap_only: true
 - id: studio-lore-upload
   title: Upload lore from the studio
+  needs: none
   want: >-
     Lore is a subject type, and the studio lets a person upload markdown files and organize them with
     associations however they like. An uploaded file becomes a lore subject that can be linked to enemies, items,
@@ -176,6 +197,7 @@ items:
   roadmap_only: true
 - id: checker-miss-flags
   title: Flag when the checker misses a problem
+  needs: none
   want: >-
     A "the checker missed this" button on rated or rejected results, for when the picture checklist passes
     something a person fails or does not list the trait that matters. The misses are counted per checklist trait
@@ -185,6 +207,7 @@ items:
   roadmap_only: true
 - id: signal-chain
   title: Signal chain, stages and steps
+  needs: none
   want: >-
     Each subject is a chain from input to output made of ordered stages (for example idea, shape, extras, make,
     finish). Steps can be inserted, reordered, switched off and repeated at several positions, so pixelating is a
@@ -195,6 +218,7 @@ items:
   roadmap_only: true
 - id: bricks-rename
   title: Rename subflows to bricks in code
+  needs: none
   want: >-
     The reusable step building blocks are called bricks. Docs say bricks already; the names in code and files
     (`subflow` issue label and template file, the `blocks:` record key, `dd.subflow/1`, `subflows/` folders) are
@@ -203,6 +227,7 @@ items:
   roadmap_only: true
 - id: interaction-history
   title: Interaction history and progression conditions (later consideration)
+  needs: none
   want: >-
     Later consideration, after the game data store is in use, and not designed yet. The game can track what
     interactions different subjects have had: an authored history on subject links, global progression flags
