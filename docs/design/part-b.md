@@ -1137,9 +1137,12 @@ approval only when it is marked; unmarked steps flow through, so small steps sta
 - **Image tools:** the `dd img` commands are the same code as step kinds, so agents and the pipeline use one
   implementation.
 - **Existing games:** a type today is a flat step list, so existing types load unchanged. The default stage for
-  each existing step comes from a mapping DepthDriver ships (steps before the first generating step are Idea,
-  and so on), and the reference game can override any of them in its own files later. This draft does not touch
-  the reference game.
+  each existing step comes from the mapping DepthDriver ships: Start is Idea and Send to the game is Finish; a
+  step's own `stage:` override wins; otherwise steps before the first maker are Idea, the first maker is Shape,
+  makers after it are Make, a finish-only step after the last maker is Finish, and a step that makes nothing rides
+  along with the previous step; a type with no makers is all Idea. A maker is a generating step, or a step that
+  takes something and makes a picture, a model or a clip and is not a finish step. The reference game can override
+  any of them in its own files later. This draft does not touch the reference game.
 
 ### 7.6 Two honest limits
 
