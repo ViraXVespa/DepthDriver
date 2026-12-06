@@ -105,7 +105,8 @@ export async function home() {
     h("h2", {}, "Start something new"),
     h("div", { class: "grid" }, app.info.types.map(tile)),
     h("div", { class: "btn-row", style: { marginTop: "12px" } },
-      h("a", { class: "btn primary", href: "#/new/character?ref=1" }, "Start from a reference"),
+      h("a", { class: "btn primary", href: "#/scenarios" }, "Start from a scenario"),
+      h("a", { class: "btn", href: "#/new/character?ref=1" }, "Start from a reference"),
       h("a", { class: "btn", href: "#/jobs" }, "Work on the PC")),
     cov.ok ? h("p", { class: "small muted" }, `${cov.data.open} game slots are open. `, h("a", { href: "#/coverage" }, "See Coverage.")) : null);
   return { title: app.info.game || "DepthDriver", node, tab: "home" };
@@ -176,6 +177,7 @@ export async function newSubject({ params, query }) {
     toast(`Created ${res.data.subject.name}`);
     go(`#/s/${sid}/step/start`);
   } },
+  h("p", { class: "small muted" }, "Or ", h("a", { href: "#/scenarios" }, "start from a scenario"), " — a tested route that makes this and what it connects to."),
   reserved ? h("p", { class: "note-box small" }, "That one is the live model. Pick a new name.") : null,
   h("label", { class: "field" }, h("span", {}, "Name"), name),
   h("label", { class: "field" }, h("span", {}, "Start from"), template),
@@ -183,6 +185,94 @@ export async function newSubject({ params, query }) {
   err, submit);
   setTimeout(() => name.focus(), 50);
   return { title: `New ${human(type).toLowerCase()}`, node: form, tab: "home", back: `#/type/${type}` };
+}
+
+
+// Start from a scenario: the second door of the new-subject flow (scenarios.md §5.8).
+// One text field, up to three route cards rendered from the shared resolve report,
+// and Apply behind a preview sheet. Routes live here only for v1 (OQ2).
+function routeCard(report, refresh) {
+  const sc = report.scenario || {};
+  const name = h("input", { type: "text", placeholder: "Name for the first one", autocomplete: "off" });
+  const err = h("div");
+  const bucket = (title, rows) => rows && rows.length
+    ? h("div", {}, h("p", { class: "small" }, h("b", {}, title)), rows.map((r) => h("p", { class: "small muted" }, r.words))) : null;
+  const apply = async () => {
+    if (!name.value.trim()) { err.replaceChildren(errorBox({ error: "Give it a name first." })); name.focus(); return; }
+    const prev = await post(`/scenarios/${sc.id}/preview`, { name: name.value.trim() });
+    if (!prev.ok) { err.replaceChildren(errorBox(prev.data)); return; }
+    const d = prev.data;
+    openSheet(
+      h("h2", {}, "Use this route?"),
+      h("p", { class: "small" }, d.files.length ? "This will add or change:" : "Nothing to add — everything it needs is here."),
+      d.files.map((f) => h("p", { class: "small muted" }, f.words)),
+      d.conflicts && d.conflicts.length ? h("div", {}, h("p", { class: "small" }, h("b", {}, "Different version")),
+        d.conflicts.map((c) => h("p", { class: "small muted" }, c.words))) : null,
+      d.not_available && d.not_available.length ? h("div", {}, h("p", { class: "small" }, h("b", {}, "Not available")),
+        d.not_available.map((c) => h("p", { class: "small muted" }, `${c.words} — its steps arrive on the Build list as not set up yet.`))) : null,
+      h("button", { class: "btn primary full", onclick: async (ev) => {
+        ev.currentTarget.disabled = true;
+        const res = await post(`/scenarios/${sc.id}/apply`, { name: name.value.trim() });
+        if (!res.ok) { closeSheet(); err.replaceChildren(errorBox(res.data)); return; }
+        closeSheet();
+        const first = (res.data.created || [])[0];
+        toast(first ? `Made ${first.name}` : "Route applied");
+        if (first) go(`#/s/${first.id}`); else refresh();
+      } }, "Use this"),
+      h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Not yet"));
+  };
+  return h("div", { class: "card" },
+    h("b", {}, report.label || sc.label || sc.id),
+    h("p", { class: "small" }, report.makes_words || ""),
+    bucket("You have this", report.have),
+    bucket("Would add", report.would_add),
+    bucket("Different version", report.conflicts),
+    bucket("Not available", report.not_available),
+    (report.kinds || []).map((k) => h("p", { class: "small muted" }, k.words)),
+    report.styles ? h("p", { class: "small muted" }, report.styles) : null,
+    report.fits ? h("p", { class: "small muted" }, report.fits) : null,
+    report.route_label ? h("p", { class: "small" }, h("b", {}, report.route_label)) : null,
+    (report.notes || []).length ? h("div", {}, h("p", { class: "small" }, h("b", {}, "Anecdotal")),
+      report.notes.map((n) => h("p", { class: "small muted" }, n.text || ""))) : null,
+    h("label", { class: "field" }, h("span", {}, "Name"), name),
+    err,
+    h("button", { class: "btn primary full", onclick: apply }, "Use this"));
+}
+
+export async function scenarioDoor() {
+  const found = await get("/scenarios");
+  const holder = h("div");
+  const words = h("input", { type: "text", placeholder: "What do you want to make?", autocomplete: "off" });
+  const err = h("div");
+  const draw = (matches) => {
+    holder.replaceChildren(...(matches.length
+      ? matches.map((r) => routeCard(r, () => search()))
+      : [h("p", { class: "muted" }, "No route matches those words yet. Try other words, or start from a type instead.")]));
+  };
+  const search = async () => {
+    const q = words.value.trim();
+    if (!q) { holder.replaceChildren(); return; }
+    const res = await get(`/scenarios/find?q=${encodeURIComponent(q)}`);
+    if (!res.ok) { err.replaceChildren(errorBox(res.data)); return; }
+    err.replaceChildren();
+    draw(res.data.matches || []);
+  };
+  words.addEventListener("input", () => { clearTimeout(words._t); words._t = setTimeout(search, 250); });
+  const broken = found.ok && found.data.broken && found.data.broken.length
+    ? h("div", {}, h("p", { class: "small muted" }, "Scenarios that will not load:"),
+        found.data.broken.map((b) => h("p", { class: "small muted" }, `${b.path}: ${b.problem}`))) : null;
+  const all = found.ok && found.data.scenarios && found.data.scenarios.length
+    ? h("div", {}, h("h3", {}, "All routes"), h("div", { class: "list" }, found.data.scenarios.map((s) =>
+        h("button", { class: "item block", onclick: async () => {
+          words.value = (s.asks || [])[0] || s.label; await search(); } },
+          h("div", { class: "grow" }, h("b", {}, s.label), h("small", {}, "Tap to see the route")))))) : null;
+  const node = h("div", {},
+    h("p", { class: "small muted" }, "A scenario is a tested route: the types, bricks and setups that reach an outcome together. Nothing is made until a step runs."),
+    h("label", { class: "field" }, h("span", {}, "What do you want to make?"), words),
+    err, holder, all, broken,
+    h("p", { class: "small muted" }, "You can also build a route from any parts yourself: pick a type and add steps freely. A route put together that way is labelled \"Built from parts, untested together\"."));
+  setTimeout(() => words.focus(), 50);
+  return { title: "Start from a scenario", node, tab: "home", back: "#/" };
 }
 
 // The Build list: what to build or fix next. The same rows as the game's BUILD.md, which the PC rewrites on every change.

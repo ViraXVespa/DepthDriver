@@ -16,6 +16,7 @@ from depthdriver.core import buildlist, catalog, chain
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import export_problems, find_mirrored_links, load_relations
+from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 
 
@@ -68,6 +69,8 @@ def run_check(game, how: str = "") -> dict:
         problem(p)
     for b in packs_mod.list_packs(game.root)["broken"]:
         problem(f"{b['path']}: {b['problem']}")
+    for p in scenarios_mod.check_problems(game):
+        problem(p)
     for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
                       ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()}),
                       ("spec", buildlist.spec())):

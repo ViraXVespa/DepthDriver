@@ -524,6 +524,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_data_parser(sub)
     from depthdriver.mcp.cli import add_parser as add_mcp_parser
     add_mcp_parser(sub)
+    from depthdriver.cli.scenarios import add_parser as add_scenarios_parser
+    add_scenarios_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p
