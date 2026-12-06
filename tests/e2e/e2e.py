@@ -343,6 +343,22 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         state["broken"] = about
     r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
 
+    def did_that_work_model_off():
+        job = r.job(sid, "generate", pic_step["id"], {"count": 1})
+        assert job["ask"], job
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+        pg.wait_for_selector(".ask-card label.check:has-text('Mark the model too')")
+        pg.locator(".ask-card label.check input[type=checkbox]").uncheck()
+        shot("28-did-that-work-model-off", full=True)
+        pg.click(".ask-card button.good:has-text('It worked')")
+        pg.wait_for_selector("text=You said")
+        about = job["ask_about"]
+        marks = r.api("/status")[1]["marks"]
+        assert marks["actions"][about["action"]]["state"] == "working", marks
+        assert marks["workflows"][about["workflow"]]["state"] == "broken", marks  # the workflow keeps its old mark
+    r.step("answering with Mark the model too off marks only the action", did_that_work_model_off)
+
     def needs_ok():
         go("/")
         pg.wait_for_selector("h2:has-text('Needs your OK')")

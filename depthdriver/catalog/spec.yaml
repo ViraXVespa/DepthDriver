@@ -20,6 +20,7 @@ items:
   roadmap_only: true
 - id: mark-the-model
   title: Mark the model too
+  status: done
   want: >-
     "Did that work?" still marks both the action and the workflow it used. When the model picker
     lands, add a "Mark the model too" checkbox (default on) so one answer can mark the action
