@@ -1,0 +1,224 @@
+# The game data store
+
+Split from `docs/design/part-b.md` on 2026-12-06. Wording is unchanged except cross-references, which now name the doc they point to.
+
+## 3.1 Goal
+
+Everything about a game's things in one place: descriptions, lore, dialog, tags, typed relationships, and the
+assets, so people (in the phone studio, in plain words) and agents (through `dd` and a JSON API) can go from an
+idea to an implemented thing without hunting through code constants, `.po` files and design notes.
+
+## 3.2 Where the reference game keeps this today (checked on its pipeline branch)
+
+| Data | Where today | Form |
+|---|---|---|
+| Enemy ids and base stats | `scripts/data/balance/enemies.gd` (`IDS`, `defaults()`) | GDScript constants |
+| Enemy drop chances | `scripts/data/balance/vars_combat.gd` (`enemy_gold_chance`, `enemy_orb_chance`, chest chances) | GDScript vars, global not per enemy |
+| Enemy roles, variety rules | `design/enemies-roster.md`, `design/enemies-loot.md` | prose |
+| Artifact sets and items | `scripts/data/catalog.gd` (`SETS`, `ARTS` with id and set) | GDScript constants |
+| Item display names and descriptions | `scripts/data/locale/en.po` (`item.<id>.name`, `item.<id>.desc`, 48 `item.` keys) | gettext |
+| Gear names | `scripts/data/item_names.gd` (name keys per slot and type) | GDScript |
+| NPC dialog | a dialog data script (`LINES`, `ONCE` per NPC) pointing at `talk.<npc>.<nn>` keys in `en.po` (19 `talk.` keys) | GDScript + gettext |
+| Option lists (roster, props, clips, weapons, affixes, skills, body types) | `depthdriver/lists.yaml` | DD YAML |
+| Subject types and art steps | `depthdriver/types/*.yaml`, recipes, style | DD YAML |
+| Subjects (records, links, approved pictures) | `depthdriver/subjects/` (empty on w15 so far) | DD JSON |
+| Art contract the game reads | `data/pipeline/export/`, `scripts/data/content_pack*.gd` | export JSON + GDScript readers |
+
+So its facts are spread over GDScript constants, `.po` keys, design prose and DD config. Lore as such is
+mostly prose in `design/`.
+
+## 3.3 Model: entities, facets, typed links
+
+- **A subject is an outline.** A subject is the outline of the features and assets one thing in the game
+  requires: features are its facets and fields (what it is, stats, behaviour notes, lore, dialog); assets are
+  what its steps produce (pictures, a model, clips, sounds). The type is the template for that outline; the
+  steps are how each asset gets made. Every thing is a subject record (`type`, `id`, `name`, steps, facets).
+  No second store.
+- **Subjects interact through associations.** Typed links (below) say how one thing relates to another: an enemy
+  drops an item, an outfit is worn by a character, an NPC lives in an area, an item uses an icon. The same links
+  drive the studio ("Drops: Wolf pelt"), consistency ("Might need a look" when a linked thing changes), routing
+  (scenarios.md: "an enemy that drops a key" needs an enemy outline, an item outline and a `drops` link) and export.
+- **Facets** are new record sections that are not art steps: `text` (description, lore, flavor), `dialog`,
+  `tags`, `stats` (already a step on several types). A type declares facets like steps:
+
+  ```yaml
+  facets:
+  - id: lore
+    fields: [{key: description, kind: long, localized: true}, {key: lore, kind: long, localized: true}]
+  - id: dialog
+    fields:
+    - key: lines
+      kind: table
+      columns: [{key: key, kind: text}, {key: text, kind: long, localized: true}, {key: once, kind: bool}, {key: when, kind: text}]
+  ```
+
+  Facets have no approval gate by default (writers edit freely); a type may mark one `gated: true`.
+- **Typed links** replace today's symmetric `{rel, id}`. A relation catalog per game
+  (`depthdriver/relations.yaml`) names each relation once with both directions:
+
+  ```yaml
+  schema: dd.relations/1
+  relations:
+  - {id: drops,    from: [enemy, boss], to: [item, equipment], inverse: dropped_by, props: {chance: number}}
+  - {id: lives_in, from: [npc],         to: [area],            inverse: home_of}
+  - {id: uses_icon, from: [item, equipment], to: [ui],         inverse: icon_of, max: 1}
+  - {id: has,      from: [character],   to: [customization, equipment], inverse: part_of, props: {slot: text}}
+  ```
+
+  Stored once on the `from` record (`links: [{rel: drops, id: wolf-pelt, chance: 0.25}]`); the inverse is
+  computed for reading, never stored twice (fixes today's mirror-on-save writes and merge conflicts).
+  Existing `{rel, id}` links read as untyped until a relation is declared.
+- **Assets** stay what they are: approved files next to the record and export outputs. A facet can reference an
+  asset (`icon: {subject: ui/ash-bell-icon}`) through a relation, not a path.
+
+## 3.3a Lore, descriptions and the tag pool (decided 2026-12-05)
+
+- **Lore that is not about one thing** (world history, factions, places in general) is a **`lore` subject type**
+  in the game (question 18, option a). It gets links, the studio and export like any subject.
+- **Markdown upload (shipped).** In the studio a person can also **upload markdown files** and organize them with
+  associations however they like: an uploaded file becomes a `lore` subject whose text is the file (the original
+  file is kept next to the record), and it can then be linked to enemies, areas, items and so on with the same
+  typed links, or to other lore. No folder structure is forced on the writer; links are the organization. Uploads
+  stay plain text/markdown only (no scripts, no pictures embedded by path), and images in a markdown file are not
+  fetched. The upload lives on the Lore type page ("Upload a markdown file"); the name comes from the file's first
+  heading, or its file name when it has none, and a name can be given instead. A file over 1 MB, or anything that
+  is not markdown, is refused in plain words. The upload goes through the shared game-data layer
+  (`dd data upload-lore`, `POST /data/lore/upload`, MCP `upload_lore`), not a second store, and the `lore`
+  subject's single step (Text) approves once the lore text is there — the text is the step's content, so no note
+  has to be written to approve it.
+- **About, on the subject page (shipped).** Every subject page has an About section with editors for its facets
+  (lore text and description, dialog lines, tags), saved through the same data layer. The subject page also offers
+  the typed-link form when the game declares relations for the type (the relation, its targets and its values);
+  games without relations keep the free-text link form. The About section sits on the overview page for now; the
+  tabs reorganization (Art / About / Lines) is a later game-data slice.
+- **Lore and descriptions are also a pool of tags (shipped, in part).** Short phrases in a subject's lore and description (and in its
+  linked subjects') can be referenced from prompts and recipes, so an art prompt can say "use the tags of this
+  subject and the thing it is worn by" instead of copying text. What shipped: a tag pool per subject — its own tags
+  first, then the tags of everything it links to in either direction, each named once with the subject it came
+  from (`dd data tags`, `GET /data/<type>/<id>/tags`, MCP `tag_pool`) — offered as chips where a prompt is written
+  (the adjust panel), where tapping one adds it to the description. Tags are hand-written for now. Not built:
+  naming a tag pool in a prompt recipe (for example `{tags}` or `{tags: worn_by}`; syntax not designed yet), and
+  marking linked subjects "Might need a look" when a description or lore line changes (a type opt-in for later).
+  How tags are picked (written by hand, or suggested by a local model for a person to accept) is a new open
+  question (question 42).
+
+## 3.4 File format in the game repo
+
+- One file per entity. Today a record is JSON (`depthdriver/subjects/<type>/<id>/...`). Long hand-written text
+  diffs badly in JSON, so the proposal is one YAML file per subject (`depthdriver/subjects/<type>/<id>.yaml`)
+  with stable key order, block scalars for long text, sorted links, and no timestamp churn on unchanged facets.
+  Alternatives are in question 15.
+
+- **Storage backend (decided 2026-12-06).** The files are the store. All reads and writes go through the data
+  layer — the `dd data` CLI and the JSON API share it — and nothing reads the files directly, so the storage
+  behind the layer can change without changing any caller. A database is not the store: if finds or graph
+  reads get slow, concurrent writes from the studio and agents start clobbering each other, or subject counts
+  reach the hundreds, the answer is a derived index (for example SQLite) built from the files, not a
+  replacement store. The files keep their git diffs and remain the source of truth.
+- Localized text: the record holds the **source language** text and a stable key
+  (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver reads and writes
+  (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`).
+  Keys never change once shipped (the reference game's `en.po` rule).
+- `dd check` validates facets, relation endpoints (types and `max`), dangling links, missing translations.
+
+## 3.5 How agents read and write it
+
+- `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
+  lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --chance 0.25`, `dd data graph
+  enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
+  `dd data tags <type>/<id>` (the tags a prompt can reference for one subject). Every write goes through the same validation the studio uses.
+- **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
+  all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
+  enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a
+  `find` (shape not designed yet). `dd data export` then regenerates the game's files.
+- The studio's JSON API gets `/data/...` routes with the same shapes. `dd img` (the image tools) is exposed the
+  same way, so one JSON layer serves the CLI, the studio and agents.
+- **A thin MCP server, started early (question 17, decided).** Vira asked for whichever is more efficient long
+  term. The decision: start a **thin MCP server (`dd mcp`) early, as a wrapper over that same JSON API**, not as
+  a second implementation. It exposes `get`, `find`, `set`, `link`, `graph` and the `dd img` tools. Agents use it
+  during Build sessions, and the mistakes agents make with it (wrong arguments, confusing tool names, missing
+  calls) are collected by hand from those sessions and used to reshape the API before it hardens. Local only,
+  read-only unless started with `--write` (as first drafted). Because it is only a wrapper, the CLI and the studio never depend on it. Roadmap item: `mcp-server`.
+- Writes from agents record `by` (from `[me] name` or `--by agent-name`) like marks, and land as normal file
+  changes for review in git.
+
+The MCP server specification (§3.5a) now lives in [mcp-server.md](mcp-server.md).
+
+## 3.6 How the studio edits it (non-technical first)
+
+- Each subject page gets plain tabs: **Art** (today's steps), **About** (description, lore), **Lines** (dialog
+  rows, one card per line with "plays once"), **Links** ("Drops", "Lives in", chips you tap to open, a "+ Add"
+  sheet that only offers valid targets). No ids on screen; names only.
+- Translations: a "Languages" sheet per text field showing which languages are missing; editing a translation is
+  the same text box.
+- A changed description or lore line marks linked subjects "Might need a look" only when the type opts in (art
+  prompts may read lore).
+
+## 3.7 Export into the game
+
+**Decided (question 13): DepthDriver data is authoritative,** and the per-domain migration plan is the way to get
+there. Anything an agent may need to tune is made easy through a few CLI calls (3.5).
+
+- **Authoritative, per domain.** One domain at a time moves to DepthDriver: lore, dialog and names first, then
+  stats, then drop tables as each is migrated. While a domain has not moved, the game's file stays the only
+  writable copy; once it has moved, DepthDriver is, and the game's file for it becomes generated. A field never
+  has two editable copies.
+- `dd export` generates the game's data files (GDScript constant files or JSON the game loads, `.po` source
+  entries). Generated files carry a "generated, do not edit" header, and CI fails when they are stale, like
+  `BUILD.md`.
+- The game's readers switch over one file at a time behind the existing export index ("an id missing from the
+  export index stays on today's paths").
+
+Migration sketch for the reference game: enemies from `balance/enemies.gd` and items from `catalog.gd` become enemy and item subjects
+(ids unchanged); names and descriptions move from `en.po` into the records' `lore` facet with the same keys;
+the dialog data script becomes `dialog` facets on the vendor and receptionist NPC subjects.
+
+**Drop chances are per enemy** (question 19, decided). Today they are global (`vars_combat.gd`): every enemy pulls
+once from the current single loot table. So that the migration changes no balance, it **seeds every enemy with
+identical per-enemy `drops` entries** copied from that table, with the same chances; only after the migration does
+anyone tune one enemy differently. A check compares the seeded game's drops with the old table so a mismatch is
+caught before the game's readers switch over. (The exact numbers are read from `vars_combat.gd` at migration time,
+not copied from this draft.)
+
+## 3.8 Future: interaction history and progression conditions
+
+Noted 2026-12-05 as a later consideration (roadmap item `interaction-history`). **Not designed yet.** Nothing in
+this section is decided.
+
+The game data store (this part) already holds the static shape of a game's things: subjects, facets, and typed
+links (question 14, decided: a per-game `relations.yaml`, links stored once on the `from` side). Those links say
+how things *relate* (this character lives here, this enemy drops that item). They do not yet say what has
+*happened* between them, or when a piece of the story is allowed to happen.
+
+Vira asked for three related capabilities, for later:
+
+- **An interaction history** the game can use to track what interactions different things have had. Authors would
+  describe the kinds of interaction that can be recorded on a subject link (a conversation that took place, a gift
+  given, a fight lost). The running game would then keep a log of which of those have happened.
+- **Global progression flags**, such as main-quest stages, that many subjects can read: a town opens a new line of
+  dialog only after the main quest has reached a named point.
+- **Compound conditions across linked subjects' storylines**, on a smaller scale than a global flag: "play this
+  scene if character A's storyline has reached these requirements *and* character B's storyline has reached these
+  other requirements."
+
+How this relates to what is already decided, without prejudging the design:
+
+- It would live in the **game data store**. DepthDriver is the authoritative place to author possible
+  interactions, flags and conditions, and `dd export` would generate what the game reads (question 13). A likely
+  split, not decided: the player's actual history and which flags are set are save-game state, and would live in
+  the game, so a field never has two editable copies.
+- It would build on **typed links** (question 14): a history entry can hang off a link between two subjects, and a
+  condition can name those links and other subjects' storyline states. New relation kinds, or properties on
+  existing ones, are one possible shape; they are not chosen yet.
+
+Open questions (none decided):
+
+1. Where is an authored interaction stored: as properties on a typed link, as a facet on one of the subjects, or
+   as its own record?
+2. Who writes the runtime log: only the game in a save, or does DepthDriver also keep a playable "what has
+   happened so far" state for studio preview?
+3. Are global flags a special flag list, or ordinary subjects (for example a `quest` type) with their own links?
+4. Who evaluates compound conditions, DepthDriver at export (baked into generated dialog or quest files) or the
+   game at runtime, and how does a writer author them in plain words in the studio?
+5. How do conditions and history show up for agents (`dd data`) and in export, without making the store harder
+   for a non-technical person to edit?

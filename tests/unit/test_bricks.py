@@ -130,7 +130,10 @@ class TestNoSubflowNames(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         allowed = {
             root / "depthdriver" / "catalog" / "bricks.py",  # the alias itself
-            root / "docs" / "design" / "part-b.md",  # the migration note in its header
+            # the migration note: "subflow" survives in the bricks doc header
+            # and in the MCP spec's `brick` tool row.
+            root / "docs" / "design" / "bricks.md",
+            root / "docs" / "design" / "mcp-server.md",
             Path(__file__).resolve(),  # this test must spell the old name to test the alias
         }
         # The done spec item's title names the rename itself; it is history, not a live name.

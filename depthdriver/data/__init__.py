@@ -219,7 +219,7 @@ def set_many(store: Store, type_id: str | None = None, tag: str | None = None,
              by: str | None = None) -> dict:
     """Apply one facet-field change to everything `find` matches, in order.
 
-    The bulk form the design doc left undesigned (part-b.md §3.5): each subject goes
+    The bulk form the design doc left undesigned (game-data.md §3.5): each subject goes
     through the same `set_field` validation, so a bad value is refused the same way
     a single set is. It stops at the first refusal, so the answer says exactly what
     changed, what was refused and why, and what was never attempted. No matches
@@ -396,7 +396,7 @@ def upload_lore(store: Store, filename: str, text: str, name: str | None = None,
 def tag_pool(store: Store, type_id: str, subject_id: str) -> dict:
     """The tags a prompt can reference for one subject: its own tags, then the tags of
     everything it links to (in either direction), each named once with the subject it came
-    from. Hand-written tags only; how tags are picked is still open (design doc question 42)."""
+    from. Hand-written tags only; how tags are picked is still open (design-questions.md question 42)."""
     doc = get(store, type_id, subject_id)
     out: list[dict] = []
     seen: set[str] = set()
