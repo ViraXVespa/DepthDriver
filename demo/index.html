@@ -17,6 +17,13 @@
     <button id="feedback-btn" class="btn small-btn" aria-label="Tell us what's wrong">Tell us what's wrong</button>
   </header>
   <main id="view" class="view"><p class="muted pad">Loading&hellip;</p></main>
+  <nav class="rail" aria-label="Sections">
+    <div class="brand">DepthDriver</div>
+    <a href="#/" data-tab="home">Home<span id="rail-pending" class="dot-count" hidden></span></a>
+    <a href="#/build" data-tab="build">Build</a>
+    <a href="#/coverage" data-tab="coverage">Coverage</a>
+    <a href="#/verify" data-tab="verify">Verify</a>
+  </nav>
   <nav class="tabs" aria-label="Sections">
     <a href="#/" data-tab="home">Home<span id="tab-pending" class="dot-count" hidden></span></a>
     <a href="#/build" data-tab="build">Build</a>

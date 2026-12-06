@@ -10,6 +10,11 @@ import { errorBox, h, toast } from "./ui.js";
 import { loadMarks, markSheet } from "./marks.js";
 import { feedbackSheet } from "./views_feedback.js";
 
+// Rows speak plainly: the first clause only, with the full text one tap away in
+// the row's own fold — nothing is deleted, it just stops shouting where a
+// choice is being presented.
+const firstClause = (t) => String(t || "").split(/ \(|\. /)[0].trim();
+
 function verifyRow(row, onChange) {
   const confirm = async (ev) => {
     ev.currentTarget.disabled = true;
@@ -21,7 +26,9 @@ function verifyRow(row, onChange) {
   };
   return h("div", { class: "card verify-row", "data-key": row.key },
     h("div", { class: "grow" }, h("b", {}, row.title),
-      row.about ? h("p", { class: "small" }, row.about) : null,
+      row.about ? h("p", { class: "small" }, firstClause(row.about)) : null,
+      row.about && firstClause(row.about) !== row.about
+        ? h("details", { class: "details" }, h("summary", {}, "Full description"), h("p", { class: "small" }, row.about)) : null,
       h("p", { class: "small muted" }, row.how)),
     h("div", { class: "btn-row" },
       h("button", { class: "btn good", onclick: confirm }, "It works"),
@@ -77,7 +84,9 @@ function verifyList(data, onChange) {
       h("p", { class: "small muted" }, "These wait for someone with the hardware. Confirming one means updating the plan in the repo — there is no button here."),
       h("div", { class: "list" }, data.plan.map((row) => h("div", { class: "card verify-row", "data-key": row.key },
         h("div", { class: "grow" }, h("b", {}, row.title),
-          h("p", { class: "small" }, row.about),
+          h("p", { class: "small" }, firstClause(row.about)),
+          row.about && firstClause(row.about) !== row.about
+            ? h("details", { class: "details" }, h("summary", {}, "Full description"), h("p", { class: "small" }, row.about)) : null,
           h("p", { class: "small muted" }, row.how)))))) : null);
 }
 

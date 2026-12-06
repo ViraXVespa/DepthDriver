@@ -152,6 +152,13 @@ export function techRows(rows) {
 
 export const pictureName = (still) => basename(still.path);
 
+// A subject's face: its latest approved picture, else the latest one waiting,
+// else the latest picture of any state. Stills arrive newest first.
+export const faceOf = (data) => {
+  const imgs = (data.stills || []).filter((x) => x.kind === "still" || x.kind === "clip");
+  return imgs.find((x) => x.state === "approved") || imgs.find((x) => x.state === "pending") || imgs[0] || null;
+};
+
 // One checklist trait in plain words: the label the backend attached from the game's
 // own checklist file, else the picture's clause text for it, else the id spelled out
 // as words — a raw id like `no_text` never reaches the screen.
