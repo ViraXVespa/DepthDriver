@@ -65,9 +65,11 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # "previews are smooth") cannot be told from the words themselves, so they
 # stay out; a leaked list still trips on the ids around them. "wang" is one
 # too, by way of a proper name: the catalog's own field label "Wang tilesets"
-# (named for Hao Wang) reaches a button as "Add to wang tilesets".
+# (named for Hao Wang) reaches a button as "Add to wang tilesets". And
+# "proportion": the starter template's own field help says "Width ratios the
+# proportion check allows" — the ordinary noun, not the action id.
 _PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
-                   "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
+                   "proportion", "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
