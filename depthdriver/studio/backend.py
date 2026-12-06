@@ -669,6 +669,8 @@ class Backend:
     def require_open(self, doc: dict, step: str) -> dict:
         """A step can change only when every earlier step is Done and it is not Done itself."""
         row = self._step_row(doc, step)
+        if row.get("bypassed"):
+            raise ApiError(409, f"{row['label']} is switched off on this subject.", gate="bypassed", step=step)
         if not row["available"]:
             raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
         if row["status"] == "done":
@@ -759,7 +761,38 @@ class Backend:
             raise NotWired(seam or cmd, f"{flow.action_labels()[cmd]} on {row['label']} is not set up yet.")
         if cmd == "body":
             self._require_body_pictures(subject_id, args or {})
+        if not self.simulated and cmd != "export":
+            block = self._cable_block(doc, step, cmd, args or {})
+            if block:
+                raise ApiError(400, block)
         return step
+
+    def _cable_block(self, doc: dict, step: str, cmd: str, args: dict, stills: list[dict] | None = None) -> str | None:
+        """Why one action cannot run on one step (S4): what it takes is nowhere to be found —
+        not in the job's own fields, not in the subject's approved pictures and models, and not
+        in the reference picture. Practice mode never blocks: its jobs are made up. None when it can run."""
+        takes = chain.takes_of(cmd)
+        if not takes:
+            return None
+        have: set[str] = set()
+        spec = catalog.actions()[cmd]
+        for fd in spec.get("fields") or []:
+            kind = {"still": "picture", "glb": "mesh", "clip": "clip"}.get(fd.get("kind") or "")
+            if kind and (args.get(fd["name"]) not in (None, "", [], {})):
+                have.add(kind)
+        for s in self.stills(doc) if stills is None else stills:
+            if s.get("state") == "approved" and s.get("kind") in ("still", "mesh", "clip"):
+                have.add({"still": "picture", "mesh": "mesh", "clip": "clip"}[s["kind"]])
+        if (doc.get("studio") or {}).get("reference"):
+            have.add("picture")
+        if any(t in have for t in takes):
+            return None
+        need = " or ".join(chain.CABLE_WORDS[t] for t in takes)
+        text = f"{spec['label']} needs {need}, but this subject has none yet."
+        have_words = ", ".join(chain.CABLE_WORDS[t] for t in ("picture", "mesh", "clip", "sound") if t in have)
+        if have_words:
+            text += f" What it has so far: {have_words}."
+        return text
 
     def create(self, body: dict) -> dict:
         try:

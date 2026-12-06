@@ -102,14 +102,27 @@ function linkChip(link) {
 }
 
 function stepRow(sid, s, i) {
-  const locked = !s.available && s.status !== "done";
+  const locked = !s.available && s.status !== "done" && s.status !== "bypassed";
   const row = h("a", { class: "item step-row" + (locked ? " locked" : ""), href: `#/s/${sid}/step/${s.id}` },
     h("span", { class: "num st-" + (locked ? "locked" : s.status) }, s.status === "done" ? "✓" : String(i + 1)),
     h("div", { class: "grow" }, h("b", {}, s.label),
-      h("small", {}, locked ? `Finish ${s.blocked_by_label} first` : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
+      h("small", {}, s.status === "bypassed" ? "Switched off on this subject" : locked ? `Finish ${s.blocked_by_label} first` : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
     s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s));
   // A long press offers Edit to this step; a normal tap still opens it.
   return holdable(row, () => openEditSheet(s.label, human(sid), `#/s/${sid}/step/${s.id}`));
+}
+
+// Steps grouped under their stage headings (the chain model, Part 7). The flat
+// numbering stays, so "Step 3" still means the third step.
+function stageGroups(sid, steps) {
+  const groups = [];
+  for (const [i, s] of steps.entries()) {
+    const last = groups[groups.length - 1];
+    if (last && last.stage === s.stage) last.rows.push([s, i]);
+    else groups.push({ stage: s.stage, label: s.stage_label || s.stage, rows: [[s, i]] });
+  }
+  return groups.flatMap((g) => [h("h4", { class: "stage" }, g.label),
+                                 h("div", { class: "list" }, g.rows.map(([s, i]) => stepRow(sid, s, i)))]);
 }
 
 // ---- overview ----------------------------------------------------------------------
@@ -142,7 +155,7 @@ export async function subject({ params }) {
         : h("p", { class: "ok-text" }, "Every step is done.")),
     banners(doc, null, refresh),
     h("h3", {}, "Steps"),
-    h("div", { class: "list" }, steps.map((s, i) => stepRow(sid, s, i))),
+    ...stageGroups(sid, steps),
     (facets || []).length ? [h("h3", {}, "About"), ...facets.map((spec) => facetBlock(doc, spec, source_file))] : null,
     unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
       h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,

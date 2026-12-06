@@ -239,6 +239,70 @@ def check_chains(game: Game) -> list[str]:
     return out
 
 
+def apply_edits(game: Game, type_id: str, edits: object) -> tuple[list[dict], list[str]]:
+    """A subject's own chain edits (S5): its steps, in order, after its edits.
+
+    Edits live on the subject record (`chain.edits`) and are committed with it. Each edit is
+    an object with `op` and `step`: `bypass` switches a step off (later steps stay open past
+    it), `remove` takes it out, `move` puts it at another position (`to`: the step id to sit
+    before, or null for the end of the working chain, just before Send to the game). Returns ([{"id": ..., "bypassed": bool}], problems) in plain
+    words; a step the edits do not name keeps its place. Inserting a step is a later step: it
+    needs a new instance id, which edits cannot name yet."""
+    base = ["start", *game.steps(type_id), "export"]
+    if edits is None:
+        return [{"id": s, "bypassed": False} for s in base], []
+    if not isinstance(edits, list):
+        return [{"id": s, "bypassed": False} for s in base], ["chain edits must be a list of changes"]
+    steps = list(base)
+    bypassed: set[str] = set()
+    problems: list[str] = []
+    for i, edit in enumerate(edits):
+        where = f"chain edit {i + 1}"
+        if not isinstance(edit, dict):
+            problems.append(f"{where} is not a change")
+            continue
+        op, sid = edit.get("op"), edit.get("step")
+        if op not in ("bypass", "remove", "move"):
+            problems.append(f"{where}: {op!r} is not a change I know (bypass, remove, move)")
+            continue
+        if sid in ("start", "export"):
+            problems.append(f"{where}: {sid} is always there and cannot be changed")
+            continue
+        if sid not in base:
+            problems.append(f"{where}: there is no step {sid!r} on a {type_id}")
+            continue
+        if op == "bypass":
+            if sid in bypassed:
+                problems.append(f"{where}: {sid} is already switched off")
+            elif sid not in steps:
+                problems.append(f"{where}: {sid} was already taken out")
+            else:
+                bypassed.add(sid)
+        elif op == "remove":
+            if sid not in steps:
+                problems.append(f"{where}: {sid} was already taken out")
+            else:
+                steps.remove(sid)
+                bypassed.discard(sid)
+        else:  # move
+            to = edit.get("to")
+            if sid not in steps:
+                problems.append(f"{where}: {sid} was already taken out")
+            elif to == "start":
+                problems.append(f"{where}: steps sit after Start")
+            elif to is not None and to not in steps:
+                problems.append(f"{where}: there is no step {to!r} to move {sid} before")
+            elif to == sid:
+                problems.append(f"{where}: {sid} cannot move before itself")
+            else:
+                steps.remove(sid)
+                if to is None:
+                    steps.insert(steps.index("export"), sid)
+                else:
+                    steps.insert(steps.index(to), sid)
+    return [{"id": s, "bypassed": s in bypassed} for s in steps], problems
+
+
 def signal_before(game: Game, type_id: str, step_id: str) -> set[str]:
     """The signal available before one step: what Start and the earlier steps made, with an
     Extras side chain mixed back in where it ends."""

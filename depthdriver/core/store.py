@@ -140,6 +140,14 @@ class Store:
             raise ValueError("name is required")
         if not isinstance(doc.get("id"), str) or not _ID.fullmatch(doc["id"]):
             raise ValueError(f"id must match {_ID.pattern}")
+        if "chain" in doc:
+            if not isinstance(doc["chain"], dict):
+                raise ValueError("chain must be an object with edits")
+            from depthdriver.core import chain
+
+            _, problems = chain.apply_edits(self.game, doc["type"], doc["chain"].get("edits"))
+            if problems:
+                raise ValueError(problems[0])
         parent_field = self.game.types[doc["type"]].get("parent_field")
         if parent_field:
             section, _, rest = parent_field.partition(".")

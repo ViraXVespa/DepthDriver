@@ -46,6 +46,69 @@ class Stages(unittest.TestCase):
                          "make": ["model", "portrait", "looks", "equipment", "animation"],
                          "finish": ["export"]})
 
+    def test_plan_rows_carry_their_stage(self):
+        from depthdriver.core import flow
+
+        game = load_game(MINIGAME)
+        rows = flow.plan(game, "hero")
+        self.assertEqual([(r["id"], r["stage"], r["stage_label"]) for r in rows],
+                         [("start", "idea", "Idea"), ("details", "idea", "Idea"),
+                          ("body", "shape", "Shape"), ("animation", "make", "Make"),
+                          ("export", "finish", "Finish")])
+
+    def test_plan_applies_a_subjects_chain_edits(self):
+        from depthdriver.core import flow
+
+        game = load_game(MINIGAME)
+        rows = flow.plan(game, "hero", [{"op": "bypass", "step": "details"}, {"op": "remove", "step": "animation"}])
+        self.assertEqual([(r["id"], r["bypassed"]) for r in rows],
+                         [("start", False), ("details", True), ("body", False), ("export", False)])
+        self.assertEqual([r["id"] for r in flow.plan(game, "hero")],
+                         ["start", "details", "body", "animation", "export"])
+
+    def test_apply_edits_bypass_remove_move(self):
+        game = load_game(MINIGAME)
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "bypass", "step": "details"},
+            {"op": "move", "step": "animation", "to": "body"},
+        ])
+        self.assertEqual(problems, [])
+        self.assertEqual([(s["id"], s["bypassed"]) for s in steps],
+                         [("start", False), ("details", True), ("animation", False),
+                          ("body", False), ("export", False)])
+        steps, problems = chain.apply_edits(game, "slime", [{"op": "remove", "step": "small"}])
+        self.assertEqual(problems, [])
+        self.assertEqual([s["id"] for s in steps], ["start", "details", "look", "big", "export"])
+        steps, problems = chain.apply_edits(game, "hero", [{"op": "move", "step": "body", "to": None}])
+        self.assertEqual(problems, [])
+        self.assertEqual([s["id"] for s in steps], ["start", "details", "animation", "body", "export"])
+
+    def test_apply_edits_problems_in_plain_words(self):
+        game = load_game(MINIGAME)
+        cases = [
+            ({"op": "insert", "step": "body"}, "not a change I know"),
+            ({"op": "bypass", "step": "start"}, "always there"),
+            ({"op": "bypass", "step": "nope"}, "no step 'nope'"),
+            ({"op": "move", "step": "body", "to": "start"}, "steps sit after Start"),
+            ({"op": "move", "step": "body", "to": "body"}, "cannot move before itself"),
+            ({"op": "move", "step": "body", "to": "nope"}, "no step 'nope' to move"),
+        ]
+        for edit, want in cases:
+            _, problems = chain.apply_edits(game, "hero", [edit])
+            self.assertEqual(len(problems), 1, edit)
+            self.assertIn(want, problems[0])
+        _, problems = chain.apply_edits(game, "hero", [
+            {"op": "bypass", "step": "details"}, {"op": "bypass", "step": "details"}])
+        self.assertIn("already switched off", problems[0])
+        _, problems = chain.apply_edits(game, "hero", [
+            {"op": "remove", "step": "details"}, {"op": "bypass", "step": "details"}])
+        self.assertIn("already taken out", problems[0])
+        _, problems = chain.apply_edits(game, "hero", "bypass details")
+        self.assertEqual(problems, ["chain edits must be a list of changes"])
+        steps, problems = chain.apply_edits(game, "hero", None)
+        self.assertEqual(problems, [])
+        self.assertEqual([s["id"] for s in steps], ["start", "details", "body", "animation", "export"])
+
     def test_stage_override_wins_and_unknown_stage_is_a_problem(self):
         root = fresh_game()
         try:
