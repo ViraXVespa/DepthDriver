@@ -253,6 +253,37 @@ items:
     tile is already a tile in the set with its own peering signature.
   milestone: M10
   roadmap_only: true
+- id: palette-hysteresis
+  title: Temporal palette hysteresis + colour lock
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    DepthDriver's palette ops are per-picture: quantizing each animation
+    frame independently to a palette flickers at palette boundaries, and
+    video-model frames drift in hue and saturation from frame to frame.
+    Two model-free sequence ops (thank-you-repos audit 2026-12-06 §1,
+    agent-sprite-forge, MIT — Copyright (c) 2026 0x0funky; its colour_lock.py
+    and palette quantize-seq code may be adapted with the notice kept):
+    temporal palette hysteresis quantizes a frame sequence to one shared
+    palette but keeps a pixel's previous palette index while its colour
+    stays within a small OKLab margin of the best match (loop mode seeds
+    the first frame from the last, so a looping clip does not pop where it
+    wraps), and reports the flicker reduction in plain words; colour lock
+    separately removes only chroma drift across frames, banded by body
+    height, and never touches lightness. Done 2026-12-06 (this PR):
+    imaging/sequence.py (OKLab helpers added to imaging/color.py), wired
+    as the snap-seq and colour-lock ops (takes pictures) and the dd img
+    snap-seq / colour-lock tools. Judgment calls, flagged in the PR: no
+    catalog actions or studio runners — the ops work on a frame sequence,
+    not one picture, and no wired action makes clips yet (flatanim stays
+    unwired), so they follow the wfc ops' CLI/op-only pattern; the lock
+    drops the reference's orphan/alpha cleanup and temporal chroma
+    smoothing, and its reference is the first frame unless a master
+    picture is given.
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none
