@@ -673,6 +673,7 @@
       "keyframes": "Make reference frames",
       "mesh": "Check the 3D model",
       "overlay": "Make the worn pictures",
+      "palette-snap": "Snap to a palette",
       "pixel": "Turn into pixel art",
       "preview": "Preview in the game",
       "proportion": "Measure proportions",
@@ -1217,6 +1218,35 @@
         "subject": "required",
         "takes": "picture",
         "wired": false,
+        "workflow_kind": null
+      },
+      "palette-snap": {
+        "about": "Repaints a picture with the style lock's palette, so its colours stay in the game's palette.",
+        "family": null,
+        "fields": [
+          {
+            "default": null,
+            "kind": "still",
+            "label": "Picture",
+            "name": "image",
+            "options": null,
+            "required": true
+          }
+        ],
+        "gpu": false,
+        "id": "optional",
+        "inputs": "picture",
+        "label": "Snap to a palette",
+        "makes": "still",
+        "ops": [
+          "snap"
+        ],
+        "port": "M10",
+        "prompt": false,
+        "recipe": false,
+        "subject": "optional",
+        "takes": "picture",
+        "wired": true,
         "workflow_kind": null
       },
       "pixel": {
@@ -1821,6 +1851,14 @@
           "setup": null,
           "wired": false
         },
+        "palette-snap": {
+          "inputs": "picture",
+          "label": "Snap to a palette",
+          "port": "M10",
+          "recipe": false,
+          "setup": null,
+          "wired": true
+        },
         "pixel": {
           "inputs": "picture or frames",
           "label": "Turn into pixel art",
@@ -1932,6 +1970,49 @@
           "strength": 0.7
         }
       ],
+      "pack": null,
+      "packs": {
+        "broken": [],
+        "packs": [
+          {
+            "about": "Flat colours, dark outlines, readable at a small canvas.",
+            "chain": {
+              "finish": [
+                {
+                  "method": "nearest",
+                  "step": "pixelate",
+                  "to": "canvas_px"
+                },
+                {
+                  "palette": "from_style_or_game",
+                  "step": "palette-snap"
+                }
+              ]
+            },
+            "id": "pixel-art",
+            "label": "Pixel art",
+            "loras": [],
+            "palette": "",
+            "path": "styles/pixel-art/style.yaml",
+            "preview": "crisp",
+            "refs": [],
+            "sizes": {
+              "canvas_px": 128,
+              "source_px": 256
+            },
+            "source": "builtin",
+            "suggests": {
+              "edit": [
+                "qwen-int8-edit"
+              ],
+              "still": [
+                "qwen-int8"
+              ]
+            },
+            "version": "1.0.0"
+          }
+        ]
+      },
       "picks": {
         "audio": {
           "by": null,
