@@ -15,7 +15,7 @@ from depthdriver.config.schema import validate
 from depthdriver.core import buildlist, catalog, chain
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import export_problems, find_mirrored_links, load_relations
+from depthdriver.data import export_problems, find_mirrored_links, known_relations, load_relations
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 
@@ -53,6 +53,30 @@ def subject_chain_problems(store: Store) -> list[str]:
     return out
 
 
+def recipe_tag_problems(game) -> list[str]:
+    """Tag-pool names in recipe prompts that name a relation the game does not declare.
+
+    Only checked when the game declares its relations: with no `relations.yaml` the links
+    are untyped and any name may match a stored link. A declared game naming an unknown
+    relation in a recipe has a spelling mistake, and composing that prompt would refuse."""
+    from depthdriver.style.compose import tag_refs
+
+    try:
+        known = known_relations(game)
+    except ValueError:
+        return []  # the relations file itself is reported by run_check's own load
+    if known is None:
+        return []
+    out: list[str] = []
+    for key, recipe in sorted(game.recipes.items()):
+        for field in ("prompt", "negative"):
+            for rel in tag_refs(recipe.get(field)):
+                if rel is not None and rel not in known:
+                    out.append(f"recipe {key}: {field} names tags from a relation called {rel!r}, "
+                               f"but the game has no relation with that name")
+    return out
+
+
 def run_check(game, how: str = "") -> dict:
     """Validate the game and its catalogs; the same result `dd check` prints."""
     entries: list[dict] = []
@@ -87,6 +111,8 @@ def run_check(game, how: str = "") -> dict:
         load_relations(game)
     except ValueError as exc:
         problem(exc)
+    for p in recipe_tag_problems(game):
+        problem(p)
     try:
         store = Store(game, Layout.real(game))
         for p in subject_chain_problems(store):
