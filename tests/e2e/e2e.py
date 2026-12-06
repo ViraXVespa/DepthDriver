@@ -649,6 +649,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
         # The Untested queue is only counted on the Build page; it is worked on Verify.
         assert "Go to Verify" in pg.locator(".build-sec[data-sec=untested]").inner_text()
+        # Each section's rows sit under their hardware subgroup, the BUILD.md split.
+        groups = pg.locator(".build-sec[data-sec=missing] .build-group h4").all_inner_texts()
+        assert groups == ["Needs a GPU / ComfyUI (5)"], groups
         shot("24-build-list", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("section[data-kind='still']")

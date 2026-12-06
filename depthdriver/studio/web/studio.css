@@ -270,6 +270,7 @@ ul.notes { list-style: none; padding: 0; margin: 6px 0; }
 ul.notes li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line, #2f2a3b); }
 .ask-card h2 { margin-top: 0; }
 .build-sec h3 { margin-bottom: 4px; }
+.build-group h4 { margin: 10px 0 4px; font-size: 0.85em; color: var(--muted); }
 .build-sec .about { margin-top: 0; }
 /* Verify groups fold like the Build list's sections; the summary carries the count. */
 .verify-group > summary { font-weight: 600; color: var(--text); }
