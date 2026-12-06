@@ -200,6 +200,10 @@
               "type": "string"
             }
           },
+          "stage": {
+            "description": "The signal-chain stage this step sits in (idea, shape, extras, make, finish); the shipped default mapping applies when it is absent. An unknown value is a load problem, so the type still loads.",
+            "type": "string"
+          },
           "needs": {
             "type": "array",
             "items": {

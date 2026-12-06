@@ -15,7 +15,7 @@ from pathlib import Path
 
 from depthdriver import CONFIG_NAME, PKG_DIR, yamlio
 from depthdriver.config.schema import validate
-from depthdriver.core import catalog
+from depthdriver.core import catalog, chain
 
 DEFAULT_CHECKS = PKG_DIR / "templates" / "game" / "depthdriver" / "style" / "checks.yaml"
 SPECIAL_STEPS = ("start", "export")
@@ -393,6 +393,8 @@ def load_game(root: Path) -> Game:
             where = f"types/{t}.yaml step {st['id']}"
             if st["id"] in SPECIAL_STEPS:
                 problems.append(f"{where}: start and export are built in")
+            if st.get("stage") is not None and st["stage"] not in chain.STAGE_IDS:
+                problems.append(f"{where}: unknown stage {st['stage']!r} (idea, shape, extras, make, finish)")
             if st["id"] in seen:
                 problems.append(f"{where}: step listed twice")
             seen.add(st["id"])
