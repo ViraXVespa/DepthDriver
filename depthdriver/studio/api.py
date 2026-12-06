@@ -46,6 +46,8 @@ class Api:
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
             ("POST", rf"/subjects/{sid}/steps/(?P<step>[a-z0-9_.-]+)", lambda q, body, sid, step: self.b.set_step(sid, step, body)),
             ("POST", rf"/subjects/{sid}/compile", lambda q, body, sid: self.b.compile_chain(sid)),
+            ("POST", rf"/subjects/{sid}/chain", lambda q, body, sid: self.b.set_chain(sid, body)),
+            ("POST", rf"/subjects/{sid}/preview", lambda q, body, sid: self.b.set_preview(sid, body)),
             ("POST", rf"/subjects/{sid}/overrides", lambda q, body, sid: self.b.set_overrides(sid, body)),
             ("POST", rf"/subjects/{sid}/sections/(?P<sec>[a-z0-9_.-]+)", lambda q, body, sid, sec: self.b.save_section(sid, sec, body)),
             ("POST", rf"/subjects/{sid}/links", lambda q, body, sid: {"subject": self.b.link(sid, body)}),

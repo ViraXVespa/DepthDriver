@@ -844,6 +844,75 @@ class CompileChain(unittest.TestCase):
         self.assertEqual(code, 200, out)
         self.assertEqual([m["step"] for m in out["missing"]], ["seams"])
 
+
+class ChainEditor(unittest.TestCase):
+    """The steps editor's endpoints: replace a subject's chain edits, previews on/off."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.api = make_api(load_game(self.root), True)
+        self.api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def show(self):
+        return self.api.handle("GET", "/api/studio/subjects/hero", {})[1]
+
+    def test_show_carries_what_the_editor_needs(self):
+        info = self.show()["chain_info"]
+        self.assertEqual(info["edits"], [])
+        self.assertEqual([b["id"] for b in info["base"]],
+                         ["start", "details", "body", "animation", "export"])
+        self.assertIn("generate", [k["id"] for k in info["kinds"]])
+        self.assertEqual(info["marked"], [])
+        self.assertFalse(info["preview"])
+
+    def test_set_chain_applies_and_the_show_follows(self):
+        edits = [{"op": "insert", "step": "polish", "kind": "edit", "to": "animation"},
+                 {"op": "bypass", "step": "details"}]
+        code, out = self.api.handle("POST", "/api/studio/subjects/hero/chain", {"edits": edits})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["chain_info"]["edits"], edits)
+        rows = {r["id"]: r for r in out["steps"]}
+        self.assertIn("polish", rows)
+        self.assertTrue(rows["details"]["bypassed"])
+        code, out = self.api.handle("POST", "/api/studio/subjects/hero/chain", {"edits": []})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["chain_info"]["edits"], [])
+        self.assertNotIn("polish", {r["id"] for r in out["steps"]})
+
+    def test_set_chain_refuses_edits_that_do_not_fit(self):
+        code, out = self.api.handle("POST", "/api/studio/subjects/hero/chain",
+                                    {"edits": [{"op": "bypass", "step": "nowhere"}]})
+        self.assertEqual(code, 400, out)
+        self.assertIn("there is no step 'nowhere'", out["error"])
+        self.assertEqual(self.show()["chain_info"]["edits"], [])
+
+    def test_a_marked_step_is_named_for_the_editor(self):
+        self.api.b.set_mark({"scope": "instances", "key": "hero/body", "state": "working"})
+        self.assertEqual(self.show()["chain_info"]["marked"], ["body"])
+
+    def test_preview_toggle_and_the_carried_picture(self):
+        w = Walk(self.api, "sim")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        job = w.run("gold", "generate", "art", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        pic = job["result"]["added"][0]["path"]
+        rows = {r["id"]: r for r in w.subject("gold")["steps"]}
+        self.assertNotIn("preview", rows["art"], "previews are off until switched on")
+        code, out = w.call("POST", "/subjects/gold/preview", {"on": True})
+        self.assertEqual(code, 200, out)
+        rows = {r["id"]: r for r in out["steps"]}
+        self.assertIsNone(rows["start"]["preview"])
+        self.assertEqual(rows["art"]["preview"], pic)
+        self.assertEqual(rows["stats"]["preview"], pic, "the picture carries forward to later steps")
+        code, out = w.call("POST", "/subjects/gold/preview", {"on": False})
+        self.assertEqual(code, 200, out)
+        self.assertNotIn("preview", {r["id"]: r for r in out["steps"]}["art"])
+
     def test_a_chain_with_no_saved_workflow_refuses_in_plain_words(self):
         self.api.handle("POST", "/api/studio/subjects", {"type": "lore", "name": "Tale"})
         code, out = self.api.handle("POST", "/api/studio/subjects/tale/compile", {})

@@ -681,11 +681,54 @@ class Backend:
         except ValueError:
             relations = []  # a broken relations.yaml is dd check's job; the page still opens
         source = self.layout.subjects / doc["type"] / f"{doc['id']}.md"
+        steps = self.step_states(doc, stills, busy)
+        try:
+            inst_marks = self.status.load().get("instances") or {}
+        except ValueError:
+            inst_marks = {}  # a damaged marks file is the Build page's problem; the subject still opens
+        chain_info = {
+            "edits": copy.deepcopy((doc.get("chain") or {}).get("edits") or []),
+            "base": chain.base_instances(self.game, doc["type"]),
+            "kinds": [{"id": k, "label": v["label"], "takes": v["takes"], "gives": v["gives"]}
+                      for k, v in sorted(chain.kinds().items())],
+            "marked": [r["id"] for r in steps if f"{doc['type']}/{r['id']}" in inst_marks],
+            "preview": bool((doc.get(UI_KEY) or {}).get("preview")),
+        }
         return {"subject": doc, "links": links, "stills": stills, "reviews": self.reviews(doc),
-                "gates": self.gates(doc, stills), "steps": self.step_states(doc, stills, busy),
-                "facets": facets, "relations": relations,
+                "gates": self.gates(doc, stills), "steps": steps,
+                "facets": facets, "relations": relations, "chain_info": chain_info,
                 "source_file": self.rel(source) if source.is_file() else None,
                 "overrides": (doc.get(UI_KEY) or {}).get("overrides") or {}}
+
+    def set_chain(self, subject_id: str, body: dict) -> dict:
+        """Replace a subject's chain edits from the steps editor (the same edits
+        `dd data set ... chain.edits` writes). They must fit the chain — the first
+        problem is refused in plain words and nothing is saved."""
+        doc = self._load(subject_id)
+        edits = body.get("edits")
+        if edits in (None, []):
+            doc.pop("chain", None)
+        else:
+            if not isinstance(edits, list):
+                raise ApiError(400, "chain edits must be a list of changes")
+            _, problems = chain.apply_edits(self.game, doc["type"], edits)
+            if problems:
+                raise ApiError(400, problems[0])
+            doc["chain"] = {"edits": copy.deepcopy(edits)}
+        self.store.save(doc, propagate=False)
+        return self.show(subject_id)
+
+    def set_preview(self, subject_id: str, body: dict) -> dict:
+        """S9: per-step previews on or off for this subject. A debug view, off by
+        default: each step row then names the picture the chain holds after it."""
+        doc = self._load(subject_id)
+        ui = self._ui(doc)
+        if body.get("on"):
+            ui["preview"] = True
+        else:
+            ui.pop("preview", None)
+        self.store.save(doc, propagate=False)
+        return self.show(subject_id)
 
     def upload_lore(self, body: dict) -> dict:
         """A markdown file upload becomes a lore subject (data layer); anything else is refused in plain words."""
@@ -714,6 +757,20 @@ class Backend:
         for row in rows:
             row["not_ready"] = [a for a in row["actions"] if not flow.available(self.game, a, doc["type"], row["id"], self.simulated)[0]]
             row["finish_message"] = finish_message(row) if row.get("finish_blocker") else None
+        if (doc.get(UI_KEY) or {}).get("preview"):
+            # S9 previews: the picture the chain holds after each step — the newest
+            # picture recorded on the step, or the one carried forward from before
+            # it (a switched-off step passes its picture through unchanged).
+            by_step: dict[str, list[dict]] = {}
+            for s in (self.stills(doc) if stills is None else stills):
+                if s.get("state") != "hidden" and s.get("kind", "still") == "still" and s.get("path"):
+                    by_step.setdefault(s.get("step") or "", []).append(s)
+            current: str | None = None
+            for row in rows:
+                mine = by_step.get(row["id"]) or []
+                if mine:
+                    current = mine[-1]["path"]
+                row["preview"] = current
         return rows
 
     def _step_row(self, doc: dict, step: str) -> dict:
