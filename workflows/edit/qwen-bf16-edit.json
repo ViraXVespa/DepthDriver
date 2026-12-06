@@ -369,7 +369,11 @@
      "sampler_name",
      "scheduler",
      "denoise"
-    ]
+    ],
+    "dd_inputs": {
+     "DD:steps": "steps",
+     "DD:strength": "denoise"
+    }
    },
    "widgets_values": [
     1,

@@ -307,6 +307,22 @@ class Guards(unittest.TestCase):
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
         self.assertEqual(sorted(s["path"] for s in stills), sorted(job["result"]["outs"]))
 
+    def test_generate_uses_adjusted_settings(self):
+        api, fake = self._fake_api()
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        code, out = w.call("POST", "/subjects/gold/overrides",
+                           {"step": "art", "settings": {"seed": 42, "steps": 9}})
+        self.assertEqual(code, 200, out)
+        job = w.run("gold", "generate", "art", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["adjusted"]["settings"], {"seed": 42, "steps": 9})
+        self.assertEqual(len(fake.queued), 1)
+        sampler = [n for n in fake.queued[0].values() if n.get("class_type") == "KSampler"][0]
+        self.assertEqual((sampler["inputs"]["seed"], sampler["inputs"]["steps"]), (42, 9))
+
     def test_variant_runs_in_real_mode(self):
         api, fake = self._fake_api()
         w = Walk(api, "real")
