@@ -500,6 +500,26 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "Ash covered the city" in lore_text, lore_text
         assert "Original file" in view, view
         shot("48-lore-upload", full=True)
+        # Tag suggestions (Q42): practice mode fakes them from the subject's own
+        # words; nothing is saved until the ticked ones are added, and a word
+        # can be changed first. Accept ash and grey (edited to "grey city").
+        tags_card = pg.locator("div.card:has(b:has-text('Tags'))")
+        pg.click("div.card:has(b:has-text('Tags')) button:has-text('Suggest tags')")
+        pg.wait_for_selector("text=Suggested tags")
+        sug_inputs = tags_card.locator("label.row input[type='text']")
+        values = [sug_inputs.nth(i).input_value() for i in range(sug_inputs.count())]
+        assert values == ["fall", "ash", "covered", "city", "grey", "still"], values
+        assert r.api("/data/lore/the-fall/tags")[1]["tags"] == [], "asking saved tags"
+        sug_boxes = tags_card.locator("label.row input[type='checkbox']")
+        for i in range(sug_boxes.count()):
+            if values[i] not in ("ash", "grey"):
+                sug_boxes.nth(i).uncheck()
+        sug_inputs.nth(values.index("grey")).fill("grey city")
+        shot("50-tag-suggestions", full=True)
+        pg.click("div.card:has(b:has-text('Tags')) button:has-text('Add the ticked tags')")
+        pg.wait_for_timeout(600)
+        pool = r.api("/data/lore/the-fall/tags")[1]
+        assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
         pg.fill("div.card:has(b:has-text('Tags')) textarea", "ash\ngrey city")
         pg.click("div.card:has(b:has-text('Tags')) button:has-text('Save tags')")
         pg.wait_for_timeout(600)

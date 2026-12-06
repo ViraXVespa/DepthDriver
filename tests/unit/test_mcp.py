@@ -126,7 +126,7 @@ class McpCase(unittest.TestCase):
     def test_tools_list_names_and_schemas(self):
         got = self.drive(self.req(1, "tools/list"))
         names = [t["name"] for t in got[1]["result"]["tools"]]
-        for want in ("get", "get_many", "find", "set", "set_many", "link", "graph", "upload_lore", "tag_pool",
+        for want in ("get", "get_many", "find", "set", "set_many", "link", "graph", "upload_lore", "tag_pool", "suggest_tags",
                      "catalog_actions", "catalog_workflows", "catalog_types", "brick", "bricks",
                      "pack", "packs", "set_pack", "export_data",
                      "build", "build_section", "roadmap", "roadmap_item", "check",

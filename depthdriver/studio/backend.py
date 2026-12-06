@@ -25,6 +25,7 @@ from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
 from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, load_relations
+from depthdriver.data.suggest import ollama_ask, suggest_tags as data_suggest_tags
 from depthdriver.data import graph as data_graph
 from depthdriver.data import upload_lore as data_upload_lore
 from depthdriver.style import packs as packs_mod
@@ -825,6 +826,17 @@ class Backend:
                                     name=(str(body.get("name") or "") or None), by=who())
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
+
+    # ---- tag suggestions (question 42) ------------------------------------------
+    def tag_ask(self):
+        """The suggester for this backend: the machine's local model (Ollama).
+        Practice mode overrides this with the deterministic fake — no model runs."""
+        return ollama_ask(self.host)
+
+    def suggest_tags(self, type_id: str, sid: str) -> dict:
+        """Tags the local model proposes for one subject, for a person to accept.
+        Nothing is written; accepting saves through the data layer like any edit."""
+        return data_suggest_tags(self.store, type_id, sid, self.tag_ask())
 
     # ---- steps -----------------------------------------------------------------
     def step_states(self, doc: dict, stills: list[dict] | None = None, busy: dict | None = None) -> list[dict]:
