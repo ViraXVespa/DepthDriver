@@ -47,7 +47,7 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 from depthdriver.core import catalog, chain  # noqa: E402
 
 _PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
-                   "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
+                   "proportion", "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
