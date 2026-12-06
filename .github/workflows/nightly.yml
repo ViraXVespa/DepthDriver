@@ -1,0 +1,84 @@
+name: Nightly
+
+# The full suite, once a night: every unit test on both Pythons, both e2e
+# runs, and the wheel build. PRs run only the tests they touch
+# (tools/check_pr.py), so this is the backstop that catches cross-cutting
+# breakage. A failure opens a tracking issue (label ci-nightly) so the
+# morning starts with a visible broken main, not a silent one.
+# The test and e2e jobs mirror .github/workflows/ci.yml; keep them in sync.
+
+on:
+  schedule:
+    # 07:00 UTC is about 2am Central (1am CST, 2am CDT).
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements.txt
+      - name: OpenCV extra (the image tools that need it; a test also covers it missing)
+        run: pip install "opencv-python-headless>=4.8"
+      - name: ffmpeg and Tesseract (optional programs; their tests skip without them, and other tests cover them missing)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr
+      - name: Full checks
+        run: python tools/check_pr.py --full
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt playwright
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install Chromium (a cache hit makes the download a no-op)
+        run: python -m playwright install --with-deps chromium
+      - name: Phone e2e, practice mode, fake game
+        run: python tests/e2e/e2e.py --shots e2e-shots/minigame
+      - name: Phone e2e, practice mode, starter types from dd init
+        run: |
+          DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/starter" --name "Starter"
+          python tests/e2e/e2e.py --game "$RUNNER_TEMP/starter" --shots e2e-shots/starter
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-shots
+          path: e2e-shots/
+
+  report:
+    needs: [test, e2e]
+    if: always() && (needs.test.result != 'success' || needs.e2e.result != 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open a tracking issue (unless one is already open)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label ci-nightly --state open --limit 1 --json number --jq 'length')
+          if [ "$open" -gt 0 ]; then
+            echo "a ci-nightly issue is already open; not filing another"
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --label ci-nightly \
+            --title "Nightly CI failed on $(date -u +%F)" \
+            --body "The nightly run failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}. Fix it, or the next PRs start from a broken main."

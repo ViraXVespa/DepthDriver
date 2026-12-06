@@ -13,6 +13,27 @@ os.environ.setdefault("DD_SIM_DELAY", "0")
 os.environ.setdefault("DD_HOST_FILE", str(REPO / ".depthdriver-no-host.toml"))
 
 
+# Directories a repo-wide search never descends into: version control, virtual
+# environments, caches, and generated output. A wheel build drops copies of the
+# sources under build/, and they must never trip a grep test.
+GENERATED_DIRS = frozenset({
+    ".git", ".venv", "__pycache__", "e2e-shots", "node_modules",
+    "build", "dist", ".pytest_cache", "htmlcov", ".mypy_cache", ".tox",
+})
+
+
+def repo_files(root: Path = REPO) -> list[Path]:
+    """Every file under the repo root except generated dirs, sorted."""
+    out = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        if any(part in GENERATED_DIRS for part in path.relative_to(root).parts):
+            continue
+        out.append(path)
+    return out
+
+
 def fresh_game(src: Path = MINIGAME) -> Path:
     tmp = Path(tempfile.mkdtemp(prefix="dd-test-"))
     dest = tmp / src.name

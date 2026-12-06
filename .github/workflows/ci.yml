@@ -16,6 +16,8 @@ jobs:
         python: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -24,38 +26,21 @@ jobs:
         run: pip install "opencv-python-headless>=4.8"
       - name: ffmpeg and Tesseract (optional programs; their tests skip without them, and other tests cover them missing)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr
-      - name: Release check (secrets, paths, game words, workflows, big files)
-        run: python tools/release_check.py
-      - name: Unit tests
-        run: python -m unittest discover -s tests/unit -t . -v
-      - name: Generated lists are current (docs/ROADMAP.md, the fake game's BUILD.md)
-        run: |
-          python dd.py build-list --roadmap --check
-          python dd.py build-list --game tests/fixtures/minigame --check
-      - name: dd check on the fake game and a fresh dd init
-        run: |
-          python dd.py check --game tests/fixtures/minigame
-          DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/newgame" --name "CI Game"
-          python dd.py check --game "$RUNNER_TEMP/newgame"
-          python dd.py build-list --game "$RUNNER_TEMP/newgame" --check
-      - name: Hardware profiles are valid
-        run: python dd.py profiles --check
-      - name: Package builds and installs
-        run: |
-          pip install build
-          python -m build --wheel --outdir "$RUNNER_TEMP/wheel"
-          python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install "$RUNNER_TEMP"/wheel/*.whl
-          "$RUNNER_TEMP/venv/bin/dd" check --game tests/fixtures/minigame
-          "$RUNNER_TEMP/venv/bin/dd" img --help && "$RUNNER_TEMP/venv/bin/dd" img find --help
-          "$RUNNER_TEMP/venv/bin/dd" clip --help && "$RUNNER_TEMP/venv/bin/dd" mesh --help && "$RUNNER_TEMP/venv/bin/dd" ops --help
-          "$RUNNER_TEMP/venv/bin/dd" ops list > /dev/null && "$RUNNER_TEMP/venv/bin/dd" ops presets
-          "$RUNNER_TEMP/venv/bin/dd" run still --game tests/fixtures/minigame --type coin --step art --workflow qwen-int8 --dry-run > /dev/null
+      # A PR runs only the tests its change touches, plus the fast guards that
+      # are never skipped (tools/check_pr.py). A push to main runs everything.
+      - name: PR-path checks (affected tests + guards + wheel smoke)
+        if: github.event_name == 'pull_request'
+        run: python tools/check_pr.py --base ${{ github.event.pull_request.base.sha }}
+      - name: Full checks (push to main)
+        if: github.event_name == 'push'
+        run: python tools/check_pr.py --full
 
   e2e:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -68,14 +53,26 @@ jobs:
           restore-keys: playwright-${{ runner.os }}-
       - name: Install Chromium (a cache hit makes the download a no-op)
         run: python -m playwright install --with-deps chromium
+      # On a PR the e2e runs only when the studio or the e2e run itself
+      # changed; on a push to main they always run.
+      - id: affected
+        name: Is the e2e run needed for this change?
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --e2e-needed)" >> "$GITHUB_OUTPUT"
+          fi
       - name: Phone e2e, practice mode, fake game
+        if: steps.affected.outputs.run == 'true'
         run: python tests/e2e/e2e.py --shots e2e-shots/minigame
       - name: Phone e2e, practice mode, starter types from dd init
+        if: steps.affected.outputs.run == 'true'
         run: |
           DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/starter" --name "Starter"
           python tests/e2e/e2e.py --game "$RUNNER_TEMP/starter" --shots e2e-shots/starter
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.affected.outputs.run == 'true'
         with:
           name: e2e-shots
           path: e2e-shots/
