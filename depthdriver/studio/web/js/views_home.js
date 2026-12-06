@@ -1,5 +1,5 @@
 // Home picker, type lists, new subject, coverage.
-import { get, post } from "./api.js";
+import { fileUrl, get, post } from "./api.js";
 import { app, go, loadInfo, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
 import { loadMarks, markChipButton, markRow, stepNotes } from "./marks.js";
@@ -7,8 +7,9 @@ import { firstOpenStep, human, openEditSheet } from "./subject_ui.js";
 
 const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
 
-function subjectRow(s) {
+function subjectRow(s, face) {
   const row = h("a", { class: "item", href: `#/s/${s.id}` },
+    face ? h("img", { class: "row-face", src: fileUrl(face.path, face.mtime), alt: "", loading: "lazy" }) : null,
     h("div", { class: "grow" }, h("b", {}, s.name), h("small", {}, `${human(s.type)} - ${when(s.updated)}`)),
     s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
     s.pending ? h("span", { class: "badge pending" }, `${s.pending} to OK`) : null);
@@ -37,6 +38,7 @@ async function needsYou(list) {
       const picHref = first ? `#/s/${doc.id}/step/${st.id}/pic?path=${encodeURIComponent(first.path)}` : `#/s/${doc.id}/step/${st.id}`;
       const stepHref = `#/s/${doc.id}/step/${st.id}`;
       rows.push(holdable(h("a", { class: "item", href: picHref },
+        first ? h("img", { class: "step-thumb", src: fileUrl(first.path, first.mtime), alt: "", loading: "lazy" }) : null,
         h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${st.label}: ${st.pending} waiting for your OK`)), h("span", { class: "chip st-needs_ok" }, "Needs your OK")),
         () => openEditSheet(doc.name, st.label, stepHref)));
     }
@@ -47,26 +49,72 @@ async function needsYou(list) {
   return { rows, covered };
 }
 
+// A subject's face: its latest approved picture, else the latest one waiting,
+// else the latest picture of any state. Stills arrive newest first.
+export const faceOf = (data) => {
+  const imgs = (data.stills || []).filter((x) => x.kind === "still" || x.kind === "clip");
+  return imgs.find((x) => x.state === "approved") || imgs.find((x) => x.state === "pending") || imgs[0] || null;
+};
+
+// Subject pages for a list of subjects, keyed by id — Home shows each subject's
+// face and step progress, which live on the subject's own page payload.
+async function docsFor(list) {
+  const map = new Map();
+  await Promise.all(list.map(async (s) => {
+    const r = await get(`/subjects/${s.id}`);
+    if (r.ok) map.set(s.id, r.data);
+  }));
+  return map;
+}
+
+function galleryCard(s, data) {
+  const face = data ? faceOf(data) : null;
+  const steps = data ? data.steps || [] : [];
+  const done = steps.filter((x) => x.status === "done").length;
+  return h("a", { class: "subject-card", href: `#/s/${s.id}` },
+    face ? h("img", { class: "face", src: fileUrl(face.path, face.mtime), alt: "", loading: "lazy" })
+      : h("div", { class: "face-none" }, "No picture yet"),
+    h("b", {}, s.name),
+    h("span", { class: "meta" }, `${human(s.type)} - ${when(s.updated)}`),
+    steps.length ? h("div", { class: "bar" }, h("div", { style: { width: `${Math.round((100 * done) / steps.length)}%` } })) : null,
+    h("div", { class: "row" },
+      steps.length ? h("span", { class: "meta" }, done === steps.length ? "Done" : `${done} of ${steps.length} steps done`) : null,
+      s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
+      s.pending ? h("span", { class: "badge pending" }, `${s.pending} to OK`) : null));
+}
+
 export async function home() {
   const [subs, cov] = await Promise.all([loadSubjects(), get("/coverage")]);
   if (!subs.ok) return { title: app.info.game || "DepthDriver", node: errorBox(subs.data) };
   const list = app.subjects;
   const count = (t) => list.filter((s) => s.type === t).length;
   const { rows: queue, covered } = await needsYou(list);
-  // Recent skips anything the Needs your OK queue above already shows, so a
+  const byRecent = [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+  // The gallery skips anything the Needs your OK queue above already shows, so a
   // subject waiting on you is not listed twice on the same screen.
-  const recent = [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated)))
-    .filter((s) => !covered.has(s.id)).slice(0, 6);
+  const gallery = byRecent.filter((s) => !covered.has(s.id)).slice(0, 12);
+  const newestOfType = app.info.types.map((t) => byRecent.find((s) => s.type === t)).filter(Boolean);
+  const docs = await docsFor([...new Map([...gallery, ...newestOfType].map((s) => [s.id, s])).values()].slice(0, 20));
+  const tile = (t) => {
+    const top = newestOfType.find((s) => s.type === t);
+    const face = top && docs.get(top.id) ? faceOf(docs.get(top.id)) : null;
+    return h("a", { class: "tile", href: `#/type/${t}` },
+      face ? h("img", { class: "tile-art", src: fileUrl(face.path, face.mtime), alt: "", loading: "lazy" }) : null,
+      h("b", {}, human(t)), h("span", { class: "meta" }, typeNote(t)), h("span", { class: "meta" }, `${count(t)} so far`));
+  };
   const node = h("div", {},
-    queue.length ? [h("h2", {}, "Needs your OK"), h("div", { class: "list" }, queue)] : null,
-    h("h2", {}, "What do you want to work on?"),
-    h("div", { class: "grid" }, app.info.types.map((t) =>
-      h("a", { class: "tile", href: `#/type/${t}` }, h("b", {}, human(t)), h("span", { class: "meta" }, typeNote(t)), h("span", { class: "meta" }, `${count(t)} so far`)))),
+    queue.length ? h("div", { class: "card queue-card" }, h("h2", {}, "Needs your OK"), h("div", { class: "list" }, queue)) : null,
+    !list.length ? h("div", { class: "card welcome-card" },
+      h("h2", {}, "Nothing here yet"),
+      h("p", { class: "muted" }, `Make your first ${human(app.info.types[0] || "character").toLowerCase()} — pick one of the kinds of thing below, give it a name, and the studio walks you through making its pictures, step by step.`),
+      h("a", { class: "btn primary full", href: `#/new/${app.info.types[0] || "character"}` }, `New ${human(app.info.types[0] || "character").toLowerCase()}`)) : null,
+    gallery.length ? [h("h2", {}, "Your work"), h("div", { class: "gallery" }, gallery.map((s) => galleryCard(s, docs.get(s.id))))] : null,
+    h("h2", {}, "Start something new"),
+    h("div", { class: "grid" }, app.info.types.map(tile)),
     h("div", { class: "btn-row", style: { marginTop: "12px" } },
       h("a", { class: "btn primary", href: "#/new/character?ref=1" }, "Start from a reference"),
       h("a", { class: "btn", href: "#/jobs" }, "Work on the PC")),
-    recent.length ? [h("h3", {}, "Recent"), h("div", { class: "list" }, recent.map(subjectRow))] : h("p", { class: "muted" }, "Nothing yet. Pick a type to start."),
-    cov.ok ? h("p", { class: "small muted" }, `${cov.data.open} game slots are open. See Coverage.`) : null);
+    cov.ok ? h("p", { class: "small muted" }, `${cov.data.open} game slots are open. `, h("a", { href: "#/coverage" }, "See Coverage.")) : null);
   return { title: app.info.game || "DepthDriver", node, tab: "home" };
 }
 
@@ -75,12 +123,13 @@ export async function typeList({ params }) {
   if (!app.info.types.includes(type)) return { title: "Not found", node: errorBox({ error: "That type does not exist." }) };
   await loadSubjects();
   const rows = app.subjects.filter((s) => s.type === type);
+  const docs = await docsFor(rows.slice(0, 30));
   const node = h("div", {},
     h("div", { class: "btn-row" },
       h("a", { class: "btn primary", href: `#/new/${type}` }, `New ${human(type).toLowerCase()}`),
       h("a", { class: "btn", href: `#/new/${type}?ref=1` }, "From a reference")),
     type === "lore" ? uploadCard() : null,
-    rows.length ? h("div", { class: "list" }, rows.map(subjectRow)) : h("p", { class: "muted" }, "None yet."));
+    rows.length ? h("div", { class: "list" }, rows.map((s) => subjectRow(s, docs.get(s.id) ? faceOf(docs.get(s.id)) : null))) : h("p", { class: "muted" }, "None yet."));
   return { title: human(type), node, tab: "home", back: "#/" };
 }
 
@@ -150,6 +199,11 @@ const SETUP_KIND = { still: "Pictures", edit: "Changing pictures", "multi-ref-st
 // How a model setup fits this PC's hardware profile (profiles/<id>.toml), in words.
 const fitWords = (id) => ((app.info.registry.setups[id] || {}).fit || {}).words || "";
 
+// Rows speak plainly: the first clause only. The full catalog text rides along
+// as the mark sheet's About, so nothing is lost — it just stops shouting on
+// the row itself, where a choice is being presented.
+const firstClause = (t) => String(t || "").split(/ \(|\. /)[0].trim();
+
 function profileCard() {
   const p = app.info.profile || {};
   const words = p.status === "reference" ? "baseline, measured" : p.status === "community" ? "community setup, untested" : "not found";
@@ -173,7 +227,7 @@ function modelPicker(onChange) {
     h("p", { class: "small muted" }, "Choose which model setup each kind of work uses. " +
       (app.info.simulated ? "Practice picks stay in practice mode; the game's real picks only change in real mode." :
         "A pick is saved in the game's depthdriver.toml and the Build page and dd run use it.")),
-    kinds.map((kind) => {
+    h("div", { class: "picker-grid" }, kinds.map((kind) => {
       const rows = Object.entries(reg.setups).filter(([, st]) => st.kind === kind);
       const pick = (reg.picks || {})[kind] || {};
       const picked = pick.id ? reg.setups[pick.id] : null;
@@ -188,9 +242,9 @@ function modelPicker(onChange) {
           const suggested = !!((pack && pack.suggests && pack.suggests[kind]) || []).includes(id);
           return h("div", { class: "item", "data-workflow": id },
             h("div", { class: "grow" }, h("b", {}, st.label),
-              h("small", {}, [st.models, (st.fit || {}).words, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - ")),
+              h("small", {}, [(st.fit || {}).words, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - ")),
               h("div", { class: "row", style: { marginTop: "6px" } },
-                markChipButton({ scope: "workflows", key: id, title: st.label, onChange }),
+                markChipButton({ scope: "workflows", key: id, title: st.label, about: st.models || "", onChange }),
                 suggested ? h("span", { class: "small muted" }, `Suggested by ${pack.label}`) : null)),
             isPicked ? h("span", { class: "chip fit-fits" }, "Picked")
               : h("button", { class: "btn", onclick: async (ev) => {
@@ -212,7 +266,7 @@ function modelPicker(onChange) {
           await loadInfo();
           onChange();
         } }, "Use this PC's pick instead") : null);
-    }));
+    })));
 }
 
 // The style lock's LoRAs, next to the model picker: pick and configure the LoRA files a game
@@ -305,8 +359,9 @@ function loraLockCard(onChange) {
 
 function buildRow(r, onChange) {
   if (r.kind === "workflow" || r.kind === "action") {
-    const sub = r.kind === "workflow" ? [r.models, fitWords(r.key), r.picked ? "this game uses it" : null, r.port ? "comes later" : null].filter(Boolean).join(" - ") : "An action on a step";
-    const row = markRow({ scope: r.scope, key: r.key, title: r.label, sub, onChange });
+    const sub = r.kind === "workflow" ? [fitWords(r.key), r.picked ? "this game uses it" : null, r.port ? "comes later" : null].filter(Boolean).join(" - ") : "An action on a step";
+    const about = [r.label, r.models].filter(Boolean).join(" — ");
+    const row = markRow({ scope: r.scope, key: r.key, title: firstClause(r.label), sub, about, onChange });
     if (!r.notes || !r.notes.length) return row;
     return h("div", { class: "build-row" }, row, h("ul", { class: "notes small" }, r.notes.slice(-3).map((n) => h("li", {}, n.text, h("small", { class: "muted" }, n.at ? ` - ${when(n.at)}` : "")))));
   }
