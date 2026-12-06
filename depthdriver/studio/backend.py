@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 
 from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
-from depthdriver.core import buildlist, catalog, flow, profiles
+from depthdriver.core import buildlist, catalog, chain, flow, profiles
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
@@ -362,6 +362,21 @@ class Backend:
                     pending.append({"scope": "actions", "key": key, "kind": "action",
                                     "title": f"{spec.get('label', a)} on {where}",
                                     "about": spec.get("about", ""), "how": how})
+        kind_marks = marks.get("kinds", {})
+        used = {}
+        for t in self.game.type_ids():
+            for st in flow.plan(self.game, t):
+                for a in st["actions"]:
+                    used.setdefault(chain.kind_of(a), chain.kinds()[chain.kind_of(a)])
+        for kind, spec in sorted(used.items()):
+            state = (kind_marks.get(kind) or {}).get("state")
+            if state in ("working", "broken"):
+                checked += 1
+                continue
+            pending.append({"scope": "kinds", "key": kind, "kind": "kind",
+                            "title": f"{spec['label']} (kind)",
+                            "about": "A step kind, used by: " + ", ".join(spec["actions"]),
+                            "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
@@ -654,6 +669,8 @@ class Backend:
     def require_open(self, doc: dict, step: str) -> dict:
         """A step can change only when every earlier step is Done and it is not Done itself."""
         row = self._step_row(doc, step)
+        if row.get("bypassed"):
+            raise ApiError(409, f"{row['label']} is switched off on this subject.", gate="bypassed", step=step)
         if not row["available"]:
             raise ApiError(409, f"Finish {row['blocked_by_label']} first.", gate="steps", step=step, blocked_by=row["blocked_by"])
         if row["status"] == "done":
@@ -744,7 +761,38 @@ class Backend:
             raise NotWired(seam or cmd, f"{flow.action_labels()[cmd]} on {row['label']} is not set up yet.")
         if cmd == "body":
             self._require_body_pictures(subject_id, args or {})
+        if not self.simulated and cmd != "export":
+            block = self._cable_block(doc, step, cmd, args or {})
+            if block:
+                raise ApiError(400, block)
         return step
+
+    def _cable_block(self, doc: dict, step: str, cmd: str, args: dict, stills: list[dict] | None = None) -> str | None:
+        """Why one action cannot run on one step (S4): what it takes is nowhere to be found —
+        not in the job's own fields, not in the subject's approved pictures and models, and not
+        in the reference picture. Practice mode never blocks: its jobs are made up. None when it can run."""
+        takes = chain.takes_of(cmd)
+        if not takes:
+            return None
+        have: set[str] = set()
+        spec = catalog.actions()[cmd]
+        for fd in spec.get("fields") or []:
+            kind = {"still": "picture", "glb": "mesh", "clip": "clip"}.get(fd.get("kind") or "")
+            if kind and (args.get(fd["name"]) not in (None, "", [], {})):
+                have.add(kind)
+        for s in self.stills(doc) if stills is None else stills:
+            if s.get("state") == "approved" and s.get("kind") in ("still", "mesh", "clip"):
+                have.add({"still": "picture", "mesh": "mesh", "clip": "clip"}[s["kind"]])
+        if (doc.get("studio") or {}).get("reference"):
+            have.add("picture")
+        if any(t in have for t in takes):
+            return None
+        need = " or ".join(chain.CABLE_WORDS[t] for t in takes)
+        text = f"{spec['label']} needs {need}, but this subject has none yet."
+        have_words = ", ".join(chain.CABLE_WORDS[t] for t in ("picture", "mesh", "clip", "sound") if t in have)
+        if have_words:
+            text += f" What it has so far: {have_words}."
+        return text
 
     def create(self, body: dict) -> dict:
         try:

@@ -613,11 +613,14 @@ class Guards(unittest.TestCase):
         self.assertEqual(len(job["result"]["added"]), 1)
 
     def test_sheet_refuses_without_approved_clips(self):
+        # The cable check refuses it at job start now (S4), instead of starting
+        # a job that finds no clips and fails.
         api = make_api(self.game, False)
         w = Walk(api, "real")
         self._hero_animation_open(api, w)
-        job = self._job_error(w, "sheet", "hero", "animation", {})
-        self.assertIn("no approved animations yet", job["error"])
+        code, out = w.call("POST", "/jobs", {"cmd": "sheet", "subject": "hero", "step": "animation", "args": {}})
+        self.assertEqual(code, 400, out)
+        self.assertIn("Pack the frames for the game needs a clip, but this subject has none yet.", out["error"])
 
     def _fake_api(self):
         api = make_api(self.game, False)
@@ -924,6 +927,102 @@ class StyleLoras(unittest.TestCase):
         self.assertEqual(still["settings"], {"lora": "tiny-test-style.safetensors", "lora_strength": 0.7})
 
 
+class CableRefusal(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.b = make_api(self.game, False).b  # real mode: the refusal applies
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _open_body(self, backend):
+        """Finish Start and Details so Body is the open step."""
+        backend.set_step("test-hero", "start", {"action": "finish"})
+        doc = backend._load("test-hero")
+        doc.setdefault("sections", {})["details"] = {"data": {"summary": "A test hero."}}
+        backend.store.save(doc, propagate=False)
+        backend.set_step("test-hero", "details", {"action": "finish"})
+
+    def test_blocked_action_is_refused_in_plain_words(self):
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.studio.backend import ApiError
+
+        Store(self.game, Layout.real(self.game)).create("hero", "Test Hero")
+        self._open_body(self.b)
+        with self.assertRaises(ApiError) as ctx:
+            self.b.check_step_job("mesh", "test-hero", "body", {})
+        self.assertEqual(ctx.exception.status, 400)
+        self.assertIn("Check the 3D model needs a 3D model, but this subject has none yet.",
+                      ctx.exception.message)
+
+    def test_practice_mode_never_blocks(self):
+        from depthdriver.core.store import Layout, Store
+
+        sim = make_api(self.game, True).b  # seeds the demo subjects, including sim-hero
+        doc = Store(self.game, Layout.sim(self.game)).load("sim-hero")
+        doc.setdefault("sections", {})["details"] = {"data": {"summary": "A demo hero."}}
+        sim.store.save(doc, propagate=False)
+        sim.set_step("sim-hero", "start", {"action": "finish"})
+        sim.set_step("sim-hero", "details", {"action": "finish"})
+        self.assertEqual(sim.check_step_job("mesh", "sim-hero", "body", {}), "body")
+
+    def test_cable_block_sources(self):
+        doc = {"id": "x", "type": "hero", "studio": {}}
+        self.assertIn("needs a picture", self.b._cable_block(doc, "animation", "pixel", {}) or "")
+        self.assertIsNone(self.b._cable_block(doc, "animation", "pixel", {},
+                                              [{"kind": "still", "state": "approved"}]))
+        self.assertIsNone(self.b._cable_block(doc, "animation", "pixel", {"image": "x.png"}))
+        self.assertIsNone(self.b._cable_block(
+            {"id": "x", "type": "hero", "studio": {"reference": "r.png"}}, "animation", "pixel", {}))
+        self.assertIn("needs a 3D model", self.b._cable_block(doc, "animation", "mesh", {}) or "")
+        self.assertIsNone(self.b._cable_block(doc, "animation", "generate", {}))
+        self.assertIn("What it has so far: a 3D model.",
+                      self.b._cable_block(doc, "animation", "pixel", {},
+                                          [{"kind": "mesh", "state": "approved"}]) or "")
+        self.assertIn("needs a picture",
+                      self.b._cable_block(doc, "animation", "pixel", {},
+                                          [{"kind": "still", "state": "pending"}]) or "")
+
+
+class ChainEdits(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.b = make_api(self.game, True).b  # practice mode: gating does not depend on it
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_bypassed_step_does_not_gate_later_steps(self):
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.studio.backend import ApiError
+
+        doc = Store(self.game, Layout.sim(self.game)).create("hero", "Test Hero")
+        doc["chain"] = {"edits": [{"op": "bypass", "step": "details"}]}
+        self.b.store.save(doc, propagate=False)
+        self.b.set_step(doc["id"], "start", {"action": "finish"})
+        rows = {r["id"]: r for r in self.b.step_states(self.b._load(doc["id"]))}
+        self.assertEqual(rows["details"]["status"], "bypassed")
+        self.assertFalse(rows["details"]["available"])
+        self.assertFalse(rows["details"]["can_finish"])
+        self.assertTrue(rows["body"]["available"])
+        self.assertIsNone(rows["body"]["blocked_by"])
+        with self.assertRaises(ApiError) as ctx:
+            self.b.check_step_job("mesh", doc["id"], "details", {})
+        self.assertEqual(ctx.exception.status, 409)
+        self.assertIn("Details is switched off on this subject.", ctx.exception.message)
+
+    def test_bad_edits_cannot_be_saved(self):
+        from depthdriver.core.store import Layout, Store
+
+        doc = Store(self.game, Layout.sim(self.game)).create("hero", "Test Hero")
+        doc["chain"] = {"edits": [{"op": "bypass", "step": "nope"}]}
+        with self.assertRaises(ValueError) as ctx:
+            self.b.store.save(doc, propagate=False)
+        self.assertIn("there is no step 'nope' on a hero", str(ctx.exception))
+
+
 class Verify(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()
@@ -938,22 +1037,24 @@ class Verify(unittest.TestCase):
         self.assertEqual(code, 200, out)
         return out
 
-    def test_pending_lists_workflows_and_actions_in_plain_words(self):
+    def test_pending_lists_workflows_actions_and_kinds_in_plain_words(self):
         from depthdriver.core import catalog
 
         v = self._verify()
         self.assertEqual(v["checked"], 0)
         self.assertEqual(v["total"], len(v["pending"]))
         self.assertGreater(len(v["pending"]), 0)
-        self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action"})
+        self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action", "kind"})
         self.assertEqual([p["key"] for p in v["plan"]], ["mcp-job-control"],
                          "the one repo plan item waiting for confirmation is the MCP job control")
         for p in v["plan"]:
             self.assertTrue(p["title"] and p["about"] and p["how"], p)
         missing = {w["id"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"}
+        self.assertTrue(any(r["scope"] == "kinds" and r["key"] == "pixelate" for r in v["pending"]),
+                        "the pixelate kind is a check to run")
         for r in v["pending"]:
             self.assertTrue(r["title"] and r["about"] and r["how"], r)
-            self.assertIn(r["scope"], ("workflows", "actions"))
+            self.assertIn(r["scope"], ("workflows", "actions", "kinds"))
             if r["scope"] == "workflows":
                 self.assertNotIn(r["key"], missing, "a workflow with no saved file is Missing, not a check to run")
 

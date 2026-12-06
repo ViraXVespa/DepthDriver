@@ -1061,8 +1061,7 @@ several things happen.
 | Power amp | **Make** | The full-size final result: final pictures, clips, sheets at working size |
 | Post | **Finish** | Downscale, pixelate, palette, trim, pack, the game's export size |
 
-The stage names and how many there are is an open question (7.7, S1); the table is the starting point, not a
-decision.
+The stage list is fixed for every type (7.7, S1, decided): the five stages in the table.
 
 ### 7.2 The model
 
@@ -1074,19 +1073,20 @@ decision.
     downscale, palette-snap, trim, key out a colour, outline, edge filter. These are the same functions as the
     `dd img` image tools, so every image tool is a candidate step kind. Checks and human steps ("write a
     summary", "approve") are kinds too.
-  - `params` belong to that instance. Two pixelate steps can use different sizes.
+  - `params` belong to that instance. Two pixelate steps can use different sizes. Instances may be linked so a
+    change to one applies to the others it is linked with (S8, decided).
   - `on: false` is a **bypass**, like switching a pedal off: it stays in the chain and does nothing.
 - **The same kind can appear many times and at many positions.** Pixelate at the end of Finish (what `pixel`
   does today), pixelate early in Shape to give an edit step a blocky starting point, both in one chain.
 - **Cables.** Each kind declares what it takes and gives (`picture` to `picture`, `mesh` to `picture`,
   `sheet_set`, `table`). Neighbouring steps are checked, so "Pixelate needs a picture, but the step before it
-  makes a 3D model" is shown in plain words. Whether that is a warning or a block is open (S4).
+  makes a 3D model" is shown in plain words. Decided (S4): a block — a step that cannot take what the previous one makes is refused.
 - **Style packs supply the default chain** (6.1): the stages and steps a pack starts a subject with. A pixel-art
   pack puts pixelate and palette-snap in Finish; a painted pack leaves Finish nearly empty.
 - **Who may change it, in order:** pack default, then the game, then the type, then one subject. A change is
   stored as a small edit list (`insert`, `remove`, `move`, `bypass` on step instance ids) relative to what it
-  inherits from, so upgrading a pack's defaults does not erase a subject's own edits. Where each layer is stored
-  is open (S5).
+  inherits from, so upgrading a pack's defaults does not erase a subject's own edits. Decided (S5): each layer's
+  edits live with its owner, and a subject's own chain edits are committed with its record.
 - **Bricks are ready-made pieces of a chain.** A brick is a named, versioned group of steps plus the places they may sit (`stage: finish, after: model`). Including a brick
   *inserts* its steps into the chain; removing it removes them; bricks can be moved and recombined. This is Vira's
   "building blocks that can be combined and re-arranged to add and remove steps". So: **stages** are the fixed
@@ -1113,7 +1113,8 @@ decision.
 ### 7.4 Marks and approvals
 
 Today a mark is per action (`type/step/action`) and per workflow id. With steps at several positions, a mark can
-mean three different things, and which one is wanted is Vira's call (S3):
+mean three different things. Decided (S3): both (C) — kind marks drive the Build list and the "Working" state,
+instance marks are optional, shown only on that step, for position-specific results.
 
 | Option | Meaning | Good | Costly |
 |---|---|---|---|
@@ -1122,8 +1123,8 @@ mean three different things, and which one is wanted is Vira's call (S3):
 | C. Both | A drives the Build list and the "Working" state; B is optional, shown only on that step, for position-specific results | keeps the list readable and still records position | two kinds of mark to explain |
 
 Marks stay human-confirmed (benchmarks only suggest, question 23). **Approvals** today gate step to step; with many
-small steps (a pixelate pass) approving each would be noise. Whether approval is per step or per stage is open
-(S6).
+small steps (a pixelate pass) approving each would be noise. Decided (S6): per step only when marked — a step needs
+approval only when it is marked; unmarked steps flow through, so small steps stay quiet.
 
 ### 7.5 How it connects to the other parts
 
@@ -1136,9 +1137,12 @@ small steps (a pixelate pass) approving each would be noise. Whether approval is
 - **Image tools:** the `dd img` commands are the same code as step kinds, so agents and the pipeline use one
   implementation.
 - **Existing games:** a type today is a flat step list, so existing types load unchanged. The default stage for
-  each existing step comes from a mapping DepthDriver ships (steps before the first generating step are Idea,
-  and so on), and the reference game can override any of them in its own files later. This draft does not touch
-  the reference game.
+  each existing step comes from the mapping DepthDriver ships: Start is Idea and Send to the game is Finish; a
+  step's own `stage:` override wins; otherwise steps before the first maker are Idea, the first maker is Shape,
+  makers after it are Make, a finish-only step after the last maker is Finish, and a step that makes nothing rides
+  along with the previous step; a type with no makers is all Idea. A maker is a generating step, or a step that
+  takes something and makes a picture, a model or a clip and is not a finish step. The reference game can override
+  any of them in its own files later. This draft does not touch the reference game.
 
 ### 7.6 Two honest limits
 
@@ -1146,23 +1150,25 @@ small steps (a pixelate pass) approving each would be noise. Whether approval is
   for their subjects". Today each generative step is its own saved workflow and DepthDriver passes files between
   them. Splicing several steps' nodes into one big graph is possible but harder (node pack clashes, VRAM from two
   model families at once, harder to benchmark one step). Generative steps stay saved ComfyUI workflows either
-  way. This is the largest open question (S2).
+  way. Decided (S2): hybrid — steps stay separate saved workflows run in sequence, and can also compile into one
+  ComfyUI workflow per subject, so bricks and full workflows are each viewable and testable separately.
 - **Guardrails versus freedom.** Her principle for routing is "never block free assembly". For the chain this means
-  warnings, not walls, unless she says some combinations must be refused (S4).
+  warnings, not walls — except cable mismatches, which block (S4, decided): a step that cannot take what the
+  previous one makes is refused.
 
-### 7.7 Open questions for Vira (signal chain; S1 to S9 open, S10 decided)
+### 7.7 Questions for Vira (signal chain; S1–S10 decided)
 
 | # | Question | Options and note |
 |---|---|---|
-| S1 | **The stage list.** Are the five stages (Idea, Shape, Extras, Make, Finish) fixed for every type, set per type, or supplied by the style pack? Are those the names and the right split? | Fixed is simplest to explain; per type is flexible. |
-| S2 | **One graph or many.** Do the bricks' generative steps compile into one ComfyUI workflow per subject, or stay separate saved workflows run in sequence with files passed between? | See 7.6. A sequence is what exists today and is easier to benchmark and mark. |
-| S3 | **Marks.** Per kind (A), per instance (B), or both (C)? And do the existing `type/step/pixel` marks migrate to "pixelate, end of Finish"? | See 7.4. |
-| S4 | **Cable mismatches** (a step that cannot take what the previous one makes): warn, or block? | Warn matches "never block free assembly". |
-| S5 | **Where each layer's edits are stored** (pack, game, type, one subject) and whether a subject's own chain edits are committed with its record. | Committed with the record is reviewable in git. |
-| S6 | **Approval**: per step, per stage, or per step only when marked? | Per stage keeps small steps quiet. |
-| S7 | **The Extras (FX loop) stage**: is it a side chain whose result is mixed back (layers, pieces, variants), or just another ordered list? | Decides whether chains can branch. |
-| S8 | **Same step in several places**: should two instances share one set of settings (change once, applies everywhere) or each have their own? | Own settings is the default in 7.2. |
-| S9 | **Preview at any point.** Should the studio let you look at the picture as it is after any step (like a tuner), including steps that were switched off? | Cheap if each step saves its output. |
+| S1 | **The stage list.** Are the five stages (Idea, Shape, Extras, Make, Finish) fixed for every type, set per type, or supplied by the style pack? Are those the names and the right split? | **Decided: fixed for every type.** The five stages (Idea, Shape, Extras, Make, Finish) are the same for every type. |
+| S2 | **One graph or many.** Do the bricks' generative steps compile into one ComfyUI workflow per subject, or stay separate saved workflows run in sequence with files passed between? | **Decided: hybrid.** Generative steps stay separate saved workflows run in sequence (the default, what exists today), and can also compile into one ComfyUI workflow per subject — so bricks and full workflows are each viewable and testable separately. |
+| S3 | **Marks.** Per kind (A), per instance (B), or both (C)? And do the existing `type/step/pixel` marks migrate to "pixelate, end of Finish"? | **Decided: both (C).** Kind marks drive the Build list and the "Working" state; instance marks are optional, shown only on that step, for position-specific results. Existing `type/step/pixel` marks migrate to "pixelate, end of Finish" (where pixel effectively sits today) and count as kind marks too. |
+| S4 | **Cable mismatches** (a step that cannot take what the previous one makes): warn, or block? | **Decided: block.** A step that cannot take what the previous one makes is refused — it cannot run. This is the exception to "never block free assembly": free assembly covers combinations that can run, not ones that cannot. |
+| S5 | **Where each layer's edits are stored** (pack, game, type, one subject) and whether a subject's own chain edits are committed with its record. | **Decided: committed with the record.** Each layer's edits live with its owner (pack in the pack, game in the game repo, type in the type), and a subject's own chain edits are committed with its record, where they are reviewable in git. |
+| S6 | **Approval**: per step, per stage, or per step only when marked? | **Decided: per step only when marked.** A step needs approval only when it is marked; unmarked steps flow through without an approval gate, so small steps stay quiet. |
+| S7 | **The Extras (FX loop) stage**: is it a side chain whose result is mixed back (layers, pieces, variants), or just another ordered list? | **Decided: side chain, mixed back.** Extras is a side chain whose result is mixed back in (layers, pieces, variants); chains can branch. |
+| S8 | **Same step in several places**: should two instances share one set of settings (change once, applies everywhere) or each have their own? | **Decided: each has its own, with the option to link/sync.** Each instance has its own settings by default; instances may be linked so a change to one applies to the others it is linked with. |
+| S9 | **Preview at any point.** Should the studio let you look at the picture as it is after any step (like a tuner), including steps that were switched off? | **Decided: yes, optional.** The studio can show the picture as it is after any step, including steps that were switched off — switched on like a debug run, not always on; each step saves its output when preview is on. |
 | S10 | **Name.** | **Decided: Bricks.** File and key names move to `bricks` in code later (roadmap item `bricks-rename`). |
 
 ---
@@ -1190,6 +1196,14 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 - **Name (1):** the reusable pieces are called **Bricks**.
 - **Pixel and finish (32): redesigned** as the signal-chain model (Part 7): stages, steps that can sit at many
   positions, style packs supplying default chains, bricks as removable pieces. Replaces the `finish` action.
+- **Signal chain (S1–S10):** stages fixed for every type; hybrid — sequence, compilable to one workflow; marks
+  both; cable mismatches block; subject edits committed with its record; approval per step only when marked;
+  Extras a side chain, mixed back; each instance its own settings with link/sync; preview after any step
+  (optional, like a debug run).
+- **Retiring the old pipeline (7):** done — the old Comfy character tool was deleted 2026-12-05 and new art goes
+  through DepthDriver; the remaining old tools in the reference game are a separate cleanup there, for later.
+- **Tag picking (42):** suggested by a local model by default, for a person to accept; hand-written tags stay as
+  an alternate route/option.
 - **Security contact (40):** viraxvespa@gmail.com. Private vulnerability reporting was chosen too; it was **not
   yet switched on** when this was written (the API call needs more permission than the available token has, so
   the repository owner turns it on in Settings, Code security). `SECURITY.md` offers the email now.
@@ -1197,13 +1211,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 
 **Still open (PENDING), for Vira:**
 
-1. **How to retire the old pipeline code (Q7):** she wants all pre-DepthDriver and old partial unified pipeline
-   code ported and deleted from the reference game soon so its old pipeline branch can close; the approach is not yet agreed.
-2. **Default sizes (Q34):** unchanged (128/256) until she tests in the reference game.
-3. **Signal-chain questions S1 to S9** (7.7): stage list, one ComfyUI graph or a sequence, mark granularity,
-   cable mismatches, where edits live, approval granularity, the Extras stage, shared settings, preview at any
-   step.
-4. **Tag picking (Q42).**
+1. **Default sizes (Q34):** unchanged (128/256) until she tests in the reference game.
 
 ### The questions
 
@@ -1231,7 +1239,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
     - *Status:* **Decided: rec (b)**, split into two bricks (no objection).
 7. **When to migrate the reference game's character type to bricks.** (a) With the milestone that wires the brick's actions
    (M7 for overlay and restack). (b) Now, as YAML only. **Rec: (a)**: no behavior to test before then.
-    - *Status:* **PENDING (approach).** Vira wants all pre-DepthDriver pipeline code and the old partial unified pipeline ported to DepthDriver and deleted from the reference game as soon as possible, so its old pipeline branch can close. That replaces rec (a)'s timing; the approach is being settled with her. Recorded here only; the reference game is untouched.
+    - *Status:* **Done (Vira, 2026-12-06).** The port is done: the old Comfy character tool and its page were deleted from the reference game 2026-12-05, new art goes through DepthDriver, and no ComfyUI call remains in the game code. The old tools still in use for shipped art are a separate cleanup in the reference game, to do after DepthDriver is fully up and running.
 
 **Nodes and ops**
 

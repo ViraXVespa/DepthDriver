@@ -56,6 +56,70 @@ class Marks(unittest.TestCase):
             with self.assertRaises(ValueError, msg=(scope, key, kw)):
                 self.status.mark(scope, key, **kw)
 
+    def test_kind_and_instance_marks_drive_the_build_list(self):
+        self.status.mark("kinds", "pixelate", state="broken", note="Squares too big.")
+        self.status.mark("instances", "hero/body", state="working")
+        self.status.mark("kinds", "generate", note="Slow on first run.")
+        rows = buildlist.game_rows(self.game, self.status.load())
+        self.assertEqual(rows["counts"]["broken"], 1)
+        self.assertEqual(rows["counts"]["working"], 1)
+        broken = [r for s in rows["sections"] if s["id"] == "broken" for r in s["rows"]]
+        self.assertEqual([(r["scope"], r["key"]) for r in broken], [("kinds", "pixelate")])
+        notes = [r for s in rows["sections"] if s["id"] == "notes" for r in s["rows"]]
+        self.assertEqual([(r["scope"], r["key"]) for r in notes], [("kinds", "generate")])
+
+    def test_kind_and_instance_keys_are_checked(self):
+        for scope, key, kw in (("kinds", "nope", {"state": "working"}),
+                               ("instances", "hero/nope", {"state": "working"}),
+                               ("instances", "dragon/body", {"state": "working"}),
+                               ("instances", "hero/body", {})):
+            with self.assertRaises(ValueError, msg=(scope, key, kw)):
+                self.status.mark(scope, key, **kw)
+        self.status.mark("instances", "hero/body", state="working")
+        self.assertEqual(self.status.state("instances", "hero/body"), "working")
+        self.status.mark("kinds", "pixelate", note="Fine at the end.")
+        self.assertEqual(self.status.state("kinds", "pixelate"), "untested")
+
+    def test_pixel_marks_migrate_to_the_kind(self):
+        from depthdriver.core.status import migrate_pixel_marks
+
+        self.status.mark("actions", "hero/animation/pixel", state="broken", note="Smears.")
+        self.status.mark("kinds", "pixelate", state="working", note="Fine at the end.")
+        moved = migrate_pixel_marks(self.game, self.status.path)
+        self.assertEqual(moved, ["moved hero/animation/pixel -> kinds/pixelate (kept kinds/pixelate as working)"])
+        doc = self.status.load()
+        self.assertNotIn("hero/animation/pixel", doc["actions"])
+        self.assertEqual(doc["kinds"]["pixelate"]["state"], "working")
+        self.assertEqual([n["text"] for n in doc["kinds"]["pixelate"]["notes"]],
+                         ["Fine at the end.", "Smears."])
+        self.assertEqual(migrate_pixel_marks(self.game, self.status.path), [])
+
+    def test_pixel_migration_moves_the_state_when_the_kind_is_unmarked(self):
+        from depthdriver.core.status import migrate_pixel_marks
+
+        self.status.mark("actions", "hero/animation/pixel", state="working", note="Crisp.")
+        moved = migrate_pixel_marks(self.game, self.status.path)
+        self.assertEqual(moved, ["moved hero/animation/pixel -> kinds/pixelate"])
+        doc = self.status.load()
+        self.assertEqual(doc["kinds"]["pixelate"]["state"], "working")
+        self.assertEqual([n["text"] for n in doc["kinds"]["pixelate"]["notes"]], ["Crisp."])
+
+    def test_dd_check_notes_an_unmigrated_pixel_mark(self):
+        from depthdriver.core.check import run_check
+
+        self.status.mark("actions", "hero/animation/pixel", state="working")
+        notes = run_check(self.game, "test")["notes"]
+        self.assertTrue(any("hero/animation/pixel" in n and "dd migrate" in n for n in notes), notes)
+
+    def test_dd_migrate_cli(self):
+        self.status.mark("actions", "hero/animation/pixel", state="working")
+        code, out = run("migrate", "--game", str(self.root))
+        self.assertEqual(code, 0)
+        self.assertIn("moved hero/animation/pixel -> kinds/pixelate", out)
+        code, out = run("migrate", "--game", str(self.root))
+        self.assertIn("Nothing to migrate", out)
+        self.assertIn("pixelate", run("status", "--game", str(self.root))[1])
+
     def test_build_list_order_and_notes(self):
         self.status.mark("workflows", "zimage-turbo", state="broken", note="Seams show at the corners.")
         self.status.mark("actions", "hero/body/review", state="broken", note="Checks the wrong side.")
