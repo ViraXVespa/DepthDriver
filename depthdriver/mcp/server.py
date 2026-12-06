@@ -17,9 +17,12 @@ import traceback
 from depthdriver import __version__
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.core import buildlist, catalog, flow, profiles
+from depthdriver.core.check import run_check
+from depthdriver.core.jobs import Registry
 from depthdriver.data import add_link, find, get, graph, set_field, set_many, tag_pool, upload_lore
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
+from depthdriver.studio.api import Api
 from depthdriver.studio.backend import ApiError, Backend
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -372,7 +375,15 @@ def _catalog_tools() -> list[_Tool]:
         _Tool("brick", "Load one brick file and return it in the new spelling.",
               _args("path", path=_str("the brick file, for example bricks/paperdoll/brick.yaml")),
               lambda s, a: {"brick": bricks_mod.load_brick(a["path"])}),
+        _Tool("bricks", "The bricks DepthDriver can list: the game's own first, then the in-repo ones.",
+              _args(**_paging({})), _h_bricks),
     ]
+
+
+def _h_bricks(server: "Server", args: dict) -> dict:
+    found = bricks_mod.list_bricks(server.backend.game.root)
+    page, total, limit, offset = _page(found["bricks"], args)
+    return {"bricks": page, "broken": found["broken"], "total": total, "limit": limit, "offset": offset}
 
 
 def _h_catalog_actions(server: "Server", args: dict) -> dict:
@@ -481,6 +492,64 @@ def _h_roadmap_item(server: "Server", args: dict) -> dict:
     if item is None:
         raise ValueError(f"no spec item {args['id']!r}")
     return dict(item)
+
+
+def _check_tools() -> list[_Tool]:
+    return [
+        _Tool("check", "Validate the game and its catalogs: counts, problems, notes, ok.",
+              _args(), _h_check),
+    ]
+
+
+def _h_check(server: "Server", args: dict) -> dict:
+    """The same result `dd check` prints, as structured data. It only looks."""
+    result = run_check(server.backend.game)
+    result.pop("entries", None)
+    return result
+
+
+def _job_tools() -> list[_Tool]:
+    return [
+        _Tool("job_start", "Start a run: one action on one subject, the same start the studio page uses.",
+              _args("cmd", cmd=_str("the action to run, for example generate"),
+                     subject=_opt(_str("the subject to run it on")),
+                     step=_opt(_str("the step to run it on")),
+                     args=_opt(_obj("the action's arguments")),
+                     ack_soft=_opt(_bool("say yes to running when something earlier changed"))),
+              _h_job_start),
+        _Tool("job", "Watch one run: status, stage, progress and new events since a sequence number.",
+              _args("id", id=_str("the job id"),
+                     since=_opt(_int("only events after this sequence number"))),
+              _h_job),
+        _Tool("jobs", "The runs, newest first.",
+              _args(**_paging({})), _h_jobs),
+        _Tool("job_cancel", "Ask a running job to stop.",
+              _args("id", id=_str("the job id")), _h_job_cancel),
+    ]
+
+
+def _h_job_start(server: "Server", args: dict) -> dict:
+    """Start a run through the studio's own start path, so the MCP never holds a second copy of it."""
+    server._need_write()
+    body = {"cmd": args["cmd"], "subject": args.get("subject"), "step": args.get("step"),
+            "args": args.get("args") or {}, "ack_soft": bool(args.get("ack_soft"))}
+    return {"job": server.api.start_job({}, body)}
+
+
+def _h_job(server: "Server", args: dict) -> dict:
+    view = server.api.job({"since": str(args.get("since") or 0)}, {}, args["id"])
+    return {"job": view}
+
+
+def _h_jobs(server: "Server", args: dict) -> dict:
+    rows = [server.api._asks(r) for r in server.jobs.rows()]
+    page, total, limit, offset = _page(rows, args)
+    return {"jobs": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_job_cancel(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return {"job": server.api.cancel_job({}, {}, args["id"])}
 
 
 def _status_tools() -> list[_Tool]:
@@ -611,8 +680,13 @@ class Server:
         self.backend = backend
         self.write = bool(write)
         self.by = by
+        # The job lifecycle is the studio's own: the same registry file the studio
+        # server keeps, and the same Api that starts, watches and cancels its jobs.
+        self.jobs = Registry(backend.layout.wip / "_studio" / "jobs.json")
+        self.api = Api(backend, self.jobs)
         self._tools: dict[str, _Tool] = {}
-        for tool in _data_tools() + _catalog_tools() + _build_tools() + _status_tools() + _feedback_tools():
+        for tool in (_data_tools() + _catalog_tools() + _build_tools() + _check_tools()
+                     + _job_tools() + _status_tools() + _feedback_tools()):
             self._tools[tool.name] = tool
         for _group, name, help_, setup, run in IMG_TOOLS:
             schema, handler = _make_img_handler(name, setup, run)

@@ -2,6 +2,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from depthdriver.catalog import bricks
 from depthdriver import yamlio
@@ -62,6 +63,64 @@ class TestBrickAlias(unittest.TestCase):
     def test_non_mapping_record_refused(self):
         with self.assertRaisesRegex(ValueError, "must be a mapping"):
             bricks.normalize_brick_refs("hero")
+
+
+class TestBrickRegistry(unittest.TestCase):
+    def _brick(self, root, rel, doc):
+        path = Path(root) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yamlio.dumps(doc), encoding="utf-8")
+        return path
+
+    def test_lists_game_bricks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._brick(tmp, "depthdriver/bricks/paperdoll/brick.yaml",
+                        {"schema": NEW_SCHEMA, "id": "paperdoll", "version": "1.2.0",
+                         "label": "Layered paper-doll", "about": "Pieces on one pose.",
+                         "steps": [{"id": "pieces"}, {"id": "offsets"}]})
+            found = bricks.list_bricks(tmp)
+            self.assertEqual([b["id"] for b in found["bricks"]], ["paperdoll"])
+            row = found["bricks"][0]
+            self.assertEqual(row["source"], "game")
+            self.assertEqual(row["path"], "depthdriver/bricks/paperdoll/brick.yaml")
+            self.assertEqual(row["version"], "1.2.0")
+            self.assertEqual(row["steps"], ["pieces", "offsets"])
+            self.assertEqual(found["broken"], [])
+
+    def test_a_broken_brick_file_is_listed_not_fatal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._brick(tmp, "depthdriver/bricks/broken/brick.yaml", {"schema": "dd.nope/1"})
+            self._brick(tmp, "depthdriver/bricks/good/brick.yaml",
+                        {"schema": NEW_SCHEMA, "id": "good", "label": "Good"})
+            found = bricks.list_bricks(tmp)
+            self.assertEqual([b["id"] for b in found["bricks"]], ["good"])
+            self.assertEqual(len(found["broken"]), 1)
+            self.assertEqual(found["broken"][0]["path"], "depthdriver/bricks/broken/brick.yaml")
+            self.assertIn("unknown brick schema", found["broken"][0]["problem"])
+
+    def test_no_bricks_dir_is_an_empty_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(bricks.list_bricks(tmp), {"bricks": [], "broken": []})
+
+    def test_old_spelling_lists_in_the_new_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._brick(tmp, "depthdriver/bricks/paperdoll/brick.yaml",
+                        {"schema": OLD_SCHEMA, "id": "paperdoll", "version": "0.9.0"})
+            found = bricks.list_bricks(tmp)
+            self.assertEqual(found["bricks"][0]["id"], "paperdoll")
+            self.assertEqual(found["bricks"][0]["version"], "0.9.0")
+
+    def test_game_brick_shadows_the_same_builtin_id(self):
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as builtin:
+            self._brick(builtin, "paperdoll/brick.yaml",
+                        {"schema": NEW_SCHEMA, "id": "paperdoll", "version": "1.0.0", "label": "Built-in"})
+            self._brick(tmp, "depthdriver/bricks/paperdoll/brick.yaml",
+                        {"schema": NEW_SCHEMA, "id": "paperdoll", "version": "2.0.0", "label": "Game fork"})
+            with mock.patch.object(bricks, "shared", return_value=Path(builtin)):
+                found = bricks.list_bricks(tmp)
+            self.assertEqual(len(found["bricks"]), 1)
+            self.assertEqual(found["bricks"][0]["source"], "game")
+            self.assertEqual(found["bricks"][0]["version"], "2.0.0")
 
 
 class TestNoSubflowNames(unittest.TestCase):
