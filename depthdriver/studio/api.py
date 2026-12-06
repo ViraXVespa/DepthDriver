@@ -45,6 +45,7 @@ class Api:
             ("POST", rf"/data/(?P<type>[a-z0-9_-]+)/(?P<sid>[a-z0-9_-]+)", lambda q, body, type, sid: {"subject": data_set(self.b.store, type, sid, str(body.get("path") or ""), body.get("value"), by=body.get("by") or who())}),
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
             ("POST", rf"/subjects/{sid}/steps/(?P<step>[a-z0-9_.-]+)", lambda q, body, sid, step: self.b.set_step(sid, step, body)),
+            ("POST", rf"/subjects/{sid}/compile", lambda q, body, sid: self.b.compile_chain(sid)),
             ("POST", rf"/subjects/{sid}/overrides", lambda q, body, sid: self.b.set_overrides(sid, body)),
             ("POST", rf"/subjects/{sid}/sections/(?P<sec>[a-z0-9_.-]+)", lambda q, body, sid, sec: self.b.save_section(sid, sec, body)),
             ("POST", rf"/subjects/{sid}/links", lambda q, body, sid: {"subject": self.b.link(sid, body)}),

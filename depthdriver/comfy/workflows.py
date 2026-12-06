@@ -21,9 +21,13 @@ Two node-family rules live here because they are about filling, not building: th
 (a reference picture goes to the positive only; no picture means the sampler's negative comes from the main
 encode) and the Hi3D refine chain (a run picks which of the saved passes to keep). Both only remove or
 re-link saved nodes.
+
+`splice` is the one place saved workflows are joined: a subject's chain compiled into one workflow (S2),
+each step's saved picture feeding the next step, with every step's DD inputs renamed after its step.
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 from pathlib import Path
@@ -220,6 +224,110 @@ def by_title(api: dict, title: str) -> tuple[str, dict]:
 def strip_meta(api: dict) -> dict:
     """The prompt exactly as ComfyUI wants it (titles kept in _meta are allowed but some servers log them)."""
     return {nid: {"class_type": n["class_type"], "inputs": n["inputs"]} for nid, n in api.items()}
+
+
+# ---- splicing (compile a chain into one workflow) ----------------------------------------------------
+
+def splice(parts: list[tuple[str, dict]]) -> dict:
+    """Splice saved UI workflows into one, in order: a subject's chain compiled (S2).
+
+    `parts` is (step id, UI document) pairs. Each later part's picture inputs (its
+    LoadImage nodes) are dropped, and the nodes that read them are rewired to the
+    previous part's saved picture — the link into its SaveImage node, or its
+    PreviewImage when it saves nothing. Save and preview nodes of every part but
+    the last are dropped, so the combined workflow saves once, at the end. Node
+    and link ids are renumbered so nothing collides; `DD:<name>` titles and
+    dd_inputs keys become `DD:<step>.<name>`, so each step's inputs stay fillable
+    on their own, and every other title gains the step's name as a prefix.
+    """
+    if not parts:
+        raise WorkflowError("nothing to splice: no step has a saved workflow")
+    out_nodes: list[dict] = []
+    out_links: list[list] = []
+    node_base = 0
+    link_base = 0
+    picture: tuple[int, int] | None = None  # (node id, slot) feeding the next part
+    for index, (step, doc) in enumerate(parts):
+        nodes = copy.deepcopy(doc.get("nodes") or [])
+        links = [list(r) for r in doc.get("links") or [] if isinstance(r, list) and len(r) >= 6]
+        drop: set = set()
+        if index:
+            drop |= {n["id"] for n in nodes if n.get("type") in ("LoadImage", "LoadImageMask")}
+        if index < len(parts) - 1:
+            drop |= {n["id"] for n in nodes if n.get("type") in ("SaveImage", "PreviewImage")}
+        kept_links = [r for r in links if r[1] not in drop and r[3] not in drop]
+        # The picture this part hands on: what feeds its save (or preview) node.
+        hand: tuple[int, int] | None = None
+        for n in nodes:
+            if n.get("type") in ("SaveImage", "PreviewImage"):
+                for inp in n.get("inputs") or []:
+                    row = next((r for r in links if r[0] == inp.get("link")), None)
+                    if row is not None:
+                        hand = (row[1], row[2])
+                        break
+            if hand:
+                break
+        # Rewire: links out of dropped picture inputs now come from the previous part.
+        rewired: list[tuple[int, int, object]] = []  # (dst node, dst input index, type)
+        if index and drop:
+            for r in links:
+                if r[1] in drop and r[3] not in drop:
+                    rewired.append((r[3], r[4], r[5]))
+        if rewired and picture is None:
+            raise WorkflowError(f"step {step!r} reads a picture, but the step before it saves none to pass on")
+        id_map = {}
+        for n in nodes:
+            if n["id"] in drop:
+                continue
+            id_map[n["id"]] = node_base + len(id_map) + 1
+        link_map = {}
+        for r in kept_links:
+            link_map[r[0]] = link_base + len(link_map) + 1
+        for n in nodes:
+            if n["id"] in drop:
+                continue
+            n["id"] = id_map[n["id"]]
+            title = _title(n)
+            name = _dd_name(title)
+            if name:
+                n["title"] = f"DD:{step}.{name}"
+            elif title:
+                n["title"] = f"{step}: {title}"
+            props = n.get("properties") or {}
+            dd = props.get("dd_inputs")
+            if isinstance(dd, dict):
+                props["dd_inputs"] = {(f"DD:{step}.{_dd_name(str(k))}" if _dd_name(str(k)) else k): v
+                                      for k, v in dd.items()}
+            for inp in n.get("inputs") or []:
+                if inp.get("link") in link_map:
+                    inp["link"] = link_map[inp["link"]]
+                elif inp.get("link") is not None:
+                    inp["link"] = None  # its source was dropped; a rewire below may refill it
+            for out in n.get("outputs") or []:
+                out["links"] = [link_map[l] for l in out.get("links") or [] if l in link_map]
+            n["order"] = len(out_nodes)
+            out_nodes.append(n)
+        for r in kept_links:
+            out_links.append([link_map[r[0]], id_map[r[1]], r[2], id_map[r[3]], r[4], r[5]])
+        link_base += len(link_map)
+        for dst, slot, typ in rewired:
+            link_base += 1
+            out_links.append([link_base, picture[0], picture[1], id_map[dst], slot, typ])
+            node = next(n for n in out_nodes if n["id"] == id_map[dst])
+            inputs = node.get("inputs") or []
+            if 0 <= slot < len(inputs):
+                inputs[slot]["link"] = link_base
+            src = next(n for n in out_nodes if n["id"] == picture[0])
+            for out in src.get("outputs") or []:
+                if out.get("slot_index", 0) == picture[1] or len(src.get("outputs") or []) == 1:
+                    out.setdefault("links", []).append(link_base)
+                    break
+        node_base += len(id_map)
+        if hand is not None:
+            picture = (id_map[hand[0]], hand[1])
+    return {"id": "compiled", "revision": 0, "last_node_id": node_base, "last_link_id": link_base,
+            "nodes": out_nodes, "links": out_links, "groups": [], "config": {},
+            "extra": {"dd_compiled": [step for step, _ in parts]}, "version": 0.4}
 
 
 # ---- node-family fill rules --------------------------------------------------------------------------
