@@ -190,7 +190,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 37. **Starter template `[models]`.** `dd init` writes all-16 GB picks into a new game's `[models]`, so a game made
     on an 8 GB machine overrides its own profile. (a) Keep (games are reproducible across machines). (b) Write
     `[models]` commented out so the profile decides. **Rec: (b)** for new games only; the reference game keeps its picks.
-    - *Status:* **Decided: rec (b)** for new games only (no objection). Not built yet.
+    - *Status:* **Decided: rec (b)** for new games only (no objection). Built 2026-12-06: the starter template writes `[models]` commented out.
 38. **Game `[gpu] profile`.** The game config has a `[gpu] profile` hint (the reference game: `16gb`). Built: the host file
     picks; `dd doctor` notes when the game's hint differs. (a) Keep as a note. (b) Remove the game key.
     **Rec: (a)**.

@@ -38,6 +38,17 @@ class Cli(unittest.TestCase):
             self.assertEqual(run("check", "--game", str(game))[0], 0)
             self.assertEqual(run("init", str(game))[0], 1)  # never overwrites
 
+    def test_init_leaves_models_to_the_profile(self):
+        # Q37 (rec b): a new game pins no model picks; the hardware profile decides.
+        # The [models] section is written commented out, so its shape is visible.
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--no-host")
+            self.assertEqual(code, 0, out)
+            text = (game / "depthdriver.toml").read_text(encoding="utf-8")
+            self.assertIn("# [models]\n# still = \"qwen-int8\"\n", text)
+            self.assertEqual(load_game(game).models, {})
+
     def test_init_some_types(self):
         with tempfile.TemporaryDirectory() as tmp:
             game = Path(tmp) / "g"
