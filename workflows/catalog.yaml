@@ -119,7 +119,8 @@ workflows:
   models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors, krea2_style_reference.safetensors]}
   family: krea
   vram_mib: null
-  inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
+  inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:lora, DD:lora_strength, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
+  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one.
 - id: proportion-fix
   kind: inpaint
   needs: gpu

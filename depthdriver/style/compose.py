@@ -30,11 +30,12 @@ def subject_words(fields: dict | None, keys: list[str] | None = None) -> str:
 def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict | None = None,
             field_keys: list[str] | None = None, adjust: str = "", prompt: str | None = None,
             negative: str | None = None, use_refs: bool | None = None) -> dict:
-    """{prompt, negative, refs, palette, model, role} for one run.
+    """{prompt, negative, refs, palette, model, role, loras} for one run.
 
     `prompt` / `negative` replace the recipe text (the adjust panel's "write my own"), never the style lock.
     Reference pictures from the style lock attach only to kinds listed in ``[style].apply_refs_to`` unless
-    `use_refs` says otherwise (More settings)."""
+    `use_refs` says otherwise (More settings). `loras` is the style lock's LoRA list, in order: the first
+    one reaches a workflow that takes DD:lora, the rest are dropped, never faked."""
     style = game.style_for(type_id)
     recipe = game.recipe(type_id, step) or {}
     body = prompt if prompt is not None else recipe.get("prompt")
@@ -48,4 +49,5 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
         "palette": style.get("palette") or "",
         "model": recipe.get("model"),
         "role": recipe.get("role"),
+        "loras": style.get("loras") or [],
     }

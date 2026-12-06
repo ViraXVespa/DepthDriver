@@ -213,7 +213,11 @@
     "dd_widgets": [
      "lora_name",
      "strength_model"
-    ]
+    ],
+    "dd_inputs": {
+     "DD:lora": "lora_name",
+     "DD:lora_strength": "strength_model"
+    }
    },
    "widgets_values": [
     "krea2_style_reference.safetensors",
