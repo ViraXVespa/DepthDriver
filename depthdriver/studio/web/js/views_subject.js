@@ -400,7 +400,7 @@ export async function subject({ params }) {
       links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
     details("Details", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
-      ...(doc.scenario ? [["from scenario", res.data.scenario_label ? `${res.data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at || "never"], [\"redo flags\", doc.dirty.hard], [\"look flags\", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
+      ...(doc.scenario ? [["from scenario", res.data.scenario_label ? `${res.data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at || "never"], ["redo flags", doc.dirty.hard], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };
 }
 
