@@ -280,6 +280,261 @@ class Guards(unittest.TestCase):
         self.assertEqual(job["status"], "error", job)
         self.assertIn("not an integer multiple", job["error"])
 
+    # ---- the five non-generative actions, wired in real mode -----------------------
+    def _strip_glb(self, api, name):
+        """A one-piece mesh whose vertices span every height band, so the mesh check passes.
+        Heights sit mid-band: float32 rounding of exact tenths (0.7 lands in band 6) would
+        leave a band empty."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        path = gen / name
+        pts = []
+        for i in range(10):
+            pts.append((0.0, (i + 0.5) / 10, 0.0))
+            pts.append((0.1, (i + 0.5) / 10, 0.0))
+        faces = []
+        for i in range(9):
+            a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+            faces.append((a, b, c))
+            faces.append((b, d, c))
+        glb.write_glb(path, np.array(pts, dtype=np.float32), np.array(faces, dtype=np.uint64))
+        return api.b.rel(path)
+
+    def _silhouette_picture(self, api, name):
+        """A front silhouette: a 12 px head, a 24 px torso, two legs — wide enough to measure."""
+        from PIL import Image
+
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        path = gen / name
+        im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        for x in range(26, 38):
+            for y in range(4, 15):
+                im.putpixel((x, y), (40, 160, 200, 255))
+        for x in range(20, 44):
+            for y in range(14, 40):
+                im.putpixel((x, y), (40, 160, 200, 255))
+        for x in list(range(22, 30)) + list(range(34, 42)):
+            for y in range(40, 61):
+                im.putpixel((x, y), (40, 160, 200, 255))
+        im.save(path)
+        return api.b.rel(path)
+
+    def _hero_body_open(self, api, w):
+        w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
+        w.finish("hero", "start")
+        w.fill("hero", w.row("hero", "details"))
+        w.finish("hero", "details")
+
+    def _hero_animation_open(self, api, w):
+        self._hero_body_open(api, w)
+        doc = api.b.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("steps", {})["body"] = {"done_at": "2026-01-01T00:00:00"}
+        api.b.store.save(doc, propagate=False)
+
+    def _set_measures(self, api, measures):
+        doc = api.b.store.load("hero")
+        doc["sections"]["body"]["data"] = {"measures": measures}
+        api.b.store.save(doc, propagate=False)
+
+    def _job_status(self, w, cmd, sid, step, args, want):
+        """Post a job, wait for it to leave queued/running, assert it ends with `want`."""
+        import time
+
+        code, job = w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step, "args": args})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["status"], want, job)
+        return job
+
+    def _job_error(self, w, cmd, sid, step, args):
+        return self._job_status(w, cmd, sid, step, args, "error")
+
+    def test_mesh_runs_in_real_mode(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        rel = self._strip_glb(api, "hero-mesh.glb")
+        self.assertNotIn("mesh", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("mesh", w.row("hero", "body")["not_ready"])
+        job = w.run("hero", "mesh", "body", {"glb": rel})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertEqual((job["result"]["verts"], job["result"]["pieces"], job["result"]["share"]), (20, 1, 1.0))
+
+    def test_mesh_refuses_a_file_that_is_not_a_mesh(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        bad = gen / "not-a-mesh.txt"
+        bad.write_text("this is not a mesh")
+        job = self._job_error(w, "mesh", "hero", "body", {"glb": api.b.rel(bad)})
+        self.assertIn("glb", job["error"].lower())
+
+    def test_proportion_measures_a_picture_in_real_mode(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._set_measures(api, [{"id": "head", "view": "front", "min": 0.1, "max": 5},
+                                 {"id": "thigh", "view": "front", "min": 0.1, "max": 5},
+                                 {"id": "calf", "view": "front", "max": 5},
+                                 {"id": "aspect", "view": "front", "min": 0.1, "max": 5}])
+        rel = self._silhouette_picture(api, "hero-figure.png")
+        self.assertNotIn("proportion", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("proportion", w.row("hero", "body")["not_ready"])
+        job = w.run("hero", "proportion", "body", {"image": rel, "role": "isolated"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertEqual(job["result"]["view"], "front")
+        self.assertIn("head", job["result"]["reason"])
+
+    def test_proportion_fails_a_measure_outside_its_range(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._set_measures(api, [{"id": "head", "view": "front", "min": 0.1, "max": 0.1}])
+        rel = self._silhouette_picture(api, "hero-figure.png")
+        # A check that fails ends the job as failed (with the "Did that work?" ask), not as an error.
+        job = self._job_status(w, "proportion", "hero", "body", {"image": rel, "role": "isolated"}, "failed")
+        self.assertFalse(job["result"]["ok"], job)
+        self.assertIn("head_wide", job["result"]["failed"])
+
+    def test_proportion_refuses_without_measures(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        rel = self._silhouette_picture(api, "hero-figure.png")
+        job = self._job_error(w, "proportion", "hero", "body", {"image": rel})
+        self.assertIn("no measures", job["error"])
+
+    def test_proportion_measures_a_mesh_in_real_mode(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._set_measures(api, [{"id": "head", "view": "front", "min": 0.1, "max": 5},
+                                 {"id": "aspect", "view": "front", "min": 0.1, "max": 5}])
+        rel = self._strip_glb(api, "hero-mesh.glb")
+        job = w.run("hero", "proportion", "body", {"glb": rel})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+
+    def _clip_frames(self, api, clip, count=4):
+        from PIL import Image
+
+        folder = api.b.wip() / "review" / f"hero-{clip}"
+        folder.mkdir(parents=True, exist_ok=True)
+        for i in range(count):
+            im = Image.new("RGBA", (64, 64), ((i * 60) % 256, 40, 200, 255))
+            for x in range(20, 44):
+                for y in range(8, 56):
+                    im.putpixel((x, y), (200 - i * 40, 40 + i * 40, 30, 255))
+            im.save(folder / f"down-{i:02d}.png")
+        return folder
+
+    def test_keyframes_runs_in_real_mode(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        self._clip_frames(api, "walk")
+        self.assertNotIn("keyframes", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("keyframes", w.row("hero", "animation")["not_ready"])
+        job = w.run("hero", "keyframes", "animation", {"clip": "walk"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual(len(job["result"]["added"]), 3)
+        self.assertEqual(job["result"]["picked"][0], 0)
+        for row in job["result"]["added"]:
+            self.assertTrue((self.root / row["path"]).is_file(), job)
+        stills = [s for s in w.subject("hero")["stills"] if s.get("step") == "animation"]
+        self.assertEqual(len(stills), 3)
+
+    def test_keyframes_refuses_without_frames(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        job = self._job_error(w, "keyframes", "hero", "animation", {"clip": "walk"})
+        self.assertIn("no clip frames yet", job["error"])
+
+    def test_rig_reports_in_real_mode(self):
+        api = make_api(self.game, False)
+        api.b.host = {"rig": {"make_it_animatable": "", "skintokens": ""}}
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        self.assertNotIn("rig", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("rig", w.row("hero", "animation")["not_ready"])
+        job = w.run("hero", "rig", "animation", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual(job["result"]["status"], "blocked")
+        self.assertIn("is not set in the host file", job["result"]["reason"])
+
+    def test_rig_reports_ready_when_a_rigger_is_on_disk(self):
+        api = make_api(self.game, False)
+        mia = self.root / "fake-mia"
+        (mia / "output").mkdir(parents=True, exist_ok=True)
+        (mia / "data" / "Mixamo").mkdir(parents=True, exist_ok=True)
+        (mia / "app_v2.py").write_text("x")
+        (mia / "output" / "best.safetensors").write_bytes(b"weights")
+        (mia / "data" / "Mixamo" / "bones.fbx").write_bytes(b"bones")
+        api.b.host = {"rig": {"make_it_animatable": str(mia), "skintokens": ""}}
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        job = w.run("hero", "rig", "animation", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["status"], "ready")
+        self.assertIn("can run", job["result"]["reason"])
+
+    def _approved_clip(self, api, w, clip):
+        from PIL import Image
+
+        from depthdriver.core.jobs import Job
+
+        strip = api.b.wip() / "gen" / f"hero-anim-{clip}-strip.png"
+        strip.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGBA", (64, 64), (40, 160, 200, 255)).save(strip)
+        api.b.register("hero", [strip], Job("animate", "hero", {"clip": clip}, gpu=False, simulated=False),
+                       {"clip": clip})
+        code, out = w.call("POST", "/subjects/hero/stills",
+                           {"path": api.b.rel(strip), "state": "approved", "view": "front"})
+        self.assertEqual(code, 200, out)
+
+    def test_sheet_runs_in_real_mode(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        self._clip_frames(api, "walk")
+        self._approved_clip(api, w, "walk")
+        self.assertNotIn("sheet", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("sheet", w.row("hero", "animation")["not_ready"])
+        job = w.run("hero", "sheet", "animation", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual(job["result"]["sheets"], {"walk": "depthdriver/wip/gen/hero-sheet-walk.png"})
+        self.assertEqual(job["result"]["frames"]["walk"]["count"], 4)
+        self.assertTrue((self.root / job["result"]["sheets"]["walk"]).is_file(), job)
+        self.assertEqual(len(job["result"]["added"]), 1)
+
+    def test_sheet_refuses_without_approved_clips(self):
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        job = self._job_error(w, "sheet", "hero", "animation", {})
+        self.assertIn("no approved animations yet", job["error"])
+
     def _fake_api(self):
         api = make_api(self.game, False)
         fake = FakeComfy()
