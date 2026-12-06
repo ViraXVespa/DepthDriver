@@ -330,7 +330,7 @@ items:
 - id: scenario-routing
   title: Scenario routing
   needs: none
-  status: in-progress
+  status: done
   area: agents
   priority: medium
   want: >-
@@ -340,9 +340,12 @@ items:
     Design is complete (docs/design/scenarios.md, 2026-12-06): the catalog format (dd.scenario/1, two tiers like
     bricks and packs), keyword matching, the resolve report (have / would add / conflicts / not available, all in
     plain words), the studio route card and the apply preview, and the agent surface (dd scenarios, the JSON API,
-    MCP). Nothing is built yet. First implementation slice: catalog load and validation (dd check), keyword find
-    with resolve reports (CLI + MCP read tools), the studio cards, and apply with a file preview, proven on a
-    fixture scenario in the minigame. The design's open questions are decided (Vira, 2026-12-06,
+    MCP). Built 2026-12-06 (the §5.11 first build): catalog load and validation (dd check), keyword find
+    with one shared resolve report (CLI, JSON API and MCP read tools, plus CLI/MCP apply), the studio door,
+    route cards and apply preview sheet, and provenance stamps on created subjects, proven on a
+    fixture scenario in the minigame. Left for later, as §5.11 records: packages as a third tier,
+    local-model ranking, benchmark-fed fits, studio authoring, acting on provenance, and routes
+    from the Build list. The design's open questions are decided (Vira, 2026-12-06,
     scenarios.md §5.10): Apply stamps each created subject with `scenario: <id>@<version>`
     provenance (shown, never acted on yet); routes live in the new-subject flow only for v1; and
     the shipped catalog stays empty until the first bricks land, with the minigame fixture proving

@@ -16,6 +16,7 @@ import traceback
 
 from depthdriver import __version__
 from depthdriver.catalog import bricks as bricks_mod
+from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 from depthdriver.core import buildlist, catalog, flow, profiles
 from depthdriver.core.check import run_check
@@ -395,7 +396,55 @@ def _catalog_tools() -> list[_Tool]:
         _Tool("set_pack", "Set the game's style pack (or clear it with no reference). Needs --write.",
               _args(ref=_opt(_str("the pack reference, for example pixel-art@1; empty clears the pack"))),
               _h_set_pack),
+        _Tool("scenarios", "The scenarios DepthDriver can list: the game's own first, then the shipped ones, with broken files.",
+              _args(**_paging({})), _h_scenarios),
+        _Tool("scenario", "One scenario by id, with its resolve report for this game.",
+              _args("id", id=_str("the scenario id")), _h_scenario),
+        _Tool("find_scenarios", "Up to three scenario matches for the words, each with its resolve report.",
+              _args("query", query=_str("the words to match")), _h_find_scenarios),
+        _Tool("apply_scenario", "Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Needs --write.",
+              _args("id", "name", id=_str("the scenario id"), name=_str("name for the first new subject"),
+                     dry_run=_opt(_bool("only print the files it would write")),
+                     keep_mine=_opt(_bool("keep this game's differing versions"))),
+              _h_apply_scenario),
     ]
+
+
+def _scenario_report(server: "Server", scenario: dict) -> dict:
+    return scenarios_mod.resolve_scenario(server.backend.game, scenario, profile=server.backend.profile,
+                                          active_pack=server.backend.active_pack())
+
+
+def _h_scenarios(server: "Server", args: dict) -> dict:
+    found = scenarios_mod.list_scenarios(server.backend.game.root)
+    rows = [scenarios_mod.scenario_summary(s) for s in found["scenarios"]]
+    page, total, limit, offset = _page(rows, args)
+    return {"scenarios": page, "broken": found["broken"], "total": total, "limit": limit, "offset": offset}
+
+
+def _h_scenario(server: "Server", args: dict) -> dict:
+    scenario = scenarios_mod.get_scenario(server.backend.game.root, args["id"])
+    if scenario is None:
+        raise ValueError(f"no scenario {args['id']!r} — see the scenarios DepthDriver can list")
+    return {**_scenario_report(server, scenario), "scenario": scenarios_mod.public_scenario(scenario)}
+
+
+def _h_find_scenarios(server: "Server", args: dict) -> dict:
+    matches = scenarios_mod.find_scenarios(server.backend.game, args["query"], profile=server.backend.profile,
+                                           active_pack=server.backend.active_pack())
+    return {"matches": matches}
+
+
+def _h_apply_scenario(server: "Server", args: dict) -> dict:
+    server._need_write()
+    scenario = scenarios_mod.get_scenario(server.backend.game.root, args["id"])
+    if scenario is None:
+        raise ValueError(f"no scenario {args['id']!r} — see the scenarios DepthDriver can list")
+    if args.get("dry_run"):
+        return scenarios_mod.plan_apply(server.backend.game, scenario, args["name"],
+                                        keep_mine=bool(args.get("keep_mine")))
+    return scenarios_mod.apply_scenario(server.backend.game, server.backend.store, scenario, args["name"],
+                                        keep_mine=bool(args.get("keep_mine")))
 
 
 def _h_pack(server: "Server", args: dict) -> dict:

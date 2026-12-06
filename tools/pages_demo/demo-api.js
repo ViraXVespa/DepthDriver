@@ -105,6 +105,11 @@
     if (method === "POST" && path === "/models") return setModel(body);
     if (method === "POST" && path === "/style/loras") return setStyleLoras(body);
     if (method === "POST" && path === "/style/pack") return setPack(body);
+    if (method === "GET" && path === "/scenarios") return json(S.scenarios ? { scenarios: S.scenarios.scenarios, broken: S.scenarios.broken } : { scenarios: [], broken: [] });
+    if (method === "GET" && path === "/scenarios/find") return findScenarios(q.get("q") || "");
+    if (method === "GET" && (m = path.match(/^\/scenarios\/([\w-]+)$/))) return scenarioReport(m[1]);
+    if (method === "POST" && (m = path.match(/^\/scenarios\/([\w-]+)\/preview$/))) return scenarioPreview(m[1], body);
+    if (method === "POST" && (m = path.match(/^\/scenarios\/([\w-]+)\/apply$/))) return applyScenario(m[1], body);
     if (method === "GET" && path === "/feedback") return json(feedbackList());
     if (method === "POST" && path === "/feedback") return fileFeedback(body);
     if (method === "POST" && (m = path.match(/^\/feedback\/([0-9a-f]{8})\/seen$/))) return feedbackSeen(m[1], body);
@@ -157,6 +162,15 @@
     if (!name) return err("name is required", 400);
     var id = String(body.id || "").trim() || slug(name);
     if (S.shows[id]) return err("a subject called " + id + " already exists", 400);
+    var made = spawnSubject(type, name, id);
+    if (!made) return err("no type " + type, 400);
+    return json({ subject: made });
+  }
+
+  // Clone a same-type subject as a fresh one (the demo's stand-in for the
+  // server's store.create). Returns the new record, or null when the demo
+  // has no subject of that type to copy the shape from.
+  function spawnSubject(type, name, id) {
     var template = null;
     Object.keys(S.shows).forEach(function (sid) {
       if (!template && S.shows[sid].subject.type === type) template = S.shows[sid];
@@ -186,7 +200,82 @@
     if (show.chain_info) show.chain_info = Object.assign({}, show.chain_info, { edits: [], preview: false });
     S.shows[id] = show;
     S.subjects.push({ id: id, type: type, name: name });
-    return json({ subject: doc });
+    return doc;
+  }
+
+  // ---- scenarios (display-level mirror of the real routes) ---------------
+  function scenarioReport(id) {
+    var rep = S.scenarios && S.scenarios.reports && S.scenarios.reports[id];
+    if (!rep) return err("no scenario " + id, 404);
+    return json(rep);
+  }
+
+  function findScenarios(query) {
+    var q = String(query || "").toLowerCase();
+    var matches = [];
+    if (S.scenarios && S.scenarios.reports) {
+      Object.keys(S.scenarios.reports).forEach(function (id) {
+        var rep = S.scenarios.reports[id];
+        var sc = rep.scenario || {};
+        var hit = (sc.asks || []).some(function (a) { return q.indexOf(String(a).toLowerCase()) !== -1; }) ||
+          String(sc.label || "").toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2; })
+            .some(function (w) { return q.indexOf(w) !== -1; });
+        if (hit) matches.push(rep);
+      });
+    }
+    return json({ matches: matches.slice(0, 3) });
+  }
+
+  function scenarioPlan(id, body) {
+    var rep = S.scenarios && S.scenarios.reports && S.scenarios.reports[id];
+    if (!rep) return null;
+    var name = String((body || {}).name || "").trim();
+    var files = [];
+    (rep.makes || []).forEach(function (o, i) {
+      files.push({ path: "subjects/" + o.type + "/<new>.json",
+        words: "New " + o.type + ": " + (i === 0 ? name : name + " " + o.type) });
+    });
+    return { scenario: rep.scenario, files: files, subjects: rep.makes || [],
+      conflicts: rep.conflicts || [], not_available: rep.not_available || [],
+      route_label: rep.route_label || "", provenance: id + "@" + (rep.scenario || {}).version };
+  }
+
+  function scenarioPreview(id, body) {
+    if (!String((body || {}).name || "").trim()) return err("Give the new subject a name first.", 400);
+    var plan = scenarioPlan(id, body);
+    if (!plan) return err("no scenario " + id, 404);
+    return json(plan);
+  }
+
+  function applyScenario(id, body) {
+    var name = String((body || {}).name || "").trim();
+    if (!name) return err("Give the new subject a name first.", 400);
+    var plan = scenarioPlan(id, body);
+    if (!plan) return err("no scenario " + id, 404);
+    var created = [];
+    var byAs = {};
+    (plan.subjects || []).forEach(function (o, i) {
+      var sname = i === 0 ? name : name + " " + o.type;
+      var sid = slug(sname);
+      var n = 2;
+      while (S.shows[sid]) { sid = slug(sname) + "-" + (n++); }
+      var doc = spawnSubject(o.type, sname, sid);
+      if (!doc) return;
+      doc.scenario = plan.provenance;
+      byAs[o.as] = doc;
+      created.push({ id: doc.id, type: o.type, name: doc.name, scenario: plan.provenance });
+    });
+    (plan.subjects || []).forEach(function (o) {
+      if (!o.link || !byAs[o.as] || !byAs[o.link.to]) return;
+      var mine = byAs[o.as], other = byAs[o.link.to];
+      var link = { rel: o.link.rel, id: other.id, type: other.type, name: other.name };
+      mine.links = mine.links || [];
+      mine.links.push({ rel: o.link.rel, id: other.id });
+      var show = showOf(mine.id);
+      if (show) { show.links.push(Object.assign({}, link, { missing: false })); showInverse(showOf(other.id), o.link.rel, show); }
+    });
+    return json(Object.assign({}, plan, { created: created, skipped: [], copied: [],
+      files_written: created.map(function (c) { return "subjects/" + c.type + "/" + c.id + ".json"; }) }));
   }
 
   // ---- step states ---------------------------------------------------------
