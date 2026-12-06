@@ -252,6 +252,7 @@ items:
   needs: none
   area: agents
   priority: high
+  status: done
   want: >-
     An MCP server (`dd mcp`) as the optimized agent tooling for the whole DepthDriver system, not only game
     data: agents working a Build session reach game data (`get`, `find`, `set`, `link`, `graph`, plus batch
