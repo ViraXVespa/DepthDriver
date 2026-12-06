@@ -1514,7 +1514,8 @@ class AskPictures(unittest.TestCase):
         self.assertEqual(code, 200, after)
         self.assertEqual(after["marks"], before["marks"], "filing a miss changed a mark")
         code, out = self.w.call("GET", "/feedback")
-        self.assertEqual(out["checker_misses"], [{"trait": trait, "count": 1}])
+        # The count keeps the filed trait and adds the checklist's plain words for it.
+        self.assertEqual(out["checker_misses"], [{"trait": trait, "label": "Exactly one subject", "count": 1}])
 
 
 class JobRegistry(unittest.TestCase):

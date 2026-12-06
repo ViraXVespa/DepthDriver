@@ -20,15 +20,19 @@ function subjectRow(s) {
 }
 
 // Everything waiting on you, across subjects: pictures to OK and steps ready to approve.
+// Returns the rows and the ids of the subjects they cover, so Home's Recent list can
+// leave those subjects out instead of showing them twice.
 async function needsYou(list) {
   const waiting = list.filter((s) => s.pending);
   const shows = await Promise.all(waiting.slice(0, 12).map((s) => get(`/subjects/${s.id}`)));
   const rows = [];
+  const covered = new Set();
   for (const r of shows) {
     if (!r.ok) continue;
     const doc = r.data.subject;
     for (const st of r.data.steps) {
       if (st.status !== "needs_ok" || !st.available) continue;
+      covered.add(doc.id);
       const first = r.data.stills.find((x) => x.step === st.id && x.state === "pending");
       const picHref = first ? `#/s/${doc.id}/step/${st.id}/pic?path=${encodeURIComponent(first.path)}` : `#/s/${doc.id}/step/${st.id}`;
       const stepHref = `#/s/${doc.id}/step/${st.id}`;
@@ -37,10 +41,10 @@ async function needsYou(list) {
         () => openEditSheet(doc.name, st.label, stepHref)));
     }
     const loose = r.data.stills.filter((x) => !x.step && x.state === "pending").length;
-    if (loose) rows.push(holdable(h("a", { class: "item", href: `#/s/${doc.id}` }, h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${loose} picture${loose === 1 ? "" : "s"} not on a step`))),
-      () => openEditSheet(doc.name, "Pictures not on a step yet", `#/s/${doc.id}`)));
+    if (loose) { covered.add(doc.id); rows.push(holdable(h("a", { class: "item", href: `#/s/${doc.id}` }, h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${loose} picture${loose === 1 ? "" : "s"} not on a step`))),
+      () => openEditSheet(doc.name, "Pictures not on a step yet", `#/s/${doc.id}`))); }
   }
-  return rows;
+  return { rows, covered };
 }
 
 export async function home() {
@@ -48,11 +52,11 @@ export async function home() {
   if (!subs.ok) return { title: app.info.game || "DepthDriver", node: errorBox(subs.data) };
   const list = app.subjects;
   const count = (t) => list.filter((s) => s.type === t).length;
-  // Recent skips anything already listed above in Needs your OK, so a subject
-  // waiting on you is not shown twice on the same screen.
+  const { rows: queue, covered } = await needsYou(list);
+  // Recent skips anything the Needs your OK queue above already shows, so a
+  // subject waiting on you is not listed twice on the same screen.
   const recent = [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated)))
-    .filter((s) => !s.pending).slice(0, 6);
-  const queue = await needsYou(list);
+    .filter((s) => !covered.has(s.id)).slice(0, 6);
   const node = h("div", {},
     queue.length ? [h("h2", {}, "Needs your OK"), h("div", { class: "list" }, queue)] : null,
     h("h2", {}, "What do you want to work on?"),

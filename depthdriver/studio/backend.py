@@ -443,7 +443,7 @@ class Backend:
             trait = str(r.get("trait") or CHECKER_MISS_UNLISTED).strip() or CHECKER_MISS_UNLISTED
             counts[trait] = counts.get(trait, 0) + 1
         labels = self.check_labels()
-        return [{"trait": t, "label": labels.get(t, t), "count": n}
+        return [{"trait": t, **({"label": labels[t]} if t in labels else {}), "count": n}
                 for t, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
 
     def _feedback_where(self, loc: dict) -> str:
