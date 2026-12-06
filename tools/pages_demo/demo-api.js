@@ -95,6 +95,7 @@
     if (method === "POST" && (m = path.match(/^\/data\/([\w-]+)\/([\w-]+)\/links$/))) return addDataLink(m[1], m[2], body);
     if (method === "POST" && (m = path.match(/^\/data\/([\w-]+)\/([\w-]+)$/))) return setDataField(m[1], m[2], body);
     if (method === "GET" && (m = path.match(/^\/data\/([\w-]+)\/([\w-]+)\/tags$/))) return json(S.tags[m[1] + "/" + m[2]] || { tags: [] });
+    if (method === "GET" && (m = path.match(/^\/data\/([\w-]+)\/([\w-]+)\/tag-suggestions$/))) return json(tagSuggestions(m[1], m[2]));
     if (method === "GET" && path === "/prompts") return json(S.prompts);
     if (method === "GET" && path === "/coverage") return json(S.coverage);
     if (method === "GET" && path === "/build") return json(buildList());
@@ -760,6 +761,53 @@
   }
 
   // ---- game data -----------------------------------------------------------
+  // Tag suggestions mirror the practice fake in depthdriver/data/suggest.py
+  // exactly (same stopwords, same order), so the demo shows what practice mode shows.
+  var TAG_STOPWORDS = { the: 1, a: 1, an: 1, and: 1, or: 1, of: 1, to: 1, in: 1, on: 1, is: 1, it: 1, its: 1, with: 1, without: 1, from: 1, by: 1, at: 1, as: 1, was: 1, were: 1, are: 1, be: 1, has: 1, have: 1, had: 1, this: 1, that: 1, these: 1, those: 1, one: 1, all: 1 };
+  function tagSuggestions(type, sid) {
+    var doc = docOf(sid);
+    if (!doc || doc.type !== type) return { suggestions: [], tags: [] };
+    var existing = (doc.facets && doc.facets.tags) || [];
+    var seen = {}, words = [];
+    existing.forEach(function (t) { seen[String(t).toLowerCase()] = 1; });
+    function take(text) {
+      String(text || "").toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)?/g)?.forEach(function (w) {
+        if (w.length < 3 || TAG_STOPWORDS[w] || seen[w]) return;
+        seen[w] = 1; words.push(w);
+      });
+    }
+    function facetText(d) {
+      var parts = [];
+      Object.keys(d.facets || {}).forEach(function (k) {
+        if (k === "tags") return;
+        var v = d.facets[k];
+        if (typeof v === "string") parts.push(v);
+        else if (Array.isArray(v)) v.forEach(function (x) { if (typeof x === "string") parts.push(x); });
+        else if (v && typeof v === "object") Object.keys(v).forEach(function (kk) { if (typeof v[kk] === "string") parts.push(v[kk]); });
+      });
+      return parts.join("\n");
+    }
+    take(doc.name);
+    take(facetText(doc));
+    (doc.links || []).forEach(function (l) {
+      var other = docOf(l.id);
+      if (!other) return;
+      take(other.name);
+      ((other.facets && other.facets.tags) || []).forEach(take);
+    });
+    // Neighbours linked in are in the snapshot's graph rows, not this doc's links.
+    Object.keys(S.shows || {}).forEach(function (oid) {
+      var other = docOf(oid);
+      if (!other || oid === sid) return;
+      if ((other.links || []).some(function (l) { return l.id === sid; })) {
+        take(other.name);
+        ((other.facets && other.facets.tags) || []).forEach(take);
+      }
+    });
+    var fresh = words.filter(function (w) { return existing.indexOf(w) < 0; }).slice(0, 8);
+    return { suggestions: fresh, tags: existing };
+  }
+
   function setDataField(type, sid, body) {
     var doc = docOf(sid);
     if (!doc || doc.type !== type) return err("no subject " + sid, 404);

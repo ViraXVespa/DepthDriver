@@ -16,8 +16,10 @@ from depthdriver import NAME
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
+from depthdriver.config.host import load_host
 from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, set_field, tag_pool,
                               upload_lore, write_data_export)
+from depthdriver.data.suggest import ollama_ask, suggest_tags
 
 
 def _split(subject: str) -> tuple[str, str]:
@@ -187,6 +189,25 @@ def cmd_tags(args) -> int:
     return 0
 
 
+def cmd_suggest_tags(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        result = suggest_tags(_store(args), type_id, subject_id, ollama_ask(load_host()))
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0
+    for tag in result["suggestions"]:
+        print(f"  {tag}")
+    if not result["suggestions"]:
+        print("  (no suggestions)")
+    print("Nothing was saved. To keep some, set the tags with dd data set "
+          f"{type_id}/{subject_id} tags \"...\"")
+    return 0
+
+
 def cmd_export(args) -> int:
     try:
         path, doc = write_data_export(_store(args))
@@ -250,6 +271,11 @@ def add_parser(sub) -> None:
     p.add_argument("--game", default=argparse.SUPPRESS)
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_tags)
+    g2 = d.add_parser("suggest-tags", help="ask the local model for tag suggestions for one subject (saves nothing; accept with dd data set)")
+    g2.add_argument("subject", help="the subject, as type/id")
+    g2.add_argument("--game", default=argparse.SUPPRESS)
+    g2.add_argument("--json", action="store_true")
+    g2.set_defaults(fn=cmd_suggest_tags)
     x = d.add_parser("export", help="regenerate the game's data file (subjects, facets and links) in the export folder")
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")

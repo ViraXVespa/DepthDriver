@@ -22,15 +22,47 @@ function facetBlock(doc, spec, sourceFile) {
   if (spec.kind === "list") {
     const area = h("textarea", { rows: 3, placeholder: "One per line" });
     area.value = (Array.isArray(current) ? current : []).join("\n");
+    const readTags = () => area.value.split("\n").map((s) => s.trim()).filter(Boolean);
     const saveTags = async () => {
-      const tags = area.value.split("\n").map((s) => s.trim()).filter(Boolean);
-      const r = await post(`/data/${doc.type}/${doc.id}`, { path: spec.id, value: tags });
+      const r = await post(`/data/${doc.type}/${doc.id}`, { path: spec.id, value: readTags() });
       if (!r.ok) return err.replaceChildren(errorBox(r.data));
       toast("Saved"); refresh();
     };
+    // Tag suggestions (question 42): a local model proposes, a person accepts.
+    // Nothing is saved by asking, and nothing suggested is saved until the
+    // ticked ones are added — the add goes through the same save as hand-written tags.
+    const sugBox = h("div");
+    const suggest = async () => {
+      sugBox.replaceChildren(h("p", { class: "small muted" }, "Asking the local model…"));
+      const r = await get(`/data/${doc.type}/${doc.id}/tag-suggestions`);
+      if (!r.ok) return sugBox.replaceChildren(errorBox(r.data));
+      const rows = (r.data.suggestions || []).map((tag) => {
+        const box = h("input", { type: "checkbox", checked: true });
+        const input = h("input", { type: "text", value: tag });
+        return { box, input, row: h("label", { class: "field row" }, box, input) };
+      });
+      if (!rows.length) return sugBox.replaceChildren(
+        h("p", { class: "small muted" }, "The model had no new tags to suggest. You can still write tags by hand above."));
+      const addTicked = async () => {
+        const picked = rows.filter((x) => x.box.checked).map((x) => x.input.value.trim()).filter(Boolean);
+        const merged = [...readTags()];
+        for (const tag of picked) if (!merged.includes(tag)) merged.push(tag);
+        area.value = merged.join("\n");
+        await saveTags();
+      };
+      sugBox.replaceChildren(
+        h("b", {}, "Suggested tags"),
+        h("p", { class: "small muted" }, "From a local model, reading what is written about this subject. Tick the ones to keep — you can change the words first. Nothing is saved until you add them."),
+        ...rows.map((x) => x.row),
+        h("div", { class: "row" },
+          h("button", { class: "btn", onclick: addTicked }, "Add the ticked tags"),
+          h("button", { class: "btn ghost", onclick: () => sugBox.replaceChildren() }, "Not now")));
+    };
     return h("div", { class: "card" }, h("b", {}, spec.label),
       h("p", { class: "small muted" }, "One tag per line. Short words that describe this subject; they are saved with it and go out with the game's data."),
-      area, err, h("button", { class: "btn full", onclick: saveTags }, `Save ${spec.label.toLowerCase()}`));
+      area, err, h("button", { class: "btn full", onclick: saveTags }, `Save ${spec.label.toLowerCase()}`),
+      h("button", { class: "btn full", onclick: suggest }, "Suggest tags"),
+      sugBox);
   }
   const ed = schemaEditor(spec.fields, current || {}, { longRows: 8 });
   const saveFields = async () => {
