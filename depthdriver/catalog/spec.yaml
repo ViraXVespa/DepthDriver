@@ -148,7 +148,8 @@ items:
     interact. DepthDriver holds everything about them, not only their art: descriptions, lore, dialog, tags,
     typed links between things (an enemy drops an item, an NPC lives in an area, an item uses an icon) and the
     approved assets, in git-friendly files in the game repo. People edit it in plain words from the phone studio;
-    agents read and write it through the dd command and a JSON API; the game gets it through export. Planned;
+    agents read and write it through the dd command and a JSON API; the game gets it through export. Slice 1 is
+    the `dd data` CLI plus the JSON API only; later slices are studio tabs, export, and migration. Planned;
     design in progress.
   milestone: null
   roadmap_only: true
