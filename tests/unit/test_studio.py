@@ -791,6 +791,66 @@ class Guards(unittest.TestCase):
         self.assertFalse(simulate_on({}))
 
 
+class CompileChain(unittest.TestCase):
+    """S2: a subject's chain compiled into one ComfyUI workflow (practice mode: file work only)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.api = make_api(load_game(self.root), True)
+        self.api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_compile_splices_what_it_can_and_names_the_rest(self):
+        code, out = self.api.handle("POST", "/api/studio/subjects/hero/compile", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual([s["step"] for s in out["steps"]], ["body"])
+        self.assertEqual([o["step"] for o in out["ops"]], ["animation"])  # its work is done by tools, not a workflow
+        self.assertEqual(out["missing"], [])
+        path = self.root / out["file"]
+        self.assertTrue(path.is_file())
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["extra"]["dd_compiled"], ["body"])
+        titles = [n.get("title") for n in doc["nodes"]]
+        self.assertIn("DD:body.prompt", titles)
+        self.assertTrue(out["simulated"])
+
+    def test_an_inserted_step_compiles_in_too(self):
+        from depthdriver.data import set_field
+        from depthdriver.studio.sim import SimBackend
+
+        backend = SimBackend(load_game(self.root))
+        set_field(backend.store, "hero", "hero", "chain.edits",
+                  [{"op": "insert", "step": "polish", "kind": "edit", "to": "animation"}])
+        code, out = self.api.handle("POST", "/api/studio/subjects/hero/compile", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual([s["step"] for s in out["steps"]], ["body", "polish"])
+        doc = json.loads((self.root / out["file"]).read_text(encoding="utf-8"))
+        self.assertEqual(doc["extra"]["dd_compiled"], ["body", "polish"])
+        titles = [n.get("title") for n in doc["nodes"]]
+        self.assertNotIn("DD:body.save", titles, "the first step's save is dropped; the combined workflow saves at the end")
+        ids = [n["id"] for n in doc["nodes"]]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_a_step_whose_workflow_is_not_saved_is_named(self):
+        from depthdriver.data import set_field
+        from depthdriver.studio.sim import SimBackend
+
+        backend = SimBackend(load_game(self.root))
+        set_field(backend.store, "hero", "hero", "chain.edits",
+                  [{"op": "insert", "step": "seams", "kind": "wang", "to": "animation"}])
+        code, out = self.api.handle("POST", "/api/studio/subjects/hero/compile", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual([m["step"] for m in out["missing"]], ["seams"])
+
+    def test_a_chain_with_no_saved_workflow_refuses_in_plain_words(self):
+        self.api.handle("POST", "/api/studio/subjects", {"type": "lore", "name": "Tale"})
+        code, out = self.api.handle("POST", "/api/studio/subjects/tale/compile", {})
+        self.assertEqual(code, 400, out)
+        self.assertIn("Nothing to put together yet", out["error"])
+
+
 class Picker(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()

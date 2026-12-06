@@ -16,6 +16,8 @@ import shutil
 from pathlib import Path
 from urllib.parse import urlparse
 
+from depthdriver import shared
+from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, chain, flow, profiles
@@ -798,6 +800,59 @@ class Backend:
 
     def overrides_for(self, subject_id: str, step: str) -> dict:
         return ((self._load(subject_id).get(UI_KEY) or {}).get("overrides") or {}).get(step) or {}
+
+    def compile_chain(self, subject_id: str) -> dict:
+        """S2's other half: the subject's chain as ONE ComfyUI workflow.
+
+        The steps stay separate saved workflows, run in sequence; this splices
+        the same files into a single workflow for the subject, each generative
+        step's saved picture feeding the next. Steps whose work is a
+        DepthDriver operation (pixelate, palette-snap, framing) cannot splice —
+        they stay operations between the generative steps and are named in the
+        result, as are steps whose workflow is not saved yet. The combined
+        file lands in the work-in-progress folder; practice mode does the same
+        file work and runs nothing.
+        """
+        doc = self._load(subject_id)
+        rows = flow.plan(self.game, doc["type"], (doc.get("chain") or {}).get("edits"))
+        parts: list[tuple[str, dict]] = []
+        spliced: list[dict] = []
+        ops: list[dict] = []
+        missing: list[dict] = []
+        for row in rows:
+            if row["id"] in ("start", "export") or row["bypassed"]:
+                continue
+            kind = next((catalog.actions()[a].get("workflow_kind") for a in row["actions"]
+                         if catalog.actions()[a].get("workflow_kind")), None)
+            if kind is None:
+                if row["actions"]:
+                    ops.append({"step": row["id"], "label": row["label"]})
+                continue
+            wid = self.setup_for(kind)
+            w = catalog.workflow(wid) if wid else None
+            if w is None or not w.get("file") or not (shared("workflows") / w["file"]).is_file():
+                missing.append({"step": row["id"], "label": row["label"],
+                                "setup": (w or {}).get("label") or wid or kind})
+                continue
+            try:
+                ui = comfy_workflows.load(shared("workflows") / w["file"])
+            except comfy_workflows.WorkflowError as exc:
+                raise ApiError(400, str(exc)) from None
+            parts.append((row["id"], ui))
+            spliced.append({"step": row["id"], "label": row["label"], "setup": w["label"]})
+        if not parts:
+            raise ApiError(400, "Nothing to put together yet: no step of this chain has a saved workflow. "
+                                "The steps still run one by one.")
+        try:
+            combined = comfy_workflows.splice(parts)
+        except comfy_workflows.WorkflowError as exc:
+            raise ApiError(400, str(exc)) from None
+        folder = self.wip() / "compiled"
+        folder.mkdir(parents=True, exist_ok=True)
+        out = folder / f"{subject_id}.json"
+        out.write_text(json.dumps(combined, indent=2) + "\n", encoding="utf-8")
+        return {"file": self.rel(out), "steps": spliced, "ops": ops, "missing": missing,
+                "simulated": self.simulated}
 
     def check_overrides(self, cmd: str, subject_id: str, step: str) -> dict:
         return self.overrides_for(subject_id, step) if cmd in flow.prompt_actions() else {}
