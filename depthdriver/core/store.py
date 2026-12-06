@@ -198,6 +198,14 @@ class Store:
         self.validate(doc)
         return doc
 
+    def load_raw(self, subject_id: str) -> dict:
+        """One record as written, without validation — for sweeps that report on
+        records too broken to load (dd check names their problems itself)."""
+        path = self._find(subject_id)
+        if path is None:
+            raise ValueError(f"no subject {subject_id}")
+        return _read(path)
+
     def _soft(self, doc: dict, reason: str, source: str) -> bool:
         for old in doc["dirty"]["soft"]:
             if old.get("reason") == reason and old.get("source") == source:

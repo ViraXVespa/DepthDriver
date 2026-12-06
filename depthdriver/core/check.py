@@ -2,7 +2,8 @@
 
 `run_check` is the whole composition `dd check` prints: the game's own
 problems, the catalogs validated, the recipe ops, the relations file, the
-subject records (mirrored links and the data export) and the marks file.
+subject records (their chain edits swept, mirrored links and the data
+export) and the marks file.
 It returns the result as data (counts, problems, notes, ok) with
 the entries in print order, so the CLI prints from it and the MCP `check`
 tool returns it — neither holds its own copy of the composition.
@@ -28,6 +29,27 @@ def check_ops(game) -> tuple[list[str], list[str]]:
         out += [f"actions catalog: action {aid} uses unknown op {o!r}"
                 for o in spec.get("ops") or [] if o not in dd_ops.builtin_ops()]
     return out, notes
+
+
+def subject_chain_problems(store: Store) -> list[str]:
+    """Every subject's own chain edits, swept (Store validation only runs on save):
+    edits that no longer fit the type, and cable problems in the subject's own
+    chain, each named with its subject. Records are read as written, so a subject
+    whose edits are broken is named here even though it cannot be loaded."""
+    out: list[str] = []
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        if doc.get("type") not in store.game.types or not isinstance(doc.get("chain"), dict):
+            continue
+        edits = doc["chain"].get("edits")
+        if edits is None:
+            continue
+        for p in chain.validate_subject_chain(store.game, doc["type"], edits):
+            out.append(f"{doc['type']}/{doc['id']}: {p}")
+    return out
 
 
 def run_check(game, how: str = "") -> dict:
@@ -64,6 +86,8 @@ def run_check(game, how: str = "") -> dict:
         problem(exc)
     try:
         store = Store(game, Layout.real(game))
+        for p in subject_chain_problems(store):
+            problem(p)
         for pair in find_mirrored_links(store):
             problem(f"{pair['drop']} holds a mirrored copy of the {pair['rel']} link "
                     f"from {pair['keep']} — run dd migrate")

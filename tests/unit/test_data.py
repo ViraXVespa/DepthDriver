@@ -502,5 +502,62 @@ class DataExport(unittest.TestCase):
                              or p.startswith("the data export is") for p in problems), problems)
 
 
+class ChainEditsThroughData(unittest.TestCase):
+    """`dd data set ... chain.edits`: a subject's step changes through the data layer."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("coin", "Gold", "gold")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_set_and_clear(self):
+        edits = [{"op": "insert", "step": "extra-look", "kind": "generate", "to": "body"},
+                 {"op": "bypass", "step": "details"}]
+        doc = set_field(self.store, "hero", "hero", "chain.edits", edits)
+        self.assertEqual(doc["chain"]["edits"], edits)
+        doc = set_field(self.store, "hero", "hero", "chain.edits", [])
+        self.assertNotIn("chain", doc)
+
+    def test_bad_edits_are_refused_and_nothing_is_written(self):
+        with self.assertRaisesRegex(ValueError, "there is no step 'nowhere' on a hero"):
+            set_field(self.store, "hero", "hero", "chain.edits", [{"op": "bypass", "step": "nowhere"}])
+        self.assertNotIn("chain", self.store.load("hero"))
+        with self.assertRaisesRegex(ValueError, "chain edits must be a list"):
+            set_field(self.store, "hero", "hero", "chain.edits", "bypass look")
+
+    def test_cli_round_trip(self):
+        code, out = run("data", "set", "--game", str(self.root), "hero/hero", "chain.edits",
+                        '[{"op": "bypass", "step": "details"}]')
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.store.load("hero")["chain"]["edits"], [{"op": "bypass", "step": "details"}])
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("chain edits: 1", out)
+
+    def test_check_sweep_names_broken_edits_written_by_hand(self):
+        from depthdriver.core.check import run_check
+
+        # A record edited outside the tools: saving never checked its cables,
+        # so only the sweep names what its inserted step cannot be fed.
+        path = self.store.lay.subjects / "coin" / "gold.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["chain"] = {"edits": [{"op": "insert", "step": "frames", "kind": "keyframes", "to": "art"}]}
+        path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        problems = run_check(self.game, "test")["problems"]
+        self.assertTrue(any(p.startswith("coin/gold:") and "needs a clip" in p for p in problems), problems)
+
+    def test_check_sweep_is_quiet_for_fitting_edits(self):
+        from depthdriver.core.check import run_check
+
+        set_field(self.store, "hero", "hero", "chain.edits", [{"op": "bypass", "step": "details"}])
+        problems = run_check(self.game, "test")["problems"]
+        self.assertFalse(any(p.startswith("hero/hero:") for p in problems), problems)
+
+
 if __name__ == "__main__":
     unittest.main()
