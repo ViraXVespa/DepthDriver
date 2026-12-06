@@ -20,6 +20,7 @@ pixels_per_metre = 64
 [style]
 prompt = "Tiny test sprite."
 negative = "text"
+loras = [{name = "tiny-test-style.safetensors", strength = 0.7}]
 
 [style.types.coin]
 mode = "replace"

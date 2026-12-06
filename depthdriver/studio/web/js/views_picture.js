@@ -156,6 +156,12 @@ export async function adjust({ params, query }) {
   for (const el of [prompt, negative, ...Object.values(ins)]) el.addEventListener("input", drawChanges);
   drawChanges();
   const tags = pool && pool.ok ? (pool.data.tags || []) : [];
+  const lockLoras = ((p.loras || {})[doc.type] || []);
+  const loraCard = h("div", { class: "card" }, h("b", {}, "Style lock LoRAs"),
+    lockLoras.length
+      ? [h("p", { class: "small muted" }, "These reach a run when the model setup it uses takes a LoRA."),
+        h("ul", { class: "small" }, lockLoras.map((l) => h("li", {}, `${l.name} at ${l.strength}`)))]
+      : h("p", { class: "small muted" }, "No LoRAs in the style lock. Add one near the model picker on the Build page."));
   const tagChips = tags.length ? h("div", { class: "card" }, h("b", {}, "Tags to use"),
     h("p", { class: "small muted" }, "From this subject and what it links to. Tap one to add it to the description."),
     h("div", { class: "row" }, tags.map((t) => h("button", { class: "chip", title: `from ${t.name}`, onclick: () => {
@@ -176,6 +182,7 @@ export async function adjust({ params, query }) {
     h("label", { class: "field" }, h("span", {}, "Describe what to make"), prompt),
     tagChips,
     h("label", { class: "field" }, h("span", {}, "What to avoid"), negative),
+    loraCard,
     h("details", { class: "card" }, h("summary", {}, "More settings"),
       SETTINGS.map(([k, label, hint]) => h("label", { class: "field" }, h("span", {}, label), ins[k], h("small", { class: "muted" }, hint)))),
     h("div", { class: "card" }, h("b", {}, "What changed"), changes),

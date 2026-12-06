@@ -24,6 +24,7 @@ pixels_per_metre = 128
 prompt = "Game art, one clear subject, clean readable silhouette, consistent lighting, no text, no border."
 negative = ""
 refs = []
+# loras = [{name = "my-style.safetensors", strength = 0.8}]  # LoRA files the style lock names; the files stay on your PC, only the names live here
 
 [style.types.character]
 mode = "extend"
