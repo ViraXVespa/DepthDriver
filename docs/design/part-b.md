@@ -455,17 +455,32 @@ mostly prose in `design/`.
 
 - **Lore that is not about one thing** (world history, factions, places in general) is a **`lore` subject type**
   in the game (question 18, option a). It gets links, the studio and export like any subject.
-- **Markdown upload.** In the studio a person can also **upload markdown files** and organize them with
+- **Markdown upload (shipped).** In the studio a person can also **upload markdown files** and organize them with
   associations however they like: an uploaded file becomes a `lore` subject whose text is the file (the original
   file is kept next to the record), and it can then be linked to enemies, areas, items and so on with the same
   typed links, or to other lore. No folder structure is forced on the writer; links are the organization. Uploads
   stay plain text/markdown only (no scripts, no pictures embedded by path), and images in a markdown file are not
-  fetched.
-- **Lore and descriptions are also a pool of tags.** Short phrases in a subject's lore and description (and in its
+  fetched. The upload lives on the Lore type page ("Upload a markdown file"); the name comes from the file's first
+  heading, or its file name when it has none, and a name can be given instead. A file over 1 MB, or anything that
+  is not markdown, is refused in plain words. The upload goes through the shared game-data layer
+  (`dd data upload-lore`, `POST /data/lore/upload`, MCP `upload_lore`), not a second store, and the `lore`
+  subject's single step (Text) approves once the lore text is there — the text is the step's content, so no note
+  has to be written to approve it.
+- **About, on the subject page (shipped).** Every subject page has an About section with editors for its facets
+  (lore text and description, dialog lines, tags), saved through the same data layer. The subject page also offers
+  the typed-link form when the game declares relations for the type (the relation, its targets and its values);
+  games without relations keep the free-text link form. The About section sits on the overview page for now; the
+  tabs reorganization (Art / About / Lines) is a later game-data slice.
+- **Lore and descriptions are also a pool of tags (shipped, in part).** Short phrases in a subject's lore and description (and in its
   linked subjects') can be referenced from prompts and recipes, so an art prompt can say "use the tags of this
-  subject and the thing it is worn by" instead of copying text. Prompt recipes get a way to name a subject's tag
-  pool (for example `{tags}` or `{tags: worn_by}`; syntax not designed yet). How tags are picked (written by hand,
-  or suggested by a local model for a person to accept) is a new open question (question 42).
+  subject and the thing it is worn by" instead of copying text. What shipped: a tag pool per subject — its own tags
+  first, then the tags of everything it links to in either direction, each named once with the subject it came
+  from (`dd data tags`, `GET /data/<type>/<id>/tags`, MCP `tag_pool`) — offered as chips where a prompt is written
+  (the adjust panel), where tapping one adds it to the description. Tags are hand-written for now. Not built:
+  naming a tag pool in a prompt recipe (for example `{tags}` or `{tags: worn_by}`; syntax not designed yet), and
+  marking linked subjects "Might need a look" when a description or lore line changes (a type opt-in for later).
+  How tags are picked (written by hand, or suggested by a local model for a person to accept) is a new open
+  question (question 42).
 
 ### 3.4 File format in the game repo
 
@@ -490,7 +505,8 @@ mostly prose in `design/`.
 
 - `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
   lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --chance 0.25`, `dd data graph
-  enemy/wolf` (neighbors). Every write goes through the same validation the studio uses.
+  enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
+  `dd data tags <type>/<id>` (the tags a prompt can reference for one subject). Every write goes through the same validation the studio uses.
 - **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
   all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
   enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a
@@ -573,6 +589,8 @@ follow-up below, not built here.
 | `set_many` | `type?`, `tag?`, `name?`, `path`, `value`, `by?` | `{applied: [{type, id}], refused: {type, id, reason} or null, skipped: [{type, id}]}`. This is the bulk form 3.5 left undesigned: one change applied to everything a `find` matches, through the same `set_field` validation per subject. It applies in order and stops at the first refusal, so the answer says exactly what changed, what was refused and why, and what was never attempted. No matches means nothing applied and no refusal. |
 | `link` | `type`, `id`, `rel`, `target`, `props?`, `by?` | the whole updated record. `target` is `type/id`; `props` is an object of plain values. Refused in plain words when the link does not fit the relation the game declares. |
 | `graph` | `type`, `id` | `{subject: {id, type, name, tags}, neighbours: [{rel, id, type, name, direction, props}]}`. Links in read under the inverse relation when the game declares one. |
+| `upload_lore` | `filename`, `text`, `name?`, `by?` | the whole new record. `filename` ends `.md`; `text` is the markdown. The name comes from the file's first heading, or its file name. Refused in plain words when the file is not markdown, empty, or over 1 MB. |
+| `tag_pool` | `type`, `id` | `{tags: [{tag, from, name}]}` — the subject's own tags first, then the tags of everything it links to in either direction, each named once with the subject it came from. |
 
 **Picture tools.** One tool per `dd img` tool, named `img_<name>` (`img_info`, `img_crop`, `img_diff`, and so
 on). Its arguments are exactly that tool's CLI arguments, same names and meanings; the input shape is built
