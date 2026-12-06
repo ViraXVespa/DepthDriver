@@ -101,6 +101,7 @@ items:
 - id: seed-tracking
   title: Seed tracking on generations
   needs: none
+  status: done
   want: >-
     Every generation records the seed and settings it actually used, on the job and the
     result, so the same seed can be used to tune things: tune can re-run with the recorded

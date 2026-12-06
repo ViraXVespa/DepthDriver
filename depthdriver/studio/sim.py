@@ -98,6 +98,23 @@ class SimBackend(Backend):
     def _seed_of(self, job: Job) -> int:
         return zlib.crc32(job.id.encode())
 
+    def _still_seed(self, job: Job, tag: str, seed: int | None = None) -> int:
+        """The seed one fake picture was made with: an explicit seed wins, else one derived
+        from the job and the picture's tag, so two pictures from one run differ."""
+        return int(seed) if seed is not None else zlib.crc32(f"{job.id}:{tag}".encode())
+
+    def _gen_seed(self, job: Job, sid: str, tag: str) -> int:
+        """The seed a generation on this step runs with: the step's saved seed setting when
+        the adjust panel set one, else the derived seed — the same rule as the real run,
+        where a settings seed replaces the rolled one."""
+        saved = (self.overrides_for(sid, job.step or "").get("settings") or {}).get("seed")
+        return int(saved) if saved is not None else self._still_seed(job, tag)
+
+    def _gen_settings(self, job: Job, sid: str) -> dict:
+        """The step's saved numeric settings apart from the seed: the settings the run was made with."""
+        return {k: v for k, v in (self.overrides_for(sid, job.step or "").get("settings") or {}).items()
+                if k != "seed"}
+
     def _step(self, job: Job, msg: str, pct: float, factor: float = 1.0) -> None:
         job.emit("stage", msg, pct)
         job.emit("log", f"[simulated] {msg}")
@@ -106,9 +123,10 @@ class SimBackend(Backend):
     def _gen(self, name: str) -> Path:
         return self.wip() / "gen" / name
 
-    def _still(self, job: Job, subject_id: str | None, view: str, tag: str) -> Path:
+    def _still(self, job: Job, subject_id: str | None, view: str, tag: str, seed: int | None = None) -> Path:
         name = f"{subject_id or 'sim'}-sim-{tag}-{view}-{job.id[:6]}.png"
-        return fakes.still_png(self._gen(name), label=subject_id or "sim", view=view, seed=self._seed_of(job) + len(tag))
+        return fakes.still_png(self._gen(name), label=subject_id or "sim", view=view,
+                               seed=self._still_seed(job, tag, seed))
 
     def _checks(self, role: str) -> list[dict]:
         spec = (self.game.checks.get("roles") or {}).get(role)
@@ -122,16 +140,21 @@ class SimBackend(Backend):
         dest.write_text(json.dumps({**doc, "role": role, "image": image}, indent=2) + "\n", encoding="utf-8")
         return dest
 
-    def _autotune(self, job: Job, sid: str, made: list[Path]) -> list[Path]:
+    def _autotune(self, job: Job, sid: str, made: list[Path], used: list[dict]) -> tuple[list[Path], list[dict]]:
+        """One review-and-edit pass per picture, re-running from the picture's own recorded seed."""
         doc = self._load(sid)
         if not ((doc.get("studio") or {}).get("steps") or {}).get(job.step or "", {}).get("autotune"):
-            return made
-        out = []
+            return made, used
+        out, out_used = [], []
         for i, _still in enumerate(made):
             self._step(job, f"Auto-tune picture {i + 1}: review and edit", 70 + 20 * i / max(1, len(made)), 0.5)
-            out.append(self._still(job, sid, "front", f"{job.step}-tuned{i + 1}"))
+            seed = used[i]["seed"] + 1  # the edit moves the seed on by one, as the real tune does
+            tag = f"{job.step}-tuned{i + 1}"
+            still = self._still(job, sid, "front", tag, seed)
+            out.append(still)
+            out_used.append({"path": self.rel(still), "seed": seed, "settings": used[i]["settings"]})
         job.emit("log", "[simulated] auto-tune is on for this step")
-        return out
+        return out, out_used
 
     def _clip(self, job: Job, sid: str, clip: str, note: str) -> dict:
         self._step(job, note, 40, 1.2)
@@ -164,15 +187,30 @@ class SimBackend(Backend):
         out.write_text(json.dumps({"simulated": True, "adds": [f"fix {f}" for f in failed]}, indent=2) + "\n", encoding="utf-8")
         return {"ok": True, "action": "prompt" if failed else "pass", "failed": failed, "out": self.rel(out), "simulated": True}
 
+    def _tune_seed(self, job: Job, sid: str | None, args: dict) -> int:
+        """The seed a tune re-runs from: the seed recorded on the still being tuned, else the
+        step's saved seed, else the derived seed."""
+        if sid and args.get("image"):
+            for s in self.stills(self._load(sid)):
+                if s["path"] == args["image"] and isinstance(s.get("seed"), int):
+                    return s["seed"]
+        if sid:
+            return self._gen_seed(job, sid, "tune")
+        return self._still_seed(job, "tune")
+
     def _sim_tune(self, job: Job, sid: str | None, args: dict) -> dict:
         turns = max(1, min(int(args.get("turns") or 4), 6))
         checks = self._checks(args["role"])
-        made, verdict, review_path = [], "fail", None
+        base_seed = self._tune_seed(job, sid, args)
+        made, used, verdict, review_path = [], [], "fail", None
         for turn in range(1, turns + 1):
             base = 100 * (turn - 1) / turns
             self._step(job, f"Turn {turn}/{turns}: making a picture", base + 5)
-            still = self._still(job, sid, "front", f"tune{turn}")
+            seed = base_seed + (turn - 1)  # turn 1 re-runs the recorded seed, then moves on by one
+            still = self._still(job, sid, "front", f"tune{turn}", seed)
             made.append(still)
+            used.append({"path": self.rel(still), "seed": seed,
+                         "settings": self._gen_settings(job, sid) if sid else {}})
             self._step(job, f"Turn {turn}/{turns}: checking it", base + 60 / turns)
             doc = fakes.review(checks, seed=self._seed_of(job) + turn, force_pass=turn == turns or turn >= 2)
             review_path = self._write_review(self.rel(still), args["role"], doc)
@@ -181,7 +219,10 @@ class SimBackend(Backend):
             if verdict == "pass":
                 break
         return {"ok": verdict == "pass", "verdict": verdict, "turns": len(made), "review": self.rel(review_path) if review_path else None,
-                "added": self.register(sid, made, job), "simulated": True}
+                "seed": base_seed, "used": used,
+                "added": self.register(sid, made, job,
+                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                "simulated": True}
 
     def _sim_frame(self, job: Job, sid: str | None, args: dict) -> dict:
         self._step(job, "Keeping the largest solid shape", 50)
@@ -259,26 +300,49 @@ class SimBackend(Backend):
     # ---- pictures --------------------------------------------------------------------------------
     def _sim_generate(self, job: Job, sid: str, args: dict) -> dict:
         count = max(1, min(int(args.get("count") or 2), 6))
-        made = []
+        made, used = [], []
         for i in range(count):
             self._step(job, f"Picture {i + 1} of {count}", 10 + 50 * i / count)
-            made.append(self._still(job, sid, "front", f"{job.step}-{i + 1}"))
-        made = self._autotune(job, sid, made)
-        return {"ok": True, "added": self.register(sid, made, job), "tuned": bool(made) and "tuned" in made[0].name, "simulated": True}
+            tag = f"{job.step}-{i + 1}"
+            seed = self._gen_seed(job, sid, tag)
+            made.append(self._still(job, sid, "front", tag, seed))
+            used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid)})
+        made, used = self._autotune(job, sid, made, used)
+        return {"ok": True, "added": self.register(sid, made, job,
+                                                    extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                "used": used, "tuned": bool(made) and "tuned" in made[0].name, "simulated": True}
 
     def _sim_variant(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, "Changing the picture", 40)
-        made = self._autotune(job, sid, [self._still(job, sid, "front", f"{job.step}-variant")])
-        return {"ok": True, "added": self.register(sid, made, job), "simulated": True}
+        tag = f"{job.step}-variant"
+        seed = self._gen_seed(job, sid, tag)
+        still = self._still(job, sid, "front", tag, seed)
+        made, used = self._autotune(job, sid, [still],
+                                    [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid)}])
+        return {"ok": True, "added": self.register(sid, made, job,
+                                                    extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                "used": used, "simulated": True}
 
     def _sim_icon(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("icon_px") or 128)
         self._step(job, f"Icon at {size} on clear", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-icon")], job), "simulated": True}
+        tag = f"{job.step}-icon"
+        seed = self._gen_seed(job, sid, tag)
+        still = self._still(job, sid, "front", tag, seed)
+        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid)}]
+        return {"ok": True, "added": self.register(sid, [still], job,
+                                                    extras=[{"seed": seed, "settings": used[0]["settings"]}]),
+                "used": used, "simulated": True}
 
     def _sim_tile(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, f"Seamless {args.get('kind')} tile", 50)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-tile-{args.get('kind')}")], job), "simulated": True}
+        tag = f"{job.step}-tile-{args.get('kind')}"
+        seed = self._gen_seed(job, sid, tag)
+        still = self._still(job, sid, "front", tag, seed)
+        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid)}]
+        return {"ok": True, "added": self.register(sid, [still], job,
+                                                    extras=[{"seed": seed, "settings": used[0]["settings"]}]),
+                "used": used, "simulated": True}
 
     def _sim_wang(self, job: Job, sid: str, args: dict) -> dict:
         kind, a, b = str(args.get("kind") or "wang-corner-16"), str(args.get("from") or "a"), str(args.get("to") or "b")
