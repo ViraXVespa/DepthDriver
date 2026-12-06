@@ -63,9 +63,11 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # used by: animate" — is the class this catches). Ids that are also ordinary
 # words in the studio's own copy (a step called Body, "Edit as text",
 # "previews are smooth") cannot be told from the words themselves, so they
-# stay out; a leaked list still trips on the ids around them.
+# stay out; a leaked list still trips on the ids around them. "wang" is one
+# too, by way of a proper name: the catalog's own field label "Wang tilesets"
+# (named for Hao Wang) reaches a button as "Add to wang tilesets".
 _PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
-                   "reference", "review", "smooth", "sound", "tile", "tune", "variant"}
+                   "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
@@ -225,7 +227,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.is_visible("#sim-banner"), "practice banner missing"
         assert pg.locator(".tabs a").count() == 4
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
-        assert pg.locator(".tile").count() == len(types), (pg.locator(".tile").count(), len(types))
+        assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
+        assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
@@ -664,9 +667,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
         # The Untested queue is only counted on the Build page; it is worked on Verify.
         assert "Go to Verify" in pg.locator(".build-sec[data-sec=untested]").inner_text()
-        # Each section's rows sit under their hardware subgroup, the BUILD.md split.
+        # The hardware split headings show only where a section mixes both
+        # kinds; the Missing workflows section is all one kind, so it shows
+        # none — the heading would only repeat over every row.
         groups = pg.locator(".build-sec[data-sec=missing] .build-group h4").all_inner_texts()
-        assert groups == ["Needs a GPU / ComfyUI (5)"], groups
+        assert groups == [], groups
+        assert pg.locator(".build-sec[data-sec=missing] .build-group .item").count() == 5
         shot("24-build-list", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("section[data-kind='still']")
