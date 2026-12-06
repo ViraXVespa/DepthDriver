@@ -372,7 +372,15 @@ def _catalog_tools() -> list[_Tool]:
         _Tool("brick", "Load one brick file and return it in the new spelling.",
               _args("path", path=_str("the brick file, for example bricks/paperdoll/brick.yaml")),
               lambda s, a: {"brick": bricks_mod.load_brick(a["path"])}),
+        _Tool("bricks", "The bricks DepthDriver can list: the game's own first, then the in-repo ones.",
+              _args(**_paging({})), _h_bricks),
     ]
+
+
+def _h_bricks(server: "Server", args: dict) -> dict:
+    found = bricks_mod.list_bricks(server.backend.game.root)
+    page, total, limit, offset = _page(found["bricks"], args)
+    return {"bricks": page, "broken": found["broken"], "total": total, "limit": limit, "offset": offset}
 
 
 def _h_catalog_actions(server: "Server", args: dict) -> dict:
