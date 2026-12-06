@@ -124,6 +124,8 @@ class Store:
             "draw_scale": int(spec.get("draw_scale") or 1), "prompts": {"detail": "", "steps": {}},
             "links": [], "dirty": {"hard": [], "soft": []},
             "sections": {s: {"data": {}} for s in self.game.steps(type_name)},
+            "facets": {f["id"]: ([] if f.get("kind") == "list" else {})
+                       for f in spec.get("facets") or []},
             "assets": {}, "review": {}, "exported_at": None, "updated": now(),
         }
 
@@ -161,6 +163,24 @@ class Store:
         if missing:
             for name in missing:  # a step added to the type file later starts empty
                 sections[name] = {"data": {}}
+        facets = doc.get("facets")
+        if facets is None:  # a record written before facets existed starts empty
+            facets = doc["facets"] = {}
+        if not isinstance(facets, dict):
+            raise ValueError("facets must be an object")
+        for fid in self.game.facets(doc["type"]):
+            if fid not in facets:
+                spec = self.game.facet_spec(doc["type"], fid)
+                facets[fid] = [] if spec.get("kind") == "list" else {}
+        for fid, val in facets.items():
+            spec = self.game.facet_spec(doc["type"], fid)
+            if spec is None:
+                continue  # a facet the type no longer declares stays until edited
+            if spec.get("kind") == "list":
+                if not isinstance(val, list) or any(not isinstance(v, str) for v in val):
+                    raise ValueError(f"facet {fid} must be a list of words")
+            elif not isinstance(val, dict):
+                raise ValueError(f"facet {fid} must be an object")
 
     def load(self, subject_id: str) -> dict:
         path = self._find(subject_id)

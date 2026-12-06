@@ -96,6 +96,16 @@ class Game:
     def steps(self, type_id: str) -> list[str]:
         return [s["id"] for s in self.types[type_id]["steps"]]
 
+    def facets(self, type_id: str) -> list[str]:
+        """Non-art record sections a type declares (lore, dialog, tags); empty when it declares none."""
+        return [f["id"] for f in self.types[type_id].get("facets") or []]
+
+    def facet_spec(self, type_id: str, facet_id: str) -> dict | None:
+        for f in self.types[type_id].get("facets") or []:
+            if f["id"] == facet_id:
+                return f
+        return None
+
     def step_spec(self, type_id: str, step: str) -> dict:
         if step == "start":
             return {"id": "start", "fields": [], "actions": ["reference"], "needs": [], "group": None, "open_question": None}
@@ -294,6 +304,21 @@ def load_game(root: Path) -> Game:
             for a in st["actions"]:
                 if a not in known_actions:
                     problems.append(f"{where}: unknown action {a!r}")
+        doc.setdefault("facets", [])
+        seen_facets: set[str] = set()
+        for fc in doc["facets"]:
+            fwhere = f"types/{t}.yaml facet {fc['id']}"
+            if fc["id"] in seen_facets:
+                problems.append(f"{fwhere}: facet listed twice")
+            seen_facets.add(fc["id"])
+            if fc.get("kind") == "list":
+                if fc.get("fields"):
+                    problems.append(f"{fwhere}: a list facet takes no fields")
+            else:
+                fc["fields"] = [_resolve_field(f, presets, game.lists, f"{fwhere} field {f.get('key') or f.get('use')}", problems) for f in fc.get("fields") or []]
+                if not fc["fields"]:
+                    problems.append(f"{fwhere}: no fields")
+            fc.setdefault("gated", False)
         doc.setdefault("label", t.replace("-", " ").capitalize())
         doc.setdefault("note", "")
         doc.setdefault("draw_scale", 1)

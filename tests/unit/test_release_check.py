@@ -57,6 +57,9 @@ class ReleaseCheck(unittest.TestCase):
         with mock.patch("depthdriver.core.buildlist.roadmap_markdown", return_value="# changed\n"):
             self.assertIn("ROADMAP.md is stale", " ".join(rc.stale_generated()))
 
+    def test_packages_must_be_listed(self):
+        self.assertEqual(rc.stale_packages(), [])
+
     def test_repo_is_clean(self):
         self.assertEqual(rc.main(), 0)
 
