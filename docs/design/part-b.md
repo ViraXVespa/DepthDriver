@@ -610,8 +610,8 @@ files are never returned whole.
 | `mark_note_delete` | `scope`, `key`, `index` | `{scope, key, row}` — deletes one note from a mark, by its position in the note list. |
 
 **Verify tool.** `verify` (`limit?`, `offset?`) returns the same pending checks as the studio's Verify
-screen: `{checked, total, pending: [{scope, key, kind, title, about, how}], plan, new_reports}`. `pending`
-is paged; `plan` is the repo plan items waiting for someone with the hardware (they carry no mark buttons —
+screen: `{checked, total, pending: [{scope, key, kind, title, about, how}], pending_total, limit, offset, plan, new_reports}`. `pending`
+is paged; `pending_total` is how many pending checks there are in all, so the page can be placed;
 only the words); `new_reports` is the count of unseen feedback reports. The tool only lists: marking a check
 Working or Broken is `mark`.
 
@@ -620,7 +620,7 @@ Working or Broken is `mark`.
 | tool | arguments | returns |
 |---|---|---|
 | `feedback` | `state?`, `kind?`, `limit?`, `offset?` | `{reports: [...], new, total, limit, offset}` — newest first. Each report is stored as filed (`id`, `kind`, `words`, `where`, `location`, `by`, `at`, `state`, `seen_by`, `seen_at`); `new` counts the unseen ones. |
-| `feedback_report` | `kind`, `words`, `location?`, `by?` | `{report}` — files one report. `kind` is `Gap`, `Bug` or `Feedback`; `words` is what is wrong (required, under 2000 characters); `location` names where in the studio (`route`, `view`, `subject_id`, `subject_type`, `step_id`, `action`, `job_id`). Refused in plain words on a missing kind or empty words, or a location naming a subject or step that is not there. |
+| `feedback_report` | `kind`, `words`, `location?`, `by?` | `{report}` — files one report. `kind` is `Gap`, `Bug` or `Feedback` (stored as the lowercase id `gap`, `bug` or `feedback`, exactly as the studio stores it); `words` is what is wrong (required, under 2000 characters); `location` names where in the studio (`route`, `view`, `subject_id`, `subject_type`, `step_id`, `action`, `job_id`). Refused in plain words on a missing kind or empty words, or a location naming a subject or step that is not there. |
 | `feedback_seen` | `id`, `by?` | `{report}` — marks one report seen. |
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
