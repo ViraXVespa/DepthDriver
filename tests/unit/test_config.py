@@ -149,7 +149,7 @@ class Catalogs(unittest.TestCase):
         # Every spec item carries needs; a missing value fails the schema, so new items cannot
         # sneak in unlabelled.
         items = {i["id"]: i for i in buildlist.spec()["items"]}
-        self.assertEqual(len(items), 24)
+        self.assertEqual(len(items), 28)
         for i in items.values():
             self.assertEqual(buildlist.needs_of(i, "spec item", i["id"]), i["needs"], i["id"])
         self.assertEqual([items[k]["needs"] for k in
@@ -171,7 +171,7 @@ class Catalogs(unittest.TestCase):
 
         items = {i["id"]: i for i in buildlist.spec()["items"]}
         nulls = [i for i in items.values() if i.get("milestone") is None]
-        self.assertEqual(len(nulls), 16)
+        self.assertEqual(len(nulls), 17)
         for i in nulls:
             self.assertIn(i["area"], ("foundations", "studio", "agents", "art", "hardware"), i["id"])
             self.assertIn(i["priority"], ("high", "medium", "low"), i["id"])
@@ -222,12 +222,13 @@ class Catalogs(unittest.TestCase):
         self.assertIn("#### Needs a GPU / ComfyUI (3)", acts)
         self.assertLess(acts.index("### M6"), acts.index("(`wang`"))
         self.assertLess(acts.index("(`wang`"), acts.index("### M7"))
-        # Open spec items group by milestone (M3, M4, M8) then Not scheduled, and keep the
+        # Open spec items group by milestone (M3, M4, M5, M8) then Not scheduled, and keep the
         # needs split inside each group.
-        self.assertIn("### M3 (3)", items)
-        self.assertIn("### M4 (1)", items)
+        self.assertIn("### M3 (4)", items)
+        self.assertIn("### M4 (2)", items)
+        self.assertIn("### M5 (1)", items)
         self.assertIn("### M8 (2)", items)
-        self.assertIn("### Not scheduled (14)", items)
+        self.assertIn("### Not scheduled (15)", items)
         self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
         self.assertLess(items.index("### Not scheduled"), items.index("(`game-data`"))
         self.assertLess(items.index("(`game-data`"), items.index("(`measure-estimates`"))
@@ -248,7 +249,7 @@ class Catalogs(unittest.TestCase):
         # The first checks an agent meets are the high-priority ones, then the
         # mediums in roadmap order.
         first = [ln.split("(`")[1].split("`")[0] for ln in rest.splitlines() if ln.startswith("- **")][:4]
-        self.assertEqual(first, ["game-data", "mcp-server", "style-packs", "scenario-routing"])
+        self.assertEqual(first, ["game-data", "mcp-server", "lora-style-locks", "style-packs"])
 
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
