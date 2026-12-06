@@ -1,0 +1,75 @@
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/spec.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "milestone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roadmap_only": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in-progress",
+              "pending-verification",
+              "done"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "want": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "want",
+          "milestone"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "milestone_states": {
+      "additionalProperties": {
+        "enum": [
+          "done",
+          "in-progress",
+          "pending-verification",
+          "planned"
+        ]
+      },
+      "type": "object"
+    },
+    "milestones": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "schema": {
+      "const": "dd.spec/1"
+    }
+  },
+  "required": [
+    "schema",
+    "milestones",
+    "items"
+  ],
+  "title": "DepthDriver's own plan (depthdriver/catalog/spec.yaml)",
+  "type": "object"
+}
