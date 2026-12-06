@@ -19,6 +19,7 @@ from depthdriver.config.host import host_path, load_host, who, write_template
 from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate
 from depthdriver.core import buildlist, catalog, profiles
+from depthdriver.core.check import run_check
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout
 
@@ -89,58 +90,14 @@ def cmd_init(args) -> int:
 # ---- check -------------------------------------------------------------------------
 def cmd_check(args) -> int:
     game, how = _game(args)
-    print(f"{game.name}: {game.root} (found by {how})")
-    print(f"  {len(game.type_ids())} types, {len(game.recipes)} recipes, {len(game.checks.get('roles') or {})} checklist roles")
-    for p in game.problems:
-        print("  problem:", p)
-    problems = list(game.problems)
-    for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
-                      ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()}),
-                      ("spec", buildlist.spec())):
-        for p in validate(doc, name, f"{NAME} {name} catalog"):
-            print("  problem:", p)
-            problems.append(p)
-    for p in buildlist.spec_problems():
-        print("  problem:", p)
-        problems.append(p)
-    problems += _check_ops(game)
-    from depthdriver.data import load_relations
-    try:
-        load_relations(game)
-    except ValueError as exc:
-        print("  problem:", exc)
-        problems.append(str(exc))
-    status_file = Layout.real(game).status
-    try:
-        marks = Status(game, status_file).load()
-    except ValueError as exc:
-        marks = {}
-        print("  problem:", exc)
-        problems.append(str(exc))
-    for scope in ("workflows", "actions", "steps"):
-        for key in marks.get(scope, {}):
-            try:
-                Status(game, status_file).check_key(scope, key)
-            except ValueError as exc:  # a renamed step or action leaves a stale mark behind
-                print(f"  note: status.json {scope} {key}: {exc}")
-    print("OK" if not problems else f"{len(problems)} problem(s)")
-    return 1 if problems else 0
-
-
-def _check_ops(game) -> list[str]:
-    """Problems in recipe `ops`, `prepare` lists and filter presets; notes on plug-in ops that did not load. Prints each."""
-    from depthdriver import ops as dd_ops
-    notes: list[str] = []
-    found = dd_ops.available_ops(game, None, notes)
-    for n in notes:
-        print("  note:", n)
-    out = dd_ops.check_game(game, found)
-    from depthdriver.core import catalog as cat
-    for aid, spec in cat.actions().items():
-        out += [f"actions catalog: action {aid} uses unknown op {o!r}" for o in spec.get("ops") or [] if o not in dd_ops.builtin_ops()]
-    for p in out:
-        print("  problem:", p)
-    return out
+    result = run_check(game, how)
+    print(f"{result['game']}: {result['root']} (found by {result['found_by']})")
+    counts = result["counts"]
+    print(f"  {counts['types']} types, {counts['recipes']} recipes, {counts['roles']} checklist roles")
+    for entry in result["entries"]:
+        print(f"  {entry['kind']}: {entry['text']}")
+    print("OK" if result["ok"] else f"{len(result['problems'])} problem(s)")
+    return 0 if result["ok"] else 1
 
 
 # ---- doctor ------------------------------------------------------------------------------
