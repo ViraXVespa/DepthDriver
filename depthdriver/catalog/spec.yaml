@@ -11,7 +11,10 @@ milestones:
   M7: "Animation, rigging, 2D frames, image-to-video"
   M8: "Sound, Godot export, Preview v1"
   M9: "Switch-over for existing users"
-done: M2
+milestone_states:
+  M1: done
+  M2: done
+  M3: in-progress
 items:
 - id: starter-model
   title: Commercially usable starter model
@@ -40,6 +43,7 @@ items:
   roadmap_only: true
 - id: studio-drivers
   title: Studio actions on the drivers
+  status: in-progress
   want: >-
     The pipeline steps exist as library calls and `dd run` (depthdriver/drivers/: run, review, tune, proportion,
     mesh and refine, views, animate, rig, finish; export/godot/tileset). Wire each studio action to its

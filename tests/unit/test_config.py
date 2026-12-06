@@ -110,6 +110,41 @@ class Catalogs(unittest.TestCase):
         self.assertEqual(validate({"schema": "dd.actions/1", "actions": catalog.actions()}, "actions"), [])
         self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()}, "workflows"), [])
 
+    def test_spec_validates(self):
+        from depthdriver.core import buildlist
+
+        self.assertEqual(validate(buildlist.spec(), "spec"), [])
+        self.assertEqual(buildlist.spec_problems(), [])
+
+    def test_spec_problems_catch_bad_states(self):
+        from unittest import mock
+
+        from depthdriver.core import buildlist
+
+        bad = {"schema": "dd.spec/1", "milestones": {"M1": "x"}, "milestone_states": {"M9": "done", "M1": "halfway"},
+               "items": [{"id": "x", "title": "X", "want": "w", "milestone": "M9", "status": "halfway"}]}
+        self.assertTrue(any("halfway" in p for p in validate(bad, "spec")))
+        with mock.patch.object(buildlist, "spec", return_value=bad):
+            problems = buildlist.spec_problems()
+        self.assertTrue(any("M9" in p for p in problems), problems)
+
+    def test_milestone_states_are_pinned(self):
+        from depthdriver.core import buildlist
+
+        # M1 and M2 are done; M3 is in progress (scunet has no saved workflow, starter-model is
+        # blocked, studio-drivers still has unwired actions); M4 and later are planned, blank.
+        self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4")],
+                         ["Done", "Done", "In Progress", ""])
+        self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
+        states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
+        self.assertEqual(states["studio-drivers"], "in-progress")
+        self.assertNotIn("picker-fit", states, "done items leave the open list")
+        self.assertNotIn("mark-the-model", states)
+        road = buildlist.roadmap_markdown()
+        self.assertIn("| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker.", road)
+        self.assertIn("| In Progress |", road)
+        self.assertIn("(`studio-drivers`, M3, roadmap only, in progress)", road)
+
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
         # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon; M1: export).

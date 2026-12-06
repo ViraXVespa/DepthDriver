@@ -95,10 +95,14 @@ def cmd_check(args) -> int:
         print("  problem:", p)
     problems = list(game.problems)
     for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
-                      ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()})):
+                      ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()}),
+                      ("spec", buildlist.spec())):
         for p in validate(doc, name, f"{NAME} {name} catalog"):
             print("  problem:", p)
             problems.append(p)
+    for p in buildlist.spec_problems():
+        print("  problem:", p)
+        problems.append(p)
     problems += _check_ops(game)
     status_file = Layout.real(game).status
     try:
