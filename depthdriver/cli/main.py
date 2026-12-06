@@ -359,12 +359,26 @@ def cmd_status(args) -> int:
     game, _ = _game(args)
     marks = Status(game, Layout.real(game).status).load()
     rows = 0
-    for scope in ("workflows", "actions", "steps"):
+    for scope in ("workflows", "actions", "steps", "kinds", "instances"):
         for key, row in marks.get(scope, {}).items():
             rows += 1
             print(f"{scope[:-1]:8} {key:40} {row.get('state', 'untested'):9} {len(row.get('notes') or [])} note(s)")
     if not rows:
         print("No marks or notes yet. Everything is Untested.")
+    return 0
+
+
+def cmd_migrate(args) -> int:
+    """Move old type/step/pixel action marks to the pixelate kind mark (S3)."""
+    from depthdriver.core.status import migrate_pixel_marks
+
+    game, _ = _game(args)
+    moved = migrate_pixel_marks(game, Layout.real(game).status)
+    if not moved:
+        print("Nothing to migrate: no type/step/pixel marks left.")
+        return 0
+    for line in moved:
+        print(line)
     return 0
 
 
@@ -446,7 +460,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--no-host", action="store_true", help="do not write this machine's host file")
     s.set_defaults(fn=cmd_init)
     for name, fn, text in (("check", cmd_check, "validate the game's config, types, recipes and lists (offline)"),
-                           ("doctor", cmd_doctor, "check this machine and the game; runs nothing")):
+                           ("doctor", cmd_doctor, "check this machine and the game; runs nothing"),
+                           ("migrate", cmd_migrate, "move old type/step/pixel marks to the pixelate kind mark")):
         s = sub.add_parser(name, help=text)
         s.add_argument("--game")
         s.set_defaults(fn=fn)

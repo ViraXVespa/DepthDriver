@@ -64,12 +64,15 @@ def run_check(game, how: str = "") -> dict:
     except ValueError as exc:
         marks = {}
         problem(exc)
-    for scope in ("workflows", "actions", "steps"):
+    for scope in ("workflows", "actions", "steps", "kinds", "instances"):
         for key in marks.get(scope, {}):
             try:
                 Status(game, status_file).check_key(scope, key)
             except ValueError as exc:  # a renamed step or action leaves a stale mark behind
                 note(f"status.json {scope} {key}: {exc}")
+    for key, row in marks.get("actions", {}).items():
+        if len(key.split("/")) == 3 and key.split("/")[2] == "pixel" and row.get("state"):
+            note(f"status.json actions {key}: this mark moved to kinds/pixelate — run dd migrate")
     problems = [e["text"] for e in entries if e["kind"] == "problem"]
     notes = [e["text"] for e in entries if e["kind"] == "note"]
     return {"game": game.name, "root": str(game.root), "found_by": how,

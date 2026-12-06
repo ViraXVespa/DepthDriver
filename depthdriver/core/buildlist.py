@@ -13,7 +13,7 @@ from pathlib import Path
 from depthdriver import PKG_DIR, yamlio
 from depthdriver.config.load import Game
 
-from . import catalog, flow
+from . import catalog, chain, flow
 
 SPEC_FILE = PKG_DIR / "catalog" / "spec.yaml"
 ROADMAP_NAME = "ROADMAP.md"
@@ -190,6 +190,7 @@ def game_rows(game: Game, status: dict) -> dict:
     for kind, wid in sorted(game.models.items()):
         picks.setdefault(str(wid), []).append(f"{kind} pick")
     wf_marks, act_marks, step_marks = status.get("workflows", {}), status.get("actions", {}), status.get("steps", {})
+    kind_marks, inst_marks = status.get("kinds", {}), status.get("instances", {})
     broken, untested, missing, working = [], [], [], 0
 
     def wf(w: dict, mark: dict, port: bool = False) -> dict:
@@ -214,6 +215,25 @@ def game_rows(game: Game, status: dict) -> dict:
                                scope="actions", key=key, state="broken", notes=list(mark.get("notes") or [])))
         elif mark.get("state") == "working":
             working += 1
+    for key, mark in sorted(kind_marks.items()):
+        if key not in chain.kinds():
+            continue  # a renamed kind leaves a stale mark behind; dd check notes it
+        label = f"{chain.kinds()[key]['label']} (kind)"
+        if mark.get("state") == "broken":
+            broken.append(_row(f"- **{label}** (`{key}`, kind)", "kind", label,
+                               scope="kinds", key=key, state="broken", notes=list(mark.get("notes") or [])))
+        elif mark.get("state") == "working":
+            working += 1
+    for key, mark in sorted(inst_marks.items()):
+        if not _known(game, "instances", key):
+            continue
+        t, st = key.split("/")
+        label = f"{_step_label(game, t, st)} (step)"
+        if mark.get("state") == "broken":
+            broken.append(_row(f"- **{label}** (`{key}`, step)", "instance", label,
+                               scope="instances", key=key, state="broken", notes=list(mark.get("notes") or [])))
+        elif mark.get("state") == "working":
+            working += 1
     notes = []
     for key, mark in sorted(step_marks.items()):
         if mark.get("notes") and _known(game, "steps", key):
@@ -229,6 +249,17 @@ def game_rows(game: Game, status: dict) -> dict:
         if mark.get("state") != "broken" and mark.get("notes") and _known(game, "actions", key):
             notes.append(_row(f"- **{_action_label(game, key)}** (`{key}`, action, {mark.get('state') or 'untested'})", "action",
                               _action_label(game, key), scope="actions", key=key, state=mark.get("state") or "untested", notes=list(mark["notes"])))
+    for key, mark in sorted(kind_marks.items()):
+        if mark.get("state") != "broken" and mark.get("notes") and key in chain.kinds():
+            label = f"{chain.kinds()[key]['label']} (kind)"
+            notes.append(_row(f"- **{label}** (`{key}`, kind, {mark.get('state') or 'untested'})", "kind",
+                              label, scope="kinds", key=key, state=mark.get("state") or "untested", notes=list(mark["notes"])))
+    for key, mark in sorted(inst_marks.items()):
+        if mark.get("state") != "broken" and mark.get("notes") and _known(game, "instances", key):
+            t, st = key.split("/")
+            label = f"{_step_label(game, t, st)} (step)"
+            notes.append(_row(f"- **{label}** (`{key}`, step, {mark.get('state') or 'untested'})", "instance",
+                              label, scope="instances", key=key, state=mark.get("state") or "untested", notes=list(mark["notes"])))
     unwired: dict[str, list[str]] = {}
     no_recipe: list[dict] = []
     undecided: list[dict] = []

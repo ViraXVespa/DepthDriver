@@ -938,22 +938,24 @@ class Verify(unittest.TestCase):
         self.assertEqual(code, 200, out)
         return out
 
-    def test_pending_lists_workflows_and_actions_in_plain_words(self):
+    def test_pending_lists_workflows_actions_and_kinds_in_plain_words(self):
         from depthdriver.core import catalog
 
         v = self._verify()
         self.assertEqual(v["checked"], 0)
         self.assertEqual(v["total"], len(v["pending"]))
         self.assertGreater(len(v["pending"]), 0)
-        self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action"})
+        self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action", "kind"})
         self.assertEqual([p["key"] for p in v["plan"]], ["mcp-job-control"],
                          "the one repo plan item waiting for confirmation is the MCP job control")
         for p in v["plan"]:
             self.assertTrue(p["title"] and p["about"] and p["how"], p)
         missing = {w["id"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"}
+        self.assertTrue(any(r["scope"] == "kinds" and r["key"] == "pixelate" for r in v["pending"]),
+                        "the pixelate kind is a check to run")
         for r in v["pending"]:
             self.assertTrue(r["title"] and r["about"] and r["how"], r)
-            self.assertIn(r["scope"], ("workflows", "actions"))
+            self.assertIn(r["scope"], ("workflows", "actions", "kinds"))
             if r["scope"] == "workflows":
                 self.assertNotIn(r["key"], missing, "a workflow with no saved file is Missing, not a check to run")
 

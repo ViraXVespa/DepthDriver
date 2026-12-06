@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 
 from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
-from depthdriver.core import buildlist, catalog, flow, profiles
+from depthdriver.core import buildlist, catalog, chain, flow, profiles
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
@@ -362,6 +362,21 @@ class Backend:
                     pending.append({"scope": "actions", "key": key, "kind": "action",
                                     "title": f"{spec.get('label', a)} on {where}",
                                     "about": spec.get("about", ""), "how": how})
+        kind_marks = marks.get("kinds", {})
+        used = {}
+        for t in self.game.type_ids():
+            for st in flow.plan(self.game, t):
+                for a in st["actions"]:
+                    used.setdefault(chain.kind_of(a), chain.kinds()[chain.kind_of(a)])
+        for kind, spec in sorted(used.items()):
+            state = (kind_marks.get(kind) or {}).get("state")
+            if state in ("working", "broken"):
+                checked += 1
+                continue
+            pending.append({"scope": "kinds", "key": kind, "kind": "kind",
+                            "title": f"{spec['label']} (kind)",
+                            "about": "A step kind, used by: " + ", ".join(spec["actions"]),
+                            "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
