@@ -276,7 +276,8 @@
     ],
     "dd_inputs": {
      "DD:seed": "seed",
-     "DD:save": "output_prefix"
+     "DD:save": "output_prefix",
+     "DD:steps": "steps"
     }
    },
    "widgets_values": [

@@ -77,6 +77,53 @@ class Plan(Base):
                 if "seconds" in n["inputs"] or "seconds_total" in n["inputs"]]
         self.assertEqual(secs, [1.5, 1.5])
 
+    def test_settings_reach_a_still_workflow(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art",
+                   settings={"seed": 11, "steps": 9, "strength": 0.5, "width": 96, "height": 96})
+        sampler = W.by_class(p.api, "KSampler")[0][1]
+        self.assertEqual((sampler["inputs"]["seed"], sampler["inputs"]["steps"]), (11, 9))
+        # A still run denoises from an empty latent, so it takes no strength: the saved value stays.
+        self.assertEqual(sampler["inputs"]["denoise"], 1.0)
+        # A square run size sets the Qwen encode resolution instead of the game's source_px (128).
+        self.assertEqual(W.by_title(p.api, "DD:prompt")[1]["inputs"]["resolution"], 96)
+
+    def test_settings_strength_reaches_an_edit_workflow(self):
+        p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")], seed=1,
+                   settings={"steps": 5, "strength": 0.6})
+        sampler = W.by_class(p.api, "KSampler")[0][1]
+        self.assertEqual((sampler["inputs"]["steps"], sampler["inputs"]["denoise"]), (5, 0.6))
+
+    def test_settings_width_height_override_size_per_side(self):
+        p = R.plan(self.game, "tile", type_id="coin", step="art", workflow="tile-seamless",
+                   size=(64, 64), settings={"width": 96})
+        scale = W.by_title(p.api, "Scale")[1]["inputs"]
+        self.assertEqual((scale["width"], scale["height"]), (96, 64))
+        p = R.plan(self.game, "tile", type_id="coin", step="art", workflow="tile-seamless",
+                   settings={"width": 96, "height": 48})
+        scale = W.by_title(p.api, "Scale")[1]["inputs"]
+        self.assertEqual((scale["width"], scale["height"]), (96, 48))
+
+    def test_settings_seed_overrides_the_random_seed(self):
+        a = R.plan(self.game, "still", type_id="coin", step="art", settings={"seed": 42})
+        b = R.plan(self.game, "still", type_id="coin", step="art", settings={"seed": 42})
+        self.assertEqual(W.by_title(a.api, "DD:seed")[1]["inputs"]["seed"], 42)
+        self.assertEqual(W.by_title(b.api, "DD:seed")[1]["inputs"]["seed"], 42)
+        explicit = R.plan(self.game, "still", type_id="coin", step="art", seed=7, settings={"seed": 42})
+        self.assertEqual(W.by_title(explicit.api, "DD:seed")[1]["inputs"]["seed"], 7)
+
+    def test_too_many_pictures_is_plain_words(self):
+        with self.assertRaisesRegex(R.RunError, "takes 0 picture"):
+            R.plan(self.game, "multi-ref-still", type_id="coin", step="art", images=[Path("a.png")],
+                   workflow="klein-base-4b", seed=1)
+
+    def test_mask_is_accepted_but_not_uploaded_without_a_mask_slot(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", mask=Path("m.png"), seed=1)
+        self.assertEqual(p.uploads, [])
+
+    def test_unknown_setting_is_plain_words(self):
+        with self.assertRaisesRegex(R.RunError, "unknown setting cfg"):
+            R.plan(self.game, "still", type_id="coin", step="art", settings={"cfg": 7})
+
     def test_cli_dry_run(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -86,6 +133,16 @@ class Plan(Base):
         doc = json.loads(out.getvalue())
         sampler = [n for n in doc["api"].values() if n["class_type"] == "KSampler"][0]
         self.assertEqual((sampler["inputs"]["seed"], sampler["inputs"]["steps"]), (4, 8))
+
+    def test_cli_dry_run_steps_and_strength(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = main(["run", "edit", "--game", str(self.root), "--type", "coin", "--step", "art",
+                       "--image", "a.png", "--seed", "1", "--steps", "9", "--strength", "0.6", "--dry-run"])
+        self.assertEqual(rc, 0)
+        doc = json.loads(out.getvalue())
+        sampler = [n for n in doc["api"].values() if n["class_type"] == "KSampler"][0]
+        self.assertEqual((sampler["inputs"]["steps"], sampler["inputs"]["denoise"]), (9, 0.6))
 
 
 class Finish(unittest.TestCase):

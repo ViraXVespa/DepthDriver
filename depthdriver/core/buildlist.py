@@ -25,11 +25,116 @@ def spec() -> dict:
 
 
 def open_items(*, roadmap: bool) -> list[dict]:
-    """Open spec items. roadmap_only items appear on docs/ROADMAP.md, not on a game's Build list."""
-    items = [i for i in spec().get("items") or [] if i.get("status", "open") == "open"]
+    """Open spec items: everything not done, with its state (open, in progress, pending verification).
+    roadmap_only items appear on docs/ROADMAP.md, not on a game's Build list."""
+    items = [i for i in spec().get("items") or [] if i.get("status", "open") != "done"]
     if roadmap:
         return items
     return [i for i in items if not i.get("roadmap_only")]
+
+
+# Milestone and spec-item states, in the words the roadmap and the Build list show.
+MILESTONE_STATES = {"done": "Done", "in-progress": "In Progress", "pending-verification": "Pending Verification", "planned": ""}
+ITEM_STATES = {"open": "", "in-progress": "in progress", "pending-verification": "pending verification", "done": ""}
+NEEDS_WORDS = {"none": "No hardware needed", "gpu": "Needs a GPU / ComfyUI"}
+# Order of unscheduled spec items on the roadmap: high first. Areas are the ones spec.yaml documents.
+PRIORITY_ORDER = {"high": 0, "medium": 1, "low": 2}
+SPEC_AREAS = ("foundations", "studio", "agents", "art", "hardware")
+
+
+def needs_of(entry: dict, kind: str, entry_id: str) -> str:
+    """Hardware need of one catalog entry: none (buildable and verifiable here or in practice mode)
+    or gpu (needs a real card and ComfyUI to run or confirm). Actions follow their gpu flag (the job
+    lock) unless needs is set outright, where gpu does not answer the question. A missing value is
+    an error, so a new entry cannot sneak in unlabelled."""
+    needs = entry.get("needs")
+    if needs is None and kind == "action":
+        if "gpu" not in entry:
+            raise ValueError(f"action {entry_id} has no gpu flag")
+        needs = "gpu" if entry["gpu"] else "none"
+    if needs not in ("none", "gpu"):
+        raise ValueError(f"{kind} {entry_id} has no needs (none or gpu)")
+    return needs
+
+
+def needs_groups(lines: list[str], entries: list[tuple[str, str]], level: int = 3) -> None:
+    """Group one roadmap section's rows under the two hardware headings, leaving out an empty group."""
+    for needs in ("none", "gpu"):
+        rows = [row for n, row in entries if n == needs]
+        if rows:
+            lines.append(f"{'#' * level} {NEEDS_WORDS[needs]} ({len(rows)})")
+            lines.append("")
+            lines.extend(rows)
+            lines.append("")
+
+
+def milestone_groups(lines: list[str], entries: list[tuple[str | None, str, str]]) -> None:
+    """Group one roadmap section's rows by milestone in order (M1..M9, then Not scheduled), and within
+    each milestone by hardware need. `entries` are (milestone, needs, row); a milestone the plan does
+    not know gets its own group rather than being dropped."""
+    miles = list(spec().get("milestones") or {})
+    extra = sorted({mm for mm, _, _ in entries if mm is not None and mm not in miles})
+    for m in miles + extra + [None]:
+        group = [(n, row) for mm, n, row in entries if mm == m]
+        if not group:
+            continue
+        lines.append(f"### {m or 'Not scheduled'} ({len(group)})")
+        lines.append("")
+        needs_groups(lines, group, level=4)
+
+
+def milestone_state(milestone: str) -> str:
+    """The milestone's state word ('' when planned)."""
+    state = (spec().get("milestone_states") or {}).get(milestone, "planned")
+    return MILESTONE_STATES.get(state, "")
+
+
+def item_bits(item: dict) -> list[str]:
+    """The parenthetical bits for one spec item: milestone, roadmap-only, and its state when it is not plain open."""
+    bits = [item["milestone"] or "not scheduled"]
+    if item.get("roadmap_only"):
+        bits.append("roadmap only")
+    state = ITEM_STATES.get(item.get("status", "open"), "")
+    if state:
+        bits.append(state)
+    return bits
+
+
+def roadmap_item_bits(item: dict) -> list[str]:
+    """The parenthetical bits for one spec item on the roadmap: the milestone lives in the group heading,
+    so only roadmap-only, state, and (for unscheduled items) priority and area show."""
+    bits = []
+    if item.get("roadmap_only"):
+        bits.append("roadmap only")
+    state = ITEM_STATES.get(item.get("status", "open"), "")
+    if state:
+        bits.append(state)
+    if item.get("milestone") is None:
+        if item.get("priority"):
+            bits.append(f"{item['priority']} priority")
+        if item.get("area"):
+            bits.append(f"area: {item['area']}")
+    return bits
+
+
+def roadmap_item_row(item: dict) -> str:
+    """One spec item's roadmap row: title, id, and the bits that are not already in the group heading."""
+    bits = roadmap_item_bits(item)
+    paren = f"`{item['id']}`" + (f", {', '.join(bits)}" if bits else "")
+    return f"- **{item['title']}** ({paren}): {item['want']}"
+
+
+def spec_problems() -> list[str]:
+    """Problems in spec.yaml the schema cannot see: states for milestones that do not exist, and items on unknown milestones."""
+    sp = spec()
+    out = []
+    for m in (sp.get("milestone_states") or {}):
+        if m not in (sp.get("milestones") or {}):
+            out.append(f"spec.yaml: milestone_states {m!r} is not a milestone")
+    for i in sp.get("items") or []:
+        if i.get("milestone") is not None and i["milestone"] not in (sp.get("milestones") or {}):
+            out.append(f"spec.yaml: item {i['id']!r} is on unknown milestone {i['milestone']!r}")
+    return out
 
 
 def _day(stamp: str | None) -> str:
@@ -158,7 +263,7 @@ def game_rows(game: Game, status: dict) -> dict:
          [_row(f"- `{x['id']}`: {x['want']}", "seam", x["id"], text=x["want"]) for x in game.seams]),
         ("decide", "Still to decide", "Open questions written on this game's steps (`open_question` in the type files).", undecided),
         ("spec", "Open spec items", "DepthDriver features the plan still owes.",
-         [_row(f"- **{i['title']}** (`{i['id']}`, {i['milestone'] or 'not scheduled'}): {i['want']}", "item", i["title"],
+         [_row(f"- **{i['title']}** (`{i['id']}`, {', '.join(item_bits(i))}): {i['want']}", "item", i["title"],
                key=i["id"], port=i["milestone"], text=i["want"]) for i in items]),
         ("notes", "Notes on steps and actions", "Notes left in the studio on rows that are not Broken.", notes),
     ]
@@ -193,42 +298,33 @@ def game_markdown(game: Game, status: dict) -> str:
 def roadmap_markdown() -> str:
     sp = spec()
     miles = sp.get("milestones") or {}
-    done = sp.get("done")
-    order = list(miles)
     lines = ["# Roadmap", "",
              "Generated by `dd build-list --roadmap` from DepthDriver's catalogs (`depthdriver/catalog/spec.yaml`, "
              "`actions.yaml`, `workflows/catalog.yaml`). No game's marks are here; each game's own list is its "
              "`depthdriver/BUILD.md`. Do not edit by hand; CI fails when it is stale.", "",
              "| Milestone | Brings | |", "|---|---|---|"]
     for m, text in miles.items():
-        state = "done" if done and order.index(m) <= order.index(done) else ""
-        lines.append(f"| {m} | {text} | {state} |")
+        lines.append(f"| {m} | {text} | {milestone_state(m)} |")
     lines.append("")
     wf_missing = [w for w in catalog.workflows() if catalog.workflow_state(w) == "missing"]
     acts = {a: s for a, s in catalog.actions().items() if not s.get("wired")}
     lines.extend([f"## Workflows not saved yet ({len(wf_missing)})", ""])
-    for m in order + [None]:
-        rows = [w for w in wf_missing if (w.get("port") or None) == m]
-        if rows:
-            lines.append(f"**{m or 'Not scheduled'}**")
-            lines.append("")
-            lines.extend(f"- {w['label']} (`{w['id']}`, {w['kind']})" for w in rows)
-            lines.append("")
+    milestone_groups(lines, [(w.get("port"), needs_of(w, "workflow", w["id"]),
+                              f"- {w['label']} (`{w['id']}`, {w['kind']}, {w.get('port') or 'not scheduled'})")
+                             for w in wf_missing])
     lines.extend([f"## Actions not wired yet ({len(acts)})", ""])
-    for m in order + [None]:
-        rows = sorted((a, s) for a, s in acts.items() if (s.get("port") or None) == m)
-        if rows:
-            lines.append(f"**{m or 'Not scheduled'}**")
-            lines.append("")
-            lines.extend(f"- {s['label']} (`{a}`)" for a, s in rows)
-            lines.append("")
+    milestone_groups(lines, [(s.get("port"), needs_of(s, "action", a),
+                              f"- {s['label']} (`{a}`, {s.get('port') or 'not scheduled'})")
+                             for a, s in sorted(acts.items())])
     items = open_items(roadmap=True)
+    # Unscheduled items read high priority first (catalog order inside a priority); milestone'd
+    # items keep catalog order, and the groups put them under their milestone.
+    nulls = sorted([i for i in items if i.get("milestone") is None],
+                   key=lambda i: PRIORITY_ORDER.get(i.get("priority"), 1))
+    ordered = [i for i in items if i.get("milestone") is not None] + nulls
     lines.extend([f"## Open spec items ({len(items)})", ""])
-    for i in items:
-        bits = [i["milestone"] or "not scheduled"]
-        if i.get("roadmap_only"):
-            bits.append("roadmap only")
-        lines.append(f"- **{i['title']}** (`{i['id']}`, {', '.join(bits)}): {i['want']}")
+    milestone_groups(lines, [(i.get("milestone"), needs_of(i, "spec item", i["id"]), roadmap_item_row(i))
+                             for i in ordered])
     return "\n".join(lines).rstrip() + "\n"
 
 

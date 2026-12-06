@@ -420,7 +420,12 @@
      "steps",
      "width",
      "height"
-    ]
+    ],
+    "dd_inputs": {
+     "DD:steps": "steps",
+     "DD:width": "width",
+     "DD:height": "height"
+    }
    },
    "widgets_values": [
     20,
@@ -483,7 +488,11 @@
      "width",
      "height",
      "batch_size"
-    ]
+    ],
+    "dd_inputs": {
+     "DD:width": "width",
+     "DD:height": "height"
+    }
    },
    "widgets_values": [
     256,

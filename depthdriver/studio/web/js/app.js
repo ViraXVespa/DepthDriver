@@ -5,6 +5,7 @@ import { post } from "./api.js";
 import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
 import { coverage, home, newSubject, typeList } from "./views_home.js";
+import { verify } from "./views_verify.js";
 import { step, subject } from "./views_subject.js";
 import { action, adjust, picture } from "./views_picture.js";
 import { jobView, jobsView } from "./views_media.js";
@@ -28,6 +29,7 @@ const ROUTES = [
   [/^\/(?:still|preview)\/([\w-]+)$/, toSubject],
   [/^\/preview$/, toHome],
   [/^\/coverage$/, coverage],
+  [/^\/verify$/, verify],
   [/^\/jobs$/, jobsView],
   [/^\/job\/([a-f0-9]+)$/, jobView],
 ];

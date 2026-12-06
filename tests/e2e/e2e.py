@@ -182,7 +182,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.goto(base + "/")
         pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 2
+        assert pg.locator(".tabs a").count() == 3
         assert pg.locator(".tile").count() == len(types), (pg.locator(".tile").count(), len(types))
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
@@ -342,6 +342,22 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert not (game_root / "depthdriver" / "status.json").exists(), "practice marks reached the real status file"
         state["broken"] = about
     r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
+
+    def did_that_work_model_off():
+        job = r.job(sid, "generate", pic_step["id"], {"count": 1})
+        assert job["ask"], job
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+        pg.wait_for_selector(".ask-card label.check:has-text('Mark the model too')")
+        pg.locator(".ask-card label.check input[type=checkbox]").uncheck()
+        shot("28-did-that-work-model-off", full=True)
+        pg.click(".ask-card button.good:has-text('It worked')")
+        pg.wait_for_selector("text=You said")
+        about = job["ask_about"]
+        marks = r.api("/status")[1]["marks"]
+        assert marks["actions"][about["action"]]["state"] == "working", marks
+        assert marks["workflows"][about["workflow"]]["state"] == "broken", marks  # the workflow keeps its old mark
+    r.step("answering with Mark the model too off marks only the action", did_that_work_model_off)
 
     def needs_ok():
         go("/")
@@ -507,10 +523,35 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
         assert text.index("## Broken") < text.index("## Untested") < text.index("## Missing workflows") < text.index("## Game seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
+        picker = pg.locator("section[data-kind='still']")
+        picker.locator("[data-workflow='zimage-turbo'] button:has-text('Pick')").click()
+        pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
+        assert r.api("/info")[1]["registry"]["picks"]["still"] == {"id": "zimage-turbo", "by": "game"}
+        shot("37-model-picker-picked", full=True)
+        go("/coverage?show=build")  # same page: reloads, so the pick must survive a fresh /info
+        pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
         go("/jobs")
         pg.wait_for_selector("text=Tell me when work finishes")
         shot("25-work-list")
     r.step("coverage: game slots and the Build list (Broken first, mark a setup); work list", coverage)
+
+    def verify():
+        before = r.api("/verify")[1]
+        assert before["pending"], "nothing pending to verify"
+        go("/verify")
+        pg.wait_for_selector("text=still to check")
+        assert pg.inner_text("#view").count("It works") == len(before["pending"])
+        assert f"{before['checked']} of {before['total']} checked" in pg.inner_text("#view")
+        shot("38-verify", full=True)
+        pg.locator(".verify-row button.good").first.click()
+        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} checked")
+        after = r.api("/verify")[1]
+        assert after["checked"] == before["checked"] + 1, (before, after)
+        assert len(after["pending"]) == len(before["pending"]) - 1
+        assert after["pending"][0]["key"] != before["pending"][0]["key"]
+        assert r.api("/build")[1]["counts"]["working"] >= 1, "the Build list did not move"
+        shot("39-verify-checked", full=True)
+    r.step("verify: confirm one check, the count moves and the Build list updates", verify)
 
     def every_type():
         for i, t in enumerate(types):

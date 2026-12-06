@@ -265,7 +265,11 @@
      "width",
      "height",
      "batch_size"
-    ]
+    ],
+    "dd_inputs": {
+     "DD:width": "width",
+     "DD:height": "height"
+    }
    },
    "widgets_values": [
     256,
@@ -566,7 +570,11 @@
      "sampler_name",
      "scheduler",
      "denoise"
-    ]
+    ],
+    "dd_inputs": {
+     "DD:steps": "steps",
+     "DD:strength": "denoise"
+    }
    },
    "widgets_values": [
     1,
