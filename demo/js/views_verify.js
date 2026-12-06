@@ -1,7 +1,9 @@
 // Verify: one place to run through every pending check. The list is the game's Untested marks —
 // saved workflows and step actions nobody has marked Working or Broken yet — plus the repo plan
-// items waiting for someone with the hardware. Confirming writes through POST /status, so the
-// Build list updates and the check leaves this list.
+// items waiting for someone with the hardware. The rows arrive grouped (setup kind, then type
+// and step, then step kinds) and each group folds, so a long queue is a short page of sections
+// instead of one flat scroll. Confirming writes through POST /status, so the Build list updates
+// and the check leaves this list.
 import { get, post } from "./api.js";
 import { app } from "./state.js";
 import { errorBox, h, toast } from "./ui.js";
@@ -26,9 +28,26 @@ function verifyRow(row, onChange) {
       h("button", { class: "btn bad", onclick: () => markSheet({ scope: row.scope, key: row.key, title: row.title, about: row.how, onChange }) }, "It's broken")));
 }
 
+// Groups the person left open stay open across the redraw a mark causes.
+const openGroups = new Set();
+
+function groupOf(row) {
+  if (row.group) return row.group;
+  // Older snapshots (the practice demo) carry no group: fall back to the row kind.
+  if (row.kind === "action") return "Step actions";
+  if (row.kind === "kind") return "Step kinds";
+  return "Model setups";
+}
+
 function verifyList(data, onChange) {
   const left = data.pending.length;
   const done = data.total ? Math.round((100 * data.checked) / data.total) : 100;
+  const groups = [];
+  for (const row of data.pending) {
+    const name = groupOf(row);
+    const g = groups.find((x) => x.name === name);
+    if (g) g.rows.push(row); else groups.push({ name, rows: [row] });
+  }
   return h("div", {},
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, `${data.checked} of ${data.total} checked`),
@@ -36,28 +55,30 @@ function verifyList(data, onChange) {
       h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${done}%` } })),
       h("p", { class: "small muted" },
         left === 0 ? "Nothing left to check. Every workflow and action on this game's steps has a mark."
-          : `${left} still to check. Work down the list: run each one, look at the result, then say if it worked. ` +
+          : `${left} still to check, in ${groups.length} group${groups.length === 1 ? "" : "s"}. Open a group, run each one, look at the result, then say if it worked. ` +
             (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode."
               : "Marks land in the game's real Build list."))),
-    left === 0
-      ? h("div", { class: "card" }, h("p", {}, "All checked. Nice work."),
-          h("a", { class: "btn full", href: "#/coverage?show=build" }, "See the Build list"))
-      : h("div", { class: "list" }, data.pending.map((row) => verifyRow(row, onChange))),
-    (data.plan || []).length ? [
-      h("h3", {}, "From the plan"),
-      h("p", { class: "small muted" }, "These wait for someone with the hardware. Confirming one means updating the plan in the repo — there is no button here yet."),
-      h("div", { class: "list" }, data.plan.map((row) => h("div", { class: "card verify-row", "data-key": row.key },
-        h("div", { class: "grow" }, h("b", {}, row.title),
-          h("p", { class: "small" }, row.about),
-          h("p", { class: "small muted" }, row.how))))),
-    ] : null,
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, "Reports"),
         data.new_reports
           ? h("a", { class: "btn small-btn", href: "#/feedback" }, `${data.new_reports} new report${data.new_reports === 1 ? "" : "s"}`)
           : h("a", { class: "btn small-btn", href: "#/feedback" }, "See past reports")),
       h("p", { class: "small muted" }, "Something missing or wrong, or an idea for the studio? Say so from here — it is saved in the game, with where you were."),
-      h("button", { class: "btn full", onclick: () => feedbackSheet() }, "Report a gap")));
+      h("button", { class: "btn full", onclick: () => feedbackSheet() }, "Report a gap")),
+    left === 0
+      ? h("div", { class: "card" }, h("p", {}, "All checked. Nice work."),
+          h("a", { class: "btn full", href: "#/build" }, "See the Build list"))
+      : groups.map((g, i) => h("details", { class: "card verify-group", open: i === 0 || openGroups.has(g.name),
+            ontoggle: (ev) => { if (ev.currentTarget.open) openGroups.add(g.name); else openGroups.delete(g.name); } },
+          h("summary", {}, `${g.name} · ${g.rows.length} to check`),
+          h("div", { class: "list" }, g.rows.map((row) => verifyRow(row, onChange))))),
+    (data.plan || []).length ? h("details", { class: "card verify-group" },
+      h("summary", {}, `Waiting on hardware · ${data.plan.length}`),
+      h("p", { class: "small muted" }, "These wait for someone with the hardware. Confirming one means updating the plan in the repo — there is no button here."),
+      h("div", { class: "list" }, data.plan.map((row) => h("div", { class: "card verify-row", "data-key": row.key },
+        h("div", { class: "grow" }, h("b", {}, row.title),
+          h("p", { class: "small" }, row.about),
+          h("p", { class: "small muted" }, row.how)))))) : null);
 }
 
 export async function verify() {

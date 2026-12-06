@@ -86,7 +86,7 @@ export async function picture({ params, query }) {
       }) }, "The checker missed this") : null,
       pic.state === "rejected" ? h("button", { class: "btn full", onclick: () => setState("hidden") }, "Hide it") : null,
       pic.state !== "pending" ? h("button", { class: "btn ghost full", onclick: () => setState("pending") }, pic.state === "hidden" ? "Show it again" : "Undo") : null] : null,
-    h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older")),
+    h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer picture"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older picture")),
     checks.length ? h("div", { class: "card" }, h("b", {}, "Check results"), checks.map(checkCard)) : null,
     refImg && pic.kind === "still" ? h("details", { class: "card" }, h("summary", {}, "Compare with the reference"), h("div", { class: "compare" }, h("img", { src: fileUrl(pic.path, pic.mtime) }), h("img", { src: fileUrl(refImg) }))) : null,
     details("Details", techRows([["file", pic.path], pic.cmd ? ["made by", `${pic.cmd} (job ${pic.job})`] : null,
@@ -138,6 +138,7 @@ export async function adjust({ params, query }) {
   const fromPic = query.from ? (stills || []).find((x) => x.path === query.from) : null;
   if (fromPic && fromPic.seed != null && (mine.settings || {}).seed === undefined) ins.seed.value = fromPic.seed;
   const changes = h("div");
+  let saveBtn = null;
   const collect = () => {
     const out = { step: stepId, settings: {} };
     if (prompt.value.trim() !== std.prompt.trim()) out.prompt = prompt.value.trim();
@@ -152,6 +153,8 @@ export async function adjust({ params, query }) {
     if (c.negative !== undefined) rows.push(["What to avoid", c.negative || "cleared"]);
     for (const [k, label] of SETTINGS) if (c.settings[k] !== undefined) rows.push([label, String(c.settings[k])]);
     changes.replaceChildren(rows.length ? h("ul", { class: "small" }, rows.map(([a, b]) => h("li", {}, h("b", {}, a + ": "), b))) : h("p", { class: "small muted" }, "Nothing changed. The standard settings are used."));
+    // Save only lights up once something actually changed.
+    if (saveBtn) saveBtn.disabled = !rows.length;
   };
   for (const el of [prompt, negative, ...Object.values(ins)]) el.addEventListener("input", drawChanges);
   drawChanges();
@@ -177,6 +180,13 @@ export async function adjust({ params, query }) {
     return true;
   };
   const then = query.then && s.actions.includes(query.then) && !guarded(sid).includes(query.then) ? query.then : null;
+  if (open) {
+    saveBtn = h("button", { class: "btn primary full", onclick: async () => {
+      if (!(await save())) return;
+      if (then) go(`#/s/${sid}/step/${stepId}/do/${then}${query.from ? "?from=" + encodeURIComponent(query.from) : ""}`); else go(back);
+    } }, then ? "Save and continue" : "Save");
+    drawChanges();
+  }
   const node = h("div", {},
     h("p", { class: "small muted" }, `These settings apply to new pictures on ${s.label} for ${doc.name} only.`),
     h("label", { class: "field" }, h("span", {}, "Describe what to make"), prompt),
@@ -188,10 +198,7 @@ export async function adjust({ params, query }) {
     h("div", { class: "card" }, h("b", {}, "What changed"), changes),
     err,
     open ? [
-      h("button", { class: "btn primary full", onclick: async () => {
-        if (!(await save())) return;
-        if (then) go(`#/s/${sid}/step/${stepId}/do/${then}${query.from ? "?from=" + encodeURIComponent(query.from) : ""}`); else go(back);
-      } }, then ? "Save and continue" : "Save"),
+      saveBtn,
       h("button", { class: "btn ghost full", onclick: async () => {
         const ok = await choose("Reset to standard?", "Your changes for this step are removed.", [{ label: "Reset", value: true, cls: "primary" }]);
         if (!ok) return;
@@ -200,7 +207,7 @@ export async function adjust({ params, query }) {
         toast("Back to standard"); refresh();
       } }, "Reset to standard")] : h("div", { class: "note-box small" }, "This step is not open right now."),
     details("Details", techRows([["standard description", std.prompt], ["saved", mine.at || "-"], ["saved values", mine]])));
-  return { title: `${doc.name}: adjust ${s.label}`, node, back, tab: "home" };
+  return { title: `${doc.name}: Adjust ${s.label}`, node, back, tab: "home" };
 }
 
 // ---- action form -------------------------------------------------------------------
@@ -224,8 +231,8 @@ export async function action({ params, query }) {
   if (notReady(s, cmd)) {
     return { title: actionLabel(cmd), back, tab: "home", node: h("div", {},
       h("div", { class: "card locked-card" }, h("b", {}, "Not set up yet"),
-        h("p", { class: "muted" }, `${actionLabel(cmd)} on ${s.label} is not set up yet. It works in practice mode. It is on the Build list under Coverage.`),
-        h("a", { class: "btn full", href: "#/coverage?show=build" }, "See what is left to build"))) };
+        h("p", { class: "muted" }, `${actionLabel(cmd)} on ${s.label} is not set up yet. It works in practice mode. It is on the Build page.`),
+        h("a", { class: "btn full", href: "#/build" }, "See what is left to build"))) };
   }
   const from = data.stills.find((x) => x.path === query.from);
   const stepData = ((doc.sections || {})[stepId] || {}).data || {};
@@ -241,7 +248,8 @@ export async function action({ params, query }) {
       const grid = h("div", { class: "thumbs pick" });
       const draw = () => grid.replaceChildren(...(opts.length ? opts.map((x) => h("button", { class: "thumb " + (x.path === chosen ? "chosen" : ""), onclick: () => { chosen = chosen === x.path ? "" : x.path; draw(); } },
         x.kind === "mesh" ? h("div", { class: "glbmark" }, "3D") : h("img", { src: fileUrl(x.path, x.mtime), alt: "picture" }),
-        x.view ? h("span", { class: "view-tag" }, VIEW_WORD[x.view]) : null)) : [h("p", { class: "muted small" }, "Nothing to pick yet.")]));
+        x.view ? h("span", { class: "view-tag" }, VIEW_WORD[x.view]) : null,
+        x.mtime ? h("span", { class: "view-tag", style: { left: "4px", right: "auto", top: "auto", bottom: "4px" } }, when(x.mtime)) : null)) : [h("p", { class: "muted small" }, "Nothing to pick yet.")]));
       draw();
       read[f.name] = () => chosen;
       const label = f.kind === "glb" ? "Which 3D model" : f.required ? "Which picture" : `${human(f.name)} picture (optional)`;
@@ -252,8 +260,14 @@ export async function action({ params, query }) {
         const guess = (app.info.roles || []).find((r) => r.endsWith(`-${from.view}`));
         if (guess) sel.value = guess;
       }
+      // Each checklist role says what it wants in plain words; show that line
+      // under the picker instead of leaving the bare role name to speak for itself.
+      const about = h("small", { class: "help" });
+      const drawAbout = () => { about.textContent = (app.info.role_about || {})[sel.value] || ""; };
+      sel.addEventListener("change", drawAbout);
+      drawAbout();
       read[f.name] = () => sel.value;
-      visible.push(h("label", { class: "field" }, h("span", {}, "What to check it against"), sel));
+      visible.push(h("label", { class: "field" }, h("span", {}, "What to check it against"), sel, about));
     } else if (f.kind === "int") {
       const el = h("input", { type: "number", value: f.default ?? "" });
       read[f.name] = () => (el.value ? Number(el.value) : null);

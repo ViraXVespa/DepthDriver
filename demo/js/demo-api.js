@@ -945,7 +945,7 @@
     }
     if (loc.action) parts.push(((S.info.action_labels || {})[loc.action]) || loc.action);
     if (parts.length) return parts.join(" › ");
-    return { "": "Home", "/": "Home", "/coverage": "Coverage", "/verify": "Verify", "/jobs": "Jobs", "/feedback": "Feedback" }[loc.route || ""] || "the studio";
+    return { "": "Home", "/": "Home", "/coverage": "Coverage", "/build": "Build", "/verify": "Verify", "/jobs": "Jobs", "/feedback": "Feedback" }[loc.route || ""] || "the studio";
   }
 
   function fileFeedback(body) {
