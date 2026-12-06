@@ -553,6 +553,36 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("39-verify-checked", full=True)
     r.step("verify: confirm one check, the count moves and the Build list updates", verify)
 
+    def feedback():
+        step_id, step_label = plan[1]["id"], plan[1]["label"]
+        go(f"/s/{sid}/step/{step_id}")
+        pg.wait_for_selector("#view .card")
+        assert pg.is_visible("#feedback-btn"), "header report button missing"
+        pg.click("#feedback-btn")
+        pg.wait_for_selector("#sheet:has-text(\"Tell us what's wrong\")")
+        assert f"Test Subject › {step_label}" in pg.inner_text("#sheet"), "sheet location line is not this subject and step"
+        shot("40-feedback-sheet")
+        pg.click("#sheet button:has-text('Bug')")
+        pg.fill("#sheet textarea", "the picker shows the wrong fit word")
+        pg.click("#sheet button:has-text('Send the report')")
+        pg.wait_for_selector("#sheet:has-text('Report saved')")
+        assert r.api("/verify")[1]["new_reports"] == 1, "Verify screen did not count the new report"
+        pg.click("#sheet a:has-text('See your reports')")
+        pg.wait_for_selector("text=1 report")
+        assert "the picker shows the wrong fit word" in pg.inner_text("#view")
+        assert f"Test Subject › {step_label}" in pg.inner_text("#view"), "list location line is not this subject and step"
+        assert "New" in pg.inner_text("#view")
+        shot("41-feedback-list", full=True)
+        pg.click("button:has-text('Mark seen')")
+        pg.wait_for_selector("text=Seen")
+        out = r.api("/feedback")[1]
+        assert out["new"] == 0 and out["reports"][0]["state"] == "seen", out
+        assert out["reports"][0]["where"] == f"Test Subject › {step_label}", out["reports"][0]
+        assert r.api("/verify")[1]["new_reports"] == 0, "Verify count did not drop after marking seen"
+        go("/verify")
+        pg.wait_for_selector("text=See past reports")
+    r.step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
+
     def every_type():
         for i, t in enumerate(types):
             st, out = r.api("/subjects", {"type": t, "name": f"Look {t}", "id": f"look-{t}"})

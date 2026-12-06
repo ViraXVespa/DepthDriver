@@ -6,6 +6,7 @@ import { get, post } from "./api.js";
 import { app } from "./state.js";
 import { errorBox, h, toast } from "./ui.js";
 import { loadMarks, markSheet } from "./marks.js";
+import { feedbackSheet } from "./views_feedback.js";
 
 function verifyRow(row, onChange) {
   const confirm = async (ev) => {
@@ -49,7 +50,14 @@ function verifyList(data, onChange) {
         h("div", { class: "grow" }, h("b", {}, row.title),
           h("p", { class: "small" }, row.about),
           h("p", { class: "small muted" }, row.how))))),
-    ] : null);
+    ] : null,
+    h("div", { class: "card" },
+      h("div", { class: "row between" }, h("b", {}, "Reports"),
+        data.new_reports
+          ? h("a", { class: "btn small-btn", href: "#/feedback" }, `${data.new_reports} new report${data.new_reports === 1 ? "" : "s"}`)
+          : h("a", { class: "btn small-btn", href: "#/feedback" }, "See past reports")),
+      h("p", { class: "small muted" }, "Something missing or wrong, or an idea for the studio? Say so from here — it is saved in the game, with where you were."),
+      h("button", { class: "btn full", onclick: () => feedbackSheet() }, "Report a gap")));
 }
 
 export async function verify() {
