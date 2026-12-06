@@ -126,6 +126,12 @@ function stageGroups(sid, steps) {
 }
 
 // ---- overview ----------------------------------------------------------------------
+
+// The subject page's open tab, per subject (design game-data.md §3.6). Kept
+// across re-renders, so saving a facet or adding a link — both refresh the
+// page — does not drop you back on Art.
+const subjectTabs = {};
+
 export async function subject({ params }) {
   const sid = params[0];
   const res = await loadSubject(sid);
@@ -147,6 +153,28 @@ export async function subject({ params }) {
     : h("details", { class: "card" }, h("summary", {}, "Connect to something"), h("label", { class: "field" }, h("span", {}, "What"), linkTo),
       h("label", { class: "field" }, h("span", {}, "How"), rel), h("button", { class: "btn full", onclick: addLink }, "Connect"));
   const recent = jobs.all().filter((j) => j.subject === sid).slice(0, 5);
+  // Tabs (design game-data.md §3.6): Art holds the steps, About the facets that
+  // are not tables (description, lore, tags), Lines the table facets (one card
+  // per dialog row), Links the connections. A tab with nothing behind it is
+  // not shown; Art and Links always are.
+  const allFacets = facets || [];
+  const lineFacets = allFacets.filter((f) => (f.fields || []).some((x) => x.kind === "table"));
+  const aboutFacets = allFacets.filter((f) => !lineFacets.includes(f));
+  const tabs = [{ id: "art", label: "Art" }];
+  if (aboutFacets.length) tabs.push({ id: "about", label: "About" });
+  if (lineFacets.length) tabs.push({ id: "lines", label: "Lines" });
+  tabs.push({ id: "links", label: "Links" });
+  if (!tabs.some((t) => t.id === subjectTabs[sid])) subjectTabs[sid] = "art";
+  const panels = {}, tabBtns = {};
+  const showTab = (id) => {
+    subjectTabs[sid] = id;
+    for (const t of tabs) {
+      if (panels[t.id]) panels[t.id].style.display = t.id === id ? "" : "none";
+      tabBtns[t.id].className = t.id === id ? "on" : "";
+    }
+  };
+  const panel = (id, ...children) => (panels[id] = h("div", { style: subjectTabs[sid] === id ? {} : { display: "none" } }, ...children));
+  const seg = h("div", { class: "seg" }, tabs.map((t) => (tabBtns[t.id] = h("button", { class: subjectTabs[sid] === t.id ? "on" : "", onclick: () => showTab(t.id) }, t.label))));
   const node = h("div", {},
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, human(doc.type)), h("span", { class: "small muted" }, `${done} of ${steps.length} steps done`)),
@@ -154,16 +182,20 @@ export async function subject({ params }) {
       current ? h("a", { class: "btn primary full", style: { marginTop: "12px" }, href: `#/s/${sid}/step/${current.id}` }, `Continue: ${current.label}`)
         : h("p", { class: "ok-text" }, "Every step is done.")),
     banners(doc, null, refresh),
-    h("h3", {}, "Steps"),
-    ...stageGroups(sid, steps),
-    (facets || []).length ? [h("h3", {}, "About"), ...facets.map((spec) => facetBlock(doc, spec, source_file))] : null,
-    unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
-      h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,
-    h("h3", {}, "Connected to"),
-    links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
-    linkForm,
-    recent.length ? [h("h3", {}, "Recent work"), h("div", { class: "list" }, recent.map((j) => h("a", { class: "item", href: `#/job/${j.id}` },
-      h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, when(j.created))), h("span", { class: "badge " + j.status }, jobWord(j.status)))))] : null,
+    seg,
+    panel("art",
+      h("h3", {}, "Steps"),
+      ...stageGroups(sid, steps),
+      unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
+        h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,
+      recent.length ? [h("h3", {}, "Recent work"), h("div", { class: "list" }, recent.map((j) => h("a", { class: "item", href: `#/job/${j.id}` },
+        h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, when(j.created))), h("span", { class: "badge " + j.status }, jobWord(j.status)))))] : null),
+    aboutFacets.length ? panel("about", aboutFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
+    lineFacets.length ? panel("lines", lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
+    panel("links",
+      h("h3", {}, "Connected to"),
+      links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
+      linkForm),
     details("Details", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
       ["sent to the game", doc.exported_at || "never"], ["redo flags", doc.dirty.hard], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };
