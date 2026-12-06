@@ -162,7 +162,10 @@ void main(){ vec4 base=uColor*vC; if(uHasTex>0.5) base*=texture2D(uTex,vUV);
  vec3 n=normalize(vN); float d=max(dot(n,normalize(uLight)),0.0); float hemi=0.5+0.5*n.y;
  vec3 c = uLit>0.5 ? base.rgb*(0.35+0.25*hemi+0.6*d) : base.rgb; gl_FragColor=vec4(c,1.0); }`;
 
-export function viewer(url) {
+// The viewer shows the model and nothing else: its measurements (verts, tris,
+// height) are reported through onStats so the page can keep them in Details,
+// off the artwork.
+export function viewer(url, onStats) {
   const canvas = h("canvas");
   const hud = h("div", { class: "hud", text: "Loading mesh..." });
   let lit = true;
@@ -204,7 +207,6 @@ export function viewer(url) {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.i);
       gl.drawElements(gl.TRIANGLES, d.count, d.type, 0);
     }
-    hud.textContent = stats;
   }
 
   // Orbit with one finger, pinch or wheel to zoom.
@@ -252,6 +254,8 @@ export function viewer(url) {
       radius = Math.max(1e-3, Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2);
       reset();
       stats = `${verts.toLocaleString()} verts - ${tris.toLocaleString()} tris - height ${(max[1] - min[1]).toFixed(3)}` + (/SIMULATED/.test(generator) ? " - SIMULATED" : "");
+      if (onStats) onStats(stats);
+      hud.textContent = "";
       wrap.dataset.loaded = "1";
       draw();
     } catch (e) {
