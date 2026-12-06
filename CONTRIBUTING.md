@@ -74,7 +74,23 @@ opens the studio on the tiny fake game. Use your browser's phone view (412 px wi
 
 ## Run the checks
 
-Run all of these before you push; CI runs the same set on Python 3.11 and 3.13. CI installs ffmpeg and Tesseract so their tests run; on your machine those tests skip when the program is missing.
+Run this before you push; it is the one local entry point for the PR-path
+checks, exactly what CI runs on a pull request:
+
+```
+python tools/check_pr.py
+```
+
+It runs the unit tests your change touches (picked by `tools/affected_tests.py`)
+plus the fast cross-cutting guards that are never skipped: release check,
+generated lists, hardware profiles, `dd check` on the fake game and a fresh
+`dd init`, and the wheel build + install smoke. It also tells you whether the
+e2e runs are needed for your change and prints the commands. `python
+tools/check_pr.py --full` runs the whole unit suite instead (what CI runs on
+a push to main). CI installs ffmpeg and Tesseract so their tests run; on your
+machine those tests skip when the program is missing.
+
+The full list, for when you want one piece instead of the entry point:
 
 ```
 python -m unittest discover -s tests/unit -t .             # unit tests
@@ -87,6 +103,15 @@ python dd.py init /tmp/starter --name Starter --no-host && python tests/e2e/e2e.
 ```
 
 Add `--chrome /path/to/chrome` to the e2e runs if Playwright's own Chromium is not installed.
+
+**What CI runs when.** A PR runs the affected unit tests plus the guards above,
+and the e2e runs only when the studio or the e2e run itself changed. The full
+unit suite (both Pythons) and both e2e runs happen on every push to main and
+once a night at about 2am Central (`.github/workflows/nightly.yml`); a nightly
+failure opens a tracking issue labelled `ci-nightly`, so a broken main is
+visible the next morning. A green PR plus a red nightly means the breakage
+came from a cross-cutting change the affected tests could not see — the guards
+and the nightly exist for exactly that case.
 
 - **Generated files.** `docs/ROADMAP.md` and `tests/fixtures/minigame/depthdriver/BUILD.md` are generated. If a
   check says one is stale, run `python dd.py build-list --roadmap` or
