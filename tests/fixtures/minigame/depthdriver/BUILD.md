@@ -50,7 +50,7 @@ Workflows with no saved file in DepthDriver yet. Save one from ComfyUI (docs/WOR
 
 Actions this game's steps offer that DepthDriver has not set up yet. Real mode says "Not set up yet" on each; practice mode runs them with made-up results.
 
-- **Read the reference picture** (`reference`, arrives M4): 3 steps: Hero > Start, Slime > Start, Coin > Start
+- **Read the reference picture** (`reference`, arrives M4): 4 steps: Hero > Start, Slime > Start, Coin > Start, Lore > Start
 - **Check a picture** (`review`, arrives M4): 2 steps: Hero > Body, Slime > Look
 - **Auto-tune a picture** (`tune`, arrives M4): 1 step: Hero > Body
 - **Build the 3D body** (`body`, arrives M5): 1 step: Hero > Body
@@ -59,7 +59,7 @@ Actions this game's steps offer that DepthDriver has not set up yet. Real mode s
 - **Make a seamless tile** (`tile`, arrives M6): 1 step: Coin > Art
 - **Make Wang tileset** (`wang`, arrives M6): 1 step: Coin > Art
 - **Make the animation** (`animate`, arrives M7): 1 step: Hero > Animation
-- **Preview in the game** (`preview`, arrives M8): 3 steps: Hero > Send to the game, Slime > Send to the game, Coin > Send to the game
+- **Preview in the game** (`preview`, arrives M8): 4 steps: Hero > Send to the game, Slime > Send to the game, Coin > Send to the game, Lore > Send to the game
 - **Make a sound** (`sound`, arrives M8): 1 step: Coin > Stats
 - Make pictures on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)
 - Make a variant on **Slime > Big** needs a recipe (`depthdriver/recipes/slime/big.yaml`)

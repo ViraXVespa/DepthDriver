@@ -16,6 +16,8 @@ and writes records, through the same validation the studio uses.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
@@ -25,6 +27,8 @@ from depthdriver import yamlio
 RELATIONS_SCHEMA = "dd.relations/1"
 RELATIONS_FILE = "relations.yaml"
 PROP_KINDS = ("text", "number", "bool")
+LORE_EXTS = (".md", ".markdown")
+MAX_LORE_BYTES = 1_000_000  # a markdown lore file is small; anything bigger is refused in plain words
 
 
 # ---- relations ---------------------------------------------------------------
@@ -348,3 +352,64 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
                 add(inverse_of(relations, link["rel"]), entry["id"], "in", link)
     neighbours.sort(key=lambda n: (n["direction"], n["rel"], n["id"]))
     return {"subject": row(doc), "neighbours": neighbours}
+
+
+def _lore_name(filename: str, text: str, name: str | None) -> str:
+    """The name for an upload: given, else the file's first heading, else the file name."""
+    if name and name.strip():
+        return name.strip()
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("# "):
+            title = line[2:].strip()
+            if title:
+                return title
+    stem = Path(filename).stem
+    return stem.replace("-", " ").replace("_", " ").strip() or "Lore"
+
+
+def upload_lore(store: Store, filename: str, text: str, name: str | None = None,
+                by: str | None = None) -> dict:
+    """An uploaded markdown file becomes a `lore` subject, through the same layer as every
+    other write. The file's text is the lore facet; the original file is kept next to the
+    record (`subjects/lore/<id>.md`). Plain markdown only: any other file, an empty file, or
+    one over the size limit is refused in plain words and nothing is written. The text is
+    stored as-is and never fetched or run, so image links and markup in it stay inert text."""
+    if not filename or not isinstance(filename, str):
+        raise ValueError("say which file this is")
+    if "/" in filename or "\\" in filename:
+        raise ValueError("say the file name, not a path")
+    if Path(filename).suffix.lower() not in LORE_EXTS:
+        raise ValueError("upload a markdown file (.md)")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("the file is empty")
+    if len(text.encode("utf-8")) > MAX_LORE_BYTES:
+        raise ValueError("the file is over 1 MB")
+    if "lore" not in store.game.types:
+        raise ValueError("this game has no lore type")
+    doc = store.create("lore", _lore_name(filename, text, name))
+    set_field(store, "lore", doc["id"], "lore.lore", text, by=by)
+    (store.lay.subjects / "lore" / f"{doc['id']}.md").write_text(text, encoding="utf-8")
+    return store.load(doc["id"])
+
+
+def tag_pool(store: Store, type_id: str, subject_id: str) -> dict:
+    """The tags a prompt can reference for one subject: its own tags, then the tags of
+    everything it links to (in either direction), each named once with the subject it came
+    from. Hand-written tags only; how tags are picked is still open (design doc question 42)."""
+    doc = get(store, type_id, subject_id)
+    out: list[dict] = []
+    seen: set[str] = set()
+
+    def add(tag: str, source: str, source_name: str) -> None:
+        if isinstance(tag, str) and tag.strip() and tag not in seen:
+            seen.add(tag)
+            out.append({"tag": tag, "from": source, "name": source_name})
+
+    for tag in (doc.get("facets") or {}).get("tags") or []:
+        add(tag, f"{type_id}/{subject_id}", doc["name"])
+    for n in graph(store, type_id, subject_id)["neighbours"]:
+        other = store.load(n["id"])
+        for tag in (other.get("facets") or {}).get("tags") or []:
+            add(tag, f"{n['type']}/{n['id']}", n.get("name") or n["id"])
+    return {"tags": out}

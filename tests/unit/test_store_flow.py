@@ -143,6 +143,17 @@ class FlowTests(unittest.TestCase):
         art = {r["id"]: r for r in flow.states(self.game, doc, [{"step": "art", "state": "approved", "kind": "still"}])}["art"]
         self.assertIsNone(art["finish_blocker"])
 
+    def test_lore_text_step_is_empty_until_something_is_written(self):
+        # A writing-only subject's step has only optional notes; the lore text
+        # itself is the content, so the step is not empty when the facet holds words.
+        doc = self.store.create("lore", "The Fall")
+        self.mark(doc, "start")
+        text = {r["id"]: r for r in flow.states(self.game, doc, [])}["text"]
+        self.assertEqual(text["finish_blocker"], "empty")
+        doc["facets"]["lore"]["lore"] = "# The Fall\n\nAsh covered the city."
+        text = {r["id"]: r for r in flow.states(self.game, doc, [])}["text"]
+        self.assertIsNone(text["finish_blocker"])
+
     def test_real_mode_availability(self):
         self.assertEqual(flow.available(self.game, "generate", "coin", "art", False), (True, None))
         self.assertEqual(flow.available(self.game, "generate", "coin", "art", True), (True, None))

@@ -15,6 +15,77 @@ const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
 const typeWord = (t) => human(t).toLowerCase();
 const sectionData = (doc, id) => ((doc.sections || {})[id] || {}).data || {};
 
+// One facet (About, Lines, Tags) on a subject: edit its fields, save only what changed.
+function facetBlock(doc, spec, sourceFile) {
+  const current = (doc.facets || {})[spec.id];
+  const err = h("div");
+  if (spec.kind === "list") {
+    const area = h("textarea", { rows: 3, placeholder: "One per line" });
+    area.value = (Array.isArray(current) ? current : []).join("\n");
+    const saveTags = async () => {
+      const tags = area.value.split("\n").map((s) => s.trim()).filter(Boolean);
+      const r = await post(`/data/${doc.type}/${doc.id}`, { path: spec.id, value: tags });
+      if (!r.ok) return err.replaceChildren(errorBox(r.data));
+      toast("Saved"); refresh();
+    };
+    return h("div", { class: "card" }, h("b", {}, spec.label),
+      h("p", { class: "small muted" }, "One tag per line. Tags from this subject and what it links to show where a prompt is written."),
+      area, err, h("button", { class: "btn full", onclick: saveTags }, "Save tags"));
+  }
+  const ed = schemaEditor(spec.fields, current || {}, { longRows: 8 });
+  const saveFields = async () => {
+    const values = ed.read();
+    for (const [key, value] of Object.entries(values)) {
+      if (JSON.stringify(value) === JSON.stringify((current || {})[key])) continue;
+      const r = await post(`/data/${doc.type}/${doc.id}`, { path: `${spec.id}.${key}`, value });
+      if (!r.ok) return err.replaceChildren(errorBox(r.data));
+    }
+    toast("Saved"); refresh();
+  };
+  return h("div", { class: "card" }, h("b", {}, spec.label), ed.node,
+    spec.id === "lore" && sourceFile ? h("p", { class: "small muted" }, h("a", { href: fileUrl(sourceFile) }, "Original file")) : null,
+    err, h("button", { class: "btn full", onclick: saveFields }, "Save"));
+}
+
+// Link with a relation the game declares (its targets and values), not a free-text how.
+function typedLinkForm(doc, rels) {
+  const relSel = h("select", {}, rels.map((r) => h("option", { value: r.id }, human(r.id))));
+  const toSel = h("select", {});
+  const propsBox = h("div");
+  const err = h("div");
+  let propInputs = [];
+  const draw = () => {
+    const rel = rels.find((r) => r.id === relSel.value) || rels[0];
+    const pool = (app.subjects || []).filter((s) => s.id !== doc.id && (rel.to || []).includes(s.type));
+    toSel.replaceChildren(h("option", { value: "" }, pool.length ? "Pick one" : "None made yet"),
+      ...pool.map((s) => h("option", { value: `${s.type}/${s.id}` }, `${s.name} (${typeWord(s.type)})`)));
+    propInputs = Object.entries(rel.props || {}).map(([key, kind]) => {
+      const input = kind === "bool" ? h("input", { type: "checkbox" }) : h("input", { type: kind === "number" ? "number" : "text" });
+      return [key, kind, input, h("label", { class: "field" }, h("span", {}, human(key)), input)];
+    });
+    propsBox.replaceChildren(...propInputs.map(([, , , el]) => el));
+  };
+  relSel.addEventListener("change", draw);
+  draw();
+  const add = async () => {
+    if (!toSel.value) return toast("Pick one to link to");
+    const rel = rels.find((r) => r.id === relSel.value) || rels[0];
+    const props = {};
+    for (const [key, kind, input] of propInputs) {
+      if (kind === "bool") props[key] = input.checked;
+      else if (kind === "number") { if (input.value !== "") props[key] = Number(input.value); }
+      else if (input.value.trim()) props[key] = input.value.trim();
+    }
+    const r = await post(`/data/${doc.type}/${doc.id}/links`, { rel: rel.id, target: toSel.value, props });
+    if (!r.ok) return err.replaceChildren(errorBox(r.data));
+    toast("Connected"); refresh();
+  };
+  return h("details", { class: "card" }, h("summary", {}, "Link to something"),
+    h("label", { class: "field" }, h("span", {}, "How"), relSel),
+    h("label", { class: "field" }, h("span", {}, "What"), toSel),
+    propsBox, err, h("button", { class: "btn full", onclick: add }, "Connect"));
+}
+
 function linkChip(link) {
   const chip = h("button", { class: "chip link" + (link.missing ? " hard" : "") }, `${human(link.rel)}: ${link.name || human(link.id)}`);
   return holdable(chip, async () => {
@@ -47,7 +118,7 @@ export async function subject({ params }) {
   const res = await loadSubject(sid);
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
   if (!app.subjects) await loadSubjects();
-  const { subject: doc, links, stills, steps } = res.data;
+  const { subject: doc, links, stills, steps, facets, relations, source_file } = res.data;
   const done = steps.filter((s) => s.status === "done").length;
   const current = steps.find((s) => s.status !== "done");
   const unsorted = stills.filter((s) => !s.step);
@@ -59,6 +130,9 @@ export async function subject({ params }) {
     if (!r.ok) return showError(r);
     toast("Connected"); refresh();
   };
+  const linkForm = (relations || []).length ? typedLinkForm(doc, relations)
+    : h("details", { class: "card" }, h("summary", {}, "Connect to something"), h("label", { class: "field" }, h("span", {}, "What"), linkTo),
+      h("label", { class: "field" }, h("span", {}, "How"), rel), h("button", { class: "btn full", onclick: addLink }, "Connect"));
   const recent = jobs.all().filter((j) => j.subject === sid).slice(0, 5);
   const node = h("div", {},
     h("div", { class: "card" },
@@ -69,12 +143,12 @@ export async function subject({ params }) {
     banners(doc, null, refresh),
     h("h3", {}, "Steps"),
     h("div", { class: "list" }, steps.map((s, i) => stepRow(sid, s, i))),
+    (facets || []).length ? [h("h3", {}, "About"), ...facets.map((spec) => facetBlock(doc, spec, source_file))] : null,
     unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
       h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,
     h("h3", {}, "Connected to"),
     links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
-    h("details", { class: "card" }, h("summary", {}, "Connect to something"), h("label", { class: "field" }, h("span", {}, "What"), linkTo),
-      h("label", { class: "field" }, h("span", {}, "How"), rel), h("button", { class: "btn full", onclick: addLink }, "Connect")),
+    linkForm,
     recent.length ? [h("h3", {}, "Recent work"), h("div", { class: "list" }, recent.map((j) => h("a", { class: "item", href: `#/job/${j.id}` },
       h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, when(j.created))), h("span", { class: "badge " + j.status }, jobWord(j.status)))))] : null,
     details("Details", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],

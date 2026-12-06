@@ -9,7 +9,7 @@ wip = "depthdriver/wip"
 export = "export"
 
 [types]
-order = ["hero", "slime", "coin"]
+order = ["hero", "slime", "coin", "lore"]
 
 [export]
 target = "godot"

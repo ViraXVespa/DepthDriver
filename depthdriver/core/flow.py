@@ -67,7 +67,22 @@ def wanted_clips(row: dict, data: dict) -> list[str]:
     return [str(c) for c in ((data or {}).get("clips") or [])]
 
 
-def _blocker(row: dict, mine: list[dict], data: dict) -> tuple[str | None, list[str]]:
+def _has_facet_text(facets: dict | None) -> bool:
+    """Written content in a facet (lore text, a tag) counts as a step's content too:
+    a writing-only subject's step is not empty when its facets hold words."""
+    for val in (facets or {}).values():
+        if isinstance(val, list):
+            if any(isinstance(v, str) and v.strip() for v in val):
+                return True
+        elif isinstance(val, dict):
+            if any(isinstance(v, str) and v.strip() for v in val.values()):
+                return True
+        elif isinstance(val, str) and val.strip():
+            return True
+    return False
+
+
+def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None) -> tuple[str | None, list[str]]:
     if row["kind"] in ("start", "export"):
         return None, []
     live = [s for s in mine if s.get("state") != "hidden"]
@@ -78,7 +93,7 @@ def _blocker(row: dict, mine: list[dict], data: dict) -> tuple[str | None, list[
     gaps = missing_fields(row["fields"], data)
     if gaps:
         return "fields", gaps
-    if row["fields"] and not any(v not in EMPTY for v in (data or {}).values()):
+    if row["fields"] and not any(v not in EMPTY for v in (data or {}).values()) and not _has_facet_text(facets):
         return "empty", []
     approved = [s for s in live if s.get("state") == "approved"]
     if "pictures" in row["needs"] and not any(s.get("kind") == "still" for s in approved):
@@ -124,7 +139,7 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
             status = "not_started"
         grp = row["group"]
         gate = group_gate.setdefault(grp, blocked_by) if grp else blocked_by
-        blocker, lack = _blocker(row, mine, data or {}) if not done_at else (None, [])
+        blocker, lack = _blocker(row, mine, data or {}, doc.get("facets")) if not done_at else (None, [])
         out.append({**row, "status": status, "done_at": done_at or None, "available": gate is None,
                     "blocked_by": gate, "blocked_by_label": label(game, doc["type"], gate) if gate else None,
                     "pictures": len(live), "pending": len(pending), "approved": len(approved),

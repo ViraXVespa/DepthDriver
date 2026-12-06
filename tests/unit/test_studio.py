@@ -58,9 +58,9 @@ class PracticeWalk(unittest.TestCase):
         w = Walk(make_api(load_game(self.root), True), "minigame")
         made = w.every_type()
         self.assertEqual(w.bad, [])
-        self.assertEqual(len(made), 3)
+        self.assertEqual(len(made), 4)
         sim_export = self.root / "depthdriver/wip/_sim/export"
-        for sid, t in zip(made, ("hero", "slime", "coin")):
+        for sid, t in zip(made, ("hero", "slime", "coin", "lore")):
             self.assertTrue((sim_export / t / f"{sid}.json").is_file())
         self.assertFalse((self.root / "export").exists(), "practice mode wrote to the real export folder")
 
@@ -100,7 +100,7 @@ class PracticeWalk(unittest.TestCase):
         w = Walk(make_api(load_game(self.root), True))
         info = w.info
         self.assertEqual(info["game"], "Minigame")
-        self.assertEqual(info["types"], ["hero", "slime", "coin"])
+        self.assertEqual(info["types"], ["hero", "slime", "coin", "lore"])
         self.assertEqual(info["type_meta"]["slime"]["note"], "Look, then versions in any order")
         self.assertEqual(info["protect"], {"keeper": ["edit", "body", "smooth"]})
         self.assertEqual(info["reserved"], ["keeper"])
@@ -128,6 +128,30 @@ class Guards(unittest.TestCase):
         code, out = api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Keeper"})
         self.assertEqual(code, 400)
         self.assertIn("reserved", out["error"])
+
+    def test_lore_upload_show_and_typed_link(self):
+        import base64
+        api = make_api(self.game, True)
+        text = "# The Fall\n\nAsh covered the city."
+        code, out = api.handle("POST", "/api/studio/data/lore/upload",
+                               {"filename": "fall.md", "data": base64.b64encode(text.encode()).decode()})
+        self.assertEqual(code, 200, out)
+        lid = out["subject"]["id"]
+        self.assertEqual(lid, "the-fall")
+        code, out = api.handle("GET", f"/api/studio/subjects/{lid}", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual([f["id"] for f in out["facets"]], ["lore", "tags"])
+        self.assertEqual([r["id"] for r in out["relations"]], ["describes", "related"])
+        self.assertEqual(out["source_file"], "depthdriver/wip/_sim/subjects/lore/the-fall.md")
+        # The typed link form posts to the data layer, not the old mirrored links.
+        api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})
+        code, out = api.handle("POST", f"/api/studio/data/lore/{lid}/links",
+                               {"rel": "describes", "target": "hero/hero"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["subject"]["links"], [{"rel": "describes", "id": "hero"}])
+        code, out = api.handle("GET", "/api/studio/data/hero/hero/graph", {})
+        self.assertIn(("described_by", lid, "in"),
+                      [(n["rel"], n["id"], n["direction"]) for n in out["neighbours"]])
 
     def test_steps_gate(self):
         api = make_api(self.game, True)
