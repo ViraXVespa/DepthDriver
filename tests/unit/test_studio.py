@@ -825,6 +825,97 @@ class Picker(unittest.TestCase):
         self.assertEqual(again.b.info()["registry"]["picks"]["still"], {"id": "zimage-turbo", "by": "game"})
 
 
+class StyleLoras(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.toml = self.root / "depthdriver.toml"
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _set(self, api, loras):
+        return api.handle("POST", "/api/studio/style/loras", {"loras": loras})
+
+    def test_prompts_and_registry_name_the_lock(self):
+        api = make_api(self.game, False)
+        code, out = api.handle("GET", "/api/studio/prompts", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["loras"]["hero"], [{"name": "tiny-test-style.safetensors", "strength": 0.7}])
+        reg = api.b.registry()
+        self.assertEqual(reg["loras"], [{"name": "tiny-test-style.safetensors", "strength": 0.7}])
+        self.assertTrue(reg["setups"]["krea2-turbo-edit"]["lora"])
+        self.assertFalse(reg["setups"]["qwen-int8"]["lora"])
+        self.assertFalse(reg["setups"]["klein-base-4b-edit"]["lora"])
+
+    def test_style_loras_writes_the_game_lock(self):
+        api = make_api(self.game, False)
+        code, out = self._set(api, [{"name": "new-style.safetensors", "strength": 0.5}])
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["registry"]["loras"], [{"name": "new-style.safetensors", "strength": 0.5}])
+        text = self.toml.read_text(encoding="utf-8")
+        self.assertIn("# A tiny fake game", text, "the game's own file keeps its comments")
+        self.assertIn('loras = [{name = "new-style.safetensors", strength = 0.5}]', text)
+        self.assertEqual(load_game(self.root).style_for("hero")["loras"],
+                         [{"name": "new-style.safetensors", "strength": 0.5}])
+        code, out = self._set(api, [])
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["registry"]["loras"], [])
+        self.assertNotIn("loras", self.toml.read_text(encoding="utf-8"))
+
+    def test_style_loras_refuses_bad_entries(self):
+        api = make_api(self.game, False)
+        before = self.toml.read_text(encoding="utf-8")
+        for bad, words in (([{"name": "dir/a.safetensors"}], "not a path"),
+                           ([{"name": "a.safetensors", "strength": 2}], "0 to 1"),
+                           ([{"name": "a.safetensors"}, {"name": "a.safetensors"}], "listed twice")):
+            code, out = self._set(api, bad)
+            self.assertEqual(code, 400, out)
+            self.assertIn(words, out["error"])
+        self.assertEqual(self.toml.read_text(encoding="utf-8"), before, "a refused write leaves the file alone")
+
+    def test_style_loras_in_practice_mode_stays_in_practice(self):
+        api = make_api(self.game, True)
+        code, out = self._set(api, [{"name": "practice-style.safetensors", "strength": 0.9}])
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["registry"]["loras"], [{"name": "practice-style.safetensors", "strength": 0.9}])
+        self.assertNotIn("practice-style", self.toml.read_text(encoding="utf-8"))
+        sim_loras = self.root / "depthdriver" / "wip" / "_sim" / "loras.json"
+        self.assertTrue(sim_loras.is_file())
+        again = make_api(load_game(self.root), True)
+        self.assertEqual(again.b.lock_loras(), [{"name": "practice-style.safetensors", "strength": 0.9}])
+
+    def test_verify_names_the_lora_check(self):
+        api = make_api(self.game, False)
+        pending = api.b.verify()["pending"]
+        krea = next(p for p in pending if p["key"] == "krea2-turbo-edit")
+        self.assertIn("takes a LoRA from the style lock", krea["how"])
+        qwen = next(p for p in pending if p["key"] == "qwen-int8")
+        self.assertNotIn("LoRA", qwen["how"])
+
+    def test_practice_variant_records_the_lock_lora(self):
+        w = Walk(make_api(self.game, True), "sim")
+        w.call("POST", "/subjects", {"type": "slime", "name": "Blob"})
+        w.finish("blob", "start")
+        w.fill("blob", w.row("blob", "details"))
+        w.finish("blob", "details")
+        w.fill("blob", w.row("blob", "look"))
+        job = w.run("blob", "generate", "look", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        self.assertNotIn("lora", job["result"]["used"][0]["settings"],
+                         "the still setup takes no LoRA, so none is recorded")
+        code, out = w.call("POST", "/models", {"kind": "edit", "workflow": "krea2-turbo-edit"})
+        self.assertEqual(code, 200, out)
+        pic = job["result"]["added"][0]["path"]
+        job = w.run("blob", "variant", "look", {"image": pic, "text": "Greener."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["used"][0]["settings"],
+                         {"lora": "tiny-test-style.safetensors", "lora_strength": 0.7})
+        added = job["result"]["added"][0]["path"]
+        still = next(s for s in w.subject("blob")["stills"] if s["path"] == added)
+        self.assertEqual(still["settings"], {"lora": "tiny-test-style.safetensors", "lora_strength": 0.7})
+
+
 class Verify(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()
