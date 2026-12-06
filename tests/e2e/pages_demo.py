@@ -161,7 +161,7 @@ def main() -> int:
             r.step("approving Start and Details opens the Body step", approve_steps)
 
             def generate() -> None:
-                pg.get_by_text("More actions", exact=False).first.click()
+                pg.get_by_text("Does it work?", exact=False).first.click()
                 pg.get_by_text("Make pictures", exact=True).first.click()
                 pg.get_by_role("button", name="Make pictures").first.wait_for()
                 pg.get_by_role("button", name="Make pictures").first.click()
@@ -182,14 +182,16 @@ def main() -> int:
 
             def coverage() -> None:
                 go("/#/coverage")
-                pg.get_by_text("Game slots", exact=False).first.wait_for()
-                pg.get_by_role("button", name="Build list").first.click()
-                pg.get_by_text("Working", exact=False).first.wait_for()
+                pg.get_by_text("game slots done", exact=False).first.wait_for()
+                go("/#/build")
+                pg.get_by_role("button", name="Build list").first.wait_for()
                 assert "Working" in pg.locator("#view").inner_text()
+                pg.get_by_role("button", name="Model setups").first.click()
+                pg.get_by_text("Model picker", exact=False).first.wait_for()
                 r.check(pg, "coverage")
                 shot("coverage-build")
 
-            r.step("coverage renders slots and the build list", coverage)
+            r.step("coverage renders slots; the Build page renders the list and the model setups", coverage)
 
             def verify() -> None:
                 go("/#/verify")
