@@ -6,6 +6,9 @@ from unittest import mock
 
 from depthdriver.catalog import bricks
 from depthdriver import yamlio
+from depthdriver.config.load import load_game
+from depthdriver.core import flow
+from tests.helpers import cleanup, fresh_game
 
 OLD_SCHEMA = "dd." + "subflow/1"  # spelled out so this file does not itself trip the grep test
 NEW_SCHEMA = "dd.bricks/1"
@@ -121,6 +124,131 @@ class TestBrickRegistry(unittest.TestCase):
             self.assertEqual(len(found["bricks"]), 1)
             self.assertEqual(found["bricks"][0]["source"], "game")
             self.assertEqual(found["bricks"][0]["version"], "2.0.0")
+
+
+class TestIncludeExpansion(unittest.TestCase):
+    """A type's `include:` lines expand into steps at load (bricks.md §1.3)."""
+
+    BRICK = """schema: dd.bricks/1
+id: gadget
+version: 1.2.0
+label: Gadget making
+params:
+  sizes: {kind: list, default: [small, big]}
+  clips_list: {kind: list, from_list: clips}
+  must_have: {kind: text, required: true}
+steps:
+- id: parts
+  label: Parts
+  fields:
+  - {key: parts, label: Parts, kind: multi, options: {param: sizes}}
+- id: moves
+  label: Moves
+  fields:
+  - {key: clips, label: Clips, kind: multi, options: {param: clips_list}}
+  actions: [sheet]
+  needs: [clips]
+"""
+
+    def _game(self, type_steps: str, brick: str | None = None) -> Path:
+        root = fresh_game()
+        brick_dir = root / "depthdriver" / "bricks" / "gadget"
+        brick_dir.mkdir(parents=True)
+        (brick_dir / "brick.yaml").write_text(brick if brick is not None else self.BRICK, encoding="utf-8")
+        (root / "depthdriver" / "types" / "gadgeteer.yaml").write_text(
+            "schema: dd.type/1\nid: gadgeteer\nlabel: Gadgeteer\nsteps:\n"
+            "- id: details\n  fields:\n  - {key: note, label: Note, kind: text}\n"
+            + type_steps
+            + "- id: final\n  fields:\n  - {key: done, label: Done, kind: bool}\n",
+            encoding="utf-8")
+        return root
+
+    def test_include_expands_in_place_with_prefixed_ids(self):
+        root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: sprockets}\n')
+        try:
+            game = load_game(root)
+            self.assertEqual(game.problems, [], game.problems)
+            self.assertEqual(game.steps("gadgeteer"), ["details", "gad.parts", "gad.moves", "final"])
+            spec = game.step_spec("gadgeteer", "gad.parts")
+            self.assertEqual(spec["brick"], "gadget@1.2.0")
+            self.assertEqual(spec["as"], "gad")
+            self.assertEqual(spec["fields"][0]["options"], ["small", "big"])  # the param default
+            moves = game.step_spec("gadgeteer", "gad.moves")
+            self.assertEqual(moves["fields"][0]["options"], ["idle", "walk", "jump"])  # from_list
+            self.assertEqual(moves["actions"], ["sheet"])
+            rows = flow.plan(game, "gadgeteer")
+            self.assertEqual([r["brick"] for r in rows], [None, None, "gadget@1.2.0", "gadget@1.2.0", None, None])
+        finally:
+            cleanup(root)
+
+    def test_after_moves_the_steps_and_with_overrides_a_param(self):
+        root = self._game('- include: gadget@1\n  as: gad\n  after: final\n  with: {must_have: x, sizes: [tiny]}\n')
+        try:
+            game = load_game(root)
+            self.assertEqual(game.problems, [], game.problems)
+            self.assertEqual(game.steps("gadgeteer"), ["details", "final", "gad.parts", "gad.moves"])
+            self.assertEqual(game.step_spec("gadgeteer", "gad.parts")["fields"][0]["options"], ["tiny"])
+        finally:
+            cleanup(root)
+
+    def test_the_same_brick_twice_under_two_names(self):
+        root = self._game('- include: gadget@1\n  as: one\n  with: {must_have: x}\n'
+                          '- include: gadget@1\n  as: two\n  with: {must_have: y}\n')
+        try:
+            game = load_game(root)
+            self.assertEqual(game.problems, [], game.problems)
+            self.assertEqual(game.steps("gadgeteer"),
+                             ["details", "one.parts", "one.moves", "two.parts", "two.moves", "final"])
+        finally:
+            cleanup(root)
+
+    def test_override_relabels_adds_fields_and_tightens(self):
+        root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n'
+                          '  override:\n    gad.parts:\n      label: Bits and pieces\n'
+                          '      fields: [{key: extra, label: Extra, kind: text}]\n'
+                          '      required: {parts: true}\n')
+        try:
+            game = load_game(root)
+            self.assertEqual(game.problems, [], game.problems)
+            spec = game.step_spec("gadgeteer", "gad.parts")
+            self.assertEqual(spec["label"], "Bits and pieces")
+            self.assertEqual([f["key"] for f in spec["fields"]], ["parts", "extra"])
+            self.assertTrue(spec["fields"][0]["required"])
+        finally:
+            cleanup(root)
+
+    def test_include_problems_in_plain_words(self):
+        cases = [
+            ('- include: gadget@2\n  as: gad\n  with: {must_have: x}\n', "matches @2"),
+            ('- include: nosuch@1\n  as: gad\n', "no brick called 'nosuch'"),
+            ('- include: gadget@1\n  as: gad\n', "needs a value for 'must_have'"),
+            ('- include: gadget@1\n  as: gad\n  with: {must_have: x, bogus: 1}\n', "no setting called 'bogus'"),
+            ('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n'
+             '- include: gadget@1\n  as: gad\n  with: {must_have: y}\n', "already used by another include"),
+            ('- include: gadget@1\n  as: gad\n  after: nowhere\n  with: {must_have: x}\n', "not a step of this type"),
+        ]
+        for steps_yaml, want in cases:
+            root = self._game(steps_yaml)
+            try:
+                game = load_game(root)
+                self.assertTrue(any(want in p for p in game.problems), (steps_yaml, game.problems))
+            finally:
+                cleanup(root)
+
+    def test_builtin_brick_expands_and_the_game_shadows_it(self):
+        with tempfile.TemporaryDirectory() as builtin:
+            path = Path(builtin) / "gadget" / "brick.yaml"
+            path.parent.mkdir(parents=True)
+            path.write_text(self.BRICK.replace("1.2.0", "1.0.0"), encoding="utf-8")
+            root = self._game('- include: gadget@1\n  as: gad\n  with: {must_have: x}\n', brick="")
+            try:
+                (root / "depthdriver" / "bricks" / "gadget" / "brick.yaml").unlink()
+                with mock.patch.object(bricks, "shared", return_value=Path(builtin)):
+                    game = load_game(root)
+                self.assertEqual(game.problems, [], game.problems)
+                self.assertEqual(game.step_spec("gadgeteer", "gad.parts")["brick"], "gadget@1.0.0")
+            finally:
+                cleanup(root)
 
 
 class TestNoSubflowNames(unittest.TestCase):
