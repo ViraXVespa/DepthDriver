@@ -3,7 +3,7 @@
 Short, dated, final. State lives in `status.json`, not here.
 
 - 2026-12: Name is DepthDriver; command `dd`; package `depthdriver`.
-- 2026-12: Apache-2.0. Model weights are never shipped; the README links each model's license.
+- 2026-12: Apache-2.0. Model weights are never shipped; docs/MODELS.md links each model's license.
 - 2026-12: A game holds `depthdriver.toml` (TOML) plus a `depthdriver/` folder with YAML types, lists and recipes.
 - 2026-12: Generic starter types ship as templates; `dd init` copies them.
 - 2026-12: Subjects are committed in the game repo (`depthdriver/subjects/`); scratch (`depthdriver/wip/`) is not.
