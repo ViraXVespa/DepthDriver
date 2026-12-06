@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import base64
 import copy
+import json
 import re
+import secrets
 import shutil
 from pathlib import Path
 from urllib.parse import urlparse
@@ -18,7 +20,7 @@ from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, flow, profiles
 from depthdriver.core.jobs import Cancelled, Job
-from depthdriver.core.status import Status
+from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
 
 UI_KEY = "studio"
@@ -27,6 +29,10 @@ MESH_EXT = {".glb"}
 SOUND_EXT = {".wav", ".ogg", ".flac"}
 MAX_UPLOAD = 25 * 1024 * 1024
 SETTING_KEYS = ("seed", "strength", "steps", "width", "height")
+# In-studio gap/feedback reports: one JSON file per report, never a mark and never sent anywhere.
+FEEDBACK_SCHEMA = "dd.feedback/1"
+FEEDBACK_KINDS = {"gap": "Gap", "bug": "Bug", "feedback": "Feedback"}
+FEEDBACK_WORDS_MAX = 2000
 # What one workflow kind makes, in the words the Verify screen uses.
 KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
               "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
@@ -350,7 +356,115 @@ class Backend:
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
-        return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan}
+        return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
+                "new_reports": self.feedback_new_count()}
+
+    # ---- feedback ------------------------------------------------------------
+    def feedback_dir(self) -> Path:
+        """Where reports live: the game content folder in real mode, the practice store in practice mode,
+        next to status.json in both — so practice reports never pollute the real list."""
+        return self.layout.status.parent / "feedback"
+
+    def _read_feedback(self, path: Path) -> dict | None:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) and data.get("schema") == FEEDBACK_SCHEMA else None
+
+    def feedback_list(self) -> list[dict]:
+        """Every report, newest first. A damaged file is skipped rather than breaking the list.
+        Two reports filed in the same minute order by the file's write time, so the newest is first."""
+        rows = []
+        folder = self.feedback_dir()
+        if folder.is_dir():
+            for p in folder.glob("*.json"):
+                row = self._read_feedback(p)
+                if row is not None:
+                    rows.append((p.stat().st_mtime, row))
+        rows.sort(key=lambda t: (t[1].get("at") or "", t[0], t[1].get("id") or ""), reverse=True)
+        return [row for _, row in rows]
+
+    def feedback_new_count(self) -> int:
+        return sum(1 for r in self.feedback_list() if r.get("state") == "new")
+
+    def _feedback_where(self, loc: dict) -> str:
+        """The location in plain words: subject name, step label, action — or the view name."""
+        parts = []
+        if loc.get("subject_id"):
+            try:
+                doc = self._load(str(loc["subject_id"]))
+            except ApiError:
+                doc = None
+            if doc is not None:
+                parts.append(doc.get("name") or str(loc["subject_id"]))
+                if loc.get("step_id"):
+                    row = next((s for s in flow.plan(self.game, doc["type"]) if s["id"] == loc["step_id"]), None)
+                    if row:
+                        parts.append(row["label"])
+        if loc.get("action"):
+            parts.append(flow.action_labels().get(str(loc["action"]), str(loc["action"])))
+        if parts:
+            return " › ".join(parts)
+        return {"": "Home", "/": "Home", "/coverage": "Coverage", "/verify": "Verify", "/jobs": "Jobs",
+                "/feedback": "Feedback"}.get(str(loc.get("route") or ""), "the studio")
+
+    def file_feedback(self, body: dict) -> dict:
+        kind = str(body.get("kind") or "")
+        if kind not in FEEDBACK_KINDS:
+            raise ApiError(400, "pick Gap, Bug or Feedback")
+        words = str(body.get("words") or "").strip()
+        if not words:
+            raise ApiError(400, "write what is wrong first")
+        if len(words) > FEEDBACK_WORDS_MAX:
+            raise ApiError(400, f"keep it under {FEEDBACK_WORDS_MAX} characters")
+        location = body.get("location") or {}
+        if not isinstance(location, dict):
+            raise ApiError(400, "location must be an object")
+        loc = {k: str(v).strip() for k, v in location.items() if k in
+               ("route", "view", "subject_id", "subject_type", "step_id", "action", "job_id") and str(v or "").strip()}
+        # A report about a subject or step that is not there is a mistake, not a report.
+        if loc.get("subject_id") and not self.store.exists(loc["subject_id"]):
+            raise ApiError(400, f"no subject {loc['subject_id']}")
+        if loc.get("subject_id") and loc.get("step_id"):
+            doc = self._load(loc["subject_id"])
+            if not any(s["id"] == loc["step_id"] for s in flow.plan(self.game, doc["type"])):
+                raise ApiError(400, f"no step {loc['step_id']} on a {doc['type']}")
+        folder = self.feedback_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        for _ in range(8):
+            rid = secrets.token_hex(4)
+            path = folder / f"{now_minute()[:10]}-{rid}.json"
+            if not path.exists():
+                break
+        else:
+            raise ApiError(500, "could not pick a report id")
+        record = {"schema": FEEDBACK_SCHEMA, "id": rid, "kind": kind, "words": words,
+                  "where": self._feedback_where(loc), "location": loc,
+                  "simulated": bool(self.simulated), "game": self.game.name,
+                  "by": str(body.get("by") or who() or "") or None, "at": now_minute(), "state": "new",
+                  "seen_by": None, "seen_at": None}
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(path)
+        return {"report": record}
+
+    def feedback_seen(self, report_id: str, body: dict | None = None) -> dict:
+        path = next((p for p in sorted(self.feedback_dir().glob(f"*-{report_id}.json"))), None) \
+            if self.feedback_dir().is_dir() else None
+        if path is None:
+            raise ApiError(404, "no such report")
+        record = self._read_feedback(path)
+        if record is None:
+            raise ApiError(500, "that report is damaged")
+        if record.get("state") != "seen":
+            record["state"] = "seen"
+            record["seen_by"] = str((body or {}).get("by") or who() or "") or None
+            record["seen_at"] = now_minute()
+            tmp = path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+            tmp.replace(path)
+        return {"report": record}
 
     def ask_about(self, cmd: str, subject_id: str | None, step: str | None) -> dict:
         """What one "Did that work?" answer marks: the action on this step, and the workflow it ran."""
