@@ -1,8 +1,9 @@
 // Working / Broken / Untested marks and notes (status.json on the PC). Untested things still run;
 // after a run the studio asks "Did that work?" and the answer lands in the Build list.
-import { get, post } from "./api.js";
+import { fileUrl, get, post } from "./api.js";
 import { app } from "./state.js";
 import { closeSheet, h, openSheet, showError, toast, when } from "./ui.js";
+import { checkTrait, checkerMissSheet } from "./views_feedback.js";
 
 export const MARK = { working: "Working", broken: "Broken", untested: "Untested" };
 const MARK_ABOUT = {
@@ -126,9 +127,30 @@ export function askCard(job, { onDone, compact } = {}) {
     toast(state === "working" ? "Marked working" : state === "broken" ? "Marked broken. It is at the top of the Build list." : "OK");
     onDone && onDone(res.data);
   };
+  // The pictures this job made or checked, with their checklist traits. A picture
+  // with a review offers "The checker missed this", the same sheet as the results
+  // view; a picture with no review yet has nothing for the checker to have missed.
+  const picRows = (job.pictures || []).filter((p) => p && p.path).map((pic) => {
+    const checks = pic.checks || [];
+    const passed = (c) => c.pass !== false && c.ok !== false && c.result !== "fail";
+    const traitLine = (c) => {
+      const { label } = checkTrait(c, pic.clauses || {});
+      const reason = c.reason || c.note || c.why || "";
+      return h("li", {}, h("b", {}, label), ` — checker ${passed(c) ? "passed" : "failed"} it${reason ? ` — ${reason}` : ""}`);
+    };
+    return h("div", { class: "card" },
+      h("img", { class: "big-img", src: fileUrl(pic.path, pic.mtime), alt: "picture" }),
+      checks.length
+        ? h("ul", { class: "small" }, checks.map(traitLine))
+        : h("p", { class: "small muted" }, "No checklist review for this picture yet."),
+      checks.length ? h("button", { class: "btn ghost full", onclick: () => checkerMissSheet({
+        sid: job.subject, stepId: job.step, image: pic.path, checks, clauses: pic.clauses || {},
+      }) }, "The checker missed this") : null);
+  });
   return h("div", { class: compact ? "" : "card ask-card" },
     h("h2", {}, "Did that work?"),
     h("p", { class: "small muted" }, "Your answer goes on the Build list, so whoever sets things up knows what to fix first."),
+    ...picRows,
     setup ? h("p", { class: "small" }, "It used: ", h("b", {}, setup.label)) : null,
     setup ? h("label", { class: "check card" }, markModel, h("span", {}, h("b", {}, "Mark the model too"),
       h("small", { class: "help" }, " On: your answer marks this step's action and the model setup it used. Off: only the action is marked."))) : null,
