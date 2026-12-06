@@ -21,15 +21,10 @@ Welcome! The short version, for any agent (and the humans who steer them). Detai
    - Never commit secrets; never force-push; never edit generated files by hand (`dd build-list` regenerates them).
 4. **Verify** (CI runs the same; one entry point for the PR-path checks):
    ```
-   python tools/check_pr.py        # affected unit tests + the guards that are never skipped
-   python tools/check_pr.py --full # the whole unit suite (what CI runs on a push to main)
-   python -m unittest discover -s tests/unit -t .
-   python dd.py check --game tests/fixtures/minigame
-   python tools/release_check.py
-   python dd.py build-list --roadmap --check && python dd.py build-list --game tests/fixtures/minigame --check
-   python tests/e2e/e2e.py        # if you touched the studio (phone size); add screenshots to the PR
+   python tools/check_pr.py  # affected unit tests + the guards that are never skipped
+   python tests/e2e/e2e.py  # if you touched the studio (phone size); add screenshots to the PR
    ```
-   A PR runs the affected tests only, and e2e only when the studio or the e2e run changed; the full suite runs nightly (~2am Central) and on pushes to main.
+   A PR runs the affected tests only, and e2e only when the studio or the e2e run changed; the full suite runs nightly (~2am Central) and on pushes to main. `python tools/check_pr.py --full` runs the whole unit suite (what CI runs on a push to main).
 5. **Mark the PR ready for review**, with `Closes #N`, a short summary, the verification output, and screenshots for UI changes.
 6. **Report to your human:** the PR link, what changed, and what is left. If you are stopping early, push what you have and `/release` the issue so the next agent can continue from your PR.
 
