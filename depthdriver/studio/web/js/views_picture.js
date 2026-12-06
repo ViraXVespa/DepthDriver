@@ -5,6 +5,7 @@ import * as jobs from "./jobs.js";
 import { app, command, go } from "./state.js";
 import { choose, errorBox, h, haptic, showError, toast, when } from "./ui.js";
 import { checkCard } from "./views_subject.js";
+import { checkerMissSheet } from "./views_feedback.js";
 import {
   actionLabel, details, gateText, guarded, human, loadSubject, notReady, PICTURE_STATE, pictureName, techRows, VIEW_WORD,
 } from "./subject_ui.js";
@@ -78,6 +79,11 @@ export async function picture({ params, query }) {
         h("button", { class: "btn good", onclick: () => setState("approved") }, "Approve"),
         h("button", { class: "btn bad", onclick: () => setState("rejected") }, "Reject"),
         h("button", { class: "btn primary", onclick: () => regenerate(sid, stepId, pic) }, "Regenerate")),
+      pic.kind === "still" ? h("button", { class: "btn ghost full", onclick: () => checkerMissSheet({
+        sid, stepId, image: pic.path,
+        checks: checks.flatMap((r) => r.checks || []),
+        clauses: Object.assign({}, ...checks.map((r) => r.clauses || {})),
+      }) }, "The checker missed this") : null,
       pic.state === "rejected" ? h("button", { class: "btn full", onclick: () => setState("hidden") }, "Hide it") : null,
       pic.state !== "pending" ? h("button", { class: "btn ghost full", onclick: () => setState("pending") }, pic.state === "hidden" ? "Show it again" : "Undo") : null] : null,
     h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older")),
