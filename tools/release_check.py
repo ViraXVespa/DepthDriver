@@ -9,7 +9,8 @@ Checks every file git would publish (tracked plus untracked-but-not-ignored):
                   and .depthdriver-denylist (untracked, plain words, one per line; optional)
   workflows       saved ComfyUI workflows are UI format and carry no absolute paths
   big files       model weights and anything over 1 MB
-  pictures        only README screenshots, only in docs/media/, each under 400 KB and 4 MB together
+  pictures        only README screenshots in docs/media/ and the published demo's fixture pictures in demo/files/,
+                  each under 400 KB; README pictures together under 4 MB (demo pictures do not count toward that total)
                   (pictures are not text, so nothing can scan them for game words: shoot them on a made-up game)
   scratch         nothing from a wip/ folder or the practice store (_sim) is published
   generated       docs/ROADMAP.md and the fixture game's BUILD.md match `dd build-list`
@@ -32,7 +33,8 @@ ALLOW = "release-check: allow"
 MAX_BYTES = 1024 * 1024
 IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 MEDIA_DIR = "docs/media/"
-MEDIA_MAX = 400 * 1024       # one README picture
+DEMO_DIR = "demo/files/"  # the published Pages demo's fixture pictures (practice mode, not game art)
+MEDIA_MAX = 400 * 1024       # one picture (README or demo)
 MEDIA_TOTAL = 4 * 1024 * 1024  # every README picture together
 WEIGHTS = {".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".onnx"}
 SECRETS = [
@@ -148,9 +150,14 @@ def stale_packages() -> list[str]:
 
 
 def media_problem(rel: str, size: int) -> list[str]:
-    """Pictures go only in docs/media/ (README screenshots), each one small. Game art never goes in this repo."""
-    if not rel.startswith(MEDIA_DIR):
-        return [f"{rel}: pictures belong in {MEDIA_DIR} (README screenshots only; game art stays in the game repo)"]
+    """Pictures go only in docs/media/ (README screenshots) or demo/files/ (the published demo's fixture pictures), each one small. Game art never goes in this repo.
+
+    demo/ is a published artifact, so its pictures are allowed: they are practice-mode fixture pictures,
+    not game art and not README screenshots. They share the per-file cap but do not count toward the
+    docs/media/ total (main() only adds docs/media/ pictures to the total).
+    """
+    if not rel.startswith(MEDIA_DIR) and not rel.startswith(DEMO_DIR):
+        return [f"{rel}: pictures belong in {MEDIA_DIR} (README screenshots) or {DEMO_DIR} (demo fixture pictures); game art stays in the game repo"]
     if size > MEDIA_MAX:
         return [f"{rel}: {size // 1024} KB is over the {MEDIA_MAX // 1024} KB limit for one picture (optimize it)"]
     return []

@@ -50,6 +50,11 @@ class ReleaseCheck(unittest.TestCase):
         self.assertEqual(rc.media_problem("docs/media/home.png", 120 * 1024), [])
         self.assertIn("over the 400 KB", rc.media_problem("docs/media/home.png", 500 * 1024)[0])
         self.assertIn("belong in docs/media/", rc.media_problem("depthdriver/templates/art.png", 10)[0])
+        # The published demo's fixture pictures live in demo/files/, not docs/media/.
+        self.assertEqual(rc.media_problem("demo/files/hero-1.png", 5 * 1024), [])
+        self.assertIn("over the 400 KB", rc.media_problem("demo/files/hero-1.png", 500 * 1024)[0])
+        # Anywhere else under demo/ is still refused: only demo/files/ is allowed.
+        self.assertIn("belong in docs/media/", rc.media_problem("demo/hero-1.png", 10)[0])
 
     def test_generated_files_must_be_current(self):
         from unittest import mock
