@@ -20,6 +20,8 @@ from depthdriver.style import packs as packs_mod
 
 DEFAULT_CHECKS = PKG_DIR / "templates" / "game" / "depthdriver" / "style" / "checks.yaml"
 SPECIAL_STEPS = ("start", "export")
+# style_for's default: use the game's own pack. (None passed explicitly means no pack.)
+_USE_GAME_PACK = object()
 
 
 @dataclass
@@ -127,7 +129,7 @@ class Game:
         return self.recipes.get(f"{type_id}/{step}")
 
     # ---- style lock ----------------------------------------------------------------
-    def style_for(self, type_id: str, pack: dict | None = None) -> dict:
+    def style_for(self, type_id: str, pack: dict | None = _USE_GAME_PACK) -> dict:
         """Game-wide style plus the per-type override (extend by default, or replace).
 
         The pack's defaults sit underneath both: its prompt and avoid-list come first, then
@@ -136,10 +138,11 @@ class Game:
         filled with the game's export sizes. Refs from the pack resolve against the pack's
         folder and come after the game's and the type's. LoRAs are game, then type, then pack
         (the game's entry wins a repeated name, matching the game-over-type rule). Palette:
-        type, then game, then pack — first non-empty wins. `pack=None` means the game's own
-        pack; pass a pack to apply a different one (practice mode does this). The result
-        names the pack it used, or None when there is none."""
-        pack = self.pack if pack is None else pack
+        type, then game, then pack — first non-empty wins. `pack` defaults to the game's own
+        pack; pass None for no pack (practice mode does this when its pick clears the pack).
+        The result names the pack it used, or None when there is none."""
+        if pack is _USE_GAME_PACK:
+            pack = self.pack
         style = self.config.get("style") or {}
         over = (style.get("types") or {}).get(type_id) or {}
         replace = over.get("mode") == "replace"
@@ -160,8 +163,15 @@ class Game:
                                 + list(over.get("loras") or []) + list((pack or {}).get("loras") or []))
         pack_info = ({"id": pack.get("id"), "version": pack.get("version"), "label": pack.get("label", ""),
                       "preview": pack.get("preview", "smooth"), "path": pack.get("_path") or ""} if pack else None)
+        palette = over.get("palette") or style.get("palette") or ""
+        if not palette and pack:
+            raw = pack.get("palette") or ""
+            folder = pack.get("_dir")
+            # A pack palette that is a file in the pack's folder resolves against that folder;
+            # a hex list stays as written.
+            palette = str(Path(folder) / raw) if folder and raw and (Path(folder) / raw).is_file() else raw
         return {"prompt": join("prompt"), "negative": join("negative"), "refs": refs,
-                "palette": over.get("palette") or style.get("palette") or (pack or {}).get("palette") or "",
+                "palette": palette,
                 "apply_refs_to": list(style.get("apply_refs_to") or []), "mode": "replace" if replace else "extend",
                 "loras": loras, "pack": pack_info}
 

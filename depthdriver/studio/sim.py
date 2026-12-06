@@ -103,8 +103,23 @@ class SimBackend(Backend):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(loras, indent=2) + "\n", encoding="utf-8")
 
+    def _practice_pack_path(self) -> Path:
+        return self.layout.subjects.parent / "pack.json"
+
+    def _practice_pack(self) -> dict | None:
+        try:
+            data = json.loads(self._practice_pack_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _set_practice_pack(self, ref: str | None) -> None:
+        path = self._practice_pack_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"pack": ref}, indent=2) + "\n", encoding="utf-8")
+
     def body_for(self, cmd: str, subject_id: str | None, args: dict):
-        fn = getattr(self, f"_sim_{cmd}", None)
+        fn = getattr(self, f"_sim_{cmd.replace('-', '_')}", None)
         if fn is None:
             raise ApiError(400, f"no practice version of {cmd}")
         return lambda job: fn(job, subject_id, args)
@@ -425,6 +440,14 @@ class SimBackend(Backend):
         self._step(job, f"Shrink to {size} and keep the palette", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-pixel")], job), "simulated": True}
 
+    def _sim_palette_snap(self, job: Job, sid: str, args: dict) -> dict:
+        doc = self._load(sid) if sid else None
+        spec = (self.game.style_for(doc["type"], pack=self.active_pack()).get("palette") if doc else None) or None
+        if not spec:
+            raise ApiError(400, "no palette to snap to — set one in the style lock first")
+        self._step(job, "Snap to the palette", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-snap")], job), "simulated": True}
+
     def _sim_sheet(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("canvas_px") or 128)
         self._step(job, "Packing approved clips", 50)
@@ -453,4 +476,4 @@ class SimBackend(Backend):
                 "exported_at": exported["exported_at"], "bypassed": hard if args.get("bypass") else [], "simulated": True}
 
 
-assert set(catalog.actions()) <= {n[5:] for n in dir(SimBackend) if n.startswith("_sim_")}
+assert set(catalog.actions()) <= {n[5:].replace("_", "-") for n in dir(SimBackend) if n.startswith("_sim_")}
