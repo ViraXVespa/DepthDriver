@@ -10,6 +10,7 @@ from unittest import mock
 
 from depthdriver.config.load import load_game
 from depthdriver.studio import fakes
+from depthdriver.studio.backend import Backend
 from depthdriver.studio.server import make_api, make_server, simulate_on
 from tests.helpers import REPO, cleanup, fresh_game
 from tests.walk import Walk
@@ -1597,6 +1598,62 @@ class Pin(unittest.TestCase):
         self.assertEqual(json.loads(data)["game"], "Minigame")
         self.assertEqual(self.req("GET", "/api/studio/info", cookie="dd_pin=forged")[0], 401)
         self.assertEqual(self.req("GET", "/api/studio/file?path=x", cookie="dd_pin=forged")[0], 401)
+
+
+class PlainWordsAndGroups(unittest.TestCase):
+    """The UX pass: check results speak the checklist's own plain words (never a raw id),
+    and the Verify queue arrives grouped so the screen can fold it into sections."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.backend = Backend(load_game(self.root))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_check_labels_come_from_the_checklist(self):
+        labels = self.backend.check_labels()
+        self.assertEqual(labels["no_text"], "No letters, numbers, or watermark")
+        self.assertEqual(labels["magenta"], "A flat magenta background")
+        self.assertEqual(labels["one_thing"], "Exactly one subject")
+
+    def test_reviews_carry_plain_labels(self):
+        folder = self.backend.wip() / "review"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "hero-isolated.json").write_text(json.dumps({
+            "verdict": "fail", "role": "isolated", "image": "hero.png", "clauses": {},
+            "checks": [{"id": "no_text", "pass": False, "reason": "There is a caption."},
+                       {"id": "not_a_real_check", "pass": True, "reason": ""}]}), encoding="utf-8")
+        (review,) = self.backend.reviews({"id": "hero"})
+        by_id = {c["id"]: c for c in review["checks"]}
+        self.assertEqual(by_id["no_text"]["label"], "No letters, numbers, or watermark")
+        self.assertNotIn("label", by_id["not_a_real_check"])
+
+    def test_verify_rows_carry_groups(self):
+        data = self.backend.verify()
+        self.assertTrue(data["pending"])
+        for row in data["pending"]:
+            self.assertTrue(row["group"], row)
+        wf_groups = {r["group"] for r in data["pending"] if r["kind"] == "workflow"}
+        self.assertIn("Pictures", wf_groups)
+        kinds = {}
+        for r in data["pending"]:
+            kinds.setdefault(r["kind"], r)
+        self.assertIn(">", kinds["action"]["group"])
+        self.assertEqual(kinds["kind"]["group"], "Step kinds")
+
+    def test_checker_miss_surfaces_use_plain_labels(self):
+        self.backend.file_feedback({"kind": "checker-miss", "words": "There is a caption.",
+                                    "trait": "no_text", "location": {}})
+        (count,) = self.backend.checker_miss_counts()
+        self.assertEqual(count["trait"], "no_text")
+        self.assertEqual(count["label"], "No letters, numbers, or watermark")
+        (report,) = self.backend.feedback_list()
+        self.assertEqual(report["trait_label"], "No letters, numbers, or watermark")
+
+    def test_info_carries_role_abouts(self):
+        info = self.backend.info()
+        self.assertEqual(info["role_about"]["isolated"], "One subject on a flat magenta field.")
 
 
 if __name__ == "__main__":
