@@ -263,6 +263,24 @@ class McpCase(unittest.TestCase):
         self.assertEqual(len(out["broken"]), 1)
         self.assertIn("unknown brick schema", out["broken"][0]["problem"])
 
+    def test_check_tool_returns_the_same_result_as_dd_check(self):
+        out = self.call("check", {})
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["problems"], [])
+        self.assertGreater(out["counts"]["types"], 0)
+        self.assertEqual(out["game"], self.game.name)
+
+    def test_check_tool_reports_a_bad_recipe(self):
+        recipe = self.root / "depthdriver" / "recipes" / "coin" / "art.yaml"
+        recipe.write_text("schema: dd.recipe/1\nrole: isolated\nprompt: One coin.\n"
+                          "ops:\n- {op: fit}\n- {op: unknown-op}\nprepare: [no-such-preset]\n",
+                          encoding="utf-8")
+        self.game = load_game(self.root)
+        self.backend = Backend(self.game)
+        out = self.call("check", {})
+        self.assertFalse(out["ok"])
+        self.assertTrue(any("unknown-op" in p for p in out["problems"]), out["problems"])
+
     def test_build_and_roadmap(self):
         build = self.call("build", {})
         self.assertIn("untested", build["counts"])
