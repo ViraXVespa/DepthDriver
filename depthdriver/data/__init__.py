@@ -24,6 +24,7 @@ from pathlib import Path
 from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
+from depthdriver.core import chain
 from depthdriver.core.store import Store, _write
 from depthdriver import yamlio
 
@@ -178,13 +179,41 @@ def _parse_list_value(value: object) -> list[str]:
     raise ValueError("tags want words, separated by commas")
 
 
+def set_chain_edits(store: Store, type_id: str, subject_id: str, edits: object,
+                    by: str | None = None) -> dict:
+    """Replace a subject's chain edits — the same edits the studio's steps editor
+    writes (`bypass`, `remove`, `move`, `insert`, `params`, `link`, `unlink`).
+
+    The edits must fit the subject's chain: `chain.apply_edits` names the first
+    problem in plain words and nothing is written. An empty list takes the
+    chain off the record, so the subject follows its type again. Cable problems
+    the edits cause are `dd check`'s to name (its sweep walks every subject's
+    chain), the same division as saving a record by hand.
+    """
+    doc = get(store, type_id, subject_id)
+    if edits in (None, []):
+        doc.pop("chain", None)
+    else:
+        if not isinstance(edits, list):
+            raise ValueError("chain edits must be a list of changes")
+        _, problems = chain.apply_edits(store.game, type_id, edits)
+        if problems:
+            raise ValueError(problems[0])
+        doc["chain"] = {"edits": copy.deepcopy(edits)}
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
 def set_field(store: Store, type_id: str, subject_id: str, path: str,
               value: object, by: str | None = None) -> dict:
     """Set one facet field (`lore.description`) or a whole list facet (`tags`).
 
     The value must fit the field the type declares; anything else is refused
-    in plain words and nothing is written.
+    in plain words and nothing is written. The path `chain.edits` sets the
+    subject's chain edits instead (a list of changes; see `set_chain_edits`).
     """
+    if path and path.strip() == "chain.edits":
+        return set_chain_edits(store, type_id, subject_id, value, by=by)
     if not path or not path.strip():
         raise ValueError("say which facet field to set, for example lore.description")
     parts = path.strip().split(".")

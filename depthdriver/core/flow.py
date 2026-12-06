@@ -37,25 +37,40 @@ def label(game: Game, type_id: str, step_id: str) -> str:
 
 
 def plan(game: Game, type_id: str, edits: object = None) -> list[dict]:
-    """The type's steps in order, after a subject's own chain edits (None = as the type says)."""
+    """The type's steps in order, after a subject's own chain edits (None = as the type says).
+
+    The pack's default steps are steps in the plan too, and so are steps a subject's
+    edits inserted: every row can hold pictures, take a job and be approved, so a pack
+    step gates the steps after it exactly like a type step does — and it asks for no
+    fields and no pictures, so approving it is never blocked and it can never hold a
+    subject up for good. A row says where it came from (`source`: "type", "pack" or
+    "added"), the kind of a pack or added step, its settings (`params`, after any
+    link) and the step it takes its settings from (`link`)."""
     makers = picture_makers()
     rows = []
     order, _problems = chain.apply_edits(game, type_id, edits)
     for entry in order:
         sid = entry["id"]
-        spec = game.step_spec(type_id, sid)
+        if entry["source"] == "type":
+            spec = game.step_spec(type_id, sid)
+            fields, needs, group = spec["fields"], list(spec["needs"]), spec.get("group")
+            open_question = spec.get("open_question")
+        else:
+            fields, needs, group, open_question = [], [], None, None
         if sid in ("start", "export"):
             kind = sid
-        elif any(a in makers for a in spec["actions"]):
+        elif any(a in makers for a in entry["actions"]):
             kind = "pictures"
         else:
             kind = "fields"
-        rows.append({"id": sid, "label": label(game, type_id, sid), "kind": kind, "actions": list(spec["actions"]),
-                     "needs": list(spec["needs"]), "group": spec.get("group"), "open_question": spec.get("open_question"),
-                     "stage": chain.stage_for(game, type_id, sid),
-                     "stage_label": chain.STAGE_LABELS[chain.stage_for(game, type_id, sid)],
-                     "bypassed": entry["bypassed"],
-                     "fields": spec["fields"]})
+        rows.append({"id": sid, "label": entry["label"], "kind": kind, "actions": list(entry["actions"]),
+                     "needs": needs, "group": group, "open_question": open_question,
+                     "stage": entry["stage"],
+                     "stage_label": chain.STAGE_LABELS[entry["stage"]],
+                     "bypassed": entry["bypassed"], "source": entry["source"], "step_kind": entry["kind"],
+                     "params": entry["params"], "link": entry["link"],
+                     "brick": entry["brick"], "as": entry["as"],
+                     "fields": fields})
     return rows
 
 
@@ -120,6 +135,7 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
     ui = doc.get("studio") or {}
     marks = ui.get("steps") or {}
     rows = plan(game, doc["type"], (doc.get("chain") or {}).get("edits"))
+    labels = {r["id"]: r["label"] for r in rows}
     out: list[dict] = []
     blocked_by: str | None = None
     group_gate: dict[str, str | None] = {}
@@ -149,7 +165,7 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
         gate = group_gate.setdefault(grp, blocked_by) if grp else blocked_by
         blocker, lack = (None, []) if (done_at or row.get("bypassed")) else _blocker(row, mine, data or {}, doc.get("facets"))
         out.append({**row, "status": status, "done_at": done_at or None, "available": gate is None and not row.get("bypassed"),
-                    "blocked_by": gate, "blocked_by_label": label(game, doc["type"], gate) if gate else None,
+                    "blocked_by": gate, "blocked_by_label": labels.get(gate) if gate else None,
                     "pictures": len(live), "pending": len(pending), "approved": len(approved),
                     "job": busy.get(sid), "can_finish": gate is None and not done_at and not row.get("bypassed") and blocker is None and sid != "export",
                     "finish_blocker": blocker, "finish_missing": lack, "stale": False, "stale_because": None,

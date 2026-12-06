@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from depthdriver import CONFIG_NAME, PKG_DIR, yamlio
+from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.config.schema import validate
 from depthdriver.core import catalog, chain
 from depthdriver.style import packs as packs_mod
@@ -415,6 +416,147 @@ def set_model_pick(root: Path, kind: str, wid: str | None) -> bool:
     return True
 
 
+_DROP = object()
+
+
+def _substitute(node: object, values: dict, where: str, problems: list[str]) -> object:
+    """Fill `{param: name}` placeholders in a brick step from the include's values.
+
+    A placeholder whose setting has no value is a problem in plain words, and the
+    key it sits under is dropped so loading can go on."""
+    if isinstance(node, dict):
+        if set(node) == {"param"}:
+            name = node["param"]
+            if name in values:
+                return copy.deepcopy(values[name])
+            problems.append(f"{where}: the brick setting {name!r} has no value here")
+            return _DROP
+        out = {}
+        for key, value in node.items():
+            got = _substitute(value, values, where, problems)
+            if got is not _DROP:
+                out[key] = got
+        return out
+    if isinstance(node, list):
+        out = []
+        for value in node:
+            got = _substitute(value, values, where, problems)
+            if got is not _DROP:
+                out.append(got)
+        return out
+    return node
+
+
+def _brick_values(game: Game, brick: dict, entry: dict, where: str, problems: list[str]) -> dict:
+    """An include's settings for one brick: the `with` values over the brick's
+    defaults; a `from_list` setting reads the game's list of that name."""
+    declared = brick.get("params") or {}
+    given = entry.get("with") or {}
+    values: dict = {}
+    for name, spec in declared.items():
+        spec = spec if isinstance(spec, dict) else {}
+        if name in given:
+            values[name] = given[name]
+        elif "default" in spec:
+            values[name] = spec["default"]
+        elif spec.get("from_list"):
+            lst = game.lists.get(spec["from_list"])
+            if lst is None:
+                problems.append(f"{where}: the brick setting {name!r} reads the list {spec['from_list']!r}, which this game does not have")
+            else:
+                values[name] = lst
+        elif spec.get("required"):
+            problems.append(f"{where}: the brick needs a value for {name!r} — set it in the include's 'with'")
+    for name in given:
+        if name not in declared:
+            problems.append(f"{where}: the brick has no setting called {name!r}")
+    return values
+
+
+def _expand_include(game: Game, entry: dict, type_id: str, problems: list[str], seen_as: set) -> list[dict]:
+    """One `include:` line as the brick's steps, ids prefixed with the `as` name."""
+    ref = entry.get("include")
+    where = f"types/{type_id}.yaml include {ref!r}"
+    try:
+        brick = bricks_mod.resolve_brick(game.root, ref)
+    except ValueError as exc:
+        problems.append(f"{where}: {exc}")
+        return []
+    as_name = entry.get("as") or brick.get("id")
+    if not isinstance(as_name, str) or not as_name:
+        problems.append(f"{where}: 'as' must be a name")
+        return []
+    if as_name in seen_as:
+        problems.append(f"{where}: the name {as_name!r} is already used by another include in this type")
+        return []
+    seen_as.add(as_name)
+    values = _brick_values(game, brick, entry, where, problems)
+    version = str(brick.get("version") or "1.0.0")
+    steps: list[dict] = []
+    for raw in brick.get("steps") or []:
+        if not isinstance(raw, dict) or not raw.get("id"):
+            problems.append(f"{where}: a step of brick {brick.get('id')!r} has no id")
+            continue
+        step = _substitute(copy.deepcopy(raw), values, where, problems)
+        step["id"] = f"{as_name}.{raw['id']}"
+        step["brick"] = f"{brick.get('id')}@{version}"
+        step["as"] = as_name
+        step.setdefault("fields", [])
+        steps.append(step)
+    for key, over in (entry.get("override") or {}).items():
+        step = next((s for s in steps if s["id"] == key), None)
+        if step is None:
+            problems.append(f"{where}: the override names {key!r}, which is not one of this brick's steps here")
+            continue
+        if not isinstance(over, dict):
+            problems.append(f"{where}: the override for {key!r} must be an object")
+            continue
+        if over.get("label"):
+            step["label"] = over["label"]
+        for extra in over.get("fields") or []:
+            step["fields"].append(extra)
+        for fname, want in (over.get("required") or {}).items():
+            field = next((f for f in step["fields"] if isinstance(f, dict) and f.get("key") == fname), None)
+            if field is None:
+                problems.append(f"{where}: the override names field {fname!r}, which {key} does not have")
+            elif want:
+                field["required"] = True
+            elif field.get("required"):
+                problems.append(f"{where}: the override cannot make {fname!r} optional — the brick needs it")
+    return steps
+
+
+def _expand_type_steps(game: Game, doc: dict, type_id: str, problems: list[str]) -> list[dict]:
+    """A type's steps with its `include:` lines expanded (bricks.md §1.3).
+
+    Expansion is at load time and deterministic: a brick's steps take the include
+    line's place, or sit after the step its `after` names; their ids are prefixed
+    with the include's `as` name; `{param:}` placeholders are filled from the
+    include's `with` and the brick's defaults; each step is tagged with the brick
+    and version it came from. From here on, the studio, the Build list and the
+    store see plain steps."""
+    out: list[dict] = []
+    held: list[tuple[object, list[dict]]] = []
+    seen_as: set = set()
+    for entry in doc["steps"]:
+        if not isinstance(entry, dict) or "include" not in entry:
+            out.append(entry)
+            continue
+        steps = _expand_include(game, entry, type_id, problems, seen_as)
+        if entry.get("after"):
+            held.append((entry["after"], steps))
+        else:
+            out.extend(steps)
+    for after, steps in held:
+        at = next((i for i, s in enumerate(out) if isinstance(s, dict) and s.get("id") == after), None)
+        if at is None:
+            problems.append(f"types/{type_id}.yaml: an include sits after {after!r}, which is not a step of this type")
+            out.extend(steps)
+        else:
+            out[at + 1:at + 1] = steps
+    return out
+
+
 def load_game(root: Path) -> Game:
     root = Path(root).resolve()
     problems: list[str] = []
@@ -486,6 +628,7 @@ def load_game(root: Path) -> Game:
         if t not in raw_types:
             continue
         doc = copy.deepcopy(raw_types[t])
+        doc["steps"] = _expand_type_steps(game, doc, t, problems)
         seen = set()
         for st in doc["steps"]:
             where = f"types/{t}.yaml step {st['id']}"

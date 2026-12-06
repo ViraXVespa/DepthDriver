@@ -132,6 +132,9 @@ mostly prose in `design/`.
   lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --chance 0.25`, `dd data graph
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
   `dd data tags <type>/<id>` (the tags a prompt can reference for one subject). Every write goes through the same validation the studio uses.
+- A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
+  subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
+  anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
 - **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
   all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
   enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a

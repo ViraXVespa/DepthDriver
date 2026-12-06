@@ -126,6 +126,56 @@ class ClientNoServer(unittest.TestCase):
             c.queue({})
 
 
+class Splice(unittest.TestCase):
+    """S2's compile: saved workflows spliced into one, each step's picture feeding the next."""
+
+    @staticmethod
+    def _doc(save: bool = True) -> dict:
+        nodes = [
+            {"id": 1, "type": "LoadImage", "title": "DD:image",
+             "inputs": [{"name": "image", "link": None}],
+             "outputs": [{"name": "IMAGE", "type": "IMAGE", "slot_index": 0, "links": [1]}],
+             "properties": {"dd_widgets": ["image"]}, "widgets_values": ["dd-input.png"]},
+            {"id": 2, "type": "WorkFoo", "title": "DD:prompt",
+             "inputs": [{"name": "image", "type": "IMAGE", "link": 1}, {"name": "text", "type": "STRING", "link": None, "widget": {"name": "text"}}],
+             "outputs": [{"name": "IMAGE", "type": "IMAGE", "slot_index": 0, "links": [2]}],
+             "properties": {"dd_widgets": ["text"]}, "widgets_values": [""]},
+        ]
+        links = [[1, 1, 0, 2, 0, "IMAGE"]]
+        if save:
+            nodes.append({"id": 3, "type": "SaveImage", "title": "DD:save",
+                          "inputs": [{"name": "images", "type": "IMAGE", "link": 2}],
+                          "outputs": [],
+                          "properties": {"dd_widgets": ["filename_prefix"]}, "widgets_values": ["dd/x"]})
+            links.append([2, 2, 0, 3, 0, "IMAGE"])
+        return {"id": "w", "revision": 0, "last_node_id": 3, "last_link_id": len(links),
+                "nodes": nodes, "links": links, "groups": [], "config": {}, "extra": {}, "version": 0.4}
+
+    def test_two_steps_become_one_workflow(self):
+        out = W.splice([("one", self._doc()), ("two", self._doc())])
+        nodes = {n["id"]: n for n in out["nodes"]}
+        self.assertEqual(len(nodes), 4)  # one's save and two's picture input are gone
+        self.assertEqual(len([n for n in nodes.values() if n["type"] == "SaveImage"]), 1)
+        self.assertEqual(len([n for n in nodes.values() if n["type"] == "LoadImage"]), 1)
+        self.assertEqual(W.inputs(out), ["DD:one.image", "DD:one.prompt", "DD:two.prompt", "DD:two.save"])
+        two = next(n for n in nodes.values() if n.get("title") == "DD:two.prompt")
+        link = two["inputs"][0]["link"]
+        row = next(r for r in out["links"] if r[0] == link)
+        one = next(n for n in nodes.values() if n.get("title") == "DD:one.prompt")
+        self.assertEqual((row[1], row[3]), (one["id"], two["id"]), "two reads the picture one made")
+        ids = [r[0] for r in out["links"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(out["extra"]["dd_compiled"], ["one", "two"])
+
+    def test_a_step_that_saves_nothing_cannot_feed_the_next(self):
+        with self.assertRaisesRegex(W.WorkflowError, "saves none"):
+            W.splice([("one", self._doc(save=False)), ("two", self._doc())])
+
+    def test_nothing_to_splice(self):
+        with self.assertRaisesRegex(W.WorkflowError, "nothing to splice"):
+            W.splice([])
+
+
 class SavedWorkflows(unittest.TestCase):
     def test_every_catalog_file_loads_and_fills(self):
         for w in catalog.workflows():
