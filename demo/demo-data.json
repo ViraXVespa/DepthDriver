@@ -577,6 +577,7 @@
         "simulated": true,
         "state": "new",
         "trait": "Exactly one subject",
+        "trait_label": "Exactly one subject",
         "where": "Sim Hero \u203a Body",
         "words": "Demo report: the checker passed this, but there are two figures in the picture."
       },
@@ -2890,6 +2891,12 @@
     "reserved": [
       "keeper"
     ],
+    "role_about": {
+      "fill": "One material that fills the frame. Not a cut-out on magenta.",
+      "isolated": "One subject on a flat magenta field.",
+      "place": "A view of a location. Not a cut-out icon.",
+      "plan": "A top-down plan of rooms and halls. Not a perspective painting."
+    },
     "roles": [
       "fill",
       "isolated",
@@ -4919,21 +4926,25 @@
           "checks": [
             {
               "id": "one_thing",
+              "label": "Exactly one subject",
               "pass": true,
               "reason": ""
             },
             {
               "id": "magenta",
+              "label": "A flat magenta background",
               "pass": true,
               "reason": ""
             },
             {
               "id": "no_text",
+              "label": "No letters, numbers, or watermark",
               "pass": true,
               "reason": ""
             },
             {
               "id": "no_border",
+              "label": "No frame and no border",
               "pass": true,
               "reason": ""
             }
@@ -6827,6 +6838,7 @@
     "pending": [
       {
         "about": "Qwen Image 2.1 int8 edit",
+        "group": "Changing pictures",
         "how": "Run a step that uses Change a picture (Qwen Image) once, look at what it makes, then say if it worked.",
         "key": "qwen-int8-edit",
         "kind": "workflow",
@@ -6835,6 +6847,7 @@
       },
       {
         "about": "Qwen Image 2.1 bf16",
+        "group": "Pictures",
         "how": "Run a step that uses Picture from a description (Qwen Image, full size) once, look at what it makes, then say if it worked.",
         "key": "qwen-bf16",
         "kind": "workflow",
@@ -6843,6 +6856,7 @@
       },
       {
         "about": "Qwen Image 2.1 bf16 edit",
+        "group": "Changing pictures",
         "how": "Run a step that uses Change a picture (Qwen Image, full size) once, look at what it makes, then say if it worked.",
         "key": "qwen-bf16-edit",
         "kind": "workflow",
@@ -6851,6 +6865,7 @@
       },
       {
         "about": "Flux 2 Klein base 4B fp8",
+        "group": "Pictures from several references",
         "how": "Run a step that uses Picture from a description (Flux 2 Klein) once, look at what it makes, then say if it worked.",
         "key": "klein-base-4b",
         "kind": "workflow",
@@ -6859,6 +6874,7 @@
       },
       {
         "about": "Flux 2 Klein base 4B fp8",
+        "group": "Changing pictures",
         "how": "Run a step that uses Change a picture (Flux 2 Klein) once, look at what it makes, then say if it worked.",
         "key": "klein-base-4b-edit",
         "kind": "workflow",
@@ -6867,6 +6883,7 @@
       },
       {
         "about": "Z-Image Turbo int8",
+        "group": "Pictures",
         "how": "Run a step that uses Picture from a description (Z-Image Turbo) once, look at what it makes, then say if it worked.",
         "key": "zimage-turbo",
         "kind": "workflow",
@@ -6875,6 +6892,7 @@
       },
       {
         "about": "Z-Image Turbo int8",
+        "group": "Changing pictures",
         "how": "Run a step that uses Change a picture (Z-Image Turbo) once, look at what it makes, then say if it worked.",
         "key": "zimage-turbo-edit",
         "kind": "workflow",
@@ -6883,6 +6901,7 @@
       },
       {
         "about": "Krea 2 Turbo fp8, text encoder on the CPU",
+        "group": "Pictures",
         "how": "Run a step that uses Picture from a description (Krea 2 Turbo) once, look at what it makes, then say if it worked.",
         "key": "krea2-turbo",
         "kind": "workflow",
@@ -6891,6 +6910,7 @@
       },
       {
         "about": "Krea 2 Turbo fp8",
+        "group": "Changing pictures",
         "how": "Run a step that uses Change a picture (Krea 2 Turbo) once, look at what it makes, then say if it worked. It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries.",
         "key": "krea2-turbo-edit",
         "kind": "workflow",
@@ -6899,6 +6919,7 @@
       },
       {
         "about": "Qwen3-VL 8B int8",
+        "group": "Checking pictures",
         "how": "Run a step that uses Check a picture (Qwen3-VL) once, look at what it makes, then say if it worked.",
         "key": "qwen3-vl-int8",
         "kind": "workflow",
@@ -6907,6 +6928,7 @@
       },
       {
         "about": "Hunyuan3D 2.1",
+        "group": "3D models",
         "how": "Run a step that uses 3D model from a front picture (Hunyuan3D 2.1) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.1",
         "kind": "workflow",
@@ -6915,6 +6937,7 @@
       },
       {
         "about": "Hunyuan3D 2.0 multi-view fp16",
+        "group": "3D models",
         "how": "Run a step that uses 3D model from four pictures (Hunyuan3D 2.0) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.0-mv",
         "kind": "workflow",
@@ -6923,6 +6946,7 @@
       },
       {
         "about": "Hunyuan3D 2.0 multi-view turbo fp16",
+        "group": "3D models",
         "how": "Run a step that uses Faster 3D model from four pictures (Hunyuan3D 2.0 turbo) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.0-mv-turbo",
         "kind": "workflow",
@@ -6931,6 +6955,7 @@
       },
       {
         "about": "Pixal3D multiview int8",
+        "group": "3D models",
         "how": "Run a step that uses 3D model from four pictures (Pixal3D) once, look at what it makes, then say if it worked.",
         "key": "pixal3d-mv",
         "kind": "workflow",
@@ -6939,6 +6964,7 @@
       },
       {
         "about": "Hi3D v1.0 int8",
+        "group": "Refining 3D",
         "how": "Run a step that uses Refine a 3D model from a picture (Hi3D) once, look at what it makes, then say if it worked.",
         "key": "hi3d-int8",
         "kind": "workflow",
@@ -6947,6 +6973,7 @@
       },
       {
         "about": "Direct3D-V3 stage 1536 int8",
+        "group": "Refining 3D",
         "how": "Run a step that uses Refine a 3D model from a picture (Direct3D-V3) once, look at what it makes, then say if it worked.",
         "key": "direct3d-v3-1536",
         "kind": "workflow",
@@ -6955,6 +6982,7 @@
       },
       {
         "about": "Qwen Image 2.1 int8, text encoder kept on the CPU",
+        "group": "Tiles",
         "how": "Run a step that uses Seamless tile once, look at what it makes, then say if it worked.",
         "key": "tile-seamless",
         "kind": "workflow",
@@ -6963,6 +6991,7 @@
       },
       {
         "about": "Stable Audio 3",
+        "group": "Sound",
         "how": "Run a step that uses Sound effect (Stable Audio) once, look at what it makes, then say if it worked.",
         "key": "stable-audio-3",
         "kind": "workflow",
@@ -6971,6 +7000,7 @@
       },
       {
         "about": "Reads a reference picture and writes down what it shows.",
+        "group": "Hero > Start",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "hero/start/reference",
         "kind": "action",
@@ -6979,6 +7009,7 @@
       },
       {
         "about": "Makes new pictures from this step's description and settings.",
+        "group": "Hero > Body",
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "hero/body/generate",
         "kind": "action",
@@ -6987,6 +7018,7 @@
       },
       {
         "about": "Checks a picture and changes it until the checklist passes, or it runs out of tries.",
+        "group": "Hero > Body",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "hero/body/tune",
         "kind": "action",
@@ -6995,6 +7027,7 @@
       },
       {
         "about": "Checks a picture against a checklist and says what missed.",
+        "group": "Hero > Body",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "hero/body/review",
         "kind": "action",
@@ -7003,6 +7036,7 @@
       },
       {
         "about": "Centers the picture and trims the empty edges.",
+        "group": "Hero > Body",
         "how": "Run it from the step (picture) and check the result looks right.",
         "key": "hero/body/frame",
         "kind": "action",
@@ -7011,6 +7045,7 @@
       },
       {
         "about": "Makes the four body pictures (front, left, back, right), then the 3D body from the front.",
+        "group": "Hero > Body",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "hero/body/smooth",
         "kind": "action",
@@ -7019,6 +7054,7 @@
       },
       {
         "about": "Builds the 3D body from approved pictures. The standard way uses one front picture.",
+        "group": "Hero > Body",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "hero/body/body",
         "kind": "action",
@@ -7027,6 +7063,7 @@
       },
       {
         "about": "Checks the 3D model is one clean piece of the right height. Not a look approval.",
+        "group": "Hero > Body",
         "how": "Run it from the step (3D model) and check the result looks right.",
         "key": "hero/body/mesh",
         "kind": "action",
@@ -7035,6 +7072,7 @@
       },
       {
         "about": "Measures a picture or 3D model against this subject's allowed ranges.",
+        "group": "Hero > Body",
         "how": "Run it from the step (picture or 3D model, the subject's measures) and check the result looks right.",
         "key": "hero/body/proportion",
         "kind": "action",
@@ -7043,6 +7081,7 @@
       },
       {
         "about": "Draws a change on a whole-body picture, then updates a copy of the 3D model to match.",
+        "group": "Hero > Body",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "hero/body/edit",
         "kind": "action",
@@ -7051,6 +7090,7 @@
       },
       {
         "about": "Picks a few key poses for an animation.",
+        "group": "Hero > Animation",
         "how": "Run it from the step (clip frames already on disk) and check the result looks right.",
         "key": "hero/animation/keyframes",
         "kind": "action",
@@ -7059,6 +7099,7 @@
       },
       {
         "about": "Makes one animation from the approved 3D model, for every facing.",
+        "group": "Hero > Animation",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "hero/animation/animate",
         "kind": "action",
@@ -7067,6 +7108,7 @@
       },
       {
         "about": "Shrinks the picture to game size and keeps its colours clean.",
+        "group": "Hero > Animation",
         "how": "Run it from the step (picture or frames) and check the result looks right.",
         "key": "hero/animation/pixel",
         "kind": "action",
@@ -7075,6 +7117,7 @@
       },
       {
         "about": "Packs the approved animations into sheets for the game.",
+        "group": "Hero > Animation",
         "how": "Run it from the step (approved clips) and check the result looks right.",
         "key": "hero/animation/sheet",
         "kind": "action",
@@ -7083,6 +7126,7 @@
       },
       {
         "about": "Says what the auto-rigger still needs. It does not rig yet.",
+        "group": "Hero > Animation",
         "how": "Run it from the step (optional 3D model. The probe does not launch a rigger) and check the result looks right.",
         "key": "hero/animation/rig",
         "kind": "action",
@@ -7091,6 +7135,7 @@
       },
       {
         "about": "Writes everything approved into the game's files.",
+        "group": "Hero > Send to the game",
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "hero/export/export",
         "kind": "action",
@@ -7099,6 +7144,7 @@
       },
       {
         "about": "Shows what you changed, before and after.",
+        "group": "Hero > Send to the game",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "hero/export/preview",
         "kind": "action",
@@ -7107,6 +7153,7 @@
       },
       {
         "about": "Reads a reference picture and writes down what it shows.",
+        "group": "Slime > Start",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "slime/start/reference",
         "kind": "action",
@@ -7115,6 +7162,7 @@
       },
       {
         "about": "Makes new pictures from this step's description and settings.",
+        "group": "Slime > Look",
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "slime/look/generate",
         "kind": "action",
@@ -7123,6 +7171,7 @@
       },
       {
         "about": "Makes a changed copy of a picture you approved.",
+        "group": "Slime > Look",
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/look/variant",
         "kind": "action",
@@ -7131,6 +7180,7 @@
       },
       {
         "about": "Checks a picture against a checklist and says what missed.",
+        "group": "Slime > Look",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "slime/look/review",
         "kind": "action",
@@ -7139,6 +7189,7 @@
       },
       {
         "about": "Makes a changed copy of a picture you approved.",
+        "group": "Slime > Big",
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/big/variant",
         "kind": "action",
@@ -7147,6 +7198,7 @@
       },
       {
         "about": "Makes a changed copy of a picture you approved.",
+        "group": "Slime > Small",
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/small/variant",
         "kind": "action",
@@ -7155,6 +7207,7 @@
       },
       {
         "about": "Writes everything approved into the game's files.",
+        "group": "Slime > Send to the game",
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "slime/export/export",
         "kind": "action",
@@ -7163,6 +7216,7 @@
       },
       {
         "about": "Shows what you changed, before and after.",
+        "group": "Slime > Send to the game",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "slime/export/preview",
         "kind": "action",
@@ -7171,6 +7225,7 @@
       },
       {
         "about": "Reads a reference picture and writes down what it shows.",
+        "group": "Coin > Start",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "coin/start/reference",
         "kind": "action",
@@ -7179,6 +7234,7 @@
       },
       {
         "about": "Makes new pictures from this step's description and settings.",
+        "group": "Coin > Art",
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "coin/art/generate",
         "kind": "action",
@@ -7187,6 +7243,7 @@
       },
       {
         "about": "Makes the small inventory icon.",
+        "group": "Coin > Art",
         "how": "Run it from the step (approved picture or description) and check the result looks right.",
         "key": "coin/art/icon",
         "kind": "action",
@@ -7195,6 +7252,7 @@
       },
       {
         "about": "Makes a ground or wall tile that repeats without seams.",
+        "group": "Coin > Art",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "coin/art/tile",
         "kind": "action",
@@ -7203,6 +7261,7 @@
       },
       {
         "about": "Makes a tileset that blends where two materials meet.",
+        "group": "Coin > Art",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "coin/art/wang",
         "kind": "action",
@@ -7211,6 +7270,7 @@
       },
       {
         "about": "Shrinks the picture to game size and keeps its colours clean.",
+        "group": "Coin > Art",
         "how": "Run it from the step (picture or frames) and check the result looks right.",
         "key": "coin/art/pixel",
         "kind": "action",
@@ -7219,6 +7279,7 @@
       },
       {
         "about": "Makes a sound effect from a description.",
+        "group": "Coin > Stats",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "coin/stats/sound",
         "kind": "action",
@@ -7227,6 +7288,7 @@
       },
       {
         "about": "Writes everything approved into the game's files.",
+        "group": "Coin > Send to the game",
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "coin/export/export",
         "kind": "action",
@@ -7235,6 +7297,7 @@
       },
       {
         "about": "Shows what you changed, before and after.",
+        "group": "Coin > Send to the game",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "coin/export/preview",
         "kind": "action",
@@ -7243,6 +7306,7 @@
       },
       {
         "about": "Reads a reference picture and writes down what it shows.",
+        "group": "Lore > Start",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "lore/start/reference",
         "kind": "action",
@@ -7251,6 +7315,7 @@
       },
       {
         "about": "Writes everything approved into the game's files.",
+        "group": "Lore > Send to the game",
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "lore/export/export",
         "kind": "action",
@@ -7259,6 +7324,7 @@
       },
       {
         "about": "Shows what you changed, before and after.",
+        "group": "Lore > Send to the game",
         "how": "Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs with made-up results: run it from the step and check the result looks right.",
         "key": "lore/export/preview",
         "kind": "action",
@@ -7267,6 +7333,7 @@
       },
       {
         "about": "A step kind, used by: animate",
+        "group": "Step kinds",
         "how": "Run a step that uses Make the animation once, look at what it makes, then say if it worked.",
         "key": "animate",
         "kind": "kind",
@@ -7275,6 +7342,7 @@
       },
       {
         "about": "A step kind, used by: body",
+        "group": "Step kinds",
         "how": "Run a step that uses Build the 3D body once, look at what it makes, then say if it worked.",
         "key": "body",
         "kind": "kind",
@@ -7283,6 +7351,7 @@
       },
       {
         "about": "A step kind, used by: edit",
+        "group": "Step kinds",
         "how": "Run a step that uses Change something once, look at what it makes, then say if it worked.",
         "key": "edit",
         "kind": "kind",
@@ -7291,6 +7360,7 @@
       },
       {
         "about": "A step kind, used by: export",
+        "group": "Step kinds",
         "how": "Run a step that uses Send to the game once, look at what it makes, then say if it worked.",
         "key": "export",
         "kind": "kind",
@@ -7299,6 +7369,7 @@
       },
       {
         "about": "A step kind, used by: frame",
+        "group": "Step kinds",
         "how": "Run a step that uses Center and trim a picture once, look at what it makes, then say if it worked.",
         "key": "frame",
         "kind": "kind",
@@ -7307,6 +7378,7 @@
       },
       {
         "about": "A step kind, used by: generate",
+        "group": "Step kinds",
         "how": "Run a step that uses Make pictures once, look at what it makes, then say if it worked.",
         "key": "generate",
         "kind": "kind",
@@ -7315,6 +7387,7 @@
       },
       {
         "about": "A step kind, used by: icon",
+        "group": "Step kinds",
         "how": "Run a step that uses Make the inventory icon once, look at what it makes, then say if it worked.",
         "key": "icon",
         "kind": "kind",
@@ -7323,6 +7396,7 @@
       },
       {
         "about": "A step kind, used by: keyframes",
+        "group": "Step kinds",
         "how": "Run a step that uses Make reference frames once, look at what it makes, then say if it worked.",
         "key": "keyframes",
         "kind": "kind",
@@ -7331,6 +7405,7 @@
       },
       {
         "about": "A step kind, used by: mesh",
+        "group": "Step kinds",
         "how": "Run a step that uses Check the 3D model once, look at what it makes, then say if it worked.",
         "key": "mesh",
         "kind": "kind",
@@ -7339,6 +7414,7 @@
       },
       {
         "about": "A step kind, used by: pixel",
+        "group": "Step kinds",
         "how": "Run a step that uses Turn into pixel art once, look at what it makes, then say if it worked.",
         "key": "pixelate",
         "kind": "kind",
@@ -7347,6 +7423,7 @@
       },
       {
         "about": "A step kind, used by: preview",
+        "group": "Step kinds",
         "how": "Run a step that uses Preview in the game once, look at what it makes, then say if it worked.",
         "key": "preview",
         "kind": "kind",
@@ -7355,6 +7432,7 @@
       },
       {
         "about": "A step kind, used by: proportion",
+        "group": "Step kinds",
         "how": "Run a step that uses Measure proportions once, look at what it makes, then say if it worked.",
         "key": "proportion",
         "kind": "kind",
@@ -7363,6 +7441,7 @@
       },
       {
         "about": "A step kind, used by: reference",
+        "group": "Step kinds",
         "how": "Run a step that uses Read the reference picture once, look at what it makes, then say if it worked.",
         "key": "reference",
         "kind": "kind",
@@ -7371,6 +7450,7 @@
       },
       {
         "about": "A step kind, used by: review",
+        "group": "Step kinds",
         "how": "Run a step that uses Check a picture once, look at what it makes, then say if it worked.",
         "key": "review",
         "kind": "kind",
@@ -7379,6 +7459,7 @@
       },
       {
         "about": "A step kind, used by: rig",
+        "group": "Step kinds",
         "how": "Run a step that uses Probe the rigger once, look at what it makes, then say if it worked.",
         "key": "rig",
         "kind": "kind",
@@ -7387,6 +7468,7 @@
       },
       {
         "about": "A step kind, used by: sheet",
+        "group": "Step kinds",
         "how": "Run a step that uses Pack the frames for the game once, look at what it makes, then say if it worked.",
         "key": "sheet",
         "kind": "kind",
@@ -7395,6 +7477,7 @@
       },
       {
         "about": "A step kind, used by: smooth",
+        "group": "Step kinds",
         "how": "Run a step that uses Make the four body pictures once, look at what it makes, then say if it worked.",
         "key": "smooth",
         "kind": "kind",
@@ -7403,6 +7486,7 @@
       },
       {
         "about": "A step kind, used by: sound",
+        "group": "Step kinds",
         "how": "Run a step that uses Make a sound once, look at what it makes, then say if it worked.",
         "key": "sound",
         "kind": "kind",
@@ -7411,6 +7495,7 @@
       },
       {
         "about": "A step kind, used by: tile",
+        "group": "Step kinds",
         "how": "Run a step that uses Make a seamless tile once, look at what it makes, then say if it worked.",
         "key": "tile",
         "kind": "kind",
@@ -7419,6 +7504,7 @@
       },
       {
         "about": "A step kind, used by: tune",
+        "group": "Step kinds",
         "how": "Run a step that uses Auto-tune a picture once, look at what it makes, then say if it worked.",
         "key": "tune",
         "kind": "kind",
@@ -7427,6 +7513,7 @@
       },
       {
         "about": "A step kind, used by: variant",
+        "group": "Step kinds",
         "how": "Run a step that uses Make a variant once, look at what it makes, then say if it worked.",
         "key": "variant",
         "kind": "kind",
@@ -7435,6 +7522,7 @@
       },
       {
         "about": "A step kind, used by: wang",
+        "group": "Step kinds",
         "how": "Run a step that uses Make Wang tileset once, look at what it makes, then say if it worked.",
         "key": "wang",
         "kind": "kind",
