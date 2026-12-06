@@ -972,6 +972,16 @@ class Backend:
             return lambda job: self._frame(job, subject_id, args)
         if cmd in ("generate", "variant", "icon"):
             return lambda job: self._picture(job, subject_id, args)
+        if cmd == "mesh":
+            return lambda job: self._mesh(job, subject_id, args)
+        if cmd == "proportion":
+            return lambda job: self._proportion(job, subject_id, args)
+        if cmd == "keyframes":
+            return lambda job: self._keyframes(job, subject_id, args)
+        if cmd == "rig":
+            return lambda job: self._rig(job, subject_id, args)
+        if cmd == "sheet":
+            return lambda job: self._sheet(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
 
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -1058,6 +1068,170 @@ class Backend:
         out.save(dest)
         job.emit("log", f"pixel art {out.width}x{out.height} from {src.name}")
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
+
+    def _measure_gates(self, subject_id: str | None, step: str) -> dict | None:
+        """The subject's proportion measures, as `drivers/proportion.gates_for` reads them.
+
+        The step's own section data lists them first; the step's recipe lists them otherwise.
+        None when the subject lists no measures anywhere — measuring needs bounds to check against.
+        A measures list that names an unknown measure or a missing bound is refused in plain words.
+        """
+        from depthdriver.drivers import proportion
+
+        spec = None
+        if subject_id:
+            doc = self._load(subject_id)
+            fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+            if isinstance(fields.get("measures"), list):
+                spec = {"measures": fields["measures"]}
+                if isinstance(fields.get("deltas"), dict):
+                    spec["deltas"] = fields["deltas"]
+            else:
+                recipe = self.game.recipe(doc["type"], step) or {}
+                if isinstance(recipe.get("measures"), list):
+                    spec = {"measures": recipe["measures"]}
+                    if isinstance(recipe.get("deltas"), dict):
+                        spec["deltas"] = recipe["deltas"]
+        if spec is None:
+            return None
+        try:
+            return proportion.gates_for(spec)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
+    def _mesh(self, job: Job, subject_id: str | None, args: dict) -> dict:
+        """Check the 3D model is one clean piece of the right height, then its proportions
+        when the subject lists measures. A check makes no file, so nothing is registered."""
+        from depthdriver.drivers import mesh as mesh_driver
+
+        job.emit("stage", "Checking the 3D model", 30)
+        if not args.get("glb"):
+            raise ApiError(400, "pick a mesh to check first")
+        src = self.resolve_file(str(args.get("glb")))
+        gates = self._measure_gates(subject_id, job.step or "") if subject_id else None
+        try:
+            report = mesh_driver.judge(src, gates)
+        except (OSError, ValueError) as exc:
+            raise ApiError(400, str(exc)) from None
+        job.emit("log", f"mesh {src.name}: {'one clean piece' if report['ok'] else report.get('reason', 'failed')}")
+        return {"ok": report["ok"], "glb": self.rel(src), "verts": report.get("verts"), "share": report.get("share"),
+                "pieces": report.get("pieces"), "reason": report.get("reason", ""),
+                "proportion": report.get("proportion", "")}
+
+    def _proportion(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Measure a picture or a mesh against the subject's allowed ranges. A check makes no file."""
+        from depthdriver.drivers import proportion
+
+        job.emit("stage", "Measuring proportions", 30)
+        gates = self._measure_gates(subject_id, job.step or "")
+        if gates is None:
+            raise ApiError(400, "this subject lists no measures yet — add them to the step first")
+        view = None
+        if args.get("role"):
+            spec = (self.game.checks.get("roles") or {}).get(str(args["role"]))
+            if spec is None:
+                raise ApiError(400, f"unknown checklist role {args['role']}")
+            view = proportion.still_view(spec)
+        try:
+            if args.get("glb"):
+                src = self.resolve_file(str(args["glb"]))
+                measure = proportion.check_glb(src, gates)
+                return {"ok": measure["ok"], "target": self.rel(src), "reason": measure["reason"],
+                        "failed": measure["failed"]}
+            src = self.resolve_file(str(args["image"]))
+            measure = proportion.measure_image(src, gates, view=view)
+            measure = proportion.with_reference(self.wip(), subject_id, measure, gates["deltas"], gates=gates)
+        except (OSError, ValueError) as exc:
+            raise ApiError(400, str(exc)) from None
+        job.emit("log", f"proportions {src.name}: {measure['reason']}")
+        return {"ok": measure["ok"], "target": self.rel(src), "view": measure["view"], "reason": measure["reason"],
+                "failed": measure["failed"], "head_ratio": measure["head_ratio"], "thigh_ratio": measure["thigh_ratio"],
+                "calf_ratio": measure["calf_ratio"], "aspect_ratio": measure["aspect_ratio"]}
+
+    def _clip_frames(self, subject_id: str, clip: str) -> list[Path]:
+        """A clip's rendered frames on disk: <wip>/review/<subject>-<clip>/down-<nn>.png,
+        the layout `drivers/animate.render_clip` writes, one strip per facing. The down facing
+        is the clip's main facing; every facing holds the same frames."""
+        folder = self.wip() / "review" / f"{subject_id}-{clip}"
+        if not folder.is_dir():
+            return []
+        return sorted(p for p in folder.glob("down-*.png") if p.is_file())
+
+    def _keyframes(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Pick three reference frames of a clip: the first, the median and the most different."""
+        from PIL import Image
+
+        from depthdriver.drivers import animate as animate_driver
+
+        job.emit("stage", "Picking key frames", 30)
+        clip = str(args.get("clip") or "")
+        frames = self._clip_frames(subject_id, clip) if subject_id else []
+        if len(frames) < 3:
+            raise ApiError(400, "no clip frames yet — run an animation first")
+        images = []
+        for p in frames:
+            with Image.open(p) as im:
+                images.append(im.convert("RGBA"))
+        try:
+            picked = animate_driver.pick_keyframes(images)
+        except animate_driver.AnimateError as exc:
+            raise ApiError(400, str(exc)) from None
+        made = []
+        for i, index in enumerate(picked):
+            dest = self.wip() / "gen" / f"{subject_id}-{job.step}-key-{clip}-{i + 1}.png"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            images[index].save(dest)
+            made.append(dest)
+        job.emit("log", f"keyframes for {clip}: frames {', '.join(str(i + 1) for i in picked)} of {len(frames)}")
+        return {"ok": True, "clip": clip, "picked": picked, "added": self.register(subject_id, made, job)}
+
+    def _rig(self, job: Job, subject_id: str | None, args: dict) -> dict:
+        """Report whether an auto-rigger can run on this machine. It never rigs anything:
+        a blocked rigger is a report, never an error."""
+        from depthdriver.drivers import rig as rig_driver
+
+        job.emit("stage", "Looking for the riggers", 30)
+        report = rig_driver.probe_host(self.host)
+        job.emit("log", f"rigger: {report['reason']}")
+        return {"ok": True, "status": report["status"], "reason": report["reason"], "mia": report["mia"],
+                "skin": report["skin"], "bones": report["bones"]}
+
+    def _sheet(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Pack each approved clip's frames into one sheet for the game."""
+        from depthdriver.imaging import stack
+
+        job.emit("stage", "Packing approved clips", 30)
+        doc = self._load(subject_id)
+        clips = sorted({s.get("clip") for s in self.stills(doc)
+                        if s.get("clip") and s.get("state") == "approved"})
+        if not clips:
+            raise ApiError(400, "no approved animations yet — approve a clip first")
+        sheets, frames_meta, made, skipped = {}, {}, [], []
+        for clip in clips:
+            paths = self._clip_frames(subject_id, clip)
+            if not paths:
+                skipped.append(clip)
+                continue
+            from PIL import Image
+
+            images = []
+            for p in paths:
+                with Image.open(p) as im:
+                    images.append(im.convert("RGBA"))
+            sheet, meta = stack.pack_sheet(images)
+            dest = self.wip() / "gen" / f"{subject_id}-sheet-{clip}.png"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            sheet.save(dest)
+            made.append(dest)
+            sheets[clip] = self.rel(dest)
+            frames_meta[clip] = {"count": meta["frames"], "columns": meta["cols"], "w": meta["cell"][0],
+                                 "h": meta["cell"][1], "origin": [0, 0]}
+        if not made:
+            raise ApiError(400, "the approved clips have no frames on disk yet — run an animation first")
+        if skipped:
+            job.emit("log", "skipped clips with no frames: " + ", ".join(skipped))
+        job.emit("log", f"packed {len(made)} sheet(s): " + ", ".join(sorted(sheets)))
+        return {"ok": True, "sheets": sheets, "frames": frames_meta, "added": self.register(subject_id, made, job)}
 
     def _export(self, job: Job, subject_id: str, args: dict) -> dict:
         if job.cancel_requested:
