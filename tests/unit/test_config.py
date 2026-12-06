@@ -56,7 +56,7 @@ class Loading(unittest.TestCase):
     def test_minigame_clean(self):
         g = load_game(MINIGAME)
         self.assertEqual(g.problems, [])
-        self.assertEqual(g.type_ids(), ["hero", "slime", "coin"])
+        self.assertEqual(g.type_ids(), ["hero", "slime", "coin", "lore"])
         self.assertEqual(g.steps("slime"), ["details", "look", "big", "small"])
         self.assertTrue(g.protected("keeper", "body"))
         self.assertFalse(g.protected("keeper", "generate"))
