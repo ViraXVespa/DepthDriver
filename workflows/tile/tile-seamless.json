@@ -376,7 +376,8 @@
      "denoise"
     ],
     "dd_inputs": {
-     "DD:seed": "seed"
+     "DD:seed": "seed",
+     "DD:steps": "steps"
     }
    },
    "widgets_values": [
