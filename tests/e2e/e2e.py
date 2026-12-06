@@ -760,7 +760,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_url("**/s/the-fall")
         pg.wait_for_selector("text=About")
         view = pg.inner_text("#view")
-        assert "Ash covered the city" in view, view
+        # A textarea's value is not in innerText, so read the lore field itself.
+        lore_text = pg.locator("div.card:has(b:has-text('About')) textarea").nth(1).input_value()
+        assert "Ash covered the city" in lore_text, lore_text
         assert "Original file" in view, view
         shot("48-lore-upload", full=True)
         pg.fill("div.card:has(b:has-text('Tags')) textarea", "ash\ngrey city")

@@ -58,7 +58,7 @@ function typedLinkForm(doc, rels) {
     const rel = rels.find((r) => r.id === relSel.value) || rels[0];
     const pool = (app.subjects || []).filter((s) => s.id !== doc.id && (rel.to || []).includes(s.type));
     toSel.replaceChildren(h("option", { value: "" }, pool.length ? "Pick one" : "None made yet"),
-      pool.map((s) => h("option", { value: `${s.type}/${s.id}` }, `${s.name} (${typeWord(s.type)})`)));
+      ...pool.map((s) => h("option", { value: `${s.type}/${s.id}` }, `${s.name} (${typeWord(s.type)})`)));
     propInputs = Object.entries(rel.props || {}).map(([key, kind]) => {
       const input = kind === "bool" ? h("input", { type: "checkbox" }) : h("input", { type: kind === "number" ? "number" : "text" });
       return [key, kind, input, h("label", { class: "field" }, h("span", {}, human(key)), input)];
