@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from depthdriver import NAME
 from depthdriver.config.schema import validate
-from depthdriver.core import buildlist, catalog
+from depthdriver.core import buildlist, catalog, chain
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout
 from depthdriver.data import load_relations
@@ -40,6 +40,8 @@ def run_check(game, how: str = "") -> dict:
 
     for p in game.problems:
         problem(p)
+    for p in chain.check_chains(game):
+        problem(p)
     for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
                       ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()}),
                       ("spec", buildlist.spec())):
@@ -62,12 +64,15 @@ def run_check(game, how: str = "") -> dict:
     except ValueError as exc:
         marks = {}
         problem(exc)
-    for scope in ("workflows", "actions", "steps"):
+    for scope in ("workflows", "actions", "steps", "kinds", "instances"):
         for key in marks.get(scope, {}):
             try:
                 Status(game, status_file).check_key(scope, key)
             except ValueError as exc:  # a renamed step or action leaves a stale mark behind
                 note(f"status.json {scope} {key}: {exc}")
+    for key, row in marks.get("actions", {}).items():
+        if len(key.split("/")) == 3 and key.split("/")[2] == "pixel" and row.get("state"):
+            note(f"status.json actions {key}: this mark moved to kinds/pixelate — run dd migrate")
     problems = [e["text"] for e in entries if e["kind"] == "problem"]
     notes = [e["text"] for e in entries if e["kind"] == "note"]
     return {"game": game.name, "root": str(game.root), "found_by": how,

@@ -334,12 +334,17 @@ items:
   needs: none
   area: foundations
   priority: medium
+  status: in-progress
   want: >-
-    Each subject is a chain from input to output made of ordered stages (for example idea, shape, extras, make,
-    finish). Steps can be inserted, reordered, switched off and repeated at several positions, so pixelating is a
+    Each subject is a chain from input to output made of ordered stages (Idea, Shape, Extras, Make,
+    Finish). Steps can be inserted, reordered, switched off and repeated at several positions, so pixelating is a
     step you can place where it gives the result you want, not a fixed action. Style packs supply default chains,
-    and reusable units add or remove whole groups of steps. Replaces the idea of a single finish action. Planned;
-    design in progress with open questions.
+    and reusable units add or remove whole groups of steps. Replaces the idea of a single finish action. The
+    questions are decided (S1–S10). Shipped so far: the stages with the shipped default stage mapping, kind marks
+    and instance marks with the pixel-mark migration, cable checks in `dd check` and at job start, subject chain
+    edits (bypass, remove, move) committed with the record, and the studio step list grouped under stage headings.
+    Still to come: inserting a step, the optional per-step preview, compiling a subject chain into one ComfyUI
+    workflow, and the "Change the steps" editor.
   milestone: null
   roadmap_only: true
 - id: bricks-rename
@@ -422,8 +427,8 @@ items:
   area: studio
   priority: medium
   want: >-
-    Decide how tags are picked: written by hand, or suggested by a local
-    model for a person to accept. Open question 42 in the design doc.
+    Decided 2026-12-06 (Q42): tags are suggested by a local model by default,
+    for a person to accept; hand-written tags stay as an alternate route/option.
     Follow-up from studio lore upload (PR #40).
   milestone: null
   roadmap_only: true
