@@ -239,6 +239,40 @@ class Plan(Base):
         self.assertEqual((sampler["inputs"]["steps"], sampler["inputs"]["denoise"]), (9, 0.6))
 
 
+class Cancel(Base):
+    def test_cancelled_reaches_the_wait_and_saves_nothing(self):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        class FakeClient:
+            def __init__(self):
+                self.seen_cancelled = None
+                self.saved = False
+
+            def upload(self, path):
+                return Path(path).name
+
+            def queue(self, graph):
+                return "p1"
+
+            def wait(self, prompt_id, timeout=1200, cancelled=None):
+                self.seen_cancelled = cancelled
+                if cancelled is not None and cancelled():
+                    raise ComfyCancelled("Cancelled")
+                return {}
+
+            def save_all(self, item, folder, keys=("images",)):
+                self.saved = True
+                return []
+
+        fake = FakeClient()
+        with self.assertRaises(ComfyCancelled):
+            R.run(self.game, "still", client=fake, type_id="coin", step="art", seed=1,
+                  cancelled=lambda: True)
+        self.assertIsNotNone(fake.seen_cancelled, "run() never passed its cancelled callback to the wait")
+        self.assertTrue(fake.seen_cancelled())
+        self.assertFalse(fake.saved, "a cancelled run saved its output")
+
+
 class Finish(unittest.TestCase):
     def test_pixel(self):
         im = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
