@@ -27,6 +27,11 @@ MESH_EXT = {".glb"}
 SOUND_EXT = {".wav", ".ogg", ".flac"}
 MAX_UPLOAD = 25 * 1024 * 1024
 SETTING_KEYS = ("seed", "strength", "steps", "width", "height")
+# What one workflow kind makes, in the words the Verify screen uses.
+KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
+              "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
+              "tile": "Tiles", "wang-tile": "Tile edges", "frames": "Flat frames", "video": "Video", "audio": "Sound",
+              "denoise": "Cleaning pictures"}
 POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
@@ -300,6 +305,52 @@ class Backend:
         on_disk = self.layout.build.read_text(encoding="utf-8") if self.layout.build.is_file() else None
         return {"path": self.rel(self.layout.build), "markdown": text, "current": on_disk == text,
                 "marks": marks, **buildlist.game_rows(self.game, marks)}
+
+    def verify(self) -> dict:
+        """Pending checks for the Verify screen: saved workflows and this game's step actions nobody has
+        marked Working or Broken yet, each in plain words (what it is, what to do, what to look for).
+        `checked` counts the ones already marked, so the screen can say \"X of Y checked\".
+        `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
+        pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
+        the plan, so they carry no mark buttons — only the words. Today that list is empty."""
+        marks = self.marks()
+        wf_marks, act_marks = marks.get("workflows", {}), marks.get("actions", {})
+        pending, checked = [], 0
+        for w in catalog.workflows():
+            state = (wf_marks.get(w["id"]) or {}).get("state")
+            if state in ("working", "broken"):
+                checked += 1
+                continue
+            if catalog.workflow_state(w) == "missing":
+                continue
+            pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
+                            "about": (w.get("models") or {}).get("plain") or KIND_WORDS.get(w["kind"], w["kind"]),
+                            "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."})
+        acts = catalog.actions()
+        for t in self.game.type_ids():
+            for st in flow.plan(self.game, t):
+                where = f"{self.game.types[t]['label']} > {st['label']}"
+                for a in st["actions"]:
+                    key = f"{t}/{st['id']}/{a}"
+                    state = (act_marks.get(key) or {}).get("state")
+                    if state in ("working", "broken"):
+                        checked += 1
+                        continue
+                    spec = acts.get(a) or {}
+                    if not spec.get("wired"):
+                        how = ("Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs "
+                               "with made-up results: run it from the step and check the result looks right.")
+                    elif spec.get("inputs"):
+                        how = f"Run it from the step ({spec['inputs']}) and check the result looks right."
+                    else:
+                        how = "Run it from the step and check the result looks right."
+                    pending.append({"scope": "actions", "key": key, "kind": "action",
+                                    "title": f"{spec.get('label', a)} on {where}",
+                                    "about": spec.get("about", ""), "how": how})
+        plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
+                 "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
+                for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
+        return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan}
 
     def ask_about(self, cmd: str, subject_id: str | None, step: str | None) -> dict:
         """What one "Did that work?" answer marks: the action on this step, and the workflow it ran."""

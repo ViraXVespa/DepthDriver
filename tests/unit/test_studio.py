@@ -471,6 +471,80 @@ class Picker(unittest.TestCase):
         self.assertEqual(again.b.info()["registry"]["picks"]["still"], {"id": "zimage-turbo", "by": "game"})
 
 
+class Verify(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.w = Walk(make_api(self.game, True))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _verify(self):
+        code, out = self.w.call("GET", "/verify")
+        self.assertEqual(code, 200, out)
+        return out
+
+    def test_pending_lists_workflows_and_actions_in_plain_words(self):
+        from depthdriver.core import catalog
+
+        v = self._verify()
+        self.assertEqual(v["checked"], 0)
+        self.assertEqual(v["total"], len(v["pending"]))
+        self.assertGreater(len(v["pending"]), 0)
+        self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action"})
+        self.assertEqual(v["plan"], [], "no repo plan item waits for confirmation today")
+        missing = {w["id"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"}
+        for r in v["pending"]:
+            self.assertTrue(r["title"] and r["about"] and r["how"], r)
+            self.assertIn(r["scope"], ("workflows", "actions"))
+            if r["scope"] == "workflows":
+                self.assertNotIn(r["key"], missing, "a workflow with no saved file is Missing, not a check to run")
+
+    def test_confirming_a_check_drops_it_and_moves_the_count_and_the_build_list(self):
+        v = self._verify()
+        row = v["pending"][0]
+        code, out = self.w.call("POST", "/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
+        self.assertEqual(code, 200, out)
+        again = self._verify()
+        self.assertEqual(again["checked"], 1)
+        self.assertEqual(again["total"], v["total"])
+        self.assertEqual(len(again["pending"]), len(v["pending"]) - 1)
+        self.assertNotIn(row["key"], [r["key"] for r in again["pending"]])
+        code, build = self.w.call("GET", "/build")
+        self.assertEqual(code, 200, build)
+        self.assertEqual(build["counts"]["working"], 1)
+
+    def test_a_broken_mark_leaves_the_list_too(self):
+        from depthdriver.core import catalog
+
+        v = self._verify()
+        row = next(r for r in v["pending"] if r["scope"] == "workflows")
+        code, out = self.w.call("POST", "/status", {"scope": "workflows", "key": row["key"], "state": "broken",
+                                                    "note": "it made nothing"})
+        self.assertEqual(code, 200, out)
+        again = self._verify()
+        self.assertEqual(again["checked"], 1)
+        self.assertNotIn(row["key"], [r["key"] for r in again["pending"]])
+        code, build = self.w.call("GET", "/build")
+        self.assertEqual(build["counts"]["broken"], 1)
+        self.assertEqual(build["sections"][0]["rows"][0]["key"], row["key"])
+
+    def test_pending_verification_plan_items_join_the_list(self):
+        from unittest import mock
+
+        from depthdriver.core import buildlist
+
+        fake = {"milestones": {"M3": "x"}, "milestone_states": {},
+                "items": [{"id": "try-this", "title": "Try this", "needs": "gpu", "status": "pending-verification",
+                           "want": "Run it on a real card and see.", "milestone": "M3"}]}
+        with mock.patch.object(buildlist, "spec", lambda: fake):
+            v = self._verify()
+        self.assertEqual(len(v["plan"]), 1)
+        self.assertEqual(v["plan"][0]["title"], "Try this")
+        self.assertIn("real hardware", v["plan"][0]["how"])
+
+
 class Pin(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()

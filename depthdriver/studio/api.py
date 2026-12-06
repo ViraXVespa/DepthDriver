@@ -43,6 +43,7 @@ class Api:
             ("POST", r"/models", lambda q, body: self.b.set_model(body)),
             ("POST", r"/status/notes/delete", lambda q, body: self.b.delete_note(body)),
             ("GET", r"/build", lambda q, body: self.b.build()),
+            ("GET", r"/verify", lambda q, body: self.b.verify()),
             ("GET", r"/jobs", lambda q, body: {"jobs": [self._asks(r) for r in self.jobs.rows()]}),
             ("POST", r"/jobs", self.start_job),
             ("GET", r"/jobs/(?P<jid>[a-f0-9]+)", self.job),
