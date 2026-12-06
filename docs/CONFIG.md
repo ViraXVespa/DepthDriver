@@ -109,6 +109,12 @@ checklist role of `style/checks.yaml` its pictures are checked against), `model`
 | `views` | matched views (`front`, `left`, `right`, `back`), each `{prompt, role, seed, pose, replace, negative_drop, negative_add}`; the recipe's `prompt` is the shared text (`depthdriver/drivers/views.py`) |
 | `sheet` | a 2x2 turnaround sheet: `{lead, cells, pictures, redraw}` |
 
+A recipe's `prompt` or `negative` may name the tag pool of the subject being made: `{tags}` for the whole
+pool (the subject's own tags, then its linked subjects'), or `{tags: <relation>}` for only the tags of the
+subjects linked by that relation, named as the relation reads from this subject (a link in reads under its
+inverse name). An empty pool expands to nothing; a relation the game's `relations.yaml` does not declare is
+refused in plain words and named by `dd check`. See docs/design/game-data.md.
+
 A role in `style/checks.yaml` is `{flow: prompt|rebuild, about, allow, view, checks: [{id, fail_if, region}]}`:
 `flow` says whether auto-tune edits the picture (`prompt`) or stops for a rebuild; `view` (front, side, back) is the
 silhouette proportion measures read; a check's `region` (`feet`, `thighs`) sends only that band of the figure.

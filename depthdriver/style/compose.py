@@ -6,9 +6,41 @@ Workflow prompt nodes are saved empty, so this is the only place prompt text com
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 PICTURE_KINDS = ("edit", "multi-ref-still", "inpaint", "wang-tile", "frames", "video")
+
+# A tag-pool name in a recipe prompt (docs/design/game-data.md): `{tags}` for the whole
+# pool, `{tags: <relation>}` for one relation's part of it. Any other `{...}` name in a
+# recipe is the game's own words and is left exactly as written.
+TAG_REF = re.compile(r"\{\s*tags\s*(?::\s*([a-z0-9][a-z0-9_-]*)\s*)?\}")
+
+
+def tag_refs(text: object) -> list[str | None]:
+    """The tag-pool names a text uses, in order: None for `{tags}`, else the relation name."""
+    return [m.group(1) for m in TAG_REF.finditer(str(text or ""))]
+
+
+def expand_tags(text: object, pool: list[dict] | None, known_rels: set[str] | None = None) -> str:
+    """One prompt text with its tag-pool names filled in from `pool` (tag_pool entries).
+
+    `{tags}` becomes the whole pool and `{tags: <relation>}` only the entries that came
+    through that relation, each pool in order, joined with commas; an empty part becomes
+    nothing. A relation the game declares nowhere (when `known_rels` is given) is refused
+    in plain words — a spelling mistake, not an empty pool. With no pool (a run with no
+    subject) every name becomes nothing."""
+    entries = pool or []
+
+    def fill(match: re.Match) -> str:
+        rel = match.group(1)
+        if rel is not None and known_rels is not None and rel not in known_rels:
+            raise ValueError(f"this prompt names tags from a relation called {rel!r}, "
+                             f"but the game has no relation with that name")
+        picked = entries if rel is None else [e for e in entries if e.get("rel") == rel]
+        return ", ".join(str(e["tag"]) for e in picked)
+
+    return TAG_REF.sub(fill, str(text or ""))
 
 
 def _join(*parts: object) -> str:
@@ -29,17 +61,23 @@ def subject_words(fields: dict | None, keys: list[str] | None = None) -> str:
 
 def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict | None = None,
             field_keys: list[str] | None = None, adjust: str = "", prompt: str | None = None,
-            negative: str | None = None, use_refs: bool | None = None) -> dict:
+            negative: str | None = None, use_refs: bool | None = None,
+            tags_pool: list[dict] | None = None, known_rels: set[str] | None = None) -> dict:
     """{prompt, negative, refs, palette, model, role, loras} for one run.
 
     `prompt` / `negative` replace the recipe text (the adjust panel's "write my own"), never the style lock.
     Reference pictures from the style lock attach only to kinds listed in ``[style].apply_refs_to`` unless
     `use_refs` says otherwise (More settings). `loras` is the style lock's LoRA list, in order: the first
-    one reaches a workflow that takes DD:lora, the rest are dropped, never faked."""
+    one reaches a workflow that takes DD:lora, the rest are dropped, never faked.
+
+    Tag-pool names (`{tags}`, `{tags: <relation>}`) in the recipe text — or in a `prompt` /
+    `negative` written in its place — are filled in from `tags_pool` (the subject's pool, as
+    `data.tag_pool` returns it); the style lock's prompt and the subject's own words are not
+    recipes and are never expanded."""
     style = game.style_for(type_id)
     recipe = game.recipe(type_id, step) or {}
-    body = prompt if prompt is not None else recipe.get("prompt")
-    avoid = negative if negative is not None else recipe.get("negative")
+    body = expand_tags(prompt if prompt is not None else recipe.get("prompt"), tags_pool, known_rels)
+    avoid = expand_tags(negative if negative is not None else recipe.get("negative"), tags_pool, known_rels)
     refs_on = (kind in (style.get("apply_refs_to") or [])) if use_refs is None else use_refs
     refs = [str((game.content / r).resolve()) if not Path(r).is_absolute() else r for r in style.get("refs") or []] if refs_on else []
     return {

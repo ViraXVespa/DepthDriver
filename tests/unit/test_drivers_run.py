@@ -40,6 +40,32 @@ class Compose(Base):
         self.assertNotIn("One coin, centered.", c["prompt"])
         self.assertIn(self.game.style_for("coin")["prompt"], c["prompt"])
 
+    POOL = [{"tag": "shiny", "from": "coin/gold", "name": "Gold", "rel": None},
+            {"tag": "brave", "from": "hero/hero", "name": "Hero", "rel": "carried_by"},
+            {"tag": "green", "from": "slime/green-slime", "name": "Green Slime", "rel": "carried_by"}]
+
+    def test_tag_names_expand_from_the_pool(self):
+        c = compose(self.game, "coin", "art", prompt="A coin. {tags}",
+                    negative="none of {tags: carried_by}", tags_pool=self.POOL)
+        self.assertIn("A coin. shiny, brave, green", c["prompt"])
+        self.assertIn("none of brave, green", c["negative"])
+
+    def test_tag_names_empty_pool_and_other_braces_left_alone(self):
+        c = compose(self.game, "coin", "art", prompt="A {canvas_px} coin. {tags} {tags: carried_by}",
+                    tags_pool=[])
+        self.assertIn("A {canvas_px} coin.", c["prompt"])
+        self.assertNotIn("{tags", c["prompt"])
+
+    def test_tag_name_with_an_unknown_relation_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "no relation with that name"):
+            compose(self.game, "coin", "art", prompt="A coin. {tags: worn_by}",
+                    tags_pool=self.POOL, known_rels={"carried_by", "dropped_by"})
+
+    def test_tag_names_without_a_pool_expand_to_nothing(self):
+        c = compose(self.game, "coin", "art", prompt="A coin. {tags}")
+        self.assertIn("A coin.", c["prompt"])
+        self.assertNotIn("{tags}", c["prompt"])
+
 
 class Plan(Base):
     def test_still_has_no_pictures_and_a_seed(self):
@@ -55,6 +81,28 @@ class Plan(Base):
         p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png"), Path("b.png")], seed=1)
         self.assertEqual([n["inputs"]["image"] for _i, n in W.by_class(p.api, "LoadImage")], ["a.png", "b.png"])
         self.assertEqual([x.name for x in p.uploads], ["a.png", "b.png"])
+
+    def test_plan_expands_tag_names_from_the_subjects_pool(self):
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import add_link, set_field
+
+        recipe = self.root / "depthdriver/recipes/coin/art.yaml"
+        recipe.write_text("schema: dd.recipe/1\nrole: isolated\n"
+                          "prompt: \"One coin, centered. {tags} Worn by: {tags: carried_by}\"\n"
+                          "negative: extra coins\nmodel: null\n", encoding="utf-8")
+        game = load_game(self.root)
+        store = Store(game, Layout.real(game))
+        store.create("hero", "Hero", "hero")
+        store.create("coin", "Gold", "gold")
+        set_field(store, "coin", "gold", "tags", ["shiny"])
+        set_field(store, "hero", "hero", "tags", ["brave"])
+        add_link(store, "hero", "hero", "carries", "coin/gold")
+        p = R.plan(game, "still", type_id="coin", step="art", subject="gold", seed=7, store=store)
+        self.assertIn("One coin, centered. shiny, brave Worn by: brave", p.composed["prompt"])
+        # No store: a type-level run has no pool, and the names expand to nothing.
+        p = R.plan(game, "still", type_id="coin", step="art", seed=7)
+        self.assertIn("One coin, centered. Worn by:", p.composed["prompt"])
+        self.assertNotIn("{tags", p.composed["prompt"])
 
     def test_missing_workflow_is_not_set_up_yet(self):
         with self.assertRaisesRegex(R.RunError, "not set up yet"):

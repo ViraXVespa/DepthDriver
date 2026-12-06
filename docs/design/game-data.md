@@ -102,10 +102,39 @@ mostly prose in `design/`.
   first, then the tags of everything it links to in either direction, each named once with the subject it came
   from (`dd data tags`, `GET /data/<type>/<id>/tags`, MCP `tag_pool`) — offered as chips where a prompt is written
   (the adjust panel), where tapping one adds it to the description. Tags are hand-written for now. Not built:
-  naming a tag pool in a prompt recipe (for example `{tags}` or `{tags: worn_by}`; syntax not designed yet), and
   marking linked subjects "Might need a look" when a description or lore line changes (a type opt-in for later).
-  How tags are picked (written by hand, or suggested by a local model for a person to accept) is a new open
-  question (question 42).
+  How tags are picked (written by hand, or suggested by a local model for a person to accept) is decided
+  (question 42: suggested by a local model by default, for a person to accept).
+- **Naming a tag pool in a prompt recipe (shipped).** A recipe's `prompt` or `negative` — and a prompt written
+  in the adjust panel in place of the recipe's — may name the tag pool of the subject being made, with the
+  same `{...}` shape the style packs already use for `{canvas_px}`:
+
+  - `{tags}` is the subject's whole pool: its own tags first, then the tags of everything it links to in
+    either direction, each tag named once, in pool order, joined with commas.
+  - `{tags: <relation>}` is only the tags of the subjects linked by that one relation, named as the relation
+    reads from this subject — the name `dd data graph` shows for the link, so a link in reads under its
+    inverse name (a subject linked in by `wears` reads as `worn_by`). The subject's own tags are not in the
+    filtered form; write `{tags}` as well when they are wanted too. For example a recipe can say
+    `Worn and weathered, {tags: worn_by}` and take the wearer's tags without copying them.
+  - A name may have spaces around it (`{tags : worn_by}` reads the same). Relation names are the link names
+    the game uses: lower-case words with underscores, like the ids in `relations.yaml`.
+  - In a recipe file, a prompt that names a filtered pool is quoted (`prompt: "… {tags: worn_by}"`): plain
+    YAML words cannot hold the `: ` inside the name, and an unquoted one is refused when the game loads,
+    like any other malformed recipe.
+  - When the pool (or the named relation's part of it) is empty, the name expands to nothing and the prompt
+    closes up around it — a recipe that names tags never fails a run just because a subject has none yet.
+  - When the game declares its relations in `relations.yaml` and a recipe names one the game does not
+    declare (in either direction), that is a spelling mistake, not an empty pool: composing the prompt
+    refuses in plain words, and `dd check` names every recipe that does it. A game with no `relations.yaml`
+    has untyped links, so any relation name is allowed and simply matches the links stored under it.
+  - Any other `{...}` name in a recipe prompt is left exactly as written: recipes are a game's own words,
+    and only `tags` names are DepthDriver's to expand. (The style lock's own prompt is config, not a recipe,
+    and is not expanded; the subject's own facet words are data, not a recipe, and are not expanded either.)
+
+  Expansion happens where a prompt is composed (`depthdriver/style/compose.py`), from the same pool the
+  chips offer: each pool entry now also names the relation it came through (`rel`, empty for the subject's
+  own tags), which is additive on the `dd data tags` / API / MCP `tag_pool` answers. A run with no subject
+  (a type-level dry run) has no pool, so the names expand to nothing there too.
 
 ## 3.4 File format in the game repo
 
