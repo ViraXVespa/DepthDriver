@@ -10,7 +10,13 @@ export const app = {
 
 export async function loadInfo() {
   const res = await get("/info");
-  if (res.ok) app.info = res.data;
+  if (res.ok) {
+    app.info = res.data;
+    // Previews follow the active pack: crisp packs draw pixels hard, everything else smooth.
+    const preview = res.data.registry?.pack?.preview || "smooth";
+    document.body.classList.toggle("preview-crisp", preview === "crisp");
+    document.body.classList.toggle("preview-smooth", preview !== "crisp");
+  }
   return res;
 }
 
