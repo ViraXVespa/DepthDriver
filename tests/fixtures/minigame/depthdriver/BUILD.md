@@ -80,13 +80,12 @@ Open questions written on this game's steps (`open_question` in the type files).
 
 Nothing here.
 
-## Open spec items (3)
+## Open spec items (2)
 
 DepthDriver features the plan still owes.
 
 - **Preview, first version** (`preview-v1`, M8): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK.
 - **Preview, game run** (`preview-v2`, M8): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
-- **Hold to edit** (`hold-to-edit`, not scheduled): Holding anything the studio shows (for example an item an enemy drops) offers Edit and jumps straight to that thing's step.
 
 ## Notes on steps and actions (0)
 
