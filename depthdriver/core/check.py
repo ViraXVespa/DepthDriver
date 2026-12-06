@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from depthdriver import NAME
 from depthdriver.config.schema import validate
-from depthdriver.core import buildlist, catalog
+from depthdriver.core import buildlist, catalog, chain
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout
 from depthdriver.data import load_relations
@@ -39,6 +39,8 @@ def run_check(game, how: str = "") -> dict:
         entries.append({"kind": "note", "text": str(text)})
 
     for p in game.problems:
+        problem(p)
+    for p in chain.check_chains(game):
         problem(p)
     for name, doc in (("actions", {"schema": "dd.actions/1", "actions": catalog.actions()}),
                       ("workflows", {"schema": "dd.workflows/1", "workflows": catalog.workflows()}),
