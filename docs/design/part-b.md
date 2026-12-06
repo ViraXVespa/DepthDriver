@@ -473,6 +473,13 @@ mostly prose in `design/`.
   diffs badly in JSON, so the proposal is one YAML file per subject (`depthdriver/subjects/<type>/<id>.yaml`)
   with stable key order, block scalars for long text, sorted links, and no timestamp churn on unchanged facets.
   Alternatives are in question 15.
+
+- **Storage backend (decided 2026-12-06).** The files are the store. All reads and writes go through the data
+  layer — the `dd data` CLI and the JSON API share it — and nothing reads the files directly, so the storage
+  behind the layer can change without changing any caller. A database is not the store: if finds or graph
+  reads get slow, concurrent writes from the studio and agents start clobbering each other, or subject counts
+  reach the hundreds, the answer is a derived index (for example SQLite) built from the files, not a
+  replacement store. The files keep their git diffs and remain the source of truth.
 - Localized text: the record holds the **source language** text and a stable key
   (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver reads and writes
   (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`).
@@ -1073,7 +1080,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 15. **Record file format.** (a) One YAML file per subject (facets and step state). (b) Keep JSON for step state,
     add YAML sidecars for facets. (c) Keep JSON for everything. **Rec: (a)**, with a one-time `dd migrate`.
     It diffs and merges best for long text.
-    - *Status:* **Decided: rec (a).**
+    - *Status:* **Decided: rec (a).** A database as the store was considered 2026-12-06 and not chosen; see 3.4 for the derived-index-later note.
 16. **Localization.** (a) Source text in the record, translations in `.po` files DD reads and writes, the game's
     existing keys kept. (b) All languages in the record. (c) Leave localization to the game. **Rec: (a)**: it
     matches the reference game's `en.po` and the "never rename a shipped key" rule.
