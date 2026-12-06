@@ -464,7 +464,7 @@ class Backend:
             parts.append(flow.action_labels().get(str(loc["action"]), str(loc["action"])))
         if parts:
             return " › ".join(parts)
-        return {"": "Home", "/": "Home", "/coverage": "Coverage", "/verify": "Verify", "/jobs": "Jobs",
+        return {"": "Home", "/": "Home", "/coverage": "Coverage", "/build": "Build", "/verify": "Verify", "/jobs": "Jobs",
                 "/feedback": "Feedback"}.get(str(loc.get("route") or ""), "the studio")
 
     def file_feedback(self, body: dict) -> dict:

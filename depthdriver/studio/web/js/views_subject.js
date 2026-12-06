@@ -4,10 +4,10 @@ import { fileUrl, get, post } from "./api.js";
 import * as jobs from "./jobs.js";
 import { fieldsEditor, schemaEditor } from "./fields.js";
 import { app, go, loadSubjects } from "./state.js";
-import { loadMarks, markChip, markOf, markRow, stepNotes } from "./marks.js";
+import { loadMarks, markChipButton, markOf, stepNotes } from "./marks.js";
 import { closeSheet, errorBox, h, holdable, openSheet, showError, toast, when } from "./ui.js";
 import {
-  actionLabel, banners, details, finishStep, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
+  actionLabel, banners, checkLabel, details, finishStep, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
   notReady, runAction, statusChip, STATUS, techRows, thumb,
 } from "./subject_ui.js";
 
@@ -29,8 +29,8 @@ function facetBlock(doc, spec, sourceFile) {
       toast("Saved"); refresh();
     };
     return h("div", { class: "card" }, h("b", {}, spec.label),
-      h("p", { class: "small muted" }, "One tag per line. Tags from this subject and what it links to show where a prompt is written."),
-      area, err, h("button", { class: "btn full", onclick: saveTags }, "Save tags"));
+      h("p", { class: "small muted" }, "One tag per line. Short words that describe this subject; they are saved with it and go out with the game's data."),
+      area, err, h("button", { class: "btn full", onclick: saveTags }, `Save ${spec.label.toLowerCase()}`));
   }
   const ed = schemaEditor(spec.fields, current || {}, { longRows: 8 });
   const saveFields = async () => {
@@ -44,7 +44,7 @@ function facetBlock(doc, spec, sourceFile) {
   };
   return h("div", { class: "card" }, h("b", {}, spec.label), ed.node,
     spec.id === "lore" && sourceFile ? h("p", { class: "small muted" }, h("a", { href: fileUrl(sourceFile) }, "Original file")) : null,
-    err, h("button", { class: "btn full", onclick: saveFields }, "Save"));
+    err, h("button", { class: "btn full", onclick: saveFields }, `Save ${spec.label.toLowerCase()}`));
 }
 
 // Link with a relation the game declares (its targets and values), not a free-text how.
@@ -381,15 +381,9 @@ export async function step({ params }) {
 
   const more = [];
   if (!readOnly) {
-    for (const cmd of s.actions) {
-      if (guarded(sid).includes(cmd) || cmd === "export") continue;
-      if (primary && primary.label === actionLabel(cmd)) continue;
-      const gate = (cmd === "body" || cmd === "mesh") ? data.gates[cmd] : null;
-      const off = notReady(s, cmd);
-      more.push(h("a", { class: "item" + (gate && !gate.ok ? " disabled" : ""), href: gate && !gate.ok ? undefined : `#/s/${sid}/step/${s.id}/do/${cmd}` },
-        h("div", { class: "grow" }, h("b", {}, actionLabel(cmd)), !off && gate && !gate.ok ? h("small", {}, gateText(gate)) : null),
-        off ? h("span", { class: "chip locked" }, "Not set up yet") : markChip(markOf("actions", `${doc.type}/${s.id}/${cmd}`).state)));
-    }
+    // The step's actions live in one list only — the "Does it work?" card below,
+    // where a row runs the action and its mark chip marks it. This fold keeps the
+    // things that are not markable actions.
     if (PROMPTED.some((a) => s.actions.includes(a))) more.push(h("a", { class: "item", href: `#/s/${sid}/step/${s.id}/adjust` }, h("div", { class: "grow" }, h("b", {}, "Adjust how pictures are made"),
       Object.keys(data.overrides[s.id] || {}).length > 1 ? h("small", {}, "Adjusted for this step") : null)));
     if (s.kind !== "export" && s.kind !== "start" && primary?.label !== "Approve this step") {
@@ -409,27 +403,45 @@ export async function step({ params }) {
     more.length ? h("details", { class: "card more" }, h("summary", {}, "More actions"), h("div", { class: "list" }, more)) : null,
     body,
     s.preview ? h("div", { class: "card" }, h("b", {}, "Picture after this step"), h("img", { class: "big-img", src: fileUrl(s.preview) })) : null,
-    marksCard(doc, s),
+    marksCard(doc, s, data, primary, readOnly),
     next ? h("a", { class: "btn ghost full", href: `#/s/${sid}/step/${next.id}`, style: { marginTop: "12px" } }, `Next: ${next.label}`) : null,
     details("Details", techRows([["step", s.id], ["kind", s.kind], ["actions", s.actions.join(", ") || "-"], ["not set up", (s.not_ready || []).join(", ") || "-"], ["status", s.status],
       ["approved", s.done_at || "-"], ["section data", s.kind === "start" || s.kind === "export" ? "-" : sectionData(doc, s.id)]])));
   return { title: `${doc.name}: ${s.label}`, node, back: `#/s/${sid}`, tab: "home" };
 }
 
-// Working / Broken for each action on this step, and notes on the step itself.
-function marksCard(doc, s) {
+// One list for the step's actions: tap a row to run the action, tap its mark to say
+// whether it works. This is the only list of actions on the page — the step used to
+// list the same actions twice, once to run and once to mark, with no word about why.
+// On an approved step the rows offer the mark only; running waits for a reopen.
+function marksCard(doc, s, data, primary, readOnly) {
   const key = `${doc.type}/${s.id}`;
-  const acts = s.actions.filter((cmd) => !guarded(doc.id).includes(cmd) && !notReady(s, cmd));
+  const sid = doc.id;
+  const acts = s.actions.filter((cmd) => !guarded(sid).includes(cmd) && cmd !== "export"
+    && !(primary && primary.label === actionLabel(cmd)));
   const broken = acts.filter((cmd) => markOf("actions", `${key}/${cmd}`).state === "broken").length;
   const notes = markOf("steps", key).notes.length;
   const summary = [broken ? `${broken} broken` : null, notes ? `${notes} note${notes === 1 ? "" : "s"}` : null].filter(Boolean).join(", ");
+  const rowFor = (cmd) => {
+    const gate = (cmd === "body" || cmd === "mesh") ? data.gates[cmd] : null;
+    const gateLine = gate && !gate.ok ? h("small", {}, gateText(gate)) : null;
+    if (notReady(s, cmd)) {
+      return h("div", { class: "item" }, h("div", { class: "grow" }, h("b", {}, actionLabel(cmd))), h("span", { class: "chip locked" }, "Not set up yet"));
+    }
+    const chip = markChipButton({ scope: "actions", key: `${key}/${cmd}`, title: actionLabel(cmd),
+      about: `${actionLabel(cmd)} on ${s.label} for every ${human(doc.type).toLowerCase()}.`, onChange: refresh });
+    if (readOnly) {
+      return h("div", { class: "item" }, h("div", { class: "grow" }, h("b", {}, actionLabel(cmd)), gateLine), chip);
+    }
+    return h("div", { class: "item" },
+      h("a", { class: "grow", href: gate && !gate.ok ? undefined : `#/s/${sid}/step/${s.id}/do/${cmd}`, style: { color: "inherit", textDecoration: "none" } },
+        h("b", {}, actionLabel(cmd)), gateLine),
+      chip);
+  };
   return h("details", { class: "card marks-card", open: !!broken },
     h("summary", {}, "Does it work?" + (summary ? ` (${summary})` : "")),
-    h("p", { class: "small muted" }, "Untested things still run. Mark each one after you try it; Broken ones go to the top of the Build list."),
-    acts.length ? h("div", { class: "list" }, acts.map((cmd) => markRow({
-      scope: "actions", key: `${key}/${cmd}`, title: actionLabel(cmd), sub: s.label,
-      about: `${actionLabel(cmd)} on ${s.label} for every ${human(doc.type).toLowerCase()}.`, onChange: refresh,
-    }))) : h("p", { class: "small muted" }, "Nothing on this step runs yet."),
+    h("p", { class: "small muted" }, "Tap an action to run it. Tap its mark to say whether it works — Untested things still run, and Broken ones go to the top of the Build list."),
+    acts.length ? h("div", { class: "list" }, acts.map(rowFor)) : h("p", { class: "small muted" }, "Nothing on this step runs yet."),
     h("h3", {}, "Notes on this step"),
     stepNotes(key));
 }
@@ -443,10 +455,10 @@ function autotuneRow(sid, s) {
   box.onchange = async () => {
     const r = await post(`/subjects/${sid}/steps/${s.id}`, { action: "autotune", on: box.checked });
     if (!r.ok) { box.checked = !box.checked; return showError(r); }
-    toast(box.checked ? "Auto-tune is on for this step" : "Auto-tune is off for this step");
+    toast(box.checked ? "New pictures will be checked on their own" : "New pictures will come straight to you");
   };
-  return h("label", { class: "check card" }, box, h("span", {}, h("b", {}, "Auto-tune new pictures"),
-    h("small", { class: "help" }, " Checks each new picture and retries until it passes. Off: pictures come straight to you.")));
+  return h("label", { class: "check card" }, box, h("span", {}, h("b", {}, "Check new pictures on their own"),
+    h("small", { class: "help" }, " After a job makes pictures here, each new one is checked and retried until it passes. Off: pictures come straight to you.")));
 }
 
 function sectionEditor(doc, s, readOnly) {
@@ -515,7 +527,7 @@ export function checkCard(r) {
   const failed = r.checks.filter((c) => c.pass === false || c.ok === false || c.result === "fail");
   return h("div", { class: "check-card" },
     h("b", {}, failed.length ? `${failed.length} of ${r.checks.length} checks did not pass` : `All ${r.checks.length} checks passed`),
-    failed.length ? h("ul", { class: "small" }, failed.map((c) => h("li", {}, c.note || c.why || c.text || c.check || c.id || "a check"))) : null);
+    failed.length ? h("ul", { class: "small" }, failed.map((c) => h("li", {}, h("b", {}, checkLabel(c, r.clauses || {})), c.reason ? ` — ${c.reason}` : ""))) : null);
 }
 
 function startPanel(data, s) {
