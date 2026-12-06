@@ -137,6 +137,10 @@
     "parent_field": {
       "type": "string"
     },
+    "flag_linked": {
+      "description": "Opt-in: when a subject of this type has its description or lore changed through the data layer, the subjects linked to it are marked \"Might need a look\" (docs/design/game-data.md §3.6). Off when absent.",
+      "type": "boolean"
+    },
     "facets": {
       "type": "array",
       "items": {

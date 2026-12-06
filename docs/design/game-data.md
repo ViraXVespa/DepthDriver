@@ -101,8 +101,17 @@ mostly prose in `design/`.
   subject and the thing it is worn by" instead of copying text. What shipped: a tag pool per subject — its own tags
   first, then the tags of everything it links to in either direction, each named once with the subject it came
   from (`dd data tags`, `GET /data/<type>/<id>/tags`, MCP `tag_pool`) — offered as chips where a prompt is written
-  (the adjust panel), where tapping one adds it to the description. Not built:
-  marking linked subjects "Might need a look" when a description or lore line changes (a type opt-in for later).
+  (the adjust panel), where tapping one adds it to the description.
+- **Marking linked subjects (shipped).** When a subject's description or lore field changes through the data
+  layer, the subjects linked to it (in either direction) are marked "Might need a look" — but only when the
+  changed subject's type opts in, with `flag_linked: true` in its type file (art prompts may read lore, so a
+  type whose words feed other subjects' art is the one that asks). The flag is the store's ordinary soft flag
+  (`linked <id> changed`), the same one a store save writes; what is new is that facet edits write it too —
+  every facet edit goes through the one data-layer `set_field` (the CLI, the JSON API the studio uses, the
+  MCP `set` tool, the bulk set, lore uploads), so they all flag the same way. Setting the words a field
+  already holds changes nothing and flags nothing, and neither do other facets (tags, dialog lines) or a
+  type that did not opt in. The JSON API answers a facet save with the flagged list, like a section save,
+  and the studio facet editor names the flagged subjects after a save.
 - **Picking tags (shipped).** How tags are picked is decided (question 42: suggested by a local model by
   default, for a person to accept; hand-written tags stay as an alternate route). The tags editor on the
   subject page offers **Suggest tags**: a local model (Ollama, at the host file's `[ollama]` url; the model
@@ -211,8 +220,8 @@ The MCP server specification (§3.5a) now lives in [mcp-server.md](mcp-server.md
   you back on Art.
 - Translations: a "Languages" sheet per text field showing which languages are missing; editing a translation is
   the same text box.
-- A changed description or lore line marks linked subjects "Might need a look" only when the type opts in (art
-  prompts may read lore).
+- A changed description or lore line marks linked subjects "Might need a look" only when the type opts in
+  (`flag_linked: true` in the type file; shipped — see §3.3a, "Marking linked subjects").
 
 ## 3.7 Export into the game
 

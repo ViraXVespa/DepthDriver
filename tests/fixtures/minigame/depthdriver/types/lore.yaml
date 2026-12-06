@@ -2,6 +2,7 @@ schema: dd.type/1
 id: lore
 label: Lore
 note: World history, factions, places — written, not drawn
+flag_linked: true
 facets:
 - id: lore
   label: About
