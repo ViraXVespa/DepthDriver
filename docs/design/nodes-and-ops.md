@@ -31,7 +31,9 @@ installs; Comfy Desktop users may prefer its manager). `dd nodes status` is the 
 
 **Nodes DepthDriver itself ships** (only if needed): `comfy_nodes/` in the repo, one folder per pack, Apache-2.0,
 installed by the same command. Candidates are glue only (for example a `DD:save` node that writes a sidecar with
-seed and settings). Anything generative stays a model in a workflow.
+seed and settings). Anything generative stays a model in a workflow. First shipped pack: `dd_seamless_tile`
+(the tile workflow's seam pass — a latent-roll model patch and a wrap-padded VAE decode; it patches how a model
+is called and how a latent is decoded, and generates nothing itself).
 
 **Licenses:** each pack's license is shown in `dd doctor` and the model table in docs/MODELS.md gets a "custom nodes"
 companion table. Packs with unclear or non-commercial licenses are flagged like the Qwen note.
