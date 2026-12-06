@@ -506,6 +506,68 @@ mostly prose in `design/`.
 - Writes from agents record `by` (from `[me] name` or `--by agent-name`) like marks, and land as normal file
   changes for review in git.
 
+### 3.5a The MCP server (`dd mcp`): specification
+
+**Decided (question 17).** Start a thin MCP server early, as a wrapper over that same JSON API, so agents use
+it during Build sessions and the mistakes agents make with it (wrong arguments, confusing tool names, missing
+calls) are collected by hand from those sessions and used to reshape the API before it hardens. Because it is
+only a wrapper, the CLI and the studio never depend on it. Roadmap item: `mcp-server`.
+
+**Startup.** `dd mcp [--game DIR] [--write] [--by NAME]` starts the server on standard input and output,
+local only: no network socket, no HTTP listener, no login. The game folder is found the same way as `dd data`
+(`--game`, else this folder or its parents). It runs until its input closes. Standard output carries only the
+protocol: anything the server wants to say to a person (startup notes, errors about the game folder) goes to
+standard error, so an agent reading stdout never sees it. `--write` turns writes on; without it the server is
+read-only (below). `--by NAME` signs writes; otherwise the host file's `[me]` name, like `dd data`.
+
+**Protocol.** JSON-RPC 2.0, one message per line on standard input/output.
+
+- `initialize` — the client says which protocol version it speaks; the server answers with the version it
+  speaks (`2024-11-05`), `capabilities: {tools: {}}`, and `serverInfo: {name: "depthdriver", version: <the
+  package version>}`. Only tools are offered: no resources, no prompts.
+- `notifications/initialized` — a notification, so no answer.
+- `tools/list` — every tool with its name, a plain-words description, and its input shape.
+- `tools/call` — `{name, arguments}`; the answer is `{content: [{type: "text", text: "<the result as
+  JSON>"}]}`.
+- `ping` — answers `{}`.
+- Anything else the server does not know is a JSON-RPC error: no such method `-32601`, a message that is not
+  JSON `-32700`, arguments that do not fit a tool `-32602`, all in plain words. A tool that cannot run (bad
+  arguments, an unreadable picture, a missing optional program, a read-only refusal) is *not* a protocol
+  error: it answers `isError: true` with the same plain words the CLI would print. A check that did not pass
+  is not an error either: the tool's result comes back as usual, with `ok: false` and `fail: true` in it, so
+  the agent can read what failed.
+
+**Wrapper-only rule.** Every tool calls the same layer as the CLI and the studio JSON API: the data tools call
+the `depthdriver.data` functions (`get`, `find`, `set_field`, `add_link`, `graph`) on the same store; the
+picture tools call the same `dd img` tool functions, with arguments built from the same argparse definitions,
+so the CLI and the server can never drift apart. The server adds no behaviour of its own: no new queries, no
+new writes, no second copy of a check. If the API cannot serve something, the server does not offer it.
+
+**Data tools.** The same shapes as `dd data --json` and `/data/...`:
+
+| tool | arguments | returns |
+|---|---|---|
+| `get` | `type`, `id` | the whole record (same as `dd data get type/id --json`) |
+| `find` | `type?`, `tag?`, `name?` | `{subjects: [{id, type, name, tags}]}` — the public summary rows |
+| `set` | `type`, `id`, `path`, `value`, `by?` | the whole updated record. `path` is `facet.field`, or a list facet such as `tags`; `value` is words, a number, true/false, a list or an object — the same rule as `dd data set`. Refused in plain words when the value does not fit the field the type declares. |
+| `link` | `type`, `id`, `rel`, `target`, `props?`, `by?` | the whole updated record. `target` is `type/id`; `props` is an object of plain values. Refused in plain words when the link does not fit the relation the game declares. |
+| `graph` | `type`, `id` | `{subject: {id, type, name, tags}, neighbours: [{rel, id, type, name, direction, props}]}`. Links in read under the inverse relation when the game declares one. |
+
+**Picture tools.** One tool per `dd img` tool, named `img_<name>` (`img_info`, `img_crop`, `img_diff`, and so
+on). Its arguments are exactly that tool's CLI arguments, same names and meanings; the input shape is built
+from the same argparse definitions, so a new `dd img` option appears in the server without a second list to
+keep. Picture paths are relative to where the server was started, same as `dd img`. The result is the tool's
+result dict as JSON — the same shape as `dd img TOOL --json`, including `ok`, `tool`, and `outputs` (the
+pictures it wrote) when it writes.
+
+**Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs: `set`,
+`link`, and every picture tool that writes a file. The refusal is plain words, for example "read-only: start
+`dd mcp --write` to change anything", and nothing is written. These picture tools only look, so they run
+read-only: `info`, `probe`, `count`, `spans`, `contrast`, `ocr`, `palette`, `seams`, `motion`, `edges`,
+`sharpness`, `rim`, `find` — plus `diff` without `--heatmap`, `regions` without `--annotate` or `--out`,
+`pixelgrid` without `--sample` or `--fill`, and `filter --list`. Everything else under `img_` writes a picture
+and needs `--write`. With `--write`, all tools run; data writes record `by` like the CLI.
+
 **Slice 1 (built):** `dd data` (`get`, `find`, `set`, `link`, `graph`) and the studio JSON API (`/data/...`)
 with the same shapes — facets, tags and typed links, validated as above. Links are stored once on the `from`
 record; the inverse is computed when reading. Studio tabs, export and migration are later slices.
