@@ -66,7 +66,12 @@ mostly prose in `design/`.
   ```
 
   Stored once on the `from` record (`links: [{rel: drops, id: wolf-pelt, chance: 0.25}]`); the inverse is
-  computed for reading, never stored twice (fixes today's mirror-on-save writes and merge conflicts).
+  computed for reading, never stored twice. The store no longer mirrors a link onto the other record when
+  saving (shipped); saving still tells linked subjects in either direction that this one changed ("Might
+  need a look"). Records written before that change can still hold mirrored copies: `dd migrate` removes
+  them (the link stays on the record that made it — the side a declared relation starts from, else the
+  side carrying props, since a copy never has any, else the record whose id comes first; two links that
+  both carry props are two links, not a copy), and `dd check` names any game still holding one.
   Existing `{rel, id}` links read as untyped until a relation is declared.
 - **Assets** stay what they are: approved files next to the record and export outputs. A facet can reference an
   asset (`icon: {subject: ui/ash-bell-icon}`) through a relation, not a path.
@@ -89,8 +94,8 @@ mostly prose in `design/`.
 - **About, on the subject page (shipped).** Every subject page has an About section with editors for its facets
   (lore text and description, dialog lines, tags), saved through the same data layer. The subject page also offers
   the typed-link form when the game declares relations for the type (the relation, its targets and its values);
-  games without relations keep the free-text link form. The About section sits on the overview page for now; the
-  tabs reorganization (Art / About / Lines) is a later game-data slice.
+  games without relations keep the free-text link form. The subject page is organized into plain tabs
+  (Art / About / Lines / Links, §3.6, shipped); the About section lives on the About tab there.
 - **Lore and descriptions are also a pool of tags (shipped, in part).** Short phrases in a subject's lore and description (and in its
   linked subjects') can be referenced from prompts and recipes, so an art prompt can say "use the tags of this
   subject and the thing it is worn by" instead of copying text. What shipped: a tag pool per subject — its own tags
@@ -149,6 +154,15 @@ The MCP server specification (§3.5a) now lives in [mcp-server.md](mcp-server.md
 - Each subject page gets plain tabs: **Art** (today's steps), **About** (description, lore), **Lines** (dialog
   rows, one card per line with "plays once"), **Links** ("Drops", "Lives in", chips you tap to open, a "+ Add"
   sheet that only offers valid targets). No ids on screen; names only.
+- **Shipped** with these details: Art holds the steps (grouped under their stage headings), pictures not on a
+  step yet, and recent work. About holds every facet that is not a table — description and lore, and the tags
+  list. Lines holds the table facets (dialog, one card per line). Links holds the "Connected to" chips — links
+  in show under the inverse relation's name — and the link form (the typed form when the game declares
+  relations, offering only valid targets; the free-text form otherwise). A tab with nothing behind it is not
+  shown: About appears only when the type declares a non-table facet, Lines only when it declares a table
+  facet; Art and Links always appear. The header (progress, Continue) and the Details fold stay outside the
+  tabs, and the open tab is kept when the page re-renders, so saving a facet or adding a link does not drop
+  you back on Art.
 - Translations: a "Languages" sheet per text field showing which languages are missing; editing a translation is
   the same text box.
 - A changed description or lore line marks linked subjects "Might need a look" only when the type opts in (art
@@ -166,6 +180,14 @@ there. Anything an agent may need to tune is made easy through a few CLI calls (
 - `dd export` generates the game's data files (GDScript constant files or JSON the game loads, `.po` source
   entries). Generated files carry a "generated, do not edit" header, and CI fails when they are stale, like
   `BUILD.md`.
+- **Shipped** as `dd data export` (the name §3.5 already used): it writes one JSON file, `data.json`, in the
+  game's export folder, holding every subject's facets and links in id order (schema `dd.data-export/1`; the
+  MCP server wraps it as `export_data`). The generated marker is a field in the document (JSON has no
+  comments), and the document carries no timestamps, so an unchanged game exports the same bytes. `dd check`
+  fails when the export is missing (for a game with subjects) or out of date, the way stale generated files
+  fail elsewhere. The art export stays per subject behind the export index, unchanged. Not built: `.po`
+  source entries — nothing reads or writes `.po` files yet, so localized export waits on the locale work in
+  §3.4.
 - The game's readers switch over one file at a time behind the existing export index ("an id missing from the
   export index stays on today's paths").
 

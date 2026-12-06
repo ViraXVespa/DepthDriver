@@ -225,6 +225,24 @@ class Guards(unittest.TestCase):
         self.assertIn(("described_by", lid, "in"),
                       [(n["rel"], n["id"], n["direction"]) for n in out["neighbours"]])
 
+    def test_subject_page_shows_links_in_under_the_inverse_name(self):
+        # A link is stored once, on the record that made it; the subject page
+        # shows both directions, links in under the inverse relation's name.
+        api = make_api(self.game, True)
+        api.handle("POST", "/api/studio/subjects", {"type": "slime", "name": "Green Slime"})
+        api.handle("POST", "/api/studio/subjects", {"type": "coin", "name": "Gold"})
+        code, out = api.handle("POST", "/api/studio/data/slime/green-slime/links",
+                               {"rel": "drops", "target": "coin/gold", "props": {"chance": 0.25}})
+        self.assertEqual(code, 200, out)
+        code, out = api.handle("GET", "/api/studio/subjects/gold", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual([(l["rel"], l["id"], l["missing"]) for l in out["links"]],
+                         [("dropped_by", "green-slime", False)])
+        code, out = api.handle("GET", "/api/studio/subjects/green-slime", {})
+        self.assertEqual(code, 200, out)
+        self.assertEqual([(l["rel"], l["id"], l.get("chance")) for l in out["links"]],
+                         [("drops", "gold", 0.25)])
+
     def test_steps_gate(self):
         api = make_api(self.game, True)
         api.handle("POST", "/api/studio/subjects", {"type": "hero", "name": "Hero"})

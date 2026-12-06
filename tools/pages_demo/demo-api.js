@@ -379,6 +379,14 @@
     return json({ subject: doc, flagged: [] });
   }
 
+  // The real subject page computes links in when reading (a link is stored
+  // once); the snapshot holds each subject's page separately, so a link added
+  // here is also shown on the other subject's page, under the inverse name.
+  function showInverse(targetShow, rel, fromShow) {
+    if (!targetShow) return;
+    targetShow.links.push({ rel: rel, id: fromShow.subject.id, type: fromShow.subject.type, name: fromShow.subject.name, missing: false });
+  }
+
   function addSubjectLink(sid, body) {
     var show = showOf(sid);
     if (!show) return err("no subject " + sid, 404);
@@ -388,6 +396,7 @@
     var link = { rel: String(body.rel || ""), id: to, type: target.subject.type, name: target.subject.name };
     show.subject.links.push(link);
     show.links.push(Object.assign({}, link, { missing: false }));
+    showInverse(target, link.rel, show);
     return json({ subject: show.subject });
   }
 
@@ -483,6 +492,8 @@
     var link = { rel: rel, id: bits[1], type: bits[0], name: other.subject.name, props: body.props || {} };
     show.subject.links.push(link);
     show.links.push(Object.assign({}, link, { missing: false }));
+    var relRow = (show.relations || []).filter(function (r) { return r.id === rel; })[0];
+    showInverse(other, (relRow && relRow.inverse) || rel, show);
     return json({ subject: show.subject });
   }
 

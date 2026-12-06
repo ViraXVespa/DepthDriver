@@ -23,6 +23,7 @@ from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
 from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, load_relations
+from depthdriver.data import graph as data_graph
 from depthdriver.data import upload_lore as data_upload_lore
 from depthdriver.style import packs as packs_mod
 
@@ -662,9 +663,11 @@ class Backend:
 
     def show(self, subject_id: str, busy: dict[str, str] | None = None) -> dict:
         doc = self._load(subject_id)
-        names = {r["id"]: r for r in self.store.list_subjects()}
-        links = [{**link, "type": names.get(link["id"], {}).get("type"), "name": names.get(link["id"], {}).get("name"),
-                  "missing": link["id"] not in names} for link in doc["links"]]
+        # Links are stored once, on the record that made them; the page shows
+        # both directions, with links in named by the inverse relation.
+        links = [{"rel": n["rel"], "id": n["id"], **n["props"], "type": n["type"], "name": n["name"],
+                  "missing": n["type"] is None}
+                 for n in data_graph(self.store, doc["type"], subject_id)["neighbours"]]
         stills = self.stills(doc)
         facets = [{"id": fid, "label": (spec.get("label") or fid), "kind": spec.get("kind") or "object",
                    "fields": spec.get("fields") or []}
@@ -873,12 +876,12 @@ class Backend:
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
         flagged = []
-        for link in saved["links"]:
-            if not self.store.exists(link["id"]):
+        for other_id in sorted(self.store.linked_ids(saved["id"]) - {saved["id"]}):
+            if not self.store.exists(other_id):
                 continue
-            soft = [f for f in self.store.load(link["id"])["dirty"]["soft"] if f.get("source") == saved["id"]]
+            soft = [f for f in self.store.load(other_id)["dirty"]["soft"] if f.get("source") == saved["id"]]
             if soft:
-                flagged.append({"id": link["id"], "soft": soft})
+                flagged.append({"id": other_id, "soft": soft})
         return {"subject": saved, "flagged": flagged}
 
     def link(self, subject_id: str, body: dict) -> dict:

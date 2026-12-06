@@ -250,6 +250,7 @@ items:
   needs: none
   area: foundations
   priority: high
+  status: done
   want: >-
     Subjects become the outline of every feature and asset a thing needs, linked to each other so things can
     interact. DepthDriver holds everything about them, not only their art: descriptions, lore, dialog, tags,
@@ -257,8 +258,19 @@ items:
     approved assets, in git-friendly files in the game repo. People edit it in plain words from the phone studio;
     agents read and write it through the dd command and a JSON API; the game gets it through export. Slice 1 is
     the `dd data` CLI plus the JSON API only; later slices are studio tabs, export, and migration. Migration
-    includes migrating the studio's old mirrored Store.link links and removing the mirror (PR #28). Planned;
-    design in progress.
+    includes migrating the studio's old mirrored Store.link links and removing the mirror (PR #28).
+    Done 2026-12-06: slice 1 in PR #28 (dd data CLI + JSON API); slices 2–4 in PR #65 — the studio subject page
+    is plain tabs (Art: steps, unsorted pictures, recent work; About: the non-table facets, lore and tags;
+    Lines: the table facets, one card per dialog row; Links: link chips in both directions plus the typed or
+    free-text link form; a tab with nothing behind it is not shown, and the open tab survives saves); export is
+    `dd data export` writing data.json (dd.data-export/1, every subject's facets and links) in the export
+    folder, with `dd check` failing when it is missing or stale and an MCP export_data tool beside it; the
+    store no longer mirrors links on save (linked subjects are still told in either direction), the subject
+    page reads links through the computed graph, and `dd migrate` removes mirrored copies from older records
+    while `dd check` names any game still holding one. Follow-ups, none blocking: `.po` source entries in the
+    export (nothing reads or writes `.po` files yet); marking linked subjects "Might need a look" when a
+    description or lore line changes stays a type opt-in for later; the YAML-per-subject record format is
+    still question 15.
   milestone: M10
   roadmap_only: true
 - id: benchmarks

@@ -11,17 +11,20 @@ named once per game in `depthdriver/relations.yaml` (`dd.relations/1`); a
 link is stored once, on the `from` record, and the inverse is computed when
 reading. Without that file, links stay untyped as today.
 
-Studio tabs, export and migration are later slices: this layer only reads
-and writes records, through the same validation the studio uses.
+The later game-data slices are built on this layer: the studio subject tabs
+read it, `dd data export` regenerates the game's data file from it, and
+`dd migrate` uses it to remove the mirrored link copies the old store wrote.
 """
 from __future__ import annotations
 
+import copy
+import json
 from pathlib import Path
 
 from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
-from depthdriver.core.store import Store
+from depthdriver.core.store import Store, _write
 from depthdriver import yamlio
 
 RELATIONS_SCHEMA = "dd.relations/1"
@@ -413,3 +416,144 @@ def tag_pool(store: Store, type_id: str, subject_id: str) -> dict:
         for tag in (other.get("facets") or {}).get("tags") or []:
             add(tag, f"{n['type']}/{n['id']}", n.get("name") or n["id"])
     return {"tags": out}
+
+
+# ---- mirrored links (migration) -------------------------------------------------
+
+def _props_of(link: dict) -> dict:
+    return {k: v for k, v in link.items() if k not in ("rel", "id")}
+
+
+def find_mirrored_links(store: Store) -> list[dict]:
+    """Mirrored link copies left by the old store, one entry per pair.
+
+    Before the data layer, saving a subject copied each of its links onto the
+    other record (same relation, pointing back, never any props). A link is
+    stored once now, so a game whose records hold both directions of the same
+    link carries a copy that only repeats the original — and `graph` reads the
+    neighbour twice, once per direction. Each entry names the pair: `keep` is
+    the record the link stays on, `drop` the record holding the copy, `rel`
+    the relation. Which side is the original: the side a declared relation
+    starts from; else the side carrying props (a copy never has any); else
+    the record whose id comes first. Two links that both carry props are two
+    links, not a copy, and are left alone. A link to a missing subject cannot
+    be checked and is left alone too.
+    """
+    docs: dict[str, dict] = {}
+    for entry in store.list_subjects():
+        try:
+            docs[entry["id"]] = store.load(entry["id"])
+        except ValueError:
+            continue
+    relations = load_relations(store.game)
+    found: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
+    for sid in sorted(docs):
+        doc = docs[sid]
+        for link in doc["links"]:
+            other_id, rel_id = link.get("id"), link.get("rel")
+            if not other_id or not rel_id or other_id == sid or other_id not in docs:
+                continue
+            pair = (rel_id, min(sid, other_id), max(sid, other_id))
+            if pair in seen:
+                continue
+            back = [l for l in docs[other_id]["links"] if l.get("rel") == rel_id and l.get("id") == sid]
+            if not back:
+                continue
+            seen.add(pair)
+            mine, theirs = _props_of(link), _props_of(back[0])
+            if mine and theirs:
+                continue  # both sides carry values: two links, not a copy
+            if mine or theirs:
+                keep, drop = (sid, other_id) if mine else (other_id, sid)
+            else:
+                keep = drop = None
+                rel = relation_for(relations, rel_id)
+                if rel is not None:
+                    if doc["type"] in (rel.get("from") or []) and docs[other_id]["type"] in (rel.get("to") or []):
+                        keep, drop = sid, other_id
+                    elif docs[other_id]["type"] in (rel.get("from") or []) and doc["type"] in (rel.get("to") or []):
+                        keep, drop = other_id, sid
+                if keep is None:
+                    keep, drop = (sid, other_id) if sid < other_id else (other_id, sid)
+            found.append({"keep": keep, "drop": drop, "rel": rel_id})
+    found.sort(key=lambda p: (p["drop"], p["rel"], p["keep"]))
+    return found
+
+
+def migrate_mirrored_links(store: Store) -> list[str]:
+    """Remove mirrored link copies (see `find_mirrored_links`).
+
+    The link stays on the record that made it; the copy on the other record is
+    deleted. Nothing else about either record changes — no "Might need a look"
+    flags, since nothing about the subjects changed — and running it again
+    finds nothing. Returns what was removed, in plain words.
+    """
+    removed: list[str] = []
+    drops: dict[str, list[dict]] = {}
+    for pair in find_mirrored_links(store):
+        drops.setdefault(pair["drop"], []).append(pair)
+    for drop_id in sorted(drops):
+        doc = store.load(drop_id)
+        before = len(doc["links"])
+        for pair in drops[drop_id]:
+            doc["links"] = [l for l in doc["links"]
+                            if not (l.get("rel") == pair["rel"] and l.get("id") == pair["keep"])]
+            removed.append(f"{drop_id} no longer holds a copy of the {pair['rel']} link "
+                           f"from {pair['keep']} (the link stays on {pair['keep']})")
+        if len(doc["links"]) != before:
+            store.save(doc, propagate=False)
+    return removed
+
+
+# ---- export -----------------------------------------------------------------------
+
+DATA_EXPORT_SCHEMA = "dd.data-export/1"
+DATA_EXPORT_FILE = "data.json"
+
+
+def data_export_path(store: Store) -> Path:
+    """Where the game's data export lives: the export folder, beside the art exports."""
+    return store.lay.export / DATA_EXPORT_FILE
+
+
+def export_data(store: Store) -> dict:
+    """The game's data as one document the game loads: every subject's facets
+    and links, in id order. No timestamps, so an unchanged game exports the
+    same document and `dd check` can tell a stale export from a current one."""
+    subjects = []
+    for entry in sorted(store.list_subjects(), key=lambda r: r["id"]):
+        doc = store.load(entry["id"])
+        subjects.append({"id": doc["id"], "type": doc["type"], "name": doc["name"],
+                         "facets": copy.deepcopy(doc.get("facets") or {}),
+                         "links": copy.deepcopy(doc.get("links") or [])})
+    return {"schema": DATA_EXPORT_SCHEMA,
+            "generated": "Generated by dd data export — do not edit.",
+            "subjects": subjects}
+
+
+def write_data_export(store: Store) -> tuple[Path, dict]:
+    """Regenerate the data export and write it; returns the path and the document."""
+    doc = export_data(store)
+    path = data_export_path(store)
+    _write(path, doc)
+    return path, doc
+
+
+def export_problems(store: Store) -> list[str]:
+    """Plain-words problems with the data export, for `dd check`.
+
+    A game with no subjects has nothing to export, so a missing file is fine;
+    a game with subjects needs a current one.
+    """
+    expected = export_data(store)
+    path = data_export_path(store)
+    if not path.is_file():
+        return ["the game data has not been exported: run dd data export"] if expected["subjects"] else []
+    try:
+        current = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ["the data export (data.json) cannot be read: run dd data export"]
+    if current != expected:
+        return ["the data export is out of date: run dd data export"]
+    return []

@@ -16,7 +16,8 @@ from depthdriver import NAME
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import LORE_EXTS, add_link, find, get, graph, set_field, tag_pool, upload_lore
+from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, set_field, tag_pool,
+                              upload_lore, write_data_export)
 
 
 def _split(subject: str) -> tuple[str, str]:
@@ -183,6 +184,19 @@ def cmd_tags(args) -> int:
     return 0
 
 
+def cmd_export(args) -> int:
+    try:
+        path, doc = write_data_export(_store(args))
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"wrote {path} ({len(doc['subjects'])} subjects)")
+    return 0
+
+
 def add_parser(sub) -> None:
     s = sub.add_parser("data", help="read and write game data: facets, tags and typed links")
     s.add_argument("--game", help="the game folder (default: this folder or its parents)")
@@ -233,3 +247,7 @@ def add_parser(sub) -> None:
     p.add_argument("--game", default=argparse.SUPPRESS)
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_tags)
+    x = d.add_parser("export", help="regenerate the game's data file (subjects, facets and links) in the export folder")
+    x.add_argument("--game", default=argparse.SUPPRESS)
+    x.add_argument("--json", action="store_true", help="print the export document")
+    x.set_defaults(fn=cmd_export)

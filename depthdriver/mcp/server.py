@@ -20,7 +20,8 @@ from depthdriver.style import packs as packs_mod
 from depthdriver.core import buildlist, catalog, flow, profiles
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import add_link, find, get, graph, set_field, set_many, tag_pool, upload_lore
+from depthdriver.data import (add_link, find, get, graph, set_field, set_many, tag_pool,
+                              upload_lore, write_data_export)
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
@@ -318,6 +319,8 @@ def _data_tools() -> list[_Tool]:
         _Tool("tag_pool", "The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: tag_pool(s.backend.store, a["type"], a["id"])),
+        _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",
+              _args(), _h_export_data),
     ]
 
 
@@ -357,6 +360,12 @@ def _h_upload_lore(server: "Server", args: dict) -> dict:
     server._need_write()
     return upload_lore(server.backend.store, args["filename"], args["text"],
                        name=args.get("name"), by=args.get("by") or server.by)
+
+
+def _h_export_data(server: "Server", args: dict) -> dict:
+    server._need_write()
+    path, doc = write_data_export(server.backend.store)
+    return {"path": str(path), "subjects": len(doc["subjects"])}
 
 
 def _catalog_tools() -> list[_Tool]:
