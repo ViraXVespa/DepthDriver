@@ -771,6 +771,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pool = r.api("/data/lore/the-fall/tags")[1]
         assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
         form = pg.locator("details:has(summary:has-text('Link to something'))")
+        form.locator("summary").click()
         form.locator("select").nth(0).select_option(label="Describes")
         form.locator("select").nth(1).select_option(label="Test Subject (hero)")
         form.locator("button:has-text('Connect')").click()
