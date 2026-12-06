@@ -31,7 +31,7 @@ DEFAULTS = {
     "label": "claimed",
     "warn_minutes": 90,
     "release_minutes": 120,
-    "max_active_claims": 3,
+    "max_active_claims": 10,
     "maintainer_associations": ["OWNER", "MEMBER", "COLLABORATOR"],
 }
 CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s*:?\s+(?:[\w.-]+/[\w.-]+)?#(\d+)", re.I)
@@ -209,7 +209,7 @@ class Claims:
         mine = self.claims_of(user)
         limit = self.cfg["max_active_claims"]
         if len(mine) >= limit:
-            listing = ", ".join(f"#{n}" for n in mine)
+            listing = ", ".join(f"#{n}" for n in mine) if len(mine) <= 3 else f"#{mine[0]}, ..., #{mine[-1]}"
             self.gh.comment(number, f"@{user} you already hold {len(mine)} claims ({listing}), which is the limit of {limit}. Finish or `/release` one first and then claim this again.")
             return "limit"
         # one claimant at a time (the workflow also serializes per issue)

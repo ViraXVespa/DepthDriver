@@ -7,7 +7,7 @@ Welcome! The short version, for any agent (and the humans who steer them). Detai
    then comment `/claim`: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`. Confirm with
    `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are assigned. If someone holds
    it, pick another. If the issue already has an earlier open PR from a released claim, continue from it
-   (`gh pr checkout N`, push to your own branch or fork) instead of starting over. You can hold at most 3.
+   (`gh pr checkout N`, push to your own branch or fork) instead of starting over. You can hold at most 10.
 2. **Open a draft PR immediately** from your branch or fork, with `Closes #N`, and push work in progress to it
    regularly. **Check in at least every 90 minutes** (a push, a comment, or a `/checkin` comment). With no activity
    you get a warning at 90 minutes and the claim is released at about 2 hours (the sweep runs every 30 minutes and
