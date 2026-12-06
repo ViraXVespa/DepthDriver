@@ -357,6 +357,33 @@ def t_snap(a):
     return {"palette_size": used, "outputs": [_save(out, _out(a, a.image, "snap"))]}
 
 
+def _seq_outs(a, frames_in, out):
+    d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / "sequence"
+    return [_save(f, d / Path(p).name) for f, p in zip(out, frames_in)]
+
+
+def t_snap_seq(a):
+    from . import palette, sequence
+    frames = [imgio.load(p) for p in a.frames]
+    if a.colors:
+        cols = sequence.build_shared_palette(frames, a.colors)
+    else:
+        spec = a.palette or a.palette_file
+        if not spec:
+            raise ValueError("give --palette '#rrggbb,...', --palette-file FILE or --colors N")
+        cols = palette.load_palette(spec)
+    out, stats = sequence.snap_sequence(frames, cols, margin=a.margin, mode=a.mode, alpha_min=a.alpha_min)
+    return {**stats, "palette": palette.hexes(cols), "outputs": _seq_outs(a, a.frames, out)}
+
+
+def t_colour_lock(a):
+    from . import sequence
+    frames = [imgio.load(p) for p in a.frames]
+    master = imgio.load(a.master) if a.master else None
+    out, stats = sequence.colour_lock(frames, master, strength=a.strength, per_band=a.colors)
+    return {**stats, "outputs": _seq_outs(a, a.frames, out)}
+
+
 def t_normal_map(a):
     from . import normal
     im = imgio.load(a.image)
@@ -790,6 +817,24 @@ def _setup_unfake(p):
     _a(p, "--detect-only", action="store_true", help="only report the grid that would be recovered"); _out_flag(p)
 
 
+def _setup_snap_seq(p):
+    p.add_argument("frames", nargs="+", help="the frames, in order, all the same size")
+    _a(p, "--palette", metavar="COLORS", help="'#1a1c2c,#5d275d,...'"); _a(p, "--palette-file", metavar="FILE", help="a .hex or .txt file, one colour per line")
+    _a(p, "--colors", type=int, default=0, help="instead: learn a shared palette of this many colours from the frames")
+    _a(p, "--margin", type=float, default=0.02, help="OKLab margin: keep the previous frame's colour while it is this close to the best match (default 0.02)")
+    _a(p, "--mode", choices=["loop", "once", "pingpong"], default="loop", help="loop seeds the first frame from the last (default loop)")
+    _a(p, "--alpha-min", type=int, default=128, help="alpha that counts as opaque (default 128)")
+    _a(p, "--out-dir", help=f"folder for the frames (default ./{OUT_DIR}/sequence)")
+
+
+def _setup_colour_lock(p):
+    p.add_argument("frames", nargs="+", help="the frames, in order, all the same size")
+    _a(p, "--master", help="the reference picture (default: the first frame)")
+    _a(p, "--strength", type=float, default=1.0, help="how much of the chroma drift to remove, 0 to 1 (default 1)")
+    _a(p, "--colors", type=int, default=12, help="reference colours learned per height band (default 12)")
+    _a(p, "--out-dir", help=f"folder for the frames (default ./{OUT_DIR}/sequence)")
+
+
 def _setup_normal_map(p):
     _image(p); _a(p, "--strength", type=float, default=2.0, help="how steep the slopes read (0 makes a flat map)")
     _a(p, "--pillow", type=float, default=1.0, help="how much the silhouette's rounded pillow counts (0 = none)")
@@ -918,6 +963,8 @@ tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transpare
 tool("Colour", "palette", "dominant colours and how many colours are used", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours", t_snap, _setup_snap)
 tool("Colour", "normal-map", "make a normal map from the picture itself (silhouette pillow plus shading relief)", t_normal_map, _setup_normal_map)
+tool("Colour", "snap-seq", "quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker", t_snap_seq, _setup_snap_seq)
+tool("Colour", "colour-lock", "remove only the chroma drift between frames, banded by body height; lightness never changes", t_colour_lock, _setup_colour_lock)
 tool("Key and tiles", "unfake", "recover the real pixel grid of fake pixel art and rebuild it at its true native size", t_unfake, _setup_unfake)
 tool("Compare", "diff", "count and locate changed pixels between two pictures, or pair two folders by file name", t_diff, _setup_diff)
 tool("Compare", "heatmap", "a heat map of what changed between two pictures", t_heatmap, _setup_heatmap)
