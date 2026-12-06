@@ -138,6 +138,15 @@ def _snap(ctx, im, palette, colors, space):
     return pal.snap(im, pal.load_palette(spec if not isinstance(spec, str) or "," in spec or "#" in spec else ctx.path(spec)), space)
 
 
+@op("normal-map", "Make a normal map", "Make a normal map from the picture itself: a rounded pillow from its silhouette plus relief from its shading, so 2D lights can shade it. No model is used.", G, [
+    P("strength", "float", 2.0, "how steep the slopes read (0 makes a flat map)"),
+    P("pillow", "float", 1.0, "how much the silhouette's rounded pillow counts (0 = none)"),
+    P("relief", "float", 1.0, "how much the picture's own shading counts (0 = none)")])
+def _normal_map(ctx, im, strength, pillow, relief):
+    from depthdriver.imaging import normal
+    return normal.normal_map(im, strength, pillow, relief)
+
+
 @op("palette", "Palette facts", "Dominant colours and how many colours are used.", G, [P("colors", "int", 6, "how many dominant colours to list")], makes="data")
 def _palette(ctx, im, colors):
     from depthdriver.imaging import palette as pal

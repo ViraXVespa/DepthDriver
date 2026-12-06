@@ -1441,6 +1441,8 @@ class Backend:
             return lambda job: self._pixel(job, subject_id, args)
         if cmd == "palette-snap":
             return lambda job: self._palette_snap(job, subject_id, args)
+        if cmd == "normal-map":
+            return lambda job: self._normal_map(job, subject_id, args)
         if cmd == "frame":
             return lambda job: self._frame(job, subject_id, args)
         if cmd in ("generate", "variant", "icon"):
@@ -1581,6 +1583,39 @@ class Backend:
         dest.parent.mkdir(parents=True, exist_ok=True)
         out.save(dest)
         job.emit("log", f"snapped to {len(cols)} colours from {src.name}")
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
+
+    def _normal_map(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make a normal map from a picture itself: silhouette pillow plus shading relief."""
+        from PIL import Image
+
+        from depthdriver.imaging import normal
+
+        job.emit("stage", "Making the normal map", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to make a normal map from first")
+        src = self.resolve_file(str(args.get("image")))
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        try:
+            strength = float(args.get("strength") or 2.0)
+        except (TypeError, ValueError):
+            raise ApiError(400, "Strength must be a number") from None
+        try:
+            out = normal.normal_map(picture, strength=strength)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        name = Path(str(args.get("out") or "")).name or f"{subject_id or 'normal'}-normal-{job.id[:6]}.png"
+        if not name.lower().endswith(".png"):
+            name += ".png"
+        dest = self.wip() / "gen" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        job.emit("log", f"normal map {out.width}x{out.height} from {src.name}")
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _measure_gates(self, subject_id: str | None, step: str) -> dict | None:
