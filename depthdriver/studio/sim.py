@@ -88,6 +88,21 @@ class SimBackend(Backend):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(models, indent=2) + "\n", encoding="utf-8")
 
+    def _practice_loras_path(self) -> Path:
+        return self.layout.subjects.parent / "loras.json"
+
+    def _practice_loras(self) -> list[dict] | None:
+        try:
+            data = json.loads(self._practice_loras_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, list) else None
+
+    def _set_practice_loras(self, loras: list[dict]) -> None:
+        path = self._practice_loras_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(loras, indent=2) + "\n", encoding="utf-8")
+
     def body_for(self, cmd: str, subject_id: str | None, args: dict):
         fn = getattr(self, f"_sim_{cmd}", None)
         if fn is None:
@@ -110,10 +125,26 @@ class SimBackend(Backend):
         saved = (self.overrides_for(sid, job.step or "").get("settings") or {}).get("seed")
         return int(saved) if saved is not None else self._still_seed(job, tag)
 
-    def _gen_settings(self, job: Job, sid: str) -> dict:
-        """The step's saved numeric settings apart from the seed: the settings the run was made with."""
-        return {k: v for k, v in (self.overrides_for(sid, job.step or "").get("settings") or {}).items()
-                if k != "seed"}
+    def _gen_settings(self, job: Job, sid: str, kind: str | None = None) -> dict:
+        """The step's saved numeric settings apart from the seed: the settings the run was made with.
+
+        Plus the style lock's LoRA when the step's model setup takes DD:lora — the same rule as the
+        real run, where the LoRA only reaches a workflow that takes that input."""
+        settings = {k: v for k, v in (self.overrides_for(sid, job.step or "").get("settings") or {}).items()
+                    if k != "seed"}
+        if kind is not None:
+            settings.update(self._gen_loras(job, sid, kind))
+        return settings
+
+    def _gen_loras(self, job: Job, sid: str, kind: str) -> dict:
+        """The style lock's first LoRA, as the run records it — empty when the setup takes no LoRA."""
+        wid = self.setup_for(kind)
+        if not wid or "DD:lora" not in (catalog.workflow(wid).get("inputs") or []):
+            return {}
+        loras = self.effective_loras(self._load(sid)["type"])
+        if not loras:
+            return {}
+        return {"lora": loras[0]["name"], "lora_strength": loras[0]["strength"]}
 
     def _step(self, job: Job, msg: str, pct: float, factor: float = 1.0) -> None:
         job.emit("stage", msg, pct)
@@ -210,7 +241,7 @@ class SimBackend(Backend):
             still = self._still(job, sid, "front", f"tune{turn}", seed)
             made.append(still)
             used.append({"path": self.rel(still), "seed": seed,
-                         "settings": self._gen_settings(job, sid) if sid else {}})
+                         "settings": self._gen_settings(job, sid, "still") if sid else {}})
             self._step(job, f"Turn {turn}/{turns}: checking it", base + 60 / turns)
             doc = fakes.review(checks, seed=self._seed_of(job) + turn, force_pass=turn == turns or turn >= 2)
             review_path = self._write_review(self.rel(still), args["role"], doc)
@@ -306,7 +337,7 @@ class SimBackend(Backend):
             tag = f"{job.step}-{i + 1}"
             seed = self._gen_seed(job, sid, tag)
             made.append(self._still(job, sid, "front", tag, seed))
-            used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid)})
+            used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid, "still")})
         made, used = self._autotune(job, sid, made, used)
         return {"ok": True, "added": self.register(sid, made, job,
                                                     extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
@@ -318,7 +349,7 @@ class SimBackend(Backend):
         seed = self._gen_seed(job, sid, tag)
         still = self._still(job, sid, "front", tag, seed)
         made, used = self._autotune(job, sid, [still],
-                                    [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid)}])
+                                    [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "edit")}])
         return {"ok": True, "added": self.register(sid, made, job,
                                                     extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used, "simulated": True}
@@ -329,7 +360,7 @@ class SimBackend(Backend):
         tag = f"{job.step}-icon"
         seed = self._gen_seed(job, sid, tag)
         still = self._still(job, sid, "front", tag, seed)
-        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid)}]
+        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "still")}]
         return {"ok": True, "added": self.register(sid, [still], job,
                                                     extras=[{"seed": seed, "settings": used[0]["settings"]}]),
                 "used": used, "simulated": True}
@@ -339,7 +370,7 @@ class SimBackend(Backend):
         tag = f"{job.step}-tile-{args.get('kind')}"
         seed = self._gen_seed(job, sid, tag)
         still = self._still(job, sid, "front", tag, seed)
-        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid)}]
+        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "tile")}]
         return {"ok": True, "added": self.register(sid, [still], job,
                                                     extras=[{"seed": seed, "settings": used[0]["settings"]}]),
                 "used": used, "simulated": True}

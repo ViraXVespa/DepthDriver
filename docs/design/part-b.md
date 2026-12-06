@@ -950,6 +950,13 @@ style lock; a **style pack** is a contributable preset the style lock builds on.
 **default chain** (Part 7): stages with ordered steps, which a game, a type or one subject may then change. (The
 first draft had a `finish:` list and a "finish action"; Part 7 replaces both.)
 
+A style lock can also name LoRA connections (`[style].loras`, `{name, strength}`): the name is the LoRA file
+name as installed in ComfyUI's `models/loras`, never a path and never the file itself. A workflow that takes
+`DD:lora` (and `DD:lora_strength`) uses the lock's first LoRA; the rest are dropped, and a setup that takes no
+LoRA keeps its own saved default. The studio shows selectors near the model picker, and the picture screen's
+adjust panel shows the lock's LoRAs. Config and wiring are verifiable in practice mode; real confirmation needs
+ComfyUI plus the LoRA files on the person's own PC (the Verify screen lists the LoRA-taking workflows for that).
+
 ```yaml
 # styles/pixel-art/style.yaml
 schema: dd.style/1

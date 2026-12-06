@@ -212,7 +212,8 @@ class Backend:
                        "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
         setups = {w["id"]: {"label": w["label"], "models": (w.get("models") or {}).get("plain", ""), "kind": w["kind"],
                             "status": catalog.workflow_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy")),
-                            "fit": profiles.fit(self.profile, w), "family": w["family"]}
+                            "fit": profiles.fit(self.profile, w), "family": w["family"],
+                            "lora": "DD:lora" in (w.get("inputs") or [])}
                   for w in catalog.workflows()}
         types = {}
         for t in self.game.type_ids():
@@ -231,7 +232,7 @@ class Backend:
             if wid:
                 picks[kind] = {"id": wid, "by": by}
         return {"setups": setups, "actions": actions, "types": types, "seams": self.game.seams, "picks": picks,
-                "recipes_ready": sorted(self.game.recipes)}
+                "recipes_ready": sorted(self.game.recipes), "loras": self.lock_loras()}
 
     def model_picks(self) -> dict:
         """The game's [models] picks, with practice-mode picks overlaid (None clears one)."""
@@ -337,7 +338,9 @@ class Backend:
                 continue
             pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
                             "about": (w.get("models") or {}).get("plain") or KIND_WORDS.get(w["kind"], w["kind"]),
-                            "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."})
+                            "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."
+                            + (" It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries."
+                               if "DD:lora" in (w.get("inputs") or []) else "")})
         acts = catalog.actions()
         for t in self.game.type_ids():
             for st in flow.plan(self.game, t):
@@ -517,11 +520,50 @@ class Backend:
 
     def prompts(self) -> dict:
         """The standard description and avoid-list per type: the style lock (game-wide + per-type)."""
-        out: dict = {"types": {}, "negatives": {}}
+        out: dict = {"types": {}, "negatives": {}, "loras": {}}
         for t in self.game.type_ids():
             style = self.game.style_for(t)
             out["types"][t], out["negatives"][t] = style["prompt"], style["negative"]
+            out["loras"][t] = self.effective_loras(t)
         return out
+
+    def lock_loras(self) -> list[dict]:
+        """The game-wide style lock's LoRAs, with the practice overlay in practice mode."""
+        from depthdriver.config.load import normalize_loras
+
+        practice = self._practice_loras()
+        if practice is not None:
+            return normalize_loras(practice)
+        return normalize_loras((self.game.config.get("style") or {}).get("loras"))
+
+    def _practice_loras(self) -> list[dict] | None:
+        return None
+
+    def effective_loras(self, type_id: str) -> list[dict]:
+        """The style lock's LoRAs for one type: the game-wide lock plus the type's own (extend, or replace)."""
+        from depthdriver.config.load import normalize_loras
+
+        style = self.game.config.get("style") or {}
+        over = (style.get("types") or {}).get(type_id) or {}
+        replace = over.get("mode") == "replace"
+        base = [] if replace and over.get("loras") else self.lock_loras()
+        return normalize_loras(list(base) + list(over.get("loras") or []))
+
+    def set_style_loras(self, body: dict) -> dict:
+        """Set the game-wide style lock's LoRAs: the game's [style] loras in real mode, a practice pick otherwise."""
+        from depthdriver.config.load import set_style_loras as write_loras
+        from depthdriver.config.load import validate_loras
+
+        loras = validate_loras(body.get("loras"))
+        if self.simulated:
+            self._set_practice_loras(loras)
+        else:
+            write_loras(self.game.root, loras)
+            self.game.config.setdefault("style", {})["loras"] = loras
+        return {"registry": self.registry()}
+
+    def _set_practice_loras(self, loras: list[dict]) -> None:
+        raise ApiError(400, "style lock LoRAs are not set up here")
 
     # ---- subjects ------------------------------------------------------------
     def list_subjects(self) -> list[dict]:
