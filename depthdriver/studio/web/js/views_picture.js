@@ -49,11 +49,22 @@ export async function picture({ params, query }) {
     if (!r.ok) return showError(r);
     haptic(); toast({ approved: "Approved", rejected: "Rejected", hidden: "Hidden" }[state] || "Undone");
     const nextPending = pics.find((x, i) => i !== idx && x.state === "pending");
-    if (state !== "pending" && nextPending) go(picHref(sid, stepId, nextPending.path)); else go(back);
+    const dest = () => { if (state !== "pending" && nextPending) go(picHref(sid, stepId, nextPending.path)); else go(back); };
+    // The verdict lands on the picture itself: a stamp that scales in, given a
+    // beat to be seen before the next picture is dealt in.
+    if ((state === "approved" || state === "rejected") && pic.kind !== "sound") {
+      stamp.textContent = state === "approved" ? "✓ Approved" : "Rejected";
+      stamp.classList.toggle("bad", state === "rejected");
+      stamp.classList.add("on");
+      setTimeout(dest, 520);
+    } else dest();
   };
-  const media = pic.kind === "mesh" ? viewer(fileUrl(pic.path, pic.mtime))
+  const stamp = h("div", { class: "stamp", "aria-hidden": "true" });
+  const statsLine = h("span", {}, "");
+  const media = pic.kind === "mesh" ? viewer(fileUrl(pic.path, pic.mtime), (t) => { statsLine.textContent = t; })
     : pic.kind === "sound" ? h("audio", { controls: true, src: fileUrl(pic.path, pic.mtime), style: { width: "100%" } })
     : h("img", { class: "big-img", src: fileUrl(pic.path, pic.mtime), alt: pic.kind === "clip" ? "animation" : "picture" });
+  const mediaWrap = h("div", { class: "media-wrap", style: { margin: "8px 0" } }, media, stamp);
   const nav = (d) => { const x = pics[idx + d]; if (x) go(picHref(sid, stepId, x.path)); };
   const ref = (doc.studio || {}).reference || {};
   const refImg = (ref.ingest && ref.ingest.image) || ref.path;
@@ -61,39 +72,49 @@ export async function picture({ params, query }) {
   // Pictures not on a step yet: put them on one.
   const homes = steps.filter((x) => x.kind === "pictures" && x.available && x.status !== "done");
   const place = h("select", {}, h("option", { value: "" }, "Pick a step"), homes.map((x) => h("option", { value: x.id }, x.label)));
+  const approvedN = pics.filter((x) => x.state === "approved").length;
+  const toGo = pics.filter((x) => x.state === "pending").length;
   const node = h("div", { class: "pic-screen" },
     h("div", { class: "row between" }, h("span", { class: "badge " + pic.state }, PICTURE_STATE[pic.state]), h("span", { class: "small muted" }, `${idx + 1} of ${pics.length}`)),
     pic.clip ? h("p", {}, h("b", {}, "Animation: "), human(pic.clip)) : null,
-    h("div", { style: { margin: "8px 0" } }, media),
-    !stepId ? h("div", { class: "card" }, h("b", {}, "Put this on a step"), place,
-      h("button", { class: "btn primary full", style: { marginTop: "8px" }, onclick: async () => {
-        if (!place.value) return toast("Pick a step");
-        const r = await post(`/subjects/${sid}/stills`, { path, state: pic.state, step: place.value });
-        if (!r.ok) return showError(r);
-        toast("Moved"); go(picHref(sid, place.value, path));
-      } }, "Move it")) : null,
-    stepId && !open ? h("div", { class: "note-box small" }, s.status === "done" ? "This step is approved. Reopen it to change its pictures." : `Finish ${s.blocked_by_label} first.`) : null,
-    asksView ? h("div", {}, h("p", { class: "small muted" }, "Which side does it show?"), viewSeg) : null,
-    stepId && open ? [
-      h("div", { class: "btn-row" },
-        h("button", { class: "btn good", onclick: () => setState("approved") }, "Approve"),
-        h("button", { class: "btn bad", onclick: () => setState("rejected") }, "Reject"),
-        h("button", { class: "btn primary", onclick: () => regenerate(sid, stepId, pic) }, "Regenerate")),
-      pic.kind === "still" ? h("button", { class: "btn ghost full", onclick: () => checkerMissSheet({
-        sid, stepId, image: pic.path,
-        checks: checks.flatMap((r) => r.checks || []),
-        clauses: Object.assign({}, ...checks.map((r) => r.clauses || {})),
-      }) }, "The checker missed this") : null,
-      pic.state === "rejected" ? h("button", { class: "btn full", onclick: () => setState("hidden") }, "Hide it") : null,
-      pic.state !== "pending" ? h("button", { class: "btn ghost full", onclick: () => setState("pending") }, pic.state === "hidden" ? "Show it again" : "Undo") : null] : null,
-    h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer picture"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older picture")),
-    checks.length ? h("div", { class: "card" }, h("b", {}, "Check results"), checks.map(checkCard)) : null,
-    refImg && pic.kind === "still" ? h("details", { class: "card" }, h("summary", {}, "Compare with the reference"), h("div", { class: "compare" }, h("img", { src: fileUrl(pic.path, pic.mtime) }), h("img", { src: fileUrl(refImg) }))) : null,
+    pics.length > 1 ? h("div", { class: "pic-progress" },
+      h("div", { class: "row between" }, h("span", { class: "small" }, `${approvedN} approved`), h("span", { class: "small muted" }, toGo ? `${toGo} to go` : "None to go")),
+      h("div", { class: "bar", style: { marginTop: "6px" } }, h("div", { style: { width: `${Math.round((100 * approvedN) / pics.length)}%` } }))) : null,
+    h("div", { class: "pic-layout" },
+      h("div", { class: "pic-main" }, mediaWrap,
+        h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer picture"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older picture")),
+        refImg && pic.kind === "still" ? h("details", { class: "card" }, h("summary", {}, "Compare with the reference"), h("div", { class: "compare" }, h("img", { src: fileUrl(pic.path, pic.mtime) }), h("img", { src: fileUrl(refImg) }))) : null),
+      h("div", { class: "pic-rail" },
+        asksView ? h("div", {}, h("p", { class: "small muted" }, "Which side does it show?"), viewSeg) : null,
+        !stepId ? h("div", { class: "card" }, h("b", {}, "Put this on a step"), place,
+          h("button", { class: "btn primary full", style: { marginTop: "8px" }, onclick: async () => {
+            if (!place.value) return toast("Pick a step");
+            const r = await post(`/subjects/${sid}/stills`, { path, state: pic.state, step: place.value });
+            if (!r.ok) return showError(r);
+            toast("Moved"); go(picHref(sid, place.value, path));
+          } }, "Move it")) : null,
+        stepId && !open ? h("div", { class: "note-box small" }, s.status === "done" ? "This step is approved. Reopen it to change its pictures." : `Finish ${s.blocked_by_label} first.`) : null,
+        // The checker's verdict is part of the decision: it sits with the buttons,
+        // not below them at the bottom of the scroll.
+        checks.length ? h("div", { class: "card" }, h("b", {}, "Check results"), checks.map(checkCard)) : null,
+        stepId && open ? [
+          h("div", { class: "btn-row" },
+            h("button", { class: "btn good", onclick: () => setState("approved") }, "Approve"),
+            h("button", { class: "btn bad", onclick: () => setState("rejected") }, "Reject"),
+            h("button", { class: "btn primary", onclick: () => regenerate(sid, stepId, pic) }, "Regenerate")),
+          pic.kind === "still" ? h("button", { class: "btn ghost full", onclick: () => checkerMissSheet({
+            sid, stepId, image: pic.path,
+            checks: checks.flatMap((r) => r.checks || []),
+            clauses: Object.assign({}, ...checks.map((r) => r.clauses || {})),
+          }) }, "The checker missed this") : null,
+          pic.state === "rejected" ? h("button", { class: "btn full", onclick: () => setState("hidden") }, "Hide it") : null,
+          pic.state !== "pending" ? h("button", { class: "btn ghost full", onclick: () => setState("pending") }, pic.state === "hidden" ? "Show it again" : "Undo") : null] : null)),
     details("Details", techRows([["file", pic.path], pic.cmd ? ["made by", `${pic.cmd} (job ${pic.job})`] : null,
       pic.seed != null ? ["Variation number", String(pic.seed)] : null,
       pic.settings && Object.keys(pic.settings).length ? ["Settings used", pic.settings] : null,
       pic.args ? ["settings", pic.args] : null,
-      ["size", `${Math.round(pic.size / 1024)} KB`], ["made", when(pic.mtime)], pic.simulated ? ["practice", "yes"] : null])));
+      ["size", `${Math.round(pic.size / 1024)} KB`], ["made", when(pic.mtime)], pic.simulated ? ["practice", "yes"] : null]),
+      pic.kind === "mesh" ? h("p", { class: "small" }, h("b", {}, "Model: "), statsLine) : null));
   return { title: s ? `${doc.name}: ${s.label}` : doc.name, node, back, tab: "home" };
 }
 
