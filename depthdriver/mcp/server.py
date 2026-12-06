@@ -1,4 +1,4 @@
-"""The MCP server for agents (docs/design/part-b.md §3.5a).
+"""The MCP server for agents (docs/design/mcp-server.md).
 
 A wrapper over the same layers as the CLI and the studio JSON API — the
 `depthdriver.data` functions, the `dd img` tools, the catalog loaders, the

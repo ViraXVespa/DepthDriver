@@ -59,24 +59,7 @@ and which nobody has tried.
 No paid APIs, no cloud, no weights in the repo. Your GPU, your models, your game's rules. **Any art style:** pixel
 art is one example (it is the look of the game DepthDriver grew out of), not an assumption.
 
-```mermaid
-flowchart LR
-    A["Describe<br/><sub>fields your game defines</sub>"] --> B["Pictures<br/><sub>ComfyUI + style lock</sub>"]
-    B --> C{"Approve<br/>on your phone"}
-    C -- reject / redo --> B
-    C -- approved --> D["3D body<br/><sub>mesh, refine</sub>"]
-    D --> E["Rig and animate<br/><sub>Blender, clips</sub>"]
-    C -- flat art --> F["Finish pass<br/><sub>from your style: e.g. pixel art<br/>downscale + palette, or none</sub>"]
-    E --> F
-    F --> G["Send to the game<br/><sub>record + files</sub>"]
-    classDef now fill:#183a26,stroke:#4fbf7a,color:#f1edf7;
-    classDef later fill:#2c2738,stroke:#a59fb3,color:#f1edf7,stroke-dasharray: 4 3;
-    class A,C,G now;
-    class B,D,E,F later;
-```
-
-<sub>Green: works today (real mode). Dashed: runs in practice mode today, real from M3 (pictures), M5 (3D),
-M7 (animation) and M8 (packing and Godot export).</sub>
+How a subject flows through the pipeline is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).
 
 ## Why does it exist?
 
@@ -104,21 +87,10 @@ No GPU and no ComfyUI needed for practice mode. `dd init` never overwrites files
 `--types character,item,area`. As a submodule: `git submodule add https://github.com/ViraXVespa/DepthDriver
 tools/depthdriver`, then `python tools/depthdriver/dd.py ...` from the game repo.
 
-| Command | What it does |
-|---|---|
-| `dd init` | set up a game: config, starter types, host file |
-| `dd check` | validate the game's config, types, recipes and lists (offline) |
-| `dd doctor` | check this machine and the game; runs nothing |
-| `dd profiles` | list the hardware profiles and what each runs (`--check` validates them) |
-| `dd studio` | start the phone studio (`--simulate` for practice mode) |
-| `dd build-list` | rewrite the game's `depthdriver/BUILD.md` (`--check` for CI) |
-| `dd status` | list the game's Working / Broken marks and notes |
-| `dd img` | image tools: crop, stack, compare, key, palette, review filters, OCR, Wang tile masks, ... (`dd img --help`; OpenCV checks need `pip install "depthdriver[cv]"`, `ocr` needs Tesseract) |
-| `dd clip` | clip tools: trim, join, captions, before/after wipe, X-sized export (needs ffmpeg; `dd clip --help`) |
-| `dd mesh` | `dd mesh check model.glb`: is the 3D model one body? |
-| `dd ops` | the tools as named pipeline steps (ops): list, run, chain, filter presets for model reviews (`dd ops --help`) |
+Full command reference: [docs/CLI.md](docs/CLI.md).
 
-Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+References: commands in [docs/CLI.md](docs/CLI.md), config in [docs/CONFIG.md](docs/CONFIG.md), architecture in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), models in [docs/MODELS.md](docs/MODELS.md).
 
 ## The questions it answers
 
@@ -126,23 +98,18 @@ Config reference: [docs/CONFIG.md](docs/CONFIG.md). Architecture: [docs/ARCHITEC
 
 Every game has a **style lock** in its `depthdriver.toml`: a prompt, an avoid-list, reference pictures and an
 optional palette that go in front of every prompt, with per-type additions (`[style.types.enemy]`). The starter
-lock is neutral; you describe your own look. Each step's prompt comes from the game's own recipes, not from code.
-
-- **Today:** the style lock, per-type styles and recipes are config with schemas, checked by `dd check`.
-- **M3:** they are composed into every real run. **M4:** Qwen3-VL picture checks and auto-tune catch drift.
-- **Planned: art style packs** — contributable presets your style lock builds on. See the
-  [roadmap](docs/ROADMAP.md).
+lock is neutral; you describe your own look. How it is composed and checked:
+[docs/CONFIG.md](docs/CONFIG.md#the-style-lock).
 
 ### "How do I go from a description to an animated, game-ready sprite or 3D model without paid APIs?"
 
-A subject type is a list of steps. Each step's actions call saved ComfyUI workflows on your own GPU: Qwen Image
-or Klein for pictures, Hunyuan3D or Pixal3D for a mesh, Hi3D or Direct3D-V3 to refine, Blender to rig and render,
-Wan 2.2 for short clips, then Python only for the non-generative parts (downscale, palette, sheet packing, Godot
-TileSet writing).
+A subject type is a list of steps. Each step's actions call saved ComfyUI workflows on your own GPU — pictures,
+mesh, refine, rig and render, clips — with Python only for the non-generative parts. Which model runs each
+step: [docs/MODELS.md](docs/MODELS.md#what-runs-where); how they fit together:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).
 
 - **Today:** `dd init` gives you 13 starter types with their steps, fields and gates. Practice mode walks any of
   them end to end with placeholder results; **Send to the game** works.
-- **Roadmap:** pictures M3, 3D M5, tiles and Wang sets M6, animation and video M7, sound and Godot export M8.
 
 ### "How do I keep my game's art style locked across hundreds of assets?"
 
@@ -155,16 +122,6 @@ Automatic picture checks against the game's rules land with M4.
 
 Yes: **16 GB is the official baseline**, and the numbers are measured, not guessed. DepthDriver keeps one model family
 on the GPU at a time, text encoders on the CPU, and never runs two GPU jobs at once.
-
-| Setup | Measured peak |
-|---|---|
-| Qwen Image 2.1 int8 (pictures, edits) | 8,024 MiB |
-| Qwen3-VL 8B int8 (picture checks) | 12,502 MiB |
-| Hunyuan3D 2.1 (3D from a front picture) | 7,494 MiB |
-| Pixal3D multi-view int8 | 4,580 MiB |
-| Hi3D int8 refine chain | 11,267 MiB |
-| Direct3D-V3 stage 1536 | 12,233 MiB |
-| Stable Audio 3 | 1,830 MiB |
 
 Pick a **hardware profile** (`profiles/8gb.toml`, `12gb`, `16gb`, `24gb`) in your host file. `dd profiles` lists
 what each one runs, `dd doctor` says how every model your game uses fits this PC, and the studio marks every
@@ -187,54 +144,15 @@ Every workflow (each model choice is its own row) and every action on a step is 
 `depthdriver/status.json`, and the studio rewrites `depthdriver/BUILD.md`: Broken first, then Untested, then what
 is not built yet. `dd build-list --check` keeps it honest in your game's CI.
 
-```mermaid
-flowchart LR
-    R["Run an action<br/>on a step"] --> W["Pictures wait<br/>for your OK"]
-    W --> A{"Approve?"}
-    A -- "Reject / Regenerate" --> R
-    A -- Approve --> Q{"Did that work?"}
-    Q -- "It worked" --> OK["Working<br/>+ your note"]
-    Q -- "It's broken" --> BR["Broken<br/>+ what went wrong"]
-    OK --> S[("status.json<br/>in the game repo")]
-    BR --> S
-    S --> B["BUILD.md<br/>Broken first"]
-    B --> F["Someone fixes the<br/>workflow or action"]
-    F --> R
-```
+The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).
 
 ## How the pieces fit
-
-```mermaid
-flowchart TB
-    subgraph Phone["Phone or any browser"]
-        UI["Studio web app<br/><sub>approve, mark, note</sub>"]
-    end
-    subgraph PC["Your PC"]
-        DD["DepthDriver<br/><sub>dd CLI + studio server</sub>"]
-        HOST["Host file<br/><sub>paths, GPU profile, PIN, your name</sub>"]
-        CF["ComfyUI<br/><sub>saved workflows, DD:* inputs</sub>"]
-        BL["Blender<br/><sub>rig, render (M5+)</sub>"]
-    end
-    subgraph Repo["Your game repo"]
-        CFG["depthdriver.toml<br/><sub>style lock, models, protect list</sub>"]
-        CONT["depthdriver/<br/><sub>types, recipes, lists, subjects</sub>"]
-        ST["status.json + BUILD.md"]
-        EX["export/<br/><sub>what the game loads</sub>"]
-    end
-    UI <-- "Wi-Fi" --> DD
-    HOST --> DD
-    DD -- "queue workflow" --> CF
-    CF -- "pictures, meshes" --> DD
-    DD --> BL
-    DD <--> CFG
-    DD <--> CONT
-    DD --> ST
-    DD -- "Send to the game" --> EX
-```
 
 DepthDriver is generic: it ships no game's names, art or prompts (the release check enforces that). Everything
 about your game lives in your repo; everything about your machine lives in the host file. DepthDriver can sit in
 your game as a git submodule.
+
+How the pieces fit together is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).
 
 ## Core goals
 
@@ -248,64 +166,14 @@ your game as a git submodule.
 
 ## Feature tour
 
-| | Feature | State |
-|---|---|---|
-| 🌐 | Live demo on GitHub Pages: the studio in practice mode, in your browser | works |
-| 📱 | Phone-first studio on your network, optional PIN | works |
-| 🧪 | Practice mode: the whole studio with placeholder results, separate store | works |
-| 🧩 | Your own subject types: steps, fields, lists, gates, per-step recipes | works |
-| ✅ | Approvals with gates: a step opens only when the one before is approved | works |
-| 🗂️ | Subject store in your repo; approved pictures travel with it | works |
-| 🛡️ | Protect list: actions the studio refuses on a subject you never want regenerated | works |
-| 🏷️ | Working / Broken / Untested marks, notes, "Did that work?" | works |
-| 📋 | Build list in the game repo, with a CI staleness check | works |
-| 🛠️ | Built-in image tools (`dd img`): crop, trim, stack, sheets, diff and heat maps (pictures or whole folders), source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles, Wang tile masks, edge and outline filters for model reviews, OCR readability check; JSON output for agents ([docs/TOOLS.md](docs/TOOLS.md)) | works |
-| 🎞️ | Clip tools (`dd clip`, optional ffmpeg): trim, join, captions, before/after wipe, X-sized export; 3D model one-body check (`dd mesh`) | works |
-| 🧱 | Ops: the tools as named pipeline steps; recipes can run an `ops` chain and prepare filtered views for a vision-language review; third-party ops are off by default | works (review wiring comes with M4) |
-| 🖥️ | Hardware profiles: 16 GB official baseline, 8 / 12 / 24 GB community recommendations | works (16 GB measured; others untested) |
-| 🎨 | Style lock composed into every run, model picker | M3 |
-| 🔍 | Picture checks and auto-tune (Qwen3-VL) | M4 |
-| 🧊 | 3D from pictures, refine, proportion checks, viewer | M5 |
-| 🧱 | Seamless tiles and Wang tilesets | M6 |
-| 🏃 | Rigging, animation, 2D frames, image-to-video | M7 |
-| 🔊 | Sound, Godot export, Preview | M8 |
-| 🗃️ | One source of truth: lore, dialog, typed links between things, export into the game | lore upload works; rest planned |
-| 📊 | Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio | planned |
-| 🎨 | Art style packs: pixel art, painted, low-poly... as contributable presets | planned |
-| 🧭 | Scenario routing: combine contributed types, bricks and workflows for what you ask for | planned |
-
-<table>
-  <tr>
-    <td><img src="docs/media/steps.png" width="200" alt="A subject's steps: done, needs your OK, locked"></td>
-    <td><img src="docs/media/review.png" width="200" alt="Reviewing one picture: Approve, Reject, Regenerate"></td>
-    <td><img src="docs/media/this-pc.png" width="200" alt="This PC: the hardware profile and how each model setup fits"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Steps open one at a time</sub></td>
-    <td align="center"><sub>Approve, reject, regenerate</sub></td>
-    <td align="center"><sub>What fits this PC</sub></td>
-  </tr>
-</table>
+What works today and what each milestone brings — the full tour, with screenshots, lives in
+[docs/FEATURES.md](docs/FEATURES.md).
 
 ## Roadmap
 
-| Milestone | Brings | |
-|---|---|---|
-| M1 | Skeleton: package, config, host file, `dd init/check/doctor`, starter types, practice-mode studio, release check, CI | ✅ |
-| M2 | Subject store, step gates, Working / Broken marks and notes, `dd build-list`, hardware profiles | ✅ |
-| M10 | Current work that does not need a GPU: game-data slices, signal chain, style packs, scenario routing, tag work | current |
-| M3 | ComfyUI client, saved workflows, pictures, style lock, model picker | in progress (needs GPU) |
-| M4 | Picture checks and auto-tune | |
-| M5 | 3D: mesh from pictures, refine, proportion checks, viewer | |
-| M6 | Seamless tiles and Wang tilesets | |
-| M7 | Animation, rigging, 2D frames, image-to-video | |
-| M8 | Sound, Godot export, Preview | |
-| M9 | Switch-over for existing users | |
-
-Not yet scheduled: two items — **MCP job control** (pending verification on a real ComfyUI connection) and
-**interaction history** (deferred until the game-data store is in use). Everything else is assigned to a milestone.
-Every workflow, action and spec item still to come is listed in [docs/ROADMAP.md](docs/ROADMAP.md), generated
-from the catalogs.
+The current milestone is **M10** (work that does not need a GPU); M3 (pictures) is in progress. The full plan
+— every milestone, workflow, action and spec item — is generated from the catalogs in
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Hardware notes
 
@@ -326,30 +194,15 @@ set a PIN in the host file (`[studio] pin = "..."`, or `--pin`, or `DD_STUDIO_PI
 For this PC only, use `--host 127.0.0.1`. Put your name in `[me] name` so your marks and notes carry it.
 
 > **Starter model note.** The starter config picks **Qwen-Image 2.1** for pictures and edits. Qwen-Image is under a
-> **non-commercial** license (see the table below). That default is a placeholder: it will switch to a
+> **non-commercial** license (see [docs/MODELS.md](docs/MODELS.md)). That default is a placeholder: it will switch to a
 > commercially usable model once the model comparison picks one (Z-Image Turbo is a candidate). If you
 > plan to sell your game, change `still` and `edit` in `[models]` now.
 
 ## Models and licenses
 
 DepthDriver never ships model weights. You download them yourself and **you must check each license for your
-use**. Summary as of December 2026; the linked page is what counts.
-
-| Model | Used for | License | Watch out for |
-|---|---|---|---|
-| [Qwen-Image 2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) | pictures, edits (starter default) | Qwen Research License | **Non-commercial.** Commercial use needs permission from Qwen. Pick another still/edit model in `[models]` for a commercial game. |
-| [FLUX.2 klein base 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) | pictures from several references | Apache-2.0 | |
-| [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | fast pictures | Apache-2.0 | |
-| [Krea 2 Turbo](https://huggingface.co/krea/Krea-2-Turbo) | pictures | Krea 2 Community License | Revenue limit, naming and attribution rules; gated download. |
-| [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | picture checks | Apache-2.0 | |
-| [Hunyuan3D 2.1](https://huggingface.co/tencent/Hunyuan3D-2.1) | 3D from a picture | Tencent Hunyuan Community License | Not licensed in the EU, UK or South Korea; user-count limit. |
-| [Hunyuan3D 2.0](https://huggingface.co/tencent/Hunyuan3D-2) | 3D from several views | Tencent Hunyuan Community License | Same as above. |
-| [Pixal3D](https://huggingface.co/TencentARC/Pixal3D) | 3D from several views | MIT | Check the licenses of the parts it loads (DINOv3, TRELLIS.2). |
-| [TRELLIS.2](https://huggingface.co/microsoft/TRELLIS.2-4B) | 3D | MIT | |
-| [Hi3DGen](https://huggingface.co/Stable-X/trellis-normal-v0-1) | 3D detail pass | MIT | |
-| [Direct3D-V3](https://github.com/DreamTechAI) | 3D detail pass | MIT | Its DINOv3 encoder is under the DINOv3 License ("Built with DINOv3" attribution). |
-| [Wan 2.2 TI2V 5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) | short clips | Apache-2.0 | |
-| [Stable Audio 3](https://huggingface.co/stabilityai) | sounds | Stability AI Community License | Free under a revenue limit; commercial use needs registration. |
+use**. The table — what each model is used for, its license, and what to watch out for — lives in
+[docs/MODELS.md](docs/MODELS.md).
 
 ## Contribute
 
@@ -377,15 +230,7 @@ Read https://raw.githubusercontent.com/ViraXVespa/DepthDriver/refs/heads/main/do
 That simple prompt should be all you need to get your agent helping out immediately!
 
 DepthDriver grows by contribution: **subject types**, reusable **bricks** (step building blocks), **workflows**,
-**nodes**, and **art style packs** combine into routes for more and more kinds of games. The best contributions
-are concrete:
-
-- **Run a profile on your card** and send the peaks ([hardware profile issue](https://github.com/ViraXVespa/DepthDriver/issues/new?template=hardware-profile.yml)),
-  or share a [benchmark result or setup recommendation](https://github.com/ViraXVespa/DepthDriver/issues/new?template=benchmark.yml).
-- **Save a workflow** from ComfyUI that follows [the contract](docs/WORKFLOWS.md) ([new workflow or model](https://github.com/ViraXVespa/DepthDriver/issues/new?template=workflow.yml)).
-- **Share an art style** as a [style pack proposal](https://github.com/ViraXVespa/DepthDriver/issues/new?template=style-pack.yml).
-- **Pick a [good first issue](https://github.com/ViraXVespa/DepthDriver/labels/good%20first%20issue).**
-- **Improve the studio** in plain JavaScript (no build step) and check it with the phone-size e2e run.
+**nodes**, and **art style packs** combine into routes for more and more kinds of games.
 
 One rule above all: **workflow-first.** Anything that makes pixels, meshes, audio or video is a saved ComfyUI
 workflow; Python only fills its `DD:*` inputs and does the non-generative work around it. Start with
@@ -394,4 +239,4 @@ problems as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-DepthDriver is Apache-2.0. See [LICENSE](LICENSE). Models you download keep their own licenses (table above).
+DepthDriver is Apache-2.0. See [LICENSE](LICENSE). Models you download keep their own licenses ([docs/MODELS.md](docs/MODELS.md)).

@@ -1,4 +1,4 @@
-"""The MCP server, against the spec (docs/design/part-b.md §3.5a).
+"""The MCP server, against the spec (docs/design/mcp-server.md).
 
 Drives the server in-process over its stdio loop: JSON-RPC lines in, response
 lines out. The game is a fresh copy of the minigame fixture.
@@ -385,7 +385,7 @@ class McpCase(unittest.TestCase):
         self.assertTrue(all(i["milestone"] == "M3" for i in roadmap["items"]))
         self.assertIn("M3", roadmap["counts"]["by_milestone"])
         item = self.call("roadmap_item", {"id": "mcp-server"})
-        self.assertIn("§3.5a", item["want"])
+        self.assertIn("mcp-server.md", item["want"])
         self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
 
     # ---- status, verify, feedback --------------------------------------------

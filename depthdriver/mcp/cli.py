@@ -1,4 +1,4 @@
-"""`dd mcp`: start the MCP server for agents (docs/design/part-b.md §3.5a).
+"""`dd mcp`: start the MCP server for agents (docs/design/mcp-server.md).
 
 Local only: standard input/output, no network socket. Read-only unless
 started with `--write`.

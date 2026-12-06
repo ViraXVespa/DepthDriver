@@ -200,7 +200,7 @@ shipped preset on a picture will catch a bad setting. Clip tools (`dd clip`) sta
 4. **Add or update its catalog entry** in `workflows/catalog.yaml`: `id`, `kind`, `label` (plain words, shown on a
    phone), `family` (the one-at-a-time GPU lock), `file`, `models` (`plain` name and the `files` `dd doctor` looks
    for), `nodes` (custom node packs it needs), and `vram_mib` if you measured the peak.
-5. **Check the model license** and add it to the README's license table if it is new. Say plainly if it is
+5. **Check the model license** and add it to the license table in docs/MODELS.md if it is new. Say plainly if it is
    non-commercial or region-limited.
 6. **Run it once for real**, then mark it Working or Broken with a note in your game's studio. In a PR, say what
    card you ran it on and the peak you saw.
