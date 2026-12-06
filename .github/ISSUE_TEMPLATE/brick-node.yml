@@ -1,0 +1,48 @@
+name: Brick or node proposal
+description: Propose a brick (a reusable group of steps), a ComfyUI custom node, or a non-generative pipeline step.
+labels: ["bricks"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Want to work on this yourself, or hand it to your agent?** Once this issue exists, comment `/claim` on it so
+        nobody else starts the same thing, then open a draft PR with `Closes #N` right away. A claim frees itself after about 2 hours with no activity; `/release` gives it up.
+        See [Claim before you start](https://github.com/ViraXVespa/DepthDriver/blob/main/CONTRIBUTING.md#claim-before-you-start).
+  - type: markdown
+    attributes:
+      value: |
+        Extension points are being designed. A **brick** is a reusable building block of steps a subject type can include, add, remove and rearrange
+        (for example a layered paper-doll, turnaround to 3D, 8-direction animation, tileset plus Wang tiles).
+        A **node** is either a ComfyUI custom node DepthDriver's workflows need, or a non-generative pipeline step
+        (post-processing, packing, export, a check). Anything that generates stays a saved ComfyUI workflow.
+  - type: dropdown
+    id: what
+    attributes:
+      label: What are you proposing?
+      options:
+        - Brick (reusable group of steps)
+        - ComfyUI custom node
+        - Pipeline step (non-generative)
+    validations:
+      required: true
+  - type: textarea
+    id: does
+    attributes:
+      label: What it does
+      description: Steps, fields and actions it brings; inputs it takes and outputs it gives; what Approve waits for.
+    validations:
+      required: true
+  - type: textarea
+    id: needs
+    attributes:
+      label: What it needs
+      description: Workflows (by kind or id), custom nodes with links and licenses, Python packages.
+  - type: textarea
+    id: types
+    attributes:
+      label: Which subject types would use it
+  - type: textarea
+    id: prior
+    attributes:
+      label: Prior art
+      description: Where you have seen this done, or a game that does it by hand today.

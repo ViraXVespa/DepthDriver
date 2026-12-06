@@ -254,10 +254,11 @@ items:
   needs: none
   area: foundations
   priority: high
+  status: done
   want: >-
-    The reusable step building blocks are called bricks. Docs say bricks already; the names in code and files
-    (`subflow` issue label and template file, the `blocks:` record key, `dd.subflow/1`, `subflows/` folders) are
-    renamed to `bricks` together, with an alias for the old names, when bricks are built.
+    The reusable step building blocks are called bricks. The names in code and files
+    (issue label and template file, the record key, `dd.bricks/1`, `bricks/` folders) were
+    renamed to `bricks` together, with an alias so old records still load.
   milestone: null
   roadmap_only: true
 - id: interaction-history

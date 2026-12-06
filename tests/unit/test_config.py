@@ -227,7 +227,7 @@ class Catalogs(unittest.TestCase):
         self.assertIn("### M3 (3)", items)
         self.assertIn("### M4 (1)", items)
         self.assertIn("### M8 (2)", items)
-        self.assertIn("### Not scheduled (15)", items)
+        self.assertIn("### Not scheduled (14)", items)
         self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
         self.assertLess(items.index("### Not scheduled"), items.index("(`game-data`"))
         self.assertLess(items.index("(`game-data`"), items.index("(`measure-estimates`"))
@@ -245,9 +245,10 @@ class Catalogs(unittest.TestCase):
             prios = [next(p for p in rank if f"{p} priority" in ln) for ln in rows]
             self.assertEqual(prios, sorted(prios, key=rank.get), prios)
             self.assertIn("area: ", rows[0])
-        # The first checks an agent meets are the high-priority ones.
+        # The first checks an agent meets are the high-priority ones, then the
+        # mediums in roadmap order.
         first = [ln.split("(`")[1].split("`")[0] for ln in rest.splitlines() if ln.startswith("- **")][:4]
-        self.assertEqual(first, ["game-data", "mcp-server", "bricks-rename", "style-packs"])
+        self.assertEqual(first, ["game-data", "mcp-server", "style-packs", "scenario-routing"])
 
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
