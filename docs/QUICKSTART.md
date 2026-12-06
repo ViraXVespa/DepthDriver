@@ -9,7 +9,7 @@ Work on DepthDriver (https://github.com/ViraXVespa/DepthDriver). Follow these st
    interested in, and tell me which one before you start.
 3. Claim it before you touch any code: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`.
    Confirm with `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are the
-   assignee. If someone else holds it, pick another issue. You can hold at most 3 claims. If the issue already has
+   assignee. If someone else holds it, pick another issue. You can hold at most 10 claims. If the issue already has
    an earlier open PR from someone who stopped, continue from it (`gh pr checkout PR`, push to your own branch)
    instead of starting over.
 4. Open a draft pull request immediately, from your branch or fork, with `Closes #N` in its description

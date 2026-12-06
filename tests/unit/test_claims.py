@@ -200,16 +200,16 @@ class Claim(unittest.TestCase):
 
     def test_per_person_limit(self):
         gh, c = make()
-        for n in range(1, 6):
+        for n in range(1, 13):
             gh.add_issue(n)
-        for n in (1, 2, 3):
+        for n in range(1, 11):
             self.assertEqual(c.claim(n, "ana"), "claimed")
-        self.assertEqual(c.claim(4, "ana"), "limit")
-        self.assertEqual(gh.issues[4]["labels"], [])
-        self.assertIn("#1, #2, #3", gh.issues[4]["comments"][-1]["body"])
-        self.assertEqual(c.claim(4, "bo"), "claimed")                      # others are not affected
+        self.assertEqual(c.claim(11, "ana"), "limit")
+        self.assertEqual(gh.issues[11]["labels"], [])
+        self.assertIn("#1, ..., #10", gh.issues[11]["comments"][-1]["body"])
+        self.assertEqual(c.claim(11, "bo"), "claimed")                      # others are not affected
         c.release_by(1, "ana", "NONE")
-        self.assertEqual(c.claim(5, "ana"), "claimed")                     # a free slot again
+        self.assertEqual(c.claim(12, "ana"), "claimed")                     # a free slot again
 
     def test_limit_is_configurable(self):
         gh, c = make(max_active_claims=1)
@@ -432,7 +432,7 @@ class PullRequests(unittest.TestCase):
 class Config(unittest.TestCase):
     def test_repo_config_is_valid(self):
         cfg = cl.load_config()
-        self.assertEqual((cfg["warn_minutes"], cfg["release_minutes"], cfg["max_active_claims"]), (90, 120, 3))
+        self.assertEqual((cfg["warn_minutes"], cfg["release_minutes"], cfg["max_active_claims"]), (90, 120, 10))
         self.assertEqual(cfg["label"], "claimed")
         self.assertIn("OWNER", cfg["maintainer_associations"])
 

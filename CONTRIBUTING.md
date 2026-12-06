@@ -27,7 +27,7 @@ GitHub Actions does the rest with the built-in token.
 
 1. **`/claim`** (as the first line of a comment on an open issue). You are assigned, the issue gets the `claimed`
    label, and a comment tells you what to do next. If someone already holds it, you get a friendly note naming them
-   and roughly when it frees up. One claimant per issue; one person can hold up to **3** open claims.
+   and roughly when it frees up. One claimant per issue; one person can hold up to **10** open claims.
 2. **Open a draft PR right away**, from your branch or fork, with `Closes #N` in its description, and **push your
    work in progress to it regularly**. That draft PR is the handoff point.
 3. **Check in at least every 90 minutes.** Any of these counts as activity: a push to the PR, a comment from you on
