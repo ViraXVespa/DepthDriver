@@ -166,6 +166,37 @@ class Catalogs(unittest.TestCase):
         with self.assertRaises(ValueError):
             buildlist.needs_of({"id": "x"}, "workflow", "x")
 
+    def test_unscheduled_spec_items_carry_area_and_priority(self):
+        from depthdriver.core import buildlist
+
+        items = {i["id"]: i for i in buildlist.spec()["items"]}
+        nulls = [i for i in items.values() if i.get("milestone") is None]
+        self.assertEqual(len(nulls), 16)
+        for i in nulls:
+            self.assertIn(i["area"], ("foundations", "studio", "agents", "art", "hardware"), i["id"])
+            self.assertIn(i["priority"], ("high", "medium", "low"), i["id"])
+        # The pinned assignments: high first because other work builds on them or the
+        # API hardens without them; low last because they wait on measured work.
+        self.assertEqual([(k, items[k]["area"], items[k]["priority"]) for k in
+                          ("game-data", "mcp-server", "measure-estimates", "bricks-rename")],
+                         [("game-data", "foundations", "high"), ("mcp-server", "agents", "high"),
+                          ("measure-estimates", "hardware", "high"), ("bricks-rename", "foundations", "high")])
+        self.assertEqual([(k, items[k]["priority"]) for k in
+                          ("profile-8gb", "profile-12gb", "profile-24gb", "telemetry", "interaction-history")],
+                         [(k, "low") for k in ("profile-8gb", "profile-12gb", "profile-24gb", "telemetry",
+                                               "interaction-history")])
+        # The schema refuses a missing value, so a new unscheduled item cannot sneak in unlabelled.
+        from depthdriver.config.schema import validate
+
+        import copy
+
+        bad = copy.deepcopy(buildlist.spec())
+        next(i for i in bad["items"] if i["id"] == "game-data").pop("priority")
+        self.assertTrue(any("missing priority" in p for p in validate(bad, "spec")), validate(bad, "spec"))
+        bad = copy.deepcopy(buildlist.spec())
+        next(i for i in bad["items"] if i["id"] == "style-packs")["area"] = "misc"
+        self.assertTrue(any("misc" in p for p in validate(bad, "spec")), validate(bad, "spec"))
+
     def test_roadmap_splits_by_hardware_need(self):
         from depthdriver.core import buildlist
 

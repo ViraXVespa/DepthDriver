@@ -1,6 +1,10 @@
 # DepthDriver's own plan: milestones and the open spec items that are not one workflow or action.
 # dd build-list reads it for the game's Build list (open items) and for docs/ROADMAP.md.
 # needs: none (buildable and verifiable here or in practice mode) or gpu (needs a real card and ComfyUI to run or confirm).
+# area and priority are required on items with no milestone, so the roadmap can order unscheduled work:
+# foundations is the game data store and the core concepts it builds on; studio is the phone studio;
+# agents is what agents use (the MCP server, scenario routing); art is style packs; hardware is
+# measuring, benchmarks and the recommendations they feed. priority is high | medium | low.
 schema: dd.spec/1
 milestones:
   M1: "Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI"
@@ -77,6 +81,8 @@ items:
 - id: hold-to-edit
   title: Hold to edit
   needs: none
+  area: studio
+  priority: low
   status: done
   want: Holding anything the studio shows (for example an item an enemy drops) offers Edit and jumps straight to that thing's step.
   milestone: null
@@ -92,6 +98,8 @@ items:
 - id: measure-estimates
   title: Measure the estimated peaks
   needs: gpu
+  area: hardware
+  priority: high
   want: >-
     Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks
     (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and
@@ -101,6 +109,8 @@ items:
 - id: profile-8gb
   title: Measure the 8 GB community setup
   needs: gpu
+  area: hardware
+  priority: low
   want: >-
     profiles/8gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with an
     8 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit.
@@ -109,6 +119,8 @@ items:
 - id: profile-12gb
   title: Measure the 12 GB community setup
   needs: gpu
+  area: hardware
+  priority: low
   want: >-
     profiles/12gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
     12 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit. A
@@ -118,6 +130,8 @@ items:
 - id: profile-24gb
   title: Measure the 24 GB community setup
   needs: gpu
+  area: hardware
+  priority: low
   want: >-
     profiles/24gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
     24 GB card runs its picks, records peaks in its why lines (including Qwen Image bf16, unmeasured so far), and
@@ -127,6 +141,8 @@ items:
 - id: game-data
   title: One source of truth for the whole game
   needs: none
+  area: foundations
+  priority: high
   want: >-
     Subjects become the outline of every feature and asset a thing needs, linked to each other so things can
     interact. DepthDriver holds everything about them, not only their art: descriptions, lore, dialog, tags,
@@ -139,6 +155,8 @@ items:
 - id: benchmarks
   title: Benchmarks for model setups
   needs: gpu
+  area: hardware
+  priority: medium
   want: >-
     A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to
     approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every
@@ -150,6 +168,8 @@ items:
 - id: telemetry
   title: Opt-in anonymous telemetry (far future, after benchmarks)
   needs: none
+  area: hardware
+  priority: low
   want: >-
     Optional and off by default: a user who opts in shares anonymous numbers only (a hardware hash, which models
     ran and their VRAM, generation speed, tune iteration counts and pass / fail results) to feed the community
@@ -160,6 +180,8 @@ items:
 - id: style-packs
   title: Art style packs
   needs: none
+  area: art
+  priority: medium
   want: >-
     Contributable art style presets that a game's style lock builds on: prompts and avoid-lists, reference
     pictures, default processing chains (for example pixel-art downscale and palette in a finish stage, or none), export sizes, how previews
@@ -170,6 +192,8 @@ items:
 - id: scenario-routing
   title: Scenario routing
   needs: none
+  area: agents
+  priority: medium
   want: >-
     A catalog of contributed scenarios (subject types, bricks, workflows, nodes, style packs) that
     DepthDriver combines into a route for a request such as "an 8-direction character with swappable outfits",
@@ -179,6 +203,8 @@ items:
 - id: mcp-server
   title: MCP server for agents
   needs: none
+  area: agents
+  priority: high
   want: >-
     A thin MCP server (`dd mcp`) started early as a wrapper over the same JSON API as `dd data` and `dd img`, so
     agents use it during Build sessions and the mistakes they make with it shape the API before it hardens. Local
@@ -189,6 +215,8 @@ items:
 - id: studio-lore-upload
   title: Upload lore from the studio
   needs: none
+  area: studio
+  priority: medium
   want: >-
     Lore is a subject type, and the studio lets a person upload markdown files and organize them with
     associations however they like. An uploaded file becomes a lore subject that can be linked to enemies, items,
@@ -199,6 +227,8 @@ items:
 - id: checker-miss-flags
   title: Flag when the checker misses a problem
   needs: none
+  area: studio
+  priority: medium
   want: >-
     A "the checker missed this" button on rated or rejected results, for when the picture checklist passes
     something a person fails or does not list the trait that matters. The misses are counted per checklist trait
@@ -209,6 +239,8 @@ items:
 - id: signal-chain
   title: Signal chain, stages and steps
   needs: none
+  area: foundations
+  priority: medium
   want: >-
     Each subject is a chain from input to output made of ordered stages (for example idea, shape, extras, make,
     finish). Steps can be inserted, reordered, switched off and repeated at several positions, so pixelating is a
@@ -220,6 +252,8 @@ items:
 - id: bricks-rename
   title: Rename subflows to bricks in code
   needs: none
+  area: foundations
+  priority: high
   want: >-
     The reusable step building blocks are called bricks. Docs say bricks already; the names in code and files
     (`subflow` issue label and template file, the `blocks:` record key, `dd.subflow/1`, `subflows/` folders) are
@@ -229,6 +263,8 @@ items:
 - id: interaction-history
   title: Interaction history and progression conditions (later consideration)
   needs: none
+  area: foundations
+  priority: low
   want: >-
     Later consideration, after the game data store is in use, and not designed yet. The game can track what
     interactions different subjects have had: an authored history on subject links, global progression flags
