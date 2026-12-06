@@ -1,0 +1,42 @@
+name: Pages demo
+
+# The public demo of the studio in practice mode: a static build of the studio
+# frontend plus a JS shim that answers the studio API from demo data.
+# Deploys to GitHub Pages on pushes to main. Pages must be enabled in repo
+# Settings first (Settings > Pages > Build and deployment > Source: GitHub
+# Actions); until then this workflow fails at the deploy step.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - name: Build the demo
+        run: python tools/build_pages_demo.py --out _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
