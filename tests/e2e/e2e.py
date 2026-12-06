@@ -543,7 +543,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if ask_step["fields"]:
             r.fill(asid, ask_step["id"])
         go(f"/s/{asid}/step/{ask_step['id']}")
-        pg.wait_for_selector("summary:has-text('Does it work?')")
+        pg.wait_for_selector("summary:has-text('Make more')")
         pg.evaluate("""async ([sid, step]) => { const jobs = await import('/js/jobs.js');
             await jobs.start('generate', sid, { count: 1 }, { step, ackSoft: true }); }""", [asid, ask_step["id"]])
         pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
@@ -561,7 +561,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def step_marks():
         msid, st = state.get("working") or (sid, prompt_step or pic_step)
         go(f"/s/{msid}/step/{st['id']}")
-        pg.wait_for_selector("summary:has-text('Does it work?')")
+        pg.wait_for_selector("summary:has-text('Make more')")
         pg.evaluate("document.querySelector('details.marks-card').open = true")
         pg.fill(".step-notes textarea", step_note)
         pg.click(".step-notes button:has-text('Save the note')")
@@ -847,7 +847,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pics, "no pending picture on the step"
         pic = pics[0]["path"]
         go(f"/s/{asid}/step/{pic_step['id']}")
-        pg.wait_for_selector("summary:has-text('Does it work?')")
+        pg.wait_for_selector("summary:has-text('Make more')")
         pg.evaluate("""async ([sid, step, pic]) => { const jobs = await import('/js/jobs.js');
             await jobs.start('review', sid, { image: pic, role: 'isolated' }, { step, ackSoft: true }); }""",
             [asid, pic_step["id"], pic])
@@ -888,11 +888,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("label.check:has-text('Step previews') input:checked")
         assert r.subj(esid)["chain_info"]["preview"], "the preview switch did not stick"
         pg.click("summary:has-text('Change the steps')")
+        pg.locator(".step-edit").first.locator("summary:has-text('More')").click()
         pg.wait_for_selector(".step-edit button:has-text('Switch off')")
         pg.locator(".step-edit").first.locator("button:has-text('Switch off')").click()
         pg.wait_for_selector(".step-row:has-text('Switched off on this subject')")
         shot("48-steps-editor", full=True)
         pg.click("summary:has-text('Change the steps')")
+        pg.locator(".step-edit").first.locator("summary:has-text('More')").click()
         pg.wait_for_selector(".step-edit button:has-text('Switch on')")
         pg.locator(".step-edit").first.locator("button:has-text('Switch on')").click()
         pg.wait_for_function("() => ![...document.querySelectorAll('.step-row')].some((e) => e.innerText.includes('Switched off'))")
