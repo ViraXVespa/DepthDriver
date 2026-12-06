@@ -1,0 +1,307 @@
+"""The MCP server, against the spec (docs/design/part-b.md §3.5a).
+
+Drives the server in-process over its stdio loop: JSON-RPC lines in, response
+lines out. The game is a fresh copy of the minigame fixture.
+"""
+import io
+import json
+import sys
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
+
+from depthdriver.cli.main import main
+from depthdriver.config.load import load_game
+from depthdriver.data import add_link
+from depthdriver.mcp.server import Server, serve
+from depthdriver.studio.backend import Backend
+from tests.helpers import cleanup, fresh_game
+
+
+def _png(path: Path, color=(200, 40, 40)) -> Path:
+    Image.new("RGB", (8, 8), color).save(path)
+    return path
+
+
+class McpCase(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.backend = Backend(self.game)
+        self.store = self.backend.store
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        add_link(self.store, "slime", "green-slime", "drops", "coin/gold", props={"chance": 0.5})
+        self.pic = _png(self.root / "red.png")
+        self.pic2 = _png(self.root / "blue.png", (40, 40, 200))
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    # ---- driving the server --------------------------------------------------
+
+    def drive(self, *requests, write=False, by=None):
+        """Run request dicts through the stdio loop; responses keyed by id."""
+        text = "".join(json.dumps(r) + "\n" for r in requests)
+        out = io.StringIO()
+        serve(self.backend, write=write, by=by, inp=io.StringIO(text), out=out)
+        got = {}
+        for line in out.getvalue().splitlines():
+            row = json.loads(line)
+            got[row.get("id")] = row
+        return got
+
+    def call(self, name, args=None, mid=1, write=False):
+        """One tools/call; returns the result dict (or the error dict)."""
+        req = {"jsonrpc": "2.0", "id": mid, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        got = self.drive(req, write=write)
+        row = got[mid]
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def req(self, mid, method, params=None):
+        return {"jsonrpc": "2.0", "id": mid, "method": method, "params": params or {}}
+
+    # ---- protocol ------------------------------------------------------------
+
+    def test_handshake_ping_and_notification(self):
+        got = self.drive(
+            self.req(1, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                                       "clientInfo": {"name": "t", "version": "0"}}),
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            self.req(2, "ping"))
+        self.assertEqual(got[1]["result"]["protocolVersion"], "2024-11-05")
+        self.assertEqual(got[1]["result"]["capabilities"], {"tools": {}})
+        self.assertEqual(got[1]["result"]["serverInfo"]["name"], "depthdriver")
+        self.assertEqual(got[2]["result"], {})
+        self.assertNotIn(None, got, "a notification gets no response line")
+
+    def test_malformed_unknown_and_bad_arguments(self):
+        server = Server(self.backend)
+        self.assertIn("-32700", server.handle("not json"))
+        got = self.drive(self.req(1, "resources/list"))
+        self.assertEqual(got[1]["error"]["code"], -32601)
+        self.assertEqual(self.call("nope")["error"]["code"], -32602)
+        self.assertEqual(self.call("get", {"type": "hero"})["error"]["code"], -32602)
+        self.assertEqual(self.call("get", {"type": "hero", "id": "hero", "extra": 1})["error"]["code"], -32602)
+        self.assertEqual(self.call("find", {"limit": 0})["error"]["code"], -32602)
+        self.assertEqual(self.call("find", {"limit": 500})["error"]["code"], -32602)
+
+    def test_tools_list_names_and_schemas(self):
+        got = self.drive(self.req(1, "tools/list"))
+        names = [t["name"] for t in got[1]["result"]["tools"]]
+        for want in ("get", "get_many", "find", "set", "set_many", "link", "graph",
+                     "catalog_actions", "catalog_workflows", "catalog_types", "brick",
+                     "build", "build_section", "roadmap", "roadmap_item",
+                     "status", "mark", "mark_note_delete", "verify",
+                     "feedback", "feedback_report", "feedback_seen",
+                     "img_info", "img_crop", "img_diff", "img_filter"):
+            self.assertIn(want, names)
+        self.assertGreaterEqual(len(names), 60)
+        by_name = {t["name"]: t for t in got[1]["result"]["tools"]}
+        self.assertEqual(by_name["get"]["inputSchema"]["required"], ["type", "id"])
+        crop = by_name["img_crop"]["inputSchema"]
+        self.assertIn("box", crop["required"])
+        self.assertEqual(crop["properties"]["image"]["type"], "string")
+
+    # ---- game data -----------------------------------------------------------
+
+    def test_get_find_graph(self):
+        doc = self.call("get", {"type": "hero", "id": "hero"})
+        self.assertEqual(doc["name"], "Hero")
+        self.assertEqual(self.call("get", {"type": "slime", "id": "hero"})["text"], "hero is a hero, not a slime")
+        rows = self.call("find", {"tag": "brave"})
+        self.assertEqual(rows["subjects"], [], "no tags yet")
+        self.call("set", {"type": "hero", "id": "hero", "path": "tags", "value": "brave, keeper"}, write=True)
+        rows = self.call("find", {"tag": "keeper"})
+        self.assertEqual([r["id"] for r in rows["subjects"]], ["hero"])
+        self.assertEqual(rows["total"], 1)
+        graph = self.call("graph", {"type": "slime", "id": "green-slime"})
+        self.assertEqual([(n["rel"], n["id"], n["direction"]) for n in graph["neighbours"]],
+                         [("drops", "gold", "out")])
+        back = self.call("graph", {"type": "coin", "id": "gold"})
+        self.assertEqual([(n["rel"], n["id"], n["direction"]) for n in back["neighbours"]],
+                         [("dropped_by", "green-slime", "in")])
+
+    def test_get_many_reports_a_missing_subject_in_its_entry(self):
+        out = self.call("get_many", {"subjects": [{"type": "hero", "id": "hero"},
+                                                  {"type": "hero", "id": "nobody"}]})
+        self.assertEqual(out["subjects"][0]["subject"]["name"], "Hero")
+        self.assertIn("no subject", out["subjects"][1]["error"])
+
+    def test_find_pagination(self):
+        rows = self.call("find", {"limit": 2})
+        self.assertEqual(rows["total"], 3)
+        self.assertEqual(len(rows["subjects"]), 2)
+        self.assertEqual(rows["limit"], 2)
+        rows = self.call("find", {"limit": 2, "offset": 2})
+        self.assertEqual(len(rows["subjects"]), 1)
+
+    def test_set_many_applies_in_order_and_stops_at_a_refusal(self):
+        out = self.call("set_many", {"path": "tags", "value": "brave"}, write=True)
+        self.assertEqual([r["id"] for r in out["applied"]], ["gold", "green-slime", "hero"])
+        self.assertIsNone(out["refused"])
+        out = self.call("set_many", {"path": "stats.hp", "value": 40}, write=True)
+        self.assertEqual(out["applied"], [])
+        self.assertEqual(out["refused"]["id"], "gold")
+        self.assertIn("has no facet", out["refused"]["reason"])
+        self.assertEqual([r["id"] for r in out["skipped"]], ["green-slime", "hero"])
+        out = self.call("set_many", {"type": "hero", "path": "tags", "value": "solo"}, write=True)
+        self.assertEqual([r["id"] for r in out["applied"]], ["hero"])
+
+    def test_read_only_refuses_writes_and_writes_nothing(self):
+        for name, args in (
+                ("set", {"type": "hero", "id": "hero", "path": "tags", "value": "x"}),
+                ("set_many", {"path": "tags", "value": "x"}),
+                ("link", {"type": "hero", "id": "hero", "rel": "carries", "target": "coin/gold"}),
+                ("mark", {"scope": "workflows", "key": "qwen-int8", "state": "working"}),
+                ("feedback_report", {"kind": "Bug", "words": "something broke"}),
+                ("feedback_seen", {"id": "deadbeef"})):
+            got = self.call(name, args)
+            self.assertTrue(got.get("isError"), name)
+            self.assertIn("read-only", got["text"], name)
+        self.assertEqual(self.store.load("hero")["facets"]["tags"], [])
+        self.assertEqual(self.backend.feedback_list(), [])
+
+    def test_write_mode_allows_set_and_link(self):
+        doc = self.call("set", {"type": "hero", "id": "hero", "path": "lore.description",
+                                "value": "A brave keeper."}, write=True)
+        self.assertEqual(doc["facets"]["lore"]["description"], "A brave keeper.")
+        doc = self.call("link", {"type": "hero", "id": "hero", "rel": "carries",
+                                 "target": "coin/gold"}, write=True)
+        self.assertIn({"rel": "carries", "id": "gold"}, doc["links"])
+
+    # ---- picture tools -------------------------------------------------------
+
+    def test_img_info_runs_read_only_and_crop_needs_write(self):
+        info = self.call("img_info", {"image": str(self.pic)})
+        self.assertTrue(info["ok"])
+        self.assertEqual(info["size"], [8, 8])
+        got = self.call("img_crop", {"image": str(self.pic), "box": "0,0,4,4"})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("read-only", got["text"])
+        out_path = self.root / "cropped.png"
+        res = self.call("img_crop", {"image": str(self.pic), "box": "0,0,4,4",
+                                     "out": str(out_path)}, write=True)
+        self.assertTrue(res["ok"])
+        self.assertTrue(out_path.is_file())
+        self.assertEqual(res["size"], [4, 4])
+
+    def test_img_diff_heatmap_is_a_write_but_a_plain_diff_is_not(self):
+        res = self.call("img_diff", {"a": str(self.pic), "b": str(self.pic2)})
+        self.assertTrue(res["ok"])
+        got = self.call("img_diff", {"a": str(self.pic), "b": str(self.pic2),
+                                     "heatmap": str(self.root / "heat.png")})
+        self.assertTrue(got.get("isError"))
+        self.assertIn("read-only", got["text"])
+
+    # ---- catalogs, build, roadmap --------------------------------------------
+
+    def test_catalog_tools(self):
+        actions = self.call("catalog_actions", {"limit": 100})
+        self.assertGreater(actions["total"], 10)
+        self.assertTrue(all("label" in a and "wired" in a for a in actions["actions"]))
+        wired = self.call("catalog_actions", {"wired_only": True, "limit": 100})
+        self.assertTrue(all(a["wired"] for a in wired["actions"]))
+        self.assertLess(wired["total"], actions["total"])
+        workflows = self.call("catalog_workflows", {"limit": 100})
+        self.assertGreater(workflows["total"], 5)
+        self.assertTrue(all("fit" in w for w in workflows["workflows"]))
+        kinds = self.call("catalog_workflows", {"kind": "still", "limit": 100})
+        self.assertTrue(all(w["kind"] == "still" for w in kinds["workflows"]))
+        types = self.call("catalog_types", {})
+        by_id = {t["id"]: t for t in types["types"]}
+        self.assertEqual(by_id["hero"]["steps"], ["start", "details", "body", "animation", "export"])
+        self.assertEqual(by_id["hero"]["facets"], ["lore", "dialog", "tags"])
+
+    def test_brick_tool_loads_a_brick(self):
+        path = self.root / "brick.yaml"
+        path.write_text("schema: dd.bricks/1\nbricks:\n  paperdoll:\n    steps: [body]\n", encoding="utf-8")
+        out = self.call("brick", {"path": str(path)})
+        self.assertEqual(out["brick"]["schema"], "dd.bricks/1")
+        self.assertIn("bricks", out["brick"])
+        bad = self.root / "bad.yaml"
+        bad.write_text("schema: dd.nope/1\n", encoding="utf-8")
+        self.assertTrue(self.call("brick", {"path": str(bad)}).get("isError"))
+
+    def test_build_and_roadmap(self):
+        build = self.call("build", {})
+        self.assertIn("untested", build["counts"])
+        sections = {s["id"]: s for s in build["sections"]}
+        self.assertGreater(sections["untested"]["rows"], 0)
+        sec = self.call("build_section", {"section": "untested", "limit": 2})
+        self.assertEqual(len(sec["rows"]), 2)
+        self.assertGreater(sec["total"], 2)
+        self.assertEqual(self.call("build_section", {"section": "nope"})["error"]["code"], -32602)
+        roadmap = self.call("roadmap", {"milestone": "M3", "limit": 100})
+        self.assertTrue(all(i["milestone"] == "M3" for i in roadmap["items"]))
+        self.assertIn("M3", roadmap["counts"]["by_milestone"])
+        item = self.call("roadmap_item", {"id": "mcp-server"})
+        self.assertIn("§3.5a", item["want"])
+        self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
+
+    # ---- status, verify, feedback --------------------------------------------
+
+    def test_status_and_mark(self):
+        status = self.call("status", {})
+        self.assertEqual(status["counts"], {"working": 0, "broken": 0, "notes": 0})
+        got = self.call("mark", {"scope": "workflows", "key": "qwen-int8", "state": "working",
+                                 "note": "ran once, looks right"}, write=True)
+        self.assertEqual(got["row"]["state"], "working")
+        status = self.call("status", {"scope": "workflows"})
+        self.assertEqual(status["marks"]["workflows"]["qwen-int8"]["state"], "working")
+        self.assertEqual(status["counts"]["working"], 1)
+        self.assertEqual(status["counts"]["notes"], 1)
+        got = self.call("mark_note_delete", {"scope": "workflows", "key": "qwen-int8", "index": 0},
+                        write=True)
+        self.assertEqual(got["row"]["notes"], [])
+        self.assertTrue(self.call("mark", {"scope": "workflows", "key": "qwen-int8",
+                                           "state": "maybe"}, write=True).get("error"))
+
+    def test_verify_lists_pending_checks(self):
+        out = self.call("verify", {"limit": 3})
+        self.assertGreater(out["total"], 0)
+        self.assertEqual(len(out["pending"]), 3)
+        self.assertIn("how", out["pending"][0])
+        self.assertIn("new_reports", out)
+
+    def test_feedback_round_trip(self):
+        self.assertEqual(self.call("feedback", {})["reports"], [])
+        filed = self.call("feedback_report", {"kind": "Gap", "words": "the body step has no mesh yet",
+                                              "location": {"route": "/verify"}, "by": "tester"}, write=True)
+        rid = filed["report"]["id"]
+        self.assertEqual(filed["report"]["state"], "new")
+        listed = self.call("feedback", {})
+        self.assertEqual(len(listed["reports"]), 1)
+        self.assertEqual(listed["new"], 1)
+        seen = self.call("feedback_seen", {"id": rid, "by": "tester"}, write=True)
+        self.assertEqual(seen["report"]["state"], "seen")
+        self.assertEqual(self.call("feedback", {})["new"], 0)
+        self.assertTrue(self.call("feedback_report", {"kind": "Bug", "words": ""},
+                                  write=True).get("isError"))
+
+    # ---- the real command ----------------------------------------------------
+
+    def test_dd_mcp_starts_and_answers(self):
+        text = ("\n".join(json.dumps(r) for r in [
+            self.req(1, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                                       "clientInfo": {"name": "t", "version": "0"}}),
+            self.req(2, "tools/call",
+                     {"name": "get", "arguments": {"type": "hero", "id": "hero"}})]) + "\n")
+        with mock.patch.object(sys, "stdin", io.StringIO(text)):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main(["mcp", "--game", str(self.root)])
+        self.assertEqual(code, 0)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual(rows[0]["result"]["serverInfo"]["name"], "depthdriver")
+        self.assertIn("Hero", rows[1]["result"]["content"][0]["text"])
