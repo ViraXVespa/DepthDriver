@@ -338,8 +338,8 @@ def resolve_scenario(game, scenario: dict, profile: dict | None = None,
         workflow = catalog.workflow(wid) if wid else None
         if workflow is None:
             kind_rows.append({"kind": kind, "workflow": None, "workflow_label": "",
-                              "state": "missing", "words": f"{kind}: not set up yet"})
-            not_available.append(_feature("kind", kind, kind, f"{kind} work"))
+                              "state": "missing", "words": f"{catalog.KIND_WORDS.get(kind, kind)} — not set up yet"})
+            not_available.append(_feature("kind", kind, kind, catalog.KIND_WORDS.get(kind, kind)))
             continue
         state = catalog.workflow_state(workflow)
         if marks:
@@ -349,8 +349,9 @@ def resolve_scenario(game, scenario: dict, profile: dict | None = None,
         words_state = state_words.get(state, "Not set up yet" if state == "missing" else "Untested")
         kind_rows.append({"kind": kind, "workflow": wid, "workflow_label": workflow.get("label", wid),
                           "state": state,
-                          "words": f"{kind}: {workflow.get('label', wid)} — {words_state}"})
-        have.append(_feature("kind", kind, kind, f"{kind} work ({workflow.get('label', wid)})"))
+                          "words": f"{workflow.get('label', wid)} — {words_state}"})
+        have.append(_feature("kind", kind, kind,
+                             f"{catalog.KIND_WORDS.get(kind, kind)} — {workflow.get('label', wid)}"))
 
     # Style fit (§5.7): what the scenario claims vs the game's active pack.
     styles_line = ""
