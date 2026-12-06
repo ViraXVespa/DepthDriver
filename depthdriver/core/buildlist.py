@@ -69,7 +69,7 @@ def needs_groups(lines: list[str], entries: list[tuple[str, str]], level: int = 
 
 
 def milestone_groups(lines: list[str], entries: list[tuple[str | None, str, str]]) -> None:
-    """Group one roadmap section's rows by milestone in order (M1..M9, then Not scheduled), and within
+    """Group one roadmap section's rows by milestone in plan order (milestones as listed, then Not scheduled), and within
     each milestone by hardware need. `entries` are (milestone, needs, row); a milestone the plan does
     not know gets its own group rather than being dropped."""
     miles = list(spec().get("milestones") or {})
