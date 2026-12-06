@@ -86,7 +86,7 @@ class Stages(unittest.TestCase):
     def test_apply_edits_problems_in_plain_words(self):
         game = load_game(MINIGAME)
         cases = [
-            ({"op": "insert", "step": "body"}, "not a change I know"),
+            ({"op": "shuffle", "step": "body"}, "not a change I know"),
             ({"op": "bypass", "step": "start"}, "always there"),
             ({"op": "bypass", "step": "nope"}, "no step 'nope'"),
             ({"op": "move", "step": "body", "to": "start"}, "steps sit after Start"),
@@ -121,6 +121,138 @@ class Stages(unittest.TestCase):
             self.assertTrue(any("nowhere" in p for p in game.problems), game.problems)
         finally:
             cleanup(root)
+
+
+class InsertAndSettings(unittest.TestCase):
+    def test_insert_adds_a_step_of_one_kind(self):
+        game = load_game(MINIGAME)
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "insert", "step": "pixel-early", "kind": "pixelate", "to": "animation"}])
+        self.assertEqual(problems, [])
+        self.assertEqual([s["id"] for s in steps],
+                         ["start", "details", "body", "pixel-early", "animation", "export"])
+        added = steps[3]
+        self.assertEqual(added["source"], "added")
+        self.assertEqual(added["kind"], "pixelate")
+        self.assertEqual(added["actions"], ["pixel"])
+        self.assertEqual(added["stage"], "make")  # it sits before Animation, a Make step
+        self.assertEqual(added["takes"], ["picture"])
+        self.assertEqual(added["gives"], ["picture"])
+
+    def test_insert_at_the_end_lands_in_finish_with_its_settings(self):
+        game = load_game(MINIGAME)
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "insert", "step": "final-snap", "kind": "palette-snap", "to": None,
+             "params": {"palette": "game"}}])
+        self.assertEqual(problems, [])
+        self.assertEqual(steps[-2]["id"], "final-snap")
+        self.assertEqual(steps[-2]["stage"], "finish")
+        self.assertEqual(steps[-2]["params"], {"palette": "game"})
+
+    def test_inserted_steps_can_be_edited_afterwards(self):
+        game = load_game(MINIGAME)
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "insert", "step": "pixel-early", "kind": "pixelate", "to": "animation"},
+            {"op": "bypass", "step": "pixel-early"},
+            {"op": "move", "step": "pixel-early", "to": "body"},
+        ])
+        self.assertEqual(problems, [])
+        self.assertEqual([(s["id"], s["bypassed"]) for s in steps],
+                         [("start", False), ("details", False), ("pixel-early", True),
+                          ("body", False), ("animation", False), ("export", False)])
+
+    def test_insert_problems_in_plain_words(self):
+        game = load_game(MINIGAME)
+        cases = [
+            ({"op": "insert", "step": "body", "kind": "pixelate"}, "already a step 'body'"),
+            ({"op": "insert", "step": "New Step", "kind": "pixelate"}, "not a step name I can use"),
+            ({"op": "insert", "step": "x1", "kind": "nope"}, "not a step kind I know"),
+            ({"op": "insert", "step": "x1", "kind": "pixelate", "to": "nope"}, "no step 'nope' to put"),
+            ({"op": "insert", "step": "x1", "kind": "pixelate", "to": "start"}, "steps sit after Start"),
+            ({"op": "insert", "step": "x1", "kind": "pixelate", "stage": "loud"}, "not a stage"),
+            ({"op": "insert", "step": "x1", "kind": "pixelate", "params": {"deep": {"x": 1}}}, "plain values"),
+        ]
+        for edit, want in cases:
+            _, problems = chain.apply_edits(game, "hero", [edit])
+            self.assertEqual(len(problems), 1, edit)
+            self.assertIn(want, problems[0])
+
+    def test_params_and_link_sync_settings(self):
+        game = load_game(MINIGAME)
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "insert", "step": "pixel-a", "kind": "pixelate", "to": "animation", "params": {"size": 64}},
+            {"op": "insert", "step": "pixel-b", "kind": "pixelate", "to": "animation"},
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+        ])
+        self.assertEqual(problems, [])
+        by_id = {s["id"]: s for s in steps}
+        self.assertEqual(by_id["pixel-b"]["params"], {"size": 64})  # follows pixel-a
+        self.assertEqual(by_id["pixel-b"]["own_params"], {})
+        self.assertEqual(by_id["pixel-b"]["link"], "pixel-a")
+        # Changing the step it follows changes both; changing the follower is refused.
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "insert", "step": "pixel-a", "kind": "pixelate", "to": "animation", "params": {"size": 64}},
+            {"op": "insert", "step": "pixel-b", "kind": "pixelate", "to": "animation"},
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+            {"op": "params", "step": "pixel-a", "params": {"size": 32}},
+        ])
+        self.assertEqual(problems, [])
+        self.assertEqual({s["id"]: s for s in steps}["pixel-b"]["params"], {"size": 32})
+        _, problems = chain.apply_edits(game, "hero", [
+            {"op": "insert", "step": "pixel-a", "kind": "pixelate", "to": "animation"},
+            {"op": "insert", "step": "pixel-b", "kind": "pixelate", "to": "animation"},
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+            {"op": "params", "step": "pixel-b", "params": {"size": 32}},
+        ])
+        self.assertIn("takes its settings from pixel-a", problems[0])
+
+    def test_unlink_keeps_the_settings_it_had(self):
+        game = load_game(MINIGAME)
+        steps, problems = chain.apply_edits(game, "hero", [
+            {"op": "insert", "step": "pixel-a", "kind": "pixelate", "to": "animation", "params": {"size": 64}},
+            {"op": "insert", "step": "pixel-b", "kind": "pixelate", "to": "animation"},
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+            {"op": "unlink", "step": "pixel-b"},
+            {"op": "params", "step": "pixel-b", "params": {"size": 16}},
+        ])
+        self.assertEqual(problems, [])
+        by_id = {s["id"]: s for s in steps}
+        self.assertEqual(by_id["pixel-b"]["params"], {"size": 16})
+        self.assertIsNone(by_id["pixel-b"]["link"])
+
+    def test_link_problems_in_plain_words(self):
+        game = load_game(MINIGAME)
+        base = [{"op": "insert", "step": "pixel-a", "kind": "pixelate", "to": "animation"},
+                {"op": "insert", "step": "pixel-b", "kind": "pixelate", "to": "animation"}]
+        cases = [
+            ({"op": "link", "step": "pixel-a", "with": "pixel-a"}, "from itself"),
+            ({"op": "link", "step": "pixel-a", "with": "nope"}, "no step 'nope'"),
+            ({"op": "unlink", "step": "pixel-a"}, "does not take its settings"),
+        ]
+        for edit, want in cases:
+            _, problems = chain.apply_edits(game, "hero", base + [edit])
+            self.assertEqual(len(problems), 1, edit)
+            self.assertIn(want, problems[0])
+        _, problems = chain.apply_edits(game, "hero", base + [
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+            {"op": "link", "step": "pixel-b", "with": "body"},
+        ])
+        self.assertIn("already takes its settings from pixel-a", problems[0])
+        _, problems = chain.apply_edits(game, "hero", base + [
+            {"op": "link", "step": "pixel-b", "with": "pixel-a"},
+            {"op": "link", "step": "body", "with": "pixel-b"},
+        ])
+        self.assertIn("link body to pixel-a instead", problems[0])
+
+    def test_subject_chain_cables_cover_inserted_steps(self):
+        game = load_game(MINIGAME)
+        self.assertEqual(chain.validate_subject_chain(game, "hero", [
+            {"op": "insert", "step": "pixel-early", "kind": "pixelate", "to": "animation"}]), [])
+        problems = chain.validate_subject_chain(game, "coin", [
+            {"op": "insert", "step": "early-frames", "kind": "keyframes", "to": "art"}])
+        self.assertTrue(any("needs a clip" in p for p in problems), problems)
+        problems = chain.validate_subject_chain(game, "hero", [{"op": "bypass", "step": "nope"}])
+        self.assertIn("no step 'nope'", problems[0])
 
 
 class Kinds(unittest.TestCase):

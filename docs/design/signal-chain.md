@@ -135,3 +135,47 @@ approval only when it is marked; unmarked steps flow through, so small steps sta
 | S8 | **Same step in several places**: should two instances share one set of settings (change once, applies everywhere) or each have their own? | **Decided: each has its own, with the option to link/sync.** Each instance has its own settings by default; instances may be linked so a change to one applies to the others it is linked with. |
 | S9 | **Preview at any point.** Should the studio let you look at the picture as it is after any step (like a tuner), including steps that were switched off? | **Decided: yes, optional.** The studio can show the picture as it is after any step, including steps that were switched off — switched on like a debug run, not always on; each step saves its output when preview is on. |
 | S10 | **Name.** | **Decided: Bricks.** File and key names move to `bricks` in code later (roadmap item `bricks-rename`). |
+
+## 7.8 As shipped (2026-12-06)
+
+The rest of the chain landed in one change, on top of the first slice (stages, marks, cable checks,
+bypass/remove/move, the grouped step list):
+
+- **Inserting and tuning steps.** A subject's chain edits gain four more changes: `insert` (a new step
+  of one kind, at a position, with its own settings), `params` (replace a step's own settings),
+  `link`/`unlink` (S8: a step takes its settings from another step; unlinking keeps the settings it
+  had through the link; links are flat — a linked step is never a link target). Edits may name type
+  steps, pack steps, and steps an earlier edit in the same list inserted.
+- **Pack steps gate like any step.** A style pack's steps are steps in `flow.plan` and in the subject's
+  step list: they hold pictures, take jobs, are approved in order, and gate the steps after them
+  exactly like a type's steps. They ask for no fields and no pictures, so approving one is never
+  blocked by content — a pack step can hold a subject up only until it is approved, never for good.
+  (This settles the question the style-packs change left open, where pack steps showed on the Build
+  card and in `dd check` only.)
+- **Per-step preview (S9).** A per-subject switch on the Art tab ("Step previews"), off by default.
+  With it on, each step row and step screen shows the picture the chain holds after that step: the
+  newest picture recorded on the step, or the one carried forward from before it — a switched-off
+  step passes its picture through unchanged. Nothing new is made; it is a view over what the steps
+  already saved.
+- **Compile (S2).** "Put the steps together" in the steps editor splices the chain's generative
+  steps into one ComfyUI workflow per subject (`workflows.splice`): each later step's picture
+  inputs are dropped and its readers rewired to the previous step's saved picture, intermediate
+  saves are dropped so the combined workflow saves once at the end, and every step's `DD:` inputs
+  are renamed `DD:<step>.<name>` so each step stays fillable on its own. Steps whose work is a
+  DepthDriver operation (pixelate, palette-snap, keyframes, packing) cannot splice — they stay
+  operations between the generative steps and are named in the result, as are steps whose workflow
+  is not saved yet. The steps also stay separate saved workflows, run in sequence as before.
+- **Approval wording (S6).** "Marked" reads as: the step carries an instance mark (the status
+  file's `instances` scope, key `type/step`). The steps editor shows "Needs your OK" on a marked
+  step and "Flows through" on an unmarked one, with the rule stated at the top of the editor.
+- **The "Change the steps" editor.** A card on the subject's Art tab: move a step up or down,
+  switch it off or on, take it out and put it back, add a step of any kind at any position, edit a
+  step's settings, link or unlink its settings, compile the chain, or start over with the type's
+  usual steps. Every change saves the whole list of edits at once, checked against the chain.
+- **Edits through the data layer.** `dd data set <type>/<id> chain.edits '<json list>'` writes the
+  same edits (the MCP `set` tool reaches the same path), `dd data get` notes how many edits a
+  subject carries, and `dd check` sweeps every subject's own chain: edits that no longer fit, and
+  cable problems in the subject's chain, are named per subject — including records edited by hand,
+  which saving alone would never re-check.
+- **Bricks in chains.** A type's `include:` lines expand at load (bricks.md §1.3), so a chain can
+  hold brick steps like any others, under their prefixed ids.

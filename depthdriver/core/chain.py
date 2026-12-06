@@ -2,9 +2,12 @@
 
 A subject is a chain from input to output. The chain is an ordered list of five fixed stages
 (Idea, Shape, Extras, Make, Finish); a stage holds an ordered list of step instances. A step
-instance is one thing that happens: ``{id, kind, params, on}``. In this first cut a step is one
-of the type's steps as it stands today (fields plus the actions it offers), placed in a stage by
-the shipped default mapping, or by a per-step ``stage:`` override in the type file.
+instance is one thing that happens: ``{id, kind, params, on}``. A type's steps as they stand
+today (fields plus the actions they offer) are instances, placed in a stage by the shipped
+default mapping, or by a per-step ``stage:`` override in the type file; a style pack's default
+chain adds its own instances at the end of their stage. A subject's own edits (S5) then bypass,
+remove, move, insert, set the settings of, and link steps: an inserted step is a new instance
+of one kind, named by the edit that adds it.
 
 Cables: each kind declares what it takes and what it gives (``picture``, ``mesh``, ``clip``,
 ``sound``; ``sheet_set`` and ``table`` are later kinds). Neighbouring steps are checked, so a
@@ -17,6 +20,7 @@ added to the signal after Extras.
 """
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from depthdriver.core import catalog
@@ -173,36 +177,58 @@ def pack_instances(game: Game, type_id: str) -> list[dict]:
     return out
 
 
-def chain_for(game: Game, type_id: str) -> dict:
-    """The type's chain: the five stages, each with its step instances in order. Start and
-    export are instances too (the input picture, and sending the finished work).
+def base_instances(game: Game, type_id: str) -> list[dict]:
+    """The type's chain before a subject's own edits, as one ordered list of instances:
+    Start, the type's steps, the pack's default steps, Send to the game.
 
-    The pack's default steps come after the type's own steps in their stage, except when the
-    chain already has a step of the same kind — the type's step IS that instance (a type's
-    `pixel` step satisfies the pack's pixelate, wherever it sits)."""
-    stages = [{"id": sid, "label": STAGE_LABELS[sid], "about": STAGE_ABOUT[sid], "steps": []}
-              for sid in STAGE_IDS]
-    by_id = {s["id"]: s for s in stages}
+    A pack step sits at the end of its stage: after the last step of that stage (the
+    export step does not count, so Finish steps land just before it), or, when the
+    type has no step in that stage, before the first step of a later stage. A pack
+    step whose kind the chain already has is left out — the type's step IS that
+    instance (a type's `pixel` step satisfies the pack's pixelate, wherever it sits).
+    Each instance: {id, label, stage, source ("type" or "pack"), kind (a kind id, for
+    pack steps), actions, takes, gives, params, brick, as}."""
+    out: list[dict] = []
     for step_id in ["start", *game.steps(type_id), "export"]:
         stage = stage_for(game, type_id, step_id)
         sig = step_signature(game, type_id, step_id)
-        by_id[stage]["steps"].append({
-            "id": step_id, "label": _label(game, type_id, step_id), "stage": stage,
-            "on": True, "params": {}, "actions": list(game.step_spec(type_id, step_id)["actions"]),
-            "takes": sig["takes"], "gives": sig["gives"]})
-    have = {kind_of(a) for s in stages for inst in s["steps"] for a in inst["actions"]}
+        spec = game.step_spec(type_id, step_id)
+        out.append({"id": step_id, "label": _label(game, type_id, step_id), "stage": stage,
+                    "source": "type", "kind": None,
+                    "actions": list(spec["actions"]), "takes": sig["takes"], "gives": sig["gives"],
+                    "params": {}, "brick": spec.get("brick"), "as": spec.get("as")})
+    have = {kind_of(a) for inst in out for a in inst["actions"]}
     for inst in pack_instances(game, type_id):
-        if kind_of(inst["actions"][0]) in have:
+        kind = kind_of(inst["actions"][0])
+        if kind in have:
             continue
-        steps = by_id[inst["stage"]]["steps"]
-        # The finish pass runs before the export step sends the work out.
-        at = next((i for i, s in enumerate(steps) if s["id"] == "export"), len(steps))
-        steps.insert(at, inst)
+        have.add(kind)
+        entry = {"id": inst["id"], "label": inst["label"], "stage": inst["stage"],
+                 "source": "pack", "kind": kind, "actions": list(inst["actions"]),
+                 "takes": list(inst["takes"]), "gives": list(inst["gives"]),
+                 "params": dict(inst["params"]), "brick": None, "as": None}
+        stage_at = STAGE_IDS.index(inst["stage"])
+        at = next((i + 1 for i in range(len(out) - 1, -1, -1)
+                   if out[i]["stage"] == inst["stage"] and out[i]["id"] != "export"), None)
+        if at is None:
+            at = next((i for i, o in enumerate(out) if STAGE_IDS.index(o["stage"]) > stage_at), len(out) - 1)
+        out.insert(at, entry)
+    return out
+
+
+def chain_for(game: Game, type_id: str) -> dict:
+    """The type's chain: the five stages, each with its step instances in order. Start and
+    export are instances too (the input picture, and sending the finished work)."""
+    stages = [{"id": sid, "label": STAGE_LABELS[sid], "about": STAGE_ABOUT[sid], "steps": []}
+              for sid in STAGE_IDS]
+    by_id = {s["id"]: s for s in stages}
+    for inst in base_instances(game, type_id):
+        by_id[inst["stage"]]["steps"].append({**inst, "on": True})
     return {"type": type_id, "stages": stages}
 
 
 def _flat_instances(game: Game, type_id: str) -> list[dict]:
-    return [inst for stage in chain_for(game, type_id)["stages"] for inst in stage["steps"]]
+    return base_instances(game, type_id)
 
 
 def _runnable(action: str, available: set[str], own_other: set[str]) -> bool:
@@ -215,11 +241,12 @@ def _runnable(action: str, available: set[str], own_other: set[str]) -> bool:
     return any(t in available or t in own_other for t in takes)
 
 
-def _walk(game: Game, type_id: str) -> list[str]:
-    """Cable problems in the type's chain, in plain words (empty list = the chain can run)."""
+def _walk(game: Game, type_id: str, instances: list[dict] | None = None) -> list[str]:
+    """Cable problems in a chain, in plain words (empty list = the chain can run).
+    Walks the type's chain, or the instance list given (a subject's own chain)."""
     problems: list[str] = []
     label = game.types[type_id]["label"]
-    instances = _flat_instances(game, type_id)
+    instances = _flat_instances(game, type_id) if instances is None else instances
     available: set[str] = {"picture"}  # Start's input: the reference picture and the text going in
     last: tuple[str, str, set[str]] | None = None  # (step id, label, gives) of the last step that made anything
 
@@ -265,6 +292,16 @@ def validate_chain(game: Game, type_id: str) -> list[str]:
     return _walk(game, type_id)
 
 
+def validate_subject_chain(game: Game, type_id: str, edits: object) -> list[str]:
+    """Cable problems in one subject's own chain: its type's chain after its edits,
+    inserted steps included. Edit problems come back first (the chain cannot be
+    walked until its edits make sense)."""
+    instances, problems = instances_for(game, type_id, edits)
+    if problems:
+        return problems
+    return _walk(game, type_id, instances)
+
+
 def check_chains(game: Game) -> list[str]:
     """Cable problems in every type's chain, in type order."""
     out: list[str] = []
@@ -273,68 +310,185 @@ def check_chains(game: Game) -> list[str]:
     return out
 
 
+_STEP_ID = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
+def _plain_value(value: object) -> bool:
+    """Step settings hold plain values: words, numbers, yes/no, or lists of words."""
+    if isinstance(value, (str, int, float, bool)):
+        return True
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def _check_params(where: str, params: object, problems: list[str]) -> dict | None:
+    """An edit's settings as a dict, or None (with the problem recorded) when they do not fit."""
+    if not isinstance(params, dict) or any(not _plain_value(v) for v in params.values()):
+        problems.append(f"{where}: settings must be an object of plain values (words, numbers, yes or no)")
+        return None
+    return dict(params)
+
+
+def _entry(inst: dict, bypassed: bool, params: dict, link: str | None, own: dict | None = None) -> dict:
+    return {"id": inst["id"], "label": inst["label"], "stage": inst["stage"], "source": inst["source"],
+            "kind": inst["kind"], "actions": list(inst["actions"]), "takes": list(inst["takes"]),
+            "gives": list(inst["gives"]), "bypassed": bypassed, "params": params,
+            "own_params": dict(inst["params"]) if own is None else own, "link": link,
+            "brick": inst.get("brick"), "as": inst.get("as")}
+
+
+def instances_for(game: Game, type_id: str, edits: object = None) -> tuple[list[dict], list[str]]:
+    """A subject's chain instances after its own edits — the same walk as
+    `apply_edits`, named for the callers that want the instances themselves."""
+    return apply_edits(game, type_id, edits)
+
+
 def apply_edits(game: Game, type_id: str, edits: object) -> tuple[list[dict], list[str]]:
     """A subject's own chain edits (S5): its steps, in order, after its edits.
 
-    Edits live on the subject record (`chain.edits`) and are committed with it. Each edit is
-    an object with `op` and `step`: `bypass` switches a step off (later steps stay open past
-    it), `remove` takes it out, `move` puts it at another position (`to`: the step id to sit
-    before, or null for the end of the working chain, just before Send to the game). Returns ([{"id": ..., "bypassed": bool}], problems) in plain
-    words; a step the edits do not name keeps its place. Inserting a step is a later step: it
-    needs a new instance id, which edits cannot name yet."""
-    base = ["start", *game.steps(type_id), "export"]
+    Edits live on the subject record (`chain.edits`) and are committed with it. Each edit
+    is an object with `op` and `step`:
+
+    - `bypass` switches a step off (later steps stay open past it);
+    - `remove` takes it out;
+    - `move` puts it at another position (`to`: the step id to sit before, or null for
+      the end of the working chain, just before Send to the game);
+    - `insert` adds a new step of one `kind`, named by `step` (the instance id later
+      edits can name), sitting before `to` (or at the end), with optional `params`,
+      `stage` and `label`;
+    - `params` replaces a step's own settings (plain values);
+    - `link` makes a step take its settings from the step named by `with`, so a change
+      to that step's settings applies to both (S8); `unlink` gives a step its own
+      settings back (it keeps the settings it had through the link).
+
+    An edit may name a type step, a pack step, or a step an earlier edit in the same
+    list inserted. Returns (entries, problems), problems in plain words; each entry is
+    the full instance (id, label, stage, kind, settings, link) plus `bypassed`. A step
+    the edits do not name keeps its place and its settings."""
+    base = base_instances(game, type_id)
+    plain = [_entry(i, False, dict(i["params"]), None) for i in base]
     if edits is None:
-        return [{"id": s, "bypassed": False} for s in base], []
+        return plain, []
     if not isinstance(edits, list):
-        return [{"id": s, "bypassed": False} for s in base], ["chain edits must be a list of changes"]
-    steps = list(base)
-    bypassed: set[str] = set()
+        return plain, ["chain edits must be a list of changes"]
+    work = [{"inst": i, "bypassed": False, "own": dict(i["params"]), "link": None} for i in base]
+    gone: set[str] = set()
     problems: list[str] = []
+
+    def find(sid: object) -> dict | None:
+        return next((w for w in work if w["inst"]["id"] == sid), None)
+
     for i, edit in enumerate(edits):
         where = f"chain edit {i + 1}"
         if not isinstance(edit, dict):
             problems.append(f"{where} is not a change")
             continue
         op, sid = edit.get("op"), edit.get("step")
-        if op not in ("bypass", "remove", "move"):
-            problems.append(f"{where}: {op!r} is not a change I know (bypass, remove, move)")
+        if op not in ("bypass", "remove", "move", "insert", "params", "link", "unlink"):
+            problems.append(f"{where}: {op!r} is not a change I know (bypass, remove, move, insert, params, link, unlink)")
+            continue
+        if op == "insert":
+            kind = edit.get("kind")
+            if sid in ("start", "export"):
+                problems.append(f"{where}: {sid} is always there and cannot be changed")
+                continue
+            if not isinstance(sid, str) or not _STEP_ID.fullmatch(sid):
+                problems.append(f"{where}: {sid!r} is not a step name I can use (lowercase letters, numbers, - and _)")
+                continue
+            if find(sid) is not None:
+                problems.append(f"{where}: there is already a step {sid!r} on this subject")
+                continue
+            info = kinds().get(kind) if isinstance(kind, str) else None
+            if info is None:
+                problems.append(f"{where}: {kind!r} is not a step kind I know")
+                continue
+            to = edit.get("to")
+            if to == "start":
+                problems.append(f"{where}: steps sit after Start")
+                continue
+            target = find(to) if to is not None else None
+            if to is not None and target is None:
+                problems.append(f"{where}: there is no step {to!r} to put {sid} before")
+                continue
+            stage = edit.get("stage")
+            if stage is not None and stage not in STAGE_IDS:
+                problems.append(f"{where}: {stage!r} is not a stage (idea, shape, extras, make, finish)")
+                continue
+            params = _check_params(where, edit.get("params") or {}, problems)
+            if params is None:
+                continue
+            anchor = target if target is not None else find("export")
+            inst = {"id": sid, "label": str(edit.get("label") or info["label"]),
+                    "stage": stage or anchor["inst"]["stage"], "source": "added", "kind": kind,
+                    "actions": list(info["actions"]), "takes": list(info["takes"]),
+                    "gives": [info["gives"]] if info["gives"] else [], "params": {},
+                    "brick": None, "as": None}
+            work.insert(work.index(anchor), {"inst": inst, "bypassed": False, "own": params, "link": None})
+            gone.discard(sid)
             continue
         if sid in ("start", "export"):
             problems.append(f"{where}: {sid} is always there and cannot be changed")
             continue
-        if sid not in base:
-            problems.append(f"{where}: there is no step {sid!r} on a {type_id}")
+        w = find(sid)
+        if w is None:
+            if sid in gone:
+                problems.append(f"{where}: {sid} was already taken out")
+            else:
+                problems.append(f"{where}: there is no step {sid!r} on a {type_id}")
             continue
         if op == "bypass":
-            if sid in bypassed:
+            if w["bypassed"]:
                 problems.append(f"{where}: {sid} is already switched off")
-            elif sid not in steps:
-                problems.append(f"{where}: {sid} was already taken out")
             else:
-                bypassed.add(sid)
+                w["bypassed"] = True
         elif op == "remove":
-            if sid not in steps:
-                problems.append(f"{where}: {sid} was already taken out")
-            else:
-                steps.remove(sid)
-                bypassed.discard(sid)
-        else:  # move
+            work.remove(w)
+            gone.add(sid)
+        elif op == "move":
             to = edit.get("to")
-            if sid not in steps:
-                problems.append(f"{where}: {sid} was already taken out")
-            elif to == "start":
+            if to == "start":
                 problems.append(f"{where}: steps sit after Start")
-            elif to is not None and to not in steps:
+            elif to is not None and find(to) is None:
                 problems.append(f"{where}: there is no step {to!r} to move {sid} before")
             elif to == sid:
                 problems.append(f"{where}: {sid} cannot move before itself")
             else:
-                steps.remove(sid)
+                work.remove(w)
                 if to is None:
-                    steps.insert(steps.index("export"), sid)
+                    work.insert(work.index(find("export")), w)
                 else:
-                    steps.insert(steps.index(to), sid)
-    return [{"id": s, "bypassed": s in bypassed} for s in steps], problems
+                    work.insert(work.index(find(to)), w)
+        elif op == "params":
+            if w["link"]:
+                problems.append(f"{where}: {sid} takes its settings from {w['link']} — change them there, or unlink {sid} first")
+            else:
+                params = _check_params(where, edit.get("params"), problems)
+                if params is not None:
+                    w["own"] = params
+        elif op == "link":
+            other = edit.get("with")
+            if other == sid:
+                problems.append(f"{where}: {sid} cannot take its settings from itself")
+            elif w["link"]:
+                problems.append(f"{where}: {sid} already takes its settings from {w['link']} — unlink it first")
+            else:
+                o = find(other)
+                if o is None:
+                    problems.append(f"{where}: there is no step {other!r} for {sid} to take its settings from")
+                elif o["link"]:
+                    problems.append(f"{where}: {other} takes its own settings from {o['link']} — link {sid} to {o['link']} instead")
+                else:
+                    w["link"] = other
+        elif op == "unlink":
+            if not w["link"]:
+                problems.append(f"{where}: {sid} does not take its settings from another step")
+            else:
+                w["own"] = dict(find(w["link"])["own"])
+                w["link"] = None
+    out = []
+    for w in work:
+        eff = dict(find(w["link"])["own"]) if w["link"] else dict(w["own"])
+        out.append(_entry(w["inst"], w["bypassed"], eff, w["link"], own=dict(w["own"])))
+    return out, problems
 
 
 def signal_before(game: Game, type_id: str, step_id: str) -> set[str]:

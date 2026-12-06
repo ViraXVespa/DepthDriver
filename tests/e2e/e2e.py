@@ -868,6 +868,29 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert out["checker_misses"] == [{"trait": "one_thing", "count": 2}], out["checker_misses"]
     r.step("did that work: the sheet shows the job's pictures and traits; the miss button files without changing a mark", ask_miss)
 
+    def steps_editor():
+        # The "Change the steps" editor on a subject of its own: previews switch
+        # on, a step switches off and back on, and the step list follows.
+        esid = "steps-editor"
+        st, out = r.api("/subjects", {"type": deep, "name": "Steps Editor", "id": esid})
+        assert st == 200, out
+        go(f"/s/{esid}")
+        pg.wait_for_selector("summary:has-text('Change the steps')")
+        pg.click("label.check:has-text('Step previews')")
+        pg.wait_for_selector("label.check:has-text('Step previews') input:checked")
+        assert r.subj(esid)["chain_info"]["preview"], "the preview switch did not stick"
+        pg.click("summary:has-text('Change the steps')")
+        pg.wait_for_selector(".step-edit button:has-text('Switch off')")
+        pg.locator(".step-edit").first.locator("button:has-text('Switch off')").click()
+        pg.wait_for_selector(".step-row:has-text('Switched off on this subject')")
+        shot("48-steps-editor", full=True)
+        pg.click("summary:has-text('Change the steps')")
+        pg.wait_for_selector(".step-edit button:has-text('Switch on')")
+        pg.locator(".step-edit").first.locator("button:has-text('Switch on')").click()
+        pg.wait_for_function("() => ![...document.querySelectorAll('.step-row')].some((e) => e.innerText.includes('Switched off'))")
+        assert r.subj(esid)["chain_info"]["edits"] == [], "switching back on did not clear the change"
+    r.step("steps editor: previews switch on; a step switches off and back on", steps_editor)
+
     def every_type():
         for i, t in enumerate(types):
             st, out = r.api("/subjects", {"type": t, "name": f"Look {t}", "id": f"look-{t}"})

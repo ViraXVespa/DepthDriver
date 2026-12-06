@@ -80,9 +80,12 @@
     if (method === "GET" && path === "/subjects") return json({ subjects: listRows() });
     if (method === "POST" && path === "/subjects") return createSubject(body);
     if (method === "GET" && (m = path.match(/^\/subjects\/([\w-]+)$/))) return showSubject(m[1]);
-    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/steps\/([\w-]+)$/))) return setStep(m[1], m[2], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/steps\/([\w.-]+)$/))) return setStep(m[1], m[2], body);
     if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/overrides$/))) return setOverrides(m[1], body);
-    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/sections\/([\w-]+)$/))) return saveSection(m[1], m[2], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/sections\/([\w.-]+)$/))) return saveSection(m[1], m[2], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/chain$/))) return setChain(m[1], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/preview$/))) return setPreview(m[1], body);
+    if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/compile$/))) return compileChain(m[1]);
     if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/links$/))) return addSubjectLink(m[1], body);
     if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/mark$/))) return markSubject(m[1], body);
     if (method === "POST" && (m = path.match(/^\/subjects\/([\w-]+)\/clear$/))) return clearFlag(m[1], body);
@@ -179,6 +182,8 @@
     show.steps = freshSteps(template.steps);
     show.overrides = {};
     show.source_file = null;
+    delete doc.chain;
+    if (show.chain_info) show.chain_info = Object.assign({}, show.chain_info, { edits: [], preview: false });
     S.shows[id] = show;
     S.subjects.push({ id: id, type: type, name: name });
     return json({ subject: doc });
@@ -280,17 +285,17 @@
       var started = !!live.length || (data && Object.keys(data).length > 0) ||
         !!busy || (row.id === "start" && !!ui.reference);
       var gate = row.group ? (groupGate[row.group] !== undefined ? groupGate[row.group] : (groupGate[row.group] = blockedBy)) : blockedBy;
-      var b = doneAt ? { blocker: null, missing: [] } : stepBlocker(row, mine, data || {}, doc.facets);
-      row.status = doneAt ? "done" : busy ? "in_progress" : pending.length ? "needs_ok" : started ? "in_progress" : "not_started";
+      var b = (doneAt || row.bypassed) ? { blocker: null, missing: [] } : stepBlocker(row, mine, data || {}, doc.facets);
+      row.status = row.bypassed ? "bypassed" : doneAt ? "done" : busy ? "in_progress" : pending.length ? "needs_ok" : started ? "in_progress" : "not_started";
       row.done_at = doneAt || null;
-      row.available = gate === null;
+      row.available = gate === null && !row.bypassed;
       row.blocked_by = gate;
       row.blocked_by_label = gate ? stepLabel(show, gate) : null;
       row.pictures = live.length;
       row.pending = pending.length;
       row.approved = approved.length;
       row.job = busy;
-      row.can_finish = gate === null && !doneAt && !b.blocker && row.id !== "export";
+      row.can_finish = gate === null && !doneAt && !row.bypassed && !b.blocker && row.id !== "export";
       row.finish_blocker = b.blocker;
       row.finish_missing = b.missing;
       row.autotune = !!mark.autotune;
@@ -298,13 +303,29 @@
       if (row.group) {
         if (lastInGroup && blockedBy === null) {
           (show.steps || []).forEach(function (s) {
-            if (s.group === row.group && !(marks[s.id] || {}).done_at && blockedBy === null) blockedBy = s.id;
+            if (s.group === row.group && !(marks[s.id] || {}).done_at && !s.bypassed && blockedBy === null) blockedBy = s.id;
           });
         }
-      } else if (!doneAt && blockedBy === null) {
+      } else if (!doneAt && !row.bypassed && blockedBy === null) {
         blockedBy = row.id;
       }
     });
+    // S9 previews, as the backend derives them: the picture the chain holds
+    // after each step, carried forward past steps that made none.
+    if ((doc.studio || {}).preview) {
+      var byStep = {};
+      (show.stills || []).forEach(function (s) {
+        if (s.state !== "hidden" && (s.kind || "still") === "still" && s.path) (byStep[s.step] = byStep[s.step] || []).push(s);
+      });
+      var current = null;
+      (show.steps || []).forEach(function (row) {
+        var mine = byStep[row.id] || [];
+        if (mine.length) current = mine[mine.length - 1].path;
+        row.preview = current;
+      });
+    } else {
+      (show.steps || []).forEach(function (row) { delete row.preview; });
+    }
   }
 
   function setStep(sid, step, body) {
@@ -363,6 +384,191 @@
       else delete overrides[step];
     }
     return json({ overrides: overrides });
+  }
+
+  // ---- chain edits, previews, compile ---------------------------------------
+  // A small mirror of depthdriver/core/chain.py apply_edits + flow.py plan():
+  // the snapshot carries each type's plan rows (S.info.steps) and the subject's
+  // chain_info (base instances, kinds), so the editor's changes rebuild the
+  // step list here the same way the backend rebuilds it there.
+  var STAGE_LABELS = { idea: "Idea", shape: "Shape", extras: "Extras", make: "Make", finish: "Finish" };
+  var STAGE_IDS = Object.keys(STAGE_LABELS);
+
+  function applyEditsDemo(show, edits) {
+    var base = (show.chain_info && show.chain_info.base) || [];
+    var kinds = {};
+    ((show.chain_info && show.chain_info.kinds) || []).forEach(function (k) { kinds[k.id] = k; });
+    var work = base.map(function (i) {
+      return { inst: clone(i), bypassed: false, own: clone(i.params || {}), link: null };
+    });
+    var gone = {};
+    var problems = [];
+    function find(id) { return work.filter(function (w) { return w.inst.id === id; })[0] || null; }
+    (edits || []).forEach(function (edit, i) {
+      var where = "chain edit " + (i + 1);
+      if (!edit || typeof edit !== "object" || Array.isArray(edit)) { problems.push(where + " is not a change"); return; }
+      var op = edit.op, sid = edit.step;
+      if (["bypass", "remove", "move", "insert", "params", "link", "unlink"].indexOf(op) === -1) {
+        problems.push(where + ": '" + op + "' is not a change I know (bypass, remove, move, insert, params, link, unlink)");
+        return;
+      }
+      if (op === "insert") {
+        if (sid === "start" || sid === "export") { problems.push(where + ": " + sid + " is always there and cannot be changed"); return; }
+        if (typeof sid !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(sid)) {
+          problems.push(where + ": '" + sid + "' is not a step name I can use (lowercase letters, numbers, - and _)"); return;
+        }
+        if (find(sid)) { problems.push(where + ": there is already a step '" + sid + "' on this subject"); return; }
+        var info = kinds[edit.kind];
+        if (!info) { problems.push(where + ": '" + edit.kind + "' is not a step kind I know"); return; }
+        var to = edit.to === undefined ? null : edit.to;
+        if (to === "start") { problems.push(where + ": steps sit after Start"); return; }
+        var target = to !== null ? find(to) : null;
+        if (to !== null && !target) { problems.push(where + ": there is no step '" + to + "' to put " + sid + " before"); return; }
+        if (edit.stage !== undefined && edit.stage !== null && STAGE_IDS.indexOf(edit.stage) === -1) {
+          problems.push(where + ": '" + edit.stage + "' is not a stage (idea, shape, extras, make, finish)"); return;
+        }
+        var anchor = target || find("export");
+        var inst = { id: sid, label: String(edit.label || info.label), stage: edit.stage || anchor.inst.stage, source: "added",
+          kind: edit.kind, actions: (info.actions || []).slice(), takes: (info.takes || []).slice(),
+          gives: info.gives ? [info.gives] : [], params: {}, brick: null, as: null };
+        work.splice(work.indexOf(anchor), 0, { inst: inst, bypassed: false, own: clone(edit.params || {}), link: null });
+        delete gone[sid];
+        return;
+      }
+      if (sid === "start" || sid === "export") { problems.push(where + ": " + sid + " is always there and cannot be changed"); return; }
+      var w = find(sid);
+      if (!w) {
+        problems.push(gone[sid] ? where + ": " + sid + " was already taken out"
+          : where + ": there is no step '" + sid + "' on a " + show.subject.type);
+        return;
+      }
+      if (op === "bypass") {
+        if (w.bypassed) problems.push(where + ": " + sid + " is already switched off");
+        else w.bypassed = true;
+      } else if (op === "remove") {
+        work.splice(work.indexOf(w), 1); gone[sid] = true;
+      } else if (op === "move") {
+        var mto = edit.to === undefined ? null : edit.to;
+        if (mto === "start") problems.push(where + ": steps sit after Start");
+        else if (mto !== null && !find(mto)) problems.push(where + ": there is no step '" + mto + "' to move " + sid + " before");
+        else if (mto === sid) problems.push(where + ": " + sid + " cannot move before itself");
+        else {
+          work.splice(work.indexOf(w), 1);
+          var at = mto === null ? find("export") : find(mto);
+          work.splice(work.indexOf(at), 0, w);
+        }
+      } else if (op === "params") {
+        if (w.link) problems.push(where + ": " + sid + " takes its settings from " + w.link + " — change them there, or unlink " + sid + " first");
+        else if (!edit.params || typeof edit.params !== "object" || Array.isArray(edit.params)) problems.push(where + ": settings for " + sid + " must be plain values");
+        else w.own = clone(edit.params);
+      } else if (op === "link") {
+        var other = edit.with;
+        if (other === sid) problems.push(where + ": " + sid + " cannot take its settings from itself");
+        else if (w.link) problems.push(where + ": " + sid + " already takes its settings from " + w.link + " — unlink it first");
+        else {
+          var o = find(other);
+          if (!o) problems.push(where + ": there is no step '" + other + "' for " + sid + " to take its settings from");
+          else if (o.link) problems.push(where + ": " + other + " takes its own settings from " + o.link + " — link " + sid + " to " + o.link + " instead");
+          else w.link = other;
+        }
+      } else if (op === "unlink") {
+        if (!w.link) problems.push(where + ": " + sid + " does not take its settings from another step");
+        else { w.own = clone(find(w.link).own); w.link = null; }
+      }
+    });
+    return { work: work, problems: problems };
+  }
+
+  function planRowDemo(show, work, w) {
+    var inst = w.inst;
+    var t = ((S.info.steps || {})[show.subject.type] || []).filter(function (r) { return r.id === inst.id; })[0];
+    var row;
+    if (t) {
+      row = clone(t);
+    } else {
+      var makes = (inst.gives || []).some(function (g) { return ["picture", "mesh", "clip"].indexOf(g) !== -1; });
+      row = { id: inst.id, label: inst.label, actions: inst.actions || [], needs: [], group: null,
+        open_question: null, fields: [],
+        kind: inst.id === "start" ? "start" : inst.id === "export" ? "export" : makes ? "pictures" : "fields" };
+    }
+    row.label = inst.label;
+    row.stage = inst.stage;
+    row.stage_label = STAGE_LABELS[inst.stage] || inst.stage;
+    row.bypassed = w.bypassed;
+    row.source = inst.source;
+    row.step_kind = inst.kind || null;
+    row.brick = inst.brick || null;
+    row.as = inst.as || null;
+    row.link = w.link;
+    var src = w.link ? work.filter(function (x) { return x.inst.id === w.link; })[0] : null;
+    row.params = clone(src ? src.own : w.own);
+    return row;
+  }
+
+  function rebuildSteps(show, edits) {
+    var res = applyEditsDemo(show, edits || []);
+    if (res.problems.length) return res.problems[0];
+    show.steps = res.work.map(function (w) { return planRowDemo(show, res.work, w); });
+    recomputeSteps(show);
+    return null;
+  }
+
+  function setChain(sid, body) {
+    var show = showOf(sid);
+    if (!show) return err("no subject " + sid, 404);
+    var edits = body.edits;
+    if (edits === null || edits === undefined || (Array.isArray(edits) && !edits.length)) {
+      delete show.subject.chain;
+      if (show.chain_info) show.chain_info.edits = [];
+      rebuildSteps(show, []);
+      return json(show);
+    }
+    if (!Array.isArray(edits)) return err("chain edits must be a list of changes", 400);
+    var problem = rebuildSteps(show, edits);
+    if (problem) return err(problem, 400);
+    show.subject.chain = { edits: clone(edits) };
+    if (show.chain_info) show.chain_info.edits = clone(edits);
+    return json(show);
+  }
+
+  function setPreview(sid, body) {
+    var show = showOf(sid);
+    if (!show) return err("no subject " + sid, 404);
+    var doc = show.subject;
+    doc.studio = doc.studio || {};
+    if (body.on) doc.studio.preview = true;
+    else delete doc.studio.preview;
+    if (show.chain_info) show.chain_info.preview = !!body.on;
+    recomputeSteps(show);
+    return json(show);
+  }
+
+  function compileChain(sid) {
+    var show = showOf(sid);
+    if (!show) return err("no subject " + sid, 404);
+    var steps = [], ops = [], missing = [];
+    (show.steps || []).forEach(function (row) {
+      if (row.id === "start" || row.id === "export" || row.bypassed) return;
+      var kind = null;
+      (row.actions || []).forEach(function (a) {
+        if (kind === null) {
+          var c = (S.info.commands || {})[a] || {};
+          if (c.workflow_kind) kind = c.workflow_kind;
+        }
+      });
+      if (!kind) {
+        if ((row.actions || []).length) ops.push({ step: row.id, label: row.label });
+        return;
+      }
+      var pick = ((S.info.registry || {}).picks || {})[kind];
+      var setup = pick && ((S.info.registry || {}).setups || {})[pick.id];
+      if (!setup || setup.status === "missing") missing.push({ step: row.id, label: row.label, setup: setup ? setup.label : kind });
+      else steps.push({ step: row.id, label: row.label, setup: setup.label });
+    });
+    if (!steps.length) {
+      return err("Nothing to put together yet: no step of this chain has a saved workflow. The steps still run one by one.", 400);
+    }
+    return json({ file: "wip/compiled/" + sid + ".json", steps: steps, ops: ops, missing: missing, simulated: true });
   }
 
   function saveSection(sid, sec, body) {
@@ -524,6 +730,8 @@
     show.steps = freshSteps(template.steps);
     show.overrides = {};
     show.source_file = null;
+    delete doc.chain;
+    if (show.chain_info) show.chain_info = Object.assign({}, show.chain_info, { edits: [], preview: false });
     S.shows[id] = show;
     S.subjects.push({ id: id, type: "lore", name: name });
     return json({ subject: doc });
