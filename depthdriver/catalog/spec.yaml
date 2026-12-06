@@ -284,6 +284,33 @@ items:
     picture is given.
   milestone: M10
   roadmap_only: true
+- id: trigger-evals
+  title: Trigger evals for MCP tool descriptions
+  needs: none
+  area: agents
+  priority: medium
+  status: done
+  want: >-
+    An agent picks a tool from its description alone, so the MCP server's
+    tool descriptions (87 tools, the scenario tools included) carry an
+    offline eval set of typed prompts — should (clearly belongs to one
+    tool), near-miss (shares keywords but belongs to a neighbour), combo
+    (needs two tools), none (no tool fits) — scored on description-only
+    selection (thank-you-repos audit 2026-12-06 §2, awesome-gamedev-agent-
+    skills evals/, Apache-2.0 — the same licence as DepthDriver, so the
+    eval format is adapted with attribution). The runner is a
+    deterministic term-matching proxy (a smoke proxy for agent selection,
+    not an LLM judge): every tool needs at least one should prompt, and
+    per-type accuracy floors run in the unit tests, so a description edit
+    that makes two tools collide fails check_pr instead of a user. Done
+    2026-12-06 (this PR): depthdriver/mcp/evals.py + trigger_evals.yaml
+    (140 prompts), tools/trigger_evals.py to run it by hand, and surgical
+    description fixes — mostly explicit "Not for X, use Y" clauses, the
+    change the source repo found most effective for near-misses — on the
+    colliding pairs. Before: should 98%, near-miss 87%, combo 62%, none
+    100%. After: 100% on every type.
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none
