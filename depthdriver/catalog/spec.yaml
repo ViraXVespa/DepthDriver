@@ -59,6 +59,18 @@ items:
     driver in real mode as its milestone lands; until then real mode answers "Not set up yet".
   milestone: M3
   roadmap_only: true
+- id: reference-tools
+  title: Reference-image tools (IPAdapter and similar)
+  needs: gpu
+  want: >-
+    Picture actions can take a reference picture through IPAdapter or similar tools where
+    one applies, so a generated still can follow a reference for character, style or
+    composition. This also fills the known gap that Klein, Krea and Z-Image stills are
+    text-only by file today: reference support for those needs new saved graphs. No
+    weights or reference pictures are ever committed. Real confirmation needs the custom
+    node and models in ComfyUI on a real card.
+  milestone: M3
+  roadmap_only: true
 - id: tune-source-match
   title: Auto-tune matches a source picture
   needs: gpu
@@ -66,6 +78,16 @@ items:
     Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's
     silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating
     a sentence that already missed.
+  milestone: M4
+  roadmap_only: true
+- id: seed-tracking
+  title: Seed tracking on generations
+  needs: none
+  want: >-
+    Every generation records the seed and settings it actually used, on the job and the
+    result, so the same seed can be used to tune things: tune can re-run with the recorded
+    seed, and the studio shows the seed on a result so a person can reuse it by hand.
+    Builds on the seed setting the adjust panel already fills.
   milestone: M4
   roadmap_only: true
 - id: preview-v1
@@ -78,6 +100,17 @@ items:
   needs: gpu
   want: On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
   milestone: M8
+- id: multi-angle-gen
+  title: Multi-angle views in one generation
+  needs: gpu
+  want: >-
+    One image generation produces the angles a turnaround needs (for example front, side
+    and back) instead of one generation per angle, so the views match each other. The
+    design is open: one workflow that emits all angles, or one call that runs the angles
+    together. Feeds the turnaround and mesh steps in M5. Real confirmation needs a
+    multi-view-capable model and workflow in ComfyUI on a real card.
+  milestone: M5
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none
@@ -178,6 +211,19 @@ items:
     turn off, and every report readable before it is sent. Far future; comes after benchmarks; not designed yet.
   milestone: null
   roadmap_only: true
+- id: lora-style-locks
+  title: LoRA connections for game style locks
+  needs: none
+  area: art
+  priority: medium
+  want: >-
+    A game's style lock can name LoRA connections, and a style pack can suggest LoRAs
+    for a look. The studio shows selectors (near the model picker) so a person can pick
+    and configure the LoRAs a game uses. LoRA files themselves are never committed and
+    never stored in the repo. Config and wiring are verifiable in practice mode; real
+    confirmation needs ComfyUI plus the LoRA files on the person's own PC.
+  milestone: null
+  roadmap_only: true
 - id: style-packs
   title: Art style packs
   needs: none
@@ -187,7 +233,7 @@ items:
     Contributable art style presets that a game's style lock builds on: prompts and avoid-lists, reference
     pictures, default processing chains (for example pixel-art downscale and palette in a finish stage, or none), export sizes, how previews
     are drawn, and suggested workflows and models. Pixel art becomes one pack (the baseline of the game DepthDriver grew
-    out of), not a default. Planned; design in progress.
+    out of), not a default. Planned; design in progress. It waits on signal-chain decisions.
   milestone: null
   roadmap_only: true
 - id: scenario-routing
@@ -198,7 +244,7 @@ items:
   want: >-
     A catalog of contributed scenarios (subject types, bricks, workflows, nodes, style packs) that
     DepthDriver combines into a route for a request such as "an 8-direction character with swappable outfits",
-    suggested in plain words in the studio and readable by agents. Planned; design in progress.
+    suggested in plain words in the studio and readable by agents. Planned; design in progress. Its bricks prerequisite is done (PR #26 merged), so it is unblocked; it waits on design, not on bricks.
   milestone: null
   roadmap_only: true
 - id: mcp-server
@@ -210,7 +256,7 @@ items:
     A thin MCP server (`dd mcp`) started early as a wrapper over the same JSON API as `dd data` and `dd img`, so
     agents use it during Build sessions and the mistakes they make with it shape the API before it hardens. Local
     only, read-only unless started with `--write`. The CLI and the studio never depend on it. Planned; design in
-    progress (docs/design/part-b.md).
+    progress (docs/design/part-b.md). It follows game-data slice 1 (PR4) — the API it wraps has to land first.
   milestone: null
   roadmap_only: true
 - id: studio-lore-upload
@@ -222,7 +268,7 @@ items:
     Lore is a subject type, and the studio lets a person upload markdown files and organize them with
     associations however they like. An uploaded file becomes a lore subject that can be linked to enemies, items,
     areas and other lore. Plain markdown only. Lore and descriptions also act as a pool of tags that prompts can
-    reference. Planned; design in progress.
+    reference. Planned; design in progress. It depends on the game-data store, so after PR4 (game-data slice 1).
   milestone: null
   roadmap_only: true
 - id: checker-miss-flags
@@ -234,7 +280,7 @@ items:
     A "the checker missed this" button on rated or rejected results, for when the picture checklist passes
     something a person fails or does not list the trait that matters. The misses are counted per checklist trait
     and feed improving the checklist. Never changes a Working / Broken mark by itself. Planned; design in
-    progress.
+    progress. It builds on the shipped feedback reporting (PR #22 plumbing, `kind: "checker-miss"`).
   milestone: null
   roadmap_only: true
 - id: signal-chain
