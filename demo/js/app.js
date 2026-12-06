@@ -4,7 +4,7 @@ import * as notify from "./notify.js";
 import { post } from "./api.js";
 import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
-import { buildPage, coverage, home, newSubject, typeList } from "./views_home.js";
+import { buildPage, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
 import { verify } from "./views_verify.js";
 import { feedback, feedbackSheet } from "./views_feedback.js";
 import { step, subject } from "./views_subject.js";
@@ -20,6 +20,7 @@ const ROUTES = [
   [/^\/$/, home],
   [/^\/type\/([\w-]+)$/, typeList],
   [/^\/new\/([\w-]+)$/, newSubject],
+  [/^\/scenarios$/, scenarioDoor],
   [/^\/s\/([\w-]+)$/, subject],
   [/^\/s\/([\w-]+)\/pic$/, ({ params, query }) => picture({ params: [params[0], null], query })],
   [/^\/s\/([\w-]+)\/step\/([\w-]+)$/, step],
