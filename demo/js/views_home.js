@@ -1,0 +1,343 @@
+// Home picker, type lists, new subject, coverage.
+import { get, post } from "./api.js";
+import { app, go, loadInfo, loadSubjects } from "./state.js";
+import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
+import { loadMarks, markChip, markRow, stepNotes } from "./marks.js";
+import { firstOpenStep, human, openEditSheet } from "./subject_ui.js";
+
+const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
+
+function subjectRow(s) {
+  const row = h("a", { class: "item", href: `#/s/${s.id}` },
+    h("div", { class: "grow" }, h("b", {}, s.name), h("small", {}, `${human(s.type)} - ${when(s.updated)}`)),
+    s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
+    s.pending ? h("span", { class: "badge pending" }, `${s.pending} to OK`) : null);
+  // A long press offers Edit to the first step still open; a normal tap still opens the subject.
+  return holdable(row, async () => {
+    const target = await firstOpenStep(s.id);
+    openEditSheet(s.name, target.label ? `${human(s.type)} - ${target.label}` : human(s.type), target.href);
+  });
+}
+
+// Everything waiting on you, across subjects: pictures to OK and steps ready to approve.
+async function needsYou(list) {
+  const waiting = list.filter((s) => s.pending);
+  const shows = await Promise.all(waiting.slice(0, 12).map((s) => get(`/subjects/${s.id}`)));
+  const rows = [];
+  for (const r of shows) {
+    if (!r.ok) continue;
+    const doc = r.data.subject;
+    for (const st of r.data.steps) {
+      if (st.status !== "needs_ok" || !st.available) continue;
+      const first = r.data.stills.find((x) => x.step === st.id && x.state === "pending");
+      const picHref = first ? `#/s/${doc.id}/step/${st.id}/pic?path=${encodeURIComponent(first.path)}` : `#/s/${doc.id}/step/${st.id}`;
+      const stepHref = `#/s/${doc.id}/step/${st.id}`;
+      rows.push(holdable(h("a", { class: "item", href: picHref },
+        h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${st.label}: ${st.pending} waiting for your OK`)), h("span", { class: "chip st-needs_ok" }, "Needs your OK")),
+        () => openEditSheet(doc.name, st.label, stepHref)));
+    }
+    const loose = r.data.stills.filter((x) => !x.step && x.state === "pending").length;
+    if (loose) rows.push(holdable(h("a", { class: "item", href: `#/s/${doc.id}` }, h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${loose} picture${loose === 1 ? "" : "s"} not on a step`))),
+      () => openEditSheet(doc.name, "Pictures not on a step yet", `#/s/${doc.id}`)));
+  }
+  return rows;
+}
+
+export async function home() {
+  const [subs, cov] = await Promise.all([loadSubjects(), get("/coverage")]);
+  if (!subs.ok) return { title: app.info.game || "DepthDriver", node: errorBox(subs.data) };
+  const list = app.subjects;
+  const count = (t) => list.filter((s) => s.type === t).length;
+  const recent = [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 6);
+  const queue = await needsYou(list);
+  const node = h("div", {},
+    queue.length ? [h("h2", {}, "Needs your OK"), h("div", { class: "list" }, queue)] : null,
+    h("h2", {}, "What do you want to work on?"),
+    h("div", { class: "grid" }, app.info.types.map((t) =>
+      h("a", { class: "tile", href: `#/type/${t}` }, h("b", {}, human(t)), h("span", { class: "meta" }, typeNote(t)), h("span", { class: "meta" }, `${count(t)} so far`)))),
+    h("div", { class: "btn-row", style: { marginTop: "12px" } },
+      h("a", { class: "btn primary", href: "#/new/character?ref=1" }, "Start from a reference"),
+      h("a", { class: "btn", href: "#/jobs" }, "Work on the PC")),
+    recent.length ? [h("h3", {}, "Recent"), h("div", { class: "list" }, recent.map(subjectRow))] : h("p", { class: "muted" }, "Nothing yet. Pick a type to start."),
+    cov.ok ? h("p", { class: "small muted" }, `${cov.data.open} game slots are open. See Coverage.`) : null);
+  return { title: app.info.game || "DepthDriver", node, tab: "home" };
+}
+
+export async function typeList({ params }) {
+  const type = params[0];
+  if (!app.info.types.includes(type)) return { title: "Not found", node: errorBox({ error: "That type does not exist." }) };
+  await loadSubjects();
+  const rows = app.subjects.filter((s) => s.type === type);
+  const node = h("div", {},
+    h("div", { class: "btn-row" },
+      h("a", { class: "btn primary", href: `#/new/${type}` }, `New ${human(type).toLowerCase()}`),
+      h("a", { class: "btn", href: `#/new/${type}?ref=1` }, "From a reference")),
+    type === "lore" ? uploadCard() : null,
+    rows.length ? h("div", { class: "list" }, rows.map(subjectRow)) : h("p", { class: "muted" }, "None yet."));
+  return { title: human(type), node, tab: "home", back: "#/" };
+}
+
+// A markdown file becomes a lore subject: its text is the lore, the name comes from the file's first heading or its file name.
+function uploadCard() {
+  const file = h("input", { type: "file", accept: ".md,.markdown" });
+  const name = h("input", { type: "text", placeholder: "Name (optional — the file's first heading if left blank)", autocomplete: "off" });
+  const err = h("div");
+  const upload = async () => {
+    const f = file.files[0];
+    if (!f) return toast("Pick a markdown file");
+    const b64 = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(f); });
+    const res = await post("/data/lore/upload", { filename: f.name, data: b64, name: name.value.trim() || null });
+    if (!res.ok) return err.replaceChildren(errorBox(res.data));
+    toast(`Uploaded ${res.data.subject.name}`);
+    go(`#/s/${res.data.subject.id}`);
+  };
+  return h("details", { class: "card", open: true }, h("summary", {}, "Upload a markdown file"),
+    h("p", { class: "small muted" }, "The file's text is kept as the lore, and the original file is kept with the subject."),
+    h("label", { class: "field" }, h("span", {}, "File"), file),
+    h("label", { class: "field" }, h("span", {}, "Name"), name),
+    err, h("button", { class: "btn full", onclick: upload }, "Upload"));
+}
+
+const slug = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+
+export async function newSubject({ params, query }) {
+  const type = params[0];
+  await loadSubjects();
+  const same = app.subjects.filter((s) => s.type === type);
+  // A reserved id (depthdriver.toml [[reserve]]) is never a default; a coverage tap on it starts a blank form.
+  const taken = (app.info.reserved || []).map((r) => r.id || r);
+  const reserved = [query.id, query.name].some((v) => v && taken.includes(slug(v)));
+  if (reserved) { delete query.id; delete query.name; }
+  const name = h("input", { type: "text", placeholder: "Name (required)", autocomplete: "off", value: query.name || "" });
+  const id = h("input", { type: "text", placeholder: "id", autocomplete: "off", autocapitalize: "off", value: query.id || "" });
+  const idHint = h("span", { class: "small muted" });
+  const template = h("select", {}, h("option", { value: "" }, "Brand new"), same.map((s) => h("option", { value: s.id }, `A copy of ${s.name}`)));
+  const err = h("div");
+  const sync = () => { idHint.textContent = `Saved as: ${id.value.trim() || slug(name.value) || "-"}`; };
+  name.addEventListener("input", sync); id.addEventListener("input", sync); sync();
+  const submit = h("button", { class: "btn primary full", type: "submit" }, "Create");
+  const form = h("form", { class: "card", onsubmit: async (e) => {
+    e.preventDefault();
+    if (!name.value.trim()) { err.replaceChildren(errorBox({ error: "Give it a name first." })); name.focus(); return; }
+    submit.disabled = true;
+    const res = await post("/subjects", { type, name: name.value.trim(), id: id.value.trim() || null, template: template.value || null });
+    submit.disabled = false;
+    if (!res.ok) { err.replaceChildren(errorBox(res.data)); return; }
+    const sid = res.data.subject.id;
+    toast(`Created ${res.data.subject.name}`);
+    go(`#/s/${sid}/step/start`);
+  } },
+  reserved ? h("p", { class: "note-box small" }, "That one is the live model. Pick a new name.") : null,
+  h("label", { class: "field" }, h("span", {}, "Name"), name),
+  h("label", { class: "field" }, h("span", {}, "Start from"), template),
+  h("details", { class: "card details" }, h("summary", {}, "Details"), h("label", { class: "field" }, h("span", {}, "Saved as (optional)"), id, idHint)),
+  err, submit);
+  setTimeout(() => name.focus(), 50);
+  return { title: `New ${human(type).toLowerCase()}`, node: form, tab: "home", back: `#/type/${type}` };
+}
+
+// The Build list: what to build or fix next. The same rows as the game's BUILD.md, which the PC rewrites on every change.
+const SETUP_KIND = { still: "Pictures", edit: "Changing pictures", "multi-ref-still": "Pictures from several references", review: "Checking pictures",
+  mesh: "3D models", refine: "Refining 3D", inpaint: "Masked fixes", tile: "Tiles", "wang-tile": "Tile edges", frames: "Flat frames", video: "Video", audio: "Sound" };
+
+// How a model setup fits this PC's hardware profile (profiles/<id>.toml), in words.
+const fitWords = (id) => ((app.info.registry.setups[id] || {}).fit || {}).words || "";
+const inUse = (id) => Object.values(app.info.registry.picks || {}).some((p) => p.id === id);
+
+function profileCard() {
+  const p = app.info.profile || {};
+  const words = p.status === "reference" ? "baseline, measured" : p.status === "community" ? "community setup, untested" : "not found";
+  return h("div", { class: "card profile-card" },
+    h("div", { class: "row between" }, h("b", {}, `This PC: ${p.label || "no profile"}`), h("span", { class: `chip fit-${p.status === "reference" ? "fits" : "tight"}` }, words)),
+    p.about ? h("p", { class: "small muted" }, p.about) : null,
+    h("p", { class: "small muted" }, "Each model setup below says whether it fits this PC. The game's own model picks come first, then this PC's."));
+}
+
+// The model picker: one setup per workflow kind. Picking one writes the game's [models] pick
+// (a practice pick in practice mode); a setup that does not fit this PC can still be picked.
+const PICKER_KINDS = ["still", "edit", "multi-ref-still", "inpaint", "denoise", "review", "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video"];
+const PICK_BY = { game: "the game's pick", profile: "this PC's pick", catalog: "first of its kind" };
+
+function modelPicker(onChange) {
+  const reg = app.info.registry;
+  const kinds = PICKER_KINDS.filter((k) => Object.values(reg.setups).some((st) => st.kind === k));
+  return h("div", {},
+    h("h3", {}, "Model picker"),
+    h("p", { class: "small muted" }, "Choose which model setup each kind of work uses. " +
+      (app.info.simulated ? "Practice picks stay in practice mode; the game's real picks only change in real mode." :
+        "A pick is saved in the game's depthdriver.toml and the Build page and dd run use it.")),
+    kinds.map((kind) => {
+      const rows = Object.entries(reg.setups).filter(([, st]) => st.kind === kind);
+      const pick = (reg.picks || {})[kind] || {};
+      const picked = pick.id ? reg.setups[pick.id] : null;
+      const tooBig = picked && (picked.fit || {}).state === "too_big";
+      return h("section", { class: "card", "data-kind": kind },
+        h("div", { class: "row between" }, h("b", {}, SETUP_KIND[kind] || human(kind)),
+          picked ? h("span", { class: "small" }, `Picked: ${picked.label} (${PICK_BY[pick.by] || pick.by || ""})`) : null),
+        picked ? h("p", { class: "small" }, (picked.fit || {}).words || "") : null,
+        tooBig ? h("p", { class: "small" }, "Too big for this PC. The game still uses this pick — it may run out of memory.") : null,
+        h("div", { class: "list" }, rows.map(([id, st]) => {
+          const isPicked = pick.id === id;
+          return h("div", { class: "item", "data-workflow": id },
+            h("div", { class: "grow" }, h("b", {}, st.label),
+              h("small", {}, [st.models, (st.fit || {}).words, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - "))),
+            isPicked ? h("span", { class: "chip fit-fits" }, "Picked")
+              : h("button", { class: "btn", onclick: async (ev) => {
+                ev.currentTarget.disabled = true;
+                const res = await post("/models", { kind, workflow: id });
+                if (!res.ok) { toast((res.data && res.data.error) || "Could not pick that setup."); ev.currentTarget.disabled = false; return; }
+                app.info.registry = res.data.registry;
+                toast(`Picked ${st.label} for ${(SETUP_KIND[kind] || kind).toLowerCase()}`);
+                await loadInfo();
+                onChange();
+              } }, "Pick"));
+        })),
+        pick.by === "game" ? h("button", { class: "btn ghost full", onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          const res = await post("/models", { kind, workflow: "" });
+          if (!res.ok) { toast((res.data && res.data.error) || "Could not clear that pick."); ev.currentTarget.disabled = false; return; }
+          app.info.registry = res.data.registry;
+          toast(`Cleared the game's pick for ${(SETUP_KIND[kind] || kind).toLowerCase()}`);
+          await loadInfo();
+          onChange();
+        } }, "Use this PC's pick instead") : null);
+    }));
+}
+
+// The style lock's LoRAs, next to the model picker: pick and configure the LoRA files a game
+// uses. The lock only names them — the files themselves stay on the person's PC. Saving one
+// writes the game's [style] loras (a practice pick in practice mode). A LoRA only reaches a
+// run whose model setup takes one.
+function loraLockCard(onChange) {
+  const reg = app.info.registry;
+  const loras = reg.loras || [];
+  const takes = Object.values(reg.setups).filter((st) => st.lora);
+  const name = h("input", { type: "text", placeholder: "LoRA file name, e.g. my-style.safetensors" });
+  const strength = h("input", { type: "number", step: "0.05", min: "0", max: "1", placeholder: "Strength (0-1)" });
+  const err = h("div");
+  const save = async (next, what) => {
+    const res = await post("/style/loras", { loras: next });
+    if (!res.ok) { err.replaceChildren(errorBox(res.data)); return false; }
+    app.info.registry = res.data.registry;
+    toast(what);
+    await loadInfo();
+    onChange();
+    return true;
+  };
+  return h("div", { class: "card" },
+    h("b", {}, "Style lock LoRAs"),
+    h("p", { class: "small muted" }, "LoRA files the style lock names, so runs that take one use them. " +
+      (app.info.simulated ? "Practice changes stay in practice mode; the game's real lock only changes in real mode."
+        : "Saved in the game's depthdriver.toml; the Build page and dd run use them.")),
+    loras.length
+      ? h("div", { class: "list" }, loras.map((l, i) => h("div", { class: "item" },
+        h("div", { class: "grow" }, h("b", {}, l.name), h("small", {}, `at ${l.strength}`)),
+        h("button", { class: "btn", onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          await save(loras.filter((_, j) => j !== i), `Removed ${l.name} from the style lock`);
+        } }, "Remove"))))
+      : h("p", { class: "small muted" }, "No LoRAs in the style lock."),
+    h("div", { class: "row" }, name, strength,
+      h("button", { class: "btn primary", onclick: async (ev) => {
+        ev.currentTarget.disabled = true;
+        const next = [...loras, { name: name.value.trim(), strength: strength.value === "" ? 1 : Number(strength.value) }];
+        if (await save(next, `Added ${name.value.trim()} to the style lock`)) { name.value = ""; strength.value = ""; }
+        else ev.currentTarget.disabled = false;
+      } }, "Add")),
+    err,
+    h("p", { class: "small muted" }, takes.length
+      ? `Takes a LoRA: ${takes.map((st) => st.label).join(", ")}. The rest use the lock's words only.`
+      : "No model setup here takes a LoRA yet."));
+}
+
+function buildRow(r, onChange) {
+  if (r.kind === "workflow" || r.kind === "action") {
+    const sub = r.kind === "workflow" ? [r.models, fitWords(r.key), r.picked ? "this game uses it" : null, r.port ? `arrives in ${r.port}` : null].filter(Boolean).join(" - ") : "An action on a step";
+    const row = markRow({ scope: r.scope, key: r.key, title: r.label, sub, onChange });
+    if (!r.notes || !r.notes.length) return row;
+    return h("div", { class: "build-row" }, row, h("ul", { class: "notes small" }, r.notes.slice(-3).map((n) => h("li", {}, n.text, h("small", { class: "muted" }, n.at ? ` - ${when(n.at)}` : "")))));
+  }
+  if (r.kind === "step") {
+    return h("button", { class: "item block", onclick: () => openSheet(h("h2", {}, r.label), stepNotes(r.key, () => { closeSheet(); onChange(); }),
+      h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Close")) },
+    h("div", { class: "grow" }, h("b", {}, r.label), h("ul", { class: "notes small" }, r.notes.map((n) => h("li", {}, n.text)))));
+  }
+  if (r.kind === "unwired") {
+    return h("details", { class: "item block" }, h("summary", {}, h("b", {}, r.label), h("small", { class: "muted" }, ` - ${r.where.length} step${r.where.length === 1 ? "" : "s"}${r.port ? ", arrives in " + r.port : ""}`)),
+      h("p", { class: "small" }, r.where.join(", ")));
+  }
+  return h("div", { class: "item block" }, h("div", { class: "grow" }, h("b", {}, human(r.label)), r.text ? h("small", {}, r.text) : null, r.port ? h("small", { class: "muted" }, `Planned for ${r.port}`) : null));
+}
+
+async function buildList(onChange) {
+  const res = await get("/build");
+  if (!res.ok) return errorBox(res.data);
+  await loadMarks();
+  const b = res.data, c = b.counts;
+  const secs = b.sections;
+  const reg = app.info.registry;
+  const setups = Object.entries(reg.setups);
+  return h("div", {},
+    h("div", { class: "card" },
+      h("div", { class: "row between" }, h("b", {}, "Build list"), app.info.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
+      h("div", { class: "row", style: { marginTop: "8px", flexWrap: "wrap", gap: "6px" } },
+        markChip("broken"), h("span", { class: "small" }, String(c.broken)), markChip("untested"), h("span", { class: "small" }, String(c.untested)),
+        markChip("working"), h("span", { class: "small" }, String(c.working)), h("span", { class: "chip locked" }, "Not built"), h("span", { class: "small" }, String(c.missing + c.unwired))),
+      h("p", { class: "small muted" }, "Broken first, then Untested, then what is not built yet. Tap a row to mark it or add a note. " +
+        (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode." : "The game's Build list file updates on every change."))),
+    secs.map((sec) => h("section", { class: "build-sec", "data-sec": sec.id },
+      h("h3", {}, `${sec.title} (${sec.rows.length})`),
+      sec.rows.length ? [h("p", { class: "small muted about" }, sec.about.replace(/ \([^)]*\)/g, "")),
+        sec.rows.length > 8 && sec.id !== "broken" ? h("details", { class: "card" }, h("summary", {}, `Show all ${sec.rows.length}`), h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange))))
+          : h("div", { class: "list" }, sec.rows.map((r) => buildRow(r, onChange)))]
+        : h("p", { class: "small muted" }, "Nothing here."))),
+    h("h3", {}, "Every model setup"),
+    profileCard(),
+    modelPicker(onChange),
+    loraLockCard(onChange),
+    h("details", { class: "card" }, h("summary", {}, `Mark any of the ${setups.length} setups`),
+      h("div", { class: "list" }, setups.map(([id, st]) => markRow({ scope: "workflows", key: id, title: st.label,
+        sub: [SETUP_KIND[st.kind] || human(st.kind), (st.fit || {}).words, inUse(id) ? "used here" : null, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - "), onChange })))));
+}
+
+export async function coverage({ query }) {
+  const show = query.show === "build" ? "build" : "slots";
+  const seg = h("div", { class: "seg" }, [["slots", "Game slots"], ["build", "Build list"]].map(([v, l]) =>
+    h("button", { class: v === show ? "on" : "", onclick: () => go(v === "build" ? "#/coverage?show=build" : "#/coverage") }, l)));
+  if (show === "build") {
+    const holder = h("div");
+    const draw = async () => { const y = window.scrollY; holder.replaceChildren(await buildList(draw)); window.scrollTo(0, y); };
+    await draw();
+    return { title: "Coverage", node: h("div", {}, seg, h("div", { style: { height: "8px" } }), holder), tab: "coverage" };
+  }
+  const res = await get("/coverage");
+  if (!res.ok) return { title: "Coverage", node: errorBox(res.data), tab: "coverage" };
+  const cov = res.data;
+  const types = [...new Set(cov.missing.map((s) => s.type))].sort();
+  let filter = query.type || "", text = "";
+  const listEl = h("div", { class: "list" });
+  const search = h("input", { type: "text", placeholder: "Search", oninput: () => { text = search.value.trim().toLowerCase(); draw(); } });
+  const chips = h("div", { class: "row" });
+  function drawChips() {
+    chips.replaceChildren(...["", ...types].map((t) => h("button", { class: "chip" + (t === filter ? " link" : ""), onclick: () => { filter = t; drawChips(); draw(); } },
+      t ? `${human(t)} (${cov.missing.filter((s) => s.type === t).length})` : `All (${cov.missing.length})`)));
+  }
+  function draw() {
+    const rows = cov.missing.filter((s) => (!filter || s.type === filter) && (!text || s.id.includes(text)));
+    listEl.replaceChildren(...[...rows.slice(0, 300).map((s) => h("a", {
+      class: "item", href: s.subject ? `#/s/${s.id}` : `#/new/${s.type}?name=${encodeURIComponent(s.id)}&id=${encodeURIComponent(s.id)}`,
+    }, h("div", { class: "grow" }, h("b", {}, human(s.id)), h("small", {}, human(s.type))),
+      s.subject ? h("span", { class: "badge pending" }, "In progress") : h("span", { class: "badge" }, "Start"))),
+    rows.length > 300 ? h("p", { class: "muted" }, `${rows.length - 300} more; search to narrow.`) : null,
+    !cov.slots ? h("p", { class: "muted" }, "No game slots found. The game's settings list where to look.") : null].filter(Boolean));
+  }
+  drawChips(); draw();
+  const done = cov.slots - cov.open;
+  const node = h("div", {}, seg, h("div", { style: { height: "8px" } }),
+    h("div", { class: "card" },
+      h("div", { class: "row between" }, h("b", {}, `${done} of ${cov.slots} game slots done`), cov.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
+      h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${cov.slots ? (100 * done) / cov.slots : 0}%` } })),
+      h("p", { class: "small muted" }, "A slot is something the game uses today. It is done when one made here is sent to the game. Tap one to open or start it.")),
+    search, chips, h("div", { style: { height: "8px" } }), listEl);
+  return { title: "Coverage", node, tab: "coverage" };
+}
