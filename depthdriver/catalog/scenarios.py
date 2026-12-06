@@ -92,8 +92,8 @@ def _scan(root: Path, source: str, prefix: str, seen: set, found: list, broken: 
         rel = f"{prefix}/{path.name}"
         try:
             doc = load_scenario(path)
-        except (OSError, ValueError) as exc:
-            broken.append({"path": rel, "problem": str(exc)})
+        except Exception as exc:  # a file that will not load is listed, never fatal
+            broken.append({"path": rel, "problem": str(exc).splitlines()[0] if str(exc) else "will not load"})
             continue
         sid = str(doc.get("id") or path.stem)
         if sid in seen:
