@@ -34,8 +34,8 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 | `[paths]` | `content`, `wip`, `export`, `lock` | relative to the game root; `lock` is optional |
 | `[types]` | `order` | type ids in the order the studio lists them; each needs `types/<id>.yaml` |
 | `[export]` | `target`, `canvas_px`, `source_px`, `pixels_per_metre`, `tileset`, `godot_version`, `res_root`, `preview_command` | game contract size and engine |
-| `[style]` | `prompt`, `negative`, `refs`, `palette`, `apply_refs_to` | the game-wide style lock, put in front of every prompt. DepthDriver assumes no art style; `palette` is optional (a pixel-art game sets one) |
-| `[style.types.<id>]` | `mode` (`extend` or `replace`), `prompt`, `negative` | per-type style |
+| `[style]` | `prompt`, `negative`, `refs`, `palette`, `apply_refs_to`, `loras` | the game-wide style lock, put in front of every prompt. DepthDriver assumes no art style; `palette` is optional (a pixel-art game sets one) |
+| `[style.types.<id>]` | `mode` (`extend` or `replace`), `prompt`, `negative`, `refs`, `palette`, `loras` | per-type style |
 | `[models]` | `still`, `edit`, `review`, `mesh`, `refine`, ... | workflow id per kind from `workflows/catalog.yaml` |
 | `[gpu]` | `profile` | the hardware profile the `[models]` picks were tuned on; `dd doctor` notes a machine that uses another one |
 | `[[protect]]` | `subject`, `actions`, `reason` | actions the studio refuses on that subject |
@@ -43,6 +43,17 @@ the current folder, then the parent repo when DepthDriver is a submodule.
 | `[[hide]]` | `files`, `tokens` | file names, or parts of names, the studio never shows |
 | `[[seams]]` | `id`, `want` | work the game itself still needs; listed on the Build list |
 | `[[coverage]]` | `type` plus `dirs`, `files`, or `file` + `pattern` | what the game uses today; each match is a slot |
+
+`[style].loras` is a list of `{name, strength}` entries — LoRA files the style lock names, so a run
+uses them for the game's look. `name` is the LoRA file name as installed in ComfyUI's `models/loras`
+(for example `my-style.safetensors`): a file name, never a path, and never the file itself — the lock
+only names it, so the repo stays free of weights. `strength` is 0 to 1 (1 when omitted). A type's
+`[style.types.<id>].loras` extends the game-wide list, or replaces it when that type's `mode` is
+`replace`. A LoRA only reaches a run whose model setup takes one (today: Change a picture, Krea 2
+Turbo, which takes `DD:lora` and `DD:lora_strength`); the first LoRA in the lock reaches it, the rest
+are dropped, and a setup that takes no LoRA keeps its own saved default, if it has one. The studio
+shows selectors near the model picker on the Build page, and the picture screen's adjust panel shows
+the lock's LoRAs. The recorded LoRA shows on a result's Details, under Settings used.
 | `[ops]` | `folder` | Ignored. A leftover `folder = true` does not load ops and is noted by `dd check` and `dd doctor`. Game-folder ops are turned on in the [host file](#host-file-this-machine-only), so a cloned repo cannot enable its own code |
 | `[release]` | `denylist_file` | |
 
