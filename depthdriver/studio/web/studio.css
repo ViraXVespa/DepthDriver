@@ -243,6 +243,7 @@ label.check.card { display: flex; gap: 10px; align-items: flex-start; }
 .stamp.on { animation: stamp-in .45s var(--ease-spring) forwards; }
 @keyframes stamp-in { to { opacity: 1; transform: rotate(-7deg) scale(1); } }
 .pic-layout { display: grid; gap: 12px; }
+.pic-main { min-width: 0; }
 .pic-rail { display: flex; flex-direction: column; gap: 0; min-width: 0; }
 .pic-progress { margin: 10px 0 2px; }
 .in-game { text-align: center; }

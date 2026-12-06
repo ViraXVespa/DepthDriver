@@ -3,7 +3,7 @@ import { fileUrl, get, post } from "./api.js";
 import { app, go, loadInfo, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
 import { loadMarks, markChipButton, markRow, stepNotes } from "./marks.js";
-import { firstOpenStep, human, openEditSheet } from "./subject_ui.js";
+import { faceOf, firstOpenStep, human, openEditSheet } from "./subject_ui.js";
 
 const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
 
@@ -48,13 +48,6 @@ async function needsYou(list) {
   }
   return { rows, covered };
 }
-
-// A subject's face: its latest approved picture, else the latest one waiting,
-// else the latest picture of any state. Stills arrive newest first.
-export const faceOf = (data) => {
-  const imgs = (data.stills || []).filter((x) => x.kind === "still" || x.kind === "clip");
-  return imgs.find((x) => x.state === "approved") || imgs.find((x) => x.state === "pending") || imgs[0] || null;
-};
 
 // Subject pages for a list of subjects, keyed by id — Home shows each subject's
 // face and step progress, which live on the subject's own page payload.
