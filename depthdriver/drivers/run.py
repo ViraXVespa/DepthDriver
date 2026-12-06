@@ -57,7 +57,8 @@ def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | 
 
 
 def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None, fields: dict | None = None,
-         images: list[Path] | None = None, mesh: Path | None = None, seed: int | None = None, workflow: str | None = None,
+         images: list[Path] | None = None, mesh: Path | None = None, mask: Path | None = None,
+         seed: int | None = None, workflow: str | None = None,
          adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
          passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
          settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None) -> Plan:
@@ -89,9 +90,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         pictures += [Path(r) for r in composed["refs"] if Path(r).is_file()]
     slots = W.picture_slots(ui)
     if len(pictures) > len(slots):
-        pictures = pictures[:len(slots)] if w["kind"] in PICTURE_KINDS else pictures
-        if len(pictures) > len(slots):
-            raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
+        raise RunError(f"{w['label']} takes {len(slots)} picture(s), got {len(pictures)}")
     names = names or {}
     if seed is None:
         seed = clean.get("seed")
@@ -112,6 +111,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         values[slot] = names.get(pic, pic.name)
     if mesh is not None:
         values["mesh"] = names.get(Path(mesh), Path(mesh).name)
+    if mask is not None:
+        values["mask"] = names.get(Path(mask), Path(mask).name)
     if seconds is not None:
         values["seconds"] = float(seconds)
     if width is not None:
@@ -134,7 +135,11 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     if mesh is not None:
         for _nid, node in W.by_class(api, "Load3D"):
             node["inputs"]["image"] = W.load3d_preview(values.get("image", "dd-input.png"))
-    uploads = pictures + ([Path(mesh)] if mesh is not None else [])
+    uploads = pictures
+    if mesh is not None and "mesh" in have:
+        uploads = uploads + [Path(mesh)]
+    if mask is not None and "mask" in have:
+        uploads = uploads + [Path(mask)]
     return Plan(workflow=w, api=api, composed=composed, uploads=uploads)
 
 

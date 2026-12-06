@@ -19,7 +19,7 @@ workflows:
   models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen
   vram_mib: 8024
-  inputs: [DD:prompt, DD:negative, DD:seed, DD:width, DD:height, DD:picture1]
+  inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps]
 - id: qwen-int8-edit
   kind: edit
   needs: gpu
@@ -29,17 +29,18 @@ workflows:
   models: {plain: Qwen Image 2.1 int8 edit, files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen
   vram_mib: 8024
-  inputs: [DD:prompt, DD:negative, DD:seed, DD:picture1, DD:picture2, DD:picture3]
+  inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
 - id: qwen-bf16
   kind: still
   needs: gpu
   label: Picture from a description (Qwen Image, full size)
   file: still/qwen-bf16.json
   port: M3
-  models: {plain: Qwen Image 2.1 bf16, files: [qwen_image_2.1_bf16.safetensors]}
+  models: {plain: Qwen Image 2.1 bf16, files: [qwen_image_2.1_bf16.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen-bf16
   vram_mib: null
   heavy: true
+  inputs: [DD:negative, DD:prompt, DD:save, DD:seed, DD:steps]
   note: The weights are larger than 16 GB, so ComfyUI has to offload. Slow.
 - id: qwen-bf16-edit
   kind: edit
@@ -47,10 +48,11 @@ workflows:
   label: Change a picture (Qwen Image, full size)
   file: edit/qwen-bf16-edit.json
   port: M3
-  models: {plain: Qwen Image 2.1 bf16 edit, files: [qwen_image_2.1_bf16.safetensors]}
+  models: {plain: Qwen Image 2.1 bf16 edit, files: [qwen_image_2.1_bf16.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen-bf16
   vram_mib: null
   heavy: true
+  inputs: [DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
 - id: klein-base-4b
   kind: multi-ref-still
   needs: gpu
@@ -61,7 +63,8 @@ workflows:
   family: klein
   vram_mib: null
   vram_est_mib: 8192   # upper end of the docs/VRAM.md estimate, not measured
-  note: Up to 8 reference pictures.
+  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: This file takes no reference pictures (text only). A multi-reference Klein graph is not saved yet.
 - id: klein-base-4b-edit
   kind: edit
   needs: gpu
@@ -72,46 +75,51 @@ workflows:
   family: klein
   vram_mib: null
   vram_est_mib: 8192   # upper end of the docs/VRAM.md estimate, not measured
+  inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
 - id: zimage-turbo
   kind: still
   needs: gpu
   label: Picture from a description (Z-Image Turbo)
   file: still/zimage-turbo.json
   port: M3
-  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
+  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
   family: zimage
   vram_mib: null
   vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
-  note: One or two reference pictures go through the Fun ControlNet.
+  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: This file takes no reference pictures (text only); the Fun ControlNet graph is not saved yet.
 - id: zimage-turbo-edit
   kind: edit
   needs: gpu
   label: Change a picture (Z-Image Turbo)
   file: edit/zimage-turbo-edit.json
   port: M3
-  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
+  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
   family: zimage
   vram_mib: null
   vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
+  inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
 - id: krea2-turbo
   kind: still
   needs: gpu
   label: Picture from a description (Krea 2 Turbo)
   file: still/krea2-turbo.json
   port: M3
-  models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors]}
+  models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors]}
   family: krea
   vram_mib: null
-  note: At most 3 reference pictures. CFG 1; the negative goes through NAG.
+  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG.
 - id: krea2-turbo-edit
   kind: edit
   needs: gpu
   label: Change a picture (Krea 2 Turbo)
   file: edit/krea2-turbo-edit.json
   port: M3
-  models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors]}
+  models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors, krea2_style_reference.safetensors]}
   family: krea
   vram_mib: null
+  inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
 - id: proportion-fix
   kind: inpaint
   needs: gpu
@@ -131,6 +139,7 @@ workflows:
   models: {plain: Qwen3-VL 8B int8, files: [qwen3vl_8b_int8_convrot.safetensors]}
   family: vision
   vram_mib: 12502
+  inputs: [DD:image, DD:max_length, DD:prompt, DD:save]
   note: Stays loaded after a second queue; DepthDriver frees ComfyUI after each review batch.
 # ---- 3D ---------------------------------------------------------------------------------------
 - id: hunyuan-2.1
@@ -142,6 +151,7 @@ workflows:
   models: {plain: Hunyuan3D 2.1, files: [hunyuan_3d_v2.1.safetensors]}
   family: hunyuan
   vram_mib: 7494
+  inputs: [DD:image, DD:save, DD:seed, DD:steps]
 - id: hunyuan-2.0-mv
   kind: mesh
   needs: gpu
@@ -152,6 +162,7 @@ workflows:
   family: hunyuan-mv
   vram_mib: null
   vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
+  inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:save, DD:seed, DD:steps]
 - id: hunyuan-2.0-mv-turbo
   kind: mesh
   needs: gpu
@@ -162,6 +173,7 @@ workflows:
   family: hunyuan-mv
   vram_mib: null
   vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
+  inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:save, DD:seed, DD:steps]
 - id: pixal3d-mv
   kind: mesh
   needs: gpu
@@ -171,15 +183,17 @@ workflows:
   models: {plain: Pixal3D multiview int8, files: [pixal3d_multiview_int8_convrot.safetensors, dino_v3_L_naf_fp32.safetensors, trellis_2_shape_vae_bf16.safetensors]}
   family: pixal
   vram_mib: 4580
+  inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:save, DD:seed, DD:steps]
 - id: hi3d-int8
   kind: refine
   needs: gpu
   label: Refine a 3D model from a picture (Hi3D)
   file: refine/hi3d-int8.json
   port: M5
-  models: {plain: Hi3D v1.0 int8, files: [hi3d_v1_int8.safetensors, dinov2-large.safetensors, clip-vit-large-patch14.safetensors]}
+  models: {plain: Hi3D v1.0 int8, files: [hi3d_v1_int8.safetensors, dinov2-large.safetensors, clip-vit-large-patch14.safetensors, birefnet.safetensors]}
   family: hi3d
   vram_mib: 11267
+  inputs: [DD:image, DD:mesh, DD:save, DD:seed, DD:steps]
 - id: direct3d-v3-1536
   kind: refine
   needs: gpu
@@ -189,6 +203,7 @@ workflows:
   models: {plain: Direct3D-V3 stage 1536 int8}
   family: direct3d
   vram_mib: 12233
+  inputs: [DD:image, DD:mesh, DD:save, DD:seed, DD:steps]
 - id: scunet-denoise
   kind: denoise
   needs: gpu
@@ -198,7 +213,7 @@ workflows:
   models: {plain: SCUNet real-world denoise (PSNR; the GAN file is sharper but invents detail), files: [scunet_color_real_psnr.pth]}
   family: image
   vram_mib: null
-  inputs: [DD:picture1]
+  inputs: [DD:image]
   note: Candidate, not built or run. ComfyUI's own Load Upscale Model and Upscale Image (using Model) nodes read SCUNet (the file goes in models/upscale_models); it is a 1x model, so the picture keeps its size. Small, so it can run beside other families. First variant to try is the PSNR file (scunet_color_real_psnr.pth), which stays closer to the source; the GAN file is sharper but invents detail and can be compared later, along with a tile size.
 # ---- tiles ------------------------------------------------------------------------------------
 - id: tile-seamless
@@ -207,8 +222,10 @@ workflows:
   label: Seamless tile
   file: tile/tile-seamless.json
   port: M6
+  models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen
   vram_mib: null
+  inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: Needs a real wrap or seam pass; the old file had none.
 - id: wang-masked-edit
   kind: wang-tile
@@ -250,3 +267,4 @@ workflows:
   models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors]}
   family: audio
   vram_mib: 1830
+  inputs: [DD:negative, DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]

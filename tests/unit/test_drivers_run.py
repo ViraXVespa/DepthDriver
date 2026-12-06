@@ -111,6 +111,15 @@ class Plan(Base):
         explicit = R.plan(self.game, "still", type_id="coin", step="art", seed=7, settings={"seed": 42})
         self.assertEqual(W.by_title(explicit.api, "DD:seed")[1]["inputs"]["seed"], 7)
 
+    def test_too_many_pictures_is_plain_words(self):
+        with self.assertRaisesRegex(R.RunError, "takes 0 picture"):
+            R.plan(self.game, "multi-ref-still", type_id="coin", step="art", images=[Path("a.png")],
+                   workflow="klein-base-4b", seed=1)
+
+    def test_mask_is_accepted_but_not_uploaded_without_a_mask_slot(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", mask=Path("m.png"), seed=1)
+        self.assertEqual(p.uploads, [])
+
     def test_unknown_setting_is_plain_words(self):
         with self.assertRaisesRegex(R.RunError, "unknown setting cfg"):
             R.plan(self.game, "still", type_id="coin", step="art", settings={"cfg": 7})
