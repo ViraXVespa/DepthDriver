@@ -161,7 +161,7 @@ def main() -> int:
             r.step("approving Start and Details opens the Body step", approve_steps)
 
             def generate() -> None:
-                pg.get_by_text("Does it work?", exact=False).first.click()
+                pg.get_by_text("Make more", exact=False).first.wait_for()
                 pg.get_by_text("Make pictures", exact=True).first.click()
                 pg.get_by_role("button", name="Make pictures").first.wait_for()
                 pg.get_by_role("button", name="Make pictures").first.click()

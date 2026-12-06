@@ -56,7 +56,7 @@ export async function picture({ params, query }) {
       stamp.textContent = state === "approved" ? "✓ Approved" : "Rejected";
       stamp.classList.toggle("bad", state === "rejected");
       stamp.classList.add("on");
-      setTimeout(dest, 550);
+      setTimeout(dest, 520);
     } else dest();
   };
   const stamp = h("div", { class: "stamp", "aria-hidden": "true" });
