@@ -24,6 +24,7 @@ from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
 from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, load_relations
 from depthdriver.data import upload_lore as data_upload_lore
+from depthdriver.style import packs as packs_mod
 
 UI_KEY = "studio"
 STILL_EXT = {".png", ".jpg", ".jpeg", ".webp"}
@@ -231,8 +232,11 @@ class Backend:
             wid, by = profiles.pick(kind, self.model_picks(), self.profile)
             if wid:
                 picks[kind] = {"id": wid, "by": by}
+        pack = self.active_pack()
         return {"setups": setups, "actions": actions, "types": types, "seams": self.game.seams, "picks": picks,
-                "recipes_ready": sorted(self.game.recipes), "loras": self.lock_loras()}
+                "recipes_ready": sorted(self.game.recipes), "loras": self.lock_loras(),
+                "packs": packs_mod.list_packs(self.game.root),
+                "pack": packs_mod.public_pack(pack) if pack else None}
 
     def model_picks(self) -> dict:
         """The game's [models] picks, with practice-mode picks overlaid (None clears one)."""
@@ -534,10 +538,11 @@ class Backend:
         return out
 
     def prompts(self) -> dict:
-        """The standard description and avoid-list per type: the style lock (game-wide + per-type)."""
+        """The standard description and avoid-list per type: the style lock (game-wide + per-type), over the active pack."""
         out: dict = {"types": {}, "negatives": {}, "loras": {}}
+        pack = self.active_pack()
         for t in self.game.type_ids():
-            style = self.game.style_for(t)
+            style = self.game.style_for(t, pack=pack)
             out["types"][t], out["negatives"][t] = style["prompt"], style["negative"]
             out["loras"][t] = self.effective_loras(t)
         return out
@@ -555,14 +560,60 @@ class Backend:
         return None
 
     def effective_loras(self, type_id: str) -> list[dict]:
-        """The style lock's LoRAs for one type: the game-wide lock plus the type's own (extend, or replace)."""
+        """The style lock's LoRAs for one type: the game-wide lock plus the type's own (extend, or replace), plus the pack's."""
         from depthdriver.config.load import normalize_loras
 
         style = self.game.config.get("style") or {}
         over = (style.get("types") or {}).get(type_id) or {}
         replace = over.get("mode") == "replace"
         base = [] if replace and over.get("loras") else self.lock_loras()
-        return normalize_loras(list(base) + list(over.get("loras") or []))
+        pack_loras = [] if replace and over.get("loras") else list((self.active_pack() or {}).get("loras") or [])
+        return normalize_loras(list(base) + list(over.get("loras") or []) + pack_loras)
+
+    def active_pack_ref(self) -> str | None:
+        """The pack reference in force: the practice pick in practice mode, else the game's [style] pack."""
+        practice = self._practice_pack()
+        if practice is not None:
+            return practice.get("pack")
+        return (self.game.config.get("style") or {}).get("pack")
+
+    def active_pack(self) -> dict | None:
+        """The pack in force, resolved — None when the game names none, or when the named pack is gone."""
+        ref = self.active_pack_ref()
+        if not ref:
+            return None
+        try:
+            return packs_mod.resolve_pack(self.game.root, ref)
+        except ValueError:
+            return None
+
+    def _practice_pack(self) -> dict | None:
+        return None
+
+    def set_pack(self, body: dict) -> dict:
+        """Set the game-wide style pack: the game's [style] pack in real mode, a practice pick otherwise."""
+        from depthdriver.config.load import set_style_pack as write_pack
+
+        ref = body.get("pack")
+        if ref:
+            try:
+                pack = packs_mod.resolve_pack(self.game.root, ref)
+            except ValueError as exc:
+                raise ApiError(400, str(exc)) from None
+            if pack is None:
+                raise ApiError(400, f"no pack {ref!r} — see the packs DepthDriver can list")
+        else:
+            ref = None
+        if self.simulated:
+            self._set_practice_pack(ref)
+        else:
+            write_pack(self.game.root, ref)
+            self.game.config.setdefault("style", {})["pack"] = ref
+            self.game.pack = packs_mod.resolve_pack(self.game.root, ref) if ref else None
+        return {"registry": self.registry()}
+
+    def _set_practice_pack(self, ref: str | None) -> None:
+        raise ApiError(400, "style packs are not set up here")
 
     def set_style_loras(self, body: dict) -> dict:
         """Set the game-wide style lock's LoRAs: the game's [style] loras in real mode, a practice pick otherwise."""
@@ -1170,6 +1221,8 @@ class Backend:
             return lambda job: self._export(job, subject_id, args)
         if cmd == "pixel":
             return lambda job: self._pixel(job, subject_id, args)
+        if cmd == "palette-snap":
+            return lambda job: self._palette_snap(job, subject_id, args)
         if cmd == "frame":
             return lambda job: self._frame(job, subject_id, args)
         if cmd in ("generate", "variant", "icon"):
@@ -1276,6 +1329,40 @@ class Backend:
         dest.parent.mkdir(parents=True, exist_ok=True)
         out.save(dest)
         job.emit("log", f"pixel art {out.width}x{out.height} from {src.name}")
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
+
+    def _palette_snap(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Repaint a picture with the style lock's palette (the pack's palette step)."""
+        from PIL import Image
+
+        from depthdriver.imaging import palette as pal
+
+        job.emit("stage", "Snapping to the palette", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to snap first")
+        src = self.resolve_file(str(args.get("image")))
+        doc = self._load(subject_id) if subject_id else None
+        spec = (self.game.style_for(doc["type"]).get("palette") if doc else None) or None
+        if not spec:
+            raise ApiError(400, "no palette to snap to — set one in the style lock first")
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        try:
+            cols = pal.load_palette(spec)
+            out = pal.snap(picture, cols)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        name = Path(str(args.get("out") or "")).name or f"{subject_id or 'palette'}-snap-{job.id[:6]}.png"
+        if not name.lower().endswith(".png"):
+            name += ".png"
+        dest = self.wip() / "gen" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        job.emit("log", f"snapped to {len(cols)} colours from {src.name}")
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _measure_gates(self, subject_id: str | None, step: str) -> dict | None:
