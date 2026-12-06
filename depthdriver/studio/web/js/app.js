@@ -62,11 +62,17 @@ async function render() {
   }
   if (!out) out = { title: "Not found", node: h("div", {}, errorBox({ error: "That page is not here any more." }), h("a", { class: "btn full", href: "#/" }, "Go home")) };
   if (seq !== renderSeq) return;
-  title.textContent = out.title || "DepthDriver";
+  // The header shows the game's name like a product name, not a folder name.
+  const t = out.title || "DepthDriver";
+  title.textContent = app.info && t === app.info.game ? t.replace(/^\w/, (c) => c.toUpperCase()) : t;
+  // Two registers: setup screens (Build, Coverage, Verify) wear the calm
+  // console tint; everything else is a making screen.
+  view.dataset.register = ["build", "coverage", "verify"].includes(out.tab) ? "console" : "making";
   view.replaceChildren(out.node);
+  view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
   backTarget = out.back || "#/";
   back.hidden = path === "/";
-  for (const a of document.querySelectorAll(".tabs a")) a.classList.toggle("on", a.dataset.tab === (out.tab || ""));
+  for (const a of document.querySelectorAll(".tabs a, .rail a")) a.classList.toggle("on", a.dataset.tab === (out.tab || ""));
   window.scrollTo(0, 0);
 }
 
@@ -93,6 +99,8 @@ function badges() {
   const tp = document.getElementById("tab-pending");
   const pending = (app.subjects || []).reduce((n, s) => n + (s.pending || 0), 0);
   tp.hidden = !pending; tp.textContent = pending;
+  const rp = document.getElementById("rail-pending");
+  if (rp) { rp.hidden = !pending; rp.textContent = pending; }
 }
 
 // The studio PIN (host file [studio].pin). Asked once per phone; the server keeps a cookie.
@@ -122,6 +130,7 @@ async function boot() {
   if (res.status === 401 && res.data.pin_required) return;
   if (!res.ok) { view.replaceChildren(errorBox(res.data, h("details", { class: "small" }, h("summary", {}, "Details"), h("p", { class: "mono" }, "dd studio")))); return; }
   document.getElementById("sim-banner").hidden = !app.info.simulated;
+  document.body.classList.toggle("has-sim", !!app.info.simulated);
   await notify.setup();
   jobs.subscribe(async (job, finished) => {
     badges();
