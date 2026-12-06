@@ -66,6 +66,8 @@ class TestBrickAlias(unittest.TestCase):
 
 class TestNoSubflowNames(unittest.TestCase):
     def test_repo_is_grep_clean_apart_from_alias_and_migration_note(self):
+        from tests.helpers import repo_files
+
         root = Path(__file__).resolve().parents[2]
         allowed = {
             root / "depthdriver" / "catalog" / "bricks.py",  # the alias itself
@@ -74,12 +76,9 @@ class TestNoSubflowNames(unittest.TestCase):
         }
         # The done spec item's title names the rename itself; it is history, not a live name.
         spec_title = "title: Rename subflows to bricks in code"
-        skip_dirs = {".git", ".venv", "__pycache__", "e2e-shots", "node_modules", "build"}
         bad = []
-        for path in root.rglob("*"):
-            if not path.is_file() or path in allowed:
-                continue
-            if any(part in skip_dirs for part in path.parts):
+        for path in repo_files(root):
+            if path in allowed:
                 continue
             try:
                 text = path.read_text(encoding="utf-8")

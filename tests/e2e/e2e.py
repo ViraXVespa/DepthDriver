@@ -27,7 +27,7 @@ sys.path.insert(0, str(REPO))
 os.environ.setdefault("DD_SIM_DELAY", "0.15")
 
 try:
-    from playwright.sync_api import sync_playwright  # noqa: E402
+    from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError  # noqa: E402
 except ImportError:
     print(
         "Playwright is not installed for this Python, so the phone tests cannot run.\n"
@@ -41,6 +41,18 @@ except ImportError:
 from depthdriver.config.load import load_game  # noqa: E402
 from depthdriver.studio.server import make_server  # noqa: E402
 from tests.walk import sample  # noqa: E402
+
+
+def retry(fn, *, attempts=3):
+    """Run fn, retrying transient Playwright timeouts: a capture or navigation
+    that times out once on an otherwise passing run (the tall-page screenshots
+    did this on PRs #20, #22 and #24). The last failure still fails the step."""
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except PlaywrightTimeoutError:
+            if attempt == attempts - 1:
+                raise
 
 # Words that mean a screen leaked internals. Hidden "Details" panels are left out on purpose.
 TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wired\b|\bundefined\b|\bnull\b|\[object|[{}]")
@@ -173,13 +185,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def shot(name: str, full: bool = False) -> None:
         check(name)
-        pg.screenshot(path=str(shots / f"{name}.png"), full_page=full)
+        retry(lambda: pg.screenshot(path=str(shots / f"{name}.png"), full_page=full, timeout=30000))
 
     def go(h: str) -> None:
         same = pg.url == base + "/#" + h
-        pg.goto(base + "/#" + h)
-        if same:
-            pg.reload()
+
+        def nav():
+            pg.goto(base + "/#" + h)
+            if same:
+                pg.reload()
+
+        retry(nav, attempts=2)
         pg.wait_for_timeout(450)
 
     def away() -> None:
