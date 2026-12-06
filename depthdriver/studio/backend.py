@@ -632,6 +632,66 @@ class Backend:
     def _set_practice_pack(self, ref: str | None) -> None:
         raise ApiError(400, "style packs are not set up here")
 
+    # ---- scenarios ---------------------------------------------------------
+    def _scenario_marks(self) -> dict:
+        try:
+            return self.marks()
+        except ValueError:
+            return {}
+
+    def scenarios(self) -> dict:
+        """The scenario catalog for the studio: summaries plus broken files."""
+        from depthdriver.catalog import scenarios as scenarios_mod
+
+        found = scenarios_mod.list_scenarios(self.game.root)
+        return {"scenarios": [scenarios_mod.scenario_summary(s) for s in found["scenarios"]],
+                "broken": found["broken"]}
+
+    def _get_scenario(self, scenario_id: str):
+        from depthdriver.catalog import scenarios as scenarios_mod
+
+        scenario = scenarios_mod.get_scenario(self.game.root, scenario_id)
+        if scenario is None:
+            raise ApiError(404, f"no scenario {scenario_id!r} — see the scenarios DepthDriver can list")
+        return scenarios_mod, scenario
+
+    def scenario_report(self, scenario_id: str) -> dict:
+        """One scenario with its resolve report, the same report every surface reads."""
+        from depthdriver.catalog import scenarios as scenarios_mod
+
+        _, scenario = self._get_scenario(scenario_id)
+        report = scenarios_mod.resolve_scenario(self.game, scenario, profile=self.profile,
+                                                 marks=self._scenario_marks(), active_pack=self.active_pack())
+        return {**report, "scenario": scenarios_mod.public_scenario(scenario)}
+
+    def find_scenarios(self, query: str) -> dict:
+        """Up to three matches for the words, each with its resolve report."""
+        from depthdriver.catalog import scenarios as scenarios_mod
+
+        matches = scenarios_mod.find_scenarios(self.game, str(query or ""), profile=self.profile,
+                                               marks=self._scenario_marks(), active_pack=self.active_pack())
+        return {"matches": matches}
+
+    def scenario_preview(self, scenario_id: str, body: dict) -> dict:
+        """The Apply preview sheet's data: every file and subject, conflicts as choices."""
+        scenarios_mod, scenario = self._get_scenario(scenario_id)
+        name = str(body.get("name") or "").strip()
+        if not name:
+            raise ApiError(400, "Give the new subject a name first.")
+        return scenarios_mod.plan_apply(self.game, scenario, name, keep_mine=bool(body.get("keep_mine")))
+
+    def apply_scenario(self, scenario_id: str, body: dict) -> dict:
+        """Apply a scenario through this backend's store (the practice store in practice mode)."""
+        scenarios_mod, scenario = self._get_scenario(scenario_id)
+        name = str(body.get("name") or "").strip()
+        if not name:
+            raise ApiError(400, "Give the new subject a name first.")
+        try:
+            return scenarios_mod.apply_scenario(self.game, self.store, scenario, name,
+                                                keep_mine=bool(body.get("keep_mine")))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
     def set_style_loras(self, body: dict) -> dict:
         """Set the game-wide style lock's LoRAs: the game's [style] loras in real mode, a practice pick otherwise."""
         from depthdriver.config.load import set_style_loras as write_loras
