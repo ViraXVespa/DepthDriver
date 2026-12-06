@@ -22,6 +22,8 @@ from depthdriver.core import buildlist, catalog, flow, profiles
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
+from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, load_relations
+from depthdriver.data import upload_lore as data_upload_lore
 
 UI_KEY = "studio"
 STILL_EXT = {".png", ".jpg", ".jpeg", ".webp"}
@@ -556,9 +558,42 @@ class Backend:
         links = [{**link, "type": names.get(link["id"], {}).get("type"), "name": names.get(link["id"], {}).get("name"),
                   "missing": link["id"] not in names} for link in doc["links"]]
         stills = self.stills(doc)
+        facets = [{"id": fid, "label": (spec.get("label") or fid), "kind": spec.get("kind") or "object",
+                   "fields": spec.get("fields") or []}
+                  for fid in self.game.facets(doc["type"])
+                  for spec in [self.game.facet_spec(doc["type"], fid)] if spec is not None]
+        try:
+            relations = [r for r in load_relations(self.game)["relations"]
+                         if doc["type"] in (r.get("from") or [])]
+        except ValueError:
+            relations = []  # a broken relations.yaml is dd check's job; the page still opens
+        source = self.layout.subjects / doc["type"] / f"{doc['id']}.md"
         return {"subject": doc, "links": links, "stills": stills, "reviews": self.reviews(doc),
                 "gates": self.gates(doc, stills), "steps": self.step_states(doc, stills, busy),
+                "facets": facets, "relations": relations,
+                "source_file": self.rel(source) if source.is_file() else None,
                 "overrides": (doc.get(UI_KEY) or {}).get("overrides") or {}}
+
+    def upload_lore(self, body: dict) -> dict:
+        """A markdown file upload becomes a lore subject (data layer); anything else is refused in plain words."""
+        filename = str(body.get("filename") or "")
+        if Path(filename).suffix.lower() not in LORE_EXTS:
+            raise ApiError(400, "upload a markdown file (.md)")
+        try:
+            raw = base64.b64decode(str(body.get("data") or ""), validate=True)
+        except ValueError:
+            raise ApiError(400, "upload data is not base64") from None
+        if not raw or len(raw) > MAX_LORE_BYTES:
+            raise ApiError(400, "upload is empty or over 1 MB")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            raise ApiError(400, "the file is not text") from None
+        try:
+            return data_upload_lore(self.store, filename, text,
+                                    name=(str(body.get("name") or "") or None), by=who())
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
 
     # ---- steps -----------------------------------------------------------------
     def step_states(self, doc: dict, stills: list[dict] | None = None, busy: dict | None = None) -> list[dict]:
