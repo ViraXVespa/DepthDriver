@@ -59,9 +59,9 @@ Not fixed (bigger than a config default; questions 32 to 34):
   subject's chain and pixelating is a *step* that can sit at several places in it. See signal-chain.md §7.3 for what
   `pixel` becomes and what happens to mark keys.
 - **Studio previews use `image-rendering: pixelated`** (thumbnails, the big picture, compare; `studio.css`):
-  right for pixel art, blocky for painted art. Should follow the pack's `preview` (question 33, recommendation
-  taken: follow the pack, smooth when no pack; it changes how the reference game's studio looks unless its config
-  says `preview = crisp`).
+  right for pixel art, blocky for painted art. **Fixed in PR #62:** previews follow the pack's `preview`
+  (crisp packs draw pixels hard, everything else smooth; smooth when no pack), set from the registry on every
+  info load.
 - **Export defaults** in code (`depthdriver/config/load.py`: `canvas_px` 128, `source_px` 256,
   `pixels_per_metre` 128) and the starter config are pixel-art sized. **PENDING (question 34):** they stay as they
   are. Vira will test sizes in the reference game once the studio is running and decide then; no neutral larger
@@ -69,3 +69,46 @@ Not fixed (bigger than a config default; questions 32 to 34):
 - **Field presets** (`depthdriver/catalog/fields.yaml`) describe tiles as "128 pixels per metre by default".
 - **Practice mode**'s fake `pixel` job says "Shrink to N and keep the palette"; follows whatever `pixel` becomes
   in signal-chain.md.
+
+## 6.3 Shipped (PR #62, 2026-12-06)
+
+The pack format is `dd.style/1` (`schemas/style.schema.json`; `depthdriver/style/packs.py`), the
+pixel-art pack ships in `styles/pixel-art/style.yaml`, and the spec item is done. Decisions taken while
+implementing:
+
+- **Two tiers, mirroring bricks:** a game's own `depthdriver/styles/<id>/style.yaml` is found first, then
+  the shipped `styles/<id>/style.yaml`. A pack file that will not load is listed under `broken` with the
+  reason in plain words, and never breaks the list.
+- **Reference:** `[style] pack = "pixel-art@1"` — the id, and the major version it accepts (`@1` matches
+  `1.0.0` and `1.2.0`); no version takes the first pack with the id. An unknown or malformed reference is
+  refused in plain words, at load (`load_game` problems), at pick (`set_pack`), and by `dd check`.
+- **Layering:** pack, then game, then type. Prompt and avoid-list join in that order; refs run pack (resolved
+  against the pack's folder), game, type; LoRAs are game, then type, then pack (the game's entry wins a
+  repeated name); palette is type, then game, then pack. A type in `mode = "replace"` replaces the pack and
+  the game below it, per key — only for the keys the type names.
+- **Templates:** the pack's prompt and negative fill `{canvas_px}` and `{source_px}` with the game's export
+  sizes; a chain step param may name `canvas_px` / `source_px` the same way, and `from_style_or_game` for the
+  palette the style lock resolves to. A pack palette that is a file in the pack's folder resolves against
+  that folder; a hex list stays as written.
+- **Pack sizes are defaults:** `Game.export` merges the pack's `sizes` under the game's own `[export]`; the
+  hardcoded 128/256 stay the fallback (question 34, unchanged).
+- **Pack chain:** `chain_for` appends the pack's default steps at the end of their stage's run, before the
+  export step, skipping a pack step when the chain already has a step of the same kind — the type's step IS
+  that instance (a type's `pixel` step satisfies the pack's pixelate, wherever it sits). Pack step instance
+  ids are `pack:<stage>:<kind>`; the cable check covers them. The `palette-snap` action (M10) is the new
+  kind the pack's second finish step needs: it repaints a picture with the style lock's palette, and refuses
+  in plain words when there is no palette to snap to. The pixel action's ops already bundle the pack's two
+  finish steps as one job.
+- **Studio:** the Build page has a Style pack card next to the LoRA card (pick, details, broken packs); the
+  pick writes `[style] pack` in real mode and `wip/_sim/pack.json` in practice mode, never the toml. The
+  registry carries the pack list and the active pack; `POST /style/pack` answers it; the Pages demo shim
+  answers it in memory. Previews follow the pack (§6.2, fixed).
+- **MCP:** `pack` (one pack by reference), `packs` (the list, paged), `set_pack` (needs `--write`).
+- **Validation:** the active pack's semantic problems (unknown stage or step kind, suggested workflow that
+  does not exist, missing reference picture, bad size) are game problems at load; every broken pack file is
+  reported by `dd check`.
+
+Follow-ups (not this PR): pack steps in `flow.plan` and the subject step list — `plan`'s sequential gating
+would treat a never-"done" pack step as blocking everything after it, so the pack's chain is visible on the
+Build pack card and in `dd check` only — plus subject edits naming pack steps (needs the insert-a-step work);
+marking the pack's suggested setups in the model picker.

@@ -135,8 +135,8 @@ class Game:
         The pack's defaults sit underneath both: its prompt and avoid-list come first, then
         the game's, then the type's (extend mode); a type in `mode = "replace"` replaces the
         pack and the game below it. The pack's `{canvas_px}` / `{source_px}` templates are
-        filled with the game's export sizes. Refs from the pack resolve against the pack's
-        folder and come after the game's and the type's. LoRAs are game, then type, then pack
+        filled with the game's export sizes. Refs run pack, then game, then type; the pack's
+        resolve against the pack's folder. LoRAs are game, then type, then pack
         (the game's entry wins a repeated name, matching the game-over-type rule). Palette:
         type, then game, then pack — first non-empty wins. `pack` defaults to the game's own
         pack; pass None for no pack (practice mode does this when its pick clears the pack).
@@ -155,12 +155,16 @@ class Game:
             return " ".join(p.strip() for p in parts if p and p.strip())
 
         base_refs = [] if replace and over.get("refs") else list(style.get("refs") or [])
+        pack_refs = []
         for ref in (pack or {}).get("refs") or []:
             folder = (pack or {}).get("_dir")
-            base_refs.append(str(Path(folder) / ref) if folder else ref)
-        refs = base_refs + list(over.get("refs") or [])
+            pack_refs.append(str(Path(folder) / ref) if folder else ref)
+        if replace and over.get("refs"):
+            pack_refs = []
+        refs = pack_refs + base_refs + list(over.get("refs") or [])
         loras = normalize_loras(([] if replace and over.get("loras") else list(style.get("loras") or []))
-                                + list(over.get("loras") or []) + list((pack or {}).get("loras") or []))
+                                + list(over.get("loras") or [])
+                                + ([] if replace and over.get("loras") else list((pack or {}).get("loras") or [])))
         pack_info = ({"id": pack.get("id"), "version": pack.get("version"), "label": pack.get("label", ""),
                       "preview": pack.get("preview", "smooth"), "path": pack.get("_path") or ""} if pack else None)
         palette = over.get("palette") or style.get("palette") or ""
