@@ -1,0 +1,186 @@
+"""`dd data`: read and write game data from the command line.
+
+The same layer as the studio JSON API (`/data/...`): facets, tags and typed
+links on subject records. Writes refuse in plain words when the value does
+not fit the field the type declares, or the link does not fit the relation
+the game declares.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+
+from depthdriver import NAME
+from depthdriver.config.find import GameNotFound, find_game
+from depthdriver.config.load import load_game
+from depthdriver.core.store import Layout, Store
+from depthdriver.data import add_link, find, get, graph, set_field
+
+
+def _split(subject: str) -> tuple[str, str]:
+    """A `type/id` reference, split; refuses in plain words when it has no slash."""
+    type_id, _, subject_id = subject.partition("/")
+    if not type_id or not subject_id:
+        raise ValueError("say which subject, as type/id (for example hero/hero)")
+    return type_id, subject_id
+
+
+def _store(args) -> Store:
+    try:
+        root, _how = find_game(getattr(args, "game", None))
+    except GameNotFound as exc:
+        raise SystemExit(f"{NAME}: {exc}") from None
+    game = load_game(root)
+    return Store(game, Layout.real(game))
+
+
+def _value(raw: str) -> object:
+    """A value as JSON when it parses (40, true, ["a"], {...}), else words."""
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw
+
+
+def _show(doc: dict) -> None:
+    print(f"{doc['type']}/{doc['id']}: {doc['name']}")
+    for fid, val in (doc.get("facets") or {}).items():
+        if isinstance(val, list):
+            print(f"  {fid}: {', '.join(val) if val else '(none)'}")
+        elif isinstance(val, dict):
+            for key, item in val.items():
+                print(f"  {fid}.{key}: {item}")
+    for link in doc.get("links") or []:
+        props = {k: v for k, v in link.items() if k not in ("rel", "id")}
+        extra = (" " + " ".join(f"{k}={v}" for k, v in props.items())) if props else ""
+        print(f"  {link['rel']} -> {link['id']}{extra}")
+
+
+def cmd_get(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = get(_store(args), type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        _show(doc)
+    return 0
+
+
+def cmd_find(args) -> int:
+    try:
+        rows = find(_store(args), args.type, args.tag, args.name)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"subjects": rows}, indent=1))
+        return 0
+    for r in rows:
+        tags = (" [" + ", ".join(r["tags"]) + "]") if r["tags"] else ""
+        print(f"{r['type']}/{r['id']}: {r['name']}{tags}")
+    if not rows:
+        print("No subjects match.")
+    return 0
+
+
+def cmd_set(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = set_field(_store(args), type_id, subject_id, args.path, _value(args.value), by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"set {args.subject} {args.path}")
+    return 0
+
+
+def _props(rows: list[str] | None) -> dict:
+    out: dict = {}
+    for row in rows or []:
+        key, _, raw = row.partition("=")
+        if not key or not _:
+            raise SystemExit(f"{NAME}: --prop wants key=value, got {row!r}")
+        out[key] = _value(raw)
+    return out
+
+
+def cmd_link(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = add_link(_store(args), type_id, subject_id, args.rel, args.target,
+                       props=_props(args.prop), by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"linked {args.subject} {args.rel} -> {args.target}")
+    return 0
+
+
+def cmd_graph(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        result = graph(_store(args), type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(result, indent=1))
+        return 0
+    print(f"{result['subject']['type']}/{result['subject']['id']}: {result['subject']['name']}")
+    for n in result["neighbours"]:
+        arrow = "->" if n["direction"] == "out" else "<-"
+        name = f": {n['name']}" if n.get("name") else ""
+        print(f"  {n['rel']} {arrow} {n['type']}/{n['id']}{name}")
+    if not result["neighbours"]:
+        print("  (no links)")
+    return 0
+
+
+def add_parser(sub) -> None:
+    s = sub.add_parser("data", help="read and write game data: facets, tags and typed links")
+    s.add_argument("--game", help="the game folder (default: this folder or its parents)")
+    d = s.add_subparsers(dest="data_cmd", required=True)
+    g = d.add_parser("get", help="show one subject")
+    g.add_argument("subject", help="the subject, as type/id")
+    g.add_argument("--game", default=argparse.SUPPRESS)
+    g.add_argument("--json", action="store_true", help="print the whole record")
+    g.set_defaults(fn=cmd_get)
+    f = d.add_parser("find", help="list subjects by type, tag or name")
+    f.add_argument("--type", help="only this type")
+    f.add_argument("--tag", help="only subjects with this tag")
+    f.add_argument("--name", help="only subjects whose name holds these words")
+    f.add_argument("--game", default=argparse.SUPPRESS)
+    f.add_argument("--json", action="store_true")
+    f.set_defaults(fn=cmd_find)
+    t = d.add_parser("set", help="set one facet field, for example lore.description")
+    t.add_argument("subject", help="the subject, as type/id")
+    t.add_argument("path", help="facet.field, or a list facet such as tags")
+    t.add_argument("value", help="the new value (JSON when it parses, else words; commas split a list facet)")
+    t.add_argument("--game", default=argparse.SUPPRESS)
+    t.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    t.add_argument("--json", action="store_true", help="print the whole record")
+    t.set_defaults(fn=cmd_set)
+    l = d.add_parser("link", help="link one subject to another")
+    l.add_argument("subject", help="the subject, as type/id")
+    l.add_argument("rel", help="relation, for example drops")
+    l.add_argument("target", help="the other subject, as type/id")
+    l.add_argument("--prop", action="append", help="a link value, key=value (repeat)")
+    l.add_argument("--game", default=argparse.SUPPRESS)
+    l.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    l.add_argument("--json", action="store_true", help="print the whole record")
+    l.set_defaults(fn=cmd_link)
+    h = d.add_parser("graph", help="show a subject and its neighbours")
+    h.add_argument("subject", help="the subject, as type/id")
+    h.add_argument("--game", default=argparse.SUPPRESS)
+    h.add_argument("--json", action="store_true")
+    h.set_defaults(fn=cmd_graph)

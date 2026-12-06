@@ -104,6 +104,12 @@ def cmd_check(args) -> int:
         print("  problem:", p)
         problems.append(p)
     problems += _check_ops(game)
+    from depthdriver.data import load_relations
+    try:
+        load_relations(game)
+    except ValueError as exc:
+        print("  problem:", exc)
+        problems.append(str(exc))
     status_file = Layout.real(game).status
     try:
         marks = Status(game, status_file).load()
@@ -537,6 +543,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_mesh_parser(sub)
     from depthdriver.ops.cli import add_parser as add_ops_parser
     add_ops_parser(sub)
+    from depthdriver.data.cli import add_parser as add_data_parser
+    add_data_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p
