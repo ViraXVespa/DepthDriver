@@ -76,6 +76,12 @@ dd run refine --type hero --step model --mesh body.glb --image front.png --passe
 dd run still --type coin --step art --dry-run                      # print the filled API prompt; no ComfyUI
 ```
 
+Recorded leftover (SpriteKiln audit 2026-12-06, from its scripting CLI; idea only — SpriteKiln is GPL v3.0):
+a `dd run --list` discoverability flag that prints a workflow's nodes and editable inputs, so a person or an
+agent can see what can be set on a workflow before running it. Not built — a note only. The catalog already
+records each workflow's `DD:` inputs, and the studio's forms are derived from them; `--list` would expose the
+same declarations on the CLI.
+
 Which workflow: `--workflow`, else the recipe's `model`, else the game's `[models]` pick, else the hardware profile's
 pick. `--set "Node title.widget=value"` changes one titled setting for this run (the studio's "More settings").
 Outputs go to `<wip>/gen/<subject>-<step>/`. A protected subject (`[[protect]]`) refuses the action. The library
