@@ -1442,6 +1442,57 @@ class Sound(unittest.TestCase):
         self.assertEqual(len(sounds), 1, w.pics("gold", "stats"))
         self.assertEqual(sounds[0]["path"], result["outs"][0])
 
+    def test_a_sound_waits_for_an_ok_and_approving_it_keeps_the_file(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats", {"cue": "pickup", "text": "A bright coin chime."})
+        self.assertEqual(job["status"], "done", job)
+        sound = next(s for s in w.pics("gold", "stats") if s["kind"] == "sound")
+        self.assertEqual(sound["state"], "pending")
+        # The step cannot finish over an unreviewed sound, and the refusal
+        # names the medium that is waiting.
+        out = w.finish("gold", "stats", want=409)
+        self.assertIn("Some sounds on", out["error"])
+        # The review round trip: reject, undo, then approve — approving keeps
+        # the file in the subject's own folder, like a picture.
+        self.assertEqual(w.judge("gold", sound["path"], "rejected"), 200)
+        self.assertEqual(w.judge("gold", sound["path"], "pending"), 200)
+        self.assertEqual(w.judge("gold", sound["path"], "approved"), 200)
+        kept = next(s for s in w.pics("gold", "stats") if s["kind"] == "sound")
+        self.assertEqual(kept["state"], "approved")
+        self.assertTrue(kept["kept"], kept)
+        self.assertTrue((self.root / kept["kept"]).is_file())
+        w.finish("gold", "stats")
+        self.assertEqual(w.bad, [])
+
+    def test_an_unsorted_sound_can_be_placed_on_its_sounds_step(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        (gen / "gold-loose.wav").write_bytes(b"RIFF")
+        from PIL import Image
+        Image.new("RGB", (8, 8)).save(gen / "gold-loose.png")
+        loose = {s["path"].rsplit(".", 1)[-1]: s for s in w.subject("gold")["stills"] if "loose" in s["path"]}
+        self.assertEqual(loose["wav"]["kind"], "sound")
+        self.assertFalse(loose["wav"]["step"], loose)
+        # The sounds step holds the sound; it still refuses a picture, and a
+        # step that holds neither refuses the sound in its own words.
+        code, out = w.call("POST", "/subjects/gold/stills", {"path": loose["wav"]["path"], "state": "pending", "step": "stats"})
+        self.assertEqual(code, 200, out)
+        placed = next(s for s in w.subject("gold")["stills"] if s["path"] == loose["wav"]["path"])
+        self.assertEqual(placed["step"], "stats")
+        code, out = w.call("POST", "/subjects/gold/stills", {"path": loose["png"]["path"], "state": "pending", "step": "stats"})
+        self.assertEqual(code, 400, out)
+        self.assertIn("does not hold pictures", out["error"])
+        code, out = w.call("POST", "/subjects/gold/stills", {"path": loose["wav"]["path"], "state": "pending", "step": "export"})
+        self.assertEqual(code, 400, out)
+        self.assertIn("does not hold sounds", out["error"])
+
     def test_sound_without_sheet_words_uses_the_cues_table_description(self):
         api = make_api(self.game, False)
         fake = AudioFakeComfy()

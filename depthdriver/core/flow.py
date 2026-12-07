@@ -167,6 +167,7 @@ def states(game: Game, doc: dict, stills: list[dict], busy: dict[str, str] | Non
         out.append({**row, "status": status, "done_at": done_at or None, "available": gate is None and not row.get("bypassed"),
                     "blocked_by": gate, "blocked_by_label": labels.get(gate) if gate else None,
                     "pictures": len(live), "pending": len(pending), "approved": len(approved),
+                    "media_word": "sounds" if live and all(s.get("kind") == "sound" for s in live) else "pictures",
                     "job": busy.get(sid), "can_finish": gate is None and not done_at and not row.get("bypassed") and blocker is None and sid != "export",
                     "finish_blocker": blocker, "finish_missing": lack, "stale": False, "stale_because": None,
                     "autotune": bool(mark.get("autotune"))})
