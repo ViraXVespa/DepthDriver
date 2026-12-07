@@ -32,8 +32,8 @@ Saved workflows nobody has marked yet. Run each once from the studio and answer 
 - **Change a picture (Stable Diffusion XL)** (`sdxl-edit`, edit): Stable Diffusion XL base 1.0, with the fixed SDXL VAE
 - **Picture from a description (Stable Diffusion 1.5)** (`sd15`, still): Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)
 - **Change a picture (Stable Diffusion 1.5)** (`sd15-edit`, edit): Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)
-- **Picture from a description (Stable Diffusion 3.5)** (`sd3`, still): Stable Diffusion 3.5 Medium (one checkpoint file; its text encoders are built in)
-- **Change a picture (Stable Diffusion 3.5)** (`sd3-edit`, edit): Stable Diffusion 3.5 Medium (one checkpoint file; its text encoders are built in)
+- **Picture from a description (Stable Diffusion 3.5)** (`sd3`, still): Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder
+- **Change a picture (Stable Diffusion 3.5)** (`sd3-edit`, edit): Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder
 - **Check a picture (Qwen3-VL)** (`qwen3-vl-int8`, review): Qwen3-VL 8B int8
 - **3D model from a front picture (Hunyuan3D 2.1)** (`hunyuan-2.1`, mesh): Hunyuan3D 2.1
 - **3D model from four pictures (Hunyuan3D 2.0)** (`hunyuan-2.0-mv`, mesh): Hunyuan3D 2.0 multi-view fp16
