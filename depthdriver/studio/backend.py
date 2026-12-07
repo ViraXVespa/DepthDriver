@@ -1,7 +1,7 @@
 """Real backend: the studio's adapter over the subject store and (as milestones land) the drivers.
 
 Store work is real: subjects, steps, approvals (approved files are copied into the committed store),
-links, flags, export, and the Working / Broken marks in status.json with the generated Build list.
+links, flags, export, and the Working / Broken marks in the game's store with the generated Build list.
 Every action DepthDriver has not ported yet raises NotWired; the page says "Not set up yet" and the
 Build list shows it. UI-owned fields live under `studio` on the record.
 """
@@ -23,6 +23,7 @@ from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, chain, flow, profiles
 from depthdriver.core.notproven import REVIEW_NOT_PROVEN, VERIFY_NOT_PROVEN, not_proven
 from depthdriver.core.jobs import Cancelled, Job
+from depthdriver.core.backends import db_path_for
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
 from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, linked_flags, load_relations
@@ -195,7 +196,7 @@ class Backend:
         self.game = game
         self.layout = self._layout()
         self.store = Store(game, self.layout)
-        self.status = Status(game, self.layout.status)
+        self.status = Status(game, self.store)
         self.root = game.root
         self.commands = commands(game)
         self.host = load_host()
@@ -249,7 +250,8 @@ class Backend:
             "canvas": int(self.game.export["canvas_px"]),
             "views": list(VIEWS),
             "store_root": self.rel(self.layout.subjects),
-            "status_file": self.rel(self.layout.status),
+            "status_file": self.rel(self.layout.status) if self.store.backend.kind == "files"
+                           else self.rel(db_path_for(self.game, self.layout)),
             "build_file": self.rel(self.layout.build),
             "wip_root": self.rel(self.layout.wip),
             "protect": self.game.protect,
@@ -341,7 +343,7 @@ class Backend:
         try:
             return self.status.load()
         except ValueError as exc:
-            raise ApiError(500, f"The marks file is damaged: {exc}") from None
+            raise ApiError(500, f"The marks are damaged: {exc}") from None
 
     def set_mark(self, body: dict) -> dict:
         scope, key = str(body.get("scope") or ""), str(body.get("key") or "")
@@ -618,7 +620,7 @@ class Backend:
     # ---- feedback ------------------------------------------------------------
     def feedback_dir(self) -> Path:
         """Where reports live: the game content folder in real mode, the practice store in practice mode,
-        next to status.json in both — so practice reports never pollute the real list."""
+        in the same folder in both — so practice reports never pollute the real list."""
         return self.layout.status.parent / "feedback"
 
     def _read_feedback(self, path: Path) -> dict | None:
@@ -992,7 +994,7 @@ class Backend:
         try:
             inst_marks = self.status.load().get("instances") or {}
         except ValueError:
-            inst_marks = {}  # a damaged marks file is the Build page's problem; the subject still opens
+            inst_marks = {}  # damaged marks are the Build page's problem; the subject still opens
         chain_info = {
             "edits": copy.deepcopy((doc.get("chain") or {}).get("edits") or []),
             "base": chain.base_instances(self.game, doc["type"]),
