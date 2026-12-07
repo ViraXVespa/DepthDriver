@@ -90,6 +90,16 @@ def check_workflow(path: Path, rel: str, bad: list[str]) -> None:
     except ValueError as exc:
         bad.append(f"{rel}: not JSON ({exc})")
         return
+    if rel.startswith("workflows/api/"):
+        # A generated API-format variant (depthdriver.comfy.variants): a graph of
+        # class_type/inputs nodes, not a saved UI workflow. Staleness and the
+        # DD:-inputs-reach-a-node guard are dd check's job, not this check's.
+        if not isinstance(doc, dict) or not doc or not all(
+                isinstance(n, dict) and isinstance(n.get("class_type"), str) and isinstance(n.get("inputs"), dict)
+                for n in doc.values()):
+            bad.append(f"{rel}: not a ComfyUI API-format workflow (a graph of class_type/inputs nodes); "
+                       f"regenerate it with python -m depthdriver.comfy.variants")
+        return
     if not isinstance(doc, dict) or not isinstance(doc.get("nodes"), list):
         bad.append(f"{rel}: not a ComfyUI UI-format workflow (no nodes list); save it from the ComfyUI menu, not the API export")
         return

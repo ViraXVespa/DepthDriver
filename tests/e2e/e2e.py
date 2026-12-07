@@ -674,7 +674,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # none — the heading would only repeat over every row.
         groups = pg.locator(".build-sec[data-sec=missing] .build-group h4").all_inner_texts()
         assert groups == [], groups
-        assert pg.locator(".build-sec[data-sec=missing] .build-group .item").count() == 5
+        assert pg.locator(".build-sec[data-sec=missing] .build-group .item").count() == 6
         shot("24-build-list", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("section[data-kind='still']")

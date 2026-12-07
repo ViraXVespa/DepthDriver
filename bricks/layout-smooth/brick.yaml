@@ -1,0 +1,27 @@
+schema: dd.bricks/1
+id: layout-smooth
+version: 1.0.0
+label: Smooth a tile layout
+about: 'Smooth a binary tile layout: lone filled cells and one-cell notches are removed, and one-cell holes are filled, under the rules'' rotations
+  and reflections.'
+params:
+  seed:
+    kind: number
+    default: 1
+style_lock: none
+rules: rules.yaml
+requires:
+  workflow_kinds: []
+  ops:
+  - layout-rules
+  - marching-squares
+  nodes: []
+  actions: []
+steps:
+- id: cleanup
+  label: Smooth
+  stage: finish
+  fields:
+  - key: seed
+    label: Seed
+    kind: number
