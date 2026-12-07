@@ -32,15 +32,18 @@ items:
 - id: starter-model
   title: Commercially usable starter model
   needs: gpu
+  status: done
   want: >-
-    The starter still/edit default (Qwen-Image 2.1) is non-commercial. Switch the
-    starter to a commercially usable model once the model comparison picks one, and
-    update the README note. Games already on Qwen-Image keep their own choice.
-    Candidates for the comparison (SpriteKiln audit 2026-12-06): Z-Image Turbo
-    (Apache-2.0, fastest text-to-image in their suite at 8 steps, pixel-art LoRA
-    ecosystem) alongside SDXL; FLUX.2 klein 4B also belongs in the comparison as the
-    reference/edit/rotation workhorse. SpriteKiln's timings are Apple M5 Pro / MPS —
-    relative costs only, never profile numbers.
+    Done 2026-12-07 (PR #133): the starter still/edit default is FLUX.2 klein base 4B
+    (fp8, Apache-2.0) in every hardware profile. Vira picked it from the measured
+    starter comparison run on the reference 16 GB machine on 2026-12-06 (Qwen-Image
+    2.1, FLUX.2 klein 4B, Z-Image Turbo and SDXL on the same three prompts: Klein
+    matched the best prompt adherence at about 17 s a picture against Qwen's ~58 s,
+    with an 8.73 GB peak that fits the 12 GB profile; Z-Image peaked at 12.32 GB and
+    SDXL broke the brief at starter sizes). Qwen-Image 2.1 (non-commercial) stays in
+    the catalog as a pick — it follows prompts and reference pictures best — and games
+    already on Qwen-Image keep their own choice. The README starter note and
+    docs/MODELS.md say the same.
   milestone: M3
   roadmap_only: true
 - id: mark-the-model

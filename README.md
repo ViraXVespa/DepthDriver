@@ -193,10 +193,13 @@ The studio listens on all addresses (port 8189) so a phone on the same Wi-Fi can
 set a PIN in the host file (`[studio] pin = "..."`, or `--pin`, or `DD_STUDIO_PIN`); phones enter it once.
 For this PC only, use `--host 127.0.0.1`. Put your name in `[me] name` so your marks and notes carry it.
 
-> **Starter model note.** The starter config picks **Qwen-Image 2.1** for pictures and edits. Qwen-Image is under a
-> **non-commercial** license (see [docs/MODELS.md](docs/MODELS.md)). That default is a placeholder: it will switch to a
-> commercially usable model once the model comparison picks one (Z-Image Turbo is a candidate). If you
-> plan to sell your game, change `still` and `edit` in `[models]` now.
+> **Starter model note.** The starter config picks **FLUX.2 klein base 4B** (fp8) for pictures and edits:
+> Apache-2.0, so a game built on the default can be sold. It was picked on 2026-12-07 from a measured
+> comparison of the four candidates (Qwen-Image 2.1, FLUX.2 klein 4B, Z-Image Turbo, SDXL) on the
+> reference 16 GB machine — about 17 s a picture at an 8.73 GB peak, with quality matching the best of
+> them. **Qwen-Image 2.1** stays in the catalog as a pick (it follows prompts and reference pictures
+> best) but is under a **non-commercial** license (see [docs/MODELS.md](docs/MODELS.md)), so it is no
+> longer the default. Games already on Qwen-Image keep their own choice.
 
 ## Models and licenses
 
