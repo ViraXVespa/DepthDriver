@@ -1,0 +1,6 @@
+# Default prompt for biome / rooms. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: plan
+prompt: A top-down plan of one room, floor and walls of the named materials, connected to a hall, no text.
+negative: perspective view, side view, text, letters, watermark, border, characters
+model: null
