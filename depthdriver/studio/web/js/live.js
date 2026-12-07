@@ -9,16 +9,21 @@
 // re-fetches the page's own data and redraws, and `preserve` carries the
 // reader's place across the redraw — open folds and the scroll stay put.
 //
-// A tick is skipped whenever updating could disturb the person: the tab is
-// hidden, a sheet is open, a form field has focus, any words on the page
-// are half-typed (a field's text differs from what it started as, a flag
-// box ticked but not saved), or a kept output is playing or being looked
-// at in 3D. Skipping is always safe — the next tick is a few seconds
+// A tick is skipped whenever updating could disturb the person: the tab
+// is hidden, a sheet is open, the person touched the page in the last
+// few seconds (tapped, typed, changed a field — the page counts as busy
+// until it has been still a little while), any words on the page are
+// half-typed (a field's text differs from what it started as, a flag box
+// ticked but not saved), or a kept output is playing or being looked at
+// in 3D. Skipping is always safe — the next tick is a few seconds
 // away — and nothing is ever redrawn over unsaved words.
 
 let current = null;   // {fn, every, last} for the page on screen
 let inflight = false;
 let started = false;
+let lastTouch = 0;    // the last tap, keystroke or field change in the view
+
+const IDLE_MS = 2500;
 
 // A view opts in: refresh re-fetches and redraws the page's data;
 // `seconds` is how often it wants that (default 5).
@@ -36,8 +41,7 @@ function sheetOpen() {
 
 // True while redrawing could disturb the person (see the header note).
 function busy(root) {
-  const ae = document.activeElement;
-  if (ae && root.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+  if (Date.now() - lastTouch < IDLE_MS) return true;
   for (const f of root.querySelectorAll("textarea, input")) {
     if (f.type === "checkbox" || f.type === "radio") { if (f.checked !== f.defaultChecked) return true; }
     else if (f.tagName === "TEXTAREA" || ["", "text", "number", "search"].includes(f.type)) {
@@ -71,6 +75,10 @@ export function start() {
   setInterval(() => tick(), 1000);
   // Coming back to the tab shows the data as it is now, not as it was.
   document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(true); });
+  // Any touch in the view — a tap, a keystroke, a field change — marks
+  // the page busy for a little while (see busy()).
+  const note = (e) => { if (e.target.closest && e.target.closest("#view")) lastTouch = Date.now(); };
+  for (const ev of ["pointerdown", "focusin", "input", "change"]) document.addEventListener(ev, note);
 }
 
 // ---- carrying the reader's place across a redraw --------------------------
