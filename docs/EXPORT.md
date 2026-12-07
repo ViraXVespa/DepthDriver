@@ -280,3 +280,21 @@ A reader must not rely on: key order or formatting; the wording of
 `sections`, `facets` or link extras beyond what is written above; or
 any fixed set of types, sections or facets — those are the game's own,
 read from the documents, never hardcoded.
+
+## Exercising an export in Godot: the testbed
+
+DepthDriver ships a portable Godot testbed — scenes and scripts for
+exercising how exported content is implemented in-game (subjects
+rendering, paperdoll layering, variant swapping, tunable
+application, the record round-trip) — and a setup step that places
+it in a Godot project:
+
+```
+dd godot testbed --into <the Godot project>
+```
+
+The testbed's own README (in `depthdriver/godot/testbed/`, and in
+the copy the step places) documents what it exercises and how it
+reads an export. It is a testbed, not a game's reader: a game still
+reads its export through its own single reader, as the contract
+above describes.

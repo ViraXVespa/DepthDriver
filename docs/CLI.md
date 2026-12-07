@@ -27,6 +27,7 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd scenarios` | list, show, find and apply scenario routes |
 | `dd smoke` | live generation smoke: run the rigging checks against ComfyUI, or print coverage |
 | `dd glyphs` | controller button glyph sets: list, render, add to a game |
+| `dd godot` | set up Godot projects (the portable testbed) |
 | `dd version` | print the version |
 
 Flags worth knowing: `dd studio --simulate` is practice mode; `dd build-list --check`

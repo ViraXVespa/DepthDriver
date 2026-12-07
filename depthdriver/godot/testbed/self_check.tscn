@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://ddtbcheck01" path="res://dd_testbed/dd_self_check.gd" id="1"]
+
+[node name="DDTestbedSelfCheck" type="Node"]
+script = ExtResource("1")

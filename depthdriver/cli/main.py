@@ -539,6 +539,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_smoke_parser(sub)
     from depthdriver.glyphs import add_parser as add_glyphs_parser
     add_glyphs_parser(sub)
+    from depthdriver.godot.cli import add_parser as add_godot_parser
+    add_godot_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p
