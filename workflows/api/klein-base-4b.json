@@ -60,6 +60,63 @@
    ]
   }
  },
+ "14": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "15": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "14",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "16": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "17": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "16",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "18": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "19": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "18",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
  "2": {
   "class_type": "CLIPLoader",
   "inputs": {
@@ -74,6 +131,45 @@
    "vae_name": "flux2-vae.safetensors"
   }
  },
+ "30": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "4",
+    0
+   ],
+   "latent": [
+    "15",
+    0
+   ]
+  }
+ },
+ "31": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "30",
+    0
+   ],
+   "latent": [
+    "17",
+    0
+   ]
+  }
+ },
+ "32": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "31",
+    0
+   ],
+   "latent": [
+    "19",
+    0
+   ]
+  }
+ },
  "4": {
   "class_type": "CLIPTextEncode",
   "inputs": {
@@ -82,6 +178,16 @@
     0
    ],
    "text": ""
+  }
+ },
+ "40": {
+  "class_type": "FluxKontextMultiReferenceLatentMethod",
+  "inputs": {
+   "conditioning": [
+    "32",
+    0
+   ],
+   "reference_latents_method": "index_timestep_zero"
   }
  },
  "5": {
@@ -107,7 +213,7 @@
     0
    ],
    "positive": [
-    "4",
+    "40",
     0
    ]
   }
