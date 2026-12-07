@@ -103,9 +103,11 @@ class RepresentativeWorkflows(unittest.TestCase):
                             for n in api.values()))
         ui = W.load(WF / "refine/direct3d-v3-1536.json")
         api = V.build_variant(ui)
-        refine = next(n for n in api.values() if n["class_type"] == "Direct3DRefineFileClean")
-        for field in ("seed", "steps", "output_prefix"):  # DD:seed / DD:steps / DD:save via dd_inputs
+        refine = next(n for n in api.values() if n["class_type"] == "Direct3DV3Refine")
+        for field in ("seed", "steps"):  # DD:seed / DD:steps via dd_inputs on the refine node
             self.assertIn(field, refine["inputs"])
+        save = W.by_class(api, "SaveGLB")[0][1]
+        self.assertIn("filename_prefix", save["inputs"])  # DD:save lands on SaveGLB
 
 
 class Negative(unittest.TestCase):
