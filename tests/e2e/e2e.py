@@ -1380,10 +1380,19 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             if loaded:
                 break
         assert loaded, "the test card picture did not load"
-        refine = pg.locator('[data-case="workflow:hi3d-int8"]')
-        assert "What it was given" in refine.inner_text(), "the refine row shows no input area"
-        assert refine.locator(".smoke-input").count() == 2, "the refine row does not show both its inputs"
-        assert "The mesh it worked on" in refine.inner_text(), "the refine row does not name its mesh input"
+        # The two refine cases share one ask too (the same silhouette
+        # and mesh), so their inputs also show once, at their group.
+        rgroup = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:hi3d-int8"]'))
+        assert rgroup.count() == 1, "the refine cases are not in one comparison group"
+        rgroup.evaluate("d => { d.open = true; }")
+        assert "What they were all given" in rgroup.locator(".smoke-ask").inner_text(), \
+            "the refine group shows no shared input area"
+        assert rgroup.locator(".smoke-ask .smoke-input").count() == 2, \
+            "the refine group does not show both shared inputs"
+        assert "The mesh it worked on" in rgroup.locator(".smoke-ask").inner_text(), \
+            "the refine group does not name the shared mesh input"
+        assert rgroup.locator(".smoke-row .smoke-input").count() == 0, \
+            "a grouped refine row repeats the shared inputs"
         guide = pg.locator('[data-case="workflow:guide-redraw"]')
         assert "The reference media wasn't recorded for this run" in guide.inner_text(), \
             "the pre-recording run does not word its missing inputs"
