@@ -1,0 +1,27 @@
+schema: dd.bricks/1
+id: layout-sprinkle
+version: 1.0.0
+label: Sprinkle a tile layout
+about: Sprinkle extra filled cells over a binary tile layout with a per-rule probability, reproducible from the recorded seed - the extra-loops
+  pass of the cleanup recipe.
+params:
+  seed:
+    kind: number
+    default: 1
+style_lock: none
+rules: rules.yaml
+requires:
+  workflow_kinds: []
+  ops:
+  - layout-rules
+  - marching-squares
+  nodes: []
+  actions: []
+steps:
+- id: cleanup
+  label: Sprinkle
+  stage: finish
+  fields:
+  - key: seed
+    label: Seed
+    kind: number

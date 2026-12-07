@@ -99,6 +99,20 @@ class PracticeWalk(unittest.TestCase):
             self.assertEqual(doc["dirty"], {"hard": [], "soft": []}, row["id"])
         self.assertTrue(any(store.load(r["id"])["links"] for r in subjects))
 
+    def test_seeded_subjects_start_with_a_picture(self):
+        # The first frame of a practice run (and of the public demo, which is
+        # snapshotted from one) must not open on black cards: every seeded
+        # subject starts with a picture, waiting for an OK like any other.
+        from depthdriver.studio.sim import SimBackend
+        backend = SimBackend(load_game(self.root))
+        subjects = backend.store.list_subjects()
+        self.assertTrue(subjects)
+        for row in subjects:
+            stills = backend.stills(backend.store.load(row["id"]))
+            self.assertTrue(stills, f"{row['id']} starts with no picture")
+            self.assertEqual(stills[0]["view"], "front")
+            self.assertEqual(stills[0]["state"], "pending")
+
     def test_practice_generate_records_the_seed_on_job_and_result(self):
         w = Walk(make_api(load_game(self.root), True), "sim")
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
@@ -1298,7 +1312,10 @@ class Verify(unittest.TestCase):
         self.assertTrue(any(r["scope"] == "kinds" and r["key"] == "pixelate" for r in v["pending"]),
                         "the pixelate kind is a check to run")
         for r in v["pending"]:
-            self.assertTrue(r["title"] and r["about"] and r["how"], r)
+            self.assertTrue(r["title"] and r["how"], r)
+            # A workflow row's second line is its model spec, which rides under
+            # Details as `specs`; every other row carries its words in `about`.
+            self.assertTrue(r["about"] or r.get("specs"), r)
             self.assertIn(r["scope"], ("workflows", "actions", "kinds"))
             if r["scope"] == "workflows":
                 self.assertNotIn(r["key"], missing, "a workflow with no saved file is Missing, not a check to run")
@@ -1571,7 +1588,8 @@ class AskPictures(unittest.TestCase):
         self.assertEqual(len(view["pictures"]), 1, view)
         self.assertEqual(view["pictures"][0]["path"], pic)
         self.assertEqual([c["id"] for c in view["pictures"][0]["checks"]],
-                         ["one_thing", "magenta", "no_text", "no_border"])
+                         ["one_thing", "magenta", "no_text", "no_border", "facing", "scale", "attachment"])
+        self.assertTrue(view["pictures"][0]["notProven"])
 
     def test_jobs_list_stays_light(self):
         self._picture()
@@ -1713,6 +1731,38 @@ class PlainWordsAndGroups(unittest.TestCase):
         by_id = {c["id"]: c for c in review["checks"]}
         self.assertEqual(by_id["no_text"]["label"], "No letters, numbers, or watermark")
         self.assertNotIn("label", by_id["not_a_real_check"])
+
+    def test_verify_step_kind_rows_speak_plainly(self):
+        # Audit #3: a step-kind row read "Turn into pixel art (kind)" over
+        # "A step kind, used by: animate, flatanim, i2v, keyframes" — the raw
+        # action ids on a plain-words screen. The row is the kind's label, and
+        # what it is used on is named by type and step, in words.
+        data = self.backend.verify()
+        kinds = [r for r in data["pending"] if r["kind"] == "kind"]
+        self.assertTrue(kinds)
+        for row in kinds:
+            self.assertNotIn("(kind)", row["title"], row)
+            self.assertTrue(row["about"].startswith("Used on "), row)
+            self.assertIn(" > ", row["about"], row)
+
+    def test_verify_workflow_rows_keep_the_spec_line_under_details(self):
+        # The model line ("still · …") is a spec line, not a sentence: it rides
+        # on the row as `specs` for the Details fold, not as the row's words.
+        data = self.backend.verify()
+        rows = [r for r in data["pending"] if r["kind"] == "workflow"]
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertEqual(row["about"], "", row)
+            self.assertIn("specs", row, row)
+
+    def test_show_names_the_scenario_in_words(self):
+        # The subject's Details showed only the raw provenance stamp
+        # (hero-and-coin@1.0.0); the page payload also carries the route's own
+        # label, so the row can lead with words a person recognizes.
+        doc = self.backend.store.create("hero", "Routed hero")
+        doc["scenario"] = "hero-and-coin@1.0.0"
+        self.backend.store.save(doc, propagate=False)
+        self.assertEqual(self.backend.show(doc["id"])["scenario_label"], "A hero who carries a coin")
 
     def test_verify_rows_carry_groups(self):
         data = self.backend.verify()

@@ -198,6 +198,7 @@
     show.overrides = {};
     show.source_file = null;
     delete doc.chain;
+    delete show.scenario_label;
     if (show.chain_info) show.chain_info = Object.assign({}, show.chain_info, { edits: [], preview: false });
     S.shows[id] = show;
     S.subjects.push({ id: id, type: type, name: name });
@@ -263,6 +264,8 @@
       var doc = spawnSubject(o.type, sname, sid);
       if (!doc) return;
       doc.scenario = plan.provenance;
+      var madeShow = showOf(doc.id);
+      if (madeShow) madeShow.scenario_label = (plan.scenario && plan.scenario.label) || "";
       byAs[o.as] = doc;
       created.push({ id: doc.id, type: o.type, name: doc.name, scenario: plan.provenance });
     });
@@ -897,6 +900,7 @@
     show.overrides = {};
     show.source_file = null;
     delete doc.chain;
+    delete show.scenario_label;
     if (show.chain_info) show.chain_info = Object.assign({}, show.chain_info, { edits: [], preview: false });
     S.shows[id] = show;
     S.subjects.push({ id: id, type: "lore", name: name });
