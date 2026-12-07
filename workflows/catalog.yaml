@@ -150,7 +150,7 @@ workflows:
   family: krea
   vram_mib: 14449
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:lora, DD:lora_strength, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
-  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one. Measured peak 14,449 MiB at 512x512 on the 16 GB card (2026-12-06): three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed.
+  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one. Measured peak 14,449 MiB at 512x512 on the 16 GB card (2026-12-06) — three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed.
 - id: sdxl
   kind: still
   needs: gpu

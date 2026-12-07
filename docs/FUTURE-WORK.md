@@ -18,47 +18,50 @@ The GitHub issues stay open as the pickup point for anyone with the hardware:
 
 - **What it is:** `profiles/8gb.toml` is a community recommendation, untested — 16 GB is
   the official baseline. Someone with an 8 GB card runs its picks in ComfyUI, records
-  the measured peaks in the profile's why lines, and changes the picks where they do
-  not fit.
+  the measured peaks in the catalog (the profile's why lines restate them), and
+  changes the picks where they do not fit.
 - **Hardware needed:** a PC with an 8 GB VRAM card and ComfyUI.
-- **Done looks like:** every pick in `profiles/8gb.toml` has a measured peak recorded
-  in its why lines, the picks that did not fit are changed, and the 8 GB row in
-  docs/VRAM.md no longer says "untested".
+- **Done looks like:** every pick in `profiles/8gb.toml` has a measured peak in the
+  catalog, restated in its why lines, the picks that did not fit are changed, and the
+  8 GB row in docs/VRAM.md no longer says "untested".
 
 ## Measure the 12 GB community setup (was `profile-12gb`, M3)
 
 - **What it is:** `profiles/12gb.toml` is a community recommendation, untested (16 GB
   is the official baseline). Someone with a 12 GB card runs its picks, records peaks in
-  its why lines, and changes the picks where they do not fit. A review model that fits
-  12 GB is also wanted (the current review setup, Qwen3-VL, peaks at 12.5 GB, so
-  nothing reviews on a 12 GB card today).
+  the catalog (the profile's why lines restate them), and changes the picks where
+  they do not fit. A review model that fits 12 GB is also wanted (the current review
+  setup, Qwen3-VL, peaks at 12.5 GB, so nothing reviews on a 12 GB card today).
 - **Hardware needed:** a PC with a 12 GB VRAM card and ComfyUI.
-- **Done looks like:** every pick in `profiles/12gb.toml` has a measured peak recorded
-  in its why lines, the picks that did not fit are changed, a review setup that fits
-  12 GB is named in the profile (or the gap is recorded as real), and the 12 GB row in
-  docs/VRAM.md no longer says "untested".
+- **Done looks like:** every pick in `profiles/12gb.toml` has a measured peak in the
+  catalog, restated in its why lines, the picks that did not fit are changed, a review
+  setup that fits 12 GB is named in the profile (or the gap is recorded as real), and
+  the 12 GB row in docs/VRAM.md no longer says "untested".
 
 ## Measure the 24 GB community setup (was `profile-24gb`, M3)
 
 - **What it is:** `profiles/24gb.toml` is a community recommendation, untested (16 GB
   is the official baseline). Someone with a 24 GB card runs its picks, records peaks in
-  its why lines, and changes the picks where they do not fit.
+  the catalog (the profile's why lines restate them), and changes the picks where they
+  do not fit.
 - **Hardware needed:** a PC with a 24 GB VRAM card and ComfyUI.
-- **Done looks like:** every pick in `profiles/24gb.toml` has a measured peak recorded
-  in its why lines, the picks that did not fit are changed, and the 24 GB row in
-  docs/VRAM.md no longer says "untested".
+- **Done looks like:** every pick in `profiles/24gb.toml` has a measured peak in the
+  catalog, restated in its why lines, the picks that did not fit are changed, and the
+  24 GB row in docs/VRAM.md no longer says "untested".
 
 ## Measure the Qwen Image bf16 peak (was part of `measure-estimates` and `profile-24gb`)
 
 - **What it is:** the Qwen Image bf16 still/edit setups (`qwen-bf16`,
-  `qwen-bf16-edit`) carry an estimate, not a measurement, in docs/VRAM.md and in
-  `vram_est_mib` in workflows/catalog.yaml. The bf16 weights alone are over 16 GB, so
-  on the baseline card the setup only runs with offload, slowly — a peak measured that
-  way would describe the offload, not the setup. The rest of `measure-estimates` (Klein,
-  Z-Image, Hunyuan3D 2.0, Wan 2.2 5B, Krea 2 Turbo) is measurable on the 16 GB card and
-  stays on the roadmap.
+  `qwen-bf16-edit`) carry no number at all: docs/VRAM.md notes that their weights
+  alone are over 16 GB, and their catalog rows have neither `vram_mib` nor
+  `vram_est_mib`. On the baseline card the setup only runs with offload, slowly — a
+  peak measured that way would describe the offload, not the setup. The rest of
+  `measure-estimates`
+  (Hunyuan3D 2.0 multi-view and turbo, still estimates) is measurable on the 16 GB
+  card and stays on the roadmap.
 - **Hardware needed:** a card the bf16 setup fits on without offload — the 24 GB
   profile is its expected home.
-- **Done looks like:** a measured peak (nvidia-smi, run by hand in ComfyUI) replaces
-  the estimate in docs/VRAM.md and in the catalog's `vram_est_mib`, recorded the same
-  way as the other measured peaks.
+- **Done looks like:** a measured peak (nvidia-smi, run by hand in ComfyUI) is
+  recorded as `vram_mib` in workflows/catalog.yaml — the one place peaks live — and
+  docs/VRAM.md and the profiles restate it from there, the same way as the other
+  measured peaks.
