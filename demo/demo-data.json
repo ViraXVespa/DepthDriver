@@ -9346,9 +9346,11 @@
       {
         "case": "workflow:sdxl-turbo",
         "entry": null,
+        "flagged": 0,
         "id": "sdxl-turbo",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL Turbo)",
+        "notes": [],
         "state": "never"
       },
       {
