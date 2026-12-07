@@ -269,6 +269,10 @@ class McpCase(unittest.TestCase):
         self.assertTrue(all("fit" in w for w in workflows["workflows"]))
         kinds = self.call("catalog_workflows", {"kind": "still", "limit": 100})
         self.assertTrue(all(w["kind"] == "still" for w in kinds["workflows"]))
+        saved = self.call("catalog_workflows", {"file": "saved", "limit": 100})
+        self.assertTrue(all(w["file"] == "saved" for w in saved["workflows"]))
+        self.assertEqual(saved["total"] + self.call("catalog_workflows", {"file": "missing", "limit": 100})["total"],
+                         workflows["total"])
         types = self.call("catalog_types", {})
         by_id = {t["id"]: t for t in types["types"]}
         self.assertEqual(by_id["hero"]["steps"], ["start", "details", "body", "animation", "export"])
@@ -386,10 +390,10 @@ class McpCase(unittest.TestCase):
 
     def test_build_and_roadmap(self):
         build = self.call("build", {})
-        self.assertIn("untested", build["counts"])
+        self.assertIn("unmarked", build["counts"])
         sections = {s["id"]: s for s in build["sections"]}
-        self.assertGreater(sections["untested"]["rows"], 0)
-        sec = self.call("build_section", {"section": "untested", "limit": 2})
+        self.assertGreater(sections["unmarked"]["rows"], 0)
+        sec = self.call("build_section", {"section": "unmarked", "limit": 2})
         self.assertEqual(len(sec["rows"]), 2)
         self.assertGreater(sec["total"], 2)
         self.assertEqual(self.call("build_section", {"section": "nope"})["error"]["code"], -32602)

@@ -78,7 +78,7 @@ carry the argument and return detail; this table is the complete name list.
 | `tag_pool` | The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags. |
 | `export_data` | Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write. |
 | `catalog_actions` | The actions a step can offer: id, label, what it does, wired or not. Not for saved workflows, use catalog_workflows. |
-| `catalog_workflows` | The saved ComfyUI workflows: id, label, kind, state, fit for this machine. Not for step actions, use catalog_actions. |
+| `catalog_workflows` | The ComfyUI workflows in the catalog: id, label, kind, whether the workflow file is saved, fit for this machine. File presence only — marks are in status, run proof is in smoke_coverage. Not for step actions, use catalog_actions. |
 | `catalog_types` | The game's subject types: id, label, steps and facets. |
 | `brick` | Load one brick file and return it in the new spelling. Not for listing all bricks, use bricks. |
 | `bricks` | The bricks DepthDriver can list: the game's own first, then the in-repo ones. Not for loading one brick file, use brick. |
@@ -192,7 +192,7 @@ they are and are never returned whole.
 | tool | arguments | returns |
 |---|---|---|
 | `catalog_actions` | `wired_only?`, `limit?`, `offset?` | `{actions: [{id, label, about, wired, port, inputs}], total, limit, offset}`. Leaves out each action's `fields` and `makes`/`gpu`/`subject`/`recipe` flags: an agent that needs them reads the catalog file. |
-| `catalog_workflows` | `kind?`, `state?`, `limit?`, `offset?` | `{workflows: [{id, label, kind, family, state, port, heavy, models, fit}], total, limit, offset}`. `state` is `missing` (no saved file yet) or `untested`; `models` is the plain-words model line; `fit` is how the workflow fits this machine's profile (`{state, words, peak_mib, source, why}`). Leaves out the workflow file contents and node details. |
+| `catalog_workflows` | `kind?`, `file?`, `limit?`, `offset?` | `{workflows: [{id, label, kind, family, file, port, heavy, models, fit}], total, limit, offset}`. `file` is `missing` (no saved file yet) or `saved` — file presence only, not a test state; `models` is the plain-words model line; `fit` is how the workflow fits this machine's profile (`{state, words, peak_mib, source, why}`). Leaves out the workflow file contents and node details. |
 | `catalog_types` | — | `{types: [{id, label, note, steps: [step ids], facets: [facet ids]}]}`. Leaves out each step's actions and each facet's fields: an agent that needs them reads the type file. |
 | `brick` | `path` | `{brick: {...}}` — one brick file loaded and returned in the new spelling (the old `dd.subflow/1` and `blocks:` spellings load as `dd.bricks/1` and `bricks:`), refused in plain words on an unknown schema. |
 | `bricks` | `limit?`, `offset?` | `{bricks: [{id, version, label, about, source, path, steps}], broken: [{path, problem}], total, limit, offset}` — the game's own bricks first (`depthdriver/bricks/<id>/`), then the in-repo ones (`bricks/<id>/`); a brick file that will not load is listed under `broken` with the reason, and never breaks the list. |
@@ -217,8 +217,8 @@ files are never returned whole.
 
 | tool | arguments | returns |
 |---|---|---|
-| `build` | — | `{counts: {working, broken, untested, missing, unwired}, sections: [{id, title, about, rows}]}` — the Build list as counts and per-section sizes. The rows themselves come from `build_section`. |
-| `build_section` | `section`, `limit?`, `offset?` | `{section, title, rows: [...], total, limit, offset}`. One section of the Build list (`broken`, `untested`, `missing`, `unwired`, `seams`, `decide`, `spec`, `notes`), each row as the generator builds it. |
+| `build` | — | `{counts: {working, broken, unmarked, missing, unwired}, sections: [{id, title, about, rows}]}` — the Build list as counts and per-section sizes. The rows themselves come from `build_section`. |
+| `build_section` | `section`, `limit?`, `offset?` | `{section, title, rows: [...], total, limit, offset}`. One section of the Build list (`broken`, `unmarked`, `missing`, `unwired`, `seams`, `decide`, `spec`, `notes`), each row as the generator builds it. |
 | `roadmap` | `milestone?`, `area?`, `status?`, `limit?`, `offset?` | `{items: [{id, title, status, milestone, area, priority, needs}], total, limit, offset, counts: {by_milestone, by_status}}`. Deliberately leaves out each item's `want` text: that is what `roadmap_item` is for. |
 | `roadmap_item` | `id` | the whole spec item, all fields, as written in `spec.yaml`. |
 
@@ -237,7 +237,7 @@ running the cases is the `dd smoke` command, which the server does not offer.
 
 | tool | arguments | returns |
 |---|---|---|
-| `status` | `scope?` | `{marks: {workflows: {...}, actions: {...}, steps: {...}}, counts: {working, broken, notes}}` — the marks file as it stands, with counts by state. `scope` narrows it to one of `workflows`, `actions`, `steps`. Untested is everything not marked, so it is not stored and not returned as a list. |
+| `status` | `scope?` | `{marks: {workflows: {...}, actions: {...}, steps: {...}}, counts: {working, broken, notes}}` — the marks file as it stands, with counts by state. `scope` narrows it to one of `workflows`, `actions`, `steps`. Anything not marked is simply absent, so unmarked things are not stored and not returned as a list. |
 | `mark` | `scope`, `key`, `state`, `note?`, `by?` | `{scope, key, row}` — marks one workflow, action or step `working` or `broken`, with an optional note. Refused in plain words on an unknown scope or key, or a state that is not `working` or `broken`. Keeps `BUILD.md` in step, like the studio. Leaves out the full marks file: ask `status` for that. |
 | `mark_note_delete` | `scope`, `key`, `index` | `{scope, key, row}` — deletes one note from a mark, by its position in the note list. |
 
