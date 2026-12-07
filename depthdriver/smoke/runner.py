@@ -415,4 +415,13 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
                  "interrupted": "STOPPED"}.get(entry["verdict"], entry["verdict"])
         detail = f" — {entry['problems'][0]}" if entry["problems"] else ""
         progress(f"{words} {case.id} ({entry['seconds']} s){detail}")
+    if studio is not None:
+        # Let the scratch game's store go before returning: the watch calls
+        # run_cases per case and the next call rebuilds the scratch game —
+        # on Windows that rebuild cannot delete a SQLite file this studio
+        # still holds open.
+        try:
+            studio.api.b.store.close()
+        except Exception:
+            pass
     return {"results": results, "changes": changes, "changes_unscheduled": unscheduled}
