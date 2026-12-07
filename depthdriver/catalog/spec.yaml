@@ -105,7 +105,9 @@ items:
     is specified. Each version
     gets a saved ComfyUI workflow (picture from a description, plus an edit variant) with
     DD:* titles and a catalog entry naming the checkpoint and VAE files, so picture actions
-    can run on Stable Diffusion where it fits. SDXL is also a candidate for the
+    can run on Stable Diffusion where it fits. SDXL Turbo is a fourth setup in the lineup
+    (added 2026-12-07): SDXL distilled for 512 by 512, picture-only, for fast drafting at
+    that size — a separate setup with its own settings, not a size variant of SDXL base. SDXL is also a candidate for the
     starter-model question. No weights are ever committed; checkpoint files live on the
     person's own PC. Wiring is verifiable in practice mode; real confirmation needs
     ComfyUI plus the checkpoints on a real card.

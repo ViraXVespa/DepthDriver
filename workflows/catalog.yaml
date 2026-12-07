@@ -169,6 +169,18 @@ workflows:
   vram_est_mib: null
   inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
   note: The default Stable Diffusion version, for changing a picture. The fixed VAE loads beside the checkpoint.
+- id: sdxl-turbo
+  kind: still
+  needs: gpu
+  label: Picture from a description (Stable Diffusion XL Turbo)
+  file: still/sdxl-turbo.json
+  port: M3
+  models: {plain: "Stable Diffusion XL Turbo (distilled; the VAE is in the checkpoint)", files: [sd_xl_turbo_1.0_fp16.safetensors]}
+  family: sdxl-turbo
+  vram_mib: 7857   # measured 2026-12-07 on the 16 GB card (two live runs, same peak); the fp16 weights dominate, so 512 by 512 lands near the base model's footprint
+  vram_est_mib: null
+  inputs: [DD:height, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: "SDXL distilled for speed, and a separate setup from SDXL base — not a size variant of it. Its home size is 512 by 512, baked into the model rather than a default to change lightly: four detail passes, euler ancestral, guidance off (CFG 1) and no negative prompt (the negative box is not wired). Licensed under the Stability AI Community License. Pick it when a game wants SDXL-family pictures drafted fast at 512."
 - id: sd15
   kind: still
   needs: gpu
