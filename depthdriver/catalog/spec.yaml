@@ -711,10 +711,11 @@ items:
     restated figure disagrees. A smoke run's measured peak has a landing step — `dd smoke --vram` prints the
     catalog next to this machine's measured peaks — so a measurement becomes a one-line catalog edit instead
     of a number buried in run notes. Measured and landed: Flux 2 Klein 4B fp8, Z-Image Turbo int8, Krea 2
-    Turbo fp8 and Wan 2.2 TI2V 5B. Still estimates, and measurable on the 16 GB baseline card: Hunyuan3D 2.0
-    multi-view and turbo. Qwen Image bf16 is not measurable here: its weights alone are over 16 GB
-    (docs/VRAM.md), so its measured peak waits for a bigger card — it left the roadmap with the
-    other-hardware work on 2026-12-07 and is recorded in docs/FUTURE-WORK.md.
+    Turbo fp8, Wan 2.2 TI2V 5B and Qwen Image bf16 (15,485 MiB still, 15,790 MiB edit, measured 2026-12-07
+    on the 16 GB card with its text encoder on the CPU — the "too big for the card" note it carried was
+    never measured and turned out wrong, so the FUTURE-WORK item that waited for a bigger card is closed
+    by that measurement). Still estimates, and measurable on the 16 GB baseline card: Hunyuan3D 2.0
+    multi-view and turbo.
   milestone: M3
   roadmap_only: true
 - id: game-data

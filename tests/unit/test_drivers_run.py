@@ -262,8 +262,17 @@ class Plan(Base):
         self.assertEqual(p.used, {"seed": 1, "lora": "first.safetensors", "lora_strength": 0.3})
 
     def test_too_many_pictures_is_plain_words(self):
-        with self.assertRaisesRegex(R.RunError, "takes 0 picture"):
-            R.plan(self.game, "multi-ref-still", type_id="coin", step="art", images=[Path("a.png")],
+        # klein-base-4b was a pure text-to-picture graph when this test
+        # was written, so one picture was already too many. The
+        # multi-reference rewiring gave it three picture slots: one
+        # picture plans fine now, and the plain-words refusal stands at
+        # one past the slots instead.
+        p = R.plan(self.game, "multi-ref-still", type_id="coin", step="art", images=[Path("a.png")],
+                   workflow="klein-base-4b", seed=1)
+        self.assertEqual([u.name for u in p.uploads], ["a.png"])
+        with self.assertRaisesRegex(R.RunError, "takes 3 picture"):
+            R.plan(self.game, "multi-ref-still", type_id="coin", step="art",
+                   images=[Path(n) for n in ("a.png", "b.png", "c.png", "d.png")],
                    workflow="klein-base-4b", seed=1)
 
     def test_mask_is_accepted_but_not_uploaded_without_a_mask_slot(self):

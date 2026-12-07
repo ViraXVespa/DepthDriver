@@ -14,7 +14,8 @@ so the number to copy is never buried in run notes.
 | Setup | Peak | Fits 16 GB? | Notes |
 |---|---|---|---|
 | Qwen Image 2.1 int8 still/edit | 8,024 MiB | Yes | Text encoder must stay on the CPU. |
-| Qwen Image bf16 still/edit | *est. over 16 GB of weights* | Only with offload | Slow; marked heavy. |
+| Qwen Image bf16 still | 15,485 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card. The text encoder stays on the CPU and the 13.25 GiB transformer fits without offload — the "over 16 GB of weights" estimate it carried before was never measured. |
+| Qwen Image bf16 edit | 15,790 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card (the test-card edit). Same weights as the still; the edit's extra input picture is the difference. |
 | Flux 2 Klein base 4B fp8 | 8,940 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 512×512 (8.73 GB in the starter-model comparison). More reference pictures use more. |
 | Z-Image Turbo int8 | 12,616 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 512×512 (12.32 GB in the starter-model comparison). |
 | Krea 2 Turbo fp8 (encoder on CPU) | 14,449 MiB | Yes, tight | Measured 2026-12-06 on the 16 GB card at 512×512 (the edit variant; three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed). |
@@ -46,8 +47,8 @@ Direct3D stages capped at 1536. Picture sizes are not a hardware setting: they c
 |---|---|---|---|
 | [8gb](../profiles/8gb.toml) | community recommendation, **untested** | Klein 4B still, edit and multi-reference, Pixal3D mesh, Stable Audio | review, refine, video |
 | [12gb](../profiles/12gb.toml) | community recommendation, **untested** | Klein 4B still, edit and multi-reference, Hunyuan3D 2.1 mesh, Hi3D refine (tight), Stable Audio | review (Qwen3-VL is 12.5 GB), video |
-| [16gb](../profiles/16gb.toml) | **official baseline** (the numbers above) | Klein 4B still, edit and multi-reference, Qwen3-VL review, Hunyuan3D 2.1 mesh, Hi3D refine, Wan 2.2 5B video, Stable Audio | Qwen bf16 (heavy), Wan 14B |
-| [24gb](../profiles/24gb.toml) | community recommendation, **untested** | as 16 GB, with Direct3D-V3 refine | Qwen bf16 is still unmeasured |
+| [16gb](../profiles/16gb.toml) | **official baseline** (the numbers above) | Klein 4B still, edit and multi-reference, Qwen3-VL review, Hunyuan3D 2.1 mesh, Hi3D refine, Wan 2.2 5B video, Stable Audio | Wan 14B |
+| [24gb](../profiles/24gb.toml) | community recommendation, **untested** | as 16 GB, with Direct3D-V3 refine | — |
 
 Community profiles reuse the 16 GB peaks (a model's peak depends on the model and settings far more than on the
 card) and leave out what cannot fit. Nobody has run them; each `why` line says what the pick rests on.
