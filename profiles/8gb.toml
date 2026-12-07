@@ -10,15 +10,15 @@ ram_gb = 32
 about = "A starting point for small cards: Klein for pictures, Pixal3D for 3D, sound. Review, refine and video are out."
 
 [models]
-still = "qwen-int8"
+still = "klein-base-4b"
 edit = "klein-base-4b-edit"
 multi-ref-still = "klein-base-4b"
 mesh = "pixal3d-mv"
 audio = "stable-audio-3"
 
 [why]
-still = "Qwen int8 peaked at 8,024 MiB on 16 GB: right at the limit here, expect --lowvram. The catalog has no smaller still-only setup yet."
-edit = "Klein 4B fp8 is estimated at 6-8 GB, the smallest edit setup in the catalog."
+still = "Flux 2 Klein base 4B fp8, the starter default: its measured peak of 8.73 GB on a 16 GB card is over this card on paper, so expect --lowvram and CPU offload to carry it. Untested here."
+edit = "Same model as still."
 multi-ref-still = "Klein 4B, estimated 6-8 GB."
 mesh = "Pixal3D measured 4,580 MiB. It needs front, left, back and right pictures. Hunyuan3D 2.1 (7,494 MiB) is tight."
 review = "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB."

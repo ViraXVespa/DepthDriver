@@ -318,13 +318,15 @@ class Catalogs(unittest.TestCase):
         plan = [m for m in buildlist.spec()["milestones"] if m in heads]
         self.assertEqual(heads, plan + (["Not scheduled"] if "Not scheduled" in heads else []))
         # M10 has no work left (normal-maps, its last open item, is done), so it gets
-        # no group. M3 leads the list, and starter-model is the first entry of the
-        # whole list. scunet-denoise is done and its workflow saved, so it has left
-        # the remaining list entirely.
+        # no group. M3 leads the list, and studio-drivers is the first entry of the
+        # whole list. scunet-denoise is done and its workflow saved, and starter-model
+        # is done (Klein picked, 2026-12-07), so both have left the remaining list
+        # entirely.
         self.assertNotIn("### M10", rest)
-        self.assertTrue(rows[0].startswith("1. **Commercially usable starter model**"), rows[0])
+        self.assertTrue(rows[0].startswith("1. **Studio actions on the drivers**"), rows[0])
         self.assertNotIn("(`scunet-denoise`", rest)
-        self.assertLess(rest.index("(`starter-model`"), rest.index("### M4"))
+        self.assertNotIn("(`starter-model`", rest)
+        self.assertLess(rest.index("(`studio-drivers`"), rest.index("### M4"))
 
     def test_roadmap_orders_unscheduled_items_high_first(self):
         import re
@@ -383,9 +385,9 @@ class Catalogs(unittest.TestCase):
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
 
-        # M1 and M2 are done; M3 is in progress (starter-model is blocked and studio-drivers
-        # still has unwired actions); M10 is the current phase, also in progress; M4 and
-        # later are planned, blank.
+        # M1 and M2 are done; M3 is in progress (studio-drivers still has unwired
+        # actions); M10 is the current phase, also in progress; M4 and later are
+        # planned, blank.
         self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4", "M10")],
                          ["Done", "Done", "In Progress", "", "In Progress"])
         self.assertEqual([buildlist.milestone_state(m) for m in ("M5", "M6", "M7", "M8", "M9")],

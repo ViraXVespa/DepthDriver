@@ -68,8 +68,14 @@ class SlowComfy(FakeComfy):
 
 
 def _queued_prompt(graph):
-    return next(n["inputs"]["prompt"] for n in graph.values()
-                if isinstance(n, dict) and "prompt" in (n.get("inputs") or {}))
+    # The filled prompt lands in the input named "prompt" on some encoders
+    # (Qwen's) and "text" on others (Flux's CLIPTextEncode); the positive
+    # encode is the first of its kind in the graph.
+    for key in ("prompt", "text"):
+        for n in graph.values():
+            if isinstance(n, dict) and key in (n.get("inputs") or {}):
+                return n["inputs"][key]
+    raise AssertionError("no prompt input in the queued graph")
 
 
 def figure(path, shift=0):
@@ -864,8 +870,12 @@ class Guards(unittest.TestCase):
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(job["result"]["adjusted"]["settings"], {"seed": 42, "steps": 9})
         self.assertEqual(len(fake.queued), 1)
-        sampler = [n for n in fake.queued[0].values() if n.get("class_type") == "KSampler"][0]
-        self.assertEqual((sampler["inputs"]["seed"], sampler["inputs"]["steps"]), (42, 9))
+        # Wherever the sampler family keeps them (KSampler seed/steps, or Flux's
+        # RandomNoise noise_seed + scheduler steps), the adjusted values landed.
+        inputs = [n["inputs"] for n in fake.queued[0].values() if isinstance(n, dict)]
+        seed = next(i[k] for i in inputs for k in ("seed", "noise_seed") if k in i)
+        steps = next(i["steps"] for i in inputs if "steps" in i)
+        self.assertEqual((seed, steps), (42, 9))
         # The seed and the settings that reached the workflow are on the job and on the result.
         self.assertEqual(job["result"]["used"],
                          [{"path": job["result"]["outs"][0], "seed": 42, "settings": {"steps": 9}}])
@@ -983,8 +993,11 @@ class CompileChain(unittest.TestCase):
         self.assertTrue(path.is_file())
         doc = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(doc["extra"]["dd_compiled"], ["body"])
-        titles = [n.get("title") for n in doc["nodes"]]
-        self.assertIn("DD:body.prompt", titles)
+        # The step's prompt stays fillable in the compiled workflow, under a
+        # DD: title (Qwen) or a dd_inputs key (Klein) depending on the graph.
+        names = {n.get("title") for n in doc["nodes"]} | {
+            k for n in doc["nodes"] for k in (n.get("properties") or {}).get("dd_inputs") or {}}
+        self.assertIn("DD:body.prompt", names)
         self.assertTrue(out["simulated"])
 
     def test_an_inserted_step_compiles_in_too(self):

@@ -11,8 +11,8 @@ ram_gb = 64
 about = "Everything in the catalog with a known size should fit; Direct3D-V3 refine instead of Hi3D."
 
 [models]
-still = "qwen-int8"
-edit = "qwen-int8-edit"
+still = "klein-base-4b"
+edit = "klein-base-4b-edit"
 multi-ref-still = "klein-base-4b"
 review = "qwen3-vl-int8"
 mesh = "hunyuan-2.1"
@@ -21,7 +21,7 @@ video = "wan2.2-ti2v-5b"
 audio = "stable-audio-3"
 
 [why]
-still = "Measured 8,024 MiB. Whether bf16 (heavy, unmeasured) is worth it here is an open question."
+still = "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, comfortable here."
 edit = "Same model as still."
 multi-ref-still = "Estimated 6-8 GB."
 review = "Measured 12,502 MiB: comfortable here."
