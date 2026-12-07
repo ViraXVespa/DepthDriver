@@ -1385,6 +1385,107 @@ class Sound(unittest.TestCase):
         self.assertIn("say what it sounds like", job["error"])
 
 
+class Preview(unittest.TestCase):
+    """M8 in real mode: the preview action pairs the picture waiting for an
+    OK with the one approved for its slot before it, composes the pair into
+    a before/after sheet and registers the sheet on the subject."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _coin_with_pair(self, api, w):
+        """A coin walked to its export step holding two approved art
+        pictures, made by one generate run: the older and the newer."""
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        job = w.run("gold", "generate", "art", {"count": 2})
+        self.assertEqual(job["status"], "done", job)
+        made = [a["path"] for a in job["result"]["added"]]
+        self.assertEqual(len(made), 2, job)
+        for path in made:
+            self.assertEqual(w.judge("gold", path, "approved"), 200)
+        w.finish("gold", "art")
+        w.fill("gold", w.row("gold", "stats"))
+        w.finish("gold", "stats")
+        return made
+
+    def test_preview_pairs_the_newest_picture_with_the_one_before_it(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        made = self._coin_with_pair(api, w)
+        self.assertNotIn("preview", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("preview", w.row("gold", "export")["not_ready"])
+        job = w.run("gold", "preview", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        result = job["result"]
+        self.assertTrue(result["ok"], job)
+        self.assertEqual(result["after"], made[1])
+        self.assertEqual(result["before"], made[0])
+        # The sheet is the montage of the pair: two 64px cells in one row,
+        # a caption band over them, the montage's own gaps around and between.
+        from PIL import Image
+
+        with Image.open(self.root / result["out"]) as im:
+            self.assertEqual(im.size, (2 * 64 + 3 * 8, 64 + 14 + 2 * 8))
+        sheets = [s for s in w.subject("gold")["stills"] if s.get("cmd") == "preview"]
+        self.assertEqual([s["path"] for s in sheets], [result["out"]])
+
+    def test_preview_prefers_a_picture_still_waiting_for_an_ok(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        made = self._coin_with_pair(api, w)
+        # A picture a run left behind in the scratch folder without
+        # registering — still waiting for an OK, belonging to no step.
+        # It is the changed picture.
+        from PIL import Image
+
+        leftover = self.root / "depthdriver" / "wip" / "gen" / "gold-leftover.png"
+        Image.new("RGBA", (32, 32), (200, 40, 40, 255)).save(leftover)
+        job = w.run("gold", "preview", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        result = job["result"]
+        self.assertTrue(result["ok"], job)
+        self.assertEqual(result["after"], "depthdriver/wip/gen/gold-leftover.png")
+        # Nothing approved shares its (no) step and view: no before side.
+        self.assertIsNone(result["before"])
+
+    def test_preview_with_a_picked_picture_pairs_it_with_the_other_approved_one(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        made = self._coin_with_pair(api, w)
+        job = w.run("gold", "preview", "export", {"image": made[0]})
+        self.assertEqual(job["status"], "done", job)
+        result = job["result"]
+        self.assertTrue(result["ok"], job)
+        self.assertEqual(result["after"], made[0])
+        self.assertEqual(result["before"], made[1])
+        self.assertTrue((self.root / result["out"]).is_file())
+
+    def test_preview_refuses_a_picture_that_is_not_the_subjects(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_with_pair(api, w)
+        w.call("POST", "/subjects", {"type": "coin", "name": "Silver"})
+        w.finish("silver", "start")
+        w.fill("silver", w.row("silver", "art"))
+        job = w.run("silver", "generate", "art", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        foreign = job["result"]["added"][0]["path"]
+        job = w.run("gold", "preview", "export", {"image": foreign})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("not one of this subject's pictures", job["error"])
+
+
 class Tiles(unittest.TestCase):
     """M6 in real mode: the tile action runs the tile workflow and measures the seam; the
     wang action paints one masked-edit tile per mask from two approved materials and packs
