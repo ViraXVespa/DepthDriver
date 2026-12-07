@@ -227,14 +227,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.goto(base + "/")
         pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 4
+        assert pg.locator(".tabs a").count() == 5
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
+        assert pg.locator(".tabs a[data-tab='smoke']").count() == 1
         assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
         assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
-    r.step(f"home: {len(types)} types from config, practice banner, the four tabs", home)
+    r.step(f"home: {len(types)} types from config, practice banner, the five tabs", home)
 
     def create():
         pg.click(f".tile:has-text('{label(deep)}')")
@@ -751,6 +752,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert r.api("/build")[1]["counts"]["working"] >= 1, "the Build list did not move"
         shot("39-verify-checked", full=True)
     r.step("verify: confirm one check, the count moves and the Build list updates", verify)
+
+    def smoke_page():
+        data = r.api("/smoke")[1]
+        assert data["total"] > 0, "no smoke cases listed"
+        assert data["covered"] == 0, "practice mode claims a real smoke run"
+        go("/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        rows = pg.locator(".smoke-row").count()
+        assert rows >= data["total"], (rows, data["total"])
+        assert "Never run" in pg.inner_text("#view"), "practice smoke page does not show the never-run state"
+        shot("52-smoke", full=True)
+    r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the

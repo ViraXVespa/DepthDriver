@@ -128,6 +128,7 @@ def build(out: Path, game_dir: Path) -> dict:
             "coverage": call("GET", "/coverage"),
             "build": call("GET", "/build"),
             "verify": call("GET", "/verify"),
+            "smoke": call("GET", "/smoke"),
             "prompts": call("GET", "/prompts"),
             "marks": call("GET", "/status")["marks"],
             "feedback": call("GET", "/feedback"),
