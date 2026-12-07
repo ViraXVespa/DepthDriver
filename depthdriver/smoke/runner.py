@@ -160,6 +160,78 @@ def _request_from_result(spec: dict, result: dict, setups: list | None = None) -
     return req
 
 
+# ---- what it was given: the input record ----------------------------------------------
+# A kept output can only be judged against what produced it, and for most
+# cases that includes media: the card an edit rewrote, the guide a redraw
+# had to follow, the views a mesh was built from. Every run records the
+# media it consumed — for a workflow case, the fixture files it is fed
+# (known from its definition, and the very files the driver sends); for an
+# action, the media its setup jobs made and fed forward. The runner keeps copies
+# of the files (smoke/artifacts.py) because the fixtures live in the
+# sweep's scratch area and an action's pictures in its scratch game: what
+# the page later shows must be what THIS run ate, not a fixture a later
+# sweep rebuilt.
+
+def _fixture_role(kind: str, name: str) -> str:
+    """What one fixture was to a workflow run, in plain words."""
+    if name == "card":
+        return "The test card"
+    if name == "guide":
+        return "The guide it had to follow"
+    if name == "mask":
+        return "The mask"
+    if name == "grass":
+        return "The first material"
+    if name == "stone":
+        return "The second material"
+    if name == "figure_mesh":
+        return "The mesh it worked on"
+    if name in ("blocks", "fake", "speckled", "tones", "review"):
+        # The seeded givens of the picture-operation cases.
+        return "The picture it worked on"
+    if name.startswith("view_"):
+        return f"The {name[5:]} view"
+    if name == "silhouette":
+        return {"mesh": "The picture it built from",
+                "refine": "The picture it refined from",
+                "video": "The first frame"}.get(kind, "The picture it started from")
+    return name.replace("_", " ")
+
+
+def _workflow_inputs(case, fixture_paths: dict) -> list:
+    """The (role, file) pairs a workflow case feeds, in feeding order:
+    its pictures, then its mask, then its mesh."""
+    spec = case.run
+    kind = spec["driver_kind"]
+    fed = [(_fixture_role(kind, n), fixture_paths[n]) for n in spec["pictures"]]
+    if spec["mask"]:
+        fed.append((_fixture_role(kind, "mask"), fixture_paths[spec["mask"]]))
+    if spec["mesh"]:
+        fed.append((_fixture_role(kind, spec["mesh"]), fixture_paths[spec["mesh"]]))
+    return fed
+
+
+def _action_inputs(studio: _Studio, fed: list) -> list:
+    """The (role, file) pairs an action case's judged run works from:
+    what its setup jobs made and fed forward — the tile pictures a Wang
+    run blends, the still a body is built from, the key picture a flat
+    animation animates — collected in `fed` while the setups ran, in
+    feeding order, each path once. (The step walk also approves pictures
+    on earlier steps to get the subject to the action's step; those are
+    the walk's scaffolding, not the action's inputs, and are not
+    recorded.) Paths are the game's own, relative like the outputs';
+    the runner keeps copies."""
+    root = studio.game.root
+    seen: set[str] = set()
+    out: list = []
+    for role, rel in fed:
+        if not rel or str(rel) in seen:
+            continue
+        seen.add(str(rel))
+        out.append((role, root / str(rel)))
+    return out
+
+
 # ---- workflow cases -------------------------------------------------------------------
 
 def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
@@ -259,8 +331,33 @@ def _sample(fd: dict):
     if kind == "table":
         return [{c["key"]: _sample(c) for c in fd.get("columns") or []}]
     if kind == "group":
-        return {c["key"]: _sample(c) for c in fd.get("fields") or []}
+        return _sample_group(fd)
     return "x"
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _sample_group(fd: dict) -> dict:
+    """Fill a group's fields. A bound pair (`front_head_min` / `front_head_max`)
+    that samples to a single number is not a range — no measurement can land
+    inside one point — so a collapsed pair is widened around its value. The
+    walk fills forms for a build to satisfy; a pinned band (the bands group's
+    fields carry no defaults, so both ends sampled to 1) fails every build
+    for a reason that says nothing about the build."""
+    data = {c["key"]: _sample(c) for c in fd.get("fields") or []}
+    for key, value in list(data.items()):
+        if not key.endswith("_min") or not _is_number(value):
+            continue
+        hi_key = key[:-len("_min")] + "_max"
+        hi = data.get(hi_key)
+        if _is_number(hi) and value >= hi:
+            mid = (value + hi) / 2
+            half = max(0.5, abs(mid) / 2)
+            data[key] = round(mid - half, 4)
+            data[hi_key] = round(mid + half, 4)
+    return data
 
 
 class _Studio:
@@ -463,7 +560,7 @@ def _action_verdict(case, studio: _Studio, result: dict,
     return verdicts.judge_picture(first), kept
 
 
-def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, list[Path]]:
+def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, list[Path], list]:
     spec = case.run
     game = studio.game
     restores: list = []
@@ -521,6 +618,7 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
             seeded[arg] = dest
             args[arg] = backend.rel(dest)
         setup_requests: list[dict] = []
+        fed: list = []
         for setup in spec["setup"]:
             # A setup runs on the step its action belongs to, when the
             # declaration names one — a case whose own step carries no
@@ -533,6 +631,11 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
                 raise SmokeError(f"setup {setup['run']} reported not-ok: {result.get('reason') or 'no reason given'}")
             setup_requests.append(_request_from_result(
                 {"action": setup["run"], "args": dict(setup.get("args") or {})}, result))
+            # What the setup made is what the judged action is fed next;
+            # the paths ride along for the input record (see _action_inputs).
+            for a in result.get("added") or []:
+                if a.get("path"):
+                    fed.append(("Made by a setup job, then fed to this action", a["path"]))
             if setup.get("approve"):
                 added = result.get("added") or []
                 if not added:
@@ -543,7 +646,10 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
         result = job.get("result") or {}
         verdict, outs = _action_verdict(case, studio, result, seeded)
         verdict["request"] = _request_from_result(spec, result, setup_requests)
-        return verdict, outs
+        given = [(("The saved workflow it was fed" if str(source).startswith("workflow-file:")
+                   else _fixture_role(case.kind, source)), seeded[arg])
+                 for arg, source in (spec.get("inputs") or {}).items()]
+        return verdict, outs, given + _action_inputs(studio, fed)
     finally:
         for undo in reversed(restores):
             undo()
@@ -602,18 +708,27 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         poll.start()
         started = time.time()
         outputs: list[Path] = []
+        inputs = None
         try:
             if case.kind == "action":
                 if studio is None:
                     studio = _Studio(game, client)
                 studio.cancelled = cancelled
-                verdict, outputs = _run_action_case(case, studio, fixture_paths)
+                verdict, outputs, inputs = _run_action_case(case, studio, fixture_paths)
             else:
+                # A workflow case's inputs are known before it runs — the
+                # fixture files its definition feeds, and the very files
+                # the driver sends — so a run that dies on the way (a
+                # validation refusal, a dead server) still records what
+                # it was given. An interrupted run records nothing new:
+                # its inputs stay the previous entry's, like its outputs.
+                inputs = _workflow_inputs(case, fixture_paths)
                 verdict, outputs = _run_workflow_case(case, game, client, fixture_paths,
                                                       game.wip / "gen", cancelled=cancelled)
         except (CaseInterrupted, ComfyCancelled):
             # Stopped on purpose (the watch yielded, or was stopped): nothing
             # was proven, and the case is owed again — never a failure.
+            inputs = None
             verdict = {"verdict": "interrupted", "measurements": {}, "notProven": [],
                        "problems": ["the run was interrupted before it finished; "
                                     "nothing was judged and the case stays owed"]}
@@ -641,6 +756,10 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             entry["fail_request"] = (prev or {}).get("fail_request")
         entry.update(artifacts_mod.keep(case.id, outputs, verdict["verdict"], prev,
                                         at=at, ledger_file=ledger_file))
+        # And what the run was given, under the same retention rule, so
+        # the kept outputs can be judged against their inputs.
+        entry.update(artifacts_mod.keep_inputs(case.id, inputs, verdict["verdict"], prev,
+                                               ledger_file=ledger_file))
         ledger_mod.record(case.id, entry, ledger_file)
         results.append({"case": case.id, **entry})
         words = {"pass": "PASS", "fail": "FAIL", "unjudged": "RAN (unjudged)",

@@ -612,9 +612,18 @@ class Backend:
         from depthdriver.smoke import coverage as smoke_coverage
 
         cov = smoke_coverage.coverage(doc, self._smoke_notes_doc())
+        # Which cases are fed media at all — a workflow case's fixture
+        # pictures/mask/mesh, an action case's setup jobs — so the page can
+        # tell a run that was fed nothing (recorded, empty) from a run
+        # whose inputs were never recorded (an entry from before input
+        # recording landed) and say the second in plain words.
+        expects = {c.id: bool((c.run.get("pictures") or []) or c.run.get("mask")
+                              or c.run.get("mesh") or c.run.get("setup"))
+                   for c in smoke_cases.derive_cases()}
 
         def rows(rs: list[dict]) -> list[dict]:
-            return [{**r, "entry": self._smoke_entry(r.get("entry"))} for r in rs]
+            return [{**r, "expects_inputs": expects.get(r.get("case") or "", False),
+                     "entry": self._smoke_entry(r.get("entry"))} for r in rs]
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "counts": counts, "flagged": cov["flagged"],
@@ -630,6 +639,13 @@ class Backend:
         out = dict(entry)
         for key in ("artifacts", "fail_artifacts"):
             out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
+        # The input records stay absent when the ledger entry has none:
+        # absence is the signal that the run predates input recording,
+        # and the page words it as such — an empty list would claim the
+        # run was fed nothing, which is a different (recorded) fact.
+        for key in ("inputs", "fail_inputs"):
+            if key in entry:
+                out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
         return out
 
     def _smoke_artifact(self, ref: dict) -> dict:
