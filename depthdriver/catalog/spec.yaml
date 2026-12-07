@@ -151,8 +151,93 @@ items:
     pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring
     the west views is a free consistency win for any per-angle approach. Feeds the
     turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model
-    and workflow in ComfyUI on a real card.
+    and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the
+    guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a
+    deterministic guide render per angle conditions the redraw, so the views share
+    geometry; the one-pass LoRA candidates remain alternatives for the redraw step.
+    This item stays open until the real workflow runs on a real card.
   milestone: M5
+  roadmap_only: true
+- id: guide-redraw
+  title: Guide-render → redraw → verify-against-guide
+  needs: gpu
+  area: art
+  priority: medium
+  want: >-
+    Views and frames agree with each other because a 3D body does the moving
+    and an image model only redraws (thank-you-repos audit 2026-12-06 §7,
+    spritecast — architecture borrowed only, no code copied; spritecast is
+    MIT per its README and repo metadata, but the audit did not read its
+    LICENSE file line-by-line, and borrowing the architecture alone
+    sidesteps that caveat). The loop, designed in
+    docs/design/guide-redraw.md: (1) a deterministic guide render per
+    facing/frame — pose, proportions, camera angle and the body's own
+    shadow — from the existing 3D route (mesh/refine workflows, the
+    rig/proportion machinery, the Blender capture route); (2) a saved
+    ComfyUI redraw workflow conditioned on the guide (depth/pose/lineart),
+    restyling the frame while geometry comes from the guide; (3)
+    verify-against-guide: each frame is fitted back onto its guide and
+    checked, and failures are redrawn with the better drawing kept — never
+    warped to fit; (4) the readback/sizing conventions (read back on the
+    model's own grid; never ask the model for the final size — generate
+    larger and derive the small set). This item is the vehicle for
+    multi-angle-gen (M5) and the unwired flatanim/i2v actions (M7), whose
+    designs were open: one new item rather than edits scattered across
+    both, because the loop is one piece of machinery serving both.
+    Local part done 2026-12-06 (this PR): the design doc; the
+    verify-against-guide checker for real (imaging/guidecheck.py — the
+    frame is fitted onto the guide by a placement search and scored on
+    silhouette overlap, box and centroid agreement, with the disagreement
+    localized to a named region; Verify-shaped result with notProven
+    entries; wired as the guide-check op and the dd img guide-check tool);
+    catalogue scaffolding (the guide-redraw workflow entry with DD: inputs
+    declared and file: null — a declared-but-unbuilt slot following the
+    flatanim/i2v precedent, no workflow JSON faked — and the guide-redraw
+    action, unwired); and practice-mode coverage running the whole loop
+    with the real checker over faked pictures. This item and the two it
+    serves stay OPEN: real confirmation needs the guide-redraw workflow
+    built and run in ComfyUI with a real model, and real guide renders
+    from the 3D route, on a real card.
+    Animation patterns recorded 2026-12-06 (SpriteKiln audit leftovers,
+    GPL v3.0 — ideas only; docs/design/guide-redraw.md, "Loop and chain
+    patterns for animation"): first=last frame pinning is the standing
+    pattern for the M7 animation work — for a seamless loop a clip's end
+    pose IS its start pose (pinned at both ends to the same guide), the
+    same pinning serves keyframe in-betweening (two pinned poses, the
+    model fills between), and chained moves hand their end pose to the
+    next move as its start pose. Also recorded there: feet-anchored
+    stabilisation as the fuller form of `dd img align` (anchor on the
+    feet line so extended arms/weapons do not drag the body, plus a
+    uniform tight crop keeping the feet line) — a note only; the op is
+    unchanged until flatanim is wired.
+  milestone: M5
+  roadmap_only: true
+- id: cutout-rig
+  title: 2D cutout rig from one character picture
+  needs: gpu
+  area: art
+  priority: low
+  want: >-
+    One finished character picture becomes a 2D cutout rig (SpriteKiln
+    audit 2026-12-06, its workflow 27; SpriteKiln is GPL v3.0 — ideas
+    only, reimplement from scratch, never copy its code or workflow
+    JSON). The recipe, designed in docs/design/cutout-rig.md: name the
+    parts in back-to-front draw order → a segmentation model finds each
+    named part → an edit model redraws each part complete, including
+    the areas hidden behind other parts (visible pixels stay as in the
+    original; unclaimed pixels go to a rest layer at the back) → out:
+    full-canvas aligned layers (one PNG per part, stacking back into
+    the original) plus parts data with each part's box, draw order and
+    pivot guess, importable into an engine 2D skeleton (Godot
+    Skeleton2D). This is the 2D counterpart of the 3D rig route, not a
+    replacement for it, and it composes with the paper-doll work in
+    docs/design/bricks.md: the paper-doll layers worn/held extras over
+    a whole base, while a cutout rig cuts the base itself into moving
+    parts — their layer/parts data shapes should stay alike. Future
+    M7 pass only: needs segmentation and edit-model runs in ComfyUI on
+    a real card; no action, workflow or scaffolding is built by the
+    design note that recorded this item.
+  milestone: M7
   roadmap_only: true
 - id: tile-seam-pass
   title: Tile workflow wrap/seam pass
@@ -192,6 +277,334 @@ items:
     work) with a normal-map op, a dd img tool, the real studio runner and
     the practice-mode fake. Real confirmation still needs the op run on a
     real sprite.
+  milestone: M10
+  roadmap_only: true
+- id: grid-recovery
+  title: Grid recovery for fake pixel art
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    Pictures arriving in the pipeline rarely carry a clean grid: AI-made,
+    badly upscaled or JPEG-damaged "pixel art" has implied pixels that are
+    off-grid, non-integer or non-square in size, drifting and anti-aliased,
+    while the pixelate and palette ops assume the target grid is known.
+    A model-free `dd img` op recovers the real grid and rebuilds the
+    picture at its true native size (thank-you-repos audit 2026-12-06 §6,
+    pixel-art-fixer, MIT — Copyright (c) 2026 Astropulse, LLC; its Python
+    reference may be ported with attribution). Detection is consensus-first
+    (banded autocorrelation, boundary-distance run-length combs, shift
+    self-similarity), with distillability arbitration, the
+    smallest-qualified-peak and detail-scale-cap hygiene rules, a
+    differentially detected JPEG 8x8 notch, and gated drift-aware
+    counting; reconstruction is two-stage (adaptive k-means for structure,
+    centre-weighted cell votes, colours from the original pixels carrying
+    the winning label), and the result reports how it decided, in plain
+    words, with a confidence. Done 2026-12-06 (PR #92):
+    imaging/gridfix.py, wired as the unfake action (takes a picture, makes
+    a still, finish work) with an unfake op, a dd img tool, the real studio
+    runner and the practice-mode fake. Simplifications against the
+    reference, flagged in the PR: no fused-spectral fourth voter, no
+    per-band cut warping, consensus and arbitration are per axis.
+  milestone: M10
+  roadmap_only: true
+- id: wfc-tile-layout
+  title: WFC tile-layout generation for the TileSet export
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    The wang / TileSet export makes tiles but not places. A model-free
+    WaveFunctionCollapse layout generator (thank-you-repos audit 2026-12-06
+    §4, WaveFunctionCollapse, MIT — Copyright (c) 2016 Maxim Gumin; clean-room
+    from the algorithm description with attribution kept, and its bundled
+    sample bitmaps and tile art are expressly excluded from the MIT grant
+    and never copied) derives the propagator from the wang tiles' existing
+    peering-bit signatures — no hand-authored neighbour lists — and collapses
+    a seed-driven grid lowest-entropy-first with no backtracking and bounded
+    retries over recorded seeds, so layouts are reproducible per seed.
+    Pre-fixed cells are pre-observed and propagation fills the rest
+    (constrained completion); a contradiction is reported in plain words
+    ("this tile set admits no completion") through the layout check, never
+    as a silently broken layout. The overlapping model is the sibling op:
+    from one small sample picture it synthesizes a larger field where every
+    N x N neighbourhood occurs in the sample, periodic by default so it
+    tiles by construction. Done 2026-12-06 (this PR): imaging/wfc.py, wired
+    as the dd img wfc and wfc-sample tools and the wfc-layout / wfc-sample
+    ops, feeding the existing wang sheet + TileSet export. Judgment call,
+    flagged in the PR: no separate X/I/L/T/F symmetry expansion — the wang
+    sets already enumerate every mask, so every rotation/reflection of a
+    tile is already a tile in the set with its own peering signature.
+  milestone: M10
+  roadmap_only: true
+- id: palette-hysteresis
+  title: Temporal palette hysteresis + colour lock
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    DepthDriver's palette ops are per-picture: quantizing each animation
+    frame independently to a palette flickers at palette boundaries, and
+    video-model frames drift in hue and saturation from frame to frame.
+    Two model-free sequence ops (thank-you-repos audit 2026-12-06 §1,
+    agent-sprite-forge, MIT — Copyright (c) 2026 0x0funky; its colour_lock.py
+    and palette quantize-seq code may be adapted with the notice kept):
+    temporal palette hysteresis quantizes a frame sequence to one shared
+    palette but keeps a pixel's previous palette index while its colour
+    stays within a small OKLab margin of the best match (loop mode seeds
+    the first frame from the last, so a looping clip does not pop where it
+    wraps), and reports the flicker reduction in plain words; colour lock
+    separately removes only chroma drift across frames, banded by body
+    height, and never touches lightness. Done 2026-12-06 (this PR):
+    imaging/sequence.py (OKLab helpers added to imaging/color.py), wired
+    as the snap-seq and colour-lock ops (takes pictures) and the dd img
+    snap-seq / colour-lock tools. Judgment calls, flagged in the PR: no
+    catalog actions or studio runners — the ops work on a frame sequence,
+    not one picture, and no wired action makes clips yet (flatanim stays
+    unwired), so they follow the wfc ops' CLI/op-only pattern; the lock
+    drops the reference's orphan/alpha cleanup and temporal chroma
+    smoothing, and its reference is the first frame unless a master
+    picture is given.
+  milestone: M10
+  roadmap_only: true
+- id: trigger-evals
+  title: Trigger evals for MCP tool descriptions
+  needs: none
+  area: agents
+  priority: medium
+  status: done
+  want: >-
+    An agent picks a tool from its description alone, so the MCP server's
+    tool descriptions (87 tools, the scenario tools included) carry an
+    offline eval set of typed prompts — should (clearly belongs to one
+    tool), near-miss (shares keywords but belongs to a neighbour), combo
+    (needs two tools), none (no tool fits) — scored on description-only
+    selection (thank-you-repos audit 2026-12-06 §2, awesome-gamedev-agent-
+    skills evals/, Apache-2.0 — the same licence as DepthDriver, so the
+    eval format is adapted with attribution). The runner is a
+    deterministic term-matching proxy (a smoke proxy for agent selection,
+    not an LLM judge): every tool needs at least one should prompt, and
+    per-type accuracy floors run in the unit tests, so a description edit
+    that makes two tools collide fails check_pr instead of a user. Done
+    2026-12-06 (this PR): depthdriver/mcp/evals.py + trigger_evals.yaml
+    (140 prompts), tools/trigger_evals.py to run it by hand, and surgical
+    description fixes — mostly explicit "Not for X, use Y" clauses, the
+    change the source repo found most effective for near-misses — on the
+    colliding pairs. Before: should 98%, near-miss 87%, combo 62%, none
+    100%. After: 100% on every type.
+  milestone: M10
+  roadmap_only: true
+- id: seam-proof
+  title: Exhaustive seam proof tile checker
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    The wang / TileSet export makes tiles, and wfc.check_layout proves a
+    layout's joins fit, but nothing proved the tiles themselves tile: a set
+    could pass every peering check while one tile's edge pixels were wrong.
+    An exhaustive seam proof (thank-you-repos audit 2026-12-06 §1 technique
+    4, agent-sprite-forge, MIT — Copyright (c) 2026 0x0funky; the proof
+    approach in its scripts/autotile_build.py is adapted with the notice
+    kept): every neighbourhood the set admits — each tile alone, every
+    compatible pair, every compatible 2 x 2 block, derived from the
+    peering signatures — is assembled from the atlas and compared pixel by
+    pixel against an independent global render that paints the whole
+    neighbourhood from global coordinates and shares no code path with the
+    tile rendering, with seam-versus-interior counts so a failure says
+    where it fails in plain words, plus the plateau property (an edge's
+    pixels depend only on that edge's own corners / side). Done 2026-12-06
+    (this PR): imaging/seamproof.py, wired as the dd img seam-proof tool
+    (and so the MCP img_seam-proof tool, read-only) returning the
+    Verify-shaped {ok, fail, checked, message} of wfc.check_layout.
+    Judgment calls, flagged in the PR: the reference enumerates occupancy
+    windows because its tiles read a ring around themselves; DepthDriver
+    tiles are context-free pictures keyed by mask, so the exhaustive cases
+    are the distinct peering-admitted assemblies (blob-47, the largest:
+    47 singles, 491 + 491 pairs, 21,799 blocks — bounded, never sampled);
+    and the proof is exact, so it covers hard-edged (feather 0) sets.
+  milestone: M10
+  roadmap_only: true
+- id: verify-notproven
+  title: "Verify additions: notProven list + QA checklist taxonomy rows"
+  needs: none
+  area: studio
+  priority: medium
+  status: done
+  want: >-
+    Verify is where DepthDriver's trust lives, and two audit findings make
+    it say more honestly what it knows (thank-you-repos audit 2026-12-06
+    §1 technique 5 and §5 technique 2). The `notProven` list
+    (agent-sprite-forge, MIT — Copyright (c) 2026 0x0funky; its QA
+    envelope's rule is that numeric QA is not visual approval): every check
+    result carries an explicit list, in plain words, of what passing it
+    did not establish — the shared helper in core/notproven.py, carried by
+    `dd check`'s run_check, picture reviews, the Verify-shaped tile
+    checkers (seam proof, WFC layout check) and the studio Verify list,
+    and shown plainly on the Verify screen and on check-result cards; a
+    checker that declares no list still gets an honest generic entry
+    rather than silence. The QA checklist taxonomy (GameFactory-3A,
+    Apache-2.0 — taxonomy text only, no model weights or model-zoo
+    content): the trait checklists gain the facing/orientation, plausible
+    scale and attachment-point rows (held items sit in hands, parts join
+    where they should, feet rest on the floor) as checker traits in the
+    existing format — checklist rows plus fix-library wording — so the
+    checker-miss flow refines them like any other trait, and checker-miss
+    reports gain the findings-log shape (symptom → owning layer → fix →
+    re-verified) as optional fields on the existing report: the symptom
+    was already the report's words and the trait/checker-said fields
+    already existed, so only layer, fix and reverified are new. Done
+    2026-12-06 (this PR).
+  milestone: M10
+  roadmap_only: true
+- id: hibit-finish
+  title: Hibit-style flat finish as a style pack
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    The style-pack system (PR #62) holds finish chains, and the
+    thank-you-repos audit 2026-12-06 §1 technique 3 describes a proven one
+    (agent-sprite-forge, MIT — Copyright (c) 2026 0x0funky; its forge_hibit.py
+    algorithms are adapted with the notice kept in imaging/flatfinish.py):
+    prompt for flat lineless art (at most three tones per material — never
+    for pixel art), then finish deterministically. One palette per subject,
+    held by the style lock, is snapped first (frame sequences use snap-seq
+    with that same palette, whose hysteresis keeps colours steady over
+    time); each output cell then takes the majority colour of its 8x8
+    supersampled source block, never a blend, with a cell under 45%
+    coverage going transparent; lone pixels are cleaned only when their
+    weighted-RGB distance to their neighbours' majority is under the
+    keep-contrast, so eyes and glints survive; the outline colour is
+    derived from the picture's dominant saturated hue in OKLab, made very
+    dark; and for maps, each colour's darker/lighter step is another colour
+    already in the picture, so lighting and hit-flash invent nothing.
+    Done 2026-12-06 (this PR): the shipped flat-finish pack
+    (styles/flat-finish/style.yaml, dd.style/1, selectable like pixel-art),
+    imaging/flatfinish.py, wired as the majority-vote, lone-cleanup,
+    outline and shade-steps actions (each takes a picture, makes a still,
+    finish work) with the majority-vote, clean-lone, derived-outline and
+    shade-steps ops, the matching dd img tools, the real studio runners
+    and the practice-mode fakes. Judgment calls, flagged in the PR: the
+    per-subject palette is the style lock's palette (the pack's, or the
+    game's [style] palette) rather than a new per-subject palette record —
+    the style system already holds and reuses it for every picture of a
+    subject; and the shade-steps step makes the lighter (hit-flash)
+    picture while its job result and op carry the full per-colour table.
+  milestone: M10
+  roadmap_only: true
+- id: rewrite-rule-bricks
+  title: Rewrite-rule cleanup bricks + marching-squares map step
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    WFC (wfc-tile-layout) gives locally-consistent layouts; the
+    thank-you-repos audit 2026-12-06 §3 techniques 1, 2 and 5 describes
+    the proven companion (MarkovJunior, MIT — Copyright (c) 2022 Maxim
+    Gumin; idioms and rule shapes adapted with the notice kept in
+    imaging/rewrite.py, the C# interpreter not ported, and no
+    third-party-credited model files copied — the rule sets are
+    DepthDriver's own): small named rewrite-rule passes over a
+    tile-index grid, plus its `map` node as a marching-squares dressing
+    step. Done 2026-12-06 (this PR): imaging/rewrite.py, a data-driven
+    engine whose rules are authored pattern in/out data (same-size
+    replacements, wildcards, per-rule probability, symmetry expansion
+    declared per pass), and the first real in-repo bricks — layout-grow,
+    layout-retract, layout-connect, layout-smooth, layout-sprinkle, and
+    layout-cleanup composing them in the reference recipe's shape
+    (connectivity, extra loops, growth, smoothing, dead-end retraction)
+    — each a dd.bricks/1 brick.yaml with its rules as a rules.yaml
+    beside it, versioned, includable via include:, and listed by the
+    brick list tooling; the layout-rules and marching-squares ops and
+    the dd img rewrite / marching tools run them over painted region
+    maps, deterministically per recorded seed. The marching-squares
+    step (imaging/marching.py) maps each 2x2 binary neighbourhood to
+    its dressed wang-corner tile through a data table authored as six
+    canonical neighbourhoods and expanded under rotations to all 16,
+    feeding the existing wang TileSet export. Judgment calls, flagged
+    in the PR: bricks.md's brick format has no symmetry field, so the
+    symmetry declaration lives in each brick's rule-set file (the data
+    it expands), not in the brick record; and connect bridges one-cell
+    gaps (the local-rule form of the connectivity pass) rather than
+    searching whole components, which is the observe/inference item the
+    audit marks as later work. Out of scope, as the audit marks them:
+    drawn before/after PNG rule authoring, observe/inference
+    global-goal constraints, and the full MarkovJunior language.
+  milestone: M10
+  roadmap_only: true
+- id: studio-catalog-forms
+  title: "Studio forms derived from the catalog's DD: inputs"
+  needs: none
+  area: studio
+  priority: medium
+  status: done
+  want: >-
+    The thank-you-repos audit 2026-12-06 §8 lists the SpriteKiln leftover:
+    its web UI builds every form from the graph, while DepthDriver's studio
+    adjust panel was hand-built (a hardcoded settings list in the studio
+    code) and the action form carried per-action and per-field-name special
+    cases. SpriteKiln is GPL v3.0 — the idea only; everything here is
+    DepthDriver's own code. Done 2026-12-06 (this PR): every DD:<input> is
+    now declared once in workflows/catalog.yaml (kind, plain-words label and
+    help, a number's range, and adjust: true for the ones the adjust panel
+    offers, in order); the studio's adjust panel is built from those
+    declarations (served as info.adjust_fields), and the run driver's and
+    backend's setting keys derive from the same declarations instead of
+    their own hardcoded lists. The action form is rendered by one generic
+    builder (web/js/form.js over the pure plan in web/js/form_plan.js) from
+    the action catalog's fields, so a new catalog action gets a working
+    form with no new studio code. Judgment calls, flagged in the PR: where
+    a hand-built form did something the field declarations could not
+    express, the catalog schema gained minimal generic hints instead of a
+    studio special case — ask (the question shown instead of the label),
+    widget: textarea, placeholder, advanced (the field sits under
+    Details), fill: recipe (the step's recipe fills it; the form does not
+    ask), an action-level prefill_from (a step-data table whose first row
+    pre-fills the fields), and {wip}/{subject}/{stamp} placeholders in a
+    string field's default (a generated output path). Two kinds stay
+    unrendered by design, as before: step-data kinds the form never asked
+    about (areas, review) get no control and no argument. The export
+    action's bypass toggle, declared in the catalog but previously
+    unrendered, now renders as the checkbox its declaration describes.
+  milestone: M10
+  roadmap_only: true
+- id: workflow-variants
+  title: "Generated API-format workflow variants + DD: input builder test"
+  needs: none
+  area: foundations
+  priority: medium
+  status: done
+  want: >-
+    The thank-you-repos audit 2026-12-06 §8 lists the SpriteKiln leftover:
+    workflows generated from code, scoped to generating the API-format
+    workflow variants, plus a builder test ("every DD: input in the catalog
+    reaches a node") as a dd check guard. SpriteKiln is GPL v3.0 — the idea
+    only; everything here is DepthDriver's own code. Done 2026-12-06 (this
+    PR): depthdriver.comfy.variants builds each catalog workflow's
+    API-format variant deterministically from its saved UI-format file
+    (the same to_api conversion the runner already performs at submit
+    time, with unfilled picture slots kept so every input stays in the
+    graph), writes the checked variants to workflows/api/<id>.json as a
+    cache, and dd check fails in plain words naming the workflow and the
+    input when a declared DD: input does not reach a node in the
+    generated graph (no node takes it, it is dropped in conversion, its
+    setting is missing, or its node is left dangling), or when a variant
+    file is missing or stale. No runtime path changed: the runner still
+    converts at submit time; the variants are the guard and the cache.
+    The guard caught one real dangling input on its first run:
+    tile-seamless's DD:width/DD:height reach its Scale node, but the
+    saved file's SaveImage node pointed at the decode link instead of
+    the scale link, so the scaled picture was never saved and the
+    scale was bypassed at submit time too; the saved file's link is
+    fixed in this PR (the one input/link mismatch in the shipped
+    workflows).
   milestone: M10
   roadmap_only: true
 - id: hold-to-edit

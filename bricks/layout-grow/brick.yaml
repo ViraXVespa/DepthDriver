@@ -1,0 +1,26 @@
+schema: dd.bricks/1
+id: layout-grow
+version: 1.0.0
+label: Grow a tile layout
+about: 'Fill gaps in a binary tile layout: an empty cell with filled neighbours on enough sides becomes filled, under the rules'' rotations.'
+params:
+  seed:
+    kind: number
+    default: 1
+style_lock: none
+rules: rules.yaml
+requires:
+  workflow_kinds: []
+  ops:
+  - layout-rules
+  - marching-squares
+  nodes: []
+  actions: []
+steps:
+- id: cleanup
+  label: Grow
+  stage: finish
+  fields:
+  - key: seed
+    label: Seed
+    kind: number

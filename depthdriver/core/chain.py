@@ -49,7 +49,8 @@ MAKES_TO_CABLE = {"still": "picture", "mesh": "mesh", "clip": "clip", "sound": "
 
 # Actions that are finish work (downscale, pixelate, palette, trim, pack) rather than makers
 # of new pictures. A step that only does these is a finish step.
-FINISH_ACTIONS = frozenset({"pixel", "palette-snap", "normal-map", "sheet", "frame"})
+FINISH_ACTIONS = frozenset({"pixel", "palette-snap", "normal-map", "unfake", "sheet", "frame",
+                            "majority-vote", "lone-cleanup", "outline", "shade-steps"})
 
 # The old `pixel` action id is a legacy alias for the pixelate step kind (7.3): it means
 # "the pixelate step at the end of the Finish stage". Kind marks use the kind id.
