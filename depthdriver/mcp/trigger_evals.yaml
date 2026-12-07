@@ -76,6 +76,10 @@ prompts:
 - {prompt: "Quantize a sequence of animation frames to one shared palette without flicker, holding each pixel's previous colour within a margin", type: should, expect: ["img_snap-seq"]}
 - {prompt: "Remove only the chroma drift between frames, banded by body height, and never change the lightness", type: should, expect: ["img_colour-lock"]}
 - {prompt: "Recover the real pixel grid of fake pixel art and rebuild it at its true native size", type: should, expect: [img_unfake]}
+- {prompt: "Shrink this flat art by majority vote so each output cell takes the majority colour of its source block, never a blend", type: should, expect: ["img_majority-vote"]}
+- {prompt: "Repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels", type: should, expect: ["img_clean-lone"]}
+- {prompt: "Draw the outline ring in a colour derived from the picture's dominant saturated hue, made very dark", type: should, expect: [img_outline]}
+- {prompt: "Give me one darker and one lighter step per colour used, for lighting and hit-flash versions of this map art", type: should, expect: ["img_shade-steps"]}
 - {prompt: "Count and locate the changed pixels between two pictures", type: should, expect: [img_diff]}
 - {prompt: "Make a heat map picture showing what changed between two pictures", type: should, expect: [img_heatmap]}
 - {prompt: "Lay one picture over another at a chosen scale and anchor point", type: should, expect: [img_overlay]}
@@ -94,8 +98,11 @@ prompts:
 - {prompt: "Collapse a seed-driven layout of Wang tiles that all fit together, derived from their peering bits", type: should, expect: [img_wfc]}
 - {prompt: "Grow a larger field from one small sample picture, where every small neighbourhood occurs in the sample", type: should, expect: ["img_wfc-sample"]}
 - {prompt: "Prove this Wang tile set tiles exactly: assemble every neighbourhood and compare it pixel for pixel with an independent global render", type: should, expect: ["img_seam-proof"]}
+- {prompt: "Clean up this painted region map with a rewrite-rule brick: connect the gaps, smooth it, and retract the dead ends, reproducible from its seed", type: should, expect: [img_rewrite]}
+- {prompt: "Dress this painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export", type: should, expect: [img_marching]}
 - {prompt: "Make this picture tile without a seam", type: should, expect: [img_seamless]}
 - {prompt: "Check how visible the seam is when this picture repeats", type: should, expect: [img_seams]}
+- {prompt: "Fit this generated frame back onto its guide render and check whether the drawing kept the guide's pose and silhouette", type: should, expect: ["img_guide-check"]}
 - {prompt: "Find the cell grid of art made of cells, and read or clean that grid", type: should, expect: [img_pixelgrid]}
 - {prompt: "Find where a small picture appears inside a bigger picture", type: should, expect: [img_find]}
 - {prompt: "Measure the edge density of a picture", type: should, expect: [img_edges]}
@@ -139,6 +146,8 @@ prompts:
 - {prompt: "Cut this sprite sheet into its individual frames", type: near-miss, expect: [img_split]}
 - {prompt: "Arrange these pictures side by side with captions for a review", type: near-miss, expect: [img_montage]}
 - {prompt: "Generate a tile layout that fills this grid with Wang tiles that fit each other", type: near-miss, expect: [img_wfc]}
+- {prompt: "Dress this region map into tiles with marching squares, do not clean the layout up first", type: near-miss, expect: [img_marching]}
+- {prompt: "Run the rewrite-rule cleanup passes over this region map, do not dress it into tiles", type: near-miss, expect: [img_rewrite]}
 - {prompt: "Make the Wang tile set itself: its tiles, masks and sheet", type: near-miss, expect: [img_wang]}
 - {prompt: "How visible is the seam of this one repeating texture? Just check it, do not prove the whole tile set", type: near-miss, expect: [img_seams]}
 - {prompt: "Scale this subject to fit the canvas exactly the way the reference picture sits in its canvas", type: near-miss, expect: ["img_fit-like"]}

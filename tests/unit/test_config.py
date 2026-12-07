@@ -230,12 +230,13 @@ class Catalogs(unittest.TestCase):
                          ["i2v", "preview", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "gpu"),
-                         ["animate", "body", "correct", "edit", "flatanim", "generate", "i2v", "icon",
+                         ["animate", "body", "correct", "edit", "flatanim", "generate", "guide-redraw", "i2v", "icon",
                           "overlay", "preview", "reference", "review", "smooth", "sound", "tile", "tune",
                           "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "none"),
-                         ["export", "frame", "keyframes", "mesh", "normal-map", "palette-snap", "pixel", "proportion", "rig", "sheet", "unfake"])
+                         ["export", "frame", "keyframes", "lone-cleanup", "majority-vote", "mesh", "normal-map", "outline",
+                          "palette-snap", "pixel", "proportion", "rig", "shade-steps", "sheet", "unfake"])
         # Every spec item carries needs; a missing value fails the schema, so new items cannot
         # sneak in unlabelled.
         items = {i["id"]: i for i in buildlist.spec()["items"]}
@@ -402,10 +403,12 @@ class Catalogs(unittest.TestCase):
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
         # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
-        # M1: export; M5: mesh, proportion; M7: keyframes, rig; M8: sheet; M10: palette-snap, normal-map, unfake).
+        # M1: export; M5: mesh, proportion; M7: keyframes, rig; M8: sheet; M10: palette-snap, normal-map, unfake,
+        # majority-vote, lone-cleanup, outline, shade-steps).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["export", "frame", "generate", "icon", "keyframes", "mesh", "normal-map", "palette-snap", "pixel",
-                          "proportion", "rig", "sheet", "unfake", "variant"])
+                         ["export", "frame", "generate", "icon", "keyframes", "lone-cleanup", "majority-vote", "mesh",
+                          "normal-map", "outline", "palette-snap", "pixel", "proportion", "rig", "shade-steps", "sheet",
+                          "unfake", "variant"])
 
     def test_every_action_kind_has_a_workflow(self):
         kinds = {w["kind"] for w in catalog.workflows()}

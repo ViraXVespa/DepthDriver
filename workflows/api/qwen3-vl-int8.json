@@ -1,0 +1,95 @@
+{
+ "1": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "2": {
+  "class_type": "ImageCrop",
+  "inputs": {
+   "height": 512,
+   "image": [
+    "1",
+    0
+   ],
+   "width": 512,
+   "x": 0,
+   "y": 0
+  }
+ },
+ "3": {
+  "class_type": "Canny",
+  "inputs": {
+   "high_threshold": 0.8,
+   "image": [
+    "2",
+    0
+   ],
+   "low_threshold": 0.4
+  }
+ },
+ "4": {
+  "class_type": "ComfySwitchNode",
+  "inputs": {
+   "on_false": [
+    "2",
+    0
+   ],
+   "on_true": [
+    "3",
+    0
+   ],
+   "switch": false
+  }
+ },
+ "5": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+   "device": "default",
+   "type": "stable_diffusion"
+  }
+ },
+ "6": {
+  "class_type": "TextGenerateV2",
+  "inputs": {
+   "clip": [
+    "5",
+    0
+   ],
+   "images.image1": [
+    "4",
+    0
+   ],
+   "max_length": 16384,
+   "mtp": "auto",
+   "prompt": "",
+   "sampling_mode": "off",
+   "thinking": false,
+   "use_default_template": true
+  }
+ },
+ "7": {
+  "class_type": "SaveText",
+  "inputs": {
+   "filename_prefix": "dd/qwen3-vl-int8",
+   "format": "txt",
+   "text": [
+    "6",
+    0
+   ]
+  }
+ },
+ "8": {
+  "class_type": "SaveText",
+  "inputs": {
+   "filename_prefix": "dd/qwen3-vl-int8",
+   "format": "txt",
+   "text": [
+    "6",
+    1
+   ]
+  }
+ }
+}
