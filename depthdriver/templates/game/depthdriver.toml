@@ -11,6 +11,17 @@ export = "depthdriver/export"      # what the game reads
 [types]
 order = ["character", "npc", "enemy", "boss", "equipment", "item", "projectile", "decoration", "resource", "area", "building", "ui", "vfx", "lore"]
 
+# Where subject records live. "sqlite" keeps them in one database file
+# (depthdriver/subjects.sqlite, committed like the records were); "files"
+# keeps one JSON file per subject under depthdriver/subjects/. A game with
+# records already on disk as files keeps using them until it migrates with
+# `dd data migrate-store --to sqlite`. On sqlite, `dd data changelog`
+# renders the store's change record as readable markdown history for git.
+# See docs/STORAGE.md.
+[storage]
+backend = "sqlite"
+# changelog_keep_months = 12   # months of changelog kept as monthly files before a year rolls into its archive
+
 [export]
 target = "godot"
 canvas_px = 128          # size the game draws one frame or icon at

@@ -15,6 +15,7 @@ from pathlib import Path
 from depthdriver import NAME
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
+from depthdriver.core.backends import FilesBackend, SqliteBackend, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
 from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, linked_flags, set_field,
@@ -212,6 +213,67 @@ def cmd_suggest_tags(args) -> int:
     return 0
 
 
+def cmd_migrate_store(args) -> int:
+    """Copy every subject record between the files store and the SQLite store.
+
+    The source is only read; the copy refuses when the target already holds
+    subjects, so two stores are never silently merged. Whichever store a game
+    uses day to day is still the game's `[storage]` choice — after migrating,
+    set it (or rely on the rule that a store with data keeps its backend).
+    """
+    try:
+        root, _how = find_game(getattr(args, "game", None))
+    except GameNotFound as exc:
+        raise SystemExit(f"{NAME}: {exc}") from None
+    game = load_game(root)
+    lay = Layout.real(game)
+    files = FilesBackend(lay.subjects)
+    sqlite = SqliteBackend(db_path_for(game, lay))
+    source, target = (files, sqlite) if args.to == "sqlite" else (sqlite, files)
+    try:
+        count = copy_store(source, target)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    where = sqlite.db_path if args.to == "sqlite" else lay.subjects
+    print(f"copied {count} subject(s) from the {source.kind} store to the {target.kind} store ({where})")
+    print(f"the {source.kind} store is unchanged. To use the {target.kind} store from now on, "
+          f"set backend = \"{target.kind}\" under [storage] in depthdriver.toml.")
+    return 0
+
+
+def cmd_changelog(args) -> int:
+    try:
+        from depthdriver.data.changelog import changelog_dir, write_changelog
+        store = _store(args)
+        result = write_changelog(store, roll_up=args.roll_up)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    folder = changelog_dir(store.game)
+    print(f"wrote {len(result['files'])} changelog file(s) in {folder} "
+          f"from {result['entries']} recorded change(s)")
+    for year in result["rolled"]:
+        print(f"rolled {year} into its archive file")
+    for name in result["removed"]:
+        print(f"removed stale {name}")
+    return 0
+
+
+def cmd_install_changelog_hook(args) -> int:
+    try:
+        root, _how = find_game(getattr(args, "game", None))
+    except GameNotFound as exc:
+        raise SystemExit(f"{NAME}: {exc}") from None
+    from depthdriver.data.changelog import install_hook
+    try:
+        print(install_hook(load_game(root)))
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    return 0
+
+
 def cmd_export(args) -> int:
     try:
         path, doc = write_data_export(_store(args))
@@ -284,3 +346,15 @@ def add_parser(sub) -> None:
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
     x.set_defaults(fn=cmd_export)
+    m = d.add_parser("migrate-store", help="copy every subject record between the files store and the SQLite store (the target must be empty)")
+    m.add_argument("--to", choices=("files", "sqlite"), required=True, help="which store to copy into")
+    m.add_argument("--game", default=argparse.SUPPRESS)
+    m.set_defaults(fn=cmd_migrate_store)
+    c = d.add_parser("changelog", help="regenerate the readable subject changelog (SQLite store) from its change record")
+    c.add_argument("--roll-up", action="store_true",
+                   help="first roll every year that ended at least [storage] changelog_keep_months ago into its archive file")
+    c.add_argument("--game", default=argparse.SUPPRESS)
+    c.set_defaults(fn=cmd_changelog)
+    h = d.add_parser("install-changelog-hook", help="install the opt-in git pre-commit hook that regenerates the changelog when the SQLite store is committed")
+    h.add_argument("--game", default=argparse.SUPPRESS)
+    h.set_defaults(fn=cmd_install_changelog_hook)

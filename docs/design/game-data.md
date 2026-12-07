@@ -165,12 +165,19 @@ mostly prose in `design/`.
   with stable key order, block scalars for long text, sorted links, and no timestamp churn on unchanged facets.
   Alternatives are in question 15.
 
-- **Storage backend (decided 2026-12-06).** The files are the store. All reads and writes go through the data
-  layer — the `dd data` CLI and the JSON API share it — and nothing reads the files directly, so the storage
-  behind the layer can change without changing any caller. A database is not the store: if finds or graph
-  reads get slow, concurrent writes from the studio and agents start clobbering each other, or subject counts
-  reach the hundreds, the answer is a derived index (for example SQLite) built from the files, not a
-  replacement store. The files keep their git diffs and remain the source of truth.
+- **Storage backend (decided 2026-12-06; revised 2026-12-07).** All reads and writes go through the data
+  layer — the `dd data` CLI and the JSON API share it — and nothing reads the store directly, so the storage
+  behind the layer can change without changing any caller. The 2026-12-06 decision made the files the only
+  store, with at most a derived index beside them. **Vira revised it on 2026-12-07:** the backend is a
+  per-game choice in `[storage]` — `files` (one JSON record per subject, as before) or `sqlite` (a
+  first-class store in one database file, stdlib `sqlite3`), with **SQLite the default for new stores**. An
+  existing file store is never silently orphaned by the default: a game with records on disk and no
+  `[storage]` choice keeps being served from its files until it opts in or migrates with
+  `dd data migrate-store`. Both backends hold the same record documents and answer identically (one shared
+  test suite runs against both); migration copies either way, losslessly, into an empty target only. The
+  files keep their line-by-line git diffs; the database trades those for whole-or-nothing writes. Marks
+  (`status.json`), approved asset files and generated artifacts stay files under either backend. The user
+  guide is docs/STORAGE.md.
 - Localized text: the record holds the **source language** text and a stable key
   (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver reads and writes
   (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`).
