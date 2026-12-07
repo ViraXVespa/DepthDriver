@@ -6,12 +6,12 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**105 of 120 pieces of work are done (88%).**
+**107 of 122 pieces of work are done (88%).**
 
 ██████████████████░░ 88%
 
 - Spec items: 38 of 52 done (12 open, 1 in progress, 1 pending verification).
-- Workflows: 33 of 33 saved.
+- Workflows: 35 of 35 saved.
 - Actions: 34 of 35 wired.
 
 | Milestone | Brings | State | Progress |
@@ -19,7 +19,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M1 | Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI | Done | ██████████ 1 of 1 done |
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
 | M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 27 of 27 done |
-| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | █████████░ 28 of 31 done |
+| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | █████████░ 30 of 33 done |
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ███████░░░ 6 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
@@ -61,7 +61,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 14. **Panel art step for story scenes (cinematic size, distinct style lock)** — needs a GPU / ComfyUI (`scene-panel-art`, roadmap only, medium priority, area: art): The art half of custom-art story scenes, designed in docs/design/story-scenes.md (issue #228); follows story-scene-type. A scene's panels step makes one picture per panel row — today a step's actions generate for the step as a whole, so a picture per table row is the real build. Each panel: the row's description as the prompt's core, generated at the scene type's own cinematic frame size (a 16:9-class frame; workflows already take DD:width/DD:height and sizes are a type's own data), under the scene type's replace-mode style lock ([style.types.<id>] with mode replace), so scene art reads as deliberately different from the game's regular art rather than game art dressed up. The ordinary generate/edit/tune/review actions apply per panel, each panel approved on its own — a scene is a handful of panels, so per-panel human approval is the intended pace. Confirmation needs a real card running ComfyUI.
 15. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (105)
+## What's done (107)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -99,7 +99,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Shade steps** (`shade-steps`, action)
 - [x] **Recover the real pixel grid** (`unfake`, action)
 
-### M3 (28)
+### M3 (30)
 
 - [x] **Commercially usable starter model** (`starter-model`, roadmap only)
 - [x] **Mark the model too** (`mark-the-model`, roadmap only)
@@ -112,6 +112,8 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Change a picture (Qwen Image, full size)** (`qwen-bf16-edit`, workflow, edit)
 - [x] **Picture from a description (Flux 2 Klein)** (`klein-base-4b`, workflow, multi-ref-still)
 - [x] **Change a picture (Flux 2 Klein)** (`klein-base-4b-edit`, workflow, edit)
+- [x] **Picture from a description (Flux 3 Klein)** (`flux3-klein`, workflow, still)
+- [x] **Change a picture (Flux 3 Klein)** (`flux3-klein-edit`, workflow, edit)
 - [x] **Picture from a description (Z-Image Turbo)** (`zimage-turbo`, workflow, still)
 - [x] **Change a picture (Z-Image Turbo)** (`zimage-turbo-edit`, workflow, edit)
 - [x] **Picture from a description (Krea 2 Turbo)** (`krea2-turbo`, workflow, still)

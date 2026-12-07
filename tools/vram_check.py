@@ -49,6 +49,8 @@ ALIASES: dict[str, list[str]] = {
     "klein-base-4b": ["flux 2 klein base 4b", "flux 2 klein", "flux klein 4b",
                       "flux klein", "klein 4b", "klein"],
     "klein-base-4b-edit": ["klein 4b edit", "klein edit"],
+    "flux3-klein": ["flux 3 image klein 5.6b", "flux 3 klein 5.6b", "flux 3 klein"],
+    "flux3-klein-edit": ["flux 3 klein 5.6b edit", "flux 3 klein edit"],
     "zimage-turbo": ["z-image turbo", "z-image"],
     "krea2-turbo": ["krea 2 turbo", "krea"],
     "sdxl": ["stable diffusion xl", "sdxl"],
