@@ -34,7 +34,7 @@ items:
   needs: gpu
   status: done
   want: >-
-    Done 2026-12-07 (PR #NNN): the starter still/edit default is FLUX.2 klein base 4B
+    Done 2026-12-07 (PR #133): the starter still/edit default is FLUX.2 klein base 4B
     (fp8, Apache-2.0) in every hardware profile. Vira picked it from the measured
     starter comparison run on the reference 16 GB machine on 2026-12-06 (Qwen-Image
     2.1, FLUX.2 klein 4B, Z-Image Turbo and SDXL on the same three prompts: Klein
