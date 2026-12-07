@@ -52,8 +52,9 @@ dd data migrate-store --to sqlite    # files -> SQLite
 dd data migrate-store --to files     # SQLite -> files
 ```
 
-The copy is lossless — every record moves as the exact document it was — and
-deliberately conservative:
+The copy is lossless — every record moves as the exact document it was, and
+the marks document moves with them (refused, rather than merged, when both
+stores hold marks) — and deliberately conservative:
 
 - the source store is only read, never changed;
 - the target must be **empty**: a copy into a store that already holds
@@ -95,6 +96,36 @@ Two companions keep that tidy:
 The files backend refuses `dd data changelog` in plain words: its history is
 already readable, in git.
 
+## The marks live in the store too
+
+The Working / Broken marks and notes (one document, schema `dd.status/1`)
+are held by the same backend, behind a marks-shaped face of the seam — the
+seam is shaped for per-subject records and marks are five flat scopes, so
+they are a second document kind in the store, not bent into subject
+records. (Marks were their own file store beside the seam until 2026-12-07,
+when Vira folded them in for one storage system; the assessment that
+recommended against it is issue #188, the decision and build are #193.)
+
+- **Files backend:** the marks document is `depthdriver/status.json`, the
+  same readable file it has always been — now reached through the seam.
+- **SQLite backend:** the marks document sits in the database, and every
+  marks save appends to the change record, so the changelog above covers
+  marks too: who marked what working or broken, and when. That export is
+  the readable history the marks would otherwise lose by leaving their
+  file.
+
+Moving between backends (`dd data migrate-store`) carries the marks with
+the records, and refuses when both stores hold marks rather than merging
+them.
+
+**A pre-unification `status.json` moves itself in.** The first time a
+SQLite store opens and finds no marks in the database but a `status.json`
+beside it, the document is copied in, read back and compared; only then is
+the original renamed to `status.json.bak` — kept as a backup, never
+deleted. A damaged file is reported and left exactly where it was. The
+move runs once and reports itself through `dd migrate`. A files store
+needs no move: its `status.json` is already home.
+
 ## What is not in the store
 
 Whichever backend a game picks, these stay plain files, because they are
@@ -102,8 +133,6 @@ assets and generated artifacts, not records:
 
 - approved asset files, under `subjects/<type>/<id>/`, and an uploaded
   lore file's source, at `subjects/lore/<id>.md`;
-- the Working / Broken marks and notes (`depthdriver/status.json`, its own
-  small store with its own history);
 - the export files (`dd data export` and the art export), the generated
   Build list, and the GPU lock.
 

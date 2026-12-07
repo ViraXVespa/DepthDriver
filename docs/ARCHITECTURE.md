@@ -53,7 +53,8 @@ so nothing reaches the game, with its own marks and Build list. In real mode an 
 marks it wired; an action that is not wired yet answers "Not set up yet" and is on the Build list with the
 milestone that brings it.
 
-**Marks and the Build list.** `status.json` (schema `dd.status/1`) holds Working / Broken marks per workflow and
+**Marks and the Build list.** The marks document (schema `dd.status/1`, held in the game's store —
+`status.json` in a file store) holds Working / Broken marks per workflow and
 per `type/step/action`, and notes on those and on `type/step`. A missing row means not marked yet; things
 with no mark still run. A job records what it ran (`ask_about`: the action and the workflow `[models]` picks for its kind); when it
 finishes, the page that started it asks "Did that work?" and the answer marks both rows; with the model
@@ -102,7 +103,7 @@ flowchart LR
     A -- Approve --> Q{"Did that work?"}
     Q -- "It worked" --> OK["Working<br/>+ your note"]
     Q -- "It's broken" --> BR["Broken<br/>+ what went wrong"]
-    OK --> S[("status.json<br/>in the game repo")]
+    OK --> S[("marks<br/>in the game store")]
     BR --> S
     S --> B["BUILD.md<br/>Broken first"]
     B --> F["Someone fixes the<br/>workflow or action"]
@@ -125,7 +126,7 @@ flowchart TB
     subgraph Repo["Your game repo"]
         CFG["depthdriver.toml<br/><sub>style lock, models, protect list</sub>"]
         CONT["depthdriver/<br/><sub>types, recipes, lists, subjects</sub>"]
-        ST["status.json + BUILD.md"]
+        ST["marks + BUILD.md"]
         EX["export/<br/><sub>what the game loads</sub>"]
     end
     UI <-- "Wi-Fi" --> DD

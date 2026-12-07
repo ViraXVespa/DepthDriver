@@ -27,17 +27,30 @@ which `dd data changelog` renders as the readable markdown history the files
 store gets from git for free (see depthdriver/data/changelog.py). Migration
 between the two is `dd data migrate-store`.
 
+The backends also hold the game's Working / Broken marks — one document
+(schema `dd.status/1`), not subject records, so the seam gives it a face of
+its own (`read_marks` / `write_marks`) instead of bending it into the record
+shape. In the files backend the marks document is the readable `status.json`
+beside the subjects folder, the file it has always been; in the SQLite
+backend it is a document in the database, and every marks save appends to
+the same change record, so the changelog covers marks too. Marks used to be
+their own file store beside this seam; Vira folded them in on 2026-12-07
+for one storage system (issue #193, overruling the assessment in #188). A
+game whose marks still sit in a `status.json` beside a SQLite store has
+them moved in — verified, the old file kept as a backup — the first time
+the store opens (see `Store.migrate_marks`).
+
 What does NOT live in either backend, in both cases: approved asset files and
 lore source files (they sit under `subjects/<type>/<id>/` and
-`subjects/lore/<id>.md` on disk), the Working / Broken marks (`status.json`,
-its own small store), and generated artifacts (the export files, the Build
-list, the GPU lock). Those stay files whichever backend a game picks.
+`subjects/lore/<id>.md` on disk), and generated artifacts (the export files,
+the Build list, the GPU lock). Those stay files whichever backend a game picks.
 """
 from __future__ import annotations
 
 import json
 import sqlite3
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 INDEX_SCHEMA = "dd.subjects.index/1"
@@ -49,10 +62,10 @@ def _read(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _write(path: Path, doc: dict) -> None:
+def _write(path: Path, doc: dict, *, ensure_ascii: bool = True) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=ensure_ascii) + "\n", encoding="utf-8")
     tmp.replace(path)
 
 
@@ -140,6 +153,68 @@ def _summarize(old: dict | None, new: dict) -> list[str]:
     return lines
 
 
+def _marks_rows(doc: dict | None) -> int:
+    """How many mark rows a marks document holds (every scope but the schema line)."""
+    if not doc:
+        return 0
+    return sum(len(v) for k, v in doc.items() if k != "schema" and isinstance(v, dict))
+
+
+def _summarize_marks(old: dict | None, new: dict) -> list[str]:
+    """Plain-words lines for what one marks save changed, from the two documents.
+
+    The SQLite backend stores these in its change record, the way `_summarize`
+    does for subject saves, so the changelog can say who marked what working,
+    when — the history marks had no part of while they were their own store.
+    """
+    lines: list[str] = []
+    old = old or {}
+    for scope in sorted(set(old) | set(new)):
+        if scope == "schema":
+            continue
+        orows, nrows = old.get(scope) or {}, new.get(scope) or {}
+        for key in sorted(set(orows) | set(nrows)):
+            orow, nrow = orows.get(key) or {}, nrows.get(key) or {}
+            where = f"{scope}/{key}"
+            ostate, nstate = orow.get("state"), nrow.get("state")
+            if ostate != nstate:
+                if nstate:
+                    lines.append(f"{where} marked {nstate}" + (f" (was {ostate})" if ostate else ""))
+                else:
+                    lines.append(f"mark cleared on {where}")
+            onotes, nnotes = orow.get("notes") or [], nrow.get("notes") or []
+            if len(nnotes) > len(onotes):
+                lines.append(f"note added on {where}")
+            elif len(nnotes) < len(onotes):
+                lines.append(f"note deleted on {where}")
+            elif onotes != nnotes:
+                lines.append(f"notes changed on {where}")
+    if not lines:
+        lines.append("saved")
+    if len(lines) > MAX_CHANGE_LINES:
+        lines = lines[:MAX_CHANGE_LINES] + [f"and {len(lines) - MAX_CHANGE_LINES} more changes"]
+    return lines
+
+
+def _marks_by(old: dict | None, new: dict) -> str | None:
+    """Who made a marks change, where a changed row says so (its `by`, or a note's)."""
+    old = old or {}
+    for scope in sorted(set(old) | set(new)):
+        if scope == "schema":
+            continue
+        orows, nrows = old.get(scope) or {}, new.get(scope) or {}
+        for key in sorted(set(orows) | set(nrows)):
+            nrow = nrows.get(key) or {}
+            if (orows.get(key) or {}) == nrow:
+                continue
+            if nrow.get("by"):
+                return nrow["by"]
+            for note in reversed(nrow.get("notes") or []):
+                if note.get("by"):
+                    return note["by"]
+    return None
+
+
 class FilesBackend:
     """Today's store: one JSON record per subject plus `index.json`."""
 
@@ -191,6 +266,25 @@ class FilesBackend:
         raise ValueError("the files store keeps no change record: its history is the git "
                          "history of its record files, which is the readable changelog")
 
+    # ---- marks -------------------------------------------------------------------
+    @property
+    def marks_path(self) -> Path:
+        """The marks document's home in a file store: `status.json` beside the
+        subjects folder — the same readable file it has always been, now
+        reached through the seam instead of beside it."""
+        return self.subjects.parent / "status.json"
+
+    def read_marks(self) -> dict | None:
+        if not self.marks_path.is_file():
+            return None
+        return _read(self.marks_path)
+
+    def write_marks(self, doc: dict) -> None:
+        _write(self.marks_path, doc, ensure_ascii=False)
+
+    def has_marks(self) -> bool:
+        return _marks_rows(self.read_marks()) > 0
+
     def has_data(self) -> bool:
         """Any record on disk: a non-empty index, or a record file the index lost."""
         if self.rows():
@@ -237,6 +331,8 @@ class SqliteBackend:
                         "seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL,"
                         " subject TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL,"
                         " by_name TEXT, lines TEXT NOT NULL)")
+            con.execute("CREATE TABLE IF NOT EXISTS docs ("
+                        "name TEXT PRIMARY KEY, doc TEXT NOT NULL)")
             con.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema', ?)", (SQLITE_SCHEMA,))
             con.commit()
             row = con.execute("SELECT value FROM meta WHERE key = 'schema'").fetchone()
@@ -278,6 +374,33 @@ class SqliteBackend:
                         " VALUES (?, ?, ?, ?, ?, ?)",
                         (doc["updated"], doc["id"], doc["type"], doc["name"],
                          doc.get("updated_by") or None, json.dumps(_summarize(old, doc))))
+
+    # ---- marks -------------------------------------------------------------------
+    def read_marks(self) -> dict | None:
+        if not self.db_path.is_file():
+            return None
+        with self._lock:
+            row = self._connect().execute(
+                "SELECT doc FROM docs WHERE name = 'marks'").fetchone()
+        return json.loads(row[0]) if row else None
+
+    def write_marks(self, doc: dict) -> None:
+        """Store the marks document, with a change-record entry in the same
+        transaction — the marks get the store's history, so `dd data
+        changelog` covers who marked what, when."""
+        with self._lock, self._connect() as con:
+            row = con.execute("SELECT doc FROM docs WHERE name = 'marks'").fetchone()
+            old = json.loads(row[0]) if row else None
+            con.execute("INSERT INTO docs (name, doc) VALUES ('marks', ?) "
+                        "ON CONFLICT(name) DO UPDATE SET doc = excluded.doc",
+                        (json.dumps(doc, indent=2) + "\n",))
+            at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+            con.execute("INSERT INTO changes (at, subject, type, name, by_name, lines)"
+                        " VALUES (?, 'marks', 'marks', 'Marks', ?, ?)",
+                        (at, _marks_by(old, doc), json.dumps(_summarize_marks(old, doc))))
+
+    def has_marks(self) -> bool:
+        return _marks_rows(self.read_marks()) > 0
 
     def changes(self) -> list[dict]:
         """The whole change record, oldest first: seq, at, subject, type, name, by, lines."""

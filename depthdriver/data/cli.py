@@ -15,7 +15,7 @@ from pathlib import Path
 from depthdriver import NAME
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.load import load_game
-from depthdriver.core.backends import FilesBackend, SqliteBackend, copy_store, db_path_for
+from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
 from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, linked_flags, set_field,
@@ -216,10 +216,12 @@ def cmd_suggest_tags(args) -> int:
 def cmd_migrate_store(args) -> int:
     """Copy every subject record between the files store and the SQLite store.
 
-    The source is only read; the copy refuses when the target already holds
-    subjects, so two stores are never silently merged. Whichever store a game
-    uses day to day is still the game's `[storage]` choice — after migrating,
-    set it (or rely on the rule that a store with data keeps its backend).
+    The marks document moves with the records — one storage system, nothing
+    left behind in the old one. The source is only read; the copy refuses
+    when the target already holds subjects, or when both stores hold marks,
+    so two stores are never silently merged. Whichever store a game uses day
+    to day is still the game's `[storage]` choice — after migrating, set it
+    (or rely on the rule that a store with data keeps its backend).
     """
     try:
         root, _how = find_game(getattr(args, "game", None))
@@ -230,6 +232,11 @@ def cmd_migrate_store(args) -> int:
     files = FilesBackend(lay.subjects)
     sqlite = SqliteBackend(db_path_for(game, lay))
     source, target = (files, sqlite) if args.to == "sqlite" else (sqlite, files)
+    src_marks = source.read_marks()
+    if src_marks is not None and target.has_marks():
+        print(f"{NAME}: both stores hold marks; refusing to merge them. Clear the "
+              f"{target.kind} store's marks first, or leave the marks where they are.")
+        return 1
     try:
         count = copy_store(source, target)
     except ValueError as exc:
@@ -237,6 +244,13 @@ def cmd_migrate_store(args) -> int:
         return 1
     where = sqlite.db_path if args.to == "sqlite" else lay.subjects
     print(f"copied {count} subject(s) from the {source.kind} store to the {target.kind} store ({where})")
+    if src_marks is not None:
+        target.write_marks(src_marks)
+        if target.read_marks() != src_marks:
+            print(f"{NAME}: the marks did not survive the copy into the {target.kind} store; "
+                  f"the {source.kind} store is unchanged and still holds them")
+            return 1
+        print(f"copied {_marks_rows(src_marks)} mark row(s) and their notes into the {target.kind} store")
     print(f"the {source.kind} store is unchanged. To use the {target.kind} store from now on, "
           f"set backend = \"{target.kind}\" under [storage] in depthdriver.toml.")
     return 0
@@ -346,7 +360,7 @@ def add_parser(sub) -> None:
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
     x.set_defaults(fn=cmd_export)
-    m = d.add_parser("migrate-store", help="copy every subject record between the files store and the SQLite store (the target must be empty)")
+    m = d.add_parser("migrate-store", help="copy every subject record and the marks between the files store and the SQLite store (the target must be empty)")
     m.add_argument("--to", choices=("files", "sqlite"), required=True, help="which store to copy into")
     m.add_argument("--game", default=argparse.SUPPRESS)
     m.set_defaults(fn=cmd_migrate_store)

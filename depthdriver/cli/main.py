@@ -81,7 +81,7 @@ def cmd_init(args) -> int:
         print("  problem:", p)
     lay = Layout.real(game)
     if not game.problems and not lay.build.exists() and buildlist.write_if_changed(
-            lay.build, buildlist.game_markdown(game, Status(game, lay.status).load())):
+            lay.build, buildlist.game_markdown(game, Status(game, Store(game, lay)).load())):
         print(f"Wrote the Build list: {Layout.real(game).build.relative_to(dest).as_posix()}")
     print("Next: dd studio --simulate   (practice mode, nothing real runs)")
     return 1 if game.problems else 0
@@ -347,7 +347,7 @@ def cmd_build_list(args) -> int:
     game, _ = _game(args)
     lay = Layout.real(game)
     try:
-        marks = Status(game, lay.status).load()
+        marks = Status(game, Store(game, lay)).load()
     except ValueError as exc:
         raise SystemExit(f"{NAME}: {exc}") from None
     text = buildlist.game_markdown(game, marks)
@@ -359,7 +359,8 @@ def cmd_build_list(args) -> int:
 
 def cmd_status(args) -> int:
     game, _ = _game(args)
-    marks = Status(game, Layout.real(game).status).load()
+    lay = Layout.real(game)
+    marks = Status(game, Store(game, lay)).load()
     rows = 0
     for scope in ("workflows", "actions", "steps", "kinds", "instances"):
         for key, row in marks.get(scope, {}).items():
@@ -372,18 +373,20 @@ def cmd_status(args) -> int:
 
 
 def cmd_migrate(args) -> int:
-    """Move old type/step/pixel action marks to the pixelate kind mark (S3), and
-    remove the mirrored link copies the old store wrote (the data layer stores
-    a link once and computes the inverse when reading)."""
+    """Move a pre-unification status.json's marks into the store, move old
+    type/step/pixel action marks to the pixelate kind mark (S3), and remove
+    the mirrored link copies the old store wrote (the data layer stores a
+    link once and computes the inverse when reading)."""
     from depthdriver.core.status import migrate_pixel_marks
-    from depthdriver.core.store import Store
     from depthdriver.data import migrate_mirrored_links
 
     game, _ = _game(args)
-    moved = migrate_pixel_marks(game, Layout.real(game).status)
-    moved += migrate_mirrored_links(Store(game, Layout.real(game)))
+    store = Store(game, Layout.real(game))
+    moved = store.migrate_marks()
+    moved += migrate_pixel_marks(game, store)
+    moved += migrate_mirrored_links(store)
     if not moved:
-        print("Nothing to migrate: no type/step/pixel marks and no mirrored links left.")
+        print("Nothing to migrate: no marks to move into the store, no type/step/pixel marks and no mirrored links left.")
         return 0
     for line in moved:
         print(line)
@@ -472,7 +475,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_init)
     for name, fn, text in (("check", cmd_check, "validate the game's config, types, recipes and lists (offline)"),
                            ("doctor", cmd_doctor, "check this machine and the game; runs nothing"),
-                           ("migrate", cmd_migrate, "move old marks to their new homes and remove mirrored link copies")):
+                           ("migrate", cmd_migrate, "move pre-unification marks into the store, move old marks to their new homes and remove mirrored link copies")):
         s = sub.add_parser(name, help=text)
         s.add_argument("--game")
         s.set_defaults(fn=fn)

@@ -176,8 +176,10 @@ mostly prose in `design/`.
   `dd data migrate-store`. Both backends hold the same record documents and answer identically (one shared
   test suite runs against both); migration copies either way, losslessly, into an empty target only. The
   files keep their line-by-line git diffs; the database trades those for whole-or-nothing writes. Marks
-  (`status.json`), approved asset files and generated artifacts stay files under either backend. The user
-  guide is docs/STORAGE.md.
+  approved asset files and generated artifacts stay files under either backend. The user
+  guide is docs/STORAGE.md. (Revised 2026-12-07: the marks moved behind the same seam — a second
+  document kind beside the records, `status.json` in a file store, a document in the database under
+  SQLite with its changes in the change record. Vira's call, issue #193 overruling #188.)
 - Localized text: the record holds the **source language** text and a stable key
   (`item.ash_bell.desc`); translations live in `.po` files that DepthDriver reads and writes
   (`depthdriver/locale/<lang>.po`, or the game's own `scripts/data/locale/` via a path in `[locale]`).
