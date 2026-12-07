@@ -201,6 +201,10 @@ class WatchLock:
 
     def acquire(self) -> str | None:
         """None when the lock is ours; otherwise plain words naming the holder."""
+        # The folder beside the ledger may not exist yet on a fresh machine
+        # (nothing has run there); the ledger's own writes create it, and the
+        # lock — often the first thing a watch does — must too.
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         for _attempt in (1, 2):
             try:
                 fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
