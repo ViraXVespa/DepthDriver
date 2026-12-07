@@ -282,8 +282,8 @@ workflows:
   port: M5
   models: {plain: Hunyuan3D 2.0 multi-view fp16, files: [hunyuan3d-dit-v2-mv_fp16.safetensors]}
   family: hunyuan-mv
-  vram_mib: null
-  vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
+  vram_mib: 6216   # measured 2026-12-07 on the 16 GB card (four pictures, saved settings)
+  vram_est_mib: null
   inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:save, DD:seed, DD:steps]
 - id: hunyuan-2.0-mv-turbo
   kind: mesh
@@ -293,8 +293,8 @@ workflows:
   port: M5
   models: {plain: Hunyuan3D 2.0 multi-view turbo fp16, files: [hunyuan3d-dit-v2-mv-turbo_fp16.safetensors]}
   family: hunyuan-mv
-  vram_mib: null
-  vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
+  vram_mib: 10126   # measured 2026-12-07 on the 16 GB card (four pictures, saved settings)
+  vram_est_mib: null
   inputs: [DD:image, DD:image2, DD:image3, DD:image4, DD:save, DD:seed, DD:steps]
 - id: pixal3d-mv
   kind: mesh
