@@ -145,6 +145,11 @@
             ],
             "description": "Upper end of an estimated peak, used only when vram_mib is unknown. Never shown as measured."
           },
+          "native_px": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The side of the model's native square pool, in pixels: the model was made to generate about native_px x native_px pixels in total, in any aspect. Absent when the model is resolution-flexible. A run asked for far fewer pixels warns (never blocks)."
+          },
           "heavy": {
             "type": "boolean"
           },
