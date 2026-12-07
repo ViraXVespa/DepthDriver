@@ -128,7 +128,7 @@ class DerivationTests(unittest.TestCase):
         a sound ask for the audio kind, a motion ask for video, a texture
         ask for the tile. Kinds whose workflows have no prompt input (mesh,
         refine, denoise) carry none, and the review case keeps its question."""
-        expect = {"still": cases_mod.STILL_PROMPT, "multi-ref-still": cases_mod.STILL_PROMPT,
+        expect = {"still": cases_mod.STILL_PROMPT, "multi-ref-still": cases_mod.MULTI_REF_PROMPT,
                   "edit": cases_mod.EDIT_PROMPT, "inpaint": cases_mod.INPAINT_PROMPT,
                   "wang-tile": cases_mod.WANG_PROMPT, "review": cases_mod.REVIEW_ASK,
                   "tile": cases_mod.TILE_PROMPT, "audio": cases_mod.AUDIO_PROMPT,
@@ -148,6 +148,16 @@ class DerivationTests(unittest.TestCase):
         still = self.by_id["workflow:sdxl"]
         self.assertEqual(still.run["negative"], cases_mod.STILL_NEGATIVE)
         self.assertNotIn("white background", still.run["negative"])
+
+    def test_multi_ref_case_feeds_both_references(self):
+        """The multi-ref still's case feeds the two references its ask
+        needs, in slot order — the figure first, the card second — so a
+        dropped reference visibly changes the result. (Before this, the
+        case fed none and the saved graph had no reference inputs: the
+        label was the only multi-reference thing about it.)"""
+        case = self.by_id["workflow:klein-base-4b"]
+        self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
+        self.assertEqual(case.run["pictures"], ["silhouette", "card"])
 
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5

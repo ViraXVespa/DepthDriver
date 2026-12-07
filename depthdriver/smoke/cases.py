@@ -100,11 +100,27 @@ FRAMES_STRIP_PROMPT = ("A standing figure facing the camera, full body, one arm 
                        "position in every frame, plain background.")
 FRAMES_COUNT = 4
 
+# The multi-reference still's ask: a picture whose correct output needs
+# BOTH references the case feeds — the figure from the first (the
+# silhouette) and the four shapes from the second (the test card). A run
+# that drops either reference visibly loses half the picture, which is
+# what makes the case a proof of the reference path and not another
+# text-only still (the gap Vira flagged, 2026-12-07: the case was
+# labelled multi-reference but fed no references at all, and the saved
+# graph had no reference inputs to feed — both halves are fixed with
+# this PR; the graph now wires up to three reference slots the way the
+# Klein edit file does).
+MULTI_REF_PROMPT = ("The standing figure from the first reference picture, with the "
+                    "four flat shapes from the second reference picture arranged "
+                    "around it — a red square, a blue circle, a yellow triangle "
+                    "and a purple rectangle — on a plain magenta background, flat "
+                    "colours, simple shapes, clean edges, no text.")
+
 # Driver kind -> (prompt, negative). Kinds absent here have no prompt to
 # give: review asks REVIEW_ASK; mesh, refine and denoise take no text
 # prompt at all (their saved workflows have no prompt input).
 _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
-             "multi-ref-still": (STILL_PROMPT, STILL_NEGATIVE),
+             "multi-ref-still": (MULTI_REF_PROMPT, STILL_NEGATIVE),
              "edit": (EDIT_PROMPT, None),
              "inpaint": (INPAINT_PROMPT, None),
              "wang-tile": (WANG_PROMPT, None),
@@ -185,7 +201,8 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     kind = w["kind"]
     inputs = {i[3:] for i in w.get("inputs") or []}
     # Which fixture pictures the run feeds, by kind: a still is text-only (its
-    # base rigging); an edit works on the card; a multi-view mesh gets a
+    # base rigging); a multi-ref still gets the two references its ask
+    # needs; an edit works on the card; a multi-view mesh gets a
     # genuinely different view per slot it declares (front, left, back,
     # right — the same figure drawn four ways, never one view four times);
     # a refine also gets a mesh of the same figure its picture shows; a
@@ -194,6 +211,11 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     pictures: list[str] = []
     if kind in ("edit", "review"):
         pictures = ["card"]
+    elif kind == "multi-ref-still":
+        # Two references, in slot order: the figure (DD:image) and the
+        # card (DD:image2) — the ask above needs both. A third slot
+        # stays empty and is dropped at run time, as in production.
+        pictures = ["silhouette", "card"]
     elif kind == "denoise":
         # The noised card, never the clean one: denoising a clean picture
         # proves almost nothing. The judge compares the flat areas' noise
