@@ -17,6 +17,10 @@ milestones:
   M7: "Animation, rigging, 2D frames, image-to-video"
   M8: "Sound, Godot export, Preview v1"
   M9: "Switch-over for existing users"
+# Milestone states are mechanical, not a judgment call: planned = nothing done yet,
+# in-progress = at least one piece done and not all, done = every piece done. A piece
+# counts as done by the item rule below (workflows: saved; actions: wired; spec items:
+# status done). Update a milestone's state in the same change that crosses its line.
 milestone_states:
   M1: done
   M2: done
@@ -24,8 +28,8 @@ milestone_states:
   M4: in-progress
   M5: in-progress
   M6: in-progress
-  M7: planned
-  M8: planned
+  M7: in-progress
+  M8: in-progress
   M9: planned
   M10: done
 items:
