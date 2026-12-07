@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**93 of 113 pieces of work are done (82%).**
+**94 of 113 pieces of work are done (83%).**
 
-████████████████░░░░ 82%
+█████████████████░░░ 83%
 
-- Spec items: 36 of 48 done (9 open, 1 in progress, 2 pending verification).
+- Spec items: 37 of 48 done (9 open, 1 in progress, 1 pending verification).
 - Workflows: 29 of 31 saved.
 - Actions: 28 of 34 wired.
 
@@ -19,7 +19,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M1 | Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI | Done | ██████████ 1 of 1 done |
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
 | M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 27 of 27 done |
-| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | █████████░ 26 of 30 done |
+| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | █████████░ 27 of 30 done |
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ███████░░░ 6 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
@@ -27,49 +27,48 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M8 | Sound, Godot export, Preview v1 | In Progress | ███░░░░░░░ 2 of 6 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (20)
+## What remains (19)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
-### M3 (4)
+### M3 (3)
 
 1. **Studio actions on the drivers** — needs a GPU / ComfyUI (`studio-drivers`, roadmap only, in progress): The pipeline steps exist as library calls and `dd run` (depthdriver/drivers/: run, review, tune, proportion, mesh and refine, views, animate, rig, finish; export/godot/tileset). Wire each studio action to its driver in real mode as its milestone lands; until then real mode answers "Not set up yet".
 2. **Reference-image tools (IPAdapter and similar)** — needs a GPU / ComfyUI (`reference-tools`, roadmap only): Picture actions can take a reference picture through IPAdapter or similar tools where one applies, so a generated still can follow a reference for character, style or composition. This also fills the known gap that Klein, Krea and Z-Image stills are text-only by file today: reference support for those needs new saved graphs. Try klein's own reference inputs first (SpriteKiln audit 2026-12-06): klein is an edit model, so a klein still/edit workflow with reference inputs is the cheapest path — SpriteKiln's suite has no IPAdapter anywhere. Keep IPAdapter for models that genuinely need it. No weights or reference pictures are ever committed. Real confirmation needs the custom node and models in ComfyUI on a real card.
-3. **Stable Diffusion available as a picture model** — needs a GPU / ComfyUI (`stable-diffusion`, roadmap only, pending verification): Stable Diffusion is available as a picture model through DepthDriver, in all three versions — SD 1.5, SDXL and SD3 — each as a model-picker setup selectable for the hardware profiles it fits (8gb, 12gb, 16gb, 24gb; the picker shows Fits / Tight / Heavy / Too big / Size not measured per setup, as for every other model). SDXL is the default version: the picker preselects it, and picture actions use it when no version is specified. Each version gets a saved ComfyUI workflow (picture from a description, plus an edit variant) with DD:* titles and a catalog entry naming the checkpoint and VAE files, so picture actions can run on Stable Diffusion where it fits. SDXL is also a candidate for the starter-model question. No weights are ever committed; checkpoint files live on the person's own PC. Wiring is verifiable in practice mode; real confirmation needs ComfyUI plus the checkpoints on a real card.
-4. **Measure the estimated peaks** — needs a GPU / ComfyUI (`measure-estimates`, roadmap only): Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8. Every setup named here is measurable on the 16 GB baseline card. Qwen Image bf16 is not: its weights alone are over 16 GB (docs/VRAM.md), so its measured peak waits for a bigger card — it left the roadmap with the other-hardware work on 2026-12-07 and is recorded in docs/FUTURE-WORK.md.
+3. **Measure the estimated peaks** — needs a GPU / ComfyUI (`measure-estimates`, roadmap only): Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8. Every setup named here is measurable on the 16 GB baseline card. Qwen Image bf16 is not: its weights alone are over 16 GB (docs/VRAM.md), so its measured peak waits for a bigger card — it left the roadmap with the other-hardware work on 2026-12-07 and is recorded in docs/FUTURE-WORK.md.
 
 ### M4 (3)
 
-5. **Opt-in anonymous telemetry (far future, after benchmarks)** — no hardware needed (`telemetry`, roadmap only): Optional and off by default: a user who opts in shares anonymous numbers only (a hardware hash, which models ran and their VRAM, generation speed, tune iteration counts and pass / fail results) to feed the community hardware recommendations and benchmarks. Privacy first: no prompts, pictures, names or game content, easy to turn off, and every report readable before it is sent. Far future; comes after benchmarks; not designed yet.
-6. **Auto-tune matches a source picture** — needs a GPU / ComfyUI (`tune-source-match`, roadmap only, pending verification): Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating a sentence that already missed. Built with the M4 picture-check wiring: `drivers/proportion.source_match` reads the pose of both silhouettes and `drivers/tune.run_tune` (given the starting picture as `source`) records one sentence per drifted reading in the tune report, once per run and never for a reading the checklist already failed that turn. The sentences name the drift only; they drive no edit. Confirmation outstanding (status pending-verification, 2026-12-07): the wiring is built and unit-tested, but a full live tune run has never been done — Batch 1's live smoke exercised review and reference, not tune — and the PR #124 cancel spot-checks for tune and review are still owed. This item is done when a live tune run against a source picture has recorded its match sentences on a real card and those cancel spot-checks have passed.
-7. **Benchmarks for model setups** — needs a GPU / ComfyUI (`benchmarks`, roadmap only): A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Planned; design in progress.
+4. **Opt-in anonymous telemetry (far future, after benchmarks)** — no hardware needed (`telemetry`, roadmap only): Optional and off by default: a user who opts in shares anonymous numbers only (a hardware hash, which models ran and their VRAM, generation speed, tune iteration counts and pass / fail results) to feed the community hardware recommendations and benchmarks. Privacy first: no prompts, pictures, names or game content, easy to turn off, and every report readable before it is sent. Far future; comes after benchmarks; not designed yet.
+5. **Auto-tune matches a source picture** — needs a GPU / ComfyUI (`tune-source-match`, roadmap only, pending verification): Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating a sentence that already missed. Built with the M4 picture-check wiring: `drivers/proportion.source_match` reads the pose of both silhouettes and `drivers/tune.run_tune` (given the starting picture as `source`) records one sentence per drifted reading in the tune report, once per run and never for a reading the checklist already failed that turn. The sentences name the drift only; they drive no edit. Confirmation outstanding (status pending-verification, 2026-12-07): the wiring is built and unit-tested, but a full live tune run has never been done — Batch 1's live smoke exercised review and reference, not tune — and the PR #124 cancel spot-checks for tune and review are still owed. This item is done when a live tune run against a source picture has recorded its match sentences on a real card and those cancel spot-checks have passed.
+6. **Benchmarks for model setups** — needs a GPU / ComfyUI (`benchmarks`, roadmap only): A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Planned; design in progress.
 
 ### M5 (1)
 
-8. **Multi-angle views in one generation** — needs a GPU / ComfyUI (`multi-angle-gen`, roadmap only): One image generation produces the angles a turnaround needs (for example front, side and back) instead of one generation per angle, so the views match each other. The design is open: one workflow that emits all angles, or one call that runs the angles together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring the west views is a free consistency win for any per-angle approach. Feeds the turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a deterministic guide render per angle conditions the redraw, so the views share geometry; the one-pass LoRA candidates remain alternatives for the redraw step. This item stays open until the real workflow runs on a real card.
+7. **Multi-angle views in one generation** — needs a GPU / ComfyUI (`multi-angle-gen`, roadmap only): One image generation produces the angles a turnaround needs (for example front, side and back) instead of one generation per angle, so the views match each other. The design is open: one workflow that emits all angles, or one call that runs the angles together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring the west views is a free consistency win for any per-angle approach. Feeds the turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a deterministic guide render per angle conditions the redraw, so the views share geometry; the one-pass LoRA candidates remain alternatives for the redraw step. This item stays open until the real workflow runs on a real card.
 
 ### M7 (7)
 
-9. **2D cutout rig from one character picture** — needs a GPU / ComfyUI (`cutout-rig`, roadmap only): One finished character picture becomes a 2D cutout rig (SpriteKiln audit 2026-12-06, its workflow 27; SpriteKiln is GPL v3.0 — ideas only, reimplement from scratch, never copy its code or workflow JSON). The recipe, designed in docs/design/cutout-rig.md: name the parts in back-to-front draw order → a segmentation model finds each named part → an edit model redraws each part complete, including the areas hidden behind other parts (visible pixels stay as in the original; unclaimed pixels go to a rest layer at the back) → out: full-canvas aligned layers (one PNG per part, stacking back into the original) plus parts data with each part's box, draw order and pivot guess, importable into an engine 2D skeleton (Godot Skeleton2D). This is the 2D counterpart of the 3D rig route, not a replacement for it, and it composes with the paper-doll work in docs/design/bricks.md: the paper-doll layers worn/held extras over a whole base, while a cutout rig cuts the base itself into moving parts — their layer/parts data shapes should stay alike. Future M7 pass only: needs segmentation and edit-model runs in ComfyUI on a real card; no action, workflow or scaffolding is built by the design note that recorded this item.
-10. **Frames for a flat effect or object** — workflow not saved yet, needs a GPU / ComfyUI (`frames-2d`, frames)
-11. **Short video from a picture (Wan 2.2 5B)** — workflow not saved yet, needs a GPU / ComfyUI (`wan2.2-ti2v-5b`, video)
-12. **Make the animation** — action not wired yet, needs a GPU / ComfyUI (`animate`)
-13. **Make flat frames** — action not wired yet, needs a GPU / ComfyUI (`flatanim`)
-14. **Prepare a video seed** — action not wired yet, needs a GPU / ComfyUI (`i2v`)
-15. **Make the worn pictures** — action not wired yet, needs a GPU / ComfyUI (`overlay`)
+8. **2D cutout rig from one character picture** — needs a GPU / ComfyUI (`cutout-rig`, roadmap only): One finished character picture becomes a 2D cutout rig (SpriteKiln audit 2026-12-06, its workflow 27; SpriteKiln is GPL v3.0 — ideas only, reimplement from scratch, never copy its code or workflow JSON). The recipe, designed in docs/design/cutout-rig.md: name the parts in back-to-front draw order → a segmentation model finds each named part → an edit model redraws each part complete, including the areas hidden behind other parts (visible pixels stay as in the original; unclaimed pixels go to a rest layer at the back) → out: full-canvas aligned layers (one PNG per part, stacking back into the original) plus parts data with each part's box, draw order and pivot guess, importable into an engine 2D skeleton (Godot Skeleton2D). This is the 2D counterpart of the 3D rig route, not a replacement for it, and it composes with the paper-doll work in docs/design/bricks.md: the paper-doll layers worn/held extras over a whole base, while a cutout rig cuts the base itself into moving parts — their layer/parts data shapes should stay alike. Future M7 pass only: needs segmentation and edit-model runs in ComfyUI on a real card; no action, workflow or scaffolding is built by the design note that recorded this item.
+9. **Frames for a flat effect or object** — workflow not saved yet, needs a GPU / ComfyUI (`frames-2d`, frames)
+10. **Short video from a picture (Wan 2.2 5B)** — workflow not saved yet, needs a GPU / ComfyUI (`wan2.2-ti2v-5b`, video)
+11. **Make the animation** — action not wired yet, needs a GPU / ComfyUI (`animate`)
+12. **Make flat frames** — action not wired yet, needs a GPU / ComfyUI (`flatanim`)
+13. **Prepare a video seed** — action not wired yet, needs a GPU / ComfyUI (`i2v`)
+14. **Make the worn pictures** — action not wired yet, needs a GPU / ComfyUI (`overlay`)
 
 ### M8 (4)
 
-16. **Preview, first version** — needs a GPU / ComfyUI (`preview-v1`): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR
-17. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
-18. **Preview in the game** — action not wired yet, needs a GPU / ComfyUI (`preview`)
-19. **Make a sound** — action not wired yet, needs a GPU / ComfyUI (`sound`)
+15. **Preview, first version** — needs a GPU / ComfyUI (`preview-v1`): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR
+16. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
+17. **Preview in the game** — action not wired yet, needs a GPU / ComfyUI (`preview`)
+18. **Make a sound** — action not wired yet, needs a GPU / ComfyUI (`sound`)
 
 ### Not scheduled (1)
 
-20. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
+19. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
 
-## What's done (93)
+## What's done (94)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -107,11 +106,12 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Shade steps** (`shade-steps`, action)
 - [x] **Recover the real pixel grid** (`unfake`, action)
 
-### M3 (26)
+### M3 (27)
 
 - [x] **Commercially usable starter model** (`starter-model`, roadmap only)
 - [x] **Mark the model too** (`mark-the-model`, roadmap only)
 - [x] **Neural denoise (SCUNet)** (`scunet-denoise`, roadmap only)
+- [x] **Stable Diffusion available as a picture model** (`stable-diffusion`, roadmap only)
 - [x] **Model picker shows what fits** (`picker-fit`, roadmap only)
 - [x] **Picture from a description (Qwen Image)** (`qwen-int8`, workflow, still)
 - [x] **Change a picture (Qwen Image)** (`qwen-int8-edit`, workflow, edit)
