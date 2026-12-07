@@ -521,7 +521,7 @@ class Guards(unittest.TestCase):
         code, out = api.handle("POST", "/api/studio/jobs", {"cmd": "generate", "subject": "hero", "step": "body", "args": {}})
         self.assertEqual((code, out.get("gate"), out.get("blocked_by")), (409, "steps", "start"))
 
-    def test_real_mode_not_set_up_but_export_works(self):
+    def test_real_mode_actions_wired_and_export_works(self):
         api = make_api(self.game, False)
         w = Walk(api, "real")
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
@@ -537,7 +537,7 @@ class Guards(unittest.TestCase):
         self.assertNotIn("wang", unwired)
         self.assertNotIn("guide-redraw", unwired)
         self.assertNotIn("sound", unwired)
-        self.assertIn("preview", unwired)
+        self.assertNotIn("preview", unwired)
         # Export is real in M1: with every step approved it writes the game contract.
         w.finish("gold", "start")
         w.fill("gold", w.row("gold", "art"))
@@ -551,13 +551,12 @@ class Guards(unittest.TestCase):
         code, out = w.call("POST", "/jobs", {"cmd": "sound", "subject": "gold", "step": "stats", "args": {}})
         self.assertEqual(code, 400)
         self.assertIn("Cue is required", out["error"])
-        # Preview is the one action nobody has ported yet: its dispatch still
-        # answers "Not set up yet" (the WiredActions guard holds the dispatch
-        # and the catalog together for every action).
-        from depthdriver.studio.backend import NotWired
-
-        with self.assertRaises(NotWired):
-            api.b.body_for("preview", "gold", {})
+        # Preview was the last action ported (M8): the unwired list is
+        # empty — no action answers "Not set up yet" any more — and its
+        # dispatch answers with a job body like every other action's (the
+        # WiredActions guard holds the dispatch and the catalog together).
+        self.assertEqual(unwired, [])
+        self.assertTrue(callable(api.b.body_for("preview", "gold", {})))
         doc = api.b.store.load("gold")
         doc.setdefault("studio", {}).setdefault("steps", {})["stats"] = {"done_at": "2026-01-01T00:00:00"}
         api.b.store.save(doc, propagate=False)

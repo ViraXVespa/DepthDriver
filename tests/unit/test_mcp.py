@@ -265,7 +265,9 @@ class McpCase(unittest.TestCase):
         self.assertTrue(all("label" in a and "wired" in a for a in actions["actions"]))
         wired = self.call("catalog_actions", {"wired_only": True, "limit": 100})
         self.assertTrue(all(a["wired"] for a in wired["actions"]))
-        self.assertLess(wired["total"], actions["total"])
+        # Every action is wired now (preview was the last, M8): the
+        # wired-only listing is the whole catalog.
+        self.assertEqual(wired["total"], actions["total"])
         workflows = self.call("catalog_workflows", {"limit": 100})
         self.assertGreater(workflows["total"], 5)
         self.assertTrue(all("fit" in w for w in workflows["workflows"]))
