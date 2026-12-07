@@ -39,25 +39,38 @@ ordering actually caused, against what the selection order would have cost.
 
 Runs happen in a scratch game DepthDriver builds for itself from the starter
 template, so a smoke run never touches a real game's subjects. The pictures it
-feeds in (a colour test card, a mask, a guide silhouette, a small mesh) are
-synthetic and made fresh each sweep. What a run makes does not stay in the
-scratch game — see "Kept outputs" below.
+feeds in (a colour test card, a mask, a guide silhouette, the same figure
+drawn from four sides, two material pictures, a small mesh and a mesh of the
+figure itself) are synthetic and made fresh each sweep. What a run makes
+does not stay in the scratch game — see "Kept outputs" below.
 
-The cases also say exactly what to draw. A still case never sends a bare
-"object" the model is free to invent: stills all ask for one canonical
-picture (a single red glass potion bottle with a round body and a cork
-stopper, on a plain white background), so different models' results compare
-apples-to-apples; the edit and inpaint cases get an instruction tied to the
-test card they receive (change exactly one named shape, keep the rest), and
-the Wang workflow case a concrete blend instruction. The generate and icon
-action subjects name the same bottle in their Look. The wording lives in
-the case layer (`depthdriver/smoke/cases.py`, with the action subjects'
-descriptions in `depthdriver/catalog/smoke.yaml`) and is part of each
-case's fingerprint — change an ask and that case's earlier results read
-stale and re-run. Cases whose workflows take no text prompt at all (mesh,
-refine, SCUNet denoise) have no ask to give; the tile, frames, video and
-audio cases still inherit the recipe's ask for now and are reworked
-separately, together with the fixtures and judges they pair with.
+The cases also say exactly what to ask for — each kind in its own words,
+never the still-life ask sent to every model unchanged. A still case never
+sends a bare "object" the model is free to invent: stills all ask for one
+canonical picture (a single red glass potion bottle with a round body and a
+cork stopper, on a plain white background), so different models' results
+compare apples-to-apples; the edit and inpaint cases get an instruction tied
+to the test card they receive (change exactly one named shape, keep the
+rest), and the Wang workflow case a concrete blend instruction over two
+different material pictures. The tile case asks for a texture (a named
+material, edge to edge, nothing centred), the audio case names a sound, and
+the video case gets the silhouette as its first frame with a motion ask in
+production's video words. The guide-redraw case's ask describes the guide
+fixture's own figure — the pattern the Batch 5 confirmation proved (a prompt
+describing the guide's subject scored 0.901 against it; the inherited
+still-life ask scored down at the no-conditioning baseline) — and the
+frames-2d case asks for a strip of frames the way the flatanim handler asks,
+and is judged as a strip. The generate and icon action subjects name the
+same bottle in their Look, and the tile action's ask names the material it
+is making (the handler composes it in), so a subject's grass and stone are
+made from different asks. The wording lives in the case layer
+(`depthdriver/smoke/cases.py`, with the action subjects' descriptions in
+`depthdriver/catalog/smoke.yaml`) and is part of each case's fingerprint —
+change an ask and that case's earlier results read stale and re-run. Cases
+whose workflows take no text prompt at all (mesh, refine, SCUNet denoise)
+have no ask to give; their inputs carry the same discipline instead (a
+multi-view build gets four genuinely different views, a refine gets a
+picture and a mesh of the same figure).
 
 ## The watch: smoke in the background (`dd smoke --watch`)
 
@@ -126,6 +139,15 @@ Cases come from the catalogs, so coverage is automatic:
   the keep rules. Those are declared by hand in
   `depthdriver/catalog/smoke.yaml`, one data file, next to the other catalogs.
   The same file holds per-workflow overrides (a size, a skip with its reason).
+  Two cases cover handlers no workflow case reaches: flatanim (its strip ask
+  is the handler's own composition, not the frames workflow's) and i2v (the
+  video-seed preparation). A case whose step sits deep in a type's chain is
+  walked there the way a person walks it — earlier steps filled and finished,
+  and a step that finishes on an approved mesh gets one built and approved
+  by the walk. One known state rides on that walk: the character chain
+  crosses the body step's measure gates, which fail on the scratch subject's
+  sample-filled measures — the same finding that keeps the body case red,
+  triaged separately; the smooth and i2v cases record it until it is fixed.
 
 ## Verdicts
 
@@ -145,9 +167,16 @@ Picture checks reuse what exists: the output decodes, its dimensions are what
 was asked for, it is not blank, and its mean saturation clears a floor when
 colour is expected — the grayscale bug is the founding example. Tiles add the
 seam score, guide redraws add the guide checker, meshes are parsed and
-measured with the one-body judge's numbers recorded. Every verdict carries
-its `notProven` list: a passing smoke proves the rigging works, never that a
-picture looks right.
+measured with the one-body judge's numbers recorded. A frames strip is
+judged as a strip: the picture checks on the whole canvas, then it must
+slice into the asked-for frames with a figure in every one — guide-keeping
+stays the guide-redraw case's proof, with the guide checker's bars unmoved.
+The review case's answer is checked against the test card's known content:
+a reply that never names the card's shapes and colours has not seen the
+card, however fluent it reads (the check reads the words named, not whether
+each colour is paired with the right shape — that stays in its `notProven`).
+Every verdict carries its `notProven` list: a passing smoke proves the
+rigging works, never that a picture looks right.
 
 ## The ledger and coverage
 

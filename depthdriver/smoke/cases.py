@@ -19,6 +19,7 @@ from pathlib import Path
 
 from depthdriver import PKG_DIR, shared, yamlio
 from depthdriver.core import catalog
+from depthdriver.smoke import fixtures
 
 DECL_FILE = PKG_DIR / "catalog" / "smoke.yaml"
 SEED = 4242
@@ -61,26 +62,68 @@ INPAINT_PROMPT = ("Fill the masked centre with the plain green background, match
                   "the rest of the picture. Keep the red square, the blue circle, "
                   "the yellow triangle and the purple rectangle exactly as they are, "
                   "and add nothing new.")
-# The Wang workflow case blends its two input pictures across the mask.
-# Known limit, flagged rather than fixed here: the case feeds the same test
-# card as both "materials", where production blends two different material
-# pictures — so this ask can only prove the blend runs, not that two real
-# materials blend. Two-material fixtures are a separate fix.
+# The Wang workflow case blends its two input pictures across the mask —
+# two different material fixtures (grass and stone), the way production
+# blends two different material pictures.
 WANG_PROMPT = ("Blend the two pictured surfaces into one seamless transition, top-down, "
                "even light, the join soft and gradual, fills the whole frame, "
                "no objects, no text.")
+# The tile workflow case makes a texture, so its ask is a texture ask: a
+# named material, edge to edge — close to the opposite of the still-life
+# ask ("one object, centred") it used to inherit.
+TILE_PROMPT = ("A seamless grass texture, top-down, filling the whole frame "
+               "edge to edge, even light, no objects, no text.")
+# The audio case's ask names a sound, in sound words — the model makes
+# noise, not a picture, and is judged on whether a sound came back.
+AUDIO_PROMPT = "A short wooden door creak, then a soft thud."
+# The video case's first frame is the silhouette fixture, and its ask is
+# that figure in motion — production's video words ("a short video clip,
+# the action, in place, locked camera") with the figure as the subject.
+VIDEO_PROMPT = ("A short video clip of a standing figure walking in place, "
+                "arms swinging gently, in place, locked camera, the figure "
+                "stays centred, plain magenta background.")
+# The guide-redraw case's ask describes the guide fixture's own figure —
+# the Batch 5 pattern: the prompt that scored 0.901 against a guide
+# described the guide's subject (pose class, figure type, ground), while
+# the inherited still-life ask ("this object, three-quarter view, flat
+# magenta background") pulled away from the guide on all three at once.
+GUIDE_REDRAW_PROMPT = ("A standing figure facing the camera, full body, one arm "
+                       "raised and one arm lowered, plain light grey background.")
+# The frames-2d case asks the way the flatanim handler asks: the subject
+# named first, then the strip words — one horizontal strip of frames of
+# the same subject. The count here, the run's `frames` and the declared
+# size in smoke.yaml are one fact in three places: 4 frames.
+FRAMES_STRIP_PROMPT = ("A standing figure facing the camera, full body, one arm raised "
+                       "and one arm lowered, drawn as one horizontal strip of 4 "
+                       "animation frames of the same subject, side by side in order, "
+                       "evenly spaced, the subject the same size and in the same "
+                       "position in every frame, plain background.")
+FRAMES_COUNT = 4
 
-# Driver kind -> (prompt, negative). Kinds absent here keep no prompt of
-# their own in this pass: review asks REVIEW_ASK; mesh, refine and denoise
-# take no text prompt at all (their saved workflows have no prompt input),
-# so there is nothing to write for them; and the tile, frames, video and
-# audio kinds keep the inherited recipe ask for now — their asks are being
-# reworked separately, together with the fixtures and judges they pair with.
+# Driver kind -> (prompt, negative). Kinds absent here have no prompt to
+# give: review asks REVIEW_ASK; mesh, refine and denoise take no text
+# prompt at all (their saved workflows have no prompt input).
 _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
              "multi-ref-still": (STILL_PROMPT, STILL_NEGATIVE),
              "edit": (EDIT_PROMPT, None),
              "inpaint": (INPAINT_PROMPT, None),
-             "wang-tile": (WANG_PROMPT, None)}
+             "wang-tile": (WANG_PROMPT, None),
+             "tile": (TILE_PROMPT, None),
+             "audio": (AUDIO_PROMPT, None),
+             "video": (VIDEO_PROMPT, None)}
+
+# Per-workflow asks, where two workflows of one kind need different words:
+# both frames workflows condition on the guide, but one redraws it as a
+# single drawing and the other draws a strip of frames from it.
+_WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
+                 "frames-2d": FRAMES_STRIP_PROMPT}
+
+# Per-workflow judges, where a kind's usual judge does not fit what the
+# workflow makes: frames-2d's product is a strip of frames, and a single
+# figure's silhouette check is a bar no correct strip can clear — the
+# strip judge checks the strip as a strip. Guide-keeping proof stays
+# with guide-redraw, whose case keeps the guide judge and its bars.
+_WORKFLOW_JUDGE = {"frames-2d": "strip"}
 
 
 @dataclass
@@ -142,8 +185,12 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     kind = w["kind"]
     inputs = {i[3:] for i in w.get("inputs") or []}
     # Which fixture pictures the run feeds, by kind: a still is text-only (its
-    # base rigging); an edit works on the card; a multi-view mesh gets a view
-    # per slot it declares; a refine also gets the fixture mesh to refine.
+    # base rigging); an edit works on the card; a multi-view mesh gets a
+    # genuinely different view per slot it declares (front, left, back,
+    # right — the same figure drawn four ways, never one view four times);
+    # a refine also gets a mesh of the same figure its picture shows; a
+    # video gets the silhouette as its first frame, the way production's
+    # video path feeds a subject's picture.
     pictures: list[str] = []
     if kind in ("edit", "denoise", "review"):
         pictures = ["card"]
@@ -152,19 +199,32 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     elif kind == "frames":
         pictures = ["guide"]
     elif kind == "wang-tile":
-        pictures = ["card", "card"]
+        pictures = ["grass", "stone"]
     elif kind == "mesh":
-        pictures = ["silhouette"] * (4 if "image4" in inputs else 1)
+        pictures = (["view_front", "view_left", "view_back", "view_right"]
+                    if "image4" in inputs else ["silhouette"])
     elif kind == "refine":
         pictures = ["silhouette"]
+    elif kind == "video":
+        pictures = ["silhouette"]
     prompt, negative = _KIND_ASK.get(kind, (None, None))
+    if w["id"] in _WORKFLOW_ASK:
+        prompt = _WORKFLOW_ASK[w["id"]]
     if kind == "review":
         prompt = REVIEW_ASK
     run = {"driver_kind": kind, "workflow": w["id"], "size": _run_size(w, decl),
            "pictures": pictures, "mask": "mask" if "mask" in inputs and kind in ("inpaint", "wang-tile") else None,
-           "mesh": "mesh" if kind == "refine" else None,
+           "mesh": "figure_mesh" if kind == "refine" else None,
            "prompt": prompt,
            "seconds": 2.0 if kind == "audio" else None}
+    if kind == "review":
+        # The review judge's expectation: the words a correct answer to
+        # REVIEW_ASK names, from the card fixture the case feeds. Part of
+        # the definition, so a card change re-proves the case.
+        run["expect"] = {"shapes": list(fixtures.CARD_SHAPES),
+                         "colours": list(fixtures.CARD_COLOURS)}
+    if w["id"] == "frames-2d":
+        run["frames"] = FRAMES_COUNT
     # Only a case that overrides the recipe's negative carries the key: the
     # run dict is fingerprinted, and a case whose ask did not change must
     # keep the fingerprint it already had.
@@ -176,7 +236,8 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     files = tuple((w.get("models") or {}).get("files") or [])
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
-                judge=_KIND_JUDGE.get(kind, "picture"), skip=(decl.get("skip") or None),
+                judge=_WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture")),
+                skip=(decl.get("skip") or None),
                 run=run, fingerprint=_hash(payload))
 
 

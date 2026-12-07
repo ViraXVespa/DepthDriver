@@ -8603,13 +8603,13 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:flatanim",
         "entry": null,
         "flagged": 0,
         "id": "flatanim",
         "label": "Make flat frames",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8643,13 +8643,13 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:i2v",
         "entry": null,
         "flagged": 0,
         "id": "i2v",
         "label": "Prepare a video seed",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8894,7 +8894,9 @@
     ],
     "cases": {
       "action:body": "never",
+      "action:flatanim": "never",
       "action:generate": "never",
+      "action:i2v": "never",
       "action:icon": "never",
       "action:smooth": "never",
       "action:tile": "never",
@@ -8933,10 +8935,10 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 36,
+      "never": 38,
       "not-wired": 2,
       "skipped": 2,
-      "uncovered": 26
+      "uncovered": 24
     },
     "covered": 0,
     "flagged": 0,
@@ -9625,10 +9627,10 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "silhouette",
-            "silhouette",
-            "silhouette",
-            "silhouette"
+            "view_front",
+            "view_left",
+            "view_back",
+            "view_right"
           ],
           "prompt": null
         },
@@ -9647,10 +9649,10 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "silhouette",
-            "silhouette",
-            "silhouette",
-            "silhouette"
+            "view_front",
+            "view_left",
+            "view_back",
+            "view_right"
           ],
           "prompt": null
         },
@@ -9669,10 +9671,10 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "silhouette",
-            "silhouette",
-            "silhouette",
-            "silhouette"
+            "view_front",
+            "view_left",
+            "view_back",
+            "view_right"
           ],
           "prompt": null
         },
@@ -9688,7 +9690,7 @@
       {
         "ask": {
           "mask": null,
-          "mesh": "mesh",
+          "mesh": "figure_mesh",
           "negative": null,
           "pictures": [
             "silhouette"
@@ -9707,7 +9709,7 @@
       {
         "ask": {
           "mask": null,
-          "mesh": "mesh",
+          "mesh": "figure_mesh",
           "negative": null,
           "pictures": [
             "silhouette"
@@ -9748,7 +9750,7 @@
           "mesh": null,
           "negative": null,
           "pictures": [],
-          "prompt": null
+          "prompt": "A seamless grass texture, top-down, filling the whole frame edge to edge, even light, no objects, no text."
         },
         "case": "workflow:tile-seamless",
         "entry": null,
@@ -9765,8 +9767,8 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "card",
-            "card"
+            "grass",
+            "stone"
           ],
           "prompt": "Blend the two pictured surfaces into one seamless transition, top-down, even light, the join soft and gradual, fills the whole frame, no objects, no text."
         },
@@ -9787,7 +9789,7 @@
           "pictures": [
             "guide"
           ],
-          "prompt": null
+          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, drawn as one horizontal strip of 4 animation frames of the same subject, side by side in order, evenly spaced, the subject the same size and in the same position in every frame, plain background."
         },
         "case": "workflow:frames-2d",
         "entry": null,
@@ -9806,7 +9808,7 @@
           "pictures": [
             "guide"
           ],
-          "prompt": null
+          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, plain light grey background."
         },
         "case": "workflow:guide-redraw",
         "entry": null,
@@ -9822,8 +9824,10 @@
           "mask": null,
           "mesh": null,
           "negative": null,
-          "pictures": [],
-          "prompt": null
+          "pictures": [
+            "silhouette"
+          ],
+          "prompt": "A short video clip of a standing figure walking in place, arms swinging gently, in place, locked camera, the figure stays centred, plain magenta background."
         },
         "case": "workflow:wan2.2-ti2v-5b",
         "entry": null,
@@ -9840,7 +9844,7 @@
           "mesh": null,
           "negative": null,
           "pictures": [],
-          "prompt": null
+          "prompt": "A short wooden door creak, then a soft thud."
         },
         "case": "workflow:stable-audio-3",
         "entry": null,
