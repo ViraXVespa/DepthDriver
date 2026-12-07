@@ -2,7 +2,7 @@
  "id": "tile-seamless",
  "revision": 0,
  "last_node_id": 9000,
- "last_link_id": 15,
+ "last_link_id": 16,
  "nodes": [
   {
    "id": 1,
@@ -104,7 +104,9 @@
      "name": "MODEL",
      "type": "MODEL",
      "slot_index": 0,
-     "links": []
+     "links": [
+      16
+     ]
     }
    ],
    "properties": {
@@ -393,7 +395,7 @@
   },
   {
    "id": 6,
-   "type": "VAEDecode",
+   "type": "DDSeamlessVAEDecode",
    "pos": [
     380,
     320
@@ -415,6 +417,14 @@
      "name": "vae",
      "type": "VAE",
      "link": 12
+    },
+    {
+     "name": "pad",
+     "type": "INT",
+     "widget": {
+      "name": "pad"
+     },
+     "link": null
     }
    ],
    "outputs": [
@@ -426,11 +436,15 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "VAEDecode",
-    "dd_widgets": []
+    "Node name for S&R": "DDSeamlessVAEDecode",
+    "dd_widgets": [
+     "pad"
+    ]
    },
-   "widgets_values": [],
-   "title": "Decode"
+   "widgets_values": [
+    4
+   ],
+   "title": "Decode (wrap-padded)"
   },
   {
    "id": 7,
@@ -848,9 +862,59 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "A material picture for a tile: the shared Qwen still plus a nearest scale to DD:width x DD:height. There is no wrap pass yet, so the result is not guaranteed seamless (Build: add a circular-wrap or seam pass, then run it once)."
+    "A material picture for a tile: the shared Qwen still plus a nearest scale to DD:width x DD:height. Seam pass: the Seamless tile (latent roll) node patches the model so every sampling step rolls the latent by a new timestep-derived offset (the wrap seam moves into the middle, where the model paints across it), and the wrap-padded decode pads the latent with its own opposite edges before decoding so the decode does not reintroduce a seam. Needs the dd_seamless_tile node pack in ComfyUI's custom_nodes (comfy_nodes/ in this repo). Real confirmation pending: run it once in ComfyUI and compare dd img seams verdicts with the seam nodes bypassed."
    ],
    "title": "How this workflow runs"
+  },
+  {
+   "id": 21,
+   "type": "DDSeamlessTileModel",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    120
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 16
+    },
+    {
+     "name": "patch_size",
+     "type": "INT",
+     "widget": {
+      "name": "patch_size"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "links": [
+      7
+     ],
+     "slot_index": 0
+    }
+   ],
+   "title": "Seamless tile (latent roll)",
+   "properties": {
+    "Node name for S&R": "DDSeamlessTileModel",
+    "dd_widgets": [
+     "patch_size"
+    ]
+   },
+   "widgets_values": [
+    2
+   ]
   }
  ],
  "links": [
@@ -904,7 +968,7 @@
   ],
   [
    7,
-   2,
+   21,
    0,
    5,
    0,
@@ -973,6 +1037,14 @@
    7,
    0,
    "IMAGE"
+  ],
+  [
+   16,
+   2,
+   0,
+   21,
+   0,
+   "MODEL"
   ]
  ],
  "groups": [],

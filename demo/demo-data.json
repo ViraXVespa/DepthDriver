@@ -9141,14 +9141,7 @@
         "title": "Make Wang tileset"
       }
     ],
-    "plan": [
-      {
-        "about": "Job control on the MCP server: starting, watching and cancelling runs. Needs the job lifecycle and a ComfyUI connection, not just a wrapper. Follow-up from the MCP server (PR #32).",
-        "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo.",
-        "key": "mcp-job-control",
-        "title": "Job control on the MCP server"
-      }
-    ],
+    "plan": [],
     "total": 78
   }
 }

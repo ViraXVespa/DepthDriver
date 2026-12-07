@@ -322,7 +322,8 @@ workflows:
   family: qwen
   vram_mib: null
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: Needs a real wrap or seam pass; the old file had none.
+  nodes: [DDSeamlessTileModel, DDSeamlessVAEDecode]
+  note: "Seam pass built in (the dd_seamless_tile pack in comfy_nodes/, which ComfyUI needs in custom_nodes/): the model is patched so every sampling step rolls the latent by a new timestep-derived offset, and the decode is wrap-padded. Real confirmation pending — run it in ComfyUI and compare dd img seams verdicts with the seam nodes bypassed."
 - id: wang-masked-edit
   kind: wang-tile
   needs: gpu

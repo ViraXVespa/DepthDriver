@@ -30,6 +30,10 @@ class ComfyError(ValueError):
     """ComfyUI refused, failed or is not answering. The message is plain words for the studio."""
 
 
+class ComfyCancelled(ComfyError):
+    """A run's `cancelled` callback said stop: `wait` already sent /interrupt before raising this."""
+
+
 # ---- weights ---------------------------------------------------------------------------------------
 
 def weights_of(graph: dict) -> str:
@@ -246,20 +250,26 @@ class Client:
         while time.time() < deadline:
             if cancelled and cancelled():
                 self.interrupt()
-                raise ComfyError("Cancelled")
+                raise ComfyCancelled("Cancelled")
             item = self._request(f"/history/{prompt_id}", timeout=60).get(prompt_id)
             if isinstance(item, dict):
                 status = item.get("status") or {}
                 if status.get("status_str") == "error":
                     raise ComfyError(f"ComfyUI run failed: {json.dumps(status.get('messages') or [], ensure_ascii=True)[:500]}")
                 if status.get("completed"):
+                    # A cancel that landed while this poll was in flight still wins:
+                    # the run is interrupted and its output is never handed back.
+                    if cancelled and cancelled():
+                        self.interrupt()
+                        raise ComfyCancelled("Cancelled")
                     return item
             time.sleep(poll)
         raise ComfyError(f"ComfyUI run {prompt_id} did not finish in {int(timeout)} s")
 
-    def run(self, graph: dict, dest: Path, timeout: float = 1200) -> Path:
+    def run(self, graph: dict, dest: Path, timeout: float = 1200,
+            cancelled: Callable[[], bool] | None = None) -> Path:
         """Queue, wait, save the first output (picture, audio or 3D) to dest."""
-        return self.save_first(self.wait(self.queue(graph), timeout), dest)
+        return self.save_first(self.wait(self.queue(graph), timeout, cancelled=cancelled), dest)
 
     # -- outputs
     @staticmethod
