@@ -25,6 +25,7 @@ so the number to copy is never buried in run notes.
 | Hi3D int8 chain 512-1024-1536 | 11,267 MiB | Yes | |
 | Direct3D-V3 stage 1536 | 8,889 MiB | Yes | Measured 2026-12-07 on the 16 GB card through dd's refine driver (int8 checkpoints, single 1536 stage). An earlier, higher figure predates the int8 route. |
 | Stable Diffusion XL still/edit | 7,942 MiB | Yes | Measured 2026-12-06 on the 16 GB card at 1024×1024 (7,942 MiB is the bigger of the still and edit runs). The default SD version. Fixed SDXL VAE loaded beside the checkpoint. |
+| Stable Diffusion XL Turbo still | 7,857 MiB | Yes | SDXL distilled for 512×512: four passes, CFG 1, no negative — nearly the base model's footprint, since the fp16 weights dominate. Stability AI Community License. |
 | Stable Diffusion 1.5 still/edit | 3,236 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 512×512. The smallest picture setup; its home size is 512 by 512. |
 | Stable Diffusion 3.5 Medium still/edit | 12,354 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 1024×1024. Split build: the checkpoint carries the diffusion model and the VAE; clip_l, clip_g and t5xxl fp8 load separately from the text_encoders folder. |
 | SCUNet denoise | 839 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 512×512 (the PSNR variant). A 1x model — the picture keeps its size — so it can run beside other families. |
