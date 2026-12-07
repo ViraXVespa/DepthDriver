@@ -139,6 +139,9 @@ Results live in `smoke.json` beside this machine's host file (never in a
 repo): per case, the time, the machine, the verdict, the key measurements,
 the wall time, the peak VRAM when the poll completed, and a fingerprint of
 what was tested — the workflow file, its catalog row and the case definition.
+The shape is declared in `schemas/smoke.schema.json` and checked on write
+and on read; entries are additive, so a ledger written before the schema
+existed — entries with no prompt record, no kept outputs — still loads.
 
 A case is **stale** when its fingerprint no longer matches what is on disk:
 the workflow changed, the catalog row changed, or the case definition

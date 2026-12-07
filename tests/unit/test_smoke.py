@@ -261,6 +261,55 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(doc["cases"][self.case.id]["verdict"], "pass")
         json.loads(self.file.read_text(encoding="utf-8"))  # the file on disk is whole JSON
 
+    def test_pre_schema_ledger_still_loads(self):
+        """Backward compatibility is the schema's hard requirement: entries
+        written before the schema existed — the oldest shape has no prompt
+        record and no kept-artifact fields; a newer one carries the prompt
+        records and kept outputs — validate and read without error."""
+        import json as _json
+
+        oldest = {"at": "2026-12-06T22:14:00-06:00", "by": None, "machine": "laptop",
+                  "profile": "16gb", "verdict": "pass", "seconds": 41.2, "vram_mib": 8940,
+                  "fingerprint": "pre-schema-1", "measurements": {"saturation": 0.87},
+                  "problems": [], "notProven": ["Whether the picture looks right."]}
+        recent = {**oldest, "at": "2026-12-07T05:00:00-06:00", "verdict": "fail",
+                  "fingerprint": "pre-schema-2", "vram_mib": None,
+                  "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                              "size": [512, 512], "workflow": "klein-base-4b",
+                              "models": [], "settings": {}},
+                  "fail_request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                                   "size": [512, 512], "workflow": "klein-base-4b",
+                                   "models": [], "settings": {}},
+                  "artifacts": [{"name": "out.png", "kind": "picture", "slot": "latest",
+                                 "path": "smoke-artifacts/workflow-klein/latest/out.png"}],
+                  "fail_artifacts": [{"name": "out.png", "kind": "picture", "slot": "failing",
+                                      "path": "smoke-artifacts/workflow-klein/failing/out.png"}],
+                  "fail_at": "2026-12-07T05:00:00-06:00"}
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {"workflow:klein-base-4b": oldest, "workflow:qwen-int8": recent}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        self.file.write_text(_json.dumps(doc), encoding="utf-8")
+        loaded = ledger_mod.load(self.file)
+        self.assertEqual(loaded["cases"]["workflow:klein-base-4b"]["verdict"], "pass")
+        self.assertEqual(loaded["cases"]["workflow:qwen-int8"]["request"]["prompt"], "a brass compass")
+
+    def test_record_refuses_a_verdict_that_is_not_a_word(self):
+        """A typo'd verdict is refused at the write, in plain words, instead
+        of surfacing later as a mysterious coverage state."""
+        entry = self._entry(self.case, verdict="pas")
+        with self.assertRaises(ValueError):
+            ledger_mod.record(self.case.id, entry, self.file)
+        self.assertFalse(self.file.exists())
+
+    def test_load_refuses_an_entry_that_breaks_the_schema(self):
+        import json as _json
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self._entry(self.case), "verdict": "pas"}}}
+        self.file.write_text(_json.dumps(doc), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            ledger_mod.load(self.file)
+
     def test_states_never_stale_fresh(self):
         doc = {"schema": ledger_mod.SCHEMA, "cases": {}}
         self.assertEqual(coverage_mod.case_state(self.case, doc), "never")

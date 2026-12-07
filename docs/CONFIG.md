@@ -171,6 +171,9 @@ path = ""        # Blender, for captures (walk/rest clips, piece layers); empty 
 make_it_animatable = ""   # optional: a Make-It-Animatable checkout; `drivers.rig.probe_host` reports if it can run
 skintokens = ""           # optional: a SkinTokens checkout
 
+[ollama]
+url = "http://127.0.0.1:11434"
+
 [gpu]
 vram_gb = 16
 profile = "16gb"   # profiles/16gb.toml; see "Hardware profiles" below

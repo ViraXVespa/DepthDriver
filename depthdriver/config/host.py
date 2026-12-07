@@ -7,6 +7,7 @@ Env vars override single values (see ENV).
 from __future__ import annotations
 
 import copy
+import json
 import os
 import sys
 import tomllib
@@ -30,38 +31,57 @@ ENV = {
     "DD_ME_NAME": ("me", "name"),
 }
 
-TEMPLATE = """# DepthDriver host file: this machine only. Never commit it to a game repo.
-[comfy]
-url = "http://127.0.0.1:8188"
-root = ""        # ComfyUI folder that holds models/ and custom_nodes/ (Comfy Desktop: its ComfyUI folder)
-output = ""      # ComfyUI output folder, if it is not <root>/output
-models = ""      # Only if models live outside <root>/models
+# The template written for a new host file is generated from DEFAULTS, so the
+# two can never drift (the hand-written template once lost the [ollama]
+# section entirely, and nothing noticed). Only the wording lives here; every
+# value comes from DEFAULTS above.
+_COMMENTS = {
+    ("comfy", "root"): "ComfyUI folder that holds models/ and custom_nodes/ (Comfy Desktop: its ComfyUI folder)",
+    ("comfy", "output"): "ComfyUI output folder, if it is not <root>/output",
+    ("comfy", "models"): "Only if models live outside <root>/models",
+    ("blender", "path"): "blender executable; empty means look on PATH and in the usual install folders",
+    ("rig", "make_it_animatable"): "optional: a Make-It-Animatable v2 checkout (dd checks it can run; it is not shipped)",
+    ("rig", "skintokens"): "optional: a SkinTokens checkout",
+    ("gpu", "profile"): "a file in DepthDriver's profiles/: 8gb, 12gb, 16gb (reference), 24gb. `dd profiles` lists them.",
+    ("studio", "host"): "LAN; use 127.0.0.1 for this PC only",
+    ("studio", "pin"): "optional: phones must enter this once before the studio opens",
+    ("me", "name"): "your name, written on marks and notes you set in the studio",
+    ("ops", "allow"): "op ids an installed package (entry point group depthdriver.ops) may add",
+    ("ops", "folder"): "load this game's <content>/ops/*.py",
+}
 
-[blender]
-path = ""        # blender executable; empty means look on PATH and in the usual install folders
+_SECTION_NOTES = {
+    "ops": ("# Ops from outside DepthDriver are off. Both switches are here (not in a game repo), so a cloned\n"
+            "# repo cannot enable its own code. An op is Python that runs with your permissions."),
+}
 
-[rig]
-make_it_animatable = ""   # optional: a Make-It-Animatable v2 checkout (dd checks it can run; it is not shipped)
-skintokens = ""           # optional: a SkinTokens checkout
 
-[gpu]
-vram_gb = 16
-profile = "16gb" # a file in DepthDriver's profiles/: 8gb, 12gb, 16gb (reference), 24gb. `dd profiles` lists them.
+def _toml_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_toml_value(v) for v in value) + "]"
+    return str(value)
 
-[studio]
-host = "0.0.0.0" # LAN; use 127.0.0.1 for this PC only
-port = 8189
-pin = ""         # optional: phones must enter this once before the studio opens
 
-[me]
-name = ""        # your name, written on marks and notes you set in the studio
+def _render_template() -> str:
+    lines = ["# DepthDriver host file: this machine only. Never commit it to a game repo."]
+    for section, values in DEFAULTS.items():
+        lines.append("")
+        if section in _SECTION_NOTES:
+            lines.append(_SECTION_NOTES[section])
+        lines.append(f"[{section}]")
+        rows = [(key, f"{key} = {_toml_value(value)}") for key, value in values.items()]
+        width = max(len(text) for _, text in rows)
+        for key, text in rows:
+            comment = _COMMENTS.get((section, key))
+            lines.append(text.ljust(width) + f"  # {comment}" if comment else text)
+    return "\n".join(lines) + "\n"
 
-# Ops from outside DepthDriver are off. Both switches are here (not in a game repo), so a cloned
-# repo cannot enable its own code. An op is Python that runs with your permissions.
-# [ops]
-# folder = true          # load this game's <content>/ops/*.py
-# allow = ["my_op_id"]   # op ids an installed package (entry point group depthdriver.ops) may add
-"""
+
+TEMPLATE = _render_template()
 
 
 def host_path(env: dict | None = None) -> Path:

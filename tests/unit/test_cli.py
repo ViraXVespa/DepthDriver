@@ -23,6 +23,16 @@ class Cli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("DepthDriver", out)
 
+    def test_version_is_the_project_files(self):
+        """The version has one source: pyproject.toml, read through the
+        package metadata. __init__ carries no second copy to drift."""
+        import tomllib
+
+        from depthdriver import REPO_DIR, __version__
+
+        with open(REPO_DIR / "pyproject.toml", "rb") as fh:
+            self.assertEqual(__version__, tomllib.load(fh)["project"]["version"])
+
     def test_check_minigame(self):
         code, out = run("check", "--game", str(MINIGAME))
         self.assertEqual(code, 0, out)

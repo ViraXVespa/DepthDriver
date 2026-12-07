@@ -27,8 +27,18 @@ from depthdriver.core import catalog
 from . import cases as cases_mod
 from . import ledger as ledger_mod
 from . import notes as notes_mod
+from . import verdicts as verdicts_mod
 
-FRESH = ("pass", "fail", "unjudged")
+# A fresh verdict is one the judges themselves gave (see smoke/verdicts.py).
+FRESH = verdicts_mod.JUDGED
+
+# Every state a coverage row can carry: the recorded verdicts that pass
+# through (pass / fail / unjudged / interrupted), the derived ones (stale,
+# never, no-prompt, missing, workflow-only, uncovered, not-wired) and the
+# declared skip. The studio Smoke page's word maps are pinned to this list
+# by a guard test, so a state added here is the only edit a new one needs.
+STATES = ("pass", "fail", "unjudged", "interrupted", "stale", "never", "no-prompt",
+          "skipped", "missing", "workflow-only", "uncovered", "not-wired")
 
 
 def case_state(case, doc: dict) -> str:

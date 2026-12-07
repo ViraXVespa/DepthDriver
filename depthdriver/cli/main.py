@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from depthdriver import CONFIG_NAME, MILESTONE, NAME, PKG_DIR, REPO_DIR, __version__
+from depthdriver import CONFIG_NAME, NAME, PKG_DIR, REPO_DIR, __version__
 from depthdriver.config.find import GameNotFound, find_game
 from depthdriver.config.host import host_path, load_host, who, write_template
 from depthdriver.config.load import load_game
@@ -149,7 +149,7 @@ def cmd_doctor(args) -> int:
     """Checks this machine and the game. Starts nothing and runs no model."""
     _FIX[0] = 0
     host = load_host()
-    print(f"{NAME} {__version__} ({MILESTONE}) on Python {sys.version.split()[0]}")
+    print(f"{NAME} {__version__} on Python {sys.version.split()[0]}")
     print("This machine")
     _line(host["_exists"], f"host file: {host['_path']}" + ("" if host["_exists"] else "  (dd init writes one, or copy docs/CONFIG.md's example)"))
     if host["_exists"]:
@@ -459,7 +459,7 @@ def cmd_run(args) -> int:
 
 
 def cmd_version(args) -> int:
-    print(f"{NAME} {__version__} ({MILESTONE})")
+    print(f"{NAME} {__version__}")
     return 0
 
 
