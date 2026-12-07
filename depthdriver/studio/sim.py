@@ -14,7 +14,7 @@ from pathlib import Path
 
 from depthdriver.core import catalog
 from depthdriver.core.jobs import Job
-from depthdriver.core.store import Layout
+from depthdriver.core.store import Layout, now
 
 from depthdriver.data.suggest import fake_ask
 
@@ -59,7 +59,15 @@ class SimBackend(Backend):
             first = self.game.steps(t)[0] if self.game.steps(t) else None
             if first and any(f["key"] == "notes" for f in self.game.step_spec(t, first)["fields"]):
                 doc["sections"][first]["data"] = {"notes": "Simulated sample subject."}
-                self.store.save(doc, propagate=False)
+            # Each sample subject starts with a picture of its own, so the first
+            # screen a practice run (and the public demo, snapshotted from one)
+            # opens on shows art instead of black cards. It waits for an OK
+            # like any fresh picture; nothing is approved on the user's behalf.
+            pic = self._gen(f"{sid}-sim-seed-front-seed01.png")
+            fakes.still_png(pic, label=f"Sim {label}", view="front", seed=1)
+            self._ui(doc)["stills"].append({"path": self.rel(pic), "cmd": "generate", "job": "seed",
+                                            "args": {}, "at": now(), "simulated": True, "step": None})
+            self.store.save(doc, propagate=False)
             made.append(sid)
         for other in made[1:]:
             self.store.link(made[0], "uses", other)
