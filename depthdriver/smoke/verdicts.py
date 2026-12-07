@@ -54,6 +54,43 @@ STRIP_NOT_PROVEN = PICTURE_NOT_PROVEN + [
 AUDIO_NOT_PROVEN = [
     "Whether the sound is any good, or even audible as intended — no automatic check judges sound yet, so this case is unjudged by design.",
 ]
+DENOISE_NOT_PROVEN = [
+    "Whether the denoised picture kept its fine detail — the check measures noise in the card's flat areas only, and a run that blurred everything would also quiet them; the card's shapes surviving is checked only by the picture checks (not blank, colour kept).",
+    "Whether the model's quality is good on real pictures — the smoke proves the rigging removes a known level of noise from a known picture.",
+]
+PIXEL_NOT_PROVEN = [
+    "Whether the pixel art reads well at game size — the check proves the size and that the colours stayed within the finish's clean set, not that the shrink kept the subject recognisable.",
+]
+MAJORITY_NOT_PROVEN = [
+    "Whether the downscale kept the picture's look — the check proves the majority rule itself (no invented colours, a colour in no block's majority is gone), not that the chosen cell size suits the art.",
+]
+PALETTE_NOT_PROVEN = [
+    "Whether the palette suits the game — the check proves every colour in the output is one of the palette's, not that the nearest-colour choices look right.",
+]
+UNFAKE_NOT_PROVEN = [
+    "Whether the recovered picture is pixel-perfect — the check proves the grid was found and the output is at the true size; a cell whose smeared colours vote the wrong way is not caught.",
+]
+LONE_NOT_PROVEN = [
+    "Whether the cleanup spared the right detail in real art — the check proves it on planted pixels: strays near their surroundings repainted, one high-contrast pixel kept, the cleaned count exact.",
+]
+OUTLINE_NOT_PROVEN = [
+    "Whether the outline colour suits the picture — the check proves the ring was drawn in the derived colour and the body's own colours were not repainted, not that the colour looks right.",
+]
+SHADES_NOT_PROVEN = [
+    "Whether the steps look right in the game's lighting — the check proves each colour stepped to another colour already in the picture, never an invented one.",
+]
+NORMAL_NOT_PROVEN = [
+    "Whether the relief reads well under the game's lights — the check proves the flat areas carry the flat normal, the alpha survived, and the edges slope, not that the shading looks right.",
+]
+FRAME_NOT_PROVEN = [
+    "Whether the framed picture sits well in the game's layout — the check proves it is centred on the canvas at canvas size, not that the size suits the subject.",
+]
+CHECK_NOT_PROVEN = [
+    "Whether the subject actually looks right — the check measures the silhouette's ratios against the gates the case declared, and nothing else.",
+]
+CORRECT_NOT_PROVEN = [
+    "Whether the patched prompt makes the next generation pass — the check proves the missed check's fix reached the workflow's prompt and negative, not that the model will obey it.",
+]
 
 
 def _out(verdict: str, measurements: dict, problems: list[str], declared) -> dict:
@@ -228,6 +265,323 @@ def judge_strip(path: Path, *, frames: int, expect_size: tuple[int, int] | None 
         result["problems"].append("frame(s) " + ", ".join(map(str, filled)) +
                                   " are filled edge to edge — a frame of a strip holds a figure, not a texture")
     return result
+
+
+def _colours(path: Path) -> tuple[tuple[int, int], set, set]:
+    """A picture's size, its opaque colour set and its full RGBA colour set."""
+    with Image.open(path) as im:
+        arr = np.asarray(im.convert("RGBA"))
+    opaque = {tuple(c) for c in arr[arr[..., 3] >= 128][:, :3].tolist()}
+    every = {tuple(c) for c in arr.reshape(-1, 4).tolist()}
+    return (arr.shape[1], arr.shape[0]), opaque, every
+
+
+def _card_ground_noise(path: Path) -> float:
+    """The noise level of a test-card-shaped picture: the per-channel
+    standard deviation over the card's flat ground (the top strip and the
+    left strip, which no shape touches). Flat colour measures ~0; the
+    noised card measures its noise sigma."""
+    with Image.open(path) as im:
+        arr = np.asarray(im.convert("RGB"), dtype=np.float64)
+    strips = np.concatenate([arr[:14].reshape(-1, 3), arr[:, :14].reshape(-1, 3)])
+    return float(strips.std(axis=0).mean())
+
+
+def judge_denoise(before: Path, after: Path) -> dict:
+    """A denoise run: the picture checks on the output, plus the noise
+    comparison the case exists for — the flat areas of the noised card
+    must come back at most half as noisy as they went in."""
+    result = judge_picture(after, declared=DENOISE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    nb, na = _card_ground_noise(before), _card_ground_noise(after)
+    result["measurements"].update({"noise_before": round(nb, 2), "noise_after": round(na, 2)})
+    if na > 0.5 * nb:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the flat areas are still noisy ({na:.1f} against {nb:.1f} going in) "
+                                  "— the denoise left most of the noise in")
+    return result
+
+
+def judge_pixel(path: Path, *, expect_size: tuple[int, int]) -> dict:
+    """The pixel finish: exactly the game canvas size, and a clean colour
+    set — the finish quantizes to a small palette, so a many-coloured
+    output is a finish that did not run."""
+    result = judge_picture(path, expect_size=expect_size, declared=PIXEL_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    _size, opaque, every = _colours(path)
+    result["measurements"].update({"colours": len(every), "opaque_colours": len(opaque)})
+    if len(every) > 17:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the output uses {len(every)} colours — the pixel finish "
+                                   "quantizes to a small clean set, so this picture was not finished")
+    if len(opaque) < 2:
+        result["verdict"] = "fail"
+        result["problems"].append("the output is a single flat colour — the subject is gone")
+    return result
+
+
+def judge_majority(before: Path, after: Path, *, cells: int, speckle: tuple) -> dict:
+    """A majority-vote downscale: the asked-for cell count, every output
+    colour already in the source (a blend or an average would invent
+    colours), and the planted speckle colour — in no block's majority —
+    gone."""
+    result = judge_picture(after, declared=MAJORITY_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    (bw, bh), bcols, _ = _colours(before)
+    (aw, ah), acols, _ = _colours(after)
+    result["measurements"].update({"colours_before": len(bcols), "colours_after": len(acols)})
+    if (aw, ah) != (cells, cells * bh // bw):
+        result["verdict"] = "fail"
+        result["problems"].append(f"the output is {aw}x{ah}, but {cells} cells across was asked for")
+    invented = acols - bcols
+    if invented:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the output uses colours the source never did ({sorted(invented)[:3]}…) "
+                                  "— a majority vote cannot invent a colour")
+    if tuple(speckle) in acols:
+        result["verdict"] = "fail"
+        result["problems"].append("the speckle colour survived — it is in no block's majority, "
+                                  "so the downscale did not take the majority")
+    return result
+
+
+def judge_palette(after: Path, palette: list, *, expect_size: tuple[int, int]) -> dict:
+    """A palette snap: same size, and every opaque colour in the output
+    is one of the palette's — the snap repaints, it does not blend."""
+    result = judge_picture(after, expect_size=expect_size, declared=PALETTE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    pal = {tuple(int(c) for c in colour) for colour in palette}
+    _size, opaque, _every = _colours(after)
+    used = pal & opaque
+    result["measurements"].update({"palette_colours_used": len(used), "palette_colours": len(pal)})
+    outside = opaque - pal
+    if outside:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the output uses colours outside the palette ({sorted(outside)[:3]}…) "
+                                  "— the snap did not repaint every pixel")
+    if len(used) < 3:
+        result["verdict"] = "fail"
+        result["problems"].append(f"only {len(used)} palette colours appear — the snap flattened "
+                                  "the picture instead of repainting it")
+    return result
+
+
+def judge_unfake(after: Path, *, grid: dict, expect: tuple[int, int]) -> dict:
+    """A grid recovery: the run's own grid report names the true grid,
+    and the output is at that true size."""
+    result = judge_picture(after, declared=UNFAKE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    result["measurements"].update({"grid_cols": grid.get("cols"), "grid_rows": grid.get("rows"),
+                                   "grid_decided": grid.get("decided")})
+    if (grid.get("cols"), grid.get("rows")) != tuple(expect):
+        result["verdict"] = "fail"
+        result["problems"].append(f"the recovery found a {grid.get('cols')}x{grid.get('rows')} grid — "
+                                  f"the picture was made from a {expect[0]}x{expect[1]} one")
+    if (result["measurements"]["width"], result["measurements"]["height"]) != tuple(expect):
+        result["verdict"] = "fail"
+        result["problems"].append(f"the output is {result['measurements']['width']}x"
+                                  f"{result['measurements']['height']}, not the true "
+                                  f"{expect[0]}x{expect[1]} size")
+    return result
+
+
+def judge_lone(before: Path, after: Path, *, planted: list, spared: tuple) -> dict:
+    """A lone-pixel cleanup, on planted pixels: each planted stray now
+    wears its surroundings' colour, and the planted high-contrast detail
+    pixel is untouched."""
+    result = judge_picture(after, declared=LONE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    with Image.open(before) as im:
+        src = np.asarray(im.convert("RGB"))
+    with Image.open(after) as im:
+        out = np.asarray(im.convert("RGB"))
+    if out.shape != src.shape:
+        result["verdict"] = "fail"
+        result["problems"].append("the output changed size — a cleanup repaints pixels, it does not resize")
+        return result
+    for x, y in planted:
+        want = tuple(int(v) for v in src[y - 2, x])
+        got = tuple(int(v) for v in out[y, x])
+        if got != want:
+            result["verdict"] = "fail"
+            result["problems"].append(f"the lone pixel at {x},{y} is still {got} — its "
+                                      f"surroundings are {want}")
+    sx, sy = spared
+    if tuple(int(v) for v in out[sy, sx]) != tuple(int(v) for v in src[sy, sx]):
+        result["verdict"] = "fail"
+        result["problems"].append("the high-contrast detail pixel was repainted — "
+                                  "the cleanup must spare detail")
+    return result
+
+
+def judge_outline(before: Path, after: Path, *, outline_hex: str, pixels: int) -> dict:
+    """A derived outline: the ring the run reports is present in the
+    output in the derived colour, and the body's own dominant colour is
+    untouched — the ring goes outside the body, so no body pixel is lost."""
+    result = judge_picture(after, declared=OUTLINE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    hexs = str(outline_hex).lstrip("#")
+    colour = tuple(int(hexs[i:i + 2], 16) for i in (0, 2, 4))
+    with Image.open(before) as im:
+        barr = np.asarray(im.convert("RGBA"))
+    with Image.open(after) as im:
+        aarr = np.asarray(im.convert("RGBA"))
+    if aarr.shape != barr.shape:
+        result["verdict"] = "fail"
+        result["problems"].append("the output changed size — an outline repaints pixels, it does not resize")
+        return result
+    ring = int((np.all(aarr[..., :3] == colour, axis=-1) & (aarr[..., 3] >= 128)).sum())
+    body = barr[barr[..., 3] >= 128][:, :3]
+    colours, counts = np.unique(body, axis=0, return_counts=True)
+    dominant = colours[counts.argmax()]
+    kept = int((np.all(aarr[..., :3] == dominant, axis=-1) & (aarr[..., 3] >= 128)).sum())
+    result["measurements"].update({"outline_pixels": ring, "outline_colour": outline_hex})
+    if ring != int(pixels):
+        result["verdict"] = "fail"
+        result["problems"].append(f"the run reports {pixels} outline pixels but the output "
+                                  f"holds {ring} in the outline colour")
+    if kept != int(counts.max()):
+        result["verdict"] = "fail"
+        result["problems"].append("the body's dominant colour lost pixels — the outline "
+                                  "must ring the body, not repaint it")
+    return result
+
+
+def judge_shades(before: Path, after: Path, *, shades: dict) -> dict:
+    """A shade-steps repaint: a step is recorded for every colour the
+    picture uses, every output colour is one of those steps (never an
+    invented colour), and the darkest colour stepped up — it is gone."""
+    result = judge_picture(after, declared=SHADES_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    _bs, bcols, _be = _colours(before)
+    _as, acols, _ae = _colours(after)
+
+    def unhex(word: str) -> tuple:
+        word = word.lstrip("#")
+        return tuple(int(word[i:i + 2], 16) for i in (0, 2, 4))
+
+    steps = {unhex(pair["lighter"]) for pair in shades.values()}
+    result["measurements"].update({"colours": len(shades)})
+    if len(shades) != len(bcols):
+        result["verdict"] = "fail"
+        result["problems"].append(f"steps were recorded for {len(shades)} colours but the "
+                                  f"picture uses {len(bcols)}")
+    invented = acols - steps
+    if invented:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the output uses colours that are no colour's lighter step "
+                                  f"({sorted(invented)[:3]}…) — a step repaint cannot invent a colour")
+    if bcols:
+        darkest = min(bcols, key=lambda c: 0.30 * c[0] + 0.59 * c[1] + 0.11 * c[2])
+        entry = shades.get(f"#{darkest[0]:02X}{darkest[1]:02X}{darkest[2]:02X}") or {}
+        lighter = entry.get("lighter")
+        if darkest in acols and lighter and unhex(lighter) != darkest:
+            result["verdict"] = "fail"
+            result["problems"].append("the darkest colour is still there — its lighter step "
+                                      "is another colour, so the repaint did not happen")
+    return result
+
+
+def judge_normal(before: Path, after: Path) -> dict:
+    """A normal map: same size, the alpha survives untouched, the flat
+    areas carry the flat normal (128, 128, 255), and some pixels slope —
+    a wholly flat map of a figure is a map that read nothing."""
+    result = judge_picture(after, declared=NORMAL_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    with Image.open(before) as im:
+        barr = np.asarray(im.convert("RGBA"))
+    with Image.open(after) as im:
+        aarr = np.asarray(im.convert("RGBA"))
+    if aarr.shape != barr.shape:
+        result["verdict"] = "fail"
+        result["problems"].append("the map changed size — a normal map matches its picture")
+        return result
+    if not np.array_equal(aarr[..., 3], barr[..., 3]):
+        result["verdict"] = "fail"
+        result["problems"].append("the map's alpha differs from the picture's — the layout must survive")
+    flat = np.all(aarr[..., :3] == (128, 128, 255), axis=-1)
+    share = float(flat.mean())
+    result["measurements"].update({"flat_share": round(share, 4)})
+    if share < 0.5:
+        result["verdict"] = "fail"
+        result["problems"].append(f"only {share:.0%} of the map is the flat normal — the "
+                                  "picture's flat ground and body should read flat")
+    if share >= 1.0:
+        result["verdict"] = "fail"
+        result["problems"].append("the whole map is flat — the figure's edges should slope")
+    return result
+
+
+def judge_frame(after: Path, *, canvas: tuple[int, int]) -> dict:
+    """A framing: the picture sits on the game canvas at canvas size,
+    centred — its opaque mass's centre within a fifth of the middle —
+    and neither lost nor filling the frame edge to edge."""
+    result = judge_picture(after, expect_size=canvas, declared=FRAME_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    with Image.open(after) as im:
+        arr = np.asarray(im.convert("RGBA"))
+    mask = arr[..., 3] >= 128
+    share = float(mask.mean())
+    ys, xs = np.nonzero(mask)
+    cx, cy = (float(xs.mean()), float(ys.mean())) if len(xs) else (-1.0, -1.0)
+    result["measurements"].update({"subject_share": round(share, 4),
+                                   "centre": [round(cx, 1), round(cy, 1)]})
+    if not 0.03 <= share <= 0.95:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the subject covers {share:.0%} of the canvas — the "
+                                  "framing lost it or filled the frame with it")
+    w, h = canvas
+    if abs(cx - w / 2) > w * 0.2 or abs(cy - h / 2) > h * 0.2:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the subject's centre sits at {cx:.0f},{cy:.0f} on a "
+                                  f"{w}x{h} canvas — not centred")
+    return result
+
+
+def judge_check(result: dict) -> dict:
+    """A check action's verdict (proportion): the handler's own ok is the
+    gate — _action_verdict fails a not-ok result before this is called —
+    so a pass here records the measurements the check made."""
+    measurements = {k: result[k] for k in ("head_ratio", "thigh_ratio", "calf_ratio", "aspect_ratio")
+                    if isinstance(result.get(k), (int, float))}
+    return _out("pass", measurements, [], CHECK_NOT_PROVEN)
+
+
+def judge_correct(path: Path, *, gain: str, negative_gain: str) -> dict:
+    """A correction: the patched workflow exists, parses, and its
+    DD:prompt / DD:negative text gained the missed check's fix."""
+    import json
+
+    declared = CORRECT_NOT_PROVEN
+    if not Path(path).is_file():
+        return _out("fail", {}, [f"no patched workflow was saved at {Path(path).name}"], declared)
+    try:
+        ui = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the patched workflow does not parse ({exc})"], declared)
+    texts = {}
+    for node in ui.get("nodes") or []:
+        title = str(node.get("title") or "")
+        if title in ("DD:prompt", "DD:negative"):
+            texts[title] = " ".join(str(v) for v in node.get("widgets_values") or []
+                                    if isinstance(v, str))
+    problems = []
+    if gain.lower() not in texts.get("DD:prompt", "").lower():
+        problems.append(f"the patched prompt does not carry the fix ({gain!r} is missing)")
+    if negative_gain.lower() not in texts.get("DD:negative", "").lower():
+        problems.append(f"the patched negative does not carry the fix ({negative_gain!r} is missing)")
+    return _out("fail" if problems else "pass",
+                {"prompt_chars": len(texts.get("DD:prompt", ""))}, problems, declared)
 
 
 def judge_audio(path: Path) -> dict:

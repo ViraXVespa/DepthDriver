@@ -90,3 +90,84 @@ actions:
     args: {clip: walk, facing: down}
     setup:
       - {run: generate, step: body, args: {count: 1}, approve: front}
+  # The programmatic picture operations (the finish family and friends):
+  # each feeds a picture whose properties are known — a fixture, defined
+  # with the case in depthdriver/smoke/fixtures.py — and is judged on the
+  # operation's own effect (see the judges in smoke/verdicts.py).
+  #   inputs: {arg: fixture} feeds that job argument from a fixture file
+  #     (or "workflow:<id>" for a saved workflow file); the runner copies
+  #     it into the scratch game and passes its path.
+  #   offer: true lends the action to the step for the run — the starter
+  #     template offers most finish actions on no step.
+  #   palette: sets the type's style-lock palette for the run (the
+  #     template's locks carry none).
+  - action: pixel
+    type: item
+    step: art
+    inputs: {image: silhouette}
+  - action: frame
+    type: item
+    step: art
+    inputs: {image: guide}
+  - action: majority-vote
+    type: item
+    step: art
+    offer: true
+    inputs: {image: blocks}
+    args: {to: 32}
+  - action: palette-snap
+    type: item
+    step: art
+    offer: true
+    inputs: {image: card}
+    palette: [[32, 128, 64], [224, 48, 32], [32, 88, 232], [240, 192, 32], [144, 48, 208], [248, 248, 248], [16, 16, 24]]
+  - action: unfake
+    type: item
+    step: art
+    offer: true
+    inputs: {image: fake}
+  - action: lone-cleanup
+    type: item
+    step: art
+    offer: true
+    inputs: {image: speckled}
+  - action: outline
+    type: item
+    step: art
+    offer: true
+    inputs: {image: guide}
+  - action: shade-steps
+    type: item
+    step: art
+    offer: true
+    inputs: {image: tones}
+  - action: normal-map
+    type: item
+    step: art
+    offer: true
+    inputs: {image: guide}
+  # Correct patches a missed check's prompt fix into a copy of a saved
+  # workflow: the seeded review names the starter checks' `magenta` miss
+  # (role `isolated`), and the setup's approved generation satisfies the
+  # action's picture cable.
+  - action: correct
+    type: item
+    step: art
+    offer: true
+    inputs: {from: review, workflow: "workflow:qwen-int8"}
+    args: {role: isolated}
+    data:
+      look: A single red glass potion bottle with a round body and a cork stopper.
+    setup:
+      - {run: generate, args: {count: 1}, approve: true}
+  # Proportion checks the silhouette against gates the case itself
+  # declares (its `data` replaces the step's sample-filled measures, the
+  # known-broken fill the body case records).
+  - action: proportion
+    type: character
+    step: body
+    inputs: {image: silhouette}
+    data:
+      measures:
+        - {id: head, view: front, part: head, gate: [0.5, 1.2]}
+        - {id: aspect, view: front, part: aspect, gate: [0.3, 0.9]}
