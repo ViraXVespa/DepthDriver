@@ -96,6 +96,10 @@ CHECK_NOT_PROVEN = [
 CORRECT_NOT_PROVEN = [
     "Whether the patched prompt makes the next generation pass — the check proves the missed check's fix reached the workflow's prompt and negative, not that the model will obey it.",
 ]
+PREVIEW_NOT_PROVEN = PICTURE_NOT_PROVEN + [
+    "Whether the two panels are the right pictures — the check proves the sheet's shape for the pair the run named; the pairing itself is covered by the studio's own tests.",
+    "Whether the change between the panels is the change that was wanted — the check proves both panels hold picture, not that the difference is the intended one.",
+]
 
 
 def _out(verdict: str, measurements: dict, problems: list[str], declared) -> dict:
@@ -708,6 +712,51 @@ def judge_audio(path: Path) -> dict:
     if size < 512:
         return _out("fail", {"bytes": size}, [f"the saved sound is only {size} bytes — it saved a stub, not a sound"], AUDIO_NOT_PROVEN)
     return _out("unjudged", {"bytes": size}, [], AUDIO_NOT_PROVEN)
+
+
+def judge_preview(before: Path | None, after: Path | None, out: Path) -> dict:
+    """The preview sheet: the before/after pair composed by the compare
+    montage. The sheet must be exactly the montage of the pair the run
+    named — two cells of the pair's largest width and height, the caption
+    band over them, the montage's gap around and between — and both panel
+    centres must hold picture, not the montage's flat background: an empty
+    before panel shows the transparency checkerboard, never the flat
+    background, so a sheet that dropped a side cannot pass as a dark panel."""
+    base = judge_picture(out, declared=PREVIEW_NOT_PROVEN)
+    if base["verdict"] == "fail":
+        return base
+    if after is None or not Path(after).is_file():
+        return _out("fail", base["measurements"], ["the run named no after picture"], PREVIEW_NOT_PROVEN)
+    try:
+        after_stats = picture_stats(Path(after))
+        bw, bh = after_stats["width"], after_stats["height"]
+        if before is not None and Path(before).is_file():
+            before_stats = picture_stats(Path(before))
+            bw, bh = before_stats["width"], before_stats["height"]
+    except (OSError, ValueError) as exc:
+        return _out("fail", base["measurements"],
+                    [f"a picture the run named does not decode ({exc})"], PREVIEW_NOT_PROVEN)
+    cell_w, cell_h = max(after_stats["width"], bw), max(after_stats["height"], bh)
+    want = (2 * cell_w + 3 * 8, cell_h + 14 + 2 * 8)
+    measurements = {**base["measurements"], "cell": f"{cell_w}x{cell_h}"}
+    got = (base["measurements"]["width"], base["measurements"]["height"])
+    if got != want:
+        return _out("fail", measurements,
+                    [f"the sheet is {got[0]}x{got[1]}, not the {want[0]}x{want[1]} montage of its pair"],
+                    PREVIEW_NOT_PROVEN)
+    with Image.open(out) as im:
+        rgb = im.convert("RGB")
+        panels = []
+        for i in range(2):
+            cx = 8 + i * (cell_w + 8) + cell_w // 2
+            cy = 8 + 14 + cell_h // 2
+            panels.append([rgb.getpixel((x, y)) for x, y in
+                           ((cx, cy), (cx - 2, cy), (cx + 2, cy), (cx, cy - 2), (cx, cy + 2))])
+    if any(all(px == (32, 32, 32) for px in samples) for samples in panels):
+        return _out("fail", measurements,
+                    ["a panel centre is the montage background, not picture — a side of the pair is missing"],
+                    PREVIEW_NOT_PROVEN)
+    return _out("pass", measurements, [], PREVIEW_NOT_PROVEN)
 
 
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
