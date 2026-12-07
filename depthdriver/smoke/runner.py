@@ -439,8 +439,7 @@ def _action_verdict(case, studio: _Studio, result: dict,
         return verdicts.judge_majority(source, first, cells=int(case.run["args"].get("to") or 0),
                                        speckle=tuple(expect.get("speckle") or ())), kept
     if case.judge == "palette":
-        return verdicts.judge_palette(first, case.run.get("palette") or [],
-                                      expect_size=(canvas, canvas)), kept
+        return verdicts.judge_palette(source, first, case.run.get("palette") or []), kept
     if case.judge == "unfake":
         return verdicts.judge_unfake(first, grid=result.get("grid") or {},
                                      expect=tuple(expect.get("grid") or ())), kept
@@ -513,7 +512,7 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
         backend = studio.api.b
         for arg, source in (spec.get("inputs") or {}).items():
             if str(source).startswith("workflow-file:"):
-                src = shared(f"workflows/{str(source).split(':', 1)[1]}")
+                src = shared("workflows") / str(source).split(":", 1)[1]
             else:
                 src = fixture_paths[source]
             dest = backend.wip() / "gen" / f"smoke-{spec['action']}-{arg}{src.suffix}"

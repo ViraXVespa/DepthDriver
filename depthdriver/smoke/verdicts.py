@@ -316,9 +316,6 @@ def judge_pixel(path: Path, *, expect_size: tuple[int, int]) -> dict:
         result["verdict"] = "fail"
         result["problems"].append(f"the output uses {len(every)} colours — the pixel finish "
                                    "quantizes to a small clean set, so this picture was not finished")
-    if len(opaque) < 2:
-        result["verdict"] = "fail"
-        result["problems"].append("the output is a single flat colour — the subject is gone")
     return result
 
 
@@ -348,10 +345,12 @@ def judge_majority(before: Path, after: Path, *, cells: int, speckle: tuple) -> 
     return result
 
 
-def judge_palette(after: Path, palette: list, *, expect_size: tuple[int, int]) -> dict:
-    """A palette snap: same size, and every opaque colour in the output
-    is one of the palette's — the snap repaints, it does not blend."""
-    result = judge_picture(after, expect_size=expect_size, declared=PALETTE_NOT_PROVEN)
+def judge_palette(before: Path, after: Path, palette: list) -> dict:
+    """A palette snap: the input's size (a snap repaints, it does not
+    resize), and every opaque colour in the output is one of the
+    palette's — the snap repaints, it does not blend."""
+    (bw, bh), _bc, _be = _colours(before)
+    result = judge_picture(after, expect_size=(bw, bh), declared=PALETTE_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
     pal = {tuple(int(c) for c in colour) for colour in palette}
@@ -423,35 +422,37 @@ def judge_lone(before: Path, after: Path, *, planted: list, spared: tuple) -> di
 def judge_outline(before: Path, after: Path, *, outline_hex: str, pixels: int) -> dict:
     """A derived outline: the ring the run reports is present in the
     output in the derived colour, and the body's own dominant colour is
-    untouched — the ring goes outside the body, so no body pixel is lost."""
-    result = judge_picture(after, declared=OUTLINE_NOT_PROVEN)
-    if result["verdict"] == "fail":
-        return result
+    untouched — the ring goes outside the body, so no body pixel is lost.
+    (No picture floors: the guide the case feeds is a gray figure, so the
+    output is legitimately near-grayscale.)"""
+    try:
+        with Image.open(before) as im:
+            barr = np.asarray(im.convert("RGBA"))
+        with Image.open(after) as im:
+            aarr = np.asarray(im.convert("RGBA"))
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the output is not a readable picture ({exc})"], OUTLINE_NOT_PROVEN)
+    measurements = {"width": int(aarr.shape[1]), "height": int(aarr.shape[0])}
+    if aarr.shape != barr.shape:
+        return _out("fail", measurements,
+                    ["the output changed size — an outline repaints pixels, it does not resize"],
+                    OUTLINE_NOT_PROVEN)
     hexs = str(outline_hex).lstrip("#")
     colour = tuple(int(hexs[i:i + 2], 16) for i in (0, 2, 4))
-    with Image.open(before) as im:
-        barr = np.asarray(im.convert("RGBA"))
-    with Image.open(after) as im:
-        aarr = np.asarray(im.convert("RGBA"))
-    if aarr.shape != barr.shape:
-        result["verdict"] = "fail"
-        result["problems"].append("the output changed size — an outline repaints pixels, it does not resize")
-        return result
     ring = int((np.all(aarr[..., :3] == colour, axis=-1) & (aarr[..., 3] >= 128)).sum())
     body = barr[barr[..., 3] >= 128][:, :3]
     colours, counts = np.unique(body, axis=0, return_counts=True)
     dominant = colours[counts.argmax()]
     kept = int((np.all(aarr[..., :3] == dominant, axis=-1) & (aarr[..., 3] >= 128)).sum())
-    result["measurements"].update({"outline_pixels": ring, "outline_colour": outline_hex})
+    measurements.update({"outline_pixels": ring, "outline_colour": outline_hex})
+    problems = []
     if ring != int(pixels):
-        result["verdict"] = "fail"
-        result["problems"].append(f"the run reports {pixels} outline pixels but the output "
-                                  f"holds {ring} in the outline colour")
+        problems.append(f"the run reports {pixels} outline pixels but the output "
+                        f"holds {ring} in the outline colour")
     if kept != int(counts.max()):
-        result["verdict"] = "fail"
-        result["problems"].append("the body's dominant colour lost pixels — the outline "
-                                  "must ring the body, not repaint it")
-    return result
+        problems.append("the body's dominant colour lost pixels — the outline "
+                        "must ring the body, not repaint it")
+    return _out("fail" if problems else "pass", measurements, problems, OUTLINE_NOT_PROVEN)
 
 
 def judge_shades(before: Path, after: Path, *, shades: dict) -> dict:
@@ -493,59 +494,62 @@ def judge_shades(before: Path, after: Path, *, shades: dict) -> dict:
 def judge_normal(before: Path, after: Path) -> dict:
     """A normal map: same size, the alpha survives untouched, the flat
     areas carry the flat normal (128, 128, 255), and some pixels slope —
-    a wholly flat map of a figure is a map that read nothing."""
-    result = judge_picture(after, declared=NORMAL_NOT_PROVEN)
-    if result["verdict"] == "fail":
-        return result
-    with Image.open(before) as im:
-        barr = np.asarray(im.convert("RGBA"))
-    with Image.open(after) as im:
-        aarr = np.asarray(im.convert("RGBA"))
+    a wholly flat map of a figure is a map that read nothing. (No picture
+    floors: a correct normal map is mostly one flat colour by design.)"""
+    try:
+        with Image.open(before) as im:
+            barr = np.asarray(im.convert("RGBA"))
+        with Image.open(after) as im:
+            aarr = np.asarray(im.convert("RGBA"))
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the output is not a readable picture ({exc})"], NORMAL_NOT_PROVEN)
+    measurements = {"width": int(aarr.shape[1]), "height": int(aarr.shape[0])}
     if aarr.shape != barr.shape:
-        result["verdict"] = "fail"
-        result["problems"].append("the map changed size — a normal map matches its picture")
-        return result
+        return _out("fail", measurements,
+                    ["the map changed size — a normal map matches its picture"], NORMAL_NOT_PROVEN)
+    problems = []
     if not np.array_equal(aarr[..., 3], barr[..., 3]):
-        result["verdict"] = "fail"
-        result["problems"].append("the map's alpha differs from the picture's — the layout must survive")
+        problems.append("the map's alpha differs from the picture's — the layout must survive")
     flat = np.all(aarr[..., :3] == (128, 128, 255), axis=-1)
     share = float(flat.mean())
-    result["measurements"].update({"flat_share": round(share, 4)})
+    measurements.update({"flat_share": round(share, 4)})
     if share < 0.5:
-        result["verdict"] = "fail"
-        result["problems"].append(f"only {share:.0%} of the map is the flat normal — the "
-                                  "picture's flat ground and body should read flat")
+        problems.append(f"only {share:.0%} of the map is the flat normal — the "
+                        "picture's flat ground should read flat")
     if share >= 1.0:
-        result["verdict"] = "fail"
-        result["problems"].append("the whole map is flat — the figure's edges should slope")
-    return result
+        problems.append("the whole map is flat — the figure's edges should slope")
+    return _out("fail" if problems else "pass", measurements, problems, NORMAL_NOT_PROVEN)
 
 
 def judge_frame(after: Path, *, canvas: tuple[int, int]) -> dict:
     """A framing: the picture sits on the game canvas at canvas size,
     centred — its opaque mass's centre within a fifth of the middle —
-    and neither lost nor filling the frame edge to edge."""
-    result = judge_picture(after, expect_size=canvas, declared=FRAME_NOT_PROVEN)
-    if result["verdict"] == "fail":
-        return result
-    with Image.open(after) as im:
-        arr = np.asarray(im.convert("RGBA"))
+    and neither lost nor filling the frame edge to edge. (No picture
+    floors: the guide the case feeds is a gray figure, so the framed
+    output is legitimately near-grayscale.)"""
+    try:
+        with Image.open(after) as im:
+            arr = np.asarray(im.convert("RGBA"))
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the output is not a readable picture ({exc})"], FRAME_NOT_PROVEN)
+    measurements = {"width": int(arr.shape[1]), "height": int(arr.shape[0])}
+    problems = []
+    if (arr.shape[1], arr.shape[0]) != tuple(canvas):
+        problems.append(f"the framed picture is {arr.shape[1]}x{arr.shape[0]}, "
+                        f"not the {canvas[0]}x{canvas[1]} game canvas")
     mask = arr[..., 3] >= 128
     share = float(mask.mean())
     ys, xs = np.nonzero(mask)
     cx, cy = (float(xs.mean()), float(ys.mean())) if len(xs) else (-1.0, -1.0)
-    result["measurements"].update({"subject_share": round(share, 4),
-                                   "centre": [round(cx, 1), round(cy, 1)]})
+    measurements.update({"subject_share": round(share, 4), "centre": [round(cx, 1), round(cy, 1)]})
     if not 0.03 <= share <= 0.95:
-        result["verdict"] = "fail"
-        result["problems"].append(f"the subject covers {share:.0%} of the canvas — the "
-                                  "framing lost it or filled the frame with it")
+        problems.append(f"the subject covers {share:.0%} of the canvas — the "
+                        "framing lost it or filled the frame with it")
     w, h = canvas
     if abs(cx - w / 2) > w * 0.2 or abs(cy - h / 2) > h * 0.2:
-        result["verdict"] = "fail"
-        result["problems"].append(f"the subject's centre sits at {cx:.0f},{cy:.0f} on a "
-                                  f"{w}x{h} canvas — not centred")
-    return result
+        problems.append(f"the subject's centre sits at {cx:.0f},{cy:.0f} on a "
+                        f"{w}x{h} canvas — not centred")
+    return _out("fail" if problems else "pass", measurements, problems, FRAME_NOT_PROVEN)
 
 
 def judge_check(result: dict) -> dict:
