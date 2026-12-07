@@ -70,6 +70,7 @@ class Api:
             ("POST", r"/status/notes/delete", lambda q, body: self.b.delete_note(body)),
             ("GET", r"/build", lambda q, body: self.b.build()),
             ("GET", r"/verify", lambda q, body: self.b.verify()),
+            ("GET", r"/smoke", lambda q, body: self.b.smoke()),
             ("GET", r"/feedback", lambda q, body: {"reports": self.b.feedback_list(), "new": self.b.feedback_new_count(),
                                                   "checker_misses": self.b.checker_miss_counts()}),
             ("POST", r"/feedback", lambda q, body: self.b.file_feedback(body)),

@@ -100,6 +100,7 @@
     if (method === "GET" && path === "/coverage") return json(S.coverage);
     if (method === "GET" && path === "/build") return json(buildList());
     if (method === "GET" && path === "/verify") return json(verifyList());
+    if (method === "GET" && path === "/smoke") return json(S.smoke);
     if (method === "GET" && path === "/status") return json({ marks: S.marks, build_file: S.status_build_file });
     if (method === "POST" && path === "/status") return setMark(body);
     if (method === "POST" && path === "/status/notes/delete") return deleteNote(body);
@@ -1125,7 +1126,7 @@
     }
     if (loc.action) parts.push(((S.info.action_labels || {})[loc.action]) || loc.action);
     if (parts.length) return parts.join(" › ");
-    return { "": "Home", "/": "Home", "/coverage": "Coverage", "/build": "Build", "/verify": "Verify", "/jobs": "Jobs", "/feedback": "Feedback" }[loc.route || ""] || "the studio";
+    return { "": "Home", "/": "Home", "/coverage": "Coverage", "/build": "Build", "/verify": "Verify", "/smoke": "Smoke", "/jobs": "Jobs", "/feedback": "Feedback" }[loc.route || ""] || "the studio";
   }
 
   function fileFeedback(body) {
