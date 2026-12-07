@@ -1,0 +1,47 @@
+{
+  "schema": "dd.export/1",
+  "id": "gold",
+  "type": "coin",
+  "name": "Gold",
+  "canvas": 64,
+  "draw_scale": 1,
+  "areas": [
+    "art",
+    "stats"
+  ],
+  "sections": {
+    "art": {
+      "data": {}
+    },
+    "stats": {
+      "data": {
+        "value": 5,
+        "sounds": [
+          {
+            "cue": "pick",
+            "describe": "clink"
+          }
+        ],
+        "art_note": {
+          "nested": true
+        }
+      }
+    }
+  },
+  "frames": {},
+  "sheets": [],
+  "paperdoll": [],
+  "rules": [],
+  "dialog": [],
+  "audio": [
+    {
+      "cue": "pick",
+      "describe": "clink",
+      "section": "stats"
+    }
+  ],
+  "stats": {
+    "value": 5
+  },
+  "exported_at": "<stamp>"
+}
