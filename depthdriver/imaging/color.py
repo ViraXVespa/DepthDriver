@@ -23,6 +23,40 @@ def rgb_to_lab(rgb: np.ndarray) -> np.ndarray:
     return np.stack([116.0 * f[..., 1] - 16.0, 500.0 * (f[..., 0] - f[..., 1]), 200.0 * (f[..., 1] - f[..., 2])], axis=-1).astype(np.float32)
 
 
+def rgb_to_oklab(rgb: np.ndarray) -> np.ndarray:
+    """uint8 ... x 3 RGB to float32 OKLab (Ottosson 2020): L 0-1, a/b chroma around 0.
+
+    Adapted from agent-sprite-forge's forge_palette.to_oklab (MIT, Copyright
+    (c) 2026 0x0funky); see imaging/sequence.py for the full attribution."""
+    c = rgb.astype(np.float32) / np.float32(255.0)
+    linear = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).astype(np.float32)
+    lms = linear @ np.array([[0.4122214708, 0.5363325363, 0.0514459929],
+                             [0.2119034982, 0.6806995451, 0.1073969566],
+                             [0.0883024619, 0.2817188376, 0.6299787005]], np.float32).T
+    return np.cbrt(lms) @ np.array([[0.2104542553, 0.7936177850, -0.0040720468],
+                                    [1.9779984951, -2.4285922050, 0.4505937099],
+                                    [0.0259040371, 0.7827717662, -0.8086757660]], np.float32).T
+
+
+def oklab_to_rgb(lab: np.ndarray) -> np.ndarray:
+    """OKLab ... x 3 to uint8 RGB. Out-of-gamut colours are clipped in linear RGB;
+    channels round half-up, so oklab_to_rgb(rgb_to_oklab(c)) == c for 8-bit colours.
+
+    Adapted from agent-sprite-forge's forge_palette.from_oklab (MIT, Copyright
+    (c) 2026 0x0funky)."""
+    lab = np.asarray(lab, np.float64)
+    big_l, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
+    l_ = (big_l + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m_ = (big_l - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s_ = (big_l - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    linear = np.stack([4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+                       -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+                       -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_], axis=-1)
+    linear = np.clip(linear, 0.0, 1.0)
+    srgb = np.where(linear <= 0.0031308, linear * 12.92, 1.055 * np.power(linear, 1.0 / 2.4) - 0.055)
+    return np.floor(np.clip(srgb, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+
+
 def hsv(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """uint8 H x W x 3 to (hue degrees 0-360, saturation 0-1, value 0-1)."""
     p = rgb.astype(np.float32) / 255.0

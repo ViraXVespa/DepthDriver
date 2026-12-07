@@ -378,6 +378,42 @@ def _align(ctx, ims, mode, alpha_min):
     return OpResult(list(out), {"shifts": shifts})
 
 
+@op("snap-seq", "Snap frames to a palette, steady over time", "Quantize a whole frame sequence to one shared palette with temporal hysteresis: a pixel keeps the previous frame's palette colour while its colour stays within a small OKLab margin of the best match, so colours at a palette boundary stop flickering. Loop mode seeds the first frame from the last, so a looping clip does not pop where it wraps. No model is used.", G, [
+    P("palette", "palette", None, "'#rrggbb,...', a palette file, or a list; default: the game's [style] palette"),
+    P("colors", "int", 0, "instead: learn a shared palette of this many colours from the frames themselves"),
+    P("margin", "float", 0.02, "OKLab margin: keep the previous colour while it is this close to the best match"),
+    P("mode", "choice", "loop", "how the sequence runs", ("loop", "once", "pingpong")),
+    P("alpha_min", "int", 128, "alpha that counts as opaque")], takes="pictures", cli="dd img snap-seq")
+def _snap_seq(ctx, ims, palette, colors, margin, mode, alpha_min):
+    from depthdriver.imaging import palette as pal
+    from depthdriver.imaging import sequence as seq
+    try:
+        if colors:
+            cols = seq.build_shared_palette(ims, colors)
+        else:
+            spec = palette or ctx.palette
+            if not spec:
+                raise OpError("snap-seq: give palette or colors (or set [style] palette in the game)")
+            cols = pal.load_palette(spec if not isinstance(spec, str) or "," in spec or "#" in spec else ctx.path(spec))
+        out, stats = seq.snap_sequence(ims, cols, margin=margin, mode=mode, alpha_min=alpha_min)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return OpResult(list(out), stats)
+
+
+@op("colour-lock", "Lock the colours of frames", "Remove only the chroma drift between frames (video-model frames drift in hue and saturation): the reference colours are learned in height bands, each frame's local chroma offset from its band's colours is removed, and lightness is never changed. The reference is the first frame unless a master picture is given. No model is used.", G, [
+    P("master", "path", None, "the reference picture (default: the first frame)"),
+    P("strength", "float", 1.0, "how much of the drift to remove (0 to 1)"),
+    P("colors", "int", 12, "reference colours learned per height band")], takes="pictures", cli="dd img colour-lock")
+def _colour_lock(ctx, ims, master, strength, colors):
+    from depthdriver.imaging import sequence as seq
+    try:
+        out, stats = seq.colour_lock(ims, _load(master) if master else None, strength=strength, per_band=colors)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return OpResult(list(out), stats)
+
+
 @op("group", "Review sheet", "One review sheet for a group of pictures, fitted to one cell size.", G, [
     P("cols", "int", None, "columns (default: a wide sheet)"), P("cell", "text", "smallest", "cell size: smallest, largest or WxH"), P("max_side", "int", 1920, "long side limit, px (0 = full size)")],
     takes="pictures")
