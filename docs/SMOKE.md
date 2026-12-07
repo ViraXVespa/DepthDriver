@@ -130,3 +130,11 @@ The page is a viewer: runs still start from `dd smoke` (or the background
 watcher), because a run needs the card to itself in a way a page visit
 should not have to arrange. Practice mode never reads the machine's real
 ledger — its Smoke page lists the cases with nothing run.
+
+The same ledger also annotates the Build page's model picker: each setup
+carries a smoke badge (passed, with when; failed; stale; never run; ran,
+unjudged; interrupted; skipped — and "No smoke case" for a setup whose
+workflow is not saved yet). The badge is read from the ledger every time
+the picker loads; nothing about testing is stored on the setup or in the
+catalog, so the ledger stays the one record and the picker is never out
+of date with it.

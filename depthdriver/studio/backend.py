@@ -262,9 +262,11 @@ class Backend:
         """What the Build page reads: workflows, actions, steps with gaps, game seams."""
         actions = {a: {"label": s["label"], "wired": bool(s.get("wired")), "recipe": bool(s.get("recipe")), "inputs": s.get("inputs", ""),
                        "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
+        smoke = self.smoke_states()
         setups = {w["id"]: {"label": w["label"], "models": (w.get("models") or {}).get("plain", ""), "kind": w["kind"],
                             "status": catalog.workflow_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy")),
                             "fit": profiles.fit(self.profile, w), "family": w["family"],
+                            "smoke": smoke.get(w["id"]),
                             "lora": "DD:lora" in (w.get("inputs") or [])}
                   for w in catalog.workflows()}
         types = {}
@@ -451,6 +453,13 @@ class Backend:
                 "new_reports": self.feedback_new_count()}
 
     # ---- smoke ------------------------------------------------------------------
+    def _smoke_doc(self) -> dict:
+        """The smoke ledger document. One source for every surface that reads
+        it (the Smoke page, the Build page's setup annotations)."""
+        from depthdriver.smoke import ledger as smoke_ledger
+
+        return smoke_ledger.load()
+
     def smoke(self) -> dict:
         """The Smoke page: this machine's live smoke ledger read as coverage —
         the same record `dd smoke` writes and the MCP smoke_coverage tool
@@ -458,13 +467,30 @@ class Backend:
         was based on can be looked at from the page. Machine-level, not
         game-level: the rigging being checked is this PC's, whichever game
         the studio happens to have open."""
-        from depthdriver.smoke import ledger as smoke_ledger
-
         try:
-            doc = smoke_ledger.load()
+            doc = self._smoke_doc()
         except ValueError as exc:
             raise ApiError(500, f"The smoke ledger is damaged: {exc}") from None
         return self._smoke_payload(doc)
+
+    def smoke_states(self) -> dict:
+        """Each workflow's smoke state, read from the ledger for surfaces
+        that annotate setups (the Build page's model picker):
+        {workflow id: {"state", "at", "verdict"}}. The ledger stays the only
+        record of what was tested — this reads it live and stores nothing.
+        A damaged ledger degrades to "never run" here rather than breaking
+        every page; the Smoke page itself reports the damage."""
+        from depthdriver.smoke import coverage as smoke_coverage
+
+        try:
+            doc = self._smoke_doc()
+        except ValueError:
+            doc = {"schema": "dd.smoke/1", "cases": {}}
+        cov = smoke_coverage.coverage(doc)
+        return {r["id"]: {"state": r["state"],
+                          "at": (r.get("entry") or {}).get("at"),
+                          "verdict": (r.get("entry") or {}).get("verdict")}
+                for r in cov["workflows"]}
 
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import cases as smoke_cases
