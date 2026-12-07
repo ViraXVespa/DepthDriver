@@ -738,6 +738,28 @@ class Guards(unittest.TestCase):
         self.assertEqual(job["result"]["view"], "front")
         self.assertIn("head", job["result"]["reason"])
 
+    def test_proportion_reads_measures_picked_in_the_form(self):
+        # The form stores the picked names plus a bands group — never the
+        # authored rows the recipe shape uses. The gates reader must read
+        # that shape too: it is what every real subject carries, and the
+        # smoke body case's scratch subject is filled the same way.
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        doc = api.b.store.load("hero")
+        doc["sections"]["body"]["data"] = {
+            "measures": ["head", "thigh", "calf"],
+            "bands": {"front_head_min": 0.1, "front_head_max": 5,
+                      "front_thigh_min": 0.1, "front_thigh_max": 5,
+                      "front_calf_max": 5}}
+        api.b.store.save(doc, propagate=False)
+        rel = self._silhouette_picture(api, "hero-figure.png")
+        job = w.run("hero", "proportion", "body", {"image": rel, "role": "isolated"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertIn("head", job["result"]["reason"])
+
     def test_proportion_fails_a_measure_outside_its_range(self):
         api = make_api(self.game, False)
         w = Walk(api, "real")
