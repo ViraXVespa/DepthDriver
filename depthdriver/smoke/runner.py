@@ -63,11 +63,13 @@ class _VramPoll:
             return
 
         def loop() -> None:
-            while not self._stop.wait(2.0):
+            while True:
                 got = fn()
                 if got:
                     used = got[0] - got[1]
                     self._peak = used if self._peak is None else max(self._peak, used)
+                if self._stop.wait(2.0):
+                    return
 
         self._thread = threading.Thread(target=loop, daemon=True)
         self._thread.start()
@@ -196,7 +198,10 @@ class _Studio:
         self.call("POST", f"/subjects/{sid}/steps/{step}", {"action": "finish"})
 
     def open_through(self, sid: str, target: str) -> None:
-        """Fill and finish every step before `target`, then fill `target` itself."""
+        """Fill and finish every step before `target`, then fill `target` itself.
+        A step that will not finish without a picture (an overview that wants an
+        approved still) gets one the way a person would make it: run its first
+        picture action and approve what comes back."""
         rows = self.subject(sid)["steps"]
         ids = [r["id"] for r in rows]
         if target not in ids:
@@ -205,8 +210,25 @@ class _Studio:
             if row.get("status") == "done":
                 continue
             self.fill(sid, row)
-            self.finish(sid, row["id"])
+            try:
+                self.finish(sid, row["id"])
+            except SmokeError:
+                self._make_picture(sid, row)
+                self.finish(sid, row["id"])
         self.fill(sid, rows[ids.index(target)])
+
+    def _make_picture(self, sid: str, row: dict) -> None:
+        for action in ("generate", "icon", "tile"):
+            if action not in (row.get("actions") or []):
+                continue
+            self.run_job(sid, action, row["id"], {})
+            pending = [s for s in self.subject(sid).get("stills") or []
+                       if s.get("step") == row["id"] and s.get("state") == "pending"]
+            if pending:
+                for still in pending:
+                    self.approve(sid, still["path"])
+                return
+        raise SmokeError(f"step {row['id']} would not finish and none of its actions made a picture")
 
     def run_job(self, sid: str, cmd: str, step: str, args: dict, timeout: float = JOB_TIMEOUT) -> dict:
         job = self.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
@@ -240,7 +262,7 @@ def _action_verdict(case, studio: _Studio, result: dict) -> dict:
         if not glb:
             return {"verdict": "fail", "measurements": {}, "problems": ["the action kept no mesh"], "notProven": []}
         return verdicts.judge_mesh(root / glb)
-    outs = result.get("outs") or []
+    outs = result.get("outs") or [a["path"] for a in result.get("added") or [] if a.get("path")]
     if not outs:
         return {"verdict": "fail", "measurements": {}, "problems": ["the action saved no picture"], "notProven": []}
     first = root / outs[0]
