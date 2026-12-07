@@ -2505,6 +2505,34 @@ class SmokePage(unittest.TestCase):
         with self.assertRaises(ApiError):
             sim.b.resolve_smoke_file("workflow--klein-base-4b", "latest", "made.png")
 
+    def _setup_smoke(self, api):
+        _, info = api.handle("GET", "/api/studio/info", {})
+        return info["registry"]["setups"]
+
+    def test_build_picker_reads_smoke_state_from_the_ledger(self):
+        """The model picker's setups annotate themselves from the ledger:
+        the seeded pass shows as passed with its time, an unrun setup as
+        never run, and a setup with no workflow file as having no case.
+        Nothing is stored on the setup itself — the ledger is the record."""
+        setups = self._setup_smoke(self.api)
+        self.assertEqual(setups["klein-base-4b"]["smoke"],
+                         {"state": "pass", "at": "2026-12-07T05:00:00-06:00", "verdict": "pass"})
+        self.assertEqual(setups["sdxl"]["smoke"]["state"], "never")
+        self.assertIsNone(setups["sdxl"]["smoke"]["at"])
+        self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
+
+    def test_build_picker_shows_stale_when_the_case_changed(self):
+        self._record("pass", "some older fingerprint")
+        setups = self._setup_smoke(self.api)
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "stale")
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["verdict"], "pass")
+
+    def test_practice_picker_shows_nothing_run(self):
+        sim = make_api(load_game(self.root), True)
+        setups = self._setup_smoke(sim)
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "never")
+        self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -763,6 +763,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert rows >= data["total"], (rows, data["total"])
         assert "Never run" in pg.inner_text("#view"), "practice smoke page does not show the never-run state"
         shot("52-smoke", full=True)
+        go("/build?show=setups")
+        pg.wait_for_selector("text=Model picker")
+        assert "Smoke never run" in pg.inner_text("#view"), "the model picker does not show smoke states"
+        assert "No smoke case" in pg.inner_text("#view"), "a setup with no smoke case does not say so"
+        shot("53-build-setups-smoke", full=True)
     r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
     def wired_actions():
