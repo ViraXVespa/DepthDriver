@@ -102,6 +102,13 @@ export function primaryFor(data, step, nextStep) {
   const mine = data.stills.filter((s) => s.step === step.id);
   const pending = mine.filter((s) => s.state === "pending");
   const has = (cmd) => step.actions.includes(cmd) && !guarded(sid).includes(cmd);
+  if (step.kind !== "pictures" && pending.length) {
+    // A step that holds its results as fields (a sounds step) still reviews
+    // them first, the way a picture step does — approving the step outright
+    // would only be refused for the results still waiting.
+    const word = pending.every((s) => s.kind === "sound") ? "sounds" : "pictures";
+    return { label: `Review ${word}`, run: () => go(`#/s/${sid}/step/${step.id}/pic?path=${encodeURIComponent(pending[0].path)}`) };
+  }
   if (step.kind === "pictures") {
     if (pending.length) return { label: "Review pictures", run: () => go(`#/s/${sid}/step/${step.id}/pic?path=${encodeURIComponent(pending[0].path)}`) };
     const approvedMesh = mine.some((s) => s.kind === "mesh" && s.state === "approved");

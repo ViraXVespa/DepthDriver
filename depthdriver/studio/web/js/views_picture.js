@@ -65,7 +65,7 @@ export async function picture({ params, query }) {
   const refImg = (ref.ingest && ref.ingest.image) || ref.path;
   const checks = reviews.filter((r) => r.image === pic.path);
   // Pictures not on a step yet: put them on one.
-  const homes = steps.filter((x) => x.kind === "pictures" && x.available && x.status !== "done");
+  const homes = steps.filter((x) => (x.kind === "pictures" || (pic.kind === "sound" && x.actions.includes("sound"))) && x.available && x.status !== "done");
   const place = h("select", {}, h("option", { value: "" }, "Pick a step"), homes.map((x) => h("option", { value: x.id }, x.label)));
   const approvedN = pics.filter((x) => x.state === "approved").length;
   const toGo = pics.filter((x) => x.state === "pending").length;
