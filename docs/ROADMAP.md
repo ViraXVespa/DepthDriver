@@ -6,13 +6,13 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**101 of 114 pieces of work are done (89%).**
+**103 of 116 pieces of work are done (89%).**
 
 ██████████████████░░ 89%
 
 - Spec items: 37 of 48 done (9 open, 1 in progress, 1 pending verification).
-- Workflows: 32 of 32 saved.
-- Actions: 32 of 34 wired.
+- Workflows: 33 of 33 saved.
+- Actions: 33 of 35 wired.
 
 | Milestone | Brings | State | Progress |
 |---|---|---|---|
@@ -23,7 +23,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ███████░░░ 6 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
-| M7 | Animation, rigging, 2D frames, image-to-video | In Progress | █████████░ 10 of 11 done |
+| M7 | Animation, rigging, 2D frames, image-to-video | In Progress | █████████░ 12 of 13 done |
 | M8 | Sound, Godot export, Preview v1 | In Progress | ███░░░░░░░ 2 of 6 done |
 | M9 | Switch-over for existing users | Planned | — |
 
@@ -62,7 +62,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 13. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
 
-## What's done (101)
+## What's done (103)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -164,12 +164,14 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Make a seamless tile** (`tile`, action)
 - [x] **Make Wang tileset** (`wang`, action)
 
-### M7 (10)
+### M7 (12)
 
 - [x] **Frames for a flat effect or object** (`frames-2d`, workflow, frames)
 - [x] **Redraw a frame over its guide render** (`guide-redraw`, workflow, frames)
 - [x] **Short video from a picture (Wan 2.2 5B)** (`wan2.2-ti2v-5b`, workflow, video)
+- [x] **Find a named part (SAM 3)** (`sam3-segment`, workflow, segment)
 - [x] **Make the animation** (`animate`, action)
+- [x] **Cut into a 2D rig** (`cutout`, action)
 - [x] **Make flat frames** (`flatanim`, action)
 - [x] **Redraw over a guide render** (`guide-redraw`, action)
 - [x] **Prepare a video seed** (`i2v`, action)
