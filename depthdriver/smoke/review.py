@@ -35,6 +35,8 @@ per failed review: re-reviewing the same run adds no second note.
 Scheduling treats reviews as the lowest-priority owed work: a case is
 review-owed when its freshest run is fresh, judged, has its prompt on
 record, kept at least one picture, and carries no review of that run.
+The programmatic picture operations are not generation results — their
+checkers judge exactly — and are skipped as plainly as audio.
 In the watch, generation is worked through first and reviews only run
 when nothing is owed there; a manual `dd smoke` reviews what it just
 generated, and `dd smoke --review` runs only this step.
@@ -272,6 +274,17 @@ def parse_reply(text: str | None) -> tuple[dict | None, str]:
 
 # ---- owed-ness ----------------------------------------------------------------------------
 
+# The judges whose output is a generated picture — the results this
+# step exists for. The programmatic picture operations (the img
+# judges: pixel, palette, majority, unfake, lone, outline, shades,
+# normal, frame, check, correct) are judged exactly by their own
+# checkers against exact expectations; they are not generation
+# results, and the review step skips them as plainly as it skips
+# audio. ("card" and "mask" name the repaint and segmentation judges
+# on their own branches; a case carrying one is a generation result.)
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "card", "mask"}
+
+
 def review_owed(case, doc: dict) -> bool:
     """A case is owed a review when its freshest run could be reviewed
     and has not been: the run is fresh (the case's own fingerprint),
@@ -280,6 +293,8 @@ def review_owed(case, doc: dict) -> bool:
     owed; a run that recorded no prompt is owed a generation redo
     first, and that redo is what gets reviewed."""
     if case.skip:
+        return False
+    if case.judge not in REVIEWABLE_JUDGES:
         return False
     entry = (doc.get("cases") or {}).get(case.id)
     if entry is None:
