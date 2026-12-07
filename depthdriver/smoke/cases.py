@@ -151,12 +151,36 @@ FRAMES_COUNT = 4
 # drawing names plainly: its head. A referring expression is the whole ask —
 # the runner keeps every other word out of this kind.
 SEGMENT_PROMPT = "the head"
+# The multi-reference still's ask: the figure from the first reference
+# (the silhouette) with the second reference's shapes (the test card)
+# arranged around it, every shape named — naming is how these reference
+# models take content from a reference; the words point, the references
+# supply. The A/B proof (live, 2026-12-07, same seed and words): with
+# both references the output merges the two — the figure centred, the
+# card's four shapes around it; with either reference dropped the
+# picture changes visibly (arrangement, rotation and figure placement
+# all move), though the model redraws the named shapes from the words
+# rather than losing them — the case proves the references condition
+# the result, not that the words alone couldn't name the content. An
+# unenumerated version of this ask was tried and dropped: "the shapes
+# from the second reference picture" alone pulled nothing from the
+# card at all — the output was the figure by itself, references or
+# not. This is the gap Vira flagged, 2026-12-07: the case was labelled
+# multi-reference but fed no references at all, and the saved graph had
+# no reference inputs to feed — both halves are fixed with this PR;
+# the graph now wires up to three reference slots the way the Klein
+# edit file does.
+MULTI_REF_PROMPT = ("The standing figure from the first reference picture, with the "
+                    "four flat shapes from the second reference picture arranged "
+                    "around it — a red square, a blue circle, a yellow triangle "
+                    "and a purple rectangle — on a plain magenta background, flat "
+                    "colours, simple shapes, clean edges, no text.")
 
 # Driver kind -> (prompt, negative). Kinds absent here have no prompt to
 # give: review asks REVIEW_ASK; mesh, refine and denoise take no text
 # prompt at all (their saved workflows have no prompt input).
 _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
-             "multi-ref-still": (STILL_PROMPT, STILL_NEGATIVE),
+             "multi-ref-still": (MULTI_REF_PROMPT, STILL_NEGATIVE),
              "edit": (EDIT_PROMPT, None),
              "inpaint": (INPAINT_PROMPT, None),
              "wang-tile": (WANG_PROMPT, None),
@@ -200,6 +224,125 @@ def _card_fixture(w: dict) -> str:
         return "card512"
     return "card"
 
+# ---- what each case is testing, in plain words -----------------------------------
+# The VL review follow-up (smoke/review.py) judges a kept result the way
+# a person would, and it can only judge against a statement of what the
+# test was — the case labels alone are too thin ("Change a picture (Qwen
+# Image)" says nothing about what success looks like). So every case
+# whose judged output is a picture carries a scenario: a few plain
+# sentences naming what the setup was given, what it was asked to do,
+# and what a successful result shows. The words live here, as data,
+# beside the asks they sit next to. They are review material, not run
+# material, so they are deliberately NOT part of a case's fingerprint —
+# rewording a scenario does not stale a run. Kinds whose output is not
+# a picture (mesh, refine, video, audio, the review case's own text
+# answer) get none: the review step skips them, plainly, so they need
+# nothing to judge against. A picture case with no words of its own
+# falls back to the generic scenario — honest, if thin.
+
+GENERIC_SCENARIO = ("A content generation test: the setup was given the prompt below "
+                    "and the attached reference media, if any. A successful result "
+                    "does the work the prompt asks for, looks correct for that work, "
+                    "and shows no generation errors.")
+
+_KIND_SCENARIO = {
+    "still": ("A text-to-picture generation test: the setup was given only the prompt "
+              "below and had to produce the picture it describes. A successful result "
+              "is one clear picture showing exactly what the prompt names — the object, "
+              "its colour and material, the count, and the setting — with nothing extra "
+              "in the picture."),
+    "multi-ref-still": ("A text-to-picture generation test: the setup was given only the prompt "
+                        "below and had to produce the picture it describes. A successful result "
+                        "is one clear picture showing exactly what the prompt names — the object, "
+                        "its colour and material, the count, and the setting — with nothing extra "
+                        "in the picture."),
+    "edit": ("A picture-editing test: the setup was given the attached test card — a red "
+             "square, a blue circle, a yellow triangle and a purple rectangle on a green "
+             "background — and the instruction below. A successful result is the same "
+             "card with exactly the one named change made and everything else unchanged: "
+             "same shapes, same colours, same places."),
+    "inpaint": ("A masked-fill test: the setup was given the attached test card with its "
+                "centre masked out, and the instruction below. A successful result is "
+                "the card whole again — the centre filled with the plain green background, "
+                "the four shapes untouched, and nothing new added."),
+    "denoise": ("A denoising test: the setup was given the attached test card and had to "
+                "clean it; the workflow takes no text prompt. A successful result is the "
+                "same card — the same shapes in the same places with the same colours — "
+                "clean and sharp, with nothing redrawn, moved or recoloured."),
+    "tile": ("A seamless-texture test: the setup was asked for the texture named in the "
+             "prompt below, filling the whole frame. A successful result is that "
+             "material, edge to edge, even and clean — no object, no border, and no "
+             "visible seam, streak or defect."),
+    "wang-tile": ("A tile-blend test: the setup was given two material pictures (a grass "
+                  "picture and a stone picture) and a mask, and asked to blend them into "
+                  "one seamless transition, as the prompt below says. A successful result "
+                  "is one picture where the two surfaces meet in a soft, gradual join — "
+                  "no hard edge, no objects, and no leftover mask shape."),
+    "frames": ("A guide-based drawing test: the setup was given the attached guide — a "
+               "flat silhouette of a standing figure — and the description below. A "
+               "successful result is a finished drawing of that figure in that pose, "
+               "keeping the guide's outline and proportions."),
+}
+
+_REPAINT_SCENARIO = ("A repaint test: the setup was given the attached test card and a "
+                     "description of the card it should come back as — flat shapes on a "
+                     "green background: a red square, a blue circle, a yellow triangle "
+                     "and a purple rectangle. These workflows repaint toward a "
+                     "description rather than following an edit instruction, so the "
+                     "test asks for the described card itself. A successful result is "
+                     "that card: the four named shapes in their named colours on the "
+                     "green background, flat and clean, with nothing extra in the "
+                     "picture.")
+
+_WORKFLOW_SCENARIO = {
+    # The repaint-shaped edit workflows (PR #213) describe their target
+    # instead of instructing, so the editing scenario would misjudge them.
+    "sdxl-edit": _REPAINT_SCENARIO,
+    "sd15-edit": _REPAINT_SCENARIO,
+    "sd3-edit": _REPAINT_SCENARIO,
+    "guide-redraw": ("A guide-redraw test: the setup was given the attached guide — a flat "
+                     "silhouette of a standing figure, one arm raised and one arm lowered — "
+                     "and the description below. A successful result is a finished drawing "
+                     "of that figure in that pose, facing the camera, full body, keeping "
+                     "the guide's outline and proportions."),
+    "frames-2d": ("An animation-strip test: the setup was given the attached guide — a flat "
+                  "silhouette of a standing figure — and asked for one horizontal strip of "
+                  "4 frames of the same figure, as the prompt below says. A successful result "
+                  "is that strip: the same figure at the same size and in the same position "
+                  "in every frame, evenly spaced, on a plain background."),
+}
+
+# The action cases' scenarios, by action. Only the actions whose judged
+# output is a picture need one; the rest are skipped by the review step.
+_ACTION_SCENARIO = {
+    "generate": ("A studio generation test: the generate action was asked, through a "
+                 "subject's recipe, for the picture the prompt below describes. A "
+                 "successful result is one clear picture showing exactly that — the "
+                 "named object with its stated shape and material, on a plain "
+                 "background, with nothing extra in the picture."),
+    "icon": ("An inventory-icon test: the icon action made a small icon of the subject "
+             "the prompt below describes. A successful result is that one object, "
+             "centred and readable at small size, on a plain ground, with nothing "
+             "else in the picture."),
+    "tile": ("A seamless-tile test through the studio's tile action: it generated the "
+             "material named in the prompt below and made it seamless. A successful "
+             "result is that material filling the whole picture, even and clean, "
+             "with no visible seam, streak or defect, and no object or border."),
+    "wang": ("A Wang-tileset test through the studio's wang action: it made two "
+             "materials and built a corner tileset joining them. The attached results "
+             "are the tileset sheet and its preview. A successful result shows two "
+             "clearly different materials with clean, coherent transitions where "
+             "they meet — no blur, no mixed-up patches, no broken tiles."),
+    "flatanim": ("A flat-animation test: the flatanim action made a strip of frames of "
+                 "the effect the prompt below names, from an approved picture of it. "
+                 "A successful result is one horizontal strip of frames of that same "
+                 "effect, consistent from frame to frame, on a plain background."),
+    "i2v": ("A video-seed test: the i2v action prepared the first frame for a clip "
+            "from an approved picture of the subject. A successful result is a clear "
+            "picture of that subject, framed for the clip, with the subject's "
+            "identity and pose unchanged."),
+}
+
 
 @dataclass
 class Case:
@@ -215,6 +358,8 @@ class Case:
     base: str | None = None      # the base model/checkpoint among `models`, when one is known
                                  # (the catalog lists it first); the scheduler groups on it
     fingerprint: str = ""
+    scenario: str = ""           # what the case tests, in plain words, for the VL review
+                                 # (see the scenario tables above); never fingerprinted
 
     def describe(self) -> str:
         return self.label
@@ -260,7 +405,8 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     kind = w["kind"]
     inputs = {i[3:] for i in w.get("inputs") or []}
     # Which fixture pictures the run feeds, by kind: a still is text-only (its
-    # base rigging); an edit works on the card; a multi-view mesh gets a
+    # base rigging); a multi-ref still gets the two references its ask
+    # needs; an edit works on the card; a multi-view mesh gets a
     # genuinely different view per slot it declares (front, left, back,
     # right — the same figure drawn four ways, never one view four times);
     # a refine also gets a mesh of the same figure its picture shows; a
@@ -269,6 +415,11 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     pictures: list[str] = []
     if kind in ("edit", "review"):
         pictures = ["card"]
+    elif kind == "multi-ref-still":
+        # Two references, in slot order: the figure (DD:image) and the
+        # card (DD:image2) — the ask above needs both. A third slot
+        # stays empty and is dropped at run time, as in production.
+        pictures = ["silhouette", "card"]
     elif kind == "denoise":
         # The noised card, never the clean one: denoising a clean picture
         # proves almost nothing. The judge compares the flat areas' noise
@@ -338,7 +489,8 @@ def _workflow_case(w: dict, decl: dict) -> Case:
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
                 judge=_WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture")),
                 skip=(decl.get("skip") or None),
-                run=run, fingerprint=_hash(payload))
+                run=run, fingerprint=_hash(payload),
+                scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""))
 
 
 def _action_expect(action: str) -> dict:
@@ -405,7 +557,8 @@ def _action_case(decl: dict) -> Case:
                 models=models, base=bases.pop() if len(bases) == 1 else None,
                 judge=judge, run=run,
                 fingerprint=_hash({"decl": decl, "workflows": workflows, "models": models,
-                                   "inputs": run["inputs"], "expect": run["expect"]}))
+                                   "inputs": run["inputs"], "expect": run["expect"]}),
+                scenario=_ACTION_SCENARIO.get(action, ""))
 
 
 def derive_cases() -> list[Case]:

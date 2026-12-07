@@ -627,6 +627,7 @@ class Backend:
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "counts": counts, "flagged": cov["flagged"],
+                "vl_flagged": cov["vl_flagged"],
                 "covered": counts.get("pass", 0),
                 "total": len(cov["workflows"]) + len(cov["actions"]),
                 "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
