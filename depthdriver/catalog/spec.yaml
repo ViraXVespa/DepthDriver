@@ -21,13 +21,13 @@ milestone_states:
   M1: done
   M2: done
   M3: in-progress
-  M4: planned
-  M5: planned
-  M6: planned
+  M4: in-progress
+  M5: in-progress
+  M6: in-progress
   M7: planned
   M8: planned
   M9: planned
-  M10: in-progress
+  M10: done
 items:
 - id: starter-model
   title: Commercially usable starter model
