@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a pull request cancels that PR's run still in progress —
+# only the newest code matters. Pushes to main are never cancelled: the
+# group is per ref, and cancel-in-progress is off for push events.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -13,7 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ["3.11", "3.13"]
+        # A PR runs Python 3.13 only; a push to main runs both 3.11 and
+        # 3.13. The second version is still checked — at the merge
+        # boundary and in the nightly — just not twice at PR time.
+        python: ${{ github.event_name == 'pull_request' && fromJSON('["3.13"]') || fromJSON('["3.11", "3.13"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,11 +31,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
-      - name: ffmpeg and Tesseract (optional programs; their tests skip without them, and other tests cover them missing)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr
+      # Cached between runs: the first run downloads the packages (and
+      # their dependencies) once, later runs restore them. ffmpeg and
+      # Tesseract are optional programs; their tests skip without them,
+      # and other tests cover them missing.
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
       # A PR runs only the tests its change touches, plus the fast guards that
       # are never skipped (tools/check_pr.py). A push to main runs everything.
       - name: PR-path checks (affected tests + guards + wheel smoke)
@@ -35,7 +56,9 @@ jobs:
         if: github.event_name == 'push'
         run: python tools/check_pr.py --full
 
-  e2e:
+  # The two e2e suites are separate jobs so they run side by side instead
+  # of one after the other; the wait is the slower suite, not both added.
+  e2e-minigame:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,17 +67,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install -r requirements.txt playwright
-      - name: Cache Playwright Chromium
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
-          restore-keys: playwright-${{ runner.os }}-
-      - name: Install Chromium (a cache hit makes the download a no-op)
-        run: python -m playwright install --with-deps chromium
-      # On a PR the e2e runs only when the studio or the e2e run itself
-      # changed; on a push to main they always run.
+      # Decide before paying for the installs: on a PR the e2e runs only
+      # when the studio or the e2e run itself changed; on a push to main
+      # they always run.
       - id: affected
         name: Is the e2e run needed for this change?
         run: |
@@ -63,9 +78,80 @@ jobs:
           else
             echo "run=$(python tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --e2e-needed)" >> "$GITHUB_OUTPUT"
           fi
+      # A hand-rolled pip cache, not setup-python's: that one's save step
+      # fails the job when a skipped suite means pip never ran and its
+      # cache folder was never created. This step only runs (and only
+      # saves) when the suite runs.
+      - name: Cache pip downloads
+        if: steps.affected.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-3.13-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-3.13-
+      - name: Install Python packages
+        if: steps.affected.outputs.run == 'true'
+        run: pip install -r requirements.txt playwright
+      - name: Cache Playwright Chromium
+        if: steps.affected.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install Chromium (a cache hit makes the download a no-op)
+        if: steps.affected.outputs.run == 'true'
+        run: python -m playwright install --with-deps chromium
       - name: Phone e2e, practice mode, fake game
         if: steps.affected.outputs.run == 'true'
         run: python tests/e2e/e2e.py --shots e2e-shots/minigame
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.affected.outputs.run == 'true'
+        with:
+          name: e2e-shots-minigame
+          path: e2e-shots/minigame
+
+  e2e-starter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - id: affected
+        name: Is the e2e run needed for this change?
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=$(python tools/affected_tests.py --base ${{ github.event.pull_request.base.sha }} --e2e-needed)" >> "$GITHUB_OUTPUT"
+          fi
+      # A hand-rolled pip cache, not setup-python's: that one's save step
+      # fails the job when a skipped suite means pip never ran and its
+      # cache folder was never created. This step only runs (and only
+      # saves) when the suite runs.
+      - name: Cache pip downloads
+        if: steps.affected.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-3.13-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-3.13-
+      - name: Install Python packages
+        if: steps.affected.outputs.run == 'true'
+        run: pip install -r requirements.txt playwright
+      - name: Cache Playwright Chromium
+        if: steps.affected.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install Chromium (a cache hit makes the download a no-op)
+        if: steps.affected.outputs.run == 'true'
+        run: python -m playwright install --with-deps chromium
       - name: Phone e2e, practice mode, starter types from dd init
         if: steps.affected.outputs.run == 'true'
         run: |
@@ -74,5 +160,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && steps.affected.outputs.run == 'true'
         with:
-          name: e2e-shots
-          path: e2e-shots/
+          name: e2e-shots-starter
+          path: e2e-shots/starter
