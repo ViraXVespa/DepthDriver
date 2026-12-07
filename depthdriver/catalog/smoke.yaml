@@ -11,6 +11,9 @@
 schema: dd.smoke/1
 workflows:
   tile-seamless: {size: [256, 256]}
+  # The frames-2d case runs at strip size: 4 frames of 256x256 side by side
+  # (cases.FRAMES_COUNT and the strip words in its prompt are the same 4).
+  frames-2d: {size: [1024, 256]}
   qwen-bf16: {skip: "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 case covers the Qwen rigging on the card."}
   qwen-bf16-edit: {skip: "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 edit case covers the Qwen rigging on the card."}
 actions:
@@ -59,3 +62,31 @@ actions:
     type: character
     step: body
     args: {}
+  # The flatanim handler's own case: its strip ask (the Batch 6 prompt
+  # shape) is exercised here, on the step that carries both the key
+  # picture's generate and the action. The subject's Look names the effect
+  # the strip animates, so the composed ask describes a real subject.
+  - action: flatanim
+    type: vfx
+    step: art
+    args: {clip: play, frames: 4}
+    data:
+      look: A burst of glowing blue sparks.
+    setup:
+      - {run: generate, args: {count: 1}, approve: true}
+  # The i2v handler prepares a video seed from an approved still: the setup
+  # makes that still on the body step (the animation step has no picture
+  # action of its own) and approves it as the front view the seed fits.
+  # Known state: walking a character to the animation step crosses the
+  # body step's measure gates, which fail on the scratch subject's
+  # sample-filled measures ("measures[0] needs an id") — the same known
+  # finding that keeps action:body red, triaged separately. Until it is
+  # fixed this case records that fail on its way in; the runner's walk
+  # (generate, approve as front, build the body, approve the mesh) is in
+  # place, so the case reaches the handler as soon as the gates pass.
+  - action: i2v
+    type: character
+    step: animation
+    args: {clip: walk, facing: down}
+    setup:
+      - {run: generate, step: body, args: {count: 1}, approve: front}

@@ -122,19 +122,17 @@ class DerivationTests(unittest.TestCase):
         self.assertTrue(self.by_id["workflow:qwen-bf16"].skip)
 
     def test_picture_cases_carry_concrete_prompts(self):
-        """The still, edit, inpaint and wang workflow cases carry the case
-        layer's concrete ask for their kind — one canonical still across
-        models, an instruction tied to the fixture the other kinds receive.
-        Kinds whose workflows have no prompt input (mesh, refine, denoise)
-        carry none, the review case keeps its question, and the tile,
-        frames, video and audio kinds carry none yet (reworked separately)."""
+        """Every workflow case whose workflow takes a prompt carries the
+        case layer's concrete ask for its kind — one canonical still across
+        models, an instruction tied to the fixture the other kinds receive,
+        a sound ask for the audio kind, a motion ask for video, a texture
+        ask for the tile. Kinds whose workflows have no prompt input (mesh,
+        refine, denoise) carry none, and the review case keeps its question."""
         expect = {"still": cases_mod.STILL_PROMPT, "multi-ref-still": cases_mod.STILL_PROMPT,
                   "edit": cases_mod.EDIT_PROMPT, "inpaint": cases_mod.INPAINT_PROMPT,
                   "wang-tile": cases_mod.WANG_PROMPT, "review": cases_mod.REVIEW_ASK,
-                  # No ask of their own in this pass: mesh/refine/denoise take
-                  # no prompt input; tile/frames/video/audio are reworked
-                  # separately, with the fixtures and judges they pair with.
-                  "tile": None, "frames": None, "video": None, "audio": None,
+                  "tile": cases_mod.TILE_PROMPT, "audio": cases_mod.AUDIO_PROMPT,
+                  "video": cases_mod.VIDEO_PROMPT,
                   "mesh": None, "refine": None, "denoise": None}
         seen = set()
         for case in self.cases:
@@ -142,12 +140,69 @@ class DerivationTests(unittest.TestCase):
                 continue
             kind = case.run["driver_kind"]
             seen.add(kind)
+            if kind == "frames":
+                continue  # the two frames workflows ask differently; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
-        self.assertEqual(seen, set(expect))  # every kind is exercised by some case
+        self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
         still = self.by_id["workflow:sdxl"]
         self.assertEqual(still.run["negative"], cases_mod.STILL_NEGATIVE)
         self.assertNotIn("white background", still.run["negative"])
+
+    def test_frames_cases_ask_for_what_they_make(self):
+        """Guide-redraw's ask describes the guide figure (the Batch 5
+        pattern); frames-2d asks for a strip, runs at strip size, and is
+        judged as a strip — not as one picture against the guide."""
+        redraw = self.by_id["workflow:guide-redraw"]
+        self.assertEqual(redraw.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
+        self.assertEqual(redraw.judge, "guide")
+        strip = self.by_id["workflow:frames-2d"]
+        self.assertEqual(strip.run["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
+        self.assertEqual(strip.judge, "strip")
+        self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
+        self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
+
+    def test_cases_feed_inputs_that_match_what_they_test(self):
+        """Multi-view cases feed four different views; a refine pairs the
+        figure picture with a mesh of the same figure; the Wang case feeds
+        two different materials; the video case feeds a first frame."""
+        for cid in ("workflow:hunyuan-2.0-mv", "workflow:hunyuan-2.0-mv-turbo",
+                    "workflow:pixal3d-mv"):
+            self.assertEqual(self.by_id[cid].run["pictures"],
+                             ["view_front", "view_left", "view_back", "view_right"], cid)
+        for cid in ("workflow:hi3d-int8", "workflow:direct3d-v3-1536"):
+            self.assertEqual(self.by_id[cid].run["mesh"], "figure_mesh", cid)
+            self.assertEqual(self.by_id[cid].run["pictures"], ["silhouette"], cid)
+        self.assertEqual(self.by_id["workflow:wang-masked-edit"].run["pictures"],
+                         ["grass", "stone"])
+        self.assertEqual(self.by_id["workflow:wan2.2-ti2v-5b"].run["pictures"],
+                         ["silhouette"])
+
+    def test_review_case_carries_its_expectation(self):
+        """The review judge's expected words ride in the case definition,
+        from the card fixture — so a card change re-proves the case."""
+        case = self.by_id["workflow:qwen3-vl-int8"]
+        self.assertEqual(case.run["expect"]["shapes"], list(fixtures.CARD_SHAPES))
+        self.assertEqual(case.run["expect"]["colours"], list(fixtures.CARD_COLOURS))
+
+    def test_starter_body_recipe_carries_views(self):
+        """The smooth handler reads its per-view prompts from the recipe's
+        `views:` block; the starter template's character/body recipe
+        carries one (a new game gets a working smooth out of the box),
+        and its rows compose without the shared text's front-view words
+        contradicting the side and back views."""
+        from depthdriver.drivers import views
+
+        with tempfile.TemporaryDirectory() as td:
+            game = runner_mod.scratch_game(Path(td))
+            recipe = game.recipe("character", "body") or {}
+            rows = views.view_rows(recipe)
+        self.assertEqual([r["slot"] for r in rows], ["front", "left", "right", "back"])
+        by_slot = {r["slot"]: r["prompt"] for r in rows}
+        self.assertIn("front view", by_slot["front"])
+        self.assertIn("left side view", by_slot["left"])
+        self.assertIn("back view", by_slot["back"])
+        self.assertNotIn("front view", by_slot["back"])
 
     def test_picture_actions_name_the_canonical_object(self):
         """The generate/icon subjects' Look names the same bottle as the
@@ -160,7 +215,8 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(self.by_id["workflow:sdxl"].run["size"], (1024, 1024))
 
     def test_action_cases_and_their_bases(self):
-        for action in ("generate", "icon", "tile", "wang", "body", "smooth"):
+        for action in ("generate", "icon", "tile", "wang", "body", "smooth",
+                       "flatanim", "i2v"):
             self.assertIn(f"action:{action}", self.by_id, action)
         tile = self.by_id["action:tile"]
         self.assertEqual(tile.base, "qwen_image_2.1_int8_convrot.safetensors")
@@ -269,6 +325,76 @@ class VerdictTests(unittest.TestCase):
         big = self.dir / "b.wav"
         big.write_bytes(b"x" * 4096)
         self.assertEqual(verdicts.judge_audio(big)["verdict"], "unjudged")
+
+    def test_review_verdict_checks_the_answer_against_the_card(self):
+        """With the card's expectation carried by the case, a reply is
+        judged on whether it names what the card shows: the right answer
+        passes, a fluent wrong one fails, and a partial one names what it
+        missed."""
+        expect = {"shapes": list(fixtures.CARD_SHAPES),
+                  "colours": list(fixtures.CARD_COLOURS)}
+        right = ("It shows a red square, a blue circle, a yellow triangle "
+                 "and a purple rectangle on a green background.")
+        self.assertEqual(verdicts.judge_review(right, expect=expect)["verdict"], "pass")
+        banana = verdicts.judge_review("It shows a banana.", expect=expect)
+        self.assertEqual(banana["verdict"], "fail")
+        self.assertIn("square", banana["measurements"]["answer_missing"])
+        partial = verdicts.judge_review("A red square and a blue circle on green.",
+                                        expect=expect)
+        self.assertEqual(partial["verdict"], "fail")
+        self.assertEqual(sorted(partial["measurements"]["answer_missing"]),
+                         ["purple", "rectangle", "triangle", "yellow"])
+
+    def _strip(self, name: str, cells: list) -> Path:
+        """A horizontal strip from per-cell pictures (the silhouette
+        fixture, or a blank/texture stand-in), at the frames-2d run size."""
+        im = Image.new("RGB", (256 * len(cells), 256), (210, 210, 205))
+        for i, cell in enumerate(cells):
+            im.paste(cell, (i * 256, 0))
+        path = self.dir / name
+        im.save(path)
+        return path
+
+    def test_strip_verdicts(self):
+        """The strip judge: a strip of figure frames passes; a strip with
+        an empty frame or an edge-to-edge frame fails, naming the frame."""
+        made = fixtures.build(self.dir / "fx")
+        figure = Image.open(made["silhouette"]).convert("RGB")
+        good = self._strip("good.png", [figure] * 4)
+        got = verdicts.judge_strip(good, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "pass", got)
+        blank = Image.new("RGB", (256, 256), (210, 210, 205))
+        gappy = self._strip("gappy.png", [figure, blank, figure, figure])
+        got = verdicts.judge_strip(gappy, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("frame(s) 2" in p for p in got["problems"]), got["problems"])
+        texture = _periodic(self.dir / "cell.png")
+        full = self._strip("full.png", [Image.open(texture).convert("RGB")] * 4)
+        got = verdicts.judge_strip(full, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("edge to edge" in p for p in got["problems"]), got["problems"])
+
+    def test_fixture_shapes(self):
+        """The fixtures carry the shapes the cases rely on: the guide is a
+        512x512 picture with a real alpha channel, the four views are four
+        different pictures, the figure mesh is a body of the figure (not
+        the strip tower), and the two Wang materials differ."""
+        made = fixtures.build(self.dir / "fx")
+        with Image.open(made["guide"]) as guide:
+            self.assertEqual(guide.size, (512, 512))
+            self.assertEqual(guide.mode, "RGBA")
+            alpha = set(guide.getchannel("A").getdata())
+        self.assertIn(0, alpha)      # a transparent ground
+        self.assertIn(255, alpha)    # an opaque figure
+        views = [made[n].read_bytes() for n in
+                 ("view_front", "view_left", "view_back", "view_right")]
+        self.assertEqual(len(set(views)), 4)
+        from depthdriver.mesh import glb
+
+        pts, faces = glb.load(made["figure_mesh"])
+        self.assertGreater(len(pts), 20)  # more than the tower's 20 vertices
+        self.assertGreater(len(faces), 18)
+        self.assertNotEqual(made["grass"].read_bytes(), made["stone"].read_bytes())
 
 
 class LedgerCoverageTests(unittest.TestCase):
@@ -708,7 +834,9 @@ class RunnerFakeTests(unittest.TestCase):
 
     def test_tile_action_records_what_was_asked(self):
         """An action case records the handler-composed prompt from the job
-        result's used entries — again, the text inside the submitted graph."""
+        result's used entries — again, the text inside the submitted graph.
+        The ask names the material being made: the tile action composes
+        its prompt with the tiles table's name for the piece in it."""
         outcome = self._run("action:tile")
         self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
         doc = ledger_mod.load(self.ledger_file)
@@ -717,6 +845,7 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertTrue(req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "tile-seamless")
+        self.assertIn("smoke grass", req["prompt"])
 
     def test_generate_action_records_the_composed_prompt(self):
         """The generate handler composes the prompt from the recipe, the
@@ -744,6 +873,52 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertTrue(req["prompt"])
         self.assertEqual(len(req["setups"]), 2)
         self.assertTrue(all(s["prompt"] for s in req["setups"]))
+        # The two setup tiles are made from different asks: each names its
+        # own material, so grass and stone cannot come out the same tile.
+        self.assertIn("smoke grass", req["setups"][0]["prompt"])
+        self.assertIn("smoke stone", req["setups"][1]["prompt"])
+
+    def test_flatanim_action_case_passes(self):
+        """The flatanim handler's own case: its strip ask is exercised end
+        to end (key picture approved by the setup, strip drawn, sliced,
+        sheet judged as a picture)."""
+        outcome = self._run("action:flatanim")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        req = row["request"]
+        self.assertEqual(req["action"], "flatanim")
+        # The recorded ask is the handler's strip composition: the
+        # subject's words first, then the strip shape Batch 6 settled.
+        self.assertIn("glowing blue sparks", req["prompt"])
+        self.assertIn("one horizontal strip of 4 animation frames", req["prompt"])
+
+    def test_smooth_case_gets_past_the_views_refusal(self):
+        """The starter body recipe carries a `views:` block, so the smooth
+        case no longer dies on "this recipe has no views" — it runs into
+        the handler. Its remaining blocker is the known measure-gates
+        finding on the scratch subject's sample-filled measures (the same
+        root that keeps action:body red; triaged separately, not here):
+        while that stands the case records it, and this test pins that the
+        recorded problem is the gates' words, never the views refusal."""
+        outcome = self._run("action:smooth")
+        row = outcome["results"][0]
+        text = " ".join(row.get("problems") or [])
+        self.assertNotIn("no views", text, row)
+        if row["verdict"] != "pass":
+            self.assertIn("measures[0] needs an id", text, row)
+
+    def test_i2v_case_walks_to_the_same_known_finding(self):
+        """The i2v case's walk crosses the body step the way a person does
+        (the runner builds and approves the mesh a mesh-needing step
+        finishes on), so it too reaches the measure gates rather than
+        dying on the walk: its recorded problem, while the known finding
+        stands, is the gates' words — not "approve the 3D model first"."""
+        outcome = self._run("action:i2v")
+        row = outcome["results"][0]
+        text = " ".join(row.get("problems") or [])
+        self.assertNotIn("Approve the 3D model first", text, row)
+        if row["verdict"] != "pass":
+            self.assertIn("measures[0] needs an id", text, row)
 
     def test_the_failing_runs_request_is_kept_until_a_pass(self):
         """fail_request follows the failing outputs' rule: a fail sets it,
