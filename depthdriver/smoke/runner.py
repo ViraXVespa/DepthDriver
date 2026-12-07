@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from depthdriver import PKG_DIR
+from depthdriver import PKG_DIR, shared
 from depthdriver.config.load import load_game
 
 from . import artifacts as artifacts_mod
@@ -215,6 +215,8 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_tile(out, expect_size=spec["size"]), [out])
     if case.judge == "guide":
         return done(verdicts.judge_guide(fixture_paths["guide"], out), [out])
+    if case.judge == "denoise":
+        return done(verdicts.judge_denoise(images[0], out), [out])
     if case.judge == "strip":
         return done(verdicts.judge_strip(out, frames=int(spec.get("frames") or 4),
                                          expect_size=spec["size"]), [out])
@@ -368,16 +370,32 @@ class _Studio:
         self.call("POST", f"/subjects/{sid}/stills", body)
 
 
-def _action_verdict(case, studio: _Studio, result: dict) -> tuple[dict, list[Path]]:
+def _action_verdict(case, studio: _Studio, result: dict,
+                    seeded: dict | None = None) -> tuple[dict, list[Path]]:
     """Judge an action case's result; returns the verdict and the output
     files it was based on (the pictures the action saved, the mesh it kept,
-    a Wang run's tileset alongside its sheet)."""
+    a Wang run's tileset alongside its sheet). `seeded` maps the case's
+    declared input arguments to the fixture files the runner fed in —
+    the picture-operation judges compare the output against its input."""
     root = studio.game.root
     action = case.run["action"]
+    seeded = seeded or {}
     if not result.get("ok"):
         return {"verdict": "fail", "measurements": {},
                 "problems": [f"the action reported not-ok: {result.get('reason') or 'no reason given'}"],
                 "notProven": []}, []
+    if case.judge == "check":
+        # A check action (proportion): the handler's ok above is the gate;
+        # the verdict records the measurements it made.
+        return verdicts.judge_check(result), []
+    if case.judge == "correct":
+        out = result.get("out")
+        if not out:
+            return {"verdict": "fail", "measurements": {},
+                    "problems": ["the action saved no patched workflow"], "notProven": []}, []
+        expect = case.run.get("expect") or {}
+        return verdicts.judge_correct(root / out, gain=str(expect.get("gain") or ""),
+                                      negative_gain=str(expect.get("negative_gain") or "")), [root / out]
     if case.judge == "mesh":
         glb = result.get("glb")
         if not glb:
@@ -408,44 +426,128 @@ def _action_verdict(case, studio: _Studio, result: dict) -> tuple[dict, list[Pat
             elif (root / tres) not in kept:
                 kept.append(root / tres)
         return judged, kept
+    # The programmatic picture operations: each is judged on its own
+    # effect, against the known input the runner seeded (see cases.py).
+    expect = case.run.get("expect") or {}
+    canvas = int(studio.game.export.get("canvas_px") or 0)
+    source = seeded.get("image")
+    if case.judge == "pixel":
+        return verdicts.judge_pixel(first, expect_size=(canvas, canvas)), kept
+    if case.judge == "frame":
+        return verdicts.judge_frame(first, canvas=(canvas, canvas)), kept
+    if case.judge == "majority":
+        return verdicts.judge_majority(source, first, cells=int(case.run["args"].get("to") or 0),
+                                       speckle=tuple(expect.get("speckle") or ())), kept
+    if case.judge == "palette":
+        return verdicts.judge_palette(first, case.run.get("palette") or [],
+                                      expect_size=(canvas, canvas)), kept
+    if case.judge == "unfake":
+        return verdicts.judge_unfake(first, grid=result.get("grid") or {},
+                                     expect=tuple(expect.get("grid") or ())), kept
+    if case.judge == "lone":
+        judged = verdicts.judge_lone(source, first,
+                                     planted=[tuple(p) for p in expect.get("planted") or []],
+                                     spared=tuple(expect.get("spared") or ()))
+        judged["measurements"]["cleaned"] = result.get("cleaned")
+        if result.get("cleaned") != expect.get("cleaned"):
+            judged["verdict"] = "fail"
+            judged["problems"].append(f"the cleanup reports {result.get('cleaned')} pixels cleaned — "
+                                      f"the input plants exactly {expect.get('cleaned')} strays")
+        return judged, kept
+    if case.judge == "outline":
+        return verdicts.judge_outline(source, first, outline_hex=str(result.get("outline") or ""),
+                                      pixels=int(result.get("pixels") or 0)), kept
+    if case.judge == "shades":
+        return verdicts.judge_shades(source, first, shades=result.get("shades") or {}), kept
+    if case.judge == "normal":
+        return verdicts.judge_normal(source, first), kept
     return verdicts.judge_picture(first), kept
 
 
-def _run_action_case(case, studio: _Studio) -> tuple[dict, list[Path]]:
+def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, list[Path]]:
     spec = case.run
-    name = f"Smoke {spec['action']}"
-    doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]
-    sid = doc["id"]
-    studio.open_through(sid, spec["step"])
-    if spec["data"]:
-        stored = studio.api.b.store.load(sid)
-        section = stored.setdefault("sections", {}).setdefault(spec["step"], {}).setdefault("data", {})
-        section.update(spec["data"])
-        studio.api.b.store.save(stored, propagate=False)
-    setup_requests: list[dict] = []
-    for setup in spec["setup"]:
-        # A setup runs on the step its action belongs to, when the
-        # declaration names one — a case whose own step carries no
-        # picture action (i2v prepares a seed from an earlier step's
-        # approved still) sets up there instead.
-        job = studio.run_job(sid, setup["run"], setup.get("step") or spec["step"],
-                             dict(setup.get("args") or {}))
+    game = studio.game
+    restores: list = []
+    if spec.get("offer"):
+        # The starter template offers most finish actions on no step. A
+        # case that declares `offer` lends its action to its step for
+        # this run only — the scratch game's type is put back afterwards,
+        # so the template itself never changes.
+        tdef = (game.types or {}).get(spec["type"]) or {}
+        step = next((s for s in tdef.get("steps") or [] if s.get("id") == spec["step"]), None)
+        if step is not None and spec["action"] not in (step.get("actions") or []):
+            step.setdefault("actions", []).append(spec["action"])
+            restores.append(lambda step=step, action=spec["action"]:
+                            step["actions"].remove(action))
+    if spec.get("palette"):
+        # A case may declare the palette its type's style lock carries
+        # (the template's carries none); it is set for this run only.
+        style = game.config.setdefault("style", {})
+        types_map = style.setdefault("types", {})
+        old = types_map.get(spec["type"])
+        merged = dict(old or {})
+        merged["palette"] = [list(c) for c in spec["palette"]]
+        types_map[spec["type"]] = merged
+
+        def _restore_palette(types_map=types_map, old=old, type_id=spec["type"]):
+            if old is None:
+                types_map.pop(type_id, None)
+            else:
+                types_map[type_id] = old
+        restores.append(_restore_palette)
+    try:
+        name = f"Smoke {spec['action']}"
+        doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]
+        sid = doc["id"]
+        studio.open_through(sid, spec["step"])
+        if spec["data"]:
+            stored = studio.api.b.store.load(sid)
+            section = stored.setdefault("sections", {}).setdefault(spec["step"], {}).setdefault("data", {})
+            section.update(spec["data"])
+            studio.api.b.store.save(stored, propagate=False)
+        # Seed the case's declared inputs: a fixture (or a saved workflow
+        # file) copied into the scratch game's work area, passed to the
+        # action as the argument the declaration names.
+        args = dict(spec["args"])
+        seeded: dict[str, Path] = {}
+        backend = studio.api.b
+        for arg, source in (spec.get("inputs") or {}).items():
+            if str(source).startswith("workflow-file:"):
+                src = shared(f"workflows/{str(source).split(':', 1)[1]}")
+            else:
+                src = fixture_paths[source]
+            dest = backend.wip() / "gen" / f"smoke-{spec['action']}-{arg}{src.suffix}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            seeded[arg] = dest
+            args[arg] = backend.rel(dest)
+        setup_requests: list[dict] = []
+        for setup in spec["setup"]:
+            # A setup runs on the step its action belongs to, when the
+            # declaration names one — a case whose own step carries no
+            # picture action (i2v prepares a seed from an earlier step's
+            # approved still) sets up there instead.
+            job = studio.run_job(sid, setup["run"], setup.get("step") or spec["step"],
+                                 dict(setup.get("args") or {}))
+            result = job.get("result") or {}
+            if not result.get("ok"):
+                raise SmokeError(f"setup {setup['run']} reported not-ok: {result.get('reason') or 'no reason given'}")
+            setup_requests.append(_request_from_result(
+                {"action": setup["run"], "args": dict(setup.get("args") or {})}, result))
+            if setup.get("approve"):
+                added = result.get("added") or []
+                if not added:
+                    raise SmokeError(f"setup {setup['run']} registered nothing to approve")
+                view = setup["approve"] if isinstance(setup["approve"], str) else None
+                studio.approve(sid, added[0]["path"], view=view)
+        job = studio.run_job(sid, spec["action"], spec["step"], args)
         result = job.get("result") or {}
-        if not result.get("ok"):
-            raise SmokeError(f"setup {setup['run']} reported not-ok: {result.get('reason') or 'no reason given'}")
-        setup_requests.append(_request_from_result(
-            {"action": setup["run"], "args": dict(setup.get("args") or {})}, result))
-        if setup.get("approve"):
-            added = result.get("added") or []
-            if not added:
-                raise SmokeError(f"setup {setup['run']} registered nothing to approve")
-            view = setup["approve"] if isinstance(setup["approve"], str) else None
-            studio.approve(sid, added[0]["path"], view=view)
-    job = studio.run_job(sid, spec["action"], spec["step"], dict(spec["args"]))
-    result = job.get("result") or {}
-    verdict, outs = _action_verdict(case, studio, result)
-    verdict["request"] = _request_from_result(spec, result, setup_requests)
-    return verdict, outs
+        verdict, outs = _action_verdict(case, studio, result, seeded)
+        verdict["request"] = _request_from_result(spec, result, setup_requests)
+        return verdict, outs
+    finally:
+        for undo in reversed(restores):
+            undo()
 
 
 # ---- the sweep -------------------------------------------------------------------------
@@ -506,7 +608,7 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
                 if studio is None:
                     studio = _Studio(game, client)
                 studio.cancelled = cancelled
-                verdict, outputs = _run_action_case(case, studio)
+                verdict, outputs = _run_action_case(case, studio, fixture_paths)
             else:
                 verdict, outputs = _run_workflow_case(case, game, client, fixture_paths,
                                                       game.wip / "gen", cancelled=cancelled)
