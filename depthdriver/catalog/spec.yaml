@@ -150,7 +150,53 @@ items:
     pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring
     the west views is a free consistency win for any per-angle approach. Feeds the
     turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model
-    and workflow in ComfyUI on a real card.
+    and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the
+    guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a
+    deterministic guide render per angle conditions the redraw, so the views share
+    geometry; the one-pass LoRA candidates remain alternatives for the redraw step.
+    This item stays open until the real workflow runs on a real card.
+  milestone: M5
+  roadmap_only: true
+- id: guide-redraw
+  title: Guide-render → redraw → verify-against-guide
+  needs: gpu
+  area: art
+  priority: medium
+  want: >-
+    Views and frames agree with each other because a 3D body does the moving
+    and an image model only redraws (thank-you-repos audit 2026-12-06 §7,
+    spritecast — architecture borrowed only, no code copied; spritecast is
+    MIT per its README and repo metadata, but the audit did not read its
+    LICENSE file line-by-line, and borrowing the architecture alone
+    sidesteps that caveat). The loop, designed in
+    docs/design/guide-redraw.md: (1) a deterministic guide render per
+    facing/frame — pose, proportions, camera angle and the body's own
+    shadow — from the existing 3D route (mesh/refine workflows, the
+    rig/proportion machinery, the Blender capture route); (2) a saved
+    ComfyUI redraw workflow conditioned on the guide (depth/pose/lineart),
+    restyling the frame while geometry comes from the guide; (3)
+    verify-against-guide: each frame is fitted back onto its guide and
+    checked, and failures are redrawn with the better drawing kept — never
+    warped to fit; (4) the readback/sizing conventions (read back on the
+    model's own grid; never ask the model for the final size — generate
+    larger and derive the small set). This item is the vehicle for
+    multi-angle-gen (M5) and the unwired flatanim/i2v actions (M7), whose
+    designs were open: one new item rather than edits scattered across
+    both, because the loop is one piece of machinery serving both.
+    Local part done 2026-12-06 (this PR): the design doc; the
+    verify-against-guide checker for real (imaging/guidecheck.py — the
+    frame is fitted onto the guide by a placement search and scored on
+    silhouette overlap, box and centroid agreement, with the disagreement
+    localized to a named region; Verify-shaped result with notProven
+    entries; wired as the guide-check op and the dd img guide-check tool);
+    catalogue scaffolding (the guide-redraw workflow entry with DD: inputs
+    declared and file: null — a declared-but-unbuilt slot following the
+    flatanim/i2v precedent, no workflow JSON faked — and the guide-redraw
+    action, unwired); and practice-mode coverage running the whole loop
+    with the real checker over faked pictures. This item and the two it
+    serves stay OPEN: real confirmation needs the guide-redraw workflow
+    built and run in ComfyUI with a real model, and real guide renders
+    from the 3D route, on a real card.
   milestone: M5
   roadmap_only: true
 - id: tile-seam-pass

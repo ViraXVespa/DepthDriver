@@ -155,6 +155,15 @@ def _unfake(ctx, im, colors):
     return out, {k: info[k] for k in ("cols", "rows", "step_x", "step_y", "decided", "confidence")}
 
 
+@op("guide-check", "Check a drawing against its guide", "Fit a generated frame back onto its guide render and score the agreement (silhouette overlap, box and centre agreement, where the disagreement is). A failure asks for a redraw — the drawing is never warped to fit. No model is used.", G, [
+    P("guide", "path", None, "the guide render the picture was drawn over")], makes="data", cli="dd img guide-check")
+def _guide_check(ctx, im, guide):
+    from depthdriver.imaging import guidecheck
+    if not guide:
+        raise OpError("guide-check: give guide (the guide render picture)")
+    return guidecheck.check_guide(_load(guide), im)
+
+
 @op("majority-vote", "Downscale by majority vote", "Shrink flat art by majority vote: each output cell takes the majority colour of its supersampled source block, never a blend or an average, so every output colour is a colour the source already used. No model is used.", G, [
     P("to", "int", None, "output width in cells (the height follows the picture's shape)"),
     P("block", "int", 8, "or: source pixels per cell (the flat finish supersamples 8 by 8)")], cli="dd img majority-vote")
