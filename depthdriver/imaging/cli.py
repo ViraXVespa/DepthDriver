@@ -299,6 +299,15 @@ def t_normal_map(a):
     return {"size": list(out.size), "outputs": [_save(out, _out(a, a.image, "normal"))]}
 
 
+def t_unfake(a):
+    from . import gridfix
+    im = imgio.load(a.image)
+    if a.detect_only:
+        return gridfix.detect(im)
+    out, info = gridfix.recover(im, a.colors)
+    return {**info, "size": list(out.size), "outputs": [_save(out, _out(a, a.image, "unfake"))]}
+
+
 # ------------------------------------------------------------------ compare
 
 def _pair(a):
@@ -681,6 +690,11 @@ def _setup_snap(p):
     _a(p, "--space", choices=["lab", "rgb"], default="lab", help="how closeness is measured"); _out_flag(p)
 
 
+def _setup_unfake(p):
+    _image(p); _a(p, "--colors", type=int, default=0, help="structure colours for the rebuild (0 = pick from the picture; clamped to 16-48)")
+    _a(p, "--detect-only", action="store_true", help="only report the grid that would be recovered"); _out_flag(p)
+
+
 def _setup_normal_map(p):
     _image(p); _a(p, "--strength", type=float, default=2.0, help="how steep the slopes read (0 makes a flat map)")
     _a(p, "--pillow", type=float, default=1.0, help="how much the silhouette's rounded pillow counts (0 = none)")
@@ -809,6 +823,7 @@ tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transpare
 tool("Colour", "palette", "dominant colours and how many colours are used", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours", t_snap, _setup_snap)
 tool("Colour", "normal-map", "make a normal map from the picture itself (silhouette pillow plus shading relief)", t_normal_map, _setup_normal_map)
+tool("Key and tiles", "unfake", "recover the real pixel grid of fake pixel art and rebuild it at its true native size", t_unfake, _setup_unfake)
 tool("Compare", "diff", "count and locate changed pixels between two pictures, or pair two folders by file name", t_diff, _setup_diff)
 tool("Compare", "heatmap", "a heat map of what changed between two pictures", t_heatmap, _setup_heatmap)
 tool("Compare", "overlay", "lay a source picture over a target at a scale and anchor point", t_overlay, _setup_overlay)
