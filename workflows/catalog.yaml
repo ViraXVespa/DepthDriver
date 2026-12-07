@@ -304,7 +304,7 @@ workflows:
   kind: denoise
   needs: gpu
   label: Clean noise and grain from a picture (SCUNet)
-  file: null
+  file: denoise/scunet-denoise.json
   port: M3
   models: {plain: SCUNet real-world denoise (PSNR; the GAN file is sharper but invents detail), files: [scunet_color_real_psnr.pth]}
   family: image
