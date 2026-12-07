@@ -33,6 +33,55 @@ _KIND_JUDGE = {"still": "picture", "multi-ref-still": "picture", "edit": "pictur
 REVIEW_ASK = ("Look at this picture and answer in one short sentence: "
               "which shapes and colours does it show?")
 
+# ---- what the picture cases ask -------------------------------------------------
+# A result can only be judged against an ask with checkable content, so the
+# picture cases name exactly what to draw — never a bare "object" the model
+# is free to invent. One canonical still, the same for every model, so the
+# results compare apples-to-apples; the other kinds get the closest concrete
+# equivalent for the fixture picture they actually receive. These words are
+# part of each case's definition, so they are part of its fingerprint:
+# change one and that case's earlier results read stale and re-run.
+
+# The canonical still: one named object, concrete attributes, a plain setting.
+STILL_PROMPT = ("A single red glass potion bottle with a round body and a cork stopper, "
+                "centered, on a plain white background, nothing else in the picture.")
+# The still's negative: the item recipe's avoid-list minus "white background" —
+# the canonical ask wants one, so the negative must not fight the prompt.
+STILL_NEGATIVE = ("extra subject, crowd, collage, scenery, text, letters, "
+                  "watermark, border, frame, blurry")
+# The edit cases receive the test card (fixtures.card): a red square, a blue
+# circle, a yellow triangle and a purple rectangle on a green ground. The
+# instruction changes exactly one named thing and protects the rest, so an
+# editor that redraws the whole picture has visibly not followed it.
+EDIT_PROMPT = ("Change the blue circle to a yellow circle. Keep the red square, "
+               "the yellow triangle, the purple rectangle and the green background "
+               "exactly as they are, and change nothing else.")
+# The inpaint case gets the same card, with the mask over its centre.
+INPAINT_PROMPT = ("Fill the masked centre with the plain green background, matching "
+                  "the rest of the picture. Keep the red square, the blue circle, "
+                  "the yellow triangle and the purple rectangle exactly as they are, "
+                  "and add nothing new.")
+# The Wang workflow case blends its two input pictures across the mask.
+# Known limit, flagged rather than fixed here: the case feeds the same test
+# card as both "materials", where production blends two different material
+# pictures — so this ask can only prove the blend runs, not that two real
+# materials blend. Two-material fixtures are a separate fix.
+WANG_PROMPT = ("Blend the two pictured surfaces into one seamless transition, top-down, "
+               "even light, the join soft and gradual, fills the whole frame, "
+               "no objects, no text.")
+
+# Driver kind -> (prompt, negative). Kinds absent here keep no prompt of
+# their own in this pass: review asks REVIEW_ASK; mesh, refine and denoise
+# take no text prompt at all (their saved workflows have no prompt input),
+# so there is nothing to write for them; and the tile, frames, video and
+# audio kinds keep the inherited recipe ask for now — their asks are being
+# reworked separately, together with the fixtures and judges they pair with.
+_KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
+             "multi-ref-still": (STILL_PROMPT, STILL_NEGATIVE),
+             "edit": (EDIT_PROMPT, None),
+             "inpaint": (INPAINT_PROMPT, None),
+             "wang-tile": (WANG_PROMPT, None)}
+
 
 @dataclass
 class Case:
@@ -108,11 +157,19 @@ def _workflow_case(w: dict, decl: dict) -> Case:
         pictures = ["silhouette"] * (4 if "image4" in inputs else 1)
     elif kind == "refine":
         pictures = ["silhouette"]
+    prompt, negative = _KIND_ASK.get(kind, (None, None))
+    if kind == "review":
+        prompt = REVIEW_ASK
     run = {"driver_kind": kind, "workflow": w["id"], "size": _run_size(w, decl),
            "pictures": pictures, "mask": "mask" if "mask" in inputs and kind in ("inpaint", "wang-tile") else None,
            "mesh": "mesh" if kind == "refine" else None,
-           "prompt": REVIEW_ASK if kind == "review" else None,
+           "prompt": prompt,
            "seconds": 2.0 if kind == "audio" else None}
+    # Only a case that overrides the recipe's negative carries the key: the
+    # run dict is fingerprinted, and a case whose ask did not change must
+    # keep the fingerprint it already had.
+    if negative is not None:
+        run["negative"] = negative
     payload = {"file": _file_hash(shared("workflows") / w["file"]) if w.get("file") else "missing",
                "row": {k: w.get(k) for k in ("id", "kind", "file", "inputs", "models", "native_px")},
                "run": run, "decl": decl}
