@@ -63,11 +63,20 @@ class FakeRunner:
             with Image.open(kw["images"][0]) as src:
                 canvas = np.asarray(src.convert("RGB")).astype(int)
             flat = np.all(np.abs(canvas - np.array(MAGENTA)) <= 12, axis=2)
+            if flat.all():
+                raise ValueError("the edit model refused an empty canvas")
             colours, counts = np.unique(canvas[~flat].reshape(-1, 3), axis=0, return_counts=True)
             colour = tuple(int(v) for v in colours[counts.argmax()])
             name = next(n for n, c in COLOUR.items() if c == colour)
-            im = Image.new("RGB", (100, 100), MAGENTA)
-            ImageDraw.Draw(im).rectangle(FULL[name], fill=colour)
+            # The crop's offset, from where the part's visible pixels sit in it
+            # against where they sit on the full canvas; the completion is the
+            # part's full extent drawn in the crop's own frame.
+            ys, xs = np.nonzero(~flat)
+            off = (VISIBLE[name][0] - int(xs.min()), VISIBLE[name][1] - int(ys.min()))
+            fx0, fy0, fx1, fy1 = FULL[name]
+            im = Image.new("RGB", (canvas.shape[1], canvas.shape[0]), MAGENTA)
+            ImageDraw.Draw(im).rectangle([fx0 - off[0], fy0 - off[1], fx1 - off[0], fy1 - off[1]],
+                                         fill=colour)
             out = dest / "edit.png"
             im.save(out)
             return SimpleNamespace(dest=out, used={}, composed={"prompt": prompt}, workflow={"id": "fake-edit"})
@@ -117,6 +126,9 @@ class BuildRig(unittest.TestCase):
 
         # The arm's layer invents the strip the torso hid, in the arm's colour...
         self.assertEqual(px("back-arm.png", 44, 50), GREEN + (255,))
+        # ...and the invention stays inside the completion's crop: nothing at
+        # the canvas's far edge, however the model felt about the empty space.
+        self.assertEqual(px("back-arm.png", 2, 50), (0, 0, 0, 0))
         # ...while the torso's own layer keeps the original pixel there.
         self.assertEqual(px("torso.png", 44, 50), BLUE + (255,))
         # The stack is the original picture back: torso blue at the overlap,
@@ -143,6 +155,23 @@ class BuildRig(unittest.TestCase):
         with Image.open(self.tmp / "rig" / "torso.png") as im:
             self.assertEqual(im.convert("RGBA").getpixel((50, 50)), BLUE + (255,))
         self.assertEqual(report["stack_max_diff"], 0)
+
+    def test_a_part_with_no_pixels_of_its_own_is_named(self):
+        with mock.patch.dict(RAW, {"inner": (45, 35, 55, 45), "outer": (40, 30, 62, 80)}):
+            report = self.build(FakeRunner(), parts=["inner", "outer"])
+        self.assertEqual(report["status"], "partial")
+        self.assertTrue(any("no pixels of its own" in p for p in report["problems"]),
+                        report["problems"])
+        self.assertEqual(report["parts"][0]["visible_px"], 0)
+        self.assertTrue(report["parts"][1]["completed"])
+
+    def test_an_opaque_picture_with_no_key_ground_is_refused(self):
+        flat = self.tmp / "flat.png"
+        Image.new("RGB", (60, 60), (240, 240, 240)).save(flat)
+        dest = self.tmp / "rig2"
+        with mock.patch.object(cutout.runner, "run", FakeRunner().run):
+            with self.assertRaisesRegex(cutout.CutoutError, "no outline to cut"):
+                cutout.build_rig(None, flat, ["head"], dest=dest)
 
 
 class Keyed(unittest.TestCase):

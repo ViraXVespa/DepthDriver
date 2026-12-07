@@ -1750,7 +1750,8 @@ class CutoutActions(unittest.TestCase):
         head = next(r for r in res["added"] if r["path"].endswith("head.png"))
         with Image.open(self.root / head["path"]) as im:
             px = im.convert("RGBA")
-        self.assertEqual(px.getpixel((2, 20)), (220, 60, 60, 255))  # the completion reached the edge
+        self.assertEqual(px.getpixel((10, 20)), (220, 60, 60, 255))  # the completion filled its crop
+        self.assertEqual(px.getpixel((2, 20)), (0, 0, 0, 0))  # and stayed inside it
         stack = next(r for r in res["added"] if r["path"].endswith("stack.png"))
         with Image.open(self.root / stack["path"]) as im:
             spx = im.convert("RGBA")
