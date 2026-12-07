@@ -1,0 +1,23 @@
+# The smoothing pass: lone filled cells and sticking-out corners are
+# removed, one-cell holes and notches are filled. See layout-grow/rules.yaml
+# for the pattern notation and attribution.
+schema: dd.rewrite-rules/1
+id: layout-smooth
+symbols: {".": 0, "#": 1}
+passes:
+- mode: all
+  repeats: 2
+  symmetry: all
+  rules:
+  # a lone filled cell goes
+  - in:  ["...", ".#.", "..."]
+    out: ["???", "?.?", "???"]
+  # a one-cell hole fills
+  - in:  ["###", "#.#", "###"]
+    out: ["???", "?#?", "???"]
+  # a notch (two adjacent filled neighbours and their corner) fills
+  - in:  ["##?", "#.?", "???"]
+    out: ["???", "?#?", "???"]
+  # a pointy tip (filled neighbours only east and south-east) goes
+  - in:  ["...", ".##", "..#"]
+    out: ["???", "?.?", "???"]
