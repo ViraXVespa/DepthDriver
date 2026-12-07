@@ -1215,12 +1215,58 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     return r
 
 
+def _seed_smoke_ledger(root: Path) -> Path:
+    """A small real ledger for the real-mode scenario: two edit runs with
+    the test card kept as their input, a refine run with its picture and
+    its mesh, and one run recorded the old way — outputs and a prompt, but
+    no inputs — so the page must word the missing record instead of
+    reconstructing it. Seeded through the kept store's own functions, so
+    the files on disk are exactly what a real sweep would have left."""
+    from PIL import Image
+
+    from depthdriver.smoke import artifacts as artifacts_mod
+    from depthdriver.smoke import cases as cases_mod
+    from depthdriver.smoke import fixtures, ledger as ledger_mod
+
+    ledger_file = root / "smoke.json"
+    fx = fixtures.build(root / "fixtures")
+    made = root / "made.png"
+    Image.new("RGB", (64, 64), (30, 80, 235)).save(made)
+    cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def record(case_id, labelled_inputs):
+        case = cases[case_id]
+        fields = artifacts_mod.keep(case_id, [made], "pass", None,
+                                    at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
+        if labelled_inputs is not None:
+            fields.update(artifacts_mod.keep_inputs(case_id, labelled_inputs, "pass", None,
+                                                    ledger_file=ledger_file))
+        fields["request"] = {"prompt": case.run.get("prompt"), "negative": case.run.get("negative"),
+                             "seed": 4242, "size": None, "workflow": case.workflows[0],
+                             "models": [], "settings": {}}
+        ledger_mod.record(case_id, {"at": "2026-12-07T05:00:00-06:00", "by": None,
+                                    "machine": "e2e", "profile": "16gb", "verdict": "pass",
+                                    "seconds": 9.5, "vram_mib": 8000,
+                                    "fingerprint": case.fingerprint,
+                                    "measurements": {"saturation": 0.8},
+                                    "problems": [], "notProven": [], **fields}, ledger_file)
+
+    record("workflow:qwen-int8-edit", [("The test card", fx["card"])])
+    record("workflow:sdxl-edit", [("The test card", fx["card"])])
+    record("workflow:hi3d-int8", [("The picture it refined from", fx["silhouette"]),
+                                  ("The mesh it worked on", fx["figure_mesh"])])
+    record("workflow:guide-redraw", None)
+    return ledger_file
+
+
 def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     """The practice banner belongs to practice mode only. In real mode the
     server says simulated: false and the banner must not paint — its own
     display:flex rule once overrode the hidden attribute, so it showed on
     every page of a real studio (issue #173). The practice run above asserts
     the other side: the banner IS visible there."""
+    seed_dir = Path(tempfile.mkdtemp(prefix="dd-e2e-smoke-"))
+    os.environ["DD_SMOKE_FILE"] = str(_seed_smoke_ledger(seed_dir))
     server, base = start(game, simulate=False)
     r = Run(base, shots, tag)
     ctx = browser.new_context(**p.devices["Pixel 7"])
@@ -1239,9 +1285,54 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert_tabs_one_row(pg)
         pg.screenshot(path=str(shots / "42-real-home.png"))
     r.step("real mode: home loads, the practice banner stays hidden, the five tabs share one row", real_home)
+
+    def real_smoke_inputs():
+        # What a run was given, beside what it made: the seeded edit runs
+        # show the test card they rewrote, the refine run shows its
+        # picture and its mesh, and the run recorded before inputs were
+        # kept words the missing record instead of reconstructing it.
+        data = r.api("/smoke")[1]
+        rows = {row["id"]: row for row in data["workflows"]}
+        edit = rows["qwen-int8-edit"]
+        assert edit["entry"]["inputs"][0]["role"] == "The test card", edit["entry"].get("inputs")
+        assert edit["entry"]["inputs"][0]["exists"], "the kept test card is not on disk"
+        assert "inputs" not in rows["guide-redraw"]["entry"], "the old entry grew an inputs record"
+        pg.goto(base + "/#/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        pg.evaluate("document.querySelectorAll('details.verify-group').forEach(d => { d.open = true; })")
+        row = pg.locator('[data-case="workflow:qwen-int8-edit"]')
+        assert "What it was given" in row.inner_text(), "the edit row shows no input area"
+        card = row.locator(".smoke-input img")
+        assert card.count() == 1, "the edit row does not show exactly its one input"
+        assert card.evaluate("i => i.complete && i.naturalWidth > 0"), "the test card picture did not load"
+        refine = pg.locator('[data-case="workflow:hi3d-int8"]')
+        assert refine.locator(".smoke-input").count() == 2, "the refine row does not show both its inputs"
+        assert "The mesh it worked on" in refine.inner_text(), "the refine row does not name its mesh input"
+        guide = pg.locator('[data-case="workflow:guide-redraw"]')
+        assert "The reference media wasn't recorded for this run" in guide.inner_text(), \
+            "the pre-recording run does not word its missing inputs"
+        groups = pg.locator("details.smoke-group")
+        if groups.count():
+            # The two edit cases share one ask, so they sit in one
+            # comparison group; their shared test card shows once, at
+            # the group — not once per model.
+            group = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:qwen-int8-edit"]'))
+            assert group.locator('[data-case="workflow:sdxl-edit"]').count() == 1, \
+                "the two edit cases are not grouped together"
+            group.evaluate("d => { d.open = true; }")
+            assert group.locator(".smoke-input img").count() == 1, \
+                "the group's shared test card is not shown exactly once"
+            assert group.locator(".smoke-row .smoke-input").count() == 0, \
+                "a grouped row repeats the shared input"
+        row.scroll_into_view_if_needed()
+        pg.wait_for_timeout(300)
+        pg.screenshot(path=str(shots / "56-real-smoke-inputs.png"))
+    r.step("real mode: the Smoke page shows what each run was given, beside what it made", real_smoke_inputs)
     ctx.close()
     server.shutdown()
     server.server_close()
+    os.environ.pop("DD_SMOKE_FILE", None)
+    shutil.rmtree(seed_dir, ignore_errors=True)
     return r
 
 
