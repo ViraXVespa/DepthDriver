@@ -1267,9 +1267,9 @@ class Verify(unittest.TestCase):
         self.assertEqual(v["total"], len(v["pending"]))
         self.assertGreater(len(v["pending"]), 0)
         self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action", "kind"})
-        self.assertEqual([p["key"] for p in v["plan"]], [],
-                         "no repo plan item is waiting for confirmation: the MCP job control "
-                         "was the last one, and its real-run cancel check passed")
+        self.assertEqual([p["key"] for p in v["plan"]], ["stable-diffusion"],
+                         "the only repo plan item waiting for confirmation is Stable Diffusion: "
+                         "the MCP job control item left the list when its real-run cancel check passed")
         for p in v["plan"]:
             self.assertTrue(p["title"] and p["about"] and p["how"], p)
         missing = {w["id"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"}

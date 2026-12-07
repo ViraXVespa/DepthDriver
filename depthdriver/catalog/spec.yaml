@@ -93,6 +93,7 @@ items:
 - id: stable-diffusion
   title: Stable Diffusion available as a picture model
   needs: gpu
+  status: pending-verification
   want: >-
     Stable Diffusion is available as a picture model through DepthDriver, in all three
     versions — SD 1.5, SDXL and SD3 — each as a model-picker setup selectable for the
