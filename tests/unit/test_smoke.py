@@ -1921,6 +1921,37 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(cov["flagged"], 1)
         self.assertIn("Flagged by the VL review: 1", coverage_mod.render_text(cov))
 
+    def test_a_bare_overall_no_is_a_failed_review_and_flags(self):
+        """The shape the live model actually answers in when a result is
+        bad: a bare overall "No." and then prose. No per-question split
+        can be read, so the answers stay unread — but an overall No is
+        a No, and the review fails and flags on its face."""
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("No.\n\nThe test did not successfully perform the requested work. "
+                 "The result shows only a yellow circle on a green background; the "
+                 "other shapes are gone.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIsNone(entry["review"]["answers"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("answered No overall", notes[0]["text"])
+        self.assertIn("other shapes are gone", notes[0]["text"])
+
+    def test_a_bare_overall_yes_is_not_a_pass(self):
+        """Passing is earned in the asked form — three answers. A bare
+        overall Yes with prose is recorded as failed to judge, and
+        never flags."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: "Yes.\n\nEverything looks right.")
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
     def test_unparseable_is_recorded_as_itself_and_never_flags(self):
         case = self.cases["workflow:qwen-int8"]
         self._record(case.id)
