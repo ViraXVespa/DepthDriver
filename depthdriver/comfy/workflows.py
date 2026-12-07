@@ -12,6 +12,10 @@ The fill is by title only:
   (the studio's "More settings"). Titles are stable; node ids never matter.
 * A picture slot (``DD:image``, ``DD:image2``... or ``DD:mask``) on a LoadImage node that gets no value is
   dropped with every link to it, so one saved file serves "no reference" and "four references".
+  The drop takes the readers the picture stranded with it: a VAEEncode left with no pixels is
+  dropped too, and a ReferenceLatent left with no latent is spliced out of its conditioning
+  chain (the chain runs on without that reference), so a chained-reference file like the Klein
+  edit serves one, two or three references from the one saved graph.
 
 Widget names: a file saved by DepthDriver's own converter lists them in ``properties.dd_widgets``. A file
 saved straight from ComfyUI does not, so pass ``object_info`` (``Client.object_info()``) and the names come
@@ -189,6 +193,7 @@ def to_api(ui: dict, values: dict | None = None, *, set_widgets: dict | None = N
         raise WorkflowError(f"no node titled {', '.join(sorted(missing))}")
     if drop:
         _drop(api, drop)
+        _drop_stranded(api)
     return api
 
 
@@ -208,6 +213,36 @@ def _drop(api: dict, ids: set[str]) -> None:
             for key, value in list(node["inputs"].items()):
                 if _link(value) in gone:
                     del node["inputs"][key]
+
+
+def _drop_stranded(api: dict) -> None:
+    """Take out the readers a picture drop stranded, splicing the pass-throughs.
+
+    Dropping an unfilled LoadImage deletes the links into its readers, and two
+    reader shapes cannot be left standing that way. A VAEEncode with no pixels
+    left is dead — ComfyUI refuses the whole prompt over its missing input. A
+    ReferenceLatent with no latent left has nothing to add, and it passes
+    conditioning through, so the nodes that read it are re-pointed at its own
+    conditioning source and the chain runs on without that reference. Repeats
+    until the graph settles: dropping one link of a chain strands the next."""
+    while True:
+        dead: set[str] = set()
+        for nid, node in api.items():
+            kind = node.get("class_type")
+            inputs = node.get("inputs") or {}
+            if kind == "VAEEncode" and "pixels" not in inputs:
+                dead.add(nid)
+            elif kind == "ReferenceLatent" and "latent" not in inputs:
+                through = inputs.get("conditioning")
+                if isinstance(through, list):
+                    for other in api.values():
+                        for key, value in list(other["inputs"].items()):
+                            if _link(value) == nid:
+                                other["inputs"][key] = list(through)
+                dead.add(nid)
+        if not dead:
+            return
+        _drop(api, dead)
 
 
 def by_class(api: dict, class_type: str) -> list[tuple[str, dict]]:

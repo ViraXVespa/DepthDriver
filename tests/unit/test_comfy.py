@@ -306,6 +306,48 @@ class SavedWorkflows(unittest.TestCase):
         self.assertFalse("vae" in neg["inputs"] or any(k.startswith("images.") for k in neg["inputs"]))
         self.assertEqual(W.by_class(api, "KSampler")[0][1]["inputs"]["negative"], [neg_id, 0])
 
+    def test_klein_edit_reference_chain_shortens_with_the_pictures_given(self):
+        # The Klein edit chains its three reference slots through VAEEncode +
+        # ReferenceLatent nodes. A run that gives fewer pictures must lose the
+        # whole stranded tail of the chain — a VAEEncode left standing with no
+        # pixels is the prompt ComfyUI refuses — and the conditioning must
+        # still reach the guider through the references that remain.
+        ui = W.load(WF / "edit/klein-base-4b-edit.json")
+        base = {"prompt": "Change it.", "negative": "", "seed": 3, "save": "dd/e"}
+        slots = ("image", "image2", "image3")
+        for count in range(4):
+            vals = dict(base, **{slot: f"p{i}.png" for i, slot in enumerate(slots[:count])})
+            api = W.to_api(ui, vals)
+            encodes = [n for n in api.values() if n["class_type"] == "VAEEncode"]
+            self.assertEqual(len(encodes), count, f"{count} pictures")
+            for enc in encodes:
+                self.assertIn("pixels", enc["inputs"], f"{count} pictures: a stranded VAEEncode survived")
+            refs = [n for n in api.values() if n["class_type"] == "ReferenceLatent"]
+            self.assertEqual(len(refs), count, f"{count} pictures")
+            for ref in refs:
+                self.assertIn("latent", ref["inputs"])
+                self.assertIn("conditioning", ref["inputs"])
+            method_id, method = W.by_class(api, "FluxKontextMultiReferenceLatentMethod")[0]
+            guider = W.by_class(api, "CFGGuider")[0][1]
+            self.assertEqual(guider["inputs"]["positive"], [method_id, 0])
+            if count:
+                last = [nid for nid, n in api.items() if n["class_type"] == "ReferenceLatent"][-1]
+                self.assertEqual(method["inputs"]["conditioning"], [last, 0])
+            else:
+                src = api[method["inputs"]["conditioning"][0]]
+                self.assertEqual(src["class_type"], "CLIPTextEncode")
+
+    def test_klein_edit_reference_chain_splices_a_gap(self):
+        # image and image3 without image2: the middle link drops out and the
+        # third reference's latent joins the chain after the first.
+        ui = W.load(WF / "edit/klein-base-4b-edit.json")
+        api = W.to_api(ui, {"prompt": "Change it.", "negative": "", "seed": 3, "save": "dd/e",
+                            "image": "a.png", "image3": "c.png"})
+        refs = {nid: n for nid, n in api.items() if n["class_type"] == "ReferenceLatent"}
+        self.assertEqual(sorted(refs), ["30", "32"])
+        self.assertEqual(refs["32"]["inputs"]["conditioning"], ["30", 0])
+        self.assertEqual(refs["32"]["inputs"]["latent"], ["19", 0])
+
     def test_set_widgets_by_title(self):
         ui = W.load(WF / "review/qwen3-vl-int8.json")
         api = W.to_api(ui, {"image": "p.png", "prompt": "Name one color.", "save": "dd/r", "max_length": 16384},
