@@ -1,0 +1,66 @@
+"""The smoke ledger: this machine's record of what was run, when, and how it
+came out. It lives beside the host file (never in a repo — it names a machine
+and its card), in the same style as the game's status.json: one JSON document
+with a schema id, written atomically, holding only real entries.
+
+An entry per case: when it ran, on which machine and profile, the verdict,
+the key measurements, the wall time, the peak VRAM when the poll completed,
+and the case's fingerprint at run time — the fingerprint is what makes
+staleness a comparison instead of a guess.
+"""
+from __future__ import annotations
+
+import json
+import os
+import socket
+from datetime import datetime
+from pathlib import Path
+
+from depthdriver.config.host import host_path, load_host
+
+SCHEMA = "dd.smoke/1"
+
+
+def ledger_path(env: dict | None = None) -> Path:
+    env = os.environ if env is None else env
+    if env.get("DD_SMOKE_FILE"):
+        return Path(env["DD_SMOKE_FILE"]).expanduser()
+    return host_path(env).parent / "smoke.json"
+
+
+def machine_label(host: dict | None = None) -> str:
+    """Who ran it, in the ledger's words: the host file's name for the person
+    when set, the machine's hostname, and the active hardware profile."""
+    host = host if host is not None else load_host()
+    from depthdriver.core import profiles
+
+    who = str((host.get("me") or {}).get("name") or "").strip()
+    return {"by": who or None, "machine": socket.gethostname(),
+            "profile": profiles.active_id(host)}
+
+
+def now_iso() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def load(path: Path | None = None) -> dict:
+    path = path or ledger_path()
+    if not path.is_file():
+        return {"schema": SCHEMA, "cases": {}}
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict) or not isinstance(doc.get("cases"), dict):
+        raise ValueError(f"{path.name}: not a smoke ledger (schema {SCHEMA})")
+    doc.setdefault("schema", SCHEMA)
+    return doc
+
+
+def record(case_id: str, entry: dict, path: Path | None = None) -> dict:
+    """Add or replace one case's entry and save. Returns the saved entry."""
+    path = path or ledger_path()
+    doc = load(path)
+    doc["cases"][case_id] = entry
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return entry

@@ -1,0 +1,120 @@
+"""Smoke coverage: the catalogs plus the ledger, read as one answer to
+'what is proven to run, what is stale, and what has never been run'.
+
+States, per component:
+  pass     a fresh passing run is in the ledger
+  fail     the freshest run failed
+  unjudged the freshest run finished but no automatic check judges it
+  stale    a run exists, but what it tested has changed since (fingerprint)
+  never    a case exists and has never run
+  skipped  declared untested in smoke.yaml, with its reason
+  missing  no saved workflow file, so no case exists yet
+Actions also report `workflow-only`: no action case of their own, but every
+saved workflow of the action's kind carries a fresh pass — the model rigging
+is proven, the action's own wiring is not, and the report keeps those apart.
+"""
+from __future__ import annotations
+
+from depthdriver.core import catalog
+
+from . import cases as cases_mod
+from . import ledger as ledger_mod
+
+FRESH = ("pass", "fail", "unjudged")
+
+
+def case_state(case, doc: dict) -> str:
+    if case.skip:
+        return "skipped"
+    entry = (doc.get("cases") or {}).get(case.id)
+    if entry is None:
+        return "never"
+    if entry.get("fingerprint") != case.fingerprint:
+        return "stale"
+    return str(entry.get("verdict") or "never")
+
+
+def coverage(doc: dict | None = None) -> dict:
+    doc = doc if doc is not None else ledger_mod.load()
+    all_cases = cases_mod.derive_cases()
+    by_workflow = {c.workflows[0]: c for c in all_cases if c.kind == "workflow"}
+    workflows = []
+    for w in catalog.workflows():
+        case = by_workflow.get(w["id"])
+        if case is None:
+            state = "missing"
+        else:
+            state = case_state(case, doc)
+        workflows.append({"id": w["id"], "label": w["label"], "kind": w["kind"], "state": state,
+                          "case": case.id if case else None,
+                          "entry": (doc.get("cases") or {}).get(case.id) if case else None})
+    actions = []
+    own = {c.run["action"]: c for c in all_cases if c.kind == "action"}
+    for aid, spec in sorted(catalog.actions().items()):
+        case = own.get(aid)
+        if case is not None:
+            state = case_state(case, doc)
+        elif not spec.get("wired"):
+            state = "not-wired"
+        else:
+            kind = spec.get("workflow_kind")
+            peers = [r for r in workflows if kind and r["kind"] == kind and r["state"] != "missing"]
+            state = "workflow-only" if peers and all(r["state"] == "pass" for r in peers) else "uncovered"
+        actions.append({"id": aid, "label": spec.get("label", aid), "state": state,
+                        "case": case.id if case else None,
+                        "entry": (doc.get("cases") or {}).get(case.id) if case else None})
+    models: dict[str, dict] = {}
+    for row in workflows:
+        w = catalog.workflow(row["id"]) or {}
+        for f in (w.get("models") or {}).get("files") or []:
+            slot = models.setdefault(f, {"file": f, "workflows": [], "state": "never"})
+            slot["workflows"].append(row["id"])
+    for slot in models.values():
+        # A model file is exercised when any workflow that loads it runs: one
+        # fresh pass covers the file; a fresh failure anywhere it loads fails it.
+        states = [r["state"] for r in workflows if r["id"] in slot["workflows"]]
+        for want in ("fail", "pass", "unjudged", "stale", "never", "skipped"):
+            if any(s == want for s in states):
+                slot["state"] = want
+                break
+    counts: dict[str, int] = {}
+    for row in workflows + actions:
+        counts[row["state"]] = counts.get(row["state"], 0) + 1
+    return {"workflows": workflows, "actions": actions,
+            "models": [models[k] for k in sorted(models)], "counts": counts,
+            "cases": {c.id: case_state(c, doc) for c in all_cases}}
+
+
+_STATE_WORDS = {"pass": "covered", "fail": "FAILED", "unjudged": "ran, unjudged", "stale": "stale",
+                "never": "never run", "skipped": "skipped (declared)", "missing": "no workflow saved",
+                "workflow-only": "workflows covered, action wiring untested", "uncovered": "uncovered",
+                "not-wired": "not set up yet"}
+
+
+def _line(row: dict, doc_cases: dict) -> str:
+    state = row["state"]
+    extra = ""
+    entry = row.get("entry")
+    if state == "skipped":
+        case = doc_cases.get(row.get("case") or "")
+        extra = f" — {case}" if case else ""
+    elif entry:
+        extra = f" — last run {entry.get('at', '?')[:10]}, {entry.get('verdict')}"
+    return f"  [{_STATE_WORDS.get(state, state)}] {row['id']} — {row['label']}{extra}"
+
+
+def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
+    skip_reasons = skip_reasons or {}
+    lines = ["Smoke coverage (real runs against this machine's ComfyUI):", "", "Workflows:"]
+    lines += [_line(r, skip_reasons) for r in cov["workflows"]]
+    lines += ["", "Actions:"]
+    lines += [_line(r, skip_reasons) for r in cov["actions"]]
+    lines += ["", "Models:"]
+    for m in cov["models"]:
+        lines.append(f"  [{_STATE_WORDS.get(m['state'], m['state'])}] {m['file']} (in {', '.join(m['workflows'])})")
+    counts = cov["counts"]
+    total = len(cov["workflows"]) + len(cov["actions"])
+    lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions; "
+                  f"{counts.get('never', 0)} never run, {counts.get('stale', 0)} stale, "
+                  f"{counts.get('fail', 0)} failed, {counts.get('unjudged', 0)} unjudged."]
+    return "\n".join(lines)
