@@ -30,3 +30,14 @@ audio = "Stable Audio measured 1,830 MiB."
 text_encoder = "cpu"
 free_between_families = true
 lowvram = true
+
+# Klein's measured peak is over this card on paper; the profile keeps the pick
+# because its own offload settings (above) are what carry it. The override is
+# the profile saying so in the open, per docs/VRAM.md.
+[workflows.klein-base-4b]
+fit = "tight"
+why = "Klein 4B measured 8,940 MiB — over this card on paper; --lowvram and CPU offload carry it, slowly."
+
+[workflows.klein-base-4b-edit]
+fit = "tight"
+why = "Klein 4B edit measured 8,940 MiB — the same --lowvram and CPU offload carry as still."
