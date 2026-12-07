@@ -4,7 +4,10 @@
 # file: null      the workflow is not in this repo yet (Missing; Build saves it in ComfyUI).
 # port: Mx        the milestone that brings the file and its driver over.
 # vram_mib        measured card peak on a 16 GB card; null until the first real run measures it.
-# vram_est_mib    upper end of an estimate (docs/VRAM.md) when nothing is measured; profiles say "estimate".
+# vram_est_mib    upper end of an estimate when nothing is measured; profiles say "estimate".
+#                 These two fields are the one place a peak lives: docs/VRAM.md and the hardware
+#                 profiles restate the numbers, and a PR-check guard (tools/vram_check.py) fails
+#                 when a restated figure disagrees with the row here.
 # native_px       the side of the model's native square pool: it was made to generate about
 #                 native_px x native_px pixels in total, in any aspect. Absent when the model is
 #                 resolution-flexible; a run asked for far fewer pixels warns (never blocks).
@@ -88,8 +91,8 @@ workflows:
   port: M3
   models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
   family: klein
-  vram_mib: null
-  vram_est_mib: 8192   # upper end of the docs/VRAM.md estimate, not measured
+  vram_mib: 8940   # measured 2026-12-07 on the 16 GB card at 512x512 (8.73 GB in the starter-model comparison)
+  vram_est_mib: null
   inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: This file takes no reference pictures (text only). A multi-reference Klein graph is not saved yet.
 - id: klein-base-4b-edit
@@ -100,8 +103,8 @@ workflows:
   port: M3
   models: {plain: Flux 2 Klein base 4B fp8, files: [flux-2-klein-base-4b-fp8.safetensors, qwen_3_4b_fp4_flux2.safetensors, flux2-vae.safetensors]}
   family: klein
-  vram_mib: null
-  vram_est_mib: 8192   # upper end of the docs/VRAM.md estimate, not measured
+  vram_mib: 8940   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the model and settings)
+  vram_est_mib: null
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
 - id: zimage-turbo
   kind: still
@@ -111,8 +114,8 @@ workflows:
   port: M3
   models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
   family: zimage
-  vram_mib: null
-  vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
+  vram_mib: 12616   # measured 2026-12-07 on the 16 GB card at 512x512 (12.32 GB in the starter-model comparison)
+  vram_est_mib: null
   inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: This file takes no reference pictures (text only); the Fun ControlNet graph is not saved yet.
 - id: zimage-turbo-edit
@@ -123,8 +126,8 @@ workflows:
   port: M3
   models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
   family: zimage
-  vram_mib: null
-  vram_est_mib: 10240   # upper end of the docs/VRAM.md estimate, not measured
+  vram_mib: 12616   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the model and settings)
+  vram_est_mib: null
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
 - id: krea2-turbo
   kind: still
@@ -134,9 +137,9 @@ workflows:
   port: M3
   models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors]}
   family: krea
-  vram_mib: null
+  vram_mib: 14449
   inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG.
+  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The peak above was measured on the edit variant (the same model) at 512x512 on the 16 GB card.
 - id: krea2-turbo-edit
   kind: edit
   needs: gpu
@@ -145,9 +148,9 @@ workflows:
   port: M3
   models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors, krea2_style_reference.safetensors]}
   family: krea
-  vram_mib: null
+  vram_mib: 14449
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:lora, DD:lora_strength, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
-  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one.
+  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one. Measured peak 14,449 MiB at 512x512 on the 16 GB card (2026-12-06): three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed.
 - id: sdxl
   kind: still
   needs: gpu
@@ -337,7 +340,7 @@ workflows:
   port: M6
   models: {plain: "Qwen Image 2.1 int8, text encoder kept on the CPU", files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen
-  vram_mib: null
+  vram_mib: 8855   # measured 2026-12-07 on the 16 GB card at 256x256 (the smoke shakedown run)
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   nodes: [DDSeamlessTileModel, DDSeamlessVAEDecode]
   note: "Seam pass built in (the dd_seamless_tile pack in comfy_nodes/, which ComfyUI needs in custom_nodes/): the model is patched so every sampling step rolls the latent by a new timestep-derived offset, and the decode is wrap-padded. Confirmed on a real card 2026-12-07 (issue #128): verdict ok on both axes at 512 and 128, seeds 1234 and 777. The first confirmation run caught a crop bug in the decode node — it read the picture's height/width in the latent's axis order — fixed in the pack the same day."
