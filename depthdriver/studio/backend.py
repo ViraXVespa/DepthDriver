@@ -1836,6 +1836,16 @@ class Backend:
             job.check_cancel()
             job.emit("stage", f"Making picture {i + 1} of {count}" if count > 1 else "Making the picture",
                      10 + 80 * i // count)
+            if job.cmd == "variant" and images:
+                # A pure colour change on an SD repaint never reaches the
+                # model: the repaint cannot make it, so the action makes
+                # it exactly instead (see _variant_colour_change).
+                exact = self._variant_colour_change(job, subject_id, doc, step, images[0],
+                                                    str(args.get("text") or ""), folder)
+                if exact is not None:
+                    made.append(exact[0])
+                    used.append(exact[1])
+                    continue
             before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
             try:
                 plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
@@ -1853,7 +1863,15 @@ class Backend:
                 new.append(plan.dest)
             for p in new:
                 made.append(p)
-                used.append(self._used_entry(plan, p))
+                note = None
+                if job.cmd == "variant" and images and runner.is_sd_repaint(plan.workflow):
+                    # The detection floor: a variant the model repainted
+                    # whose described change does not show in its colours
+                    # is said plainly, never silently succeeded.
+                    note = self._palette_note(images[0], p, str(args.get("text") or ""))
+                    if note:
+                        job.emit("log", f"variant: {note}")
+                used.append(self._used_entry(plan, p, note=note))
         job.check_cancel()
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
@@ -1861,16 +1879,106 @@ class Backend:
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used}
 
-    def _used_entry(self, plan, path: Path) -> dict:
+    def _variant_colour_change(self, job: Job, subject_id: str, doc: dict, step: str,
+                               start: Path, text: str, folder: Path) -> tuple[Path, dict] | None:
+        """A variant whose words ask for one pure colour change, on a run
+        the SD repaint workflow would serve: the change is made exactly,
+        as a recolour of the start picture, and no model runs — an SD
+        repaint cannot make a described colour change on flat content
+        (imaging/recolour.py), so sending it to the model would silently
+        return the picture unchanged. Returns (path, used entry), or None
+        when the ask is not a pure colour change, the workflow is not an
+        SD repaint, or the named colour is not in the picture — the model
+        path then runs as it always has. A workflow that cannot be chosen
+        also returns None: the run below raises that refusal itself."""
+        from PIL import Image
+
+        from depthdriver.drivers import run as runner
+        from depthdriver.imaging import palette as palette_mod
+        from depthdriver.imaging import recolour as recolour_mod
+
+        change = recolour_mod.parse_colour_change(text)
+        if change is None:
+            return None
+        source, target = change
+        recipe = self.game.recipe(doc["type"], step) or {}
+        try:
+            w = runner.choose(self.game, "edit", recipe_model=recipe.get("model"))
+        except runner.RunError:
+            return None
+        if not runner.is_sd_repaint(w):
+            return None
+        try:
+            with Image.open(start) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            return None
+        shares = palette_mod.colour_shares(picture)
+        if shares.get(source, 0.0) < recolour_mod.SOURCE_PRESENT_SHARE:
+            return None
+        out = recolour_mod.recolour(picture, source, target)
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / f"{subject_id}-{step}-recolour-{job.id[:6]}.png"
+        out.save(dest)
+        note = (f"the words asked to change {source} to {target}, and an SD repaint cannot "
+                f"make that change itself, so the colour change was made exactly, pixel for "
+                f"pixel, without a model run")
+        job.emit("log", f"variant: {note}")
+        entry = {"path": self.rel(dest), "seed": None, "settings": {},
+                 "prompt": text, "negative": None, "workflow": w["id"], "note": note}
+        return dest, entry
+
+    def _palette_note(self, start: Path, made: Path, text: str) -> str | None:
+        """The variant detection floor: when the words name colours but
+        the repaint's palette is much the same as the picture it started
+        from — no named colour grew, and no colour's share moved
+        materially — the described change does not show in the colours,
+        and that is said plainly. Pixel differences cannot detect this
+        (an identity repaint redraws every pixel), so the comparison is
+        of colour-word palettes. Anything unreadable, and any run whose
+        colours did move, says nothing."""
+        from PIL import Image
+
+        from depthdriver.imaging import palette as palette_mod
+        from depthdriver.imaging import recolour as recolour_mod
+
+        named = recolour_mod.colour_words_in(text)
+        if not named:
+            return None
+        try:
+            with Image.open(start) as im:
+                before = palette_mod.colour_shares(im.convert("RGBA"))
+            with Image.open(made) as im:
+                after = palette_mod.colour_shares(im.convert("RGBA"))
+        except (OSError, ValueError):
+            return None
+        grew = any(after.get(word, 0.0) - before.get(word, 0.0) >= 0.02 for word in named)
+        if grew or palette_mod.share_delta(before, after) >= 0.02:
+            return None
+        words = " and ".join(named) if len(named) <= 2 else ", ".join(named)
+        return (f"the words named {words}, but the new picture's colours are much the same "
+                f"as the picture it started from — the change does not show in its colours. "
+                f"An SD repaint often cannot make a described colour change; naming the "
+                f"colour to change from and to (\"change the blue circle to a yellow "
+                f"circle\") lets DepthDriver make that change exactly")
+
+    def _used_entry(self, plan, path: Path, note: str | None = None) -> dict:
         """One made thing's record in a job result: where it is, the seed and
         settings that actually reached the workflow — and the prompt that was
         composed and sent, verbatim, with the workflow that ran. The smoke
         runner keeps this as the run's request, so a kept result can be
-        judged against what was actually asked, not what the recipe says."""
-        return {"path": self.rel(path), "seed": plan.used.get("seed"),
-                "settings": {k: v for k, v in plan.used.items() if k != "seed"},
-                "prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
-                "workflow": plan.workflow.get("id")}
+        judged against what was actually asked, not what the recipe says.
+        A `note` rides along when the run has something plain to say about
+        how the picture was (or was not) made — the variant's exact colour
+        change, or a change that does not show."""
+        entry = {"path": self.rel(path), "seed": plan.used.get("seed"),
+                 "settings": {k: v for k, v in plan.used.items() if k != "seed"},
+                 "prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
+                 "workflow": plan.workflow.get("id")}
+        if note:
+            entry["note"] = note
+        return entry
 
     # ---- tiles (M6) -----------------------------------------------------------------
 

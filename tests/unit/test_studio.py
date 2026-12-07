@@ -135,6 +135,23 @@ class GuideComfy(FakeComfy):
         return [path]
 
 
+class EchoComfy(FakeComfy):
+    """Answers a run by handing back the very picture it was fed — the
+    repaint that changed nothing, which the variant's detection floor
+    exists to catch and name."""
+
+    def upload(self, path):
+        self.fed = Path(path)
+        return super().upload(path)
+
+    def save_all(self, item, folder, keys=("images",)):
+        folder.mkdir(parents=True, exist_ok=True)
+        self.runs += 1
+        path = folder / f"fake-{self.runs}.png"
+        shutil.copyfile(self.fed, path)
+        return [path]
+
+
 class StripComfy(FakeComfy):
     """Answers a frames run with one wide strip at the graph's latent size: six bands,
     each a solid block sitting on a different baseline, so slicing the strip and
@@ -1219,6 +1236,68 @@ class Guards(unittest.TestCase):
         self.assertIn("taller", _queued_prompt(graph))
         stills = [s for s in w.subject("slime")["stills"] if s.get("step") == "look"]
         self.assertEqual([s["path"] for s in stills], job["result"]["outs"])
+
+    def _card_start(self, api):
+        from depthdriver.smoke import fixtures
+
+        gen = api.b.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        return api.b.rel(fixtures.card(gen / "card-start.png", 256))
+
+    def test_variant_colour_change_is_made_exactly_on_an_sd_repaint(self):
+        # The edit pick steered to an SD repaint workflow: a pure colour
+        # change never reaches the model (the repaint cannot make it) —
+        # the action makes it exactly and the used entry says so.
+        from PIL import Image
+
+        from depthdriver.smoke import verdicts
+
+        api, fake = self._fake_api()
+        self.game.config["models"] = {"edit": "sdxl-edit"}
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "slime", "name": "Slime"})
+        w.finish("slime", "start")
+        w.fill("slime", w.row("slime", "details"))
+        w.finish("slime", "details")
+        job = w.run("slime", "variant", "look",
+                    {"image": self._card_start(api),
+                     "text": "Change the blue circle to a yellow circle."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual(fake.queued, [])
+        used = job["result"]["used"]
+        self.assertEqual(len(used), 1)
+        self.assertEqual(used[0]["workflow"], "sdxl-edit")
+        self.assertIsNone(used[0]["seed"])
+        self.assertIn("without a model run", used[0]["note"])
+        with Image.open(self.root / used[0]["path"]) as im:
+            rgb = im.convert("RGB")
+            at = lambda fx, fy: rgb.getpixel((int(fx * rgb.width), int(fy * rgb.height)))
+            self.assertEqual(verdicts._colour_name(at(0.732, 0.303)), "yellow")
+            self.assertEqual(verdicts._colour_name(at(0.246, 0.246)), "red")
+            self.assertEqual(verdicts._colour_name(at(0.5, 0.5)), "green")
+
+    def test_variant_that_comes_back_unchanged_says_so(self):
+        # The detection floor: the ask names one colour only, so it keeps
+        # the model path — and the echo fake hands the start picture
+        # straight back, so the result must say the change does not show.
+        api = make_api(self.game, False)
+        api.b.comfy_client = EchoComfy()
+        self.game.config["models"] = {"edit": "sdxl-edit"}
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "slime", "name": "Slime"})
+        w.finish("slime", "start")
+        w.fill("slime", w.row("slime", "details"))
+        w.finish("slime", "details")
+        job = w.run("slime", "variant", "look",
+                    {"image": self._card_start(api), "text": "Make the circle yellow."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertIn("does not show in its colours", job["result"]["used"][0]["note"])
+        # And a variant whose words name no colour stays silent.
+        job = w.run("slime", "variant", "look",
+                    {"image": self._card_start(api), "text": "Make it taller."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertNotIn("note", job["result"]["used"][0])
 
     def test_icon_runs_in_real_mode(self):
         api, fake = self._fake_api()

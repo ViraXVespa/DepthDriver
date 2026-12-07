@@ -73,6 +73,78 @@ def hsv(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return h % 360.0, s.astype(np.float32), mx
 
 
+# ---- colour words -------------------------------------------------------------
+# The plain colour words pictures are described in and judged by. The hue
+# bands are the smoke card judge's (smoke/verdicts.py reads them from here):
+# a colour's name is decided by its hue, and a colour with little saturation
+# has no hue to name — it is grey. The centres are each band's middle, the
+# hue a recolour aims a band at when it becomes another colour.
+HUE_STOPS = ((12.0, "red"), (32.0, "orange"), (68.0, "yellow"), (168.0, "green"),
+             (192.0, "cyan"), (258.0, "blue"), (310.0, "purple"), (343.0, "pink"))
+COLOUR_CENTRES = {"red": 0.0, "orange": 22.0, "yellow": 50.0, "green": 118.0,
+                  "cyan": 180.0, "blue": 225.0, "purple": 284.0, "pink": 326.5}
+# Below this saturation a colour has no hue to name.
+SATURATION_NAME_FLOOR = 0.2
+# The value lines that split the no-hue colours into white / grey / black
+# when a whole picture's palette is named (colour_shares, recolour masks):
+# the judge names a single patch grey anywhere under the saturation floor,
+# but a palette that called a white ground "grey" would mislead.
+WHITE_VALUE = 0.85
+BLACK_VALUE = 0.18
+
+
+def hue_name(h) -> str:
+    """The colour word for one hue in degrees (0-360)."""
+    for stop, name in HUE_STOPS:
+        if h < stop:
+            return name
+    return "red"
+
+
+def colour_name(rgb) -> str:
+    """A plain colour word for one RGB colour, by hue. A colour with little
+    saturation has no hue to name, so it is grey."""
+    _h, sat, _v = hsv(np.asarray([[rgb]], dtype=np.uint8))
+    h, s = float(_h[0, 0]), float(sat[0, 0])
+    if s < SATURATION_NAME_FLOOR:
+        return "grey"
+    return hue_name(h)
+
+
+def pixel_colour_names(rgb: np.ndarray) -> np.ndarray:
+    """Every pixel's colour word, as an H x W array of names: the hue bands
+    for colours with saturation, and white / grey / black split by value
+    for the ones without (see WHITE_VALUE / BLACK_VALUE)."""
+    h, s, v = hsv(rgb)
+    stops = np.array([stop for stop, _name in HUE_STOPS])
+    words = np.array([name for _stop, name in HUE_STOPS] + ["red"], dtype=object)
+    names = words[np.digitize(h, stops)]
+    flat = s < SATURATION_NAME_FLOOR
+    names = np.where(flat & (v >= WHITE_VALUE), "white", names)
+    names = np.where(flat & (v <= BLACK_VALUE), "black", names)
+    names = np.where(flat & (v > BLACK_VALUE) & (v < WHITE_VALUE), "grey", names)
+    return names
+
+
+def rgb_from_hsv(h: np.ndarray, s: np.ndarray, v: np.ndarray) -> np.ndarray:
+    """(hue degrees 0-360, saturation 0-1, value 0-1) arrays to uint8 RGB —
+    the inverse of hsv()."""
+    h = (np.asarray(h, dtype=np.float32) % 360.0) / 60.0
+    s = np.clip(np.asarray(s, dtype=np.float32), 0.0, 1.0)
+    v = np.clip(np.asarray(v, dtype=np.float32), 0.0, 1.0)
+    c = v * s
+    x = c * (1.0 - np.abs(h % 2.0 - 1.0))
+    m = v - c
+    z = np.zeros_like(c)
+    sector = np.floor(h).astype(int) % 6
+    conds = [sector == i for i in range(6)]
+    r = np.select(conds, [c, x, z, z, x, c])
+    g = np.select(conds, [x, c, c, x, z, z])
+    b = np.select(conds, [z, z, x, c, c, x])
+    rgb = np.stack([r, g, b], axis=-1) + m[..., None]
+    return np.floor(np.clip(rgb, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+
+
 def hue_gap(h, ref: float):
     """Distance in degrees (0-180) between a hue (or an array of hues) and `ref`."""
     d = np.abs(np.asarray(h) - ref) % 360.0
