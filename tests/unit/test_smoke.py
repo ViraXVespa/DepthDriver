@@ -662,6 +662,15 @@ class LockTests(unittest.TestCase):
         self.assertIsNone(second.acquire())  # and after release it can start
         second.release()
 
+    def test_lock_creates_a_missing_folder(self):
+        """A fresh machine may not have the ledger's folder yet; acquiring
+        the lock (often the watch's first act there) must create it."""
+        deep = Path(self.td.name) / "not" / "there" / "smoke-watch.lock"
+        lock = watch_mod.WatchLock(deep)
+        self.assertIsNone(lock.acquire())
+        self.assertTrue(deep.is_file())
+        lock.release()
+
     def test_stale_lock_is_taken_over(self):
         import subprocess
         import sys
