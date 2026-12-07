@@ -1,0 +1,27 @@
+schema: dd.bricks/1
+id: layout-retract
+version: 1.0.0
+label: Retract dead ends
+about: 'Shorten dead-end spurs in a binary tile layout: a filled cell with only one filled neighbour is emptied, again and again, until no spur
+  is left.'
+params:
+  seed:
+    kind: number
+    default: 1
+style_lock: none
+rules: rules.yaml
+requires:
+  workflow_kinds: []
+  ops:
+  - layout-rules
+  - marching-squares
+  nodes: []
+  actions: []
+steps:
+- id: cleanup
+  label: Retract
+  stage: finish
+  fields:
+  - key: seed
+    label: Seed
+    kind: number

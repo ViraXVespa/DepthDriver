@@ -1,0 +1,168 @@
+"""Generated API-format workflow variants: determinism, the DD:-inputs-reach-a-node guard, and
+generation correctness for representative workflows (tile-seamless' Scale fix included)."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
+
+from depthdriver.comfy import variants as V
+from depthdriver.comfy import workflows as W
+from depthdriver.core import catalog
+
+WF = REPO / "workflows"
+
+
+def _ui(nodes, links):
+    return {"id": "synthetic", "revision": 0, "last_node_id": 99, "last_link_id": 99,
+            "nodes": nodes, "links": links, "groups": [], "config": {}, "extra": {}, "version": 0.4}
+
+
+def _node(nid, kind, title, widgets, ins=(), outs=(), dd_inputs=None):
+    props = {"dd_widgets": list(widgets)}
+    if dd_inputs:
+        props["dd_inputs"] = dd_inputs
+    return {"id": nid, "type": kind, "title": title,
+            "inputs": [{"name": name, "type": "IMAGE", "link": link} for name, link in ins],
+            "outputs": [{"name": "IMAGE", "type": "IMAGE", "slot_index": 0, "links": list(links)} for links in outs],
+            "properties": props, "widgets_values": []}
+
+
+class EveryCatalogWorkflow(unittest.TestCase):
+    def test_every_declared_input_reaches_a_node(self):
+        for w in catalog.workflows():
+            if not w.get("file"):
+                continue
+            ui = W.load(WF / w["file"])
+            api = V.build_variant(ui)
+            self.assertEqual(V.input_problems(w["id"], ui, api, list(w.get("inputs") or [])), [], w["id"])
+
+    def test_committed_variants_are_current_and_complete(self):
+        self.assertEqual(V.workflow_variant_problems(), [])
+
+    def test_variant_is_the_submit_time_conversion_unfilled(self):
+        # Node-for-node: the variant holds exactly the non-skipped, non-muted source nodes,
+        # each with the class the source node declares.
+        for w in catalog.workflows():
+            if not w.get("file"):
+                continue
+            ui = W.load(WF / w["file"])
+            api = V.build_variant(ui)
+            source = {str(n["id"]): n["type"] for n in ui["nodes"]
+                      if n.get("type") not in W.SKIP_TYPES and n.get("mode") not in (2, 4)}
+            self.assertEqual({nid: n["class_type"] for nid, n in api.items()}, source, w["id"])
+            self.assertTrue(all("_meta" not in n for n in api.values()), w["id"])
+
+
+class Determinism(unittest.TestCase):
+    def test_generate_twice_identical_bytes(self):
+        ui = W.load(WF / "still/qwen-int8.json")
+        self.assertEqual(V.variant_text(ui), V.variant_text(ui))
+        self.assertEqual(V.variant_text(ui).encode(), V.variant_text(ui).encode())
+
+    def test_write_twice_identical_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "still").mkdir()
+            (base / "still/qwen-int8.json").write_bytes((WF / "still/qwen-int8.json").read_bytes())
+            rows = [{"id": "qwen-int8", "file": "still/qwen-int8.json", "inputs": []}]
+            V.write_variants(rows, base)
+            first = (base / "api/qwen-int8.json").read_bytes()
+            V.write_variants(rows, base)
+            self.assertEqual((base / "api/qwen-int8.json").read_bytes(), first)
+            self.assertEqual(first.decode(), V.variant_text(W.load(WF / "still/qwen-int8.json")))
+
+
+class RepresentativeWorkflows(unittest.TestCase):
+    def test_inputs_land_on_the_right_nodes_and_fields(self):
+        # qwen-int8: prompt on the text encode, seed on the sampler, save prefix on the save node.
+        ui = W.load(WF / "still/qwen-int8.json")
+        api = V.build_variant(ui)
+        self.assertIn("prompt", W.by_title(W.to_api(ui, {}, keep_unfilled_pictures=True), "DD:prompt")[1]["inputs"])
+        sampler = W.by_class(api, "KSampler")[0][1]
+        self.assertIn("seed", sampler["inputs"])
+        save = W.by_class(api, "SaveImage")[0][1]
+        self.assertIn("filename_prefix", save["inputs"])
+
+    def test_tile_scale_is_wired_between_decode_and_save(self):
+        # The guard's first catch: DD:width/DD:height reach Scale, and SaveImage must read Scale,
+        # not the decode directly (the saved file pointed SaveImage at the decode link).
+        ui = W.load(WF / "tile/tile-seamless.json")
+        api = V.build_variant(ui)
+        scale_id, scale = next((nid, n) for nid, n in api.items() if n["class_type"] == "ImageScale")
+        self.assertIn("width", scale["inputs"])
+        self.assertIn("height", scale["inputs"])
+        save = W.by_class(api, "SaveImage")[0][1]
+        self.assertEqual(save["inputs"]["images"], [scale_id, 0])
+
+    def test_audio_seconds_and_mesh_inputs_land(self):
+        ui = W.load(WF / "audio/stable-audio-3.json")
+        api = V.build_variant(ui)
+        self.assertTrue(any("seconds" in n["inputs"] or "seconds_total" in n["inputs"]
+                            for n in api.values()))
+        ui = W.load(WF / "refine/direct3d-v3-1536.json")
+        api = V.build_variant(ui)
+        refine = next(n for n in api.values() if n["class_type"] == "Direct3DRefineFileClean")
+        for field in ("seed", "steps", "output_prefix"):  # DD:seed / DD:steps / DD:save via dd_inputs
+            self.assertIn(field, refine["inputs"])
+
+
+class Negative(unittest.TestCase):
+    def test_a_declared_input_no_node_takes_fails_naming_workflow_and_input(self):
+        ui = _ui([_node(1, "SaveImage", "DD:save", ["filename_prefix"])], [])
+        ui["nodes"][0]["widgets_values"] = ["dd/x"]
+        api = V.build_variant(ui)
+        problems = V.input_problems("synthetic", ui, api, ["DD:save", "DD:prompt"])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("synthetic", problems[0])
+        self.assertIn("DD:prompt", problems[0])
+        self.assertIn("does not reach a node", problems[0])
+
+    def test_a_dangling_dd_node_fails_naming_workflow_and_input(self):
+        # DD:prompt's node makes a picture nothing reads and it is not an output node: dangling.
+        ui = _ui([
+            _node(1, "WorkFoo", "DD:prompt", ["text"], outs=([9],)),
+            _node(2, "SaveImage", "DD:save", ["filename_prefix"],
+                  ins=(("images", None),)),
+        ], [])
+        # WorkFoo's widget needs a value row to resolve against.
+        ui["nodes"][0]["widgets_values"] = [""]
+        ui["nodes"][1]["widgets_values"] = ["dd/x"]
+        api = V.build_variant(ui)
+        problems = V.input_problems("synthetic", ui, api, ["DD:prompt", "DD:save"])
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("synthetic", problems[0])
+        self.assertIn("DD:prompt", problems[0])
+        self.assertIn("dangling", problems[0])
+
+    def test_a_dropped_picture_input_fails(self):
+        # Without keep_unfilled_pictures the picture node drops out of the graph entirely:
+        # that conversion is exactly what the guard must not certify.
+        ui = _ui([
+            _node(1, "LoadImage", "DD:image", ["image"], outs=([1],)),
+            _node(2, "SaveImage", "DD:save", ["filename_prefix"], ins=(("images", 1),)),
+        ], [[1, 1, 0, 2, 0, "IMAGE"]])
+        ui["nodes"][0]["widgets_values"] = ["dd-input.png"]
+        ui["nodes"][1]["widgets_values"] = ["dd/x"]
+        dropped = W.strip_meta(W.to_api(ui, {}))  # the default conversion drops unfilled pictures
+        problems = V.input_problems("synthetic", ui, dropped, ["DD:image", "DD:save"])
+        self.assertTrue(any("DD:image" in p and "dropped" in p for p in problems), problems)
+        kept = V.build_variant(ui)
+        self.assertEqual(V.input_problems("synthetic", ui, kept, ["DD:image", "DD:save"]), [])
+
+
+class CommittedFiles(unittest.TestCase):
+    def test_variant_files_are_api_format(self):
+        for w in catalog.workflows():
+            if not w.get("file"):
+                continue
+            doc = json.loads((WF / "api" / f"{w['id']}.json").read_text())
+            self.assertTrue(doc, w["id"])
+            for node in doc.values():
+                self.assertIsInstance(node["class_type"], str)
+                self.assertIsInstance(node["inputs"], dict)
+
+
+if __name__ == "__main__":
+    unittest.main()

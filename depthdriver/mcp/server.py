@@ -726,6 +726,9 @@ def _feedback_tools() -> list[_Tool]:
                      trait=_opt(_str("for a checker miss: which checklist trait the checker got wrong, "
                                      "in plain words, or \"not listed\" when the checklist does not list it")),
                      checker_said=_opt(_str("for a checker miss: what the checker said about that trait")),
+                     layer=_opt(_str("for a checker miss: the owning layer the fix belongs in, in plain words")),
+                     fix=_opt(_str("for a checker miss: the fix, in plain words")),
+                     reverified=_opt(_bool("for a checker miss: whether it was checked again after the fix")),
                      location=_opt(_obj("where in the studio: route, view, subject_id, subject_type, "
                                         "step_id, action, job_id, image")),
                      by=_opt(_str("who filed it"))),
@@ -752,6 +755,7 @@ def _h_feedback_report(server: "Server", args: dict) -> dict:
     server._need_write()
     body = {"kind": _FEEDBACK_KIND_IDS[args["kind"]], "words": args["words"],
             "trait": args.get("trait"), "checker_said": args.get("checker_said"),
+            "layer": args.get("layer"), "fix": args.get("fix"), "reverified": args.get("reverified"),
             "location": args.get("location") or {}, "by": args.get("by") or server.by}
     return server.backend.file_feedback(body)
 

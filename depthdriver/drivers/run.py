@@ -31,7 +31,7 @@ from depthdriver.core import catalog, profiles
 from depthdriver.style.compose import PICTURE_KINDS, compose
 
 PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review")
-SETTING_KEYS = ("seed", "steps", "strength", "width", "height")
+SETTING_KEYS = catalog.setting_keys()
 
 
 class RunError(ValueError):
@@ -83,7 +83,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     if unknown:
         raise RunError(f"unknown setting {', '.join(sorted(unknown))}: use {', '.join(SETTING_KEYS)}")
     try:
-        clean = {k: (float(settings[k]) if k == "strength" else int(settings[k])) for k in settings}
+        clean = {k: (float(settings[k]) if (catalog.dd_inputs().get(k) or {}).get("float") else int(settings[k])) for k in settings}
     except (TypeError, ValueError):
         raise RunError("every setting must be a number") from None
     recipe = game.recipe(type_id, step) or {}
