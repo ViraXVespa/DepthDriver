@@ -58,7 +58,8 @@ class Fit(unittest.TestCase):
         self.assertEqual(state("hi3d-int8"), "fits")
         self.assertEqual(state("qwen3-vl-int8"), "tight")
         self.assertEqual(state("direct3d-v3-1536"), "fits")
-        self.assertEqual(state("qwen-bf16"), "heavy")
+        self.assertEqual(state("qwen-bf16"), "tight")
+        self.assertEqual(state("qwen-bf16-edit"), "tight")
         self.assertEqual(state("krea2-turbo"), "tight")
         self.assertEqual(state("proportion-fix"), "unknown")
 
