@@ -9111,7 +9111,7 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 52,
+      "never": 54,
       "not-wired": 1,
       "uncovered": 13
     },
@@ -9443,7 +9443,7 @@
     ],
     "simulated": true,
     "skip_reasons": {},
-    "total": 66,
+    "total": 68,
     "vl_flagged": 0,
     "workflows": [
       {
