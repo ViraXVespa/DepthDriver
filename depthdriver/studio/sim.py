@@ -464,6 +464,19 @@ class SimBackend(Backend):
         self._step(job, "Riggers were not started", 80)
         return {"ok": True, "simulated": True, "summary": "not-run"}
 
+    def _sim_cutout(self, job: Job, sid: str, args: dict) -> dict:
+        from depthdriver.drivers.cutout import parse_parts, slug
+
+        parts = parse_parts(args.get("parts")) or ["body"]
+        made = []
+        for i, part in enumerate(parts):
+            self._step(job, f"Finding the {part}", 10 + int(70 * i / len(parts)), 0.4)
+            self._step(job, f"Completing the {part}", 15 + int(70 * i / len(parts)), 0.4)
+            made.append(self._still(job, sid, "front", f"{job.step}-cutout-{slug(part)}"))
+        self._step(job, "Stacking the layers back together", 90, 0.3)
+        return {"ok": True, "parts": [{"name": p, "completed": True} for p in parts],
+                "added": self.register(sid, made, job), "simulated": True}
+
     def _sim_i2v(self, job: Job, sid: str | None, args: dict) -> dict:
         self._step(job, "Writing the video start picture", 40)
         self._step(job, "The clip was not made", 80)

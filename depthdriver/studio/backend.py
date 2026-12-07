@@ -1796,6 +1796,8 @@ class Backend:
             return lambda job: self._keyframes(job, subject_id, args)
         if cmd == "rig":
             return lambda job: self._rig(job, subject_id, args)
+        if cmd == "cutout":
+            return lambda job: self._cutout(job, subject_id, args)
         if cmd == "sheet":
             return lambda job: self._sheet(job, subject_id, args)
         if cmd == "sound":
@@ -3321,6 +3323,59 @@ class Backend:
                 "prompt": prompt_text,
                 "added": self.register(subject_id, [seed_path], job,
                                        {"clip": clip, "facing": facing, "prompt": prompt_text})}
+
+    def _cutout(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Cut the character's picture into a 2D cutout rig (drivers/cutout.py).
+
+        The parts are named in the job's `parts` words, back to front. The picture is
+        the caller's, else the subject's approved still (front first, the same
+        fallback order i2v uses). The rig lands in the step's gen folder under
+        `cutout/`: the stack picture first in the registered outputs (it is the
+        layer set composited back into the original), then the part layers and
+        the rest layer; the parts data file rides in the result, not the register."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import cutout as cutout_driver
+
+        parts = cutout_driver.parse_parts(args.get("parts"))
+        if not parts:
+            raise ApiError(400, "Name the parts first, in back-to-front draw order (comma separated).")
+        doc = self._load(subject_id)
+        step = job.step or ""
+        if args.get("image"):
+            src = self.resolve_file(str(args["image"]))
+        else:
+            row = (self._approved_row(doc, "still", "front") or self._approved_row(doc, "still", "side")
+                   or self._approved_row(doc, "still", "back") or self._approved_row(doc, "still"))
+            if row is None:
+                raise ApiError(409, "Approve a picture first.", gate="approvals",
+                               needed=["still"], missing=["picture"], cmd="cutout")
+            src = self.resolve_file(row["path"])
+        folder = self.wip() / "gen" / f"{subject_id}-{step}" / "cutout"
+        job.emit("stage", "Cutting the picture into parts", 5)
+        try:
+            report = cutout_driver.build_rig(
+                self.game, src, parts, dest=folder, type_id=doc["type"], step=step,
+                subject=subject_id, client=self.comfy_client,
+                cancelled=lambda: job.cancel_requested,
+                progress=lambda text, pct: job.emit("stage", text, pct))
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        for problem in report["problems"]:
+            job.emit("log", problem)
+        job.emit("log", f"cutout: {len(report['parts'])} part layer(s) plus the rest layer; stacked back, "
+                        f"the character differs from the original by at most "
+                        f"{report['stack_max_diff']} per channel")
+        job.check_cancel()
+        layers = ([Path(report["files"]["stack"])] + [Path(p) for p in report["files"]["parts"]]
+                  + [Path(report["files"]["rest"])])
+        used = [self._used_entry(plan, path) for plan, path in report["runs"]]
+        return {"ok": True, "parts": report["parts"], "rest": report["rest"],
+                "data": self.rel(Path(report["files"]["data"])),
+                "added": self.register(subject_id, layers, job,
+                                       {"parts": [p["name"] for p in report["parts"]]}),
+                "used": used}
 
     def _overlay(self, job: Job, subject_id: str, args: dict) -> dict:
         """Make the worn pictures for the four facings, for one body type.

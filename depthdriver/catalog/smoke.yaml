@@ -127,6 +127,22 @@ actions:
       look: A burst of glowing blue sparks.
     setup:
       - {run: generate, args: {count: 1}, approve: true}
+  # The cutout handler cuts a character's approved picture into a 2D rig:
+  # the setup makes the character's picture on the body step (the body
+  # recipe's one character, front view) and approves it as the front view
+  # the rig is cut from. The parts are the design doc's own example list,
+  # in back-to-front draw order. The run is the long way round the model
+  # shelf — one segmentation and one edit run per part — so the case is
+  # the pipeline's whole proof, not a shortcut through it. Like the i2v
+  # case below, walking a character to the animation step crosses the
+  # body step's measure gates; until that finding is fixed this case
+  # records it on its way in, and reaches the handler as soon as it is.
+  - action: cutout
+    type: character
+    step: animation
+    args: {parts: "back arm, torso, head, front arm"}
+    setup:
+      - {run: generate, step: body, args: {count: 1}, approve: front}
   # The i2v handler prepares a video seed from an approved still: the setup
   # makes that still on the body step (the animation step has no picture
   # action of its own) and approves it as the front view the seed fits.

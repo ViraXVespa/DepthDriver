@@ -179,6 +179,7 @@ steps:
   - keyframes
   - animate
   - rig
+  - cutout
   - i2v
   - pixel
   - sheet

@@ -70,9 +70,11 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # proportion check allows" — the ordinary noun, not the action id. And
 # "sheet": the overlay action's own inputs text says "one captured sheet per
 # piece" — the ordinary noun for a frame strip, on screen since overlay was
-# wired in the M7 batch.
+# wired in the M7 batch. And "rig": the cutout action's own label is "Cut into
+# a 2D rig" — the ordinary noun for the thing it makes, on screen since cutout
+# was wired in the M7 batch.
 _PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
-                   "proportion", "reference", "review", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
+                   "proportion", "reference", "review", "rig", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
