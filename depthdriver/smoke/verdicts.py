@@ -45,7 +45,11 @@ MESH_NOT_PROVEN = [
     "Whether the one-body judge passing or failing on a synthetic input says anything about real subjects.",
 ]
 REVIEW_NOT_PROVEN = [
-    "Whether the model's answer is right — the smoke proves the review workflow runs and answers, not that it judges well.",
+    "Whether the answer pairs each colour with the right shape — the check reads the words the answer names, not the pairing.",
+    "Whether the model sees this well in a real picture — the smoke proves it reads the test card, whose answer is known.",
+]
+STRIP_NOT_PROVEN = PICTURE_NOT_PROVEN + [
+    "Whether each frame keeps the guide's pose — guide-keeping is the guide-redraw case's proof, with the guide checker; this case proves the strip's shape: the asked-for frames, side by side, each holding a figure.",
 ]
 AUDIO_NOT_PROVEN = [
     "Whether the sound is any good, or even audible as intended — no automatic check judges sound yet, so this case is unjudged by design.",
@@ -153,13 +157,77 @@ def judge_mesh(path: Path) -> dict:
     return _out("fail" if problems else "pass", measurements, problems, MESH_NOT_PROVEN)
 
 
-def judge_review(text: str) -> dict:
-    """A review run: the workflow answered with text. Whether the answer is
-    right is not judged — that is what the review workflow itself is for."""
+def judge_review(text: str, expect: dict | None = None) -> dict:
+    """A review run: the workflow answered with text, and — when the case
+    carries an expectation — the answer is checked against it. The review
+    case's picture is the test card, whose content is known exactly, so a
+    reply that never names the card's shapes and colours has not seen the
+    card, however fluent it reads. Without an expectation the older rule
+    stands: any non-empty answer passes."""
     text = (text or "").strip()
     if not text:
         return _out("fail", {"reply_chars": 0}, ["the review workflow returned no text"], REVIEW_NOT_PROVEN)
-    return _out("pass", {"reply_chars": len(text)}, [], REVIEW_NOT_PROVEN)
+    measurements: dict = {"reply_chars": len(text)}
+    problems: list[str] = []
+    if expect:
+        import re
+
+        words = set(re.findall(r"[a-z]+", text.lower()))
+        missing = [w for group in ("shapes", "colours") for w in expect.get(group) or []
+                   if w.lower() not in words]
+        measurements["answer_missing"] = missing
+        if missing:
+            problems.append("the answer does not name " + ", ".join(missing) +
+                            " — the test card shows them, so the answer is not describing the card")
+    return _out("fail" if problems else "pass", measurements, problems, REVIEW_NOT_PROVEN)
+
+
+# A strip cell that holds a standing figure on a plain ground has the
+# figure covering a small share of the cell (the fixture figure covers
+# about a seventh of its cell). A cell far under the band is blank or
+# near it; a cell far over it is filled edge to edge — texture, not a
+# figure in a frame.
+STRIP_MIN_SHARE = 0.02
+STRIP_MAX_SHARE = 0.80
+
+
+def judge_strip(path: Path, *, frames: int, expect_size: tuple[int, int] | None = None) -> dict:
+    """A frames strip: the picture checks on the whole canvas, then the
+    strip's own shape — it slices into the asked-for number of frames and
+    every frame holds a figure (a silhouette share inside the sane band,
+    read with the guide checker's masking rule, so a silhouette means the
+    same thing in both judges). Frames are not compared to the guide:
+    guide-keeping is guide-redraw's proof, and a strip conditioned on one
+    guide promises frames of the subject, not four copies of the guide."""
+    result = judge_picture(path, expect_size=expect_size, declared=STRIP_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    from depthdriver.imaging.guidecheck import _mask
+
+    with Image.open(path) as im:
+        strip = im.convert("RGBA")
+    if strip.width % frames:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the strip is {strip.width}px wide, which does not slice "
+                                  f"into {frames} whole frames")
+        return result
+    cell_w = strip.width // frames
+    shares = []
+    for i in range(frames):
+        cell = strip.crop((i * cell_w, 0, (i + 1) * cell_w, strip.height))
+        shares.append(round(float(_mask(cell).mean()), 4))
+    result["measurements"].update({"frames": frames, "frame_shares": shares})
+    empty = [i + 1 for i, s in enumerate(shares) if s < STRIP_MIN_SHARE]
+    filled = [i + 1 for i, s in enumerate(shares) if s > STRIP_MAX_SHARE]
+    if empty:
+        result["verdict"] = "fail"
+        result["problems"].append("frame(s) " + ", ".join(map(str, empty)) +
+                                  " hold no figure — the strip did not draw the subject in every frame")
+    if filled:
+        result["verdict"] = "fail"
+        result["problems"].append("frame(s) " + ", ".join(map(str, filled)) +
+                                  " are filled edge to edge — a frame of a strip holds a figure, not a texture")
+    return result
 
 
 def judge_audio(path: Path) -> dict:
@@ -174,5 +242,6 @@ def judge_audio(path: Path) -> dict:
 
 
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
-          "mesh": judge_mesh, "review": judge_review, "audio": judge_audio}
+          "strip": judge_strip, "mesh": judge_mesh, "review": judge_review,
+          "audio": judge_audio}
 GENERIC_NOT_PROVEN = [GENERIC]
