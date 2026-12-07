@@ -341,6 +341,12 @@ _ACTION_SCENARIO = {
             "from an approved picture of the subject. A successful result is a clear "
             "picture of that subject, framed for the clip, with the subject's "
             "identity and pose unchanged."),
+    "preview": ("A before-and-after preview test: the preview action paired two "
+                "approved pictures of one subject into a single sheet — the older "
+                "one captioned Before on the left, the newer one captioned After "
+                "on the right. A successful result is exactly that: both pictures "
+                "side by side in one sheet under their captions, each clear and "
+                "complete, with nothing else in the picture."),
 }
 
 
@@ -526,7 +532,7 @@ def _action_case(decl: dict) -> Case:
              "pixel": "pixel", "frame": "frame", "majority-vote": "majority",
              "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
              "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
-             "proportion": "check", "correct": "correct",
+             "proportion": "check", "correct": "correct", "preview": "preview",
              "sound": "audio"}.get(action, "picture")
     # Declared inputs: an argument fed from a fixture, or from a saved
     # workflow file ("workflow:<id>", resolved to its file here so the

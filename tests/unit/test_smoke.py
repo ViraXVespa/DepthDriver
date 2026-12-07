@@ -533,6 +533,33 @@ class VerdictTests(unittest.TestCase):
         big.write_bytes(b"x" * 4096)
         self.assertEqual(verdicts.judge_audio(big)["verdict"], "unjudged")
 
+    def test_preview_verdicts(self):
+        """The preview judge: the sheet must be exactly the compare montage
+        of the pair the run named — a true montage passes, a sheet of the
+        wrong shape fails, and a run that named no after picture fails."""
+        from depthdriver.imaging import compare
+
+        made = fixtures.build(self.dir / "fx")
+        before, after = made["card"], made["silhouette"]
+        sheet = self.dir / "sheet.png"
+        with Image.open(before) as b, Image.open(after) as a:
+            compare.montage([b.convert("RGBA"), a.convert("RGBA")],
+                            labels=["Before", "After"]).save(sheet)
+        got = verdicts.judge_preview(before, after, sheet)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertIn("cell", got["measurements"])
+        # No before named: the blank panel takes the after picture's size,
+        # and the sheet of that shape still passes.
+        blank = self.dir / "blank-sheet.png"
+        with Image.open(after) as a:
+            compare.montage([Image.new("RGBA", a.size, (0, 0, 0, 0)), a.convert("RGBA")],
+                            labels=["Before", "After"]).save(blank)
+        self.assertEqual(verdicts.judge_preview(None, after, blank)["verdict"], "pass")
+        # The after picture alone is not the montage of the pair.
+        self.assertEqual(verdicts.judge_preview(before, after, after)["verdict"], "fail")
+        self.assertEqual(verdicts.judge_preview(before, None, sheet)["verdict"], "fail")
+        self.assertEqual(verdicts.judge_preview(before, after, self.dir / "nope.png")["verdict"], "fail")
+
     def test_review_verdict_checks_the_answer_against_the_card(self):
         """With the card's expectation carried by the case, a reply is
         judged on whether it names what the card shows: the right answer
@@ -1496,6 +1523,21 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertIn("wooden door creak", req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "stable-audio-3")
+
+    def test_preview_action_case_passes(self):
+        """The preview action's own case: the walk to the export step makes
+        the item's pictures and approves them, the preview pairs the newer
+        against the one before it, and the judge reads the sheet as exactly
+        that pair's montage."""
+        outcome = self._run("action:preview")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIn("cell", row["measurements"])
+        self.assertEqual([r["kind"] for r in row["artifacts"]], ["image"], row["artifacts"])
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:preview"]
+        self.assertEqual(entry["verdict"], "pass")
+        self.assertEqual(entry["request"]["action"], "preview")
 
     def test_flatanim_action_case_passes(self):
         """The flatanim handler's own case: its strip ask is exercised end

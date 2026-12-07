@@ -497,6 +497,14 @@ def _action_verdict(case, studio: _Studio, result: dict,
         expect = case.run.get("expect") or {}
         return verdicts.judge_correct(root / out, gain=str(expect.get("gain") or ""),
                                       negative_gain=str(expect.get("negative_gain") or "")), [root / out]
+    if case.judge == "preview":
+        out = result.get("out")
+        if not out:
+            return {"verdict": "fail", "measurements": {},
+                    "problems": ["the action saved no preview sheet"], "notProven": []}, []
+        before = root / result["before"] if result.get("before") else None
+        after = root / result["after"] if result.get("after") else None
+        return verdicts.judge_preview(before, after, root / out), [root / out]
     if case.judge == "mesh":
         glb = result.get("glb")
         if not glb:
