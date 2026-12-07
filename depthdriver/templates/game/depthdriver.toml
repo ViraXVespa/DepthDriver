@@ -80,11 +80,11 @@ prompt = "One effect burst, centered, plain background."
 
 # Which model each job uses. Left commented out on purpose: your machine's hardware profile picks models that
 # fit it. Uncomment a line (and the [models] heading) to pin that job to one model on every machine.
-# NOTE: Qwen-Image (still, edit) is under a NON-COMMERCIAL license. The picks below are placeholders until a
-# commercially usable model is picked (see docs/ROADMAP.md). Selling your game? Change still and edit now.
+# The profile default for still and edit is FLUX.2 klein base 4B (Apache-2.0). NOTE: Qwen-Image is under a
+# NON-COMMERCIAL license, so pin it for still/edit only for a game you will not sell.
 # [models]
-# still = "qwen-int8"
-# edit = "qwen-int8-edit"
+# still = "klein-base-4b"
+# edit = "klein-base-4b-edit"
 # review = "qwen3-vl-int8"
 # mesh = "hunyuan-2.1"
 # refine = "hi3d-int8"
