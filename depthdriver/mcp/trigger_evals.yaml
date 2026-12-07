@@ -98,6 +98,8 @@ prompts:
 - {prompt: "Collapse a seed-driven layout of Wang tiles that all fit together, derived from their peering bits", type: should, expect: [img_wfc]}
 - {prompt: "Grow a larger field from one small sample picture, where every small neighbourhood occurs in the sample", type: should, expect: ["img_wfc-sample"]}
 - {prompt: "Prove this Wang tile set tiles exactly: assemble every neighbourhood and compare it pixel for pixel with an independent global render", type: should, expect: ["img_seam-proof"]}
+- {prompt: "Clean up this painted region map with a rewrite-rule brick: connect the gaps, smooth it, and retract the dead ends, reproducible from its seed", type: should, expect: [img_rewrite]}
+- {prompt: "Dress this painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export", type: should, expect: [img_marching]}
 - {prompt: "Make this picture tile without a seam", type: should, expect: [img_seamless]}
 - {prompt: "Check how visible the seam is when this picture repeats", type: should, expect: [img_seams]}
 - {prompt: "Find the cell grid of art made of cells, and read or clean that grid", type: should, expect: [img_pixelgrid]}
@@ -143,6 +145,8 @@ prompts:
 - {prompt: "Cut this sprite sheet into its individual frames", type: near-miss, expect: [img_split]}
 - {prompt: "Arrange these pictures side by side with captions for a review", type: near-miss, expect: [img_montage]}
 - {prompt: "Generate a tile layout that fills this grid with Wang tiles that fit each other", type: near-miss, expect: [img_wfc]}
+- {prompt: "Dress this region map into tiles with marching squares, do not clean the layout up first", type: near-miss, expect: [img_marching]}
+- {prompt: "Run the rewrite-rule cleanup passes over this region map, do not dress it into tiles", type: near-miss, expect: [img_rewrite]}
 - {prompt: "Make the Wang tile set itself: its tiles, masks and sheet", type: near-miss, expect: [img_wang]}
 - {prompt: "How visible is the seam of this one repeating texture? Just check it, do not prove the whole tile set", type: near-miss, expect: [img_seams]}
 - {prompt: "Scale this subject to fit the canvas exactly the way the reference picture sits in its canvas", type: near-miss, expect: ["img_fit-like"]}
