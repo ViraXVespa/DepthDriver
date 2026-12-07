@@ -617,6 +617,12 @@ def export_data(store: Store) -> dict:
 def write_data_export(store: Store) -> tuple[Path, dict]:
     """Regenerate the data export and write it; returns the path and the document."""
     doc = export_data(store)
+    # The data export is part of the game contract (docs/EXPORT.md): what is
+    # written must fit the published schema, so a shape drift fails here,
+    # where it is produced, instead of in the game's reader.
+    problems = validate_schema(doc, "data-export", "data export")
+    if problems:
+        raise ValueError("the data export does not fit the export contract: " + "; ".join(problems[:3]))
     path = data_export_path(store)
     _write(path, doc)
     return path, doc
