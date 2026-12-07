@@ -3267,11 +3267,11 @@
           "family": "hunyuan-mv",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 10240,
-            "source": "estimate",
+            "peak_mib": 6216,
+            "source": "measured",
             "state": "fits",
             "why": "",
-            "words": "Fits this PC (estimate)"
+            "words": "Fits this PC"
           },
           "heavy": false,
           "kind": "mesh",
@@ -3289,11 +3289,11 @@
           "family": "hunyuan-mv",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 10240,
-            "source": "estimate",
+            "peak_mib": 10126,
+            "source": "measured",
             "state": "fits",
             "why": "",
-            "words": "Fits this PC (estimate)"
+            "words": "Fits this PC"
           },
           "heavy": false,
           "kind": "mesh",

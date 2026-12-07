@@ -23,7 +23,8 @@ so the number to copy is never buried in run notes.
 | Krea 2 Turbo fp8 (encoder on CPU) | 14,449 MiB | Yes, tight | Measured 2026-12-06 on the 16 GB card at 512×512 (the edit variant; three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed). |
 | Qwen3-VL 8B int8 review | 12,502 MiB | Yes, tight | Free it after a review batch. |
 | Hunyuan3D 2.1 (front) | 7,494 MiB | Yes | |
-| Hunyuan3D 2.0 multi-view / turbo | *est. 8-10 GB* | Probably | |
+| Hunyuan3D 2.0 multi-view | 6,216 MiB | Yes | Measured 2026-12-07 on the 16 GB card. Well under the estimate it carried before. |
+| Hunyuan3D 2.0 turbo | 10,126 MiB | Yes | Measured 2026-12-07 on the 16 GB card. Near the top of the estimate it carried before. |
 | Pixal3D multi-view int8 | 4,580 MiB | Yes | |
 | Hi3D int8 chain 512-1024-1536 | 11,267 MiB | Yes | |
 | Direct3D-V3 stage 1536 | 8,889 MiB | Yes | Measured 2026-12-07 on the 16 GB card through dd's refine driver (int8 checkpoints, single 1536 stage). An earlier, higher figure predates the int8 route. |
