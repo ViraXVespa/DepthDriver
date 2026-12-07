@@ -3194,11 +3194,11 @@
           "family": "flux3-klein",
           "file_state": "saved",
           "fit": {
-            "peak_mib": null,
-            "source": null,
-            "state": "unknown",
+            "peak_mib": 16064,
+            "source": "measured",
+            "state": "tight",
             "why": "",
-            "words": "Size not measured yet"
+            "words": "Tight fit on this PC"
           },
           "heavy": false,
           "kind": "still",
@@ -3216,11 +3216,11 @@
           "family": "flux3-klein",
           "file_state": "saved",
           "fit": {
-            "peak_mib": null,
-            "source": null,
-            "state": "unknown",
+            "peak_mib": 16059,
+            "source": "measured",
+            "state": "tight",
             "why": "",
-            "words": "Size not measured yet"
+            "words": "Tight fit on this PC"
           },
           "heavy": false,
           "kind": "edit",
