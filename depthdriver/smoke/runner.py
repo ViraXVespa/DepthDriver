@@ -155,6 +155,10 @@ def _request_from_result(spec: dict, result: dict, setups: list | None = None) -
            "prompt": first.get("prompt"), "negative": first.get("negative"),
            "seed": seed, "size": size, "workflow": first.get("workflow"),
            "models": [], "settings": settings}
+    if first.get("note"):
+        # How the output was made, in the run's own words — the variant's
+        # exact colour change records here that no model ran.
+        req["note"] = first["note"]
     if setups:
         req["setups"] = setups
     return req
@@ -606,6 +610,27 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
             else:
                 types_map[type_id] = old
         restores.append(_restore_palette)
+    if spec.get("model"):
+        # A case may declare the workflow its action runs with: the
+        # models pick for the action's workflow kind is steered to it
+        # for this run only (the scratch game is thrown away afterwards,
+        # but the pick is restored all the same). The variant case
+        # declares its SD repaint workflow this way — the mechanism
+        # under test is that workflow's, not whichever the template
+        # happens to pick.
+        from depthdriver.core import catalog as core_catalog
+
+        kind = (core_catalog.actions().get(spec["action"]) or {}).get("workflow_kind")
+        models = game.config.setdefault("models", {})
+        had, old = kind in models, models.get(kind)
+        models[kind] = spec["model"]
+
+        def _restore_model(models=models, kind=kind, had=had, old=old):
+            if had:
+                models[kind] = old
+            else:
+                models.pop(kind, None)
+        restores.append(_restore_model)
     try:
         name = f"Smoke {spec['action']}"
         doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]

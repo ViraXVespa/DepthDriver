@@ -26,6 +26,32 @@ def dominant(im: Image.Image, n: int = 6, alpha_min: int = 16) -> list[tuple[tup
     return out
 
 
+def colour_shares(im: Image.Image, alpha_min: int = 16) -> dict[str, float]:
+    """The picture's palette as colour words: each word in imaging.color's
+    bands with its share (0-1) of the opaque pixels. Near-clear pixels do
+    not vote — a sprite's transparent surround is not black paint. A
+    picture with no opaque pixels has no palette ({})."""
+    from .color import pixel_colour_names
+
+    a = np.asarray(im.convert("RGBA"))
+    px = a[a[..., 3] >= alpha_min][:, :3]
+    if len(px) == 0:
+        return {}
+    names, counts = np.unique(pixel_colour_names(px.reshape(-1, 1, 3)).reshape(-1),
+                              return_counts=True)
+    return {str(name): round(float(count) / len(px), 4)
+            for name, count in zip(names, counts) if count}
+
+
+def share_delta(a: dict[str, float], b: dict[str, float]) -> float:
+    """How far two colour-word palettes (colour_shares) sit apart: the
+    largest single word's share change, 0-1. A repaint that changed
+    nothing material scores near 0; one that recoloured a region moves
+    that region's words by its share of the picture."""
+    words = set(a) | set(b)
+    return max((abs(a.get(w, 0.0) - b.get(w, 0.0)) for w in words), default=0.0)
+
+
 def count_colors(im: Image.Image, alpha_min: int = 16) -> int:
     """How many different colours the opaque pixels use."""
     a = np.asarray(im.convert("RGBA"))
