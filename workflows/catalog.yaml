@@ -93,8 +93,8 @@ workflows:
   family: klein
   vram_mib: 8940   # measured 2026-12-07 on the 16 GB card at 512x512 (8.73 GB in the starter-model comparison)
   vram_est_mib: null
-  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: This file takes no reference pictures (text only). A multi-reference Klein graph is not saved yet.
+  inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: A still that can take up to 3 reference pictures, wired into the text encode the same way the Klein edit file wires them; unused slots are dropped at run time, so it also runs text-only. The pictures steer the subject and composition; the words say what to make.
 - id: klein-base-4b-edit
   kind: edit
   needs: gpu
