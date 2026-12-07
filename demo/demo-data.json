@@ -9572,7 +9572,7 @@
           "pictures": [
             "silhouette"
           ],
-          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, plain light grey background."
+          "prompt": "A cartoon man with skin tones and brown hair, wearing a navy suit and tie, standing facing the camera, full body, one arm raised and one arm lowered, plain light grey background."
         },
         "case": "workflow:zimage-turbo",
         "entry": null,
