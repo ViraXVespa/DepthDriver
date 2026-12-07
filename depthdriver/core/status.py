@@ -23,6 +23,10 @@ from . import catalog, chain, flow
 SCHEMA = "dd.status/1"
 SCOPES = ("workflows", "actions", "steps", "kinds", "instances")
 STATES = ("working", "broken", "untested")
+# A stored row only ever carries one of these two; "untested" is the absence
+# of a state, never a stored word. The status JSON schema and the MCP mark
+# tool take their state lists from here.
+STORED_STATES = ("working", "broken")
 MAX_NOTE = 2000
 
 
