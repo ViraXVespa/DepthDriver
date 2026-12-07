@@ -2,10 +2,18 @@
 
 The recipe for turning one finished character picture into a 2D cutout
 rig: named parts as full-canvas aligned layers, plus the parts data an
-engine needs to pose them. This is a future M7 pass, carried by the spec
-item `cutout-rig` (open, needs a GPU). Nothing here is built: no action,
-no workflow, no scaffolding — this doc and the spec item are the record,
-so the recipe survives as more than an audit-report paragraph.
+engine needs to pose them. Built in the M7 pass (the spec item
+`cutout-rig`): the studio's **Cut into a 2D rig** action on a character's
+animation step, the `sam3-segment` workflow, and the assembly in
+`depthdriver/drivers/cutout.py`. Two details the build settled where
+this note was silent: the completion runs on the full canvas (the part's
+visible pixels on the flat key colour), so alignment holds by
+construction rather than by re-registering a crop; and the pivot guess
+is the part's visible pixel nearest the whole figure's centre — joints
+sit toward the body core, so it is a starting point to nudge, not a
+measurement. The parts data is `parts.json` (`dd.cutout/1`): each part's
+file, draw order, box and pivot, plus the rest layer at the back — the
+shape an engine importer (Godot Skeleton2D first) reads.
 
 The recipe is recorded from the SpriteKiln audit (2026-12-06, its
 workflow 27). SpriteKiln is GPL v3.0 — ideas, approaches and model

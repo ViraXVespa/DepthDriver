@@ -15,6 +15,7 @@ use**. Summary as of December 2026; the linked page is what counts.
 | [Stable Diffusion 3.5 Medium](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium) | pictures, edits | Stability AI Community License | Free under a revenue limit; commercial use above it needs an enterprise license. Gated download: the license must be accepted first. |
 | [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | picture checks | Apache-2.0 | |
 | [SCUNet](https://github.com/cszn/SCUNet) | denoise (picture cleanup) | Apache-2.0 | The PSNR weights are the default; the GAN weights are sharper but invent detail. |
+| [SAM 3.1](https://huggingface.co/Comfy-Org/sam3.1) | finding named parts (segmentation) | SAM License | Commercial use is allowed, but military, weapons, nuclear and espionage uses and reverse engineering are banned. DepthDriver's setup uses Comfy-Org's ungated repack of Meta's weights; Meta's own repos are gated. |
 | [Hunyuan3D 2.1](https://huggingface.co/tencent/Hunyuan3D-2.1) | 3D from a picture | Tencent Hunyuan Community License | Not licensed in the EU, UK or South Korea; user-count limit. |
 | [Hunyuan3D 2.0](https://huggingface.co/tencent/Hunyuan3D-2) | 3D from several views | Tencent Hunyuan Community License | Same as above. |
 | [Pixal3D](https://huggingface.co/TencentARC/Pixal3D) | 3D from several views | MIT | Check the licenses of the parts it loads (DINOv3, TRELLIS.2). |
