@@ -22,6 +22,18 @@ Retention is deliberately small — a case keeps at most those two runs:
 Ledger entries reference kept files by a path relative to the ledger's
 home (`smoke-artifacts/<case-key>/<slot>/<name>`), never an absolute path,
 so the references stay meaningful wherever the ledger is read.
+
+The same store keeps what a run was GIVEN, under the same retention rule:
+
+    smoke-artifacts/<case-key>/inputs/          the most recent run's inputs
+    smoke-artifacts/<case-key>/failing-inputs/  the kept failing run's inputs
+
+A verdict can only be judged against what the model was sent — the card an
+edit rewrote, the guide a redraw had to follow — so the media a run
+consumed is copied here too (the fixtures live in the sweep's scratch area
+and an action's pictures in its scratch game; neither would survive).
+Each kept input carries its `role`: the plain words for what the file was
+to the run.
 """
 from __future__ import annotations
 
@@ -32,7 +44,7 @@ from urllib.parse import urlencode
 
 from . import ledger as ledger_mod
 
-SLOTS = ("latest", "failing")
+SLOTS = ("latest", "failing", "inputs", "failing-inputs")
 ROOT_NAME = "smoke-artifacts"
 
 _KINDS = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", ".gif": "image",
@@ -115,6 +127,76 @@ def keep(case_id: str, sources, verdict: str, prev_entry: dict | None, *,
         shutil.rmtree(base / key / "failing", ignore_errors=True)
         out["fail_artifacts"] = []
         out["fail_at"] = None
+    return out
+
+
+def _fill_labelled(dest: Path, labelled: list) -> list[dict]:
+    """Replace one slot folder with copies of (role, file) pairs; returns
+    the references, each carrying its role. Staged like _fill, so a copy
+    that dies halfway never leaves the slot holding half of one run."""
+    staging = dest.with_name(dest.name + ".tmp")
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    names: list[str] = []
+    kept: list[tuple[str, str]] = []
+    for role, src in labelled:
+        name = src.name
+        if name in names:
+            stem, suffix = Path(name).stem, Path(name).suffix
+            n = 2
+            while f"{stem}-{n}{suffix}" in names:
+                n += 1
+            name = f"{stem}-{n}{suffix}"
+        shutil.copy2(src, staging / name)
+        names.append(name)
+        kept.append((str(role), name))
+    shutil.rmtree(dest, ignore_errors=True)
+    staging.replace(dest)
+    key, slot = dest.parent.name, dest.name
+    return [{"name": name, "kind": kind_of(name), "slot": slot,
+             "path": f"{ROOT_NAME}/{key}/{slot}/{name}", "role": role}
+            for role, name in kept]
+
+
+def keep_inputs(case_id: str, sources, verdict: str, prev_entry: dict | None, *,
+                ledger_file: Path | None = None) -> dict:
+    """Keep one run's input media and say what the new ledger entry carries:
+    {"inputs": [...], "fail_inputs": [...]} — the reference media the run
+    was given, kept under the same rule as its outputs (see keep): the
+    latest run's inputs are replaced by every run that was fed, a failing
+    run's inputs are kept until a pass supersedes them, and a run that
+    judged nothing leaves the kept failing inputs in place.
+
+    `sources` is a list of (role, file) pairs — what the run actually
+    consumed, in the order it was fed — or None when the run never got to
+    feeding (it was interrupted): then the previous entry's inputs are
+    carried, exactly as a run that made nothing carries its outputs.
+    A run that was fed nothing records an empty list: recorded, honestly,
+    as no inputs — a different thing from an entry with no `inputs` key
+    at all, which predates input recording and says nothing."""
+    prev = prev_entry or {}
+    carried = {"inputs": list(prev.get("inputs") or []),
+               "fail_inputs": list(prev.get("fail_inputs") or [])}
+    if sources is None:
+        return carried
+    base = root(ledger_file)
+    key = case_key(case_id)
+    labelled = [(role, Path(p)) for role, p in sources if p and Path(p).is_file()]
+    out = dict(carried)
+    if labelled:
+        out["inputs"] = _fill_labelled(base / key / "inputs", labelled)
+    else:
+        shutil.rmtree(base / key / "inputs", ignore_errors=True)
+        out["inputs"] = []
+    if verdict == "fail":
+        if labelled:
+            out["fail_inputs"] = _fill_labelled(base / key / "failing-inputs", labelled)
+        else:
+            shutil.rmtree(base / key / "failing-inputs", ignore_errors=True)
+            out["fail_inputs"] = []
+    elif verdict == "pass":
+        shutil.rmtree(base / key / "failing-inputs", ignore_errors=True)
+        out["fail_inputs"] = []
     return out
 
 
