@@ -6,13 +6,13 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**95 of 114 pieces of work are done (83%).**
+**101 of 114 pieces of work are done (89%).**
 
-█████████████████░░░ 83%
+██████████████████░░ 89%
 
 - Spec items: 37 of 48 done (9 open, 1 in progress, 1 pending verification).
-- Workflows: 30 of 32 saved.
-- Actions: 28 of 34 wired.
+- Workflows: 32 of 32 saved.
+- Actions: 32 of 34 wired.
 
 | Milestone | Brings | State | Progress |
 |---|---|---|---|
@@ -23,11 +23,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ███████░░░ 6 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
-| M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ████░░░░░░ 4 of 11 done |
+| M7 | Animation, rigging, 2D frames, image-to-video | In Progress | █████████░ 10 of 11 done |
 | M8 | Sound, Godot export, Preview v1 | In Progress | ███░░░░░░░ 2 of 6 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (19)
+## What remains (13)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
@@ -35,7 +35,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 1. **Studio actions on the drivers** — needs a GPU / ComfyUI (`studio-drivers`, roadmap only, in progress): The pipeline steps exist as library calls and `dd run` (depthdriver/drivers/: run, review, tune, proportion, mesh and refine, views, animate, rig, finish; export/godot/tileset). Wire each studio action to its driver in real mode as its milestone lands; until then real mode answers "Not set up yet".
 2. **Reference-image tools (IPAdapter and similar)** — needs a GPU / ComfyUI (`reference-tools`, roadmap only): Picture actions can take a reference picture through IPAdapter or similar tools where one applies, so a generated still can follow a reference for character, style or composition. This also fills the known gap that Klein, Krea and Z-Image stills are text-only by file today: reference support for those needs new saved graphs. Try klein's own reference inputs first (SpriteKiln audit 2026-12-06): klein is an edit model, so a klein still/edit workflow with reference inputs is the cheapest path — SpriteKiln's suite has no IPAdapter anywhere. Keep IPAdapter for models that genuinely need it. No weights or reference pictures are ever committed. Real confirmation needs the custom node and models in ComfyUI on a real card.
-3. **Measure the estimated peaks** — needs a GPU / ComfyUI (`measure-estimates`, roadmap only): Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8. Every setup named here is measurable on the 16 GB baseline card. Qwen Image bf16 is not: its weights alone are over 16 GB (docs/VRAM.md), so its measured peak waits for a bigger card — it left the roadmap with the other-hardware work on 2026-12-07 and is recorded in docs/FUTURE-WORK.md.
+3. **Measure the estimated peaks** — needs a GPU / ComfyUI (`measure-estimates`, roadmap only): A setup's peak lives in exactly one place: `vram_mib` in workflows/catalog.yaml once a real run has measured it, `vram_est_mib` (the top of the estimate) until then. docs/VRAM.md and the hardware profiles restate the catalog's numbers only, and a guard in the PR checks (tools/vram_check.py) fails when a restated figure disagrees. A smoke run's measured peak has a landing step — `dd smoke --vram` prints the catalog next to this machine's measured peaks — so a measurement becomes a one-line catalog edit instead of a number buried in run notes. Measured and landed: Flux 2 Klein 4B fp8, Z-Image Turbo int8, Krea 2 Turbo fp8 and Wan 2.2 TI2V 5B. Still estimates, and measurable on the 16 GB baseline card: Hunyuan3D 2.0 multi-view and turbo. Qwen Image bf16 is not measurable here: its weights alone are over 16 GB (docs/VRAM.md), so its measured peak waits for a bigger card — it left the roadmap with the other-hardware work on 2026-12-07 and is recorded in docs/FUTURE-WORK.md.
 
 ### M4 (3)
 
@@ -47,28 +47,22 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 7. **Multi-angle views in one generation** — needs a GPU / ComfyUI (`multi-angle-gen`, roadmap only): One image generation produces the angles a turnaround needs (for example front, side and back) instead of one generation per angle, so the views match each other. The design is open: one workflow that emits all angles, or one call that runs the angles together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring the west views is a free consistency win for any per-angle approach. Feeds the turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a deterministic guide render per angle conditions the redraw, so the views share geometry; the one-pass LoRA candidates remain alternatives for the redraw step. This item stays open until the real workflow runs on a real card.
 
-### M7 (7)
+### M7 (1)
 
 8. **2D cutout rig from one character picture** — needs a GPU / ComfyUI (`cutout-rig`, roadmap only): One finished character picture becomes a 2D cutout rig (SpriteKiln audit 2026-12-06, its workflow 27; SpriteKiln is GPL v3.0 — ideas only, reimplement from scratch, never copy its code or workflow JSON). The recipe, designed in docs/design/cutout-rig.md: name the parts in back-to-front draw order → a segmentation model finds each named part → an edit model redraws each part complete, including the areas hidden behind other parts (visible pixels stay as in the original; unclaimed pixels go to a rest layer at the back) → out: full-canvas aligned layers (one PNG per part, stacking back into the original) plus parts data with each part's box, draw order and pivot guess, importable into an engine 2D skeleton (Godot Skeleton2D). This is the 2D counterpart of the 3D rig route, not a replacement for it, and it composes with the paper-doll work in docs/design/bricks.md: the paper-doll layers worn/held extras over a whole base, while a cutout rig cuts the base itself into moving parts — their layer/parts data shapes should stay alike. Future M7 pass only: needs segmentation and edit-model runs in ComfyUI on a real card; no action, workflow or scaffolding is built by the design note that recorded this item.
-9. **Frames for a flat effect or object** — workflow not saved yet, needs a GPU / ComfyUI (`frames-2d`, frames)
-10. **Short video from a picture (Wan 2.2 5B)** — workflow not saved yet, needs a GPU / ComfyUI (`wan2.2-ti2v-5b`, video)
-11. **Make the animation** — action not wired yet, needs a GPU / ComfyUI (`animate`)
-12. **Make flat frames** — action not wired yet, needs a GPU / ComfyUI (`flatanim`)
-13. **Prepare a video seed** — action not wired yet, needs a GPU / ComfyUI (`i2v`)
-14. **Make the worn pictures** — action not wired yet, needs a GPU / ComfyUI (`overlay`)
 
 ### M8 (4)
 
-15. **Preview, first version** — needs a GPU / ComfyUI (`preview-v1`): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR
-16. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
-17. **Preview in the game** — action not wired yet, needs a GPU / ComfyUI (`preview`)
-18. **Make a sound** — action not wired yet, needs a GPU / ComfyUI (`sound`)
+9. **Preview, first version** — needs a GPU / ComfyUI (`preview-v1`): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR
+10. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
+11. **Preview in the game** — action not wired yet, needs a GPU / ComfyUI (`preview`)
+12. **Make a sound** — action not wired yet, needs a GPU / ComfyUI (`sound`)
 
 ### Not scheduled (1)
 
-19. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
+13. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
 
-## What's done (95)
+## What's done (101)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -170,11 +164,17 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Make a seamless tile** (`tile`, action)
 - [x] **Make Wang tileset** (`wang`, action)
 
-### M7 (4)
+### M7 (10)
 
+- [x] **Frames for a flat effect or object** (`frames-2d`, workflow, frames)
 - [x] **Redraw a frame over its guide render** (`guide-redraw`, workflow, frames)
+- [x] **Short video from a picture (Wan 2.2 5B)** (`wan2.2-ti2v-5b`, workflow, video)
+- [x] **Make the animation** (`animate`, action)
+- [x] **Make flat frames** (`flatanim`, action)
 - [x] **Redraw over a guide render** (`guide-redraw`, action)
+- [x] **Prepare a video seed** (`i2v`, action)
 - [x] **Make reference frames** (`keyframes`, action)
+- [x] **Make the worn pictures** (`overlay`, action)
 - [x] **Probe the rigger** (`rig`, action)
 
 ### M8 (2)

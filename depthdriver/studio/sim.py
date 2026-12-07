@@ -37,6 +37,17 @@ class SimBackend(Backend):
         super().__init__(game)
         self._setup()
 
+    def _smoke_doc(self) -> dict:
+        """Practice mode has no smoke runs of its own and never reads the
+        machine's real ledger: every smoke surface (the page, the Build
+        page's setup annotations) sees an empty ledger, so everything reads
+        never run. (This also keeps the public demo snapshot deterministic —
+        no builder machine's name or results leak into it.)"""
+        return {"schema": "dd.smoke/1", "cases": {}}
+
+    def resolve_smoke_file(self, key: str, slot: str, name: str) -> Path:
+        raise ApiError(404, "practice mode keeps no smoke outputs")
+
     def _layout(self) -> Layout:
         return Layout.sim(self.game)
 

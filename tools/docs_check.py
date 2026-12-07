@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Fail when a hand-written copy of a fact drifts from the place that owns it.
+
+Three copies are guarded here (the VRAM figures have their own guard,
+tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
+
+- **Workflow notes.** The MarkdownNote inside a saved workflow cannot be kept
+  current: runs are recorded in the catalog and the smoke ledger, not in
+  ComfyUI. Notes once said "not run yet" for setups that had been run and
+  measured, and one still called a finished confirmation pending. A note may
+  carry intent, quirks and design reasons — never run status — so a note
+  containing a status phrase fails here.
+- **Model licenses.** docs/MODELS.md is where each model's license row lives.
+  A model family can be added to workflows/catalog.yaml without a row there
+  (the whole Stable Diffusion family and SCUNet were missing). Every family
+  in the catalog must have a MODELS.md row; the alias table below is how a
+  family is named in the table, and a family with no alias fails too, so a
+  new family cannot slip in silently.
+- **Starter types.** The count of starter types, and in how many of them the
+  `pixel` action appears, lives in depthdriver/templates/game/. Prose said
+  13 (and "12 of 13") while the templates ship 14 (pixel in 13). Any numbered
+  claim in the docs must match the templates, and the template config's
+  [types] order must name exactly the type files on disk.
+
+Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from depthdriver import yamlio  # noqa: E402
+
+# Phrases that make a workflow note a status claim. A note is edited in
+# ComfyUI; run status is recorded in the catalog and the smoke ledger.
+NOTE_STATUS_PHRASES = ("not run yet", "confirmation pending", "untested", "run it once")
+
+# How docs/MODELS.md names each catalog family (matched case-insensitively).
+# A family missing from this table fails the check: add the MODELS.md row and
+# the alias together.
+MODEL_ROWS: dict[str, str] = {
+    "qwen": "Qwen-Image",
+    "qwen-bf16": "Qwen-Image",
+    "klein": "klein",
+    "zimage": "Z-Image",
+    "krea": "Krea 2",
+    "sdxl": "Stable Diffusion XL",
+    "sd15": "Stable Diffusion 1.5",
+    "sd3": "Stable Diffusion 3.5",
+    "vision": "Qwen3-VL",
+    "hunyuan": "Hunyuan3D 2.1",
+    "hunyuan-mv": "Hunyuan3D 2.0",
+    "pixal": "Pixal3D",
+    "hi3d": "Hi3D",
+    "direct3d": "Direct3D",
+    "image": "SCUNet",
+    "wan": "Wan 2.2",
+    "audio": "Stable Audio 3",
+}
+
+COUNT_RE = re.compile(r"(\d+)\s+(?:\*\*)?starter types")
+PAIR_RE = re.compile(r"(\d+)\s+of the\s+(\d+)\s+(?:\*\*)?starter types")
+
+
+def check_notes() -> list[str]:
+    problems: list[str] = []
+    for path in sorted((REPO / "workflows").glob("*/*.json")):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        for node in doc.get("nodes", []):
+            if node.get("type") != "MarkdownNote":
+                continue
+            text = (node.get("widgets_values") or [""])[0].lower()
+            for phrase in NOTE_STATUS_PHRASES:
+                if phrase in text:
+                    problems.append(
+                        f"{path.relative_to(REPO)}: the workflow note says {phrase!r}; "
+                        "run status lives in the catalog and the smoke ledger, not in the note")
+    return problems
+
+
+def check_models() -> list[str]:
+    problems: list[str] = []
+    catalog = yamlio.load(REPO / "workflows" / "catalog.yaml")
+    families = sorted({row.get("family") for row in catalog["workflows"] if row.get("family")})  # type: ignore[index]
+    models_md = (REPO / "docs" / "MODELS.md").read_text(encoding="utf-8").lower()
+    for family in families:
+        alias = MODEL_ROWS.get(family)
+        if alias is None:
+            problems.append(
+                f"workflows/catalog.yaml: family {family!r} has no alias in tools/docs_check.py; "
+                "add its license row to docs/MODELS.md and the alias together")
+        elif alias.lower() not in models_md:
+            problems.append(
+                f"workflows/catalog.yaml: family {family!r} is in the catalog but docs/MODELS.md "
+                f"has no row naming {alias!r}; license rows live in docs/MODELS.md")
+    return problems
+
+
+def starter_facts() -> tuple[int, int]:
+    """(how many starter types, in how many the pixel action appears)."""
+    types_dir = REPO / "depthdriver" / "templates" / "game" / "depthdriver" / "types"
+    files = sorted(types_dir.glob("*.yaml"))
+    with_pixel = 0
+    for path in files:
+        doc = yamlio.load(path)
+        actions = [a for step in doc.get("steps", []) for a in (step.get("actions") or [])]
+        if "pixel" in actions:
+            with_pixel += 1
+    return len(files), with_pixel
+
+
+def check_starters() -> list[str]:
+    problems: list[str] = []
+    types_dir = REPO / "depthdriver" / "templates" / "game" / "depthdriver" / "types"
+    total, with_pixel = starter_facts()
+    template = tomllib.loads(
+        (REPO / "depthdriver" / "templates" / "game" / "depthdriver.toml").read_text(encoding="utf-8"))
+    order = template["types"]["order"]
+    on_disk = sorted(p.stem for p in types_dir.glob("*.yaml"))
+    if sorted(order) != on_disk:
+        problems.append(
+            "depthdriver/templates/game/depthdriver.toml: the [types] order names "
+            f"{sorted(order)}, but the type files on disk are {on_disk}")
+    docs = [REPO / "README.md", REPO / "CONTRIBUTING.md", *sorted((REPO / "docs").rglob("*.md"))]
+    for path in docs:
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for m in PAIR_RE.finditer(line):
+                if (int(m.group(1)), int(m.group(2))) != (with_pixel, total):
+                    problems.append(
+                        f"{path.relative_to(REPO)}:{lineno}: {m.group(0)!r} — the templates ship "
+                        f"{total} starter types and the pixel action is in {with_pixel} of them")
+            for m in COUNT_RE.finditer(line):
+                if int(m.group(1)) != total:
+                    problems.append(
+                        f"{path.relative_to(REPO)}:{lineno}: {m.group(0)!r} — the templates ship "
+                        f"{total} starter types")
+    return problems
+
+
+def main() -> int:
+    problems = check_notes() + check_models() + check_starters()
+    for problem in problems:
+        print(f"docs_check: {problem}")
+    if problems:
+        print(f"docs_check: {len(problems)} drifted copy(ies) found")
+        return 1
+    total, with_pixel = starter_facts()
+    print(f"docs_check: workflow notes carry no run status, every catalog model family has a "
+          f"license row, and the starter-type counts agree with the templates "
+          f"({total} types, pixel in {with_pixel})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -23,12 +23,12 @@ audio = "stable-audio-3"
 [why]
 still = "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, comfortable here."
 edit = "Same model as still."
-multi-ref-still = "Estimated 6-8 GB."
-review = "Measured 12,502 MiB: comfortable here."
-mesh = "Measured 7,494 MiB."
-refine = "Direct3D-V3 measured 12,233 MiB, tight on 16 GB and roomy here. Whether it beats Hi3D is untested."
-video = "Estimated 10-14 GB at low resolution."
-audio = "Measured 1,830 MiB."
+multi-ref-still = "Klein 4B, the same measured peak as still: 8,940 MiB."
+review = "Qwen3-VL measured 12,502 MiB: comfortable here."
+mesh = "Hunyuan3D 2.1 measured 7,494 MiB."
+refine = "Direct3D-V3 measured 8,889 MiB (int8 route), roomy here. Whether it beats Hi3D is untested."
+video = "Wan 2.2 5B measured 13,809 MiB at low resolution."
+audio = "Stable Audio measured 1,830 MiB."
 
 [offload]
 text_encoder = "cpu"

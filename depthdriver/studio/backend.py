@@ -262,9 +262,11 @@ class Backend:
         """What the Build page reads: workflows, actions, steps with gaps, game seams."""
         actions = {a: {"label": s["label"], "wired": bool(s.get("wired")), "recipe": bool(s.get("recipe")), "inputs": s.get("inputs", ""),
                        "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
+        smoke = self.smoke_states()
         setups = {w["id"]: {"label": w["label"], "models": (w.get("models") or {}).get("plain", ""), "kind": w["kind"],
                             "status": catalog.workflow_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy")),
                             "fit": profiles.fit(self.profile, w), "family": w["family"],
+                            "smoke": smoke.get(w["id"]),
                             "lora": "DD:lora" in (w.get("inputs") or [])}
                   for w in catalog.workflows()}
         types = {}
@@ -449,6 +451,90 @@ class Backend:
         return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
                 "notProven": not_proven(VERIFY_NOT_PROVEN),
                 "new_reports": self.feedback_new_count()}
+
+    # ---- smoke ------------------------------------------------------------------
+    def _smoke_doc(self) -> dict:
+        """The smoke ledger document. One source for every surface that reads
+        it (the Smoke page, the Build page's setup annotations)."""
+        from depthdriver.smoke import ledger as smoke_ledger
+
+        return smoke_ledger.load()
+
+    def smoke(self) -> dict:
+        """The Smoke page: this machine's live smoke ledger read as coverage —
+        the same record `dd smoke` writes and the MCP smoke_coverage tool
+        reads — with each entry's kept outputs attached, so what a verdict
+        was based on can be looked at from the page. Machine-level, not
+        game-level: the rigging being checked is this PC's, whichever game
+        the studio happens to have open."""
+        try:
+            doc = self._smoke_doc()
+        except ValueError as exc:
+            raise ApiError(500, f"The smoke ledger is damaged: {exc}") from None
+        return self._smoke_payload(doc)
+
+    def smoke_states(self) -> dict:
+        """Each workflow's smoke state, read from the ledger for surfaces
+        that annotate setups (the Build page's model picker):
+        {workflow id: {"state", "at", "verdict"}}. The ledger stays the only
+        record of what was tested — this reads it live and stores nothing.
+        A damaged ledger degrades to "never run" here rather than breaking
+        every page; the Smoke page itself reports the damage."""
+        from depthdriver.smoke import coverage as smoke_coverage
+
+        try:
+            doc = self._smoke_doc()
+        except ValueError:
+            doc = {"schema": "dd.smoke/1", "cases": {}}
+        cov = smoke_coverage.coverage(doc)
+        return {r["id"]: {"state": r["state"],
+                          "at": (r.get("entry") or {}).get("at"),
+                          "verdict": (r.get("entry") or {}).get("verdict")}
+                for r in cov["workflows"]}
+
+    def _smoke_payload(self, doc: dict) -> dict:
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import coverage as smoke_coverage
+
+        cov = smoke_coverage.coverage(doc)
+
+        def rows(rs: list[dict]) -> list[dict]:
+            return [{**r, "entry": self._smoke_entry(r.get("entry"))} for r in rs]
+
+        counts = cov["counts"]
+        return {"simulated": self.simulated, "counts": counts,
+                "covered": counts.get("pass", 0),
+                "total": len(cov["workflows"]) + len(cov["actions"]),
+                "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
+                "models": cov["models"], "cases": cov["cases"],
+                "skip_reasons": {c.id: c.skip for c in smoke_cases.derive_cases() if c.skip}}
+
+    def _smoke_entry(self, entry: dict | None) -> dict | None:
+        if not entry:
+            return None
+        out = dict(entry)
+        for key in ("artifacts", "fail_artifacts"):
+            out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
+        return out
+
+    def _smoke_artifact(self, ref: dict) -> dict:
+        """One kept-output reference, enriched for the page: where it is
+        served from, and whether the file is still there. A file a person
+        removed by hand is a note on the page, never a broken picture."""
+        from depthdriver.smoke import artifacts as smoke_artifacts
+
+        return {**ref, "exists": smoke_artifacts.locate(ref) is not None,
+                "url": smoke_artifacts.file_url(ref)}
+
+    def resolve_smoke_file(self, key: str, slot: str, name: str) -> Path:
+        """A kept smoke output the page may read, named by its case, slot and
+        file name; anything outside the kept store is refused."""
+        from depthdriver.smoke import artifacts as smoke_artifacts
+
+        try:
+            return smoke_artifacts.resolve(key, slot, name)
+        except ValueError as exc:
+            raise ApiError(404, str(exc)) from None
 
     # ---- feedback ------------------------------------------------------------
     def feedback_dir(self) -> Path:
@@ -1560,6 +1646,14 @@ class Backend:
             return lambda job: self._wang(job, subject_id, args)
         if cmd == "guide-redraw":
             return lambda job: self._guide_redraw(job, subject_id, args)
+        if cmd == "animate":
+            return lambda job: self._animate(job, subject_id, args)
+        if cmd == "flatanim":
+            return lambda job: self._flatanim(job, subject_id, args)
+        if cmd == "i2v":
+            return lambda job: self._i2v(job, subject_id, args)
+        if cmd == "overlay":
+            return lambda job: self._overlay(job, subject_id, args)
         if cmd == "body":
             return lambda job: self._body(job, subject_id, args)
         if cmd == "edit":
@@ -2804,6 +2898,317 @@ class Backend:
         job.emit("log", f"packed {len(made)} sheet(s): " + ", ".join(sorted(sheets)))
         job.check_cancel()  # a cancel asked during the work keeps the sheets unregistered
         return {"ok": True, "sheets": sheets, "frames": frames_meta, "added": self.register(subject_id, made, job)}
+
+    _CLIP_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
+
+    def _animate(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Render one clip from the subject's posed blend through the animate driver (Blender).
+
+        The step's directions choice (8, 4 or 1) sets how many facings are rendered. A subject
+        with no posed blend yet gets the block mannequin (drivers.animate.write_pose) — the
+        designed starting pose — and the render proceeds from it. The per-facing sheets the
+        driver writes are registered as the clip; the frames stay on disk in the driver's
+        layout, where keyframes and sheet read them."""
+        from depthdriver.drivers import animate as animate_driver
+
+        clip = str(args.get("clip") or "").strip()
+        if not self._CLIP_NAME.match(clip):
+            raise ApiError(400, "clip name is required (letters, digits, - and _)")
+        doc = self._load(subject_id)
+        step = job.step or ""
+        data = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        dirs = data.get("directions")
+        dirs = int(dirs) if str(dirs) in ("1", "4", "8") else 8
+        blend_dir = self.wip() / "blend"
+        if not (blend_dir / f"{subject_id}.blend").is_file() and not (blend_dir / f"{subject_id}-idle.blend").is_file():
+            job.emit("stage", "Posing the block mannequin", 10)
+            try:
+                animate_driver.write_pose(self.game, subject_id, host=self.host)
+            except animate_driver.AnimateError as exc:
+                raise ApiError(400, str(exc)) from None
+        job.emit("stage", f"Rendering {clip} in Blender", 30)
+        try:
+            report = animate_driver.render_clip(self.game, subject_id, clip=clip, dirs=dirs,
+                                                stance=data.get("stance") or None, host=self.host)
+        except animate_driver.AnimateError as exc:
+            raise ApiError(400, str(exc)) from None
+        folder = self.wip() / "review" / f"{subject_id}-{clip}"
+        sheets = [folder / name for name in report.get("sheets") or []]
+        sheets = [s for s in sheets if s.is_file()]
+        job.emit("log", f"animate: {clip} — {report.get('frames')} frames, facings "
+                        + ", ".join(sorted((report.get("facings") or {}).keys())))
+        job.check_cancel()  # a cancel asked during the render keeps the clip unregistered
+        return {"ok": True, "clip": clip, "frames": report.get("frames"),
+                "facings": sorted((report.get("facings") or {}).keys()),
+                "added": self.register(subject_id, sheets, job, {"clip": clip})}
+
+    def _flatanim(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make flat animation frames from the subject's one key picture.
+
+        The frames-2d workflow draws a whole strip of frames in one run, conditioned on the
+        key picture (the caller's picture, else the subject's newest approved still). The
+        strip is sliced into frames, the frames are lined up on their baseline so the loop
+        does not wobble, and they land in the same review layout the animate driver writes,
+        with a down-sheet packed from them — so keyframes and sheet read flat clips too."""
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import finish, run as runner
+        from depthdriver.imaging import stack
+
+        clip = str(args.get("clip") or "play").strip()
+        if not self._CLIP_NAME.match(clip):
+            raise ApiError(400, "clip name is required (letters, digits, - and _)")
+        try:
+            count = int(args.get("frames") or 6)
+        except (TypeError, ValueError):
+            raise ApiError(400, "Frames must be a whole number") from None
+        if not 2 <= count <= 12:
+            raise ApiError(400, "Frames must be between 2 and 12")
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        if args.get("image"):
+            key_path = self.resolve_file(str(args["image"]))
+        else:
+            row = (self._approved_row(doc, "still", "front") or self._approved_row(doc, "still", "side")
+                   or self._approved_row(doc, "still", "back") or self._approved_row(doc, "still"))
+            if row is None:
+                raise ApiError(409, "Approve the key picture first.", gate="approvals",
+                               needed=["still"], missing=["picture"], cmd="flatanim")
+            key_path = self.resolve_file(row["path"])
+        try:
+            with Image.open(key_path) as im:
+                kw, kh = im.size
+        except (OSError, ValueError):
+            raise ApiError(400, f"{key_path.name} is not a picture DepthDriver can open") from None
+        scale = min(1.0, 512 / max(kw, kh))
+        fw = max(64, (round(kw * scale) // 8) * 8)
+        fh = max(64, (round(kh * scale) // 8) * 8)
+        if fw * count > 4096:  # keep the whole strip inside the workflow's reach
+            shrunk = max(64, (4096 // count // 8) * 8)
+            fh = max(64, (round(fh * shrunk / fw) // 8) * 8)
+            fw = shrunk
+        strip_words = (f"one horizontal strip of {count} animation frames of the same subject, side by side "
+                       "in order, evenly spaced, the subject the same size and in the same position in every "
+                       "frame, plain background")
+        if fields.get("loop"):
+            strip_words += "; the last frame is identical to the first frame, so the strip loops"
+        # The prompt body names the subject first, in the step's own long/text words,
+        # then asks for the strip. Two plainer shapes were tried live and failed: the
+        # step's recipe body (one still, "at its brightest frame") filled the strip
+        # with pictograms, and the strip words alone let the model invent a character
+        # as the subject. A prompt the user wrote wins outright, with the strip words
+        # appended as adjust so the strip shape is still asked for.
+        try:
+            spec_fields = self.game.step_spec(doc["type"], step).get("fields") or []
+        except (KeyError, TypeError):
+            spec_fields = []
+        description = " ".join(str(fields.get(f["key"]) or "").strip() for f in spec_fields
+                               if f.get("kind") in ("long", "text")
+                               and isinstance(fields.get(f.get("key")), str)).strip()
+        body = f"{description}, drawn as {strip_words}" if description else strip_words
+        user_prompt = over.get("prompt") or None
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        job.emit("stage", f"Drawing {count} frames from the key picture", 20)
+        before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+        try:
+            plan = runner.run(self.game, "frames", workflow="frames-2d", client=self.comfy_client,
+                              dest=folder, type_id=doc["type"], step=step, subject=subject_id,
+                              fields=fields, images=[key_path],
+                              adjust=strip_words if user_prompt else "",
+                              prompt=user_prompt or body,
+                              negative=over.get("negative") or None,
+                              size=(fw * count, fh), settings=over.get("settings"), store=self.store,
+                              cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        for warning in plan.warnings:
+            job.emit("log", warning)
+        strip_path = plan.dest
+        if strip_path is None or not strip_path.is_file():
+            new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
+            if not new:
+                raise ApiError(502, "the frames workflow finished without saving a picture")
+            strip_path = new[-1]
+        job.emit("stage", "Slicing the strip into frames", 80)
+        with Image.open(strip_path) as im:
+            strip = im.convert("RGBA")
+            strip.load()
+        cell = strip.width // count
+        frames = [strip.crop((i * cell, 0, (i + 1) * cell, strip.height)) for i in range(count)]
+        aligned, _shifts = stack.align(frames, mode="baseline")
+        out_folder = self.wip() / "review" / f"{subject_id}-{clip}"
+        out_folder.mkdir(parents=True, exist_ok=True)
+        for i, frame in enumerate(aligned):
+            frame.save(out_folder / f"down-{i:02d}.png")
+        sheet, _spec = finish.strip(aligned)
+        sheet_path = out_folder / "down-sheet.png"
+        sheet.save(sheet_path)
+        job.emit("log", f"flatanim: {clip} — {count} frames of {cell}x{strip.height} from {strip_path.name}")
+        job.check_cancel()
+        used = {"path": self.rel(strip_path), "seed": plan.used.get("seed"),
+                "settings": {k: v for k, v in plan.used.items() if k != "seed"}}
+        return {"ok": True, "clip": clip, "frames": count,
+                "added": self.register(subject_id, [sheet_path], job, {"clip": clip},
+                                       extras=[{"seed": used["seed"], "settings": used["settings"]}]),
+                "used": [used]}
+
+    def _i2v(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Prepare a video seed: fit the picture to the game's source size and write the clip's prompt.
+
+        The seed is the subject's picture for the facing (the caller's picture, else the approved
+        still of that view) fitted square on its bottom edge — the fit op — and the description
+        is the step's recipe composed for a video, with the clip's action in the adjust words.
+        The seed and the prompt are written and registered; making the video stays a separate
+        run (dd run video, or the studio's video workflow when one is wired to a step)."""
+        from PIL import Image
+
+        from depthdriver.imaging import crop
+        from depthdriver.style import compose
+
+        facing = str(args.get("facing") or "down")
+        clip = str(args.get("clip") or "walk")
+        view = {"down": "front", "up": "back", "left": "left", "right": "right"}.get(facing, "front")
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        if args.get("image"):
+            src = self.resolve_file(str(args["image"]))
+        else:
+            row = (self._approved_row(doc, "still", view) or self._approved_row(doc, "still", "front")
+                   or self._approved_row(doc, "still"))
+            if row is None:
+                raise ApiError(409, "Approve a picture first.", gate="approvals",
+                               needed=["still"], missing=["picture"], cmd="i2v")
+            src = self.resolve_file(row["path"])
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        side = int(self.game.export.get("source_px") or 512)
+        job.emit("stage", f"Fitting the {facing} picture to {side}x{side}", 30)
+        seed = crop.fit(picture, (side, side), anchor="bottom")
+        composed = compose.compose(self.game, doc["type"], step, kind="video", fields=fields,
+                                   adjust=f"a short video clip, the {clip} action, in place, locked camera")
+        prompt_text = str(composed.get("prompt") or "")
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        folder.mkdir(parents=True, exist_ok=True)
+        seed_path = folder / f"{subject_id}-{step}-seed-{clip}-{facing}.png"
+        seed.save(seed_path)
+        prompt_path = folder / f"{subject_id}-{step}-seed-{clip}-{facing}-prompt.txt"
+        prompt_path.write_text(prompt_text + "\n", encoding="utf-8")
+        job.emit("log", f"i2v: seed for {clip} ({facing}) written; the video itself is not made yet")
+        job.check_cancel()
+        return {"ok": True, "clip": clip, "facing": facing, "seed": self.rel(seed_path),
+                "prompt": prompt_text,
+                "added": self.register(subject_id, [seed_path], job,
+                                       {"clip": clip, "facing": facing, "prompt": prompt_text})}
+
+    def _overlay(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make the worn pictures for the four facings, for one body type.
+
+        Two ways in, per the catalog: a character with captured sheets — one sheet per piece
+        from an animate render, in <wip>/review/<subject>-<clip>/<piece>/ — is restacked piece
+        over piece (body first, then the stand-in piece order, then the rest by name). Anything
+        else uses the subject's one picture: fitted to the game's canvas and placed by the
+        offsets table's row for this body and facing (x, y, scale) where the subject lists one."""
+        from PIL import Image
+
+        from depthdriver.drivers.animate import STAND_PIECES
+        from depthdriver.imaging import crop, stack
+
+        body = str(args.get("body") or "")
+        facings = ("down", "left", "up", "right")
+        doc = self._load(subject_id)
+        step = job.step or ""
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        folder.mkdir(parents=True, exist_ok=True)
+        made: list[Path] = []
+        review = self.wip() / "review"
+        candidates: list[tuple[float, dict]] = []
+        if review.is_dir():
+            for clip_folder in review.glob(f"{subject_id}-*"):
+                if not clip_folder.is_dir():
+                    continue
+                pieces: dict[str, dict[str, Path]] = {}
+                for piece_dir in sorted(p for p in clip_folder.iterdir() if p.is_dir()):
+                    sheets = {f: piece_dir / f"{f}-sheet.png" for f in facings
+                              if (piece_dir / f"{f}-sheet.png").is_file()}
+                    if sheets:
+                        pieces[piece_dir.name] = sheets
+                if pieces:
+                    candidates.append((clip_folder.stat().st_mtime, pieces))
+        if candidates:
+            candidates.sort(key=lambda c: c[0], reverse=True)
+            pieces = candidates[0][1]
+            order = [p for p in STAND_PIECES if p in pieces] + sorted(p for p in pieces if p not in STAND_PIECES)
+            job.emit("stage", f"Restacking the captured pieces ({', '.join(order)})", 30)
+            for facing in facings:
+                layers = []
+                for piece in order:
+                    sheet_path = pieces[piece].get(facing)
+                    if sheet_path is not None:
+                        with Image.open(sheet_path) as im:
+                            layer = im.convert("RGBA")
+                            layer.load()
+                        layers.append(layer)
+                if not layers:
+                    continue
+                dest = folder / f"{subject_id}-{step}-overlay-{body}-{facing}.png"
+                stack.restack(layers).save(dest)
+                made.append(dest)
+            if not made:
+                raise ApiError(400, "the captured sheets hold none of the four facings")
+            job.emit("log", f"overlay: restacked {len(made)} worn sheet(s) for body {body}")
+            job.check_cancel()
+            return {"ok": True, "body": body, "added": self.register(subject_id, made, job, {"body": body})}
+        row = self._approved_row(doc, "still")
+        if row is None:
+            raise ApiError(409, "Approve a picture first.", gate="approvals",
+                           needed=["still"], missing=["picture"], cmd="overlay")
+        pic_path = self.resolve_file(row["path"])
+        try:
+            with Image.open(pic_path) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{pic_path.name} is not a picture DepthDriver can open") from None
+        rows: list[dict] = []
+        for section in (doc.get("sections") or {}).values():
+            for r in ((section.get("data") or {}).get("offsets") or []):
+                if isinstance(r, dict):
+                    rows.append(r)
+        canvas = int(self.game.export.get("canvas_px") or 128)
+        job.emit("stage", f"Placing the picture on the {body} body", 30)
+        fitted = crop.fit(picture, (canvas, canvas), anchor="bottom")
+        for facing in facings:
+            match = next((r for r in rows if str(r.get("body") or "") == body
+                          and str(r.get("facing") or "") == facing), None)
+            layer, ox, oy = fitted, 0, 0
+            if match is not None:
+                try:
+                    s = float(match.get("scale") or 1)
+                except (TypeError, ValueError):
+                    s = 1.0
+                if s and s != 1.0:
+                    layer = fitted.resize((max(1, round(canvas * s)), max(1, round(canvas * s))))
+                try:
+                    ox = int(match.get("x") or 0) + (canvas - layer.width) // 2
+                    oy = int(match.get("y") or 0) + (canvas - layer.height)
+                except (TypeError, ValueError):
+                    ox, oy = (canvas - layer.width) // 2, canvas - layer.height
+            dest = folder / f"{subject_id}-{step}-overlay-{body}-{facing}.png"
+            stack.restack([layer], offsets=[(ox, oy)], size=(canvas, canvas)).save(dest)
+            made.append(dest)
+        job.emit("log", f"overlay: {len(made)} worn picture(s) for body {body} at {canvas}px")
+        job.check_cancel()
+        return {"ok": True, "body": body, "added": self.register(subject_id, made, job, {"body": body})}
 
     def _export(self, job: Job, subject_id: str, args: dict) -> dict:
         if job.cancel_requested:

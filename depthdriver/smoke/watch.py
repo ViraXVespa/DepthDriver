@@ -40,6 +40,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import cases as cases_mod
+from . import coverage as coverage_mod
 from . import ledger as ledger_mod
 from . import runner as runner_mod
 from . import schedule as schedule_mod
@@ -259,6 +260,14 @@ class Watcher:
         self.scratch_base = scratch_base
         self.stop_event = threading.Event()
         self.guard = YieldGuard(self.tracked, clock=clock, stop=self.stop_event.is_set)
+        # Cases that recorded a fresh fail during THIS watch session. A
+        # recorded fail is owed by design (a one-shot `dd smoke` re-runs
+        # failures), but a resident watch must not spin on one: a case
+        # that fails in half a second would otherwise be retried forever
+        # at full speed, starving everything behind it. The set-aside
+        # lifts by itself when the case's fingerprint changes (its state
+        # stops being "fail") and when the watch restarts.
+        self.session_failed: set[str] = set()
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -267,8 +276,13 @@ class Watcher:
     def owed_cases(self) -> list:
         all_cases = cases_mod.derive_cases()
         doc = ledger_mod.load(self.ledger_file)
-        picked = select(all_cases, doc) or []
-        return schedule_mod.schedule([c for c in picked if not c.skip])
+        picked = [c for c in (select(all_cases, doc) or []) if not c.skip]
+        runnable = [c for c in picked
+                    if not (c.id in self.session_failed
+                            and coverage_mod.case_state(c, doc) == "fail")]
+        return schedule_mod.schedule(runnable)
+
+
 
     # -- sleeping without sleeping through a stop
     def _nap(self, seconds: float) -> bool:
@@ -336,8 +350,14 @@ class Watcher:
         while not self.stop_event.is_set():
             owed = self.owed_cases()
             if not owed:
-                self.progress("smoke watch: nothing owed — every case is covered, declared "
-                              "skipped, or already fresh; checking again later")
+                if self.session_failed:
+                    tried = len(self.session_failed)
+                    self.progress(f"smoke watch: {tried} case{'s' if tried != 1 else ''} "
+                                  "still owed, but each has been tried this session and failed; "
+                                  "they wait for a change (or a restart) — checking again later")
+                else:
+                    self.progress("smoke watch: nothing owed — every case is covered, declared "
+                                  "skipped, or already fresh; checking again later")
                 if self._nap(self.recheck_seconds):
                     break
                 continue
@@ -373,6 +393,15 @@ class Watcher:
             rows = outcome["results"]
             row = rows[0] if rows else {}
             verdict = row.get("verdict")
+            if verdict == "fail":
+                # Set aside for the rest of this session (see __init__):
+                # the ledger keeps it owed, the watch moves on.
+                self.session_failed.add(case.id)
+            else:
+                # A case that ran to a verdict is not a waiting failure
+                # any more (it may have been set aside in an earlier cycle
+                # and come back stale, then passed).
+                self.session_failed.discard(case.id)
             if verdict == "interrupted":
                 self._free_card()
                 if self.stop_event.is_set():

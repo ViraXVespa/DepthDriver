@@ -417,12 +417,12 @@ class Catalogs(unittest.TestCase):
         # Every action flipped to wired has a real driver behind it; flip this list
         # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
         # M1: export; M4: review, correct, tune, reference; M5: mesh, proportion, body, edit, smooth;
-        # M6: tile, wang; M7: keyframes, rig; M8: sheet;
+        # M6: tile, wang; M7: keyframes, rig, animate, flatanim, i2v, overlay; M8: sheet;
         # M10: palette-snap, normal-map, unfake, majority-vote, lone-cleanup, outline, shade-steps;
         # the M5 guide loop: guide-redraw).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["body", "correct", "edit", "export", "frame", "generate", "guide-redraw", "icon", "keyframes", "lone-cleanup", "majority-vote",
-                          "mesh", "normal-map", "outline", "palette-snap", "pixel", "proportion", "reference", "review",
+                         ["animate", "body", "correct", "edit", "export", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "keyframes", "lone-cleanup", "majority-vote",
+                          "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "proportion", "reference", "review",
                           "rig", "shade-steps", "sheet", "smooth", "tile", "tune", "unfake", "variant", "wang"])
 
     def test_every_action_kind_has_a_workflow(self):

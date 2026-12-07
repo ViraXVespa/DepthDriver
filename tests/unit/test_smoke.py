@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 from depthdriver.comfy.client import ComfyCancelled
+from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
 from depthdriver.smoke import fixtures, ledger as ledger_mod
@@ -280,9 +281,25 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIn("Covered:", text)
 
     def test_missing_workflows_have_no_case(self):
-        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        # Every shipped workflow is saved now, so the missing state is exercised with
+        # a copied workflows tree that lacks frames-2d's file: no file, no case, and
+        # coverage reports the workflow as missing.
+        import shutil
+        from unittest import mock
+
+        from depthdriver import shared
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "workflows"
+            shutil.copytree(shared("workflows"), tree)
+            (tree / "frames" / "frames-2d.json").unlink()
+            real = cases_mod.shared
+            with mock.patch.object(cases_mod, "shared",
+                                   lambda name: tree if name == "workflows" else real(name)):
+                cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         row = next(r for r in cov["workflows"] if r["id"] == "frames-2d")
         self.assertEqual(row["state"], "missing")
+        self.assertIsNone(row["case"])
 
 
 def _fake_case(cid: str, base: str | None, models: tuple[str, ...]) -> cases_mod.Case:
@@ -398,6 +415,29 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual(outcome["results"][0]["verdict"], "skipped")
         self.assertFalse(self.ledger_file.is_file())
 
+    def test_run_keeps_outputs_and_the_entry_references_them(self):
+        """The scratch game is rebuilt by the next sweep, so the run copies
+        what it judged into the kept store beside the ledger, and the entry
+        points at the copies."""
+        outcome = self._run("workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        refs = row["artifacts"]
+        self.assertEqual(len(refs), 1, refs)
+        self.assertEqual(refs[0]["kind"], "image")
+        kept = self.base / refs[0]["path"]
+        self.assertTrue(kept.is_file(), refs)
+        self.assertEqual(artifacts_mod.locate(refs[0], self.ledger_file), kept)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["artifacts"], refs)
+
+    def test_tile_action_keeps_its_tile(self):
+        outcome = self._run("action:tile")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertTrue(row["artifacts"], row)
+        self.assertTrue((self.base / row["artifacts"][0]["path"]).is_file())
+
     def test_back_to_back_calls_rebuild_the_scratch_game(self):
         """The watch calls run_cases once per case, and every call rebuilds
         the scratch game — the second call must survive the first call's
@@ -407,6 +447,99 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual(first["results"][0]["verdict"], "pass", first)
         second = self._run("action:tile")
         self.assertEqual(second["results"][0]["verdict"], "pass", second)
+
+class ArtifactTests(unittest.TestCase):
+    """The kept store's retention rule: latest is replaced by every run that
+    made something; a failing run's outputs are kept until a pass supersedes
+    them; a run that made nothing replaces nothing."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+        self.ledger_file = self.dir / "smoke.json"
+        self.src = self.dir / "src"
+        self.src.mkdir()
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _made(self, name: str, text: str = "x") -> Path:
+        p = self.src / name
+        p.write_text(text, encoding="utf-8")
+        return p
+
+    def _keep(self, verdict: str, files, prev=None, at: str = "2026-12-07T05:00:00-06:00"):
+        return artifacts_mod.keep("workflow:demo", files, verdict, prev,
+                                  at=at, ledger_file=self.ledger_file)
+
+    def _slot(self, slot: str) -> list[str]:
+        d = self.dir / "smoke-artifacts" / "workflow--demo" / slot
+        return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
+
+    def test_refs_are_relative_and_typed(self):
+        fields = self._keep("pass", [self._made("a.png"), self._made("b.glb"), self._made("c.txt")])
+        by_name = {r["name"]: r for r in fields["artifacts"]}
+        self.assertEqual(by_name["a.png"]["kind"], "image")
+        self.assertEqual(by_name["b.glb"]["kind"], "mesh")
+        self.assertEqual(by_name["c.txt"]["kind"], "text")
+        self.assertEqual(by_name["a.png"]["path"], "smoke-artifacts/workflow--demo/latest/a.png")
+        self.assertEqual(by_name["a.png"]["slot"], "latest")
+        self.assertTrue(artifacts_mod.file_url(by_name["a.png"]).startswith("/api/studio/smoke-file?"))
+        self.assertEqual(fields["fail_artifacts"], [])
+        self.assertIsNone(fields["fail_at"])
+
+    def test_latest_is_replaced_not_accumulated(self):
+        self._keep("pass", [self._made("one.png")])
+        self._keep("pass", [self._made("two.png")])
+        self.assertEqual(self._slot("latest"), ["two.png"])
+
+    def test_failing_run_is_kept_until_a_pass_supersedes_it(self):
+        failed = self._keep("fail", [self._made("bad.png")], at="2026-12-07T05:00:00-06:00")
+        self.assertEqual([r["name"] for r in failed["fail_artifacts"]], ["bad.png"])
+        self.assertEqual(failed["fail_at"], "2026-12-07T05:00:00-06:00")
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+        # An unjudged run does not supersede the failure: it is carried.
+        unjudged = self._keep("unjudged", [self._made("sound.wav")], prev=failed,
+                              at="2026-12-07T06:00:00-06:00")
+        self.assertEqual(unjudged["fail_artifacts"], failed["fail_artifacts"])
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+        # A newer failure replaces the kept one.
+        failed2 = self._keep("fail", [self._made("worse.png")], prev=unjudged,
+                             at="2026-12-07T07:00:00-06:00")
+        self.assertEqual([r["name"] for r in failed2["fail_artifacts"]], ["worse.png"])
+        self.assertEqual(self._slot("failing"), ["worse.png"])
+        # A pass supersedes: the kept failure goes away.
+        passed = self._keep("pass", [self._made("good.png")], prev=failed2,
+                            at="2026-12-07T08:00:00-06:00")
+        self.assertEqual(passed["fail_artifacts"], [])
+        self.assertIsNone(passed["fail_at"])
+        self.assertEqual(self._slot("failing"), [])
+
+    def test_a_run_that_made_nothing_replaces_nothing(self):
+        failed = self._keep("fail", [self._made("bad.png")])
+        crashed = self._keep("fail", [], prev=failed, at="2026-12-07T09:00:00-06:00")
+        self.assertEqual(crashed["artifacts"], [])
+        self.assertEqual(crashed["fail_artifacts"], failed["fail_artifacts"])
+        self.assertEqual(self._slot("latest"), ["bad.png"])
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+
+    def test_missing_kept_file_degrades_to_none(self):
+        fields = self._keep("pass", [self._made("a.png")])
+        ref = fields["artifacts"][0]
+        self.assertIsNotNone(artifacts_mod.locate(ref, self.ledger_file))
+        (self.dir / ref["path"]).unlink()
+        self.assertIsNone(artifacts_mod.locate(ref, self.ledger_file))
+
+    def test_resolve_serves_only_kept_files(self):
+        self._keep("pass", [self._made("a.png")])
+        got = artifacts_mod.resolve("workflow--demo", "latest", "a.png", self.ledger_file)
+        self.assertEqual(got.name, "a.png")
+        for key, slot, name in (("workflow--demo", "sideways", "a.png"),
+                                ("workflow--demo", "latest", "../smoke.json"),
+                                ("workflow--demo", "latest", "missing.png"),
+                                ("..--..", "latest", "a.png")):
+            with self.assertRaises(ValueError, msg=(key, slot, name)):
+                artifacts_mod.resolve(key, slot, name, self.ledger_file)
 
 
 class WatchFakeComfy(FakeComfy):
@@ -637,6 +770,55 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(calls, ["workflow:qwen-int8", "workflow:qwen-int8"])
         self.assertTrue(any("could not run" in line for line in self.lines), self.lines)
         self.assertEqual(outcome["ran"], 1)
+
+    def test_a_failed_case_is_set_aside_not_retried_in_a_loop(self):
+        """A recorded fail is owed by design, but the watch must not spin
+        on it: after action:tile fails, the watch moves on to the next
+        owed case and never comes back to tile this session. The universe
+        is cut to two cases by narrowing the watch's own select, so the
+        real owed_cases (with the set-aside) is what runs."""
+        watcher = self._make_watcher()
+        wanted = {"action:tile", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                ledger_mod.record(case.id, {
+                    "at": ledger_mod.now_iso(), "verdict": "fail",
+                    "fingerprint": case.fingerprint, "seconds": 0.5,
+                    "vram_mib": None, "measurements": {},
+                    "problems": ["stub failure"], "notProven": [],
+                }, kw["ledger_file"])
+                return {"results": [{"case": case.id, "verdict": "fail"}],
+                        "changes": 0, "changes_unscheduled": 0}
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "each has been tried this session" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile", "workflow:qwen-int8"])
+        doc = ledger_mod.load(self.ledger_file)
+        tile = next(c for c in cases_mod.derive_cases() if c.id == "action:tile")
+        self.assertEqual(coverage_mod.case_state(tile, doc), "fail")
 
     def test_clean_stop_during_the_gate_runs_nothing(self):
         watcher = self._make_watcher(idle_seconds=30)

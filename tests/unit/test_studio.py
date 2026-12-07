@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import tempfile
 import threading
 import time
 import unittest
@@ -117,6 +118,30 @@ class GuideComfy(FakeComfy):
         self.runs += 1
         path = folder / f"fake-{self.runs}.png"
         _figure(128, limb_dy=40 if self.runs <= self.failures else 0).save(path)
+        return [path]
+
+
+class StripComfy(FakeComfy):
+    """Answers a frames run with one wide strip at the graph's latent size: six bands,
+    each a solid block sitting on a different baseline, so slicing the strip and
+    aligning the frames have something to do."""
+
+    def save_all(self, item, folder, keys=("images",)):
+        from PIL import Image
+
+        graph = self.queued[-1]
+        latent = next(n["inputs"] for n in graph.values() if n.get("class_type") == "EmptySD3LatentImage")
+        w, h = int(latent["width"]), int(latent["height"])
+        bands = 6
+        cell = w // bands
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        for i in range(bands):
+            lift = (i % 3) * 8
+            im.paste((30 + i * 30, 90, 200, 255), (i * cell + 8, h - 40 - lift, (i + 1) * cell - 8, h - lift))
+        folder.mkdir(parents=True, exist_ok=True)
+        self.runs += 1
+        path = folder / f"fake-{self.runs}.png"
+        im.save(path)
         return [path]
 
 
@@ -1112,21 +1137,28 @@ class Guards(unittest.TestCase):
         self.assertEqual([s["path"] for s in stills], job["result"]["outs"])
 
     def test_generate_missing_workflow_is_not_set_up_yet(self):
+        import tempfile
         import time
+
+        from depthdriver.drivers import run as runner
 
         api, fake = self._fake_api()
         self.game.recipes["coin/art"]["model"] = "frames-2d"
         w = Walk(api, "real")
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
         w.finish("gold", "start")
-        code, job = w.call("POST", "/jobs", {"cmd": "generate", "subject": "gold", "step": "art", "args": {"count": 1}})
-        self.assertEqual(code, 200, job)
-        end = time.time() + 30
-        while time.time() < end:
-            job = w.call("GET", f"/jobs/{job['id']}")[1]
-            if job.get("status") not in ("queued", "running"):
-                break
-            time.sleep(0.02)
+        # Every shipped workflow is saved now, so the not-saved refusal is exercised
+        # with the shared workflows folder pointed at an empty one for the job's run.
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(runner, "shared", lambda name: Path(tmp)):
+            code, job = w.call("POST", "/jobs", {"cmd": "generate", "subject": "gold", "step": "art", "args": {"count": 1}})
+            self.assertEqual(code, 200, job)
+            end = time.time() + 30
+            while time.time() < end:
+                job = w.call("GET", f"/jobs/{job['id']}")[1]
+                if job.get("status") not in ("queued", "running"):
+                    break
+                time.sleep(0.02)
         self.assertEqual(job["status"], "error", job)
         self.assertIn("not set up yet", job["error"])
         self.assertEqual(fake.queued, [])
@@ -1146,6 +1178,50 @@ class Guards(unittest.TestCase):
         self.assertTrue(simulate_on({"DD_SIMULATE": "1"}))
         self.assertTrue(simulate_on({"WDB_PIPELINE_SIMULATE": "yes"}))  # release-check: allow
         self.assertFalse(simulate_on({}))
+
+
+class WiredActions(unittest.TestCase):
+    """The exhaustive wired guard (single-source audit, Finding 9).
+
+    "Is this action wired?" is written three times: the catalog's `wired`
+    flag (depthdriver/catalog/actions.yaml), the dispatch chain in
+    Backend.body_for, and the pinned list in
+    test_config.py::test_wired_actions_are_the_ported_ones. The pinned test
+    holds the list against the catalog; this one holds the catalog against
+    the real dispatch, for every action: body_for must hand back a handler
+    exactly when the catalog says wired, and raise NotWired exactly when it
+    does not. The handlers are only constructed here, never run — so the
+    next action to land cannot flip one copy and forget the other.
+    """
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_every_action_reaches_a_handler_iff_the_catalog_says_wired(self):
+        from depthdriver.core import catalog
+        from depthdriver.studio.backend import NotWired
+
+        backend = Backend(self.game)
+        actions = catalog.actions()
+        self.assertTrue(actions)
+        for action_id, spec in sorted(actions.items()):
+            with self.subTest(action=action_id):
+                try:
+                    handler = backend.body_for(action_id, None, {})
+                except NotWired:
+                    handler = None
+                if spec.get("wired"):
+                    self.assertTrue(
+                        callable(handler),
+                        f"{action_id}: the catalog says wired but body_for has no handler for it")
+                else:
+                    self.assertIsNone(
+                        handler,
+                        f"{action_id}: body_for has a handler but the catalog does not say wired")
 
 
 class Tiles(unittest.TestCase):
@@ -1354,6 +1430,207 @@ class GuideRedraw(unittest.TestCase):
         self.assertEqual(len(fake.queued), 3)
 
 
+class AnimationActions(unittest.TestCase):
+    """M7 in real mode: animate renders through the animate driver (Blender faked the
+    way test_animate fakes it), flatanim runs the frames-2d workflow and slices its
+    strip, i2v writes a seed and a prompt and stops, and overlay places one picture
+    by the offsets table or restacks captured piece sheets. Driven through body_for
+    with real Jobs, like the guide-redraw tests."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _backend(self):
+        api = make_api(self.game, False)
+        api.b.create({"type": "hero", "name": "Hero"})
+        return api.b
+
+    def _run(self, backend, cmd, args, step="animation"):
+        from depthdriver.core.jobs import Job
+
+        job = Job(cmd, "hero", args, gpu=True, simulated=False)
+        job.step = step
+        return backend.body_for(cmd, "hero", args)(job)
+
+    def _approved_still(self, backend, name="hero-key.png", size=(128, 128), view="front"):
+        from PIL import Image
+
+        from depthdriver.core.jobs import Job
+
+        path = backend.wip() / "gen" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGBA", size, (0, 0, 0, 0))
+        im.paste((220, 60, 60, 255), (size[0] // 4, size[1] // 4, size[0] * 3 // 4, size[1]))
+        im.save(path)
+        backend.register("hero", [path], Job("generate", "hero", {}, gpu=True, simulated=False))
+        doc = backend.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("approvals", {})[backend.rel(path)] = \
+            {"state": "approved", "view": view}
+        backend.store.save(doc, propagate=False)
+        return path
+
+    def test_all_four_actions_are_wired(self):
+        backend = self._backend()
+        unwired = [k for k, a in backend.commands.items() if not a["wired"]]
+        for cmd in ("animate", "flatanim", "i2v", "overlay"):
+            self.assertNotIn(cmd, unwired)
+
+    def test_animate_renders_and_registers_the_sheets(self):
+        from depthdriver.drivers import animate as A
+
+        backend = self._backend()
+
+        def fake(_blender, script, spec, marker, blend=None):
+            if script == "pose.py":
+                Path(spec["dest"]).write_bytes(b"BLENDER")
+                return marker
+            for cam in spec["cameras"]:
+                for row in spec["cycle"]:
+                    from PIL import Image
+
+                    im = Image.new("RGBA", (spec["size"], spec["size"]), (0, 0, 0, 0))
+                    im.paste((200, 50, 50, 255), (spec["size"] // 4, spec["size"] // 4,
+                                                  spec["size"] // 2, spec["size"] // 2))
+                    im.save(Path(spec["out"]) / f"{cam}-{int(row['frame']):02d}.png")
+            return marker
+
+        with mock.patch.object(A, "_run_blender", fake), \
+                mock.patch.object(A, "blender_bin", lambda host=None: Path("blender")):
+            res = self._run(backend, "animate", {"clip": "walk"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["clip"], "walk")
+        self.assertEqual(res["frames"], 8)
+        self.assertEqual(len(res["facings"]), 8)
+        folder = backend.wip() / "review" / "hero-walk"
+        self.assertTrue((folder / "report.json").is_file())
+        self.assertEqual(len(res["added"]), 8)
+        for row in res["added"]:
+            self.assertEqual(row["clip"], "walk")
+            self.assertTrue((self.root / row["path"]).is_file(), row)
+        # The mannequin pose was written on the way, since the hero had no blend.
+        self.assertTrue((backend.wip() / "blend" / "hero.blend").is_file())
+
+    def test_animate_refuses_a_bad_clip_name(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        with self.assertRaises(ApiError):
+            self._run(backend, "animate", {"clip": "a walk"})
+
+    def test_flatanim_slices_and_aligns_the_strip(self):
+        from PIL import Image
+
+        backend = self._backend()
+        backend.comfy_client = StripComfy()
+        self._approved_still(backend)
+        res = self._run(backend, "flatanim", {"clip": "play", "frames": 6})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["frames"], 6)
+        folder = backend.wip() / "review" / "hero-play"
+        bottoms = set()
+        for i in range(6):
+            frame_path = folder / f"down-{i:02d}.png"
+            self.assertTrue(frame_path.is_file(), frame_path)
+            with Image.open(frame_path) as im:
+                bottoms.add(im.convert("RGBA").getbbox()[3])
+        self.assertEqual(len(bottoms), 1, "the frames line up on one baseline")
+        self.assertEqual(len(res["added"]), 1)
+        self.assertEqual(res["added"][0]["clip"], "play")
+        self.assertTrue((folder / "down-sheet.png").is_file())
+        graph = backend.comfy_client.queued[-1]
+        classes = {n.get("class_type") for n in graph.values()}
+        self.assertIn("ZImageFunControlnet", classes)
+        latent = next(n["inputs"] for n in graph.values() if n.get("class_type") == "EmptySD3LatentImage")
+        self.assertEqual((latent["width"], latent["height"]), (768, 128))
+        # The strip words lead the prompt: the step recipe's single-still words would
+        # fight the strip (seen live), so they are not what the workflow is fed.
+        texts = " ".join(str(n["inputs"].get("prompt") or "") for n in graph.values()
+                         if n.get("class_type") == "TextEncodeZImageOmni")
+        self.assertIn("one horizontal strip of 6 animation frames", texts)
+
+    def test_flatanim_refuses_without_a_key_picture(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        backend.comfy_client = StripComfy()
+        with self.assertRaises(ApiError) as caught:
+            self._run(backend, "flatanim", {"clip": "play", "frames": 6})
+        self.assertEqual(caught.exception.status, 409)
+
+    def test_i2v_writes_the_seed_and_prompt_and_stops(self):
+        from PIL import Image
+
+        backend = self._backend()
+        self._approved_still(backend)
+        res = self._run(backend, "i2v", {"facing": "down", "clip": "walk"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["clip"], "walk")
+        seed = self.root / res["seed"]
+        self.assertTrue(seed.is_file(), res)
+        with Image.open(seed) as im:
+            self.assertEqual(im.size, (128, 128))  # the fixture's source_px
+        self.assertTrue(res["prompt"], res)
+        self.assertTrue(seed.with_name(seed.stem + "-prompt.txt").is_file())
+        self.assertEqual(len(res["added"]), 1)
+        self.assertEqual(res["added"][0]["clip"], "walk")
+        self.assertEqual(res["added"][0]["facing"], "down")
+
+    def test_i2v_refuses_without_a_picture(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        with self.assertRaises(ApiError) as caught:
+            self._run(backend, "i2v", {"facing": "down", "clip": "walk"})
+        self.assertEqual(caught.exception.status, 409)
+
+    def test_overlay_places_one_picture_by_the_offsets_table(self):
+        from PIL import Image
+
+        backend = self._backend()
+        self._approved_still(backend)
+        doc = backend.store.load("hero")
+        doc.setdefault("sections", {}).setdefault("animation", {}).setdefault("data", {})["offsets"] = [
+            {"body": "default", "facing": "down", "x": 5, "y": 0, "scale": 1},
+        ]
+        backend.store.save(doc, propagate=False)
+        res = self._run(backend, "overlay", {"body": "default"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(len(res["added"]), 4)
+        boxes = {}
+        for row in res["added"]:
+            facing = row["path"].rsplit("-", 1)[1].split(".")[0]
+            with Image.open(self.root / row["path"]) as im:
+                boxes[facing] = im.convert("RGBA").getbbox()
+        self.assertEqual(boxes["down"][0], boxes["left"][0] + 5, boxes)
+        self.assertEqual(boxes["down"][1], boxes["left"][1], boxes)
+
+    def test_overlay_restacks_captured_piece_sheets(self):
+        from PIL import Image
+
+        backend = self._backend()
+        review = backend.wip() / "review" / "hero-walk"
+        for piece, colour, box in (("body", (200, 40, 40, 255), (8, 8, 40, 56)),
+                                   ("coat", (40, 40, 220, 255), (16, 16, 32, 40))):
+            folder = review / piece
+            folder.mkdir(parents=True, exist_ok=True)
+            for facing in ("down", "left", "up", "right"):
+                im = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+                im.paste(colour, box)
+                im.save(folder / f"{facing}-sheet.png")
+        res = self._run(backend, "overlay", {"body": "default"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(len(res["added"]), 4)
+        down = next(r for r in res["added"] if r["path"].endswith("-down.png"))
+        with Image.open(self.root / down["path"]) as im:
+            px = im.convert("RGBA")
+        self.assertEqual(px.getpixel((10, 10)), (200, 40, 40, 255))   # body only
+        self.assertEqual(px.getpixel((20, 20)), (40, 40, 220, 255))   # coat over body
+
+
 class CompileChain(unittest.TestCase):
     """S2: a subject's chain compiled into one ComfyUI workflow (practice mode: file work only)."""
 
@@ -1400,13 +1677,29 @@ class CompileChain(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_a_step_whose_workflow_is_not_saved_is_named(self):
+        import shutil
+        import tempfile
+
+        from depthdriver import shared
         from depthdriver.data import set_field
+        from depthdriver.studio import backend as backend_mod
         from depthdriver.studio.sim import SimBackend
 
         backend = SimBackend(load_game(self.root))
         set_field(backend.store, "hero", "hero", "chain.edits",
                   [{"op": "insert", "step": "seams", "kind": "guide-redraw", "to": "animation"}])
-        code, out = self.api.handle("POST", "/api/studio/subjects/hero/compile", {})
+        # Every shipped workflow is saved now, so the not-saved naming is exercised
+        # with a copied workflows tree that lacks the frames setup's file (frames-2d,
+        # the frames kind's first setup): the seams step is named as missing while
+        # the chain's other steps still splice from the same tree.
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "workflows"
+            shutil.copytree(shared("workflows"), tree)
+            (tree / "frames" / "frames-2d.json").unlink()
+            real = backend_mod.shared
+            with mock.patch.object(backend_mod, "shared",
+                                   lambda name: tree if name == "workflows" else real(name)):
+                code, out = self.api.handle("POST", "/api/studio/subjects/hero/compile", {})
         self.assertEqual(code, 200, out)
         self.assertEqual([m["step"] for m in out["missing"]], ["seams"])
 
@@ -2399,6 +2692,157 @@ class PlainWordsAndGroups(unittest.TestCase):
     def test_info_carries_role_abouts(self):
         info = self.backend.info()
         self.assertEqual(info["role_about"]["isolated"], "One subject on a flat magenta field.")
+
+
+class SmokePage(unittest.TestCase):
+    """The Smoke page: the machine's smoke ledger served as coverage, with
+    each entry's kept outputs attached and servable — and practice mode
+    showing none of the machine's real results."""
+
+    CASE = "workflow:klein-base-4b"
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-page-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+        from depthdriver.smoke import artifacts as artifacts_mod
+        from depthdriver.smoke import cases as cases_mod
+
+        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+        src = Path(self.td) / "made.png"
+        from PIL import Image
+
+        Image.new("RGB", (32, 32), (200, 40, 40)).save(src)
+        self.fields = artifacts_mod.keep(self.CASE, [src], "pass", None,
+                                         at="2026-12-07T05:00:00-06:00", ledger_file=self.ledger_file)
+        self._record("pass", self.case.fingerprint)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _record(self, verdict, fingerprint):
+        from depthdriver.smoke import ledger as ledger_mod
+
+        entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": verdict, "seconds": 33.9,
+                 "vram_mib": 9059, "fingerprint": fingerprint,
+                 "measurements": {"saturation": 0.882}, "problems": [], "notProven": [],
+                 **self.fields}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+
+    def _row(self, data):
+        return next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+
+    def test_page_shows_the_run_and_its_kept_output(self):
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = self._row(data)
+        self.assertEqual(row["state"], "pass")
+        self.assertGreaterEqual(data["covered"], 1)
+        ref = row["entry"]["artifacts"][0]
+        self.assertTrue(ref["exists"], ref)
+        self.assertIn("smoke-file", ref["url"])
+        self.assertEqual(row["entry"]["machine"], "testbox")
+        self.assertEqual(row["entry"]["measurements"]["saturation"], 0.882)
+
+    def test_changed_case_reads_stale(self):
+        self._record("pass", "some older fingerprint")
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(self._row(data)["state"], "stale")
+
+    def test_missing_kept_file_degrades_to_a_note(self):
+        (Path(self.td) / self.fields["artifacts"][0]["path"]).unlink()
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertFalse(self._row(data)["entry"]["artifacts"][0]["exists"])
+
+    def test_kept_file_is_served_and_paths_are_guarded(self):
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        url = self._row(data)["entry"]["artifacts"][0]["url"]
+        server = make_server(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+
+            def get(path):
+                c = HTTPConnection("127.0.0.1", port, timeout=10)
+                c.request("GET", path)
+                r = c.getresponse()
+                return r.status, r.read()
+
+            status, body = get(url)
+            self.assertEqual(status, 200)
+            self.assertEqual(body, (Path(self.td) / self.fields["artifacts"][0]["path"]).read_bytes())
+            self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=missing.png")[0], 404)
+            self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=..%2F..%2Fsmoke.json")[0], 404)
+            self.assertEqual(get("/api/studio/smoke-file?case=..--..&slot=latest&name=x.png")[0], 404)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_practice_mode_shows_no_machine_results(self):
+        sim = make_api(load_game(self.root), True)
+        status, data = sim.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(self._row(data)["state"], "never")
+        self.assertEqual(data["covered"], 0)
+        from depthdriver.studio.backend import ApiError
+
+        with self.assertRaises(ApiError):
+            sim.b.resolve_smoke_file("workflow--klein-base-4b", "latest", "made.png")
+
+    def _setup_smoke(self, api):
+        _, info = api.handle("GET", "/api/studio/info", {})
+        return info["registry"]["setups"]
+
+    def _no_case_for(self, workflow_id):
+        """Withhold one workflow's smoke case, as if its file were not saved.
+
+        Case derivation skips a workflow with no saved file, so dropping its
+        case here produces exactly the state an unsaved workflow is in:
+        coverage reads the setup as "missing" (no case exists). The picker
+        tests create the state this way instead of relying on a real
+        workflow staying unsaved — frames-2d was the unsaved example until
+        the animation batch saved its file, which is what broke them."""
+        from depthdriver.smoke import cases as cases_mod
+
+        real = cases_mod.derive_cases
+        return mock.patch.object(
+            cases_mod, "derive_cases",
+            lambda: [c for c in real()
+                     if not (c.kind == "workflow" and c.workflows == (workflow_id,))])
+
+    def test_build_picker_reads_smoke_state_from_the_ledger(self):
+        """The model picker's setups annotate themselves from the ledger:
+        the seeded pass shows as passed with its time, an unrun setup as
+        never run, and a setup with no smoke case as missing.
+        Nothing is stored on the setup itself — the ledger is the record."""
+        with self._no_case_for("frames-2d"):
+            setups = self._setup_smoke(self.api)
+        self.assertEqual(setups["klein-base-4b"]["smoke"],
+                         {"state": "pass", "at": "2026-12-07T05:00:00-06:00", "verdict": "pass"})
+        self.assertEqual(setups["sdxl"]["smoke"]["state"], "never")
+        self.assertIsNone(setups["sdxl"]["smoke"]["at"])
+        self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
+
+    def test_build_picker_shows_stale_when_the_case_changed(self):
+        self._record("pass", "some older fingerprint")
+        setups = self._setup_smoke(self.api)
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "stale")
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["verdict"], "pass")
+
+    def test_practice_picker_shows_nothing_run(self):
+        sim = make_api(load_game(self.root), True)
+        with self._no_case_for("frames-2d"):
+            setups = self._setup_smoke(sim)
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "never")
+        self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
 
 
 if __name__ == "__main__":

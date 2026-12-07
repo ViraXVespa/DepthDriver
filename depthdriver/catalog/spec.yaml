@@ -695,12 +695,16 @@ items:
   area: hardware
   priority: high
   want: >-
-    Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks
-    (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and
-    turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8. Every setup named here is measurable on the
-    16 GB baseline card. Qwen Image bf16 is not: its weights alone are over 16 GB (docs/VRAM.md), so its
-    measured peak waits for a bigger card — it left the roadmap with the other-hardware work on 2026-12-07
-    and is recorded in docs/FUTURE-WORK.md.
+    A setup's peak lives in exactly one place: `vram_mib` in workflows/catalog.yaml once a real run has
+    measured it, `vram_est_mib` (the top of the estimate) until then. docs/VRAM.md and the hardware profiles
+    restate the catalog's numbers only, and a guard in the PR checks (tools/vram_check.py) fails when a
+    restated figure disagrees. A smoke run's measured peak has a landing step — `dd smoke --vram` prints the
+    catalog next to this machine's measured peaks — so a measurement becomes a one-line catalog edit instead
+    of a number buried in run notes. Measured and landed: Flux 2 Klein 4B fp8, Z-Image Turbo int8, Krea 2
+    Turbo fp8 and Wan 2.2 TI2V 5B. Still estimates, and measurable on the 16 GB baseline card: Hunyuan3D 2.0
+    multi-view and turbo. Qwen Image bf16 is not measurable here: its weights alone are over 16 GB
+    (docs/VRAM.md), so its measured peak waits for a bigger card — it left the roadmap with the
+    other-hardware work on 2026-12-07 and is recorded in docs/FUTURE-WORK.md.
   milestone: M3
   roadmap_only: true
 - id: game-data
