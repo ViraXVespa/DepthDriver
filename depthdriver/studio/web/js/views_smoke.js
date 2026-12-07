@@ -154,15 +154,47 @@ function runLine(note, e) {
   return `About the run on ${when(note.run.at)}${e ? " — this case has run since." : "."}`;
 }
 
+// Which note, per case, is open in its editor. Editing is local page
+// state: a live redraw rebuilds the row from fresh data, which would
+// close the editor mid-sentence — so the block remembers the open
+// editor and reopens it on the redraw, and live.js carries the
+// half-typed words back into the reopened box (the boxes carry
+// data-field names so live.js can tell the editor from the new-note
+// box in the same row).
+const editingNotes = new Map();
+
 function notesBlock(row, refresh) {
   const e = row.entry;
   let notes = row.notes || [];
   const holder = h("div", { class: "smoke-notes" });
 
+  const noteEditor = (n) => {
+    const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-edit" });
+    box.value = n.text;
+    const flag = h("input", { type: "checkbox", "data-field": "note-edit-flag" });
+    flag.checked = !!n.flagged;
+    return h("span", { class: "grow" }, box,
+      h("label", { class: "check" }, flag, h("span", {}, "Flagged for a look")),
+      h("div", { class: "btn-row" },
+        h("button", { class: "btn small-btn", onclick: async () => {
+          if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+          const res = await post(`/smoke/notes/${n.id}/edit`,
+            { case: row.case, text: box.value.trim(), flagged: flag.checked });
+          if (!res.ok) return showError(res);
+          editingNotes.delete(row.case);
+          toast("Note saved");
+          refresh();
+        } }, "Save"),
+        h("button", { class: "btn ghost small-btn", onclick: () => { editingNotes.delete(row.case); draw(); } }, "Cancel")));
+  };
+
   const draw = () => {
     const kids = [];
+    if (editingNotes.has(row.case) && !notes.some((n) => n.id === editingNotes.get(row.case)))
+      editingNotes.delete(row.case);
     if (notes.length) {
       kids.push(h("ul", { class: "notes" }, notes.map((n) => {
+        if (editingNotes.get(row.case) === n.id) return h("li", {}, noteEditor(n));
         const meta = [n.flagged ? "Flagged for a look" : null, when(n.at),
           n.by ? `by ${n.by}` : null, n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
         const li = h("li", {},
@@ -179,9 +211,9 @@ function notesBlock(row, refresh) {
         return li;
       })));
     }
-    const box = h("textarea", { class: "note-input", rows: "3",
+    const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-new",
       placeholder: "What do you see that the checks did not?" });
-    const flag = h("input", { type: "checkbox" });
+    const flag = h("input", { type: "checkbox", "data-field": "note-new-flag" });
     kids.push(
       h("label", { class: "field" }, h("span", {}, "Leave a note on this result"), box),
       h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
@@ -197,24 +229,10 @@ function notesBlock(row, refresh) {
   };
 
   const editNote = (n, li) => {
-    const box = h("textarea", { class: "note-input", rows: "3" });
-    box.value = n.text;
-    const flag = h("input", { type: "checkbox" });
-    flag.checked = !!n.flagged;
-    li.replaceChildren(
-      h("span", { class: "grow" }, box,
-        h("label", { class: "check" }, flag, h("span", {}, "Flagged for a look")),
-        h("div", { class: "btn-row" },
-          h("button", { class: "btn small-btn", onclick: async () => {
-            if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
-            const res = await post(`/smoke/notes/${n.id}/edit`,
-              { case: row.case, text: box.value.trim(), flagged: flag.checked });
-            if (!res.ok) return showError(res);
-            toast("Note saved");
-            refresh();
-          } }, "Save"),
-          h("button", { class: "btn ghost small-btn", onclick: draw }, "Cancel"))));
-    box.focus();
+    editingNotes.set(row.case, n.id);
+    li.replaceChildren(noteEditor(n));
+    const box = li.querySelector("textarea");
+    if (box) box.focus();
   };
 
   draw();
@@ -382,7 +400,8 @@ export async function smoke() {
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's
-  // place — open folds, focus and the scroll stay put (live.js).
+  // place — open folds, focus, the scroll and any half-typed note stay
+  // put (live.js); a draft never holds the beat back.
   const liveRefresh = async () => {
     const res = await get("/smoke");
     if (!res.ok) return;
