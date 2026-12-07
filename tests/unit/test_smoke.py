@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.smoke import artifacts as artifacts_mod
@@ -163,6 +163,10 @@ class DerivationTests(unittest.TestCase):
             seen.add(kind)
             if kind == "frames":
                 continue  # the two frames workflows ask differently; see below
+            if case.workflows[0] in cases_mod.REPAINT_EDITS:
+                continue  # the repaint edits describe the card; see below
+            if case.workflows[0] == "krea2-turbo-edit":
+                continue  # Krea's edit describes its target picture; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
@@ -198,6 +202,39 @@ class DerivationTests(unittest.TestCase):
                          ["grass", "stone"])
         self.assertEqual(self.by_id["workflow:wan2.2-ti2v-5b"].run["pictures"],
                          ["silhouette"])
+
+    def test_repaint_edit_cases_describe_the_card(self):
+        """The SD repaint edits cannot follow an instruction — their
+        mechanism repaints toward a description — so their cases describe
+        the card itself, feed it at the model's working size, and are
+        judged on the output's regions against the card's own colours
+        (the probe story is in smoke/cases.py: no described change takes
+        on the flat card at any strength). Krea's edit generates from a
+        reference instead, so its case feeds a subject picture and
+        describes the target picture. The instruction editors keep the
+        instruction and the picture judge."""
+        for cid, pic in (("workflow:sdxl-edit", "card1024"),
+                         ("workflow:sd3-edit", "card1024"),
+                         ("workflow:sd15-edit", "card512")):
+            case = self.by_id[cid]
+            self.assertEqual(case.run["prompt"], cases_mod.REPAINT_PROMPT, cid)
+            self.assertEqual(case.run["negative"], cases_mod.REPAINT_NEGATIVE, cid)
+            self.assertEqual(case.judge, "card", cid)
+            self.assertEqual(case.run["pictures"], [pic], cid)
+            self.assertEqual(case.run["expect"]["regions"],
+                             dict(fixtures.CARD_REGION_COLOURS), cid)
+            self.assertNotIn("changed", case.run["expect"], cid)
+        krea = self.by_id["workflow:krea2-turbo-edit"]
+        self.assertEqual(krea.run["prompt"], cases_mod.KREA_REF_PROMPT)
+        self.assertEqual(krea.run["pictures"], ["silhouette"])
+        self.assertEqual(krea.judge, "picture")
+        self.assertNotIn("negative", krea.run)
+        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit",
+                    "workflow:zimage-turbo-edit"):
+            case = self.by_id[cid]
+            self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
+            self.assertEqual(case.judge, "picture", cid)
+            self.assertEqual(case.run["pictures"], ["card"], cid)
 
     def test_review_case_carries_its_expectation(self):
         """The review judge's expected words ride in the case definition,
@@ -498,6 +535,37 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(partial["verdict"], "fail")
         self.assertEqual(sorted(partial["measurements"]["answer_missing"]),
                          ["purple", "rectangle", "triangle", "yellow"])
+
+    def _target_card(self, name: str, size: int = 256) -> Path:
+        """The card with the change made: the fixture card with its circle
+        painted yellow — the picture a correct repaint comes back as."""
+        made = fixtures.build(self.dir / f"fx-{name}")
+        im = Image.open(made["card"] if size == 256 else made[f"card{size}"]).convert("RGB")
+        s = size // 256
+        ImageDraw.Draw(im).ellipse([140 * s, 30 * s, 235 * s, 125 * s], fill=(245, 200, 25))
+        path = self.dir / name
+        im.save(path)
+        return path
+
+    def test_card_verdicts(self):
+        """The card judge: the target card passes at either drawn size;
+        the unedited card fails naming the circle (the change was not
+        made); a picture that kept nothing of the card fails on layout."""
+        expect = {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                  "changed": "circle"}
+        got = verdicts.judge_card(self._target_card("target.png"), expect=expect)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["region_circle"], "yellow")
+        got = verdicts.judge_card(self._target_card("target-1024.png", 1024), expect=expect)
+        self.assertEqual(got["verdict"], "pass", got)
+        made = fixtures.build(self.dir / "fx-raw")
+        got = verdicts.judge_card(made["card"], expect=expect)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("circle" in p and "blue" in p for p in got["problems"]),
+                        got["problems"])
+        got = verdicts.judge_card(_checker(self.dir / "noise.png"), expect=expect)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("square" in p for p in got["problems"]), got["problems"])
 
     def _strip(self, name: str, cells: list) -> Path:
         """A horizontal strip from per-cell pictures (the silhouette
@@ -859,14 +927,30 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(stills[0]["ask"]["pictures"], [])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
-        self.assertTrue(all(r["ask"] == edits[0]["ask"] for r in edits))
-        self.assertEqual(edits[0]["ask"]["prompt"], cases_mod.EDIT_PROMPT)
-        self.assertEqual(edits[0]["ask"]["pictures"], ["card"])
-        self.assertNotEqual(stills[0]["ask"], edits[0]["ask"])
+        # The edit kind carries three asks, one per mechanism: the
+        # instruction editors share theirs, the SD repaints share theirs
+        # (identical rows where the working size matches), and Krea's
+        # reference generation stands alone — the page groups by the
+        # ask itself, so each mechanism's rows group together.
+        instruction = rows["qwen-int8-edit"]["ask"]
+        self.assertEqual(instruction["prompt"], cases_mod.EDIT_PROMPT)
+        self.assertEqual(instruction["pictures"], ["card"])
+        self.assertEqual(rows["klein-base-4b-edit"]["ask"], instruction)
+        self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
+        repaint = rows["sdxl-edit"]["ask"]
+        self.assertEqual(repaint["prompt"], cases_mod.REPAINT_PROMPT)
+        self.assertEqual(rows["sd3-edit"]["ask"], repaint)
+        self.assertEqual(rows["sd15-edit"]["ask"]["prompt"], cases_mod.REPAINT_PROMPT)
+        krea = rows["krea2-turbo-edit"]["ask"]
+        self.assertEqual(krea["prompt"], cases_mod.KREA_REF_PROMPT)
+        self.assertEqual(krea["pictures"], ["silhouette"])
+        self.assertNotEqual(stills[0]["ask"], instruction)
+        self.assertNotEqual(repaint, instruction)
+        self.assertNotEqual(krea, instruction)
         # Unique in its kind: the inpaint ask stands alone.
         inpaint = rows["proportion-fix"]["ask"]
         self.assertEqual(inpaint["mask"], "mask")
-        self.assertNotEqual(inpaint, edits[0]["ask"])
+        self.assertNotEqual(inpaint, instruction)
         self.assertTrue(all(r["ask"] is None for r in cov["actions"]))
 
     def test_missing_workflows_have_no_case(self):
