@@ -1,6 +1,7 @@
 """Silhouette and mesh measures (drivers/proportion.py). Synthetic T-pose masks and box meshes only."""
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -134,6 +135,14 @@ def mannequin(path, head_half):
     glb.write_glb(path, pts, tris)
 
 
+def form_spec():
+    """The same gates as spec(), in the shape the studio form stores: the
+    picked names plus the bands group (front_head_min and friends)."""
+    return {"measures": ["head", "thigh", "calf", "ears"], "bands": {
+        "front_head_min": 0.75, "front_head_max": 1.20, "front_thigh_max": 0.50, "front_calf_max": 0.32,
+        "side_head_min": 0.90, "side_head_max": 1.90, "side_thigh_max": 0.95, "side_calf_max": 0.72}}
+
+
 class Gates(unittest.TestCase):
     def test_needs_a_list_and_known_measures(self):
         with self.assertRaises(ValueError):
@@ -141,6 +150,25 @@ class Gates(unittest.TestCase):
         with self.assertRaises(ValueError):
             P.gates_for({"measures": [{"id": "roof", "view": "front", "max": 1}]})
         self.assertIn("thigh_thick", P.gate_names(P.gates_for(spec())))
+
+    def test_form_names_and_bands_read_as_the_same_gates(self):
+        # A subject filled in through the form must gate exactly like the
+        # authored rows — the names-plus-bands shape is what the form and
+        # the data layer's own validation produce, so this is the shape
+        # production subjects actually carry.
+        def rows(gates):
+            return sorted((json.dumps(m, sort_keys=True) for m in gates["measures"]))
+        self.assertEqual(rows(P.gates_for(form_spec())), rows(P.gates_for(spec())))
+
+    def test_form_blank_views_are_not_gated_and_boundless_names_are_refused(self):
+        gates = P.gates_for({"measures": ["calf"], "bands": {"front_calf_max": 0.32}})
+        self.assertEqual([(m["id"], m["view"]) for m in gates["measures"]], [("calf", "front")])
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({"measures": ["head"], "bands": {}})
+        self.assertIn("no allowed range", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
+            P.gates_for({"measures": ["roof"], "bands": {}})
+        self.assertIn("unknown measure", str(ctx.exception))
 
     def test_bound_sentence_is_a_small_step(self):
         line = P.bound_map({"view": "front", "failed": ["thigh_thick"], "thigh_ratio": 0.51},

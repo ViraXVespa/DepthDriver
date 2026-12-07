@@ -112,32 +112,48 @@ def mesh_layout(name: str | None) -> dict:
 def patch_workflow_prompt(ui: dict, plan: dict) -> bool:
     """Patch a saved workflow's DD:prompt / DD:negative text with a correction plan, in place.
 
-    The text widget is the one the node's own dd_inputs name (``text`` when unnamed).
-    False when the workflow has neither node — there is nothing to patch."""
+    The text goes where a run would fill it: every node that takes the
+    DD:prompt (or DD:negative) input, in every widget that input maps to
+    in the node's dd_inputs (``text`` when a titled node names none). One
+    node may carry both texts, and an encoder may take the negative in
+    two widgets — all of them are patched, so the patched workflow says
+    the same thing everywhere the filler would write it. False when no
+    node takes either input — there is nothing to patch."""
     from depthdriver.drivers.review import patch_prompt
 
-    found: dict[str, tuple[dict, int, str]] = {}
+    spots: dict[str, list[tuple[dict, int]]] = {"DD:prompt": [], "DD:negative": []}
     for node in ui.get("nodes") or []:
+        wanted: dict[str, list[str]] = {}
+        for key, widgets in ((node.get("properties") or {}).get("dd_inputs") or {}).items():
+            if str(key) in spots:
+                wanted[str(key)] = [widgets] if isinstance(widgets, str) else [str(w) for w in widgets]
         title = str(node.get("title") or "")
-        if title not in ("DD:prompt", "DD:negative") or title in found:
+        if title in spots and title not in wanted:
+            wanted[title] = ["text"]
+        if not wanted:
             continue
-        targets = (node.get("properties") or {}).get("dd_inputs") or {}
-        widget = str(targets.get(title) or "text")
         try:
             names = comfy_workflows.widget_names(node)
         except comfy_workflows.WorkflowError:
             continue
         values = node.get("widgets_values") or []
-        if widget in names and names.index(widget) < len(values):
-            found[title] = (node, names.index(widget), str(values[names.index(widget)]))
-    if not found:
+        for key, widgets in wanted.items():
+            for widget in widgets:
+                if widget in names and names.index(widget) < len(values):
+                    spots[key].append((node, names.index(widget)))
+    if not spots["DD:prompt"] and not spots["DD:negative"]:
         return False
-    prompt = found.get("DD:prompt", (None, 0, ""))[2]
-    negative = found.get("DD:negative", (None, 0, ""))[2]
-    new_prompt, new_negative = patch_prompt(prompt, negative, plan.get("adds") or [], plan.get("negatives") or [])
-    for title, text in (("DD:prompt", new_prompt), ("DD:negative", new_negative)):
-        if title in found:
-            node, idx, _old = found[title]
+
+    def _current(places: list[tuple[dict, int]]) -> str:
+        if not places:
+            return ""
+        node, idx = places[0]
+        return str((node.get("widgets_values") or [])[idx])
+
+    new_prompt, new_negative = patch_prompt(_current(spots["DD:prompt"]), _current(spots["DD:negative"]),
+                                            plan.get("adds") or [], plan.get("negatives") or [])
+    for key, text in (("DD:prompt", new_prompt), ("DD:negative", new_negative)):
+        for node, idx in spots[key]:
             node["widgets_values"][idx] = text
     return True
 
@@ -2340,6 +2356,8 @@ class Backend:
         """The subject's proportion measures, as `drivers/proportion.gates_for` reads them.
 
         The step's own section data lists them first; the step's recipe lists them otherwise.
+        Section data written by the form lists the picked measure names, with their allowed
+        ranges in the sibling `bands` group; authored rows ({id, view, min, max}) pass as-is.
         None when the subject lists no measures anywhere — measuring needs bounds to check against.
         A measures list that names an unknown measure or a missing bound is refused in plain words.
         """
@@ -2353,12 +2371,16 @@ class Backend:
                 spec = {"measures": fields["measures"]}
                 if isinstance(fields.get("deltas"), dict):
                     spec["deltas"] = fields["deltas"]
+                if isinstance(fields.get("bands"), dict):
+                    spec["bands"] = fields["bands"]
             else:
                 recipe = self.game.recipe(doc["type"], step) or {}
                 if isinstance(recipe.get("measures"), list):
                     spec = {"measures": recipe["measures"]}
                     if isinstance(recipe.get("deltas"), dict):
                         spec["deltas"] = recipe["deltas"]
+                    if isinstance(recipe.get("bands"), dict):
+                        spec["bands"] = recipe["bands"]
         if spec is None:
             return None
         try:
