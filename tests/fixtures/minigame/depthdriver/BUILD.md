@@ -81,14 +81,13 @@ Open questions written on this game's steps (`open_question` in the type files).
 
 Nothing here.
 
-## Open spec items (2)
+## Open spec items (1)
 
 DepthDriver features the plan still owes.
 
-### Needs a GPU / ComfyUI (2)
+### Needs a GPU / ComfyUI (1)
 
 - **Preview, game run** (`preview-v2`, M8): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
-- **Studio audio review (audition + approve/mark)** (`studio-audio-review`, M8, in progress): The studio treats a generated sound as a first-class result, the way it treats a picture (settled requirement from the game's content-production design pass, Vira 2026-12-07; issue
 
 ## Notes on steps and actions (0)
 
