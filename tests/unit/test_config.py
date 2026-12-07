@@ -305,7 +305,7 @@ class Catalogs(unittest.TestCase):
         entries = ([(i.get("milestone"), buildlist.needs_of(i, "spec item", i["id"]), i["id"])
                     for i in buildlist.open_items(roadmap=True)]
                    + [(w.get("port"), buildlist.needs_of(w, "workflow", w["id"]), w["id"])
-                      for w in catalog.workflows() if catalog.workflow_state(w) == "missing"]
+                      for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
                    + [(s.get("port"), buildlist.needs_of(s, "action", a), a)
                       for a, s in sorted(catalog.actions().items()) if not s.get("wired")])
         self.assertEqual(len(rows), len(entries))
@@ -368,7 +368,7 @@ class Catalogs(unittest.TestCase):
         road = buildlist.roadmap_markdown()
         items = buildlist.spec()["items"]
         spec_done = sum(1 for i in items if i.get("status", "open") == "done")
-        wf_saved = sum(1 for w in catalog.workflows() if catalog.workflow_state(w) != "missing")
+        wf_saved = sum(1 for w in catalog.workflows() if catalog.workflow_file_state(w) != "missing")
         act_wired = sum(1 for s in catalog.actions().values() if s.get("wired"))
         done = spec_done + wf_saved + act_wired
         total = len(items) + len(catalog.workflows()) + len(catalog.actions())

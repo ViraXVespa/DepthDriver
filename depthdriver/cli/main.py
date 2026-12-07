@@ -212,7 +212,7 @@ def cmd_doctor(args) -> int:
     if ops_plugins.game_folder_key(game):
         _line(None, ops_plugins.GAME_FOLDER_NOTE)
     _doctor_picks(game, prof)
-    missing = [w["label"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"]
+    missing = [w["label"] for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"]
     _line(None, f"{len(missing)} of {len(catalog.workflows())} saved workflows are not in {NAME} yet (they arrive with later milestones)")
     print("OK" if not _FIX[0] else f"{_FIX[0]} thing(s) to fix")
     return 1 if _FIX[0] else 0

@@ -93,7 +93,7 @@ def _milestone_units(milestone: str | None) -> tuple[int, int]:
     for w in catalog.workflows():
         if w.get("port") == milestone:
             total += 1
-            done += catalog.workflow_state(w) != "missing"
+            done += catalog.workflow_file_state(w) != "missing"
     for s in catalog.actions().values():
         if s.get("port") == milestone:
             total += 1
@@ -157,7 +157,7 @@ def _remaining_entries() -> list[tuple[str | None, str]]:
         entries.append((i.get("milestone"), 0, 0 if needs == "none" else 1, seq,
                         f"**{i['title']}** — {_needs_clause(needs)} ({_spec_paren(i)}): {i['want']}"))
     for seq, w in enumerate(catalog.workflows()):
-        if catalog.workflow_state(w) != "missing":
+        if catalog.workflow_file_state(w) != "missing":
             continue
         needs = needs_of(w, "workflow", w["id"])
         entries.append((w.get("port"), 1, 0 if needs == "none" else 1, seq,
@@ -190,7 +190,7 @@ def _done_entries() -> list[tuple[str | None, str]]:
         paren = f"`{i['id']}`" + (f", {', '.join(bits)}" if bits else "")
         entries.append((i.get("milestone"), 0, seq, f"- [x] **{i['title']}** ({paren})"))
     for seq, w in enumerate(catalog.workflows()):
-        if catalog.workflow_state(w) == "missing":
+        if catalog.workflow_file_state(w) == "missing":
             continue
         entries.append((w.get("port"), 1, seq, f"- [x] **{w['label']}** (`{w['id']}`, workflow, {w['kind']})"))
     for seq, (a, s) in enumerate(sorted(catalog.actions().items())):
@@ -313,7 +313,7 @@ def game_rows(game: Game, status: dict) -> dict:
             broken.append(_row(_workflow_line(w, picks) + " (workflow)", "workflow", w["label"], **wf(w, mark)))
         elif state == "working":
             working += 1
-        elif catalog.workflow_state(w) == "missing":
+        elif catalog.workflow_file_state(w) == "missing":
             missing.append(_row(_workflow_line(w, picks, port=True), "workflow", w["label"], **wf(w, mark)))
         else:
             untested.append(_row(_workflow_line(w, picks), "workflow", w["label"], **wf(w, mark)))
@@ -454,7 +454,7 @@ def roadmap_markdown() -> str:
     workflows = catalog.workflows()
     actions = catalog.actions()
     spec_done = sum(1 for i in items if i.get("status", "open") == "done")
-    wf_saved = sum(1 for w in workflows if catalog.workflow_state(w) != "missing")
+    wf_saved = sum(1 for w in workflows if catalog.workflow_file_state(w) != "missing")
     act_wired = sum(1 for s in actions.values() if s.get("wired"))
     done_total = spec_done + wf_saved + act_wired
     total = len(items) + len(workflows) + len(actions)
