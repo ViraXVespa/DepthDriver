@@ -1,13 +1,35 @@
 """The synthetic inputs a smoke sweep feeds the workflows: made fresh each
 sweep, generic, and chosen so the verdicts have something to measure.
 
-- `card` — a colour test card: saturated shapes on a flat ground. Edits and
-  denoise runs get a picture whose colourfulness is known, so a grayscale
-  output is a finding, not an opinion. Its content is known exactly
-  (CARD_SHAPES, CARD_COLOURS), so the review case's answer can be checked
-  against it. `card512` / `card1024` are the same card drawn at those
-  sizes, for the repaints that come back at the size they were fed and
-  work far under it if fed the small card.
+- `card` — a colour test card: saturated shapes on a flat ground. Edits
+  get a picture whose colourfulness is known, so a grayscale output is a
+  finding, not an opinion. Its content is known exactly (CARD_SHAPES,
+  CARD_COLOURS), so the review case's answer can be checked against it.
+  `card512` / `card1024` are the same card drawn at those sizes, for the
+  repaints that come back at the size they were fed and work far under
+  it if fed the small card.
+- `noised_card` — the same card with gaussian noise over it at a known
+  level (NOISE_SIGMA). The denoise case feeds this, never the clean card:
+  denoising a clean picture proves almost nothing, while the card's flat
+  ground and shapes give the judge a noise level to compare before/after
+  and colour that must survive.
+- `blocks` — flat colour quadrants with a speckle colour (BLOCKS_SPECKLE)
+  planted as single pixels, never half of any 8x8 block. The majority-vote
+  case downscales it: every output colour must already be in the picture,
+  and the speckle colour must be gone — it is in no block's majority.
+- `speckled` — the card with lone pixels planted: three in the flat ground
+  in a colour close to the ground (SPECKLED_PLANTED — strays the cleanup
+  must repaint) and one white pixel inside the red square (SPECKLED_SPARED
+  — high-contrast detail the cleanup must keep).
+- `tones` — six bands of one hue, each a step toward white from the last
+  (TONES). The shade-steps case repaints it with its lighter steps: every
+  band but the lightest has an in-picture colour to step to.
+- `fake` — fake pixel art: a true 32x32 flat picture (FAKE_GRID) blown up
+  with bilinear smoothing, so its cells are smeared and off-size. The
+  unfake case must recover the 32x32 grid it was made from.
+- `review` — a review file naming one failed check (`magenta`, of the
+  starter game's `isolated` role) whose prompt fix is known. The correct
+  case patches that fix into a copy of a saved workflow.
 - `silhouette` — one solid figure on a flat magenta ground, the shape the
   recipes ask a generator for. Mesh runs build from it.
 - `view_front` / `view_left` / `view_back` / `view_right` — the same figure
@@ -62,19 +84,149 @@ CARD_REGION_COLOURS = {"square": "red", "circle": "blue", "triangle": "yellow",
                        "rectangle": "purple", "background": "green"}
 
 
-def card(path: Path, size: int = SIZE) -> Path:
-    """The test card, drawn at `size`: the same shapes in the same places
-    at any size, so a case can feed it at the size its model works at
-    (an img2img repaint comes back at the size it was fed)."""
-    s = size / SIZE
-    im = Image.new("RGB", (size, size), (24, 120, 60))
+def _card_image() -> Image.Image:
+    im = Image.new("RGB", (SIZE, SIZE), (24, 120, 60))
     d = ImageDraw.Draw(im)
-    d.rectangle([16 * s, 16 * s, 110 * s, 110 * s], fill=(230, 40, 30))
-    d.ellipse([140 * s, 30 * s, 235 * s, 125 * s], fill=(30, 80, 235))
-    d.polygon([(60 * s, 240 * s), (130 * s, 140 * s), (200 * s, 240 * s)], fill=(245, 200, 25))
-    d.rectangle([150 * s, 160 * s, 240 * s, 245 * s], fill=(150, 40, 200))
+    d.rectangle([16, 16, 110, 110], fill=(230, 40, 30))
+    d.ellipse([140, 30, 235, 125], fill=(30, 80, 235))
+    d.polygon([(60, 240), (130, 140), (200, 240)], fill=(245, 200, 25))
+    d.rectangle([150, 160, 240, 245], fill=(150, 40, 200))
+    return im
+
+
+def card(path: Path, size: int = SIZE) -> Path:
+    """The test card, at `size`: the same shapes in the same places at
+    any size, so a case can feed it at the size its model works at (an
+    img2img repaint comes back at the size it was fed). The drawn sizes
+    are whole multiples of the base, so the nearest-neighbour scale is
+    pixel-exact."""
+    im = _card_image()
+    if size != SIZE:
+        im = im.resize((size, size), Image.NEAREST)
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path)
+    return path
+
+
+# The noise level of the noised card, in pixel-value units (the card is
+# flat, so this is also roughly the flat-area standard deviation the
+# denoise judge measures on the input).
+NOISE_SIGMA = 18.0
+
+
+def noised_card(path: Path) -> Path:
+    """The test card with gaussian noise over it: the denoise case's input.
+    The shapes and colours stay the card's — a denoiser that flattens the
+    noise but drops the colour or the shapes has not done its job either."""
+    rng = np.random.default_rng(19)
+    arr = np.asarray(_card_image(), dtype=np.float64)
+    arr = arr + rng.normal(0.0, NOISE_SIGMA, arr.shape)
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+    return path
+
+
+# The speckle colour planted in `blocks`: present in the input, in no
+# 8x8 block's majority, so a majority downscale must not contain it.
+BLOCKS_SPECKLE = (250, 250, 250)
+
+
+def blocks(path: Path) -> Path:
+    """Four flat colour quadrants (each a single colour over 128x128, so
+    every 8x8 block inside one is unanimous), with single speckle pixels
+    planted on a sparse grid — each 8x8 block holds at most one, far under
+    half. The majority-vote case's input: its output must be the four
+    quadrant colours and nothing else."""
+    quads = {(0, 0): (200, 60, 40), (1, 0): (40, 110, 200),
+             (0, 1): (240, 190, 40), (1, 1): (60, 170, 90)}
+    arr = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
+    for (qx, qy), col in quads.items():
+        arr[qy * 128:(qy + 1) * 128, qx * 128:(qx + 1) * 128] = col
+    for y in range(4, SIZE, 16):
+        for x in range(4, SIZE, 16):
+            arr[y, x] = BLOCKS_SPECKLE
+    im = Image.fromarray(arr, "RGB")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+    return path
+
+
+# Lone pixels planted in `speckled`: (x, y) spots in the card's flat
+# ground, painted in a colour close to the ground — strays, not detail.
+SPECKLED_PLANTED = ((128, 8), (250, 130), (60, 128))
+SPECKLED_PLANT_COLOUR = (52, 148, 84)
+# One white pixel inside the red square: a lone pixel too, but its
+# contrast against its neighbours marks it as detail to spare.
+SPECKLED_SPARED = (60, 60)
+SPECKLED_SPARED_COLOUR = (255, 255, 255)
+
+
+def speckled(path: Path) -> Path:
+    """The test card with lone pixels planted in it (see SPECKLED_*): the
+    lone-cleanup case's input. How many pixels the cleanup reports is
+    known exactly — the planted strays, no more (the card's own pixels
+    all have a neighbour sharing their colour, so none of them is lone)."""
+    im = _card_image()
+    px = im.load()
+    for x, y in SPECKLED_PLANTED:
+        px[x, y] = SPECKLED_PLANT_COLOUR
+    px[SPECKLED_SPARED] = SPECKLED_SPARED_COLOUR
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+    return path
+
+
+# Six tones of one hue, each a step toward white from the one before, so
+# every tone but the lightest has an in-picture colour to step up to.
+TONES = ((90, 20, 20), (120, 62, 62), (149, 105, 105),
+         (179, 147, 147), (209, 189, 189), (239, 232, 232))
+
+
+def tones(path: Path) -> Path:
+    """Horizontal bands of the TONES ramp: the shade-steps case's input.
+    Its lighter-step repaint must move every band but the lightest to a
+    colour already in the picture — the darkest tone cannot survive."""
+    arr = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
+    for i, col in enumerate(TONES):
+        arr[i * SIZE // len(TONES):(i + 1) * SIZE // len(TONES), :] = col
+    im = Image.fromarray(arr, "RGB")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+    return path
+
+
+# The true grid the fake picture was blown up from.
+FAKE_GRID = (32, 32)
+
+
+def fake(path: Path) -> Path:
+    """Fake pixel art: a true 32x32 flat picture (one palette colour per
+    cell) blown up 5.5x with bilinear smoothing, so the cells are smeared
+    and no longer whole pixels. The unfake case must recover the grid."""
+    palette = [(230, 40, 30), (30, 80, 235), (245, 200, 25), (150, 40, 200),
+               (24, 120, 60), (70, 240, 240), (250, 190, 212), (170, 110, 40)]
+    rng = np.random.default_rng(3)
+    idx = rng.integers(0, len(palette), FAKE_GRID[::-1])
+    arr = np.array(palette, dtype=np.uint8)[idx]
+    true = Image.fromarray(arr, "RGB")
+    im = true.resize((FAKE_GRID[0] * 11 // 2, FAKE_GRID[1] * 11 // 2), Image.BILINEAR)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+    return path
+
+
+def review(path: Path) -> Path:
+    """A review file in the shape the review step writes: it failed the
+    `magenta` check of the starter game's `isolated` role (the picture
+    was not on a flat magenta field). The correct case turns that miss
+    into the check's known prompt fix."""
+    import json
+
+    doc = {"verdict": "fail", "failed": ["magenta"], "role": "isolated",
+           "image": "wip/gen/smoke-correct-image.png"}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     return path
 
 
@@ -268,6 +420,10 @@ def build(folder: Path) -> dict[str, Path]:
     return {"card": card(folder / "card.png"),
             "card512": card(folder / "card-512.png", 512),
             "card1024": card(folder / "card-1024.png", 1024),
+            "noised_card": noised_card(folder / "noised-card.png"),
+            "blocks": blocks(folder / "blocks.png"), "speckled": speckled(folder / "speckled.png"),
+            "tones": tones(folder / "tones.png"), "fake": fake(folder / "fake.png"),
+            "review": review(folder / "review.json"),
             "silhouette": silhouette(folder / "silhouette.png"),
             "view_front": view_front(folder / "view-front.png"),
             "view_left": view_left(folder / "view-left.png"),

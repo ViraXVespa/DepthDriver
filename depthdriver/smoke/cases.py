@@ -26,7 +26,7 @@ SEED = 4242
 
 # The judge each workflow kind gets, and the run driver kind that fills it.
 _KIND_JUDGE = {"still": "picture", "multi-ref-still": "picture", "edit": "picture",
-               "inpaint": "picture", "denoise": "picture", "tile": "tile",
+               "inpaint": "picture", "denoise": "denoise", "tile": "tile",
                "wang-tile": "picture", "frames": "guide", "mesh": "mesh",
                "refine": "mesh", "review": "review", "audio": "audio", "video": "video"}
 
@@ -259,8 +259,13 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     # video gets the silhouette as its first frame, the way production's
     # video path feeds a subject's picture.
     pictures: list[str] = []
-    if kind in ("edit", "denoise", "review"):
+    if kind in ("edit", "review"):
         pictures = ["card"]
+    elif kind == "denoise":
+        # The noised card, never the clean one: denoising a clean picture
+        # proves almost nothing. The judge compares the flat areas' noise
+        # before and after (see the `denoise` judge in runner.py).
+        pictures = ["noised_card"]
     elif kind == "inpaint":
         pictures = ["card"]
     elif kind == "frames":
@@ -304,6 +309,10 @@ def _workflow_case(w: dict, decl: dict) -> Case:
         # the definition, so a card change re-proves the case.
         run["expect"] = {"shapes": list(fixtures.CARD_SHAPES),
                          "colours": list(fixtures.CARD_COLOURS)}
+    if kind == "denoise":
+        # The noise level the case feeds, from the fixture: part of the
+        # definition, so retuning the noise re-proves the case.
+        run["expect"] = {"noise_sigma": fixtures.NOISE_SIGMA}
     if w["id"] == "frames-2d":
         run["frames"] = FRAMES_COUNT
     # Only a case that overrides the recipe's negative carries the key: the
@@ -322,6 +331,26 @@ def _workflow_case(w: dict, decl: dict) -> Case:
                 run=run, fingerprint=_hash(payload))
 
 
+def _action_expect(action: str) -> dict:
+    """What a picture-operation case's judge holds its output to, derived
+    from the fixtures the case feeds — part of the case's definition, so
+    a fixture change re-proves the case (the review case's precedent)."""
+    if action == "majority-vote":
+        return {"speckle": list(fixtures.BLOCKS_SPECKLE)}
+    if action == "unfake":
+        return {"grid": list(fixtures.FAKE_GRID)}
+    if action == "lone-cleanup":
+        return {"cleaned": len(fixtures.SPECKLED_PLANTED),
+                "planted": [list(p) for p in fixtures.SPECKLED_PLANTED],
+                "spared": list(fixtures.SPECKLED_SPARED)}
+    if action == "correct":
+        # The starter checks' fix for the seeded review's missed check
+        # (catalog/checks.yaml, role `isolated`): the prompt gains the
+        # magenta sentence, the negative gains the scenery words.
+        return {"gain": "flat magenta background", "negative_gain": "scenery"}
+    return {}
+
+
 def _action_case(decl: dict) -> Case:
     action = str(decl["action"])
     spec = catalog.actions().get(action) or {}
@@ -331,10 +360,30 @@ def _action_case(decl: dict) -> Case:
     workflows = tuple(w["id"] for w in catalog.workflows() if kind and w["kind"] == kind and w.get("file"))
     models = tuple(sorted({f for w in catalog.workflows() if w["id"] in workflows
                            for f in (w.get("models") or {}).get("files") or []}))
-    judge = {"tile": "tile", "wang": "wang", "body": "mesh", "smooth": "mesh"}.get(action, "picture")
+    judge = {"tile": "tile", "wang": "wang", "body": "mesh", "smooth": "mesh",
+             "pixel": "pixel", "frame": "frame", "majority-vote": "majority",
+             "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
+             "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
+             "proportion": "check", "correct": "correct"}.get(action, "picture")
+    # Declared inputs: an argument fed from a fixture, or from a saved
+    # workflow file ("workflow:<id>", resolved to its file here so the
+    # fingerprint names it). The runner copies the file into the scratch
+    # game and passes its path as that argument.
+    inputs: dict[str, str] = {}
+    for arg, source in (decl.get("inputs") or {}).items():
+        source = str(source)
+        if source.startswith("workflow:"):
+            row = catalog.workflow(source.split(":", 1)[1]) or {}
+            if not row.get("file"):
+                raise ValueError(f"smoke case {action}: no saved workflow file for {source}")
+            inputs[str(arg)] = f"workflow-file:{row['file']}"
+        else:
+            inputs[str(arg)] = source
     run = {"action": action, "type": str(decl["type"]), "step": str(decl["step"]),
            "args": dict(decl.get("args") or {}), "data": dict(decl.get("data") or {}),
-           "setup": list(decl.get("setup") or [])}
+           "setup": list(decl.get("setup") or []), "inputs": inputs,
+           "offer": bool(decl.get("offer")), "palette": [list(c) for c in decl.get("palette") or []],
+           "expect": _action_expect(action)}
     # The base model is known only when the action's whole family shares one
     # (tile, wang); a family spanning several bases (generate, body) leaves it
     # unknown rather than guessed — the scheduler groups on what is known.
@@ -344,7 +393,8 @@ def _action_case(decl: dict) -> Case:
                 label=f"{spec.get('label', action)} (studio action)", workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
                 judge=judge, run=run,
-                fingerprint=_hash({"decl": decl, "workflows": workflows, "models": models}))
+                fingerprint=_hash({"decl": decl, "workflows": workflows, "models": models,
+                                   "inputs": run["inputs"], "expect": run["expect"]}))
 
 
 def derive_cases() -> list[Case]:
