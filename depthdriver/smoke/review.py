@@ -316,8 +316,10 @@ def summary_verdict(text: str | None) -> bool | None:
 # checkers against exact expectations; they are not generation
 # results, and the review step skips them as plainly as it skips
 # audio. ("card" and "mask" name the repaint and segmentation judges
-# on their own branches; a case carrying one is a generation result.)
-REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "card", "mask"}
+# on their own branches; a case carrying one is a generation result.
+# "preview" is a generation result of a different kind: the sheet it
+# composes out of two generated pictures, judged as a picture.)
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "card", "mask", "preview"}
 
 
 def review_owed(case, doc: dict, *, force: bool = False) -> bool:

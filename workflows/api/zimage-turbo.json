@@ -17,11 +17,45 @@
    ]
   }
  },
+ "11": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "13": {
+  "class_type": "ModelPatchLoader",
+  "inputs": {
+   "name": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors"
+  }
+ },
+ "14": {
+  "class_type": "QwenImageDiffsynthControlnet",
+  "inputs": {
+   "image": [
+    "11",
+    0
+   ],
+   "model": [
+    "4",
+    0
+   ],
+   "model_patch": [
+    "13",
+    0
+   ],
+   "strength": 0.9,
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
  "15": {
   "class_type": "NAGuidance",
   "inputs": {
    "model": [
-    "4",
+    "14",
     0
    ],
    "nag_alpha": 0.5,

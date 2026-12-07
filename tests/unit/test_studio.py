@@ -538,7 +538,7 @@ class Guards(unittest.TestCase):
         code, out = api.handle("POST", "/api/studio/jobs", {"cmd": "generate", "subject": "hero", "step": "body", "args": {}})
         self.assertEqual((code, out.get("gate"), out.get("blocked_by")), (409, "steps", "start"))
 
-    def test_real_mode_not_set_up_but_export_works(self):
+    def test_real_mode_actions_wired_and_export_works(self):
         api = make_api(self.game, False)
         w = Walk(api, "real")
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
@@ -554,7 +554,7 @@ class Guards(unittest.TestCase):
         self.assertNotIn("wang", unwired)
         self.assertNotIn("guide-redraw", unwired)
         self.assertNotIn("sound", unwired)
-        self.assertIn("preview", unwired)
+        self.assertNotIn("preview", unwired)
         # Export is real in M1: with every step approved it writes the game contract.
         w.finish("gold", "start")
         w.fill("gold", w.row("gold", "art"))
@@ -568,13 +568,12 @@ class Guards(unittest.TestCase):
         code, out = w.call("POST", "/jobs", {"cmd": "sound", "subject": "gold", "step": "stats", "args": {}})
         self.assertEqual(code, 400)
         self.assertIn("Cue is required", out["error"])
-        # Preview is the one action nobody has ported yet: its dispatch still
-        # answers "Not set up yet" (the WiredActions guard holds the dispatch
-        # and the catalog together for every action).
-        from depthdriver.studio.backend import NotWired
-
-        with self.assertRaises(NotWired):
-            api.b.body_for("preview", "gold", {})
+        # Preview was the last action ported (M8): the unwired list is
+        # empty — no action answers "Not set up yet" any more — and its
+        # dispatch answers with a job body like every other action's (the
+        # WiredActions guard holds the dispatch and the catalog together).
+        self.assertEqual(unwired, [])
+        self.assertTrue(callable(api.b.body_for("preview", "gold", {})))
         doc = api.b.store.load("gold")
         doc.setdefault("studio", {}).setdefault("steps", {})["stats"] = {"done_at": "2026-01-01T00:00:00"}
         api.b.store.save(doc, propagate=False)
@@ -1462,6 +1461,107 @@ class Sound(unittest.TestCase):
         job = w.run("gold", "sound", "stats", {"cue": "mystery"})
         self.assertEqual(job["status"], "error", job)
         self.assertIn("say what it sounds like", job["error"])
+
+
+class Preview(unittest.TestCase):
+    """M8 in real mode: the preview action pairs the picture waiting for an
+    OK with the one approved for its slot before it, composes the pair into
+    a before/after sheet and registers the sheet on the subject."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _coin_with_pair(self, api, w):
+        """A coin walked to its export step holding two approved art
+        pictures, made by one generate run: the older and the newer."""
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        job = w.run("gold", "generate", "art", {"count": 2})
+        self.assertEqual(job["status"], "done", job)
+        made = [a["path"] for a in job["result"]["added"]]
+        self.assertEqual(len(made), 2, job)
+        for path in made:
+            self.assertEqual(w.judge("gold", path, "approved"), 200)
+        w.finish("gold", "art")
+        w.fill("gold", w.row("gold", "stats"))
+        w.finish("gold", "stats")
+        return made
+
+    def test_preview_pairs_the_newest_picture_with_the_one_before_it(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        made = self._coin_with_pair(api, w)
+        self.assertNotIn("preview", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("preview", w.row("gold", "export")["not_ready"])
+        job = w.run("gold", "preview", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        result = job["result"]
+        self.assertTrue(result["ok"], job)
+        self.assertEqual(result["after"], made[1])
+        self.assertEqual(result["before"], made[0])
+        # The sheet is the montage of the pair: two 64px cells in one row,
+        # a caption band over them, the montage's own gaps around and between.
+        from PIL import Image
+
+        with Image.open(self.root / result["out"]) as im:
+            self.assertEqual(im.size, (2 * 64 + 3 * 8, 64 + 14 + 2 * 8))
+        sheets = [s for s in w.subject("gold")["stills"] if s.get("cmd") == "preview"]
+        self.assertEqual([s["path"] for s in sheets], [result["out"]])
+
+    def test_preview_prefers_a_picture_still_waiting_for_an_ok(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        made = self._coin_with_pair(api, w)
+        # A picture a run left behind in the scratch folder without
+        # registering — still waiting for an OK, belonging to no step.
+        # It is the changed picture.
+        from PIL import Image
+
+        leftover = self.root / "depthdriver" / "wip" / "gen" / "gold-leftover.png"
+        Image.new("RGBA", (32, 32), (200, 40, 40, 255)).save(leftover)
+        job = w.run("gold", "preview", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        result = job["result"]
+        self.assertTrue(result["ok"], job)
+        self.assertEqual(result["after"], "depthdriver/wip/gen/gold-leftover.png")
+        # Nothing approved shares its (no) step and view: no before side.
+        self.assertIsNone(result["before"])
+
+    def test_preview_with_a_picked_picture_pairs_it_with_the_other_approved_one(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        made = self._coin_with_pair(api, w)
+        job = w.run("gold", "preview", "export", {"image": made[0]})
+        self.assertEqual(job["status"], "done", job)
+        result = job["result"]
+        self.assertTrue(result["ok"], job)
+        self.assertEqual(result["after"], made[0])
+        self.assertEqual(result["before"], made[1])
+        self.assertTrue((self.root / result["out"]).is_file())
+
+    def test_preview_refuses_a_picture_that_is_not_the_subjects(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_with_pair(api, w)
+        w.call("POST", "/subjects", {"type": "coin", "name": "Silver"})
+        w.finish("silver", "start")
+        w.fill("silver", w.row("silver", "art"))
+        job = w.run("silver", "generate", "art", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        foreign = job["result"]["added"][0]["path"]
+        job = w.run("gold", "preview", "export", {"image": foreign})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("not one of this subject's pictures", job["error"])
 
 
 class Tiles(unittest.TestCase):
@@ -3270,7 +3370,7 @@ class SmokeInputsPage(unittest.TestCase):
         shutil.rmtree(self.td, ignore_errors=True)
         cleanup(self.root)
 
-    def _record(self, with_inputs: bool):
+    def _record(self, with_inputs: bool, fingerprint: str | None = None):
         from PIL import Image
 
         from depthdriver.smoke import artifacts as artifacts_mod
@@ -3289,7 +3389,7 @@ class SmokeInputsPage(unittest.TestCase):
                 ledger_file=self.ledger_file))
         entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
                  "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.5,
-                 "vram_mib": 9059, "fingerprint": self.case.fingerprint,
+                 "vram_mib": 9059, "fingerprint": fingerprint or self.case.fingerprint,
                  "measurements": {}, "problems": [], "notProven": [], **fields}
         ledger_mod.record(self.CASE, entry, self.ledger_file)
 
@@ -3302,6 +3402,7 @@ class SmokeInputsPage(unittest.TestCase):
         self.assertEqual(status, 200)
         row = self._row(data)
         self.assertTrue(row["expects_inputs"])
+        self.assertTrue(row["entry_current"])
         (ref,) = row["entry"]["inputs"]
         self.assertEqual(ref["role"], "The test card")
         self.assertTrue(ref["exists"], ref)
@@ -3310,6 +3411,20 @@ class SmokeInputsPage(unittest.TestCase):
         self.assertEqual(path.read_bytes(),
                          (Path(self.td) / "smoke-artifacts" / "workflow--klein-base-4b-edit"
                           / "inputs" / "card.png").read_bytes())
+
+    def test_an_entry_from_a_different_shape_is_marked_not_current(self):
+        """A run recorded under a different shape of the case — the
+        definition changed after the run, wherever the run was made —
+        still reaches the page as a record, inputs and all, but the row
+        marks it not current, so the page never presents that shape's
+        kept inputs as what this test, as it now stands, was fed."""
+        self._record(with_inputs=True, fingerprint="recorded-under-a-different-shape")
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = self._row(data)
+        self.assertEqual(row["state"], "stale")
+        self.assertFalse(row["entry_current"])
+        self.assertEqual(row["entry"]["inputs"][0]["role"], "The test card")
 
     def test_an_entry_from_before_recording_carries_no_inputs(self):
         self._record(with_inputs=False)

@@ -81,11 +81,12 @@ items:
 - id: studio-drivers
   title: Studio actions on the drivers
   needs: gpu
-  status: in-progress
+  status: done
   want: >-
     The pipeline steps exist as library calls and `dd run` (depthdriver/drivers/: run, review, tune, proportion,
     mesh and refine, views, animate, rig, finish; export/godot/tileset). Wire each studio action to its
     driver in real mode as its milestone lands; until then real mode answers "Not set up yet".
+    Done 2026-12-07: every studio action is wired in real mode — preview was the last (issue #248).
   milestone: M3
   roadmap_only: true
 - id: reference-tools
@@ -101,6 +102,16 @@ items:
     SpriteKiln's suite has no IPAdapter anywhere. Keep IPAdapter for models that
     genuinely need it. No weights or reference pictures are ever committed. Real
     confirmation needs the custom node and models in ComfyUI on a real card.
+    Progress (2026-12-07): the native routes are landing first, as the want
+    orders them — the Klein still took reference inputs in PR #240, and the
+    Krea still (the edit file's text-encode reference wiring) and the Z-Image
+    still (the edit file's Fun ControlNet chain) followed in the
+    reference-tools slice (issue #246), each live-proven on the laptop.
+    Deferred, still open: IPAdapter for the SD family (sd15, sdxl, sdxl-turbo,
+    sd3 stills are text-only and genuinely need it). The laptop already
+    carries ComfyUI_IPAdapter_plus, the SDXL ip-adapter-plus weights and
+    CLIP-ViT-H, so the SDXL half is provisioned; SD 1.5 still needs its
+    ip-adapter model downloaded, and IPAdapter has no real SD3/Turbo story.
   milestone: M3
   roadmap_only: true
 - id: stable-diffusion
@@ -162,7 +173,8 @@ items:
 - id: preview-v1
   title: Preview, first version
   needs: gpu
-  want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR #20).
+  status: done
+  want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR #20). Done 2026-12-07 (issue #248): the review queue is Home's "Needs your OK"; the Preview action pairs the changed picture with the approved one before it into a captioned before/after sheet, on every type's export step.
   milestone: M8
 - id: preview-v2
   title: Preview, game run
