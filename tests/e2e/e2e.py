@@ -886,7 +886,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         row = before["pending"][0]
         st, out = r.api("/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
         assert st == 200, out
-        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} checked", timeout=20000)
+        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked", timeout=20000)
         assert pg.evaluate("window.__liveMark") == 1, "the Verify page reloaded instead of updating in place"
     r.step("live updates: pages show changes from elsewhere on their own, drafts and folds untouched", live_updates)
 
