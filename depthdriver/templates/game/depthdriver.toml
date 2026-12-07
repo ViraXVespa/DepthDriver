@@ -97,6 +97,13 @@ prompt = "One interface plate or icon, centered."
 mode = "extend"
 prompt = "One effect burst, centered, plain background."
 
+# Story scenes are a different register on purpose: this lock REPLACES the game
+# lock above instead of extending it, so scene panels do not read as game art.
+[style.types.story-scene]
+mode = "replace"
+prompt = "A cinematic story panel: a painted illustration, soft painterly light, rich detail, staged like a film still, no text, no border."
+negative = "pixel art, game sprite, flat magenta background, icon, screenshot, text, letters, watermark, border, frame"
+
 # Which model each job uses. Left commented out on purpose: your machine's hardware profile picks models that
 # fit it. Uncomment a line (and the [models] heading) to pin that job to one model on every machine.
 # The profile default for still and edit is FLUX.2 klein base 4B (Apache-2.0). NOTE: Qwen-Image is under a
