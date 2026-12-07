@@ -34,7 +34,7 @@ from depthdriver.comfy import workflows as W
 from depthdriver.core import catalog, profiles
 from depthdriver.style.compose import PICTURE_KINDS, compose
 
-PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review")
+PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review", "segment")
 SETTING_KEYS = catalog.setting_keys()
 
 
@@ -134,6 +134,9 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     except ValueError as exc:
         raise RunError(str(exc)) from None
     if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references
+        composed = dict(composed, prompt=prompt or "", negative="", refs=[])
+    if w["kind"] == "segment":  # the ask is the part's name alone: a referring expression the
+        # segmentation model reads literally, so no style lock or recipe words may ride along
         composed = dict(composed, prompt=prompt or "", negative="", refs=[])
     pictures = [Path(p) for p in images or []]
     if w["kind"] in PICTURE_KINDS:

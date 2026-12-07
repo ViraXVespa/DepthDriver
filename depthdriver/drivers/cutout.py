@@ -1,0 +1,243 @@
+"""Cut one finished character picture into a 2D cutout rig (docs/design/cutout-rig.md).
+
+The recipe, in DepthDriver's own terms (the SpriteKiln audit's workflow 27 supplied the
+idea only — SpriteKiln is GPL v3.0, so nothing of its code or workflow JSON is used):
+
+1. The parts are named, in back-to-front draw order. Nothing guesses the list.
+2. A segmentation workflow (SAM 3, ``sam3-segment``) finds each named part and saves
+   its mask. Where two parts' masks claim one pixel, the front part owns it — the back
+   part is hidden there in the original.
+3. An edit workflow redraws each part complete on a flat magenta canvas that shows
+   only the part's visible pixels, so the model invents the areas other parts hid.
+   The finished layer is the completion with the part's visible pixels pasted back
+   over it from the original, byte for byte — visible pixels never change.
+4. Pixels no named part claims go to a ``rest`` layer at the back, so the layers
+   (rest first, then the parts in draw order) stack back into the original picture.
+
+Out: one full-canvas PNG per part plus ``rest.png``, a ``stack.png`` of the layers
+composited back together (the proof they align), and ``parts.json`` — each part's
+file, draw order, box and pivot guess (the part pixel nearest the whole figure's
+centre: where a limb meets the body is the joint it turns around), the data an
+engine 2D skeleton (Godot Skeleton2D) imports.
+
+A part the segmentation finds nothing for is a plain-words failure, never a silent
+empty layer. A part whose completion run fails keeps its visible pixels only and
+says so in the report — the rig is still usable, that part just has nothing behind
+its visible area.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from depthdriver.comfy.client import ComfyError
+from depthdriver.drivers import run as runner
+from depthdriver.imaging import _mask
+
+SEGMENT_WORKFLOW = "sam3-segment"
+KEY = (255, 0, 255)
+_SLUG_OK = re.compile(r"[^a-z0-9]+")
+_SPLIT = re.compile(r"[\n,;]+")
+
+
+class CutoutError(ValueError):
+    pass
+
+
+def parse_parts(text: object) -> list[str]:
+    """Part names from the caller's words: split on lines, commas and semicolons,
+    trimmed, empties and repeats dropped (the first spelling wins). The order is
+    the draw order, back to front — it is never re-sorted."""
+    out: list[str] = []
+    for chunk in _SPLIT.split(str(text or "")):
+        name = " ".join(chunk.split())
+        if name and name.lower() not in {p.lower() for p in out}:
+            out.append(name)
+    return out
+
+
+def slug(name: str) -> str:
+    return _SLUG_OK.sub("-", name.lower()).strip("-") or "part"
+
+
+def keyed(image: Image.Image) -> Image.Image:
+    """The picture as RGBA with a real alpha. A fully opaque picture is keyed on
+    its border colour first (the house key), so a character drawn on a flat
+    ground cuts the same way as one saved with transparency."""
+    im = image.convert("RGBA")
+    if im.getextrema()[3][0] == 255:
+        from depthdriver.imaging.key import key_simple
+
+        im, _info = key_simple(im)
+    return im
+
+
+def _clean(mask: np.ndarray) -> np.ndarray:
+    """Drop speck components: anything under a hundredth of the mask's own area
+    (and under 8 px) is segmentation noise, not part of the part."""
+    if not mask.any():
+        return mask
+    n, lab, areas, _touch = _mask.components(mask)
+    keep = [i for i in range(1, n + 1) if areas[i] >= max(8, 0.01 * mask.sum())]
+    return np.isin(lab, keep) if keep else np.zeros_like(mask)
+
+
+def _box(mask: np.ndarray) -> list[int] | None:
+    ys, xs = np.nonzero(mask)
+    if not len(xs):
+        return None
+    return [int(xs.min()), int(ys.min()), int(xs.max()) + 1 - int(xs.min()), int(ys.max()) + 1 - int(ys.min())]
+
+
+def _pivot(mask: np.ndarray, centroid: tuple[float, float]) -> list[int] | None:
+    """The mask pixel nearest the figure's centre — a joint guess, recorded as one."""
+    ys, xs = np.nonzero(mask)
+    if not len(xs):
+        return None
+    d = (xs - centroid[0]) ** 2 + (ys - centroid[1]) ** 2
+    i = int(np.argmin(d))
+    return [int(xs[i]), int(ys[i])]
+
+
+def completion_prompt(part: str) -> str:
+    """What the edit run is asked for, in the shape the edit cases proved: one named
+    change, everything else protected."""
+    return (f"Show only the {part} of this character, complete and whole, including the parts of the "
+            f"{part} that are hidden behind the body. Keep the visible {part} exactly as it is, "
+            f"remove everything else, and keep the background one flat magenta colour.")
+
+
+def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: str = "character",
+              step: str = "animation", subject: str | None = None, client=None, seed: int | None = None,
+              edit_workflow: str | None = None, cancelled=None, progress=None) -> dict:
+    """Run the whole recipe and write the rig under `dest`. Returns the report:
+    {parts: [...parts data...], files, problems, runs: [(plan, path), ...]}.
+
+    `progress` is an optional callable(stage_text, percent) the studio handler
+    wires to its job; the CLI and tests call without it."""
+    def say(text: str, pct: int) -> None:
+        if progress:
+            progress(text, pct)
+
+    parts = [str(p).strip() for p in parts if str(p).strip()]
+    if not parts:
+        raise CutoutError("name the parts first, in back-to-front draw order")
+    if len(parts) > 24:
+        raise CutoutError("at most 24 parts in one rig")
+    dest = Path(dest)
+    work = dest / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        with Image.open(image_path) as im:
+            original = keyed(im)
+            original.load()
+    except (OSError, ValueError):
+        raise CutoutError(f"{Path(image_path).name} is not a picture DepthDriver can open") from None
+    arr = np.asarray(original).astype(np.int32)
+    alpha = arr[:, :, 3]
+    silhouette = alpha >= 128
+    if not silhouette.any():
+        raise CutoutError("the picture has no character in it: every pixel is transparent after keying")
+    ys, xs = np.nonzero(silhouette)
+    centroid = (float(xs.mean()), float(ys.mean()))
+    source = work / "source.png"
+    original.save(source)
+
+    runs: list = []
+    problems: list[str] = []
+    raw: dict[str, np.ndarray] = {}
+    total = len(parts)
+    for i, part in enumerate(parts):
+        say(f"Finding the {part}", 5 + int(40 * i / total))
+        plan = runner.run(game, "segment", workflow=SEGMENT_WORKFLOW, client=client,
+                          dest=work / f"segment-{slug(part)}", type_id=type_id, step=step,
+                          subject=subject, images=[source], prompt=part, seed=seed, cancelled=cancelled)
+        runs.append((plan, plan.dest))
+        with Image.open(plan.dest) as im:
+            mask = np.asarray(im.convert("L")) > 127
+        if mask.shape != silhouette.shape:
+            raise CutoutError(f"the segmentation of the {part} came back at a different size than the picture")
+        raw[part] = _clean(mask)
+        if not raw[part].any():
+            raise CutoutError(f"the segmentation found no {part} in the picture — "
+                              f"check the name against what the picture shows")
+
+    # Front parts own the pixels they share with parts behind them.
+    visible: dict[str, np.ndarray] = {}
+    claimed_front = np.zeros_like(silhouette)
+    for part in reversed(parts):
+        visible[part] = raw[part] & ~claimed_front
+        claimed_front |= raw[part]
+    claimed_any = claimed_front
+
+    entries: list[dict] = []
+    for i, part in enumerate(parts):
+        say(f"Completing the {part}", 50 + int(40 * i / total))
+        vis = visible[part]
+        layer = np.zeros_like(arr)
+        layer[vis] = arr[vis]
+        completed = False
+        canvas = work / f"canvas-{slug(part)}.png"
+        flat = np.zeros_like(arr)
+        flat[:, :] = (KEY[0], KEY[1], KEY[2], 255)
+        flat[vis] = arr[vis]
+        Image.fromarray(flat.astype(np.uint8), "RGBA").convert("RGB").save(canvas)
+        try:
+            plan = runner.run(game, "edit", workflow=edit_workflow, client=client,
+                              dest=work / f"edit-{slug(part)}", type_id=type_id, step=step,
+                              subject=subject, images=[canvas], prompt=completion_prompt(part),
+                              seed=seed, cancelled=cancelled)
+            runs.append((plan, plan.dest))
+            with Image.open(plan.dest) as im:
+                done = keyed(im.convert("RGB"))
+                done.load()
+            done_arr = np.asarray(done).astype(np.int32)
+            if done_arr.shape != arr.shape:
+                done = done.resize(original.size, Image.LANCZOS)
+                done_arr = np.asarray(done).astype(np.int32)
+            comp = done_arr[:, :, 3] >= 128
+            layer[comp] = done_arr[comp]
+            layer[vis] = arr[vis]  # the visible pixels are the original's, byte for byte
+            completed = bool(comp.any())
+        except (ValueError, ComfyError) as exc:
+            problems.append(f"the {part} was not completed ({exc}); its layer holds the visible part only")
+        out = dest / f"{slug(part)}.png"
+        Image.fromarray(layer.astype(np.uint8), "RGBA").save(out)
+        layer_mask = layer[:, :, 3] >= 128
+        entries.append({"name": part, "file": out.name, "order": i,
+                        "box": _box(layer_mask), "pivot": _pivot(vis if vis.any() else layer_mask, centroid),
+                        "completed": completed, "visible_px": int(vis.sum())})
+
+    rest = np.zeros_like(arr)
+    rest_mask = silhouette & ~claimed_any
+    rest[rest_mask] = arr[rest_mask]
+    rest_path = dest / "rest.png"
+    Image.fromarray(rest.astype(np.uint8), "RGBA").save(rest_path)
+
+    say("Stacking the layers back together", 95)
+    stack = Image.fromarray(rest.astype(np.uint8), "RGBA")
+    for entry in entries:
+        with Image.open(dest / entry["file"]) as im:
+            stack.alpha_composite(im.convert("RGBA"))
+    stack_path = dest / "stack.png"
+    stack.save(stack_path)
+    diff = np.abs(np.asarray(stack).astype(np.int32) - arr)
+    worst = int(diff[silhouette].max()) if silhouette.any() else 0
+
+    doc = {"schema": "dd.cutout/1", "source": Path(image_path).name,
+           "canvas": [original.width, original.height],
+           "parts": entries,
+           "rest": {"file": rest_path.name, "order": -1, "box": _box(rest_mask),
+                    "visible_px": int(rest_mask.sum())}}
+    (dest / "parts.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return {"status": "pass" if not problems else "partial", "parts": entries, "rest": doc["rest"],
+            "canvas": doc["canvas"], "stack_max_diff": worst, "problems": problems, "runs": runs,
+            "files": {"parts": [str(dest / e["file"]) for e in entries], "rest": str(rest_path),
+                      "stack": str(stack_path), "data": str(dest / "parts.json")}}
+
+
+__all__ = ["SEGMENT_WORKFLOW", "CutoutError", "build_rig", "completion_prompt", "keyed", "parse_parts", "slug"]
