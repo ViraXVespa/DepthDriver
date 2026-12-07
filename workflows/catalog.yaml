@@ -357,11 +357,13 @@ workflows:
   kind: frames
   needs: gpu
   label: Frames for a flat effect or object
-  file: null
+  file: frames/frames-2d.json
   port: M7
-  family: image
-  vram_mib: null
-  note: Needs a real frames or motion workflow. The old placeholder was not ported.
+  models: {plain: Z-Image Turbo int8 + Fun ControlNet Union, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
+  family: zimage
+  vram_mib: 15777
+  inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
+  note: "Built 2026-12-07 on the guide-redraw stack (its declared family was 'image', from before the family scheme settled; the graph is the zimage one). The flat-subject sibling of guide-redraw: DD:image is the effect or object's one key picture and feeds the Fun ControlNet Union patch directly (DD:strength, saved default 1.0), but the latent is the size the caller asks for (DD:width x DD:height) instead of a guide render's own size, so one run draws a whole strip of frames side by side; DepthDriver slices the strip into frames and lines them up on a baseline (the flatanim action). Loops pin first=last in the prompt, per docs/design/guide-redraw.md. Confirmed live 2026-12-07 through DepthDriver itself (the flatanim action on a vfx subject whose key picture a Klein run made): the strip came back at the asked 1536x256 and sliced into six frames of the burst; peak VRAM 15,777 MiB by a solo-queue poll on the 16 GB card — the guide-redraw stack, as expected: it fits, with little headroom. The prompt shape is the flatanim handler's lesson, recorded there: the recipe's single-still words filled the strip with pictograms, and the strip words alone let the model invent a character as the subject; the subject's own description first, then the strip words, drew the frames."
 - id: guide-redraw
   kind: frames
   needs: gpu
@@ -377,13 +379,13 @@ workflows:
   kind: video
   needs: gpu
   label: Short video from a picture (Wan 2.2 5B)
-  file: null
+  file: video/wan2.2-ti2v-5b.json
   port: M7
-  models: {plain: Wan 2.2 TI2V 5B, files: [wan2.2_vae.safetensors, umt5_xxl_fp8_e4m3fn_scaled.safetensors]}
+  models: {plain: Wan 2.2 TI2V 5B, files: [wan2.2_ti2v_5B_fp16.safetensors, wan2.2_vae.safetensors, umt5_xxl_fp8_e4m3fn_scaled.safetensors]}
   family: wan
-  vram_mib: null
-  vram_est_mib: 14336   # upper end of the docs/VRAM.md estimate, not measured
-  note: Text encoder on the CPU, short clips. Wan 14B does not fit 16 GB. SpriteKiln tested and rejected the 5B (colour-corrupted video on MPS, slower than 14B Q4 + Lightning); evaluate 14B Q4 + Lightning alongside 5B before committing, measured on a real card. SpriteKiln's timings are Apple M5 Pro / MPS — relative costs only.
+  vram_mib: 13809
+  inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: "Built 2026-12-07. DD:image is the start picture (the i2v action prepares one); the latent takes the caller's size (DD:width x DD:height) and the saved length of 49 frames at 24 fps. Text encoder on the CPU (CLIPLoader device), 20 steps, cfg 5, uni_pc / simple, ModelSamplingSD3 shift 8.0. Wan 14B does not fit 16 GB. SpriteKiln tested and rejected the 5B (colour-corrupted video on MPS, slower than 14B Q4 + Lightning); the 14B Q4 + Lightning evaluation names no exact GGUF and no GGUF pack is installed, so it stays unevaluated — the 5B is judged here on the reference card's own runs. Confirmed live 2026-12-07 through DepthDriver itself (dd run video on the seed the i2v action prepared from the knight's approved front): 512x512, 49 frames at 24 fps, the knight coherent through the clip in 2 min 14 s; peak VRAM 13,809 MiB by a solo-queue poll on the 16 GB card. The colour held on this card — no sign of the corruption SpriteKiln saw on MPS."
 # ---- audio ------------------------------------------------------------------------------------
 - id: stable-audio-3
   kind: audio

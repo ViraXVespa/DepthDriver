@@ -6,6 +6,7 @@ import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
 import { buildPage, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
 import { verify } from "./views_verify.js";
+import { smoke } from "./views_smoke.js";
 import { feedback, feedbackSheet } from "./views_feedback.js";
 import { step, subject } from "./views_subject.js";
 import { action, adjust, picture } from "./views_picture.js";
@@ -33,6 +34,7 @@ const ROUTES = [
   [/^\/coverage$/, coverage],
   [/^\/build$/, buildPage],
   [/^\/verify$/, verify],
+  [/^\/smoke$/, smoke],
   [/^\/feedback$/, feedback],
   [/^\/jobs$/, jobsView],
   [/^\/job\/([a-f0-9]+)$/, jobView],
@@ -66,9 +68,9 @@ async function render() {
   // The header shows the game's name like a product name, not a folder name.
   const t = out.title || "DepthDriver";
   title.textContent = app.info && t === app.info.game ? t.replace(/^\w/, (c) => c.toUpperCase()) : t;
-  // Two registers: setup screens (Build, Coverage, Verify) wear the calm
+  // Two registers: setup screens (Build, Coverage, Verify, Smoke) wear the calm
   // console tint; everything else is a making screen.
-  view.dataset.register = ["build", "coverage", "verify"].includes(out.tab) ? "console" : "making";
+  view.dataset.register = ["build", "coverage", "verify", "smoke"].includes(out.tab) ? "console" : "making";
   view.replaceChildren(out.node);
   view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
   backTarget = out.back || "#/";
