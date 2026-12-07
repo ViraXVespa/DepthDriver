@@ -243,8 +243,10 @@ game is rebuilt by the next sweep — so each run's judged outputs are copied
 out of the scratch game into a kept store beside the ledger:
 
 ```
-smoke-artifacts/<case>/latest/    the most recent run's outputs
-smoke-artifacts/<case>/failing/   the most recent failing run's outputs
+smoke-artifacts/<case>/latest/          the most recent run's outputs
+smoke-artifacts/<case>/failing/         the most recent failing run's outputs
+smoke-artifacts/<case>/inputs/          the most recent run's inputs
+smoke-artifacts/<case>/failing-inputs/  the most recent failing run's inputs
 ```
 
 The retention rule is deliberately small — a case keeps at most two runs:
@@ -259,6 +261,29 @@ The retention rule is deliberately small — a case keeps at most two runs:
 A review case's output is the model's answer, kept as a text file. Ledger
 entries reference the kept files by paths relative to the ledger's home, so
 older readers are unaffected — the references are additive fields.
+
+## What it was given
+
+An output can only be judged against what the model was sent, and for
+most cases that includes media: the card an edit rewrote, the guide a
+redraw had to follow, the views a mesh was built from, the materials a
+Wang blend joined. So each run also records its inputs in its ledger
+entry (`inputs`, with `fail_inputs` kept for the failing run under the
+same rule as the failing outputs): copies of the very files it consumed,
+each with its `role` — the plain words for what the file was to the run
+("The test card", "The guide it had to follow", "The first frame"). For
+workflow cases the inputs are the fixture files the case's definition
+feeds, captured as the run is set up; for action cases they are what the
+case's setup jobs made and fed forward (the tile pictures a Wang run
+blends, the still a body is built from). The copies matter: the fixtures
+live in the sweep's scratch area and an action's pictures in its scratch
+game, so a reference to the original would show whatever a later sweep
+rebuilt, not what this run ate. A case that is fed no media (a still, a
+sound) records an empty list — a recorded fact, distinct from an entry
+with no `inputs` field at all, which predates input recording and says
+nothing: the Smoke page words that plainly ("The reference media wasn't
+recorded for this run") and never reconstructs an input from the case
+definition, whose fixtures may have changed since.
 
 ## What was asked
 
@@ -300,6 +325,13 @@ opens it; no part of the prompt shows in a summary line. The failing run
 keeps its own fold. A run with no recorded request gets a plain line
 saying the prompt wasn't recorded for it, and the case wears the
 "prompt not recorded — redo queued" badge until its redo lands.
+
+And beside the outputs sit the run's **inputs** — "What it was given":
+the recorded reference media, each under its role, at a size where the
+input and the output can be compared by eye. In a comparison group
+(same ask, several models) the inputs are the group's own — every member
+was fed the same media — so they show once, at the group, not once per
+model. The failing run keeps its inputs beside its outputs the same way.
 
 The page is a viewer: runs still start from `dd smoke` (or the background
 watcher), because a run needs the card to itself in a way a page visit

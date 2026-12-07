@@ -1113,6 +1113,46 @@ class RunnerFakeTests(unittest.TestCase):
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
 
+    def test_edit_case_records_the_card_it_was_given(self):
+        outcome = self._run("workflow:qwen-int8-edit")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome["results"][0])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8-edit"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
+                         [("The test card", "card.png")])
+        self.assertIsNotNone(artifacts_mod.locate(entry["inputs"][0], self.ledger_file))
+        self.assertEqual(entry["fail_inputs"], [])
+
+    def test_still_case_records_that_it_was_fed_nothing(self):
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertIn("inputs", entry)
+        self.assertEqual(entry["inputs"], [])
+
+    def test_refine_case_records_its_picture_and_mesh(self):
+        self._run("workflow:hi3d-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:hi3d-int8"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
+                         [("The picture it refined from", "silhouette.png"),
+                          ("The mesh it worked on", "figure-mesh.glb")])
+
+    def test_failing_case_keeps_what_it_was_given(self):
+        # The fake's output does not follow the guide, so the guide judge
+        # fails the run — and the failing run's guide is kept with it.
+        outcome = self._run("workflow:guide-redraw")
+        self.assertEqual(outcome["results"][0]["verdict"], "fail", outcome["results"][0])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:guide-redraw"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["fail_inputs"]],
+                         [("The guide it had to follow", "guide.png")])
+        self.assertIsNotNone(artifacts_mod.locate(entry["fail_inputs"][0], self.ledger_file))
+
+    def test_wang_case_records_what_its_setups_made(self):
+        self._run("action:wang")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:wang"]
+        self.assertTrue(entry["inputs"], entry)
+        self.assertTrue(all(r["role"] == "Made by a setup job, then fed to this action"
+                            for r in entry["inputs"]))
+        for ref in entry["inputs"]:
+            self.assertIsNotNone(artifacts_mod.locate(ref, self.ledger_file))
     def test_picture_operation_cases_pass(self):
         """The picture-operation cases end to end against the fake: the
         handlers are programmatic, so each runs for real in process and
@@ -1126,6 +1166,7 @@ class RunnerFakeTests(unittest.TestCase):
                                        progress=lambda s: None, scratch_base=self.base / "run")
         for row in outcome["results"]:
             self.assertEqual(row["verdict"], "pass", row)
+
 
     def test_skipped_case_is_reported_not_recorded(self):
         outcome = self._run("workflow:qwen-bf16")
@@ -1417,6 +1458,54 @@ class ArtifactTests(unittest.TestCase):
                                 ("..--..", "latest", "a.png")):
             with self.assertRaises(ValueError, msg=(key, slot, name)):
                 artifacts_mod.resolve(key, slot, name, self.ledger_file)
+
+    def _keep_inputs(self, verdict, labelled, prev=None):
+        return artifacts_mod.keep_inputs("workflow:demo", labelled, verdict, prev,
+                                         ledger_file=self.ledger_file)
+
+    def test_input_refs_carry_their_role_and_resolve(self):
+        fields = self._keep_inputs("pass", [("The test card", self._made("card.png")),
+                                            ("The mask", self._made("mask.png"))])
+        by_name = {r["name"]: r for r in fields["inputs"]}
+        self.assertEqual(by_name["card.png"]["role"], "The test card")
+        self.assertEqual(by_name["card.png"]["kind"], "image")
+        self.assertEqual(by_name["card.png"]["slot"], "inputs")
+        self.assertEqual(by_name["card.png"]["path"],
+                         "smoke-artifacts/workflow--demo/inputs/card.png")
+        self.assertTrue(artifacts_mod.file_url(by_name["mask.png"]).startswith("/api/studio/smoke-file?"))
+        got = artifacts_mod.resolve("workflow--demo", "inputs", "card.png", self.ledger_file)
+        self.assertEqual(got.name, "card.png")
+        self.assertEqual(fields["fail_inputs"], [])
+
+    def test_inputs_follow_the_output_retention_rule(self):
+        card = [("The test card", self._made("card.png"))]
+        failed = self._keep_inputs("fail", card)
+        self.assertEqual([r["name"] for r in failed["fail_inputs"]], ["card.png"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # An unjudged run replaces the latest inputs but leaves the kept
+        # failing ones in place.
+        unjudged = self._keep_inputs("unjudged", [("The guide it had to follow",
+                                                   self._made("guide.png"))], prev=failed)
+        self.assertEqual([r["name"] for r in unjudged["inputs"]], ["guide.png"])
+        self.assertEqual(unjudged["fail_inputs"], failed["fail_inputs"])
+        self.assertEqual(self._slot("inputs"), ["guide.png"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # A pass supersedes: the kept failing inputs go away.
+        passed = self._keep_inputs("pass", card, prev=unjudged)
+        self.assertEqual(passed["fail_inputs"], [])
+        self.assertEqual(self._slot("failing-inputs"), [])
+
+    def test_interrupted_run_carries_inputs_and_fed_nothing_records_empty(self):
+        first = self._keep_inputs("pass", [("The test card", self._made("card.png"))])
+        carried = self._keep_inputs("interrupted", None, prev=first)
+        self.assertEqual(carried["inputs"], first["inputs"])
+        self.assertEqual(carried["fail_inputs"], first["fail_inputs"])
+        self.assertEqual(self._slot("inputs"), ["card.png"])
+        # A run that was fed nothing records an empty list — a recorded
+        # fact, not a missing record — and the old copies go.
+        empty = self._keep_inputs("pass", [], prev=carried)
+        self.assertEqual(empty["inputs"], [])
+        self.assertEqual(self._slot("inputs"), [])
 
 
 class WatchFakeComfy(FakeComfy):
