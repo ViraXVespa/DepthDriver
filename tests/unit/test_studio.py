@@ -487,7 +487,8 @@ class Guards(unittest.TestCase):
         self.assertNotIn("tile", unwired)
         self.assertNotIn("wang", unwired)
         self.assertNotIn("guide-redraw", unwired)
-        self.assertIn("sound", unwired)
+        self.assertNotIn("sound", unwired)
+        self.assertIn("preview", unwired)
         # Export is real in M1: with every step approved it writes the game contract.
         w.finish("gold", "start")
         w.fill("gold", w.row("gold", "art"))
@@ -495,11 +496,19 @@ class Guards(unittest.TestCase):
         doc["sections"]["stats"]["data"] = {"value": 3}
         doc.setdefault("studio", {}).setdefault("steps", {})["art"] = {"done_at": "2026-01-01T00:00:00"}
         api.b.store.save(doc, propagate=False)
-        # An action nobody has ported yet still answers "Not set up yet" in real mode.
+        # Sound is wired in real mode now (M8): a job for it passes the
+        # "Not set up yet" gate and is refused plainly by the field check
+        # instead — the cue is required and this call gives none.
         code, out = w.call("POST", "/jobs", {"cmd": "sound", "subject": "gold", "step": "stats", "args": {}})
-        self.assertEqual(code, 501)
-        self.assertEqual(out["not_wired"], "action:sound")
-        self.assertIn("Not set up yet", out["error"])
+        self.assertEqual(code, 400)
+        self.assertIn("Cue is required", out["error"])
+        # Preview is the one action nobody has ported yet: its dispatch still
+        # answers "Not set up yet" (the WiredActions guard holds the dispatch
+        # and the catalog together for every action).
+        from depthdriver.studio.backend import NotWired
+
+        with self.assertRaises(NotWired):
+            api.b.body_for("preview", "gold", {})
         doc = api.b.store.load("gold")
         doc.setdefault("studio", {}).setdefault("steps", {})["stats"] = {"done_at": "2026-01-01T00:00:00"}
         api.b.store.save(doc, propagate=False)
