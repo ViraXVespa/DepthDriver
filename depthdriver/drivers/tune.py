@@ -9,6 +9,11 @@ instead of editing. The report (report.json + report.md next to the turns) keeps
 (turn N was made with seed + N), so a tune can be repeated from the record; ``comfy_editor`` takes
 the same seed and moves it on by one each turn.
 
+With ``source`` (the picture the tune started from), each turn's still is also compared with the
+source's silhouette — lean, leg gap, body centre — and a turn that drifted earns one small match
+sentence in the report. A sentence is said once per run, and never for a reading the checklist
+already failed on that turn: it names the drift, it does not drive an edit.
+
 ``review(path) -> {verdict, failed, checks, [clauses], [proportion]}`` and
 ``edit(prompt, negatives, turn, current_path, target_path) -> path`` are callables, so the loop runs without a
 model; ``comfy_editor`` builds the real edit from the catalog's edit workflow (drivers/run.py).
@@ -38,7 +43,8 @@ def edit_prompt(adds: list[str]) -> str:
 
 def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Callable[[Path], dict], edit: Callable,
              *, turns: int = DEFAULT_TURNS, first_review: dict | None = None, gates: dict | None = None,
-             seed: int | None = None, cancelled: Callable[[], bool] | None = None) -> dict:
+             seed: int | None = None, source: Path | None = None,
+             cancelled: Callable[[], bool] | None = None) -> dict:
     """Drive review and an edit of the current still until pass, hold, rebuild, error, or the turn limit.
 
     `seed` is the seed the starting picture was made with. Each step records the seed the picture it
@@ -62,6 +68,7 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
                     "image": "turn-0.png", "steps": [],
                     **({"seed": seed} if seed is not None else {})}
     made = 0
+    noted: set[str] = set()  # source-match readings already sentenced on an earlier turn
     while True:
         if cancelled and cancelled():
             raise ComfyCancelled("Cancelled")
@@ -73,6 +80,12 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
         step = _step(len(report["steps"]), current.name, reviewed)
         if seed is not None:
             step["seed"] = seed + step["turn"]
+        if source is not None:
+            drifted = [m for m in proportion.source_match(source, current)
+                       if m["id"] not in noted and m["id"] not in failed]
+            if drifted:
+                step["match"] = [m["sentence"] for m in drifted]
+                noted.update(m["id"] for m in drifted)
         report["steps"].append(step)
         report["image"] = current.name
         replace = None
@@ -175,6 +188,8 @@ def _write_report(dest: Path, report: dict) -> None:
         for cid, reason in (step.get("reasons") or {}).items():
             if reason:
                 lines.append(f"- {cid}: {reason}")
+        for line in step.get("match") or []:
+            lines.append(f"Source match: {line}")
         action = step.get("action") or ""
         note = step.get("note") or ""
         if action or note:
