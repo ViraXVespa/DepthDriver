@@ -70,11 +70,14 @@ def slug(name: str) -> str:
 
 
 def keyed(image: Image.Image) -> Image.Image:
-    """The picture as RGBA with a real alpha. A fully opaque picture is keyed on
-    its border colour first (the house key), so a character drawn on a flat
-    ground cuts the same way as one saved with transparency."""
+    """The picture as RGBA with a real alpha. A picture with no real alpha is
+    keyed on its border colour first (the house key), so a character drawn on
+    a flat ground cuts the same way as one saved with transparency. "No real
+    alpha" includes the near-opaque alpha some workflows save (every value in
+    the 250s, never near 0): that is not a cutout, and treating it as one
+    makes the whole rectangle the silhouette."""
     im = image.convert("RGBA")
-    if im.getextrema()[3][0] == 255:
+    if im.getextrema()[3][0] >= 240:
         from depthdriver.imaging.key import key_simple
 
         im, _info = key_simple(im)
@@ -138,7 +141,7 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
     work.mkdir(parents=True, exist_ok=True)
     try:
         with Image.open(image_path) as im:
-            was_opaque = im.convert("RGBA").getextrema()[3][0] == 255
+            was_opaque = im.convert("RGBA").getextrema()[3][0] >= 240
             original = keyed(im)
             original.load()
     except (OSError, ValueError):
@@ -227,6 +230,9 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
             layer[cy0:cy1, cx0:cx1][comp] = done_arr[comp]
             layer[vis] = arr[vis]  # the visible pixels are the original's, byte for byte
             completed = bool(comp.any())
+            if not completed:
+                problems.append(f"the {part}'s completion came back empty — the edit model returned "
+                                f"only the flat key colour, no part; its layer holds the visible part only")
         except (ValueError, ComfyError) as exc:
             problems.append(f"the {part} was not completed ({exc}); its layer holds the visible part only")
         out = dest / f"{slug(part)}.png"

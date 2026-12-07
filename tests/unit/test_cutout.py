@@ -40,9 +40,10 @@ class FakeRunner:
     """Stands in for drivers.run.run: segmentation returns the part's raw mask;
     the edit returns the part's full extent in its colour on magenta."""
 
-    def __init__(self, fail_edit: bool = False, empty: str | None = None):
+    def __init__(self, fail_edit: bool = False, empty: str | None = None, blank_edit: bool = False):
         self.fail_edit = fail_edit
         self.empty = empty
+        self.blank_edit = blank_edit
         self.calls: list[tuple[str, str]] = []
 
     def run(self, game, kind, **kw):
@@ -60,6 +61,13 @@ class FakeRunner:
         if kind == "edit":
             if self.fail_edit:
                 raise ValueError("the edit model refused")
+            if self.blank_edit:
+                with Image.open(kw["images"][0]) as src:
+                    size = src.size
+                out = dest / "edit.png"
+                Image.new("RGB", size, MAGENTA).save(out)
+                return SimpleNamespace(dest=out, used={}, composed={"prompt": prompt},
+                                       workflow={"id": "fake-edit"})
             with Image.open(kw["images"][0]) as src:
                 canvas = np.asarray(src.convert("RGB")).astype(int)
             flat = np.all(np.abs(canvas - np.array(MAGENTA)) <= 12, axis=2)
@@ -156,6 +164,14 @@ class BuildRig(unittest.TestCase):
             self.assertEqual(im.convert("RGBA").getpixel((50, 50)), BLUE + (255,))
         self.assertEqual(report["stack_max_diff"], 0)
 
+    def test_an_empty_completion_is_named(self):
+        report = self.build(FakeRunner(blank_edit=True))
+        self.assertEqual(report["status"], "partial")
+        self.assertEqual(len(report["problems"]), 3)
+        self.assertTrue(all("came back empty" in p for p in report["problems"]), report["problems"])
+        self.assertFalse(any(p["completed"] for p in report["parts"]))
+        self.assertEqual(report["stack_max_diff"], 0)  # visible-only layers still stack exactly
+
     def test_a_part_with_no_pixels_of_its_own_is_named(self):
         with mock.patch.dict(RAW, {"inner": (45, 35, 55, 45), "outer": (40, 30, 62, 80)}):
             report = self.build(FakeRunner(), parts=["inner", "outer"])
@@ -181,6 +197,15 @@ class Keyed(unittest.TestCase):
         out = cutout.keyed(im)
         self.assertEqual(out.getpixel((0, 0))[3], 0)
         self.assertEqual(out.getpixel((20, 20)), BLUE + (255,))
+
+    def test_near_opaque_alpha_is_not_a_cutout(self):
+        # Some workflows save an alpha that never drops under the 250s: not a
+        # real cutout, so the ground is keyed away all the same.
+        im = Image.new("RGBA", (40, 40), MAGENTA + (252,))
+        ImageDraw.Draw(im).rectangle([10, 10, 30, 30], fill=BLUE + (252,))
+        out = cutout.keyed(im)
+        self.assertEqual(out.getpixel((0, 0))[3], 0)
+        self.assertEqual(out.getpixel((20, 20))[:3], BLUE)  # the square survives the keying
 
     def test_transparent_picture_passes_through(self):
         im = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
