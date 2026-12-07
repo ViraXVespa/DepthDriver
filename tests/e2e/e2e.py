@@ -822,6 +822,55 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("53-build-setups-smoke", full=True)
     r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
+    def live_updates():
+        # The pages keep themselves up to date while open (live.js): a change
+        # made somewhere else — here, through the API, standing in for the
+        # watcher or another window — shows up without a reload, and nothing
+        # the person is doing on the page is disturbed by the update.
+        data = r.api("/smoke")[1]
+        case = next(row["case"] for row in data["workflows"] if row.get("case"))
+        go("/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        pg.evaluate("window.__liveMark = 1")
+        # A fold opened by hand must still be open after the update lands.
+        actions = pg.locator("details.verify-group", has_text="Actions").first
+        if not actions.evaluate("d => d.open"):
+            actions.locator("summary").click()
+        assert actions.evaluate("d => d.open"), "the Actions group would not open"
+        st, out = r.api("/smoke/notes", {"case": case, "text": "A note from another window, arriving on its own.", "flagged": True})
+        assert st == 200, out
+        pg.wait_for_selector("text=A note from another window, arriving on its own.", timeout=20000)
+        assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
+        assert actions.evaluate("d => d.open"), "the update closed a fold the person had opened"
+        # Words half-typed are never redrawn over: while a draft sits in a
+        # note box, updates wait; once the box is clear, they land.
+        box = pg.locator(".smoke-notes textarea").first
+        box.fill("A draft that must not be lost")
+        pg.evaluate("document.activeElement.blur()")
+        st, out = r.api("/smoke/notes", {"case": case, "text": "A second note, posted while a draft was being typed.", "flagged": False})
+        assert st == 200, out
+        pg.wait_for_timeout(8000)
+        assert box.input_value() == "A draft that must not be lost", "an update overwrote a half-typed note"
+        assert "A second note, posted while a draft was being typed." not in pg.inner_text("#view"), \
+            "an update landed over a half-typed note"
+        box.fill("")
+        pg.wait_for_selector("text=A second note, posted while a draft was being typed.", timeout=20000)
+        assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
+        shot("54-smoke-live", full=True)
+        # Verify keeps up the same way: a mark made through the API moves
+        # the count on the open page.
+        before = r.api("/verify")[1]
+        assert before["pending"], "nothing pending to verify"
+        go("/verify")
+        pg.wait_for_selector("text=still to check")
+        pg.evaluate("window.__liveMark = 1")
+        row = before["pending"][0]
+        st, out = r.api("/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
+        assert st == 200, out
+        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} checked", timeout=20000)
+        assert pg.evaluate("window.__liveMark") == 1, "the Verify page reloaded instead of updating in place"
+    r.step("live updates: pages show changes from elsewhere on their own, drafts and folds untouched", live_updates)
+
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the
         # animation step with keyframes/rig/sheet on both games — hero on the minigame, boss on
