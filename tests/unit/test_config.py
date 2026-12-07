@@ -385,13 +385,14 @@ class Catalogs(unittest.TestCase):
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
 
-        # M1 and M2 are done; M3 is in progress (studio-drivers still has unwired
-        # actions); M10 is the current phase, also in progress; M4 and later are
-        # planned, blank.
+        # M1, M2 and M10 are done (M10's pieces all landed); M3 is in progress
+        # (studio-drivers still has unwired actions); M4, M5 and M6 are in
+        # progress (their batches landed; deferred or single items remain);
+        # M7, M8 and M9 are planned, blank.
         self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4", "M10")],
-                         ["Done", "Done", "In Progress", "", "In Progress"])
+                         ["Done", "Done", "In Progress", "In Progress", "Done"])
         self.assertEqual([buildlist.milestone_state(m) for m in ("M5", "M6", "M7", "M8", "M9")],
-                         ["", "", "", "", ""])
+                         ["In Progress", "In Progress", "", "", ""])
         self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
         states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
         self.assertEqual(states["studio-drivers"], "in-progress")
