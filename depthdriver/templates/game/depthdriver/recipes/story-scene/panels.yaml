@@ -1,0 +1,12 @@
+# Default prompt for story-scene / panels. The style lock in depthdriver.toml goes in front of it.
+# A panel run replaces this prompt with the panel row's own words (its framing and
+# description, the player-character framing, and the cast's identity words); this text
+# is the step's standard description and the fallback for a run that names no panel.
+schema: dd.recipe/1
+role: place
+prompt: A story scene panel, one staged moment, staged and lit like a film still.
+negative: pixel art, game sprite, flat magenta background, icon, screenshot, text, letters, watermark, border, frame
+model: null
+# Panels are wide frames, not square sprites: the scene type's own cinematic
+# frame size. A run's own size or settings win over this; see drivers/run.py.
+size: 1280x720
