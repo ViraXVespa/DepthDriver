@@ -10,6 +10,7 @@ use**. Summary as of December 2026; the linked page is what counts.
 | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | fast pictures | Apache-2.0 | |
 | [Krea 2 Turbo](https://huggingface.co/krea/Krea-2-Turbo) | pictures | Krea 2 Community License | Revenue limit, naming and attribution rules; gated download. |
 | [Stable Diffusion XL base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | pictures, edits | CreativeML Open RAIL++-M License | Use restrictions apply (no illegal or harmful use). The default of the three Stable Diffusion versions. |
+| [Stable Diffusion XL Turbo](https://huggingface.co/stabilityai/sdxl-turbo) | pictures | Stability AI Community License | Free under a revenue limit; commercial use above it needs an enterprise license. SDXL distilled for fast 512×512 drafts: four passes, guidance off, no negative prompt. |
 | [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | pictures, edits | CreativeML Open RAIL-M License | Use restrictions apply (no illegal or harmful use). The smallest picture setup; softer at large sizes. |
 | [Stable Diffusion 3.5 Medium](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium) | pictures, edits | Stability AI Community License | Free under a revenue limit; commercial use above it needs an enterprise license. Gated download: the license must be accepted first. |
 | [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | picture checks | Apache-2.0 | |
