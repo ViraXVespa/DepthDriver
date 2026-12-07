@@ -876,10 +876,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # The same for a comparison group opened by hand inside its category.
         edit_cat = pg.locator('details.verify-group[data-group="kind:edit"]')
         if not edit_cat.evaluate("d => d.open"):
-            edit_cat.locator("summary").click()
+            edit_cat.locator(":scope > summary").click()
         grp = pg.locator('details.smoke-group[data-group="kind:edit/compare:1"]')
         if not grp.evaluate("d => d.open"):
-            grp.locator("summary").click()
+            grp.locator(":scope > summary").click()
         assert grp.evaluate("d => d.open"), "the edit comparison group would not open"
         st, out = r.api("/smoke/notes", {"case": case, "text": "A note from another window, arriving on its own.", "flagged": True})
         assert st == 200, out
