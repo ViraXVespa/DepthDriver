@@ -638,6 +638,44 @@ class WatchTests(unittest.TestCase):
         self.assertTrue(any("could not run" in line for line in self.lines), self.lines)
         self.assertEqual(outcome["ran"], 1)
 
+    def test_a_failed_case_is_set_aside_not_retried_in_a_loop(self):
+        """A recorded fail is owed by design, but the watch must not spin
+        on it: after action:tile fails, the watch moves on to the next
+        owed case and never comes back to tile this session."""
+        watcher = self._make_watcher()
+        self._only(watcher, "action:tile", "workflow:qwen-int8")
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def stub(selected, **kw):
+            case = selected[0]
+            calls.append(case.id)
+            if case.id == "action:tile":
+                ledger_mod.record(case.id, {
+                    "at": ledger_mod.now_iso(), "verdict": "fail",
+                    "fingerprint": case.fingerprint, "seconds": 0.5,
+                    "vram_mib": None, "measurements": {},
+                    "problems": ["stub failure"], "notProven": [],
+                }, kw["ledger_file"])
+                return {"results": [{"case": case.id, "verdict": "fail"}],
+                        "changes": 0, "changes_unscheduled": 0}
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "each has been tried this session" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = stub
+            watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["action:tile", "workflow:qwen-int8"])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(coverage_mod.case_state(self._case("action:tile"), doc), "fail")
+
     def test_clean_stop_during_the_gate_runs_nothing(self):
         watcher = self._make_watcher(idle_seconds=30)
         self._only(watcher, "workflow:qwen-int8")
