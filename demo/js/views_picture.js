@@ -58,6 +58,7 @@ export async function picture({ params, query }) {
   const statsLine = h("span", {}, "");
   const media = pic.kind === "mesh" ? viewer(fileUrl(pic.path, pic.mtime), (t) => { statsLine.textContent = t; })
     : pic.kind === "sound" ? h("audio", { controls: true, src: fileUrl(pic.path, pic.mtime), style: { width: "100%" } })
+    : pic.kind === "video" ? h("video", { controls: true, src: fileUrl(pic.path, pic.mtime), style: { width: "100%" } })
     : h("img", { class: "big-img", src: fileUrl(pic.path, pic.mtime), alt: pic.kind === "clip" ? "animation" : "picture" });
   const mediaWrap = h("div", { class: "media-wrap", style: { margin: "8px 0" } }, media, stamp);
   const nav = (d) => { const x = pics[idx + d]; if (x) go(picHref(sid, stepId, x.path)); };
