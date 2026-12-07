@@ -3270,7 +3270,7 @@ class SmokeInputsPage(unittest.TestCase):
         shutil.rmtree(self.td, ignore_errors=True)
         cleanup(self.root)
 
-    def _record(self, with_inputs: bool):
+    def _record(self, with_inputs: bool, fingerprint: str | None = None):
         from PIL import Image
 
         from depthdriver.smoke import artifacts as artifacts_mod
@@ -3289,7 +3289,7 @@ class SmokeInputsPage(unittest.TestCase):
                 ledger_file=self.ledger_file))
         entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
                  "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.5,
-                 "vram_mib": 9059, "fingerprint": self.case.fingerprint,
+                 "vram_mib": 9059, "fingerprint": fingerprint or self.case.fingerprint,
                  "measurements": {}, "problems": [], "notProven": [], **fields}
         ledger_mod.record(self.CASE, entry, self.ledger_file)
 
@@ -3302,6 +3302,7 @@ class SmokeInputsPage(unittest.TestCase):
         self.assertEqual(status, 200)
         row = self._row(data)
         self.assertTrue(row["expects_inputs"])
+        self.assertTrue(row["entry_current"])
         (ref,) = row["entry"]["inputs"]
         self.assertEqual(ref["role"], "The test card")
         self.assertTrue(ref["exists"], ref)
@@ -3310,6 +3311,20 @@ class SmokeInputsPage(unittest.TestCase):
         self.assertEqual(path.read_bytes(),
                          (Path(self.td) / "smoke-artifacts" / "workflow--klein-base-4b-edit"
                           / "inputs" / "card.png").read_bytes())
+
+    def test_an_entry_from_a_different_shape_is_marked_not_current(self):
+        """A run recorded under a different shape of the case — the
+        definition changed after the run, wherever the run was made —
+        still reaches the page as a record, inputs and all, but the row
+        marks it not current, so the page never presents that shape's
+        kept inputs as what this test, as it now stands, was fed."""
+        self._record(with_inputs=True, fingerprint="recorded-under-a-different-shape")
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = self._row(data)
+        self.assertEqual(row["state"], "stale")
+        self.assertFalse(row["entry_current"])
+        self.assertEqual(row["entry"]["inputs"][0]["role"], "The test card")
 
     def test_an_entry_from_before_recording_carries_no_inputs(self):
         self._record(with_inputs=False)

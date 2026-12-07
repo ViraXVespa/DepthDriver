@@ -845,6 +845,47 @@ class LedgerCoverageTests(unittest.TestCase):
         doc = {"cases": {self.case.id: old}}
         self.assertEqual(coverage_mod.case_state(self.case, doc), "stale")
 
+    def test_coverage_marks_an_entry_recorded_under_a_different_shape(self):
+        """An entry's kept media only stands for the case when the entry
+        was recorded under the case's current shape. Coverage marks each
+        row entry_current by comparing the entry's fingerprint with the
+        case's, so the Smoke page can refuse to present a different
+        shape's kept inputs — a run of a redefined case, made anywhere —
+        as what the case, or a whole comparison group sharing its ask,
+        was fed. The entry itself is never altered or dropped: only its
+        currency is marked."""
+        fed = self._entry(self.case)
+        fed["inputs"] = [{"name": "silhouette.png", "kind": "image", "slot": "inputs",
+                          "path": "smoke-artifacts/workflow--klein-base-4b/inputs/silhouette.png",
+                          "role": "The picture it started from"}]
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {self.case.id: fed}})
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertTrue(row["entry_current"])
+        foreign = {**fed, "fingerprint": "recorded-under-a-different-shape"}
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {self.case.id: foreign}})
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "stale")
+        self.assertFalse(row["entry_current"])
+        self.assertEqual(row["entry"]["inputs"], fed["inputs"])
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertFalse(row["entry_current"])
+        # The incident's exact shape: a still whose definition feeds no
+        # picture, carrying a silhouette input recorded under a shape
+        # that did feed one. The row's ask stays words-only and the
+        # entry is marked not current, so nothing may present the
+        # silhouette as the still's — or its group's — input.
+        zimage = next(c for c in self.cases if c.id == "workflow:zimage-turbo")
+        zfed = self._entry(zimage)
+        zfed["inputs"] = [{"name": "silhouette.png", "kind": "image", "slot": "inputs",
+                           "path": "smoke-artifacts/workflow--zimage-turbo/inputs/silhouette.png",
+                           "role": "The picture it started from"}]
+        zfed["fingerprint"] = "a-redefined-shape-from-elsewhere"
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {zimage.id: zfed}})
+        zrow = next(r for r in cov["workflows"] if r["id"] == "zimage-turbo")
+        self.assertEqual(zrow["ask"]["pictures"], [])
+        self.assertFalse(zrow["entry_current"])
+
     def test_record_and_load_roundtrip(self):
         ledger_mod.record(self.case.id, self._entry(self.case), self.file)
         doc = ledger_mod.load(self.file)
