@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import tempfile
 import threading
 import time
 import unittest
@@ -2647,6 +2648,138 @@ class PlainWordsAndGroups(unittest.TestCase):
     def test_info_carries_role_abouts(self):
         info = self.backend.info()
         self.assertEqual(info["role_about"]["isolated"], "One subject on a flat magenta field.")
+
+
+class SmokePage(unittest.TestCase):
+    """The Smoke page: the machine's smoke ledger served as coverage, with
+    each entry's kept outputs attached and servable — and practice mode
+    showing none of the machine's real results."""
+
+    CASE = "workflow:klein-base-4b"
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-page-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+        from depthdriver.smoke import artifacts as artifacts_mod
+        from depthdriver.smoke import cases as cases_mod
+
+        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+        src = Path(self.td) / "made.png"
+        from PIL import Image
+
+        Image.new("RGB", (32, 32), (200, 40, 40)).save(src)
+        self.fields = artifacts_mod.keep(self.CASE, [src], "pass", None,
+                                         at="2026-12-07T05:00:00-06:00", ledger_file=self.ledger_file)
+        self._record("pass", self.case.fingerprint)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _record(self, verdict, fingerprint):
+        from depthdriver.smoke import ledger as ledger_mod
+
+        entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": verdict, "seconds": 33.9,
+                 "vram_mib": 9059, "fingerprint": fingerprint,
+                 "measurements": {"saturation": 0.882}, "problems": [], "notProven": [],
+                 **self.fields}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+
+    def _row(self, data):
+        return next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+
+    def test_page_shows_the_run_and_its_kept_output(self):
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = self._row(data)
+        self.assertEqual(row["state"], "pass")
+        self.assertGreaterEqual(data["covered"], 1)
+        ref = row["entry"]["artifacts"][0]
+        self.assertTrue(ref["exists"], ref)
+        self.assertIn("smoke-file", ref["url"])
+        self.assertEqual(row["entry"]["machine"], "testbox")
+        self.assertEqual(row["entry"]["measurements"]["saturation"], 0.882)
+
+    def test_changed_case_reads_stale(self):
+        self._record("pass", "some older fingerprint")
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(self._row(data)["state"], "stale")
+
+    def test_missing_kept_file_degrades_to_a_note(self):
+        (Path(self.td) / self.fields["artifacts"][0]["path"]).unlink()
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertFalse(self._row(data)["entry"]["artifacts"][0]["exists"])
+
+    def test_kept_file_is_served_and_paths_are_guarded(self):
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        url = self._row(data)["entry"]["artifacts"][0]["url"]
+        server = make_server(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+
+            def get(path):
+                c = HTTPConnection("127.0.0.1", port, timeout=10)
+                c.request("GET", path)
+                r = c.getresponse()
+                return r.status, r.read()
+
+            status, body = get(url)
+            self.assertEqual(status, 200)
+            self.assertEqual(body, (Path(self.td) / self.fields["artifacts"][0]["path"]).read_bytes())
+            self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=missing.png")[0], 404)
+            self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=..%2F..%2Fsmoke.json")[0], 404)
+            self.assertEqual(get("/api/studio/smoke-file?case=..--..&slot=latest&name=x.png")[0], 404)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_practice_mode_shows_no_machine_results(self):
+        sim = make_api(load_game(self.root), True)
+        status, data = sim.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(self._row(data)["state"], "never")
+        self.assertEqual(data["covered"], 0)
+        from depthdriver.studio.backend import ApiError
+
+        with self.assertRaises(ApiError):
+            sim.b.resolve_smoke_file("workflow--klein-base-4b", "latest", "made.png")
+
+    def _setup_smoke(self, api):
+        _, info = api.handle("GET", "/api/studio/info", {})
+        return info["registry"]["setups"]
+
+    def test_build_picker_reads_smoke_state_from_the_ledger(self):
+        """The model picker's setups annotate themselves from the ledger:
+        the seeded pass shows as passed with its time, an unrun setup as
+        never run, and a setup with no workflow file as having no case.
+        Nothing is stored on the setup itself — the ledger is the record."""
+        setups = self._setup_smoke(self.api)
+        self.assertEqual(setups["klein-base-4b"]["smoke"],
+                         {"state": "pass", "at": "2026-12-07T05:00:00-06:00", "verdict": "pass"})
+        self.assertEqual(setups["sdxl"]["smoke"]["state"], "never")
+        self.assertIsNone(setups["sdxl"]["smoke"]["at"])
+        self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
+
+    def test_build_picker_shows_stale_when_the_case_changed(self):
+        self._record("pass", "some older fingerprint")
+        setups = self._setup_smoke(self.api)
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "stale")
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["verdict"], "pass")
+
+    def test_practice_picker_shows_nothing_run(self):
+        sim = make_api(load_game(self.root), True)
+        setups = self._setup_smoke(sim)
+        self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "never")
+        self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
 
 
 if __name__ == "__main__":

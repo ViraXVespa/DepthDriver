@@ -6,7 +6,11 @@ with a schema id, written atomically, holding only real entries.
 An entry per case: when it ran, on which machine and profile, the verdict,
 the key measurements, the wall time, the peak VRAM when the poll completed,
 and the case's fingerprint at run time — the fingerprint is what makes
-staleness a comparison instead of a guess.
+staleness a comparison instead of a guess. An entry also carries `artifacts`
+(the kept outputs of its own run) and, while one is kept, `fail_artifacts`
+plus `fail_at` (the most recent failing run's outputs — see
+smoke/artifacts.py for the retention rule). Both are additive: readers that
+predate them simply do not show the outputs.
 """
 from __future__ import annotations
 
