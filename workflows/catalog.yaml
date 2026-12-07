@@ -149,7 +149,7 @@ workflows:
   family: krea
   vram_mib: 14449
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:lora, DD:lora_strength, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
-  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one. Measured peak 14,449 MiB at 512x512 on the 16 GB card (2026-12-06) — three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed.
+  note: The pictures go in as references (up to three, wired into the text encode) and the model generates a fresh picture from them plus the prompt — a repaint by reference, not a pixel-preserving edit. CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one. Measured peak 14,449 MiB at 512x512 on the 16 GB card (2026-12-06) — three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed.
 - id: sdxl
   kind: still
   needs: gpu
@@ -408,7 +408,8 @@ workflows:
   label: Sound effect (Stable Audio)
   file: audio/stable-audio-3.json
   port: M8
-  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors]}
+  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors, t5gemma_b_b_ul2.safetensors]}
   family: audio
-  vram_mib: 1830
+  vram_mib: 2492
   inputs: [DD:negative, DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]
+  note: "Built 2026-12-07. The checkpoint is the distilled small-sfx model (stable_audio_3_small_sfx.safetensors from Comfy-Org/stable-audio-3, SHA256-verified, saved under the shorter name): it carries the model and its audio VAE but no text encoder, so a CLIPLoader (t5gemma_b_b_ul2.safetensors, type stable_audio, on the CPU) feeds the text boxes — the wiring in ComfyUI's own Stable Audio 3 templates — and the sampler takes the distilled settings (8 steps, cfg 1, lcm / simple). Confirmed live 2026-12-07 on the reference laptop through DepthDriver itself (the sound action and this workflow's smoke case): an 8.0 s stereo FLAC answering a door-creak description, peak level -5.4 dB; peak VRAM 2,492 MiB by the smoke runner's own measure on a quiet card."
