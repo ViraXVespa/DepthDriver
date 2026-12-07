@@ -1,5 +1,6 @@
-// Verify: one place to run through every pending check. The list is the game's Untested marks —
-// saved workflows and step actions nobody has marked Working or Broken yet — plus the repo plan
+// Verify: one place to run through everything nobody has marked yet. The list is the game's
+// unmarked workflows and step actions — saved workflows and step actions with no Working or
+// Broken mark yet — plus the repo plan
 // items waiting for someone with the hardware. The rows arrive grouped (setup kind, then type
 // and step, then step kinds) and each group folds, so a long queue is a short page of sections
 // instead of one flat scroll. Confirming writes through POST /status, so the Build list updates
@@ -59,12 +60,12 @@ function verifyList(data, onChange) {
   }
   return h("div", {},
     h("div", { class: "card" },
-      h("div", { class: "row between" }, h("b", {}, `${data.checked} of ${data.total} checked`),
+      h("div", { class: "row between" }, h("b", {}, `${data.checked} of ${data.total} marked`),
         app.info.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
       h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${done}%` } })),
       h("p", { class: "small muted" },
-        left === 0 ? "Nothing left to check. Every workflow and action on this game's steps has a mark."
-          : `${left} still to check, in ${groups.length} group${groups.length === 1 ? "" : "s"}. Open a group, run each one, look at the result, then say if it worked. ` +
+        left === 0 ? "Nothing left to mark. Every workflow and action on this game's steps has a mark."
+          : `${left} still to mark, in ${groups.length} group${groups.length === 1 ? "" : "s"}. Open a group, run each one, look at the result, then say if it worked. ` +
             (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode."
               : "Marks land in the game's real Build list."))),
     (data.notProven || []).length ? h("div", { class: "card" },
@@ -79,11 +80,11 @@ function verifyList(data, onChange) {
       h("p", { class: "small muted" }, "Something missing or wrong, or an idea for the studio? Say so from here — it is saved in the game, with where you were."),
       h("button", { class: "btn full", onclick: () => feedbackSheet() }, "Report a gap")),
     left === 0
-      ? h("div", { class: "card" }, h("p", {}, "All checked. Nice work."),
+      ? h("div", { class: "card" }, h("p", {}, "All marked. Nice work."),
           h("a", { class: "btn full", href: "#/build" }, "See the Build list"))
       : groups.map((g, i) => h("details", { class: "card verify-group", open: i === 0 || openGroups.has(g.name),
             ontoggle: (ev) => { if (ev.currentTarget.open) openGroups.add(g.name); else openGroups.delete(g.name); } },
-          h("summary", {}, `${g.name} · ${g.rows.length} to check`),
+          h("summary", {}, `${g.name} · ${g.rows.length} to mark`),
           h("div", { class: "list" }, g.rows.map((row) => verifyRow(row, onChange))))),
     (data.plan || []).length ? h("details", { class: "card verify-group" },
       h("summary", {}, `Waiting on hardware · ${data.plan.length}`),

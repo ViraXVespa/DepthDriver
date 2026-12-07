@@ -4,14 +4,31 @@ Generic only. Each game keeps its own config (depthdriver.toml), subject types, 
 subjects, outputs and test status. Anything that makes pixels, meshes, audio or video is a saved
 ComfyUI workflow; Python only fills its inputs, queues it and post-processes the result.
 """
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _package_version
 from pathlib import Path
 
 NAME = "DepthDriver"
-__version__ = "0.2.0"
-MILESTONE = "M2"
 PKG_DIR = Path(__file__).resolve().parent
 REPO_DIR = PKG_DIR.parent
 CONFIG_NAME = "depthdriver.toml"
+
+
+def _read_version() -> str:
+    """The package version, from its one source: the installed package
+    metadata, which packaging reads from pyproject.toml. A source checkout
+    that was never installed falls back to that same project file — the
+    version is never restated as a literal here, so the two cannot drift."""
+    try:
+        return _package_version("depthdriver")
+    except PackageNotFoundError:
+        import tomllib
+
+        with open(REPO_DIR / "pyproject.toml", "rb") as fh:
+            return str(tomllib.load(fh)["project"]["version"])
+
+
+__version__ = _read_version()
 
 
 def shared(name: str) -> Path:

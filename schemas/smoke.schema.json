@@ -1,0 +1,112 @@
+{
+  "$defs": {
+    "entry": {
+      "additionalProperties": true,
+      "properties": {
+        "artifacts": {
+          "type": "array"
+        },
+        "at": {
+          "type": "string"
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fail_artifacts": {
+          "type": "array"
+        },
+        "fail_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fail_request": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "measurements": {
+          "type": "object"
+        },
+        "notProven": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "profile": {
+          "type": "string"
+        },
+        "request": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "seconds": {
+          "type": "number"
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "fail",
+            "unjudged",
+            "interrupted",
+            "blocked",
+            "skipped"
+          ]
+        },
+        "vram_mib": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "verdict",
+        "fingerprint"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/smoke.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cases": {
+      "additionalProperties": {
+        "$ref": "#/$defs/entry"
+      },
+      "description": "Case id -> the entry for its most recent run.",
+      "type": "object"
+    },
+    "schema": {
+      "const": "dd.smoke/1"
+    }
+  },
+  "required": [
+    "schema",
+    "cases"
+  ],
+  "title": "Smoke ledger (smoke.json, beside the host file). One machine's record of real smoke runs: which case ran, when, and how it came out. Machine-local; never committed. Entries are additive \u2014 a field a reader predates is simply not shown \u2014 so properties beyond the named ones are allowed on an entry, and only the fields coverage itself reads (at, verdict, fingerprint) are required.",
+  "type": "object"
+}

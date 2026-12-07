@@ -54,8 +54,8 @@ marks it wired; an action that is not wired yet answers "Not set up yet" and is 
 milestone that brings it.
 
 **Marks and the Build list.** `status.json` (schema `dd.status/1`) holds Working / Broken marks per workflow and
-per `type/step/action`, and notes on those and on `type/step`. A missing row is Untested; Untested things still
-run. A job records what it ran (`ask_about`: the action and the workflow `[models]` picks for its kind); when it
+per `type/step/action`, and notes on those and on `type/step`. A missing row means not marked yet; things
+with no mark still run. A job records what it ran (`ask_about`: the action and the workflow `[models]` picks for its kind); when it
 finishes, the page that started it asks "Did that work?" and the answer marks both rows; with the model
 picker, a "Mark the model too" checkbox (on by default) lets one answer mark the action alone or the action
 and the workflow it used. Marks record `by` from the

@@ -1,11 +1,13 @@
-// Working / Broken / Untested marks and notes (status.json on the PC). Untested things still run;
-// after a run the studio asks "Did that work?" and the answer lands in the Build list.
+// Working / Broken marks and notes (status.json on the PC). A thing with no mark
+// still runs; after a run the studio asks "Did that work?" and the answer lands
+// in the Build list. A mark is a person's claim, not a test result — run proof
+// lives in the smoke ledger and wears its own words.
 import { fileUrl, get, post } from "./api.js";
 import { app } from "./state.js";
 import { closeSheet, h, openSheet, showError, toast, when } from "./ui.js";
 import { checkTrait, checkerMissSheet } from "./views_feedback.js";
 
-export const MARK = { working: "Working", broken: "Broken", untested: "Untested" };
+export const MARK = { working: "Working", broken: "Broken", untested: "Not marked" };
 const MARK_ABOUT = {
   working: "It ran and the result was right.",
   broken: "It ran but the result was wrong, or it failed. Say what went wrong.",
@@ -56,7 +58,7 @@ function noteList(scope, key, notes, onChange) {
     } }, "Remove"))));
 }
 
-// Sheet to mark one thing Working / Broken / Untested, with its notes.
+// Sheet to mark one thing Working or Broken (or clear the mark), with its notes.
 export function markSheet({ scope, key, title, about, onChange }) {
   const cur = markOf(scope, key);
   const box = noteBox();
@@ -65,7 +67,7 @@ export function markSheet({ scope, key, title, about, onChange }) {
     const out = await send({ scope, key, state, note: box.value.trim() || null });
     if (!out) return;
     closeSheet();
-    toast(`Marked ${MARK[state].toLowerCase()}`);
+    toast(state === "untested" ? "Mark cleared" : `Marked ${MARK[state].toLowerCase()}`);
     onChange && onChange();
   };
   openSheet(
@@ -78,7 +80,7 @@ export function markSheet({ scope, key, title, about, onChange }) {
     h("div", { class: "list" },
       h("button", { class: "btn good full", onclick: () => pick("working") }, "It works"),
       h("button", { class: "btn bad full", onclick: () => pick("broken") }, "It's broken"),
-      cur.state !== "untested" ? h("button", { class: "btn full", onclick: () => pick("untested") }, "Back to untested") : null,
+      cur.state !== "untested" ? h("button", { class: "btn full", onclick: () => pick("untested") }, "Clear the mark") : null,
       h("button", { class: "btn full", onclick: async () => {
         if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
         if (await send({ scope, key, note: box.value.trim() })) { closeSheet(); toast("Note saved"); onChange && onChange(); }

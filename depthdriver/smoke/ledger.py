@@ -16,6 +16,14 @@ and on the kept failing run (prompt and negative verbatim, plus the seed,
 size, workflow and settings that reached it), recorded by the runner from
 what was sent — never reconstructed later. Entries from before recording
 landed carry neither, and coverage reads those as owed a prompt redo.
+
+The shape is declared in schemas/smoke.schema.json and checked on both
+write and read through the one validator below. The schema is additive
+(entries may carry fields it does not name) and asks only for the fields
+coverage itself reads, so a ledger written before the schema existed —
+entries with no `request`, no kept-artifact fields — still loads cleanly,
+while a verdict word the runner typo'd is refused at the write instead of
+surfacing later as a mysterious coverage state.
 """
 from __future__ import annotations
 
@@ -26,6 +34,7 @@ from datetime import datetime
 from pathlib import Path
 
 from depthdriver.config.host import host_path, load_host
+from depthdriver.config.schema import validate
 
 SCHEMA = "dd.smoke/1"
 
@@ -52,6 +61,12 @@ def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
+def validate_doc(doc: dict) -> list[str]:
+    """Problems with a ledger document against schemas/smoke.schema.json —
+    the one check the writer (record) and the readers (load) share."""
+    return validate(doc, "smoke")
+
+
 def load(path: Path | None = None) -> dict:
     path = path or ledger_path()
     if not path.is_file():
@@ -60,14 +75,22 @@ def load(path: Path | None = None) -> dict:
     if not isinstance(doc, dict) or not isinstance(doc.get("cases"), dict):
         raise ValueError(f"{path.name}: not a smoke ledger (schema {SCHEMA})")
     doc.setdefault("schema", SCHEMA)
+    problems = validate_doc(doc)
+    if problems:
+        raise ValueError(f"{path.name}: " + "; ".join(problems[:3]))
     return doc
 
 
 def record(case_id: str, entry: dict, path: Path | None = None) -> dict:
-    """Add or replace one case's entry and save. Returns the saved entry."""
+    """Add or replace one case's entry and save. Returns the saved entry.
+    The entry is checked against the schema before anything is written, so
+    a bad verdict word fails here, at the write, in plain words."""
     path = path or ledger_path()
     doc = load(path)
     doc["cases"][case_id] = entry
+    problems = validate_doc(doc)
+    if problems:
+        raise ValueError(f"smoke entry for {case_id}: " + "; ".join(problems[:3]))
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

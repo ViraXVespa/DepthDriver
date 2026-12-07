@@ -22,6 +22,7 @@ import urllib.error
 import urllib.request
 from typing import Callable
 
+from depthdriver.config.host import DEFAULTS
 from depthdriver.core.store import Store
 from depthdriver.data import get, graph
 
@@ -141,7 +142,7 @@ def ollama_ask(host: dict) -> Ask:
     refuses in plain words — suggestions are the default route (question 42),
     but there is nothing to suggest with until a local model is there.
     """
-    base = str((host.get("ollama") or {}).get("url") or "http://127.0.0.1:11434").rstrip("/")
+    base = str((host.get("ollama") or {}).get("url") or DEFAULTS["ollama"]["url"]).rstrip("/")
     wanted = str((host.get("ollama") or {}).get("model") or "").strip()
 
     def call(path: str, payload: dict | None = None, timeout: float = 120) -> dict:
