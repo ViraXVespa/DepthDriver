@@ -367,7 +367,11 @@ answers, the explanation, the reviewing workflow and model, the time,
 and the fingerprint of the run it judged, so a re-run makes the review
 stale with everything else. A reply with no readable three answers is
 recorded as `unparseable` — the review failed to judge — not as a
-pass. Any No adds a flagged note to the case, authored "VL review",
+pass — with one exception: a reply that opens with a bare overall
+"No." is a failed review on its face (a flag needs any No, and an
+overall No is one), recorded as a fail with the answers left unread
+rather than invented; a bare overall Yes is not taken as a pass.
+Any No adds a flagged note to the case, authored "VL review",
 carrying the answers and the explanation: it lands in the same triage
 flow as a person's flag and leaves the same way. One flag per failed
 review; a re-review after a re-run is a new run and may flag again.

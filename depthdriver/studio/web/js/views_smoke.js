@@ -167,6 +167,9 @@ function reviewBlock(e) {
   if (r.answers) {
     kids.push(h("ul", { class: "small" }, REVIEW_QUESTIONS.map((q, i) =>
       h("li", {}, `${q} `, h("b", {}, r.answers[REVIEW_KEYS[i]] ? "Yes" : "No")))));
+  } else if (r.outcome === "fail") {
+    kids.push(h("p", { class: "small" },
+      "The review model answered No overall; its reply did not split the answer question by question. What it said is below."));
   } else {
     kids.push(h("p", { class: "small" },
       "The review model's reply held no three Yes/No answers, so no verdict could be read from it. What it said is below."));

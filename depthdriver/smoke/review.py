@@ -24,7 +24,12 @@ and model, the time, and the fingerprint of the run it judged, so a
 re-run makes the old review stale like everything else (a fresh entry
 simply carries no review until the step runs again). A reply that
 cannot be parsed into three answers is recorded as `unparseable` —
-the review failed to judge — never silently as a pass.
+the review failed to judge — never silently as a pass; the one
+exception is a reply that opens with a bare overall "No.": that is a
+failed review on its face (a flag needs any No, and an overall No is
+one), recorded as a fail with the answers left unread rather than
+invented. A bare overall Yes is not taken as a pass — passing is
+earned in the asked form, three answers.
 
 Any No also adds a flagged note to the case in the smoke-notes store,
 authored "VL review" so it is distinct from a person's flags and from
@@ -283,6 +288,25 @@ def parse_reply(text: str | None) -> tuple[dict | None, str]:
     return answers, explanation
 
 
+_BARE_VERDICT = re.compile(r"^\s*(yes|no)\s*[.!]?\s*$", re.IGNORECASE)
+
+
+def summary_verdict(text: str | None) -> bool | None:
+    """A reply's overall verdict, when it opens with one: a first line
+    that is only a verdict word ("No."), before the prose. Returns True
+    for an overall Yes, False for an overall No, None when the reply
+    opens no such line. Only the No is ever acted on (see review_entry):
+    a flag needs any No, and an overall No is one — while a pass must
+    be earned in the asked form, three answers, so a bare overall Yes
+    is not taken as one."""
+    for line in (text or "").splitlines():
+        if not line.strip():
+            continue
+        m = _BARE_VERDICT.match(line)
+        return (m.group(1).lower() == "yes") if m else None
+    return None
+
+
 # ---- owed-ness ----------------------------------------------------------------------------
 
 # The judges whose output is a generated picture — the results this
@@ -378,12 +402,16 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
     prompt = assemble_prompt(case, entry, references, result_count=len(images))
     reply = ask(picture, prompt)
     answers, explanation = parse_reply(reply)
-    if answers is None:
-        outcome = "unparseable"
-    elif all(answers.values()):
-        outcome = "pass"
-    else:
+    if answers is not None:
+        outcome = "pass" if all(answers.values()) else "fail"
+    elif summary_verdict(reply) is False:
+        # No per-question split could be read, but the reply opens with
+        # a bare overall No: the review failed the result on its face,
+        # and a flag needs any No. The answers stay null — the record
+        # does not pretend to a split the reply never gave.
         outcome = "fail"
+    else:
+        outcome = "unparseable"
     return {"at": ledger_mod.now_iso(), "fingerprint": entry.get("fingerprint"),
             "workflow": workflow, "model": model, "outcome": outcome,
             "answers": answers, "explanation": explanation}
@@ -403,10 +431,14 @@ def record_review(case_id: str, review: dict, ledger_file: Path | None = None) -
 
 
 def _flag_text(review: dict) -> str:
-    answers = review["answers"] or {}
-    lines = ["VL review flagged this result — the reviewing model answered No."]
-    for i, question in enumerate(QUESTIONS):
-        lines.append(f"{i + 1}. {question} {'Yes' if answers.get(ANSWER_KEYS[i]) else 'No'}")
+    answers = review.get("answers")
+    if answers:
+        lines = ["VL review flagged this result — the reviewing model answered No."]
+        for i, question in enumerate(QUESTIONS):
+            lines.append(f"{i + 1}. {question} {'Yes' if answers.get(ANSWER_KEYS[i]) else 'No'}")
+    else:
+        lines = ["VL review flagged this result — the reviewing model answered No overall; "
+                 "its reply did not split the answer question by question."]
     explanation = (review.get("explanation") or "").strip()
     if explanation:
         lines.append(f"Why: {explanation}")
