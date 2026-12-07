@@ -16,6 +16,12 @@ and on the kept failing run (prompt and negative verbatim, plus the seed,
 size, workflow and settings that reached it), recorded by the runner from
 what was sent — never reconstructed later. Entries from before recording
 landed carry neither, and coverage reads those as owed a prompt redo.
+The same goes for `inputs` and `fail_inputs`: the reference media the run
+consumed (the card an edit rewrote, the guide a redraw followed, the
+pictures a setup job fed an action), kept as copies beside the outputs
+under the same retention rule, each with its `role` in plain words.
+Entries from before input recording landed carry neither, and the Smoke
+page says so in plain words rather than reconstructing what a run ate.
 
 The shape is declared in schemas/smoke.schema.json and checked on both
 write and read through the one validator below. The schema is additive
