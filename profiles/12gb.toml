@@ -10,15 +10,15 @@ ram_gb = 32
 about = "Pictures, 3D and sound should run. Picture review and video have no setup that fits yet."
 
 [models]
-still = "qwen-int8"
-edit = "qwen-int8-edit"
+still = "klein-base-4b"
+edit = "klein-base-4b-edit"
 multi-ref-still = "klein-base-4b"
 mesh = "hunyuan-2.1"
 refine = "hi3d-int8"
 audio = "stable-audio-3"
 
 [why]
-still = "Measured 8,024 MiB on 16 GB, which leaves about 4 GB here."
+still = "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, which leaves about 3 GB here."
 edit = "Same model as still."
 multi-ref-still = "Estimated 6-8 GB."
 review = "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB, over 12 GB. A smaller vision model is wanted."

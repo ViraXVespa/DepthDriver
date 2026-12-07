@@ -130,6 +130,17 @@ class WangMasks(unittest.TestCase):
         soft = np.asarray(wang.tile_mask(size, "wang-corner-16", 1, feather=0.3).convert("L"))
         self.assertTrue(((soft > 0) & (soft < 255)).any())
 
+    def test_preview_tiles_pastes_the_made_tiles(self):
+        tiles = {m: Image.new("RGBA", (16, 16), (m * 10 % 255, 0, 0, 255)) for m in wang.masks("wang-corner-16")}
+        out = wang.preview_tiles("wang-corner-16", tiles, cells=4, cell=16)
+        self.assertEqual(out.size, (64, 64))
+        # The fixed pattern's first cell reads corners (set, clear, set, clear) = mask 5,
+        # whose tile here is the flat (50, 0, 0) — the same cell the composed preview fills
+        # with the second material's colour at its set corners.
+        self.assertEqual(out.getpixel((8, 8)), (50, 0, 0, 255))
+        with self.assertRaises(ValueError):
+            wang.preview_tiles("wang-corner-16", {0: Image.new("RGBA", (16, 16))})
+
     def test_sheet_sizes_and_tileset_text(self):
         sheet = wang.mask_sheet(16, "blob-47")
         self.assertEqual(sheet.size, (8 * 16, 6 * 16))

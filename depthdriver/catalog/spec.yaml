@@ -5,6 +5,10 @@
 # foundations is the game data store and the core concepts it builds on; studio is the phone studio;
 # agents is what agents use (the MCP server, scenario routing); art is style packs; hardware is
 # measuring, benchmarks and the recommendations they feed. priority is high | medium | low.
+# status: an item is done only when it carries the same grade of confirmation its peers
+# required — where a live confirmation is the outstanding gap, the status is
+# pending-verification (as stable-diffusion is held), with the outstanding confirmation
+# named in the item's want text.
 schema: dd.spec/1
 milestones:
   M1: "Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI"
@@ -17,30 +21,37 @@ milestones:
   M7: "Animation, rigging, 2D frames, image-to-video"
   M8: "Sound, Godot export, Preview v1"
   M9: "Switch-over for existing users"
+# Milestone states are mechanical, not a judgment call: planned = nothing done yet,
+# in-progress = at least one piece done and not all, done = every piece done. A piece
+# counts as done by the item rule below (workflows: saved; actions: wired; spec items:
+# status done). Update a milestone's state in the same change that crosses its line.
 milestone_states:
   M1: done
   M2: done
   M3: in-progress
-  M4: planned
-  M5: planned
-  M6: planned
-  M7: planned
-  M8: planned
+  M4: in-progress
+  M5: in-progress
+  M6: done
+  M7: in-progress
+  M8: in-progress
   M9: planned
-  M10: in-progress
+  M10: done
 items:
 - id: starter-model
   title: Commercially usable starter model
   needs: gpu
+  status: done
   want: >-
-    The starter still/edit default (Qwen-Image 2.1) is non-commercial. Switch the
-    starter to a commercially usable model once the model comparison picks one, and
-    update the README note. Games already on Qwen-Image keep their own choice.
-    Candidates for the comparison (SpriteKiln audit 2026-12-06): Z-Image Turbo
-    (Apache-2.0, fastest text-to-image in their suite at 8 steps, pixel-art LoRA
-    ecosystem) alongside SDXL; FLUX.2 klein 4B also belongs in the comparison as the
-    reference/edit/rotation workhorse. SpriteKiln's timings are Apple M5 Pro / MPS —
-    relative costs only, never profile numbers.
+    Done 2026-12-07 (PR #133): the starter still/edit default is FLUX.2 klein base 4B
+    (fp8, Apache-2.0) in every hardware profile. Vira picked it from the measured
+    starter comparison run on the reference 16 GB machine on 2026-12-06 (Qwen-Image
+    2.1, FLUX.2 klein 4B, Z-Image Turbo and SDXL on the same three prompts: Klein
+    matched the best prompt adherence at about 17 s a picture against Qwen's ~58 s,
+    with an 8.73 GB peak that fits the 12 GB profile; Z-Image peaked at 12.32 GB and
+    SDXL broke the brief at starter sizes). Qwen-Image 2.1 (non-commercial) stays in
+    the catalog as a pick — it follows prompts and reference pictures best — and games
+    already on Qwen-Image keep their own choice. The README starter note and
+    docs/MODELS.md say the same.
   milestone: M3
   roadmap_only: true
 - id: mark-the-model
@@ -95,9 +106,15 @@ items:
 - id: stable-diffusion
   title: Stable Diffusion available as a picture model
   needs: gpu
-  status: pending-verification
+  status: done
   want: >-
-    Stable Diffusion is available as a picture model through DepthDriver, in all three
+    Done 2026-12-07: all three versions confirmed end-to-end through DepthDriver on the
+    reference 16 GB machine — SDXL (PR #98 wave, peak 7,942 MiB at 1024x1024), SD 1.5
+    (peak 3,236 MiB at 512x512) and SD 3.5 Medium (peak 12,354 MiB at 1024x1024). The
+    SD 3 confirmation first failed (issue #129): sd3.5_medium.safetensors is the split
+    build with no text encoders in it, so the sd3 workflows now load clip_l, clip_g and
+    t5xxl_fp8_e4m3fn separately through a TripleCLIPLoader, and the catalog names all
+    four files. Stable Diffusion is available as a picture model through DepthDriver, in all three
     versions — SD 1.5, SDXL and SD3 — each as a model-picker setup selectable for the
     hardware profiles it fits (8gb, 12gb, 16gb, 24gb; the picker shows Fits / Tight /
     Heavy / Too big / Size not measured per setup, as for every other model). SDXL is the
@@ -116,10 +133,19 @@ items:
 - id: tune-source-match
   title: Auto-tune matches a source picture
   needs: gpu
+  status: pending-verification
   want: >-
     Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's
     silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating
-    a sentence that already missed.
+    a sentence that already missed. Built with the M4 picture-check wiring: `drivers/proportion.source_match`
+    reads the pose of both silhouettes and `drivers/tune.run_tune` (given the starting picture as `source`)
+    records one sentence per drifted reading in the tune report, once per run and never for a reading the
+    checklist already failed that turn. The sentences name the drift only; they drive no edit.
+    Confirmation outstanding (status pending-verification, 2026-12-07): the wiring is built and unit-tested,
+    but a full live tune run has never been done — Batch 1's live smoke exercised review and reference, not
+    tune — and the PR #124 cancel spot-checks for tune and review are still owed. This item is done when a
+    live tune run against a source picture has recorded its match sentences on a real card and those cancel
+    spot-checks have passed.
   milestone: M4
   roadmap_only: true
 - id: seed-tracking
@@ -165,6 +191,7 @@ items:
 - id: guide-redraw
   title: Guide-render → redraw → verify-against-guide
   needs: gpu
+  status: done
   area: art
   priority: medium
   want: >-
@@ -214,6 +241,18 @@ items:
     feet line so extended arms/weapons do not drag the body, plus a
     uniform tight crop keeping the feet line) — a note only; the op is
     unchanged until flatanim is wired.
+    Real part done 2026-12-07: the guide-redraw workflow is built and the
+    action is wired. The conditioning decision was made at the real ComfyUI
+    and scored with the checker itself: Z-Image Turbo with the Fun
+    ControlNet Union patch, the guide picture feeding the conditioning node
+    directly, DD:strength as the conditioning strength (saved default 1.0).
+    On a clay test guide in a raised-sword pose the redraw scored 90%
+    silhouette overlap (a keep), against 81% for Canny edges of the guide,
+    70% for a MoGe depth render, and 17% unconditioned; the studio action
+    runs the loop for real — redraw, check, redraw on failure with the
+    better drawing kept. Still open elsewhere, as designed: multi-angle-gen
+    closes when real guide renders from the 3D route feed this workflow for
+    a subject's facings end to end, and flatanim/i2v ride it in M7.
   milestone: M5
   roadmap_only: true
 - id: cutout-rig
@@ -248,7 +287,22 @@ items:
   needs: gpu
   area: art
   priority: medium
+  status: done
   want: >-
+    Done 2026-12-07 (PR #151, issue #128). The real run compares the pass
+    in use and bypassed, and the pass now scores ok on both axes — after a
+    bug in the pass itself was found and fixed. The first confirmation
+    (issue #128) showed the vertical wrap getting worse with the pass
+    (ratio_y 3.8–7.0 at 512×512); isolating the halves (roll only, decode
+    only, and a VAE roundtrip on one fixed latent) put the damage in the
+    wrap-padded decode, which read the decoded picture's height and width
+    as its last two axes — but a ComfyUI picture is [batch, height, width,
+    channels], so it cropped the width by the vertical amount and left the
+    padded height in the picture for the workflow's scale node to squash
+    into the tile. Fixed in the pack and re-run on the reference card
+    (Qwen Image 2.1 int8, the issue's prompt): seeds 1234 and 777 at 512
+    and 128 all verdict ok on both axes (worst ratio 1.30; at 512 the
+    vertical ratio fell from 3.848 / 7.045 to 0.806 / 0.782).
     The tile workflow gains a wrap/seam pass, so its output is guaranteed
     seamless. Today the workflow has no seam pass and its own note says so.
     Approach to prototype (SpriteKiln audit 2026-12-06): make the model itself
@@ -277,14 +331,17 @@ items:
     native resolution, about 10 s per sprite; a whole sheet gets normals in
     the same layout. The cheapest capability DepthDriver entirely lacks.
     Reimplement from scratch; SpriteKiln is GPLv3, so do not copy its code.
-    Real confirmation needs the op run on a real sprite.
     Done 2026-12-06 (PR #88): imaging/normal.py builds the height from a
     chamfer-distance pillow inside the silhouette plus relief from the
     picture's brightness and turns its slope into normals (OpenGL green-up);
     wired as the normal-map action (takes a picture, makes a still, finish
     work) with a normal-map op, a dd img tool, the real studio runner and
-    the practice-mode fake. Real confirmation still needs the op run on a
-    real sprite.
+    the practice-mode fake. Confirmed on a real sprite the same day
+    (close-out RUN-LOG item 6): `dd img normal-map` on a real generated
+    potion gives a sane map — directions and dome check out — with one
+    caveat: the op builds the silhouette from the sprite's alpha, so the
+    sprite must be keyed first (on the raw opaque generation the map comes
+    out near-flat, with no warning).
   milestone: M10
   roadmap_only: true
 - id: grid-recovery
@@ -640,39 +697,10 @@ items:
   want: >-
     Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks
     (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and
-    turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8 and Qwen Image bf16.
-  milestone: M3
-  roadmap_only: true
-- id: profile-8gb
-  title: Measure the 8 GB community setup
-  needs: gpu
-  area: hardware
-  priority: low
-  want: >-
-    profiles/8gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with an
-    8 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit.
-  milestone: M3
-  roadmap_only: true
-- id: profile-12gb
-  title: Measure the 12 GB community setup
-  needs: gpu
-  area: hardware
-  priority: low
-  want: >-
-    profiles/12gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
-    12 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit. A
-    review model that fits 12 GB is also wanted.
-  milestone: M3
-  roadmap_only: true
-- id: profile-24gb
-  title: Measure the 24 GB community setup
-  needs: gpu
-  area: hardware
-  priority: low
-  want: >-
-    profiles/24gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
-    24 GB card runs its picks, records peaks in its why lines (including Qwen Image bf16, unmeasured so far), and
-    changes the picks where they do not fit.
+    turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8. Every setup named here is measurable on the
+    16 GB baseline card. Qwen Image bf16 is not: its weights alone are over 16 GB (docs/VRAM.md), so its
+    measured peak waits for a bigger card — it left the roadmap with the other-hardware work on 2026-12-07
+    and is recorded in docs/FUTURE-WORK.md.
   milestone: M3
   roadmap_only: true
 - id: game-data

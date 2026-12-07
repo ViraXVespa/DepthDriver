@@ -1,0 +1,899 @@
+{
+ "id": "wang-masked-edit",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 16,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "CLIPLoader",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "clip_name"
+     }
+    },
+    {
+     "name": "type",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "type"
+     }
+    },
+    {
+     "name": "device",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "device"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "dd_widgets": [
+     "clip_name",
+     "type",
+     "device"
+    ]
+   },
+   "widgets_values": [
+    "qwen3vl_8b_int8_convrot.safetensors",
+    "qwen_image",
+    "cpu"
+   ],
+   "title": "CLIP"
+  },
+  {
+   "id": 2,
+   "type": "UNETLoader",
+   "pos": [
+    380,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "unet_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "unet_name"
+     }
+    },
+    {
+     "name": "weight_dtype",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "weight_dtype"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader",
+    "dd_widgets": [
+     "unet_name",
+     "weight_dtype"
+    ]
+   },
+   "widgets_values": [
+    "qwen_image_2.1_int8_convrot.safetensors",
+    "default"
+   ],
+   "title": "Diffusion"
+  },
+  {
+   "id": 3,
+   "type": "VAELoader",
+   "pos": [
+    720,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "vae_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "vae_name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader",
+    "dd_widgets": [
+     "vae_name"
+    ]
+   },
+   "widgets_values": [
+    "qwen_image_2.1_vae_bf16.safetensors"
+   ],
+   "title": "VAE"
+  },
+  {
+   "id": 4,
+   "type": "TextEncodeQwenImage21",
+   "pos": [
+    1060,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 1
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 2
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "prompt"
+     }
+    },
+    {
+     "name": "negative_prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "negative_prompt"
+     }
+    },
+    {
+     "name": "resolution",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "resolution"
+     }
+    },
+    {
+     "name": "images.image_1",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "name": "images.image_2",
+     "type": "IMAGE",
+     "link": 4
+    },
+    {
+     "name": "images.image_3",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "images.image_4",
+     "type": "IMAGE",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 2,
+     "links": [
+      10
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeQwenImage21",
+    "dd_widgets": [
+     "prompt",
+     "negative_prompt",
+     "resolution"
+    ],
+    "dd_inputs": {
+     "DD:prompt": "prompt",
+     "DD:negative": "negative_prompt"
+    }
+   },
+   "widgets_values": [
+    "",
+    "",
+    0
+   ],
+   "title": "DD:prompt"
+  },
+  {
+   "id": 5,
+   "type": "KSampler",
+   "pos": [
+    40,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 7
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 8
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 9
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 15
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:seed": "seed",
+     "DD:steps": "steps",
+     "DD:strength": "denoise"
+    }
+   },
+   "widgets_values": [
+    1,
+    "fixed",
+    12,
+    1.5,
+    "euler",
+    "simple",
+    1.0
+   ],
+   "title": "DD:seed"
+  },
+  {
+   "id": 6,
+   "type": "VAEDecode",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 11
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 12
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "Decode"
+  },
+  {
+   "id": 7,
+   "type": "SaveImage",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 13
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage",
+    "dd_widgets": [
+     "filename_prefix"
+    ],
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    }
+   },
+   "widgets_values": [
+    "dd/wang-masked-edit"
+   ],
+   "title": "DD:save"
+  },
+  {
+   "id": 8,
+   "type": "LoadImage",
+   "pos": [
+    1060,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      3
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image"
+  },
+  {
+   "id": 9,
+   "type": "TextEncodeQwenImage21",
+   "pos": [
+    1060,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 14
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "prompt"
+     }
+    },
+    {
+     "name": "negative_prompt",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "negative_prompt"
+     }
+    },
+    {
+     "name": "resolution",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "resolution"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": [
+      9
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeQwenImage21",
+    "dd_widgets": [
+     "prompt",
+     "negative_prompt",
+     "resolution"
+    ],
+    "dd_inputs": {
+     "DD:negative": [
+      "prompt",
+      "negative_prompt"
+     ]
+    }
+   },
+   "widgets_values": [
+    "",
+    "",
+    0
+   ],
+   "title": "DD:negative"
+  },
+  {
+   "id": 10,
+   "type": "LoadImage",
+   "pos": [
+    40,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      4
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ],
+    "dd_inputs": {
+     "DD:image2": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image2"
+  },
+  {
+   "id": 13,
+   "type": "LoadImageMask",
+   "pos": [
+    1060,
+    500
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    },
+    {
+     "name": "channel",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "channel"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "slot_index": 0,
+     "links": [
+      16
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImageMask",
+    "dd_widgets": [
+     "image",
+     "channel"
+    ],
+    "dd_inputs": {
+     "DD:mask": "image"
+    }
+   },
+   "widgets_values": [
+    "dd-input.png",
+    "red"
+   ],
+   "title": "DD:mask"
+  },
+  {
+   "id": 14,
+   "type": "SetLatentNoiseMask",
+   "pos": [
+    660,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 10
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 16
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": [
+      15
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SetLatentNoiseMask",
+    "dd_widgets": []
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 9000,
+   "type": "MarkdownNote",
+   "pos": [
+    40,
+    1400
+   ],
+   "size": [
+    640,
+    180
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "One Wang tile from two seamless materials and a mask. DD:image is the first material and DD:image2 the second; DD:mask paints where the second material shows (the mask's red channel; white repaints). The prompt says how the two meet. Python builds the mask for every tile of the set, then packs the sheet and the Godot TileSet \u2014 the model only paints one tile at a time."
+   ],
+   "title": "How this workflow runs"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   4,
+   0,
+   "CLIP"
+  ],
+  [
+   2,
+   3,
+   0,
+   4,
+   1,
+   "VAE"
+  ],
+  [
+   3,
+   8,
+   0,
+   4,
+   5,
+   "IMAGE"
+  ],
+  [
+   4,
+   10,
+   0,
+   4,
+   6,
+   "IMAGE"
+  ],
+  [
+   7,
+   2,
+   0,
+   5,
+   0,
+   "MODEL"
+  ],
+  [
+   8,
+   4,
+   0,
+   5,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   9,
+   9,
+   0,
+   5,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   10,
+   4,
+   2,
+   14,
+   0,
+   "LATENT"
+  ],
+  [
+   11,
+   5,
+   0,
+   6,
+   0,
+   "LATENT"
+  ],
+  [
+   12,
+   3,
+   0,
+   6,
+   1,
+   "VAE"
+  ],
+  [
+   13,
+   6,
+   0,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   14,
+   1,
+   0,
+   9,
+   0,
+   "CLIP"
+  ],
+  [
+   15,
+   14,
+   0,
+   5,
+   8,
+   "LATENT"
+  ],
+  [
+   16,
+   13,
+   0,
+   14,
+   1,
+   "MASK"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "wang-masked-edit"
+ },
+ "version": 0.4
+}

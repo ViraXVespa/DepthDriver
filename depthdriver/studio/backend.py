@@ -59,11 +59,16 @@ VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
 # How the 3D body is built: which approved pictures each layout needs.
 MESH_LAYOUTS = {
-    "hunyuan": {"label": "Hunyuan3D 2.1, front", "views": ("front",)},
-    "hunyuan-mv": {"label": "Hunyuan3D 2.0 multi-view", "views": ("front", "left", "back", "right")},
-    "hunyuan-mv-turbo": {"label": "Hunyuan3D 2.0 multi-view turbo", "views": ("front", "left", "back", "right")},
-    "pixal": {"label": "Pixal3D multiview", "views": ("front", "left", "back", "right")},
+    "hunyuan": {"label": "Hunyuan3D 2.1, front", "views": ("front",), "workflow": "hunyuan-2.1"},
+    "hunyuan-mv": {"label": "Hunyuan3D 2.0 multi-view", "views": ("front", "left", "back", "right"),
+                   "workflow": "hunyuan-2.0-mv"},
+    "hunyuan-mv-turbo": {"label": "Hunyuan3D 2.0 multi-view turbo", "views": ("front", "left", "back", "right"),
+                         "workflow": "hunyuan-2.0-mv-turbo"},
+    "pixal": {"label": "Pixal3D multiview", "views": ("front", "left", "back", "right"),
+              "workflow": "pixal3d-mv"},
 }
+# The refine routes the edit action picks from: the form's short name to the catalog workflow.
+REFINERS = {"hi3d": "hi3d-int8", "direct3d": "direct3d-v3-1536"}
 # Where a file with no step goes: by filename token, then by view. None leaves it for the user to place.
 PLACE_TOKENS = (
     (("tpose", "body"), ("body", "model")),
@@ -101,6 +106,39 @@ def mesh_layout(name: str | None) -> dict:
     if key not in MESH_LAYOUTS:
         raise ValueError(f"unknown mesh layout {key}")
     return {"id": key, **MESH_LAYOUTS[key]}
+
+
+def patch_workflow_prompt(ui: dict, plan: dict) -> bool:
+    """Patch a saved workflow's DD:prompt / DD:negative text with a correction plan, in place.
+
+    The text widget is the one the node's own dd_inputs name (``text`` when unnamed).
+    False when the workflow has neither node — there is nothing to patch."""
+    from depthdriver.drivers.review import patch_prompt
+
+    found: dict[str, tuple[dict, int, str]] = {}
+    for node in ui.get("nodes") or []:
+        title = str(node.get("title") or "")
+        if title not in ("DD:prompt", "DD:negative") or title in found:
+            continue
+        targets = (node.get("properties") or {}).get("dd_inputs") or {}
+        widget = str(targets.get(title) or "text")
+        try:
+            names = comfy_workflows.widget_names(node)
+        except comfy_workflows.WorkflowError:
+            continue
+        values = node.get("widgets_values") or []
+        if widget in names and names.index(widget) < len(values):
+            found[title] = (node, names.index(widget), str(values[names.index(widget)]))
+    if not found:
+        return False
+    prompt = found.get("DD:prompt", (None, 0, ""))[2]
+    negative = found.get("DD:negative", (None, 0, ""))[2]
+    new_prompt, new_negative = patch_prompt(prompt, negative, plan.get("adds") or [], plan.get("negatives") or [])
+    for title, text in (("DD:prompt", new_prompt), ("DD:negative", new_negative)):
+        if title in found:
+            node, idx, _old = found[title]
+            node["widgets_values"][idx] = text
+    return True
 
 
 def finish_message(row: dict) -> str:
@@ -1508,6 +1546,26 @@ class Backend:
             return lambda job: self._mesh(job, subject_id, args)
         if cmd == "proportion":
             return lambda job: self._proportion(job, subject_id, args)
+        if cmd == "review":
+            return lambda job: self._review(job, subject_id, args)
+        if cmd == "correct":
+            return lambda job: self._correct(job, subject_id, args)
+        if cmd == "tune":
+            return lambda job: self._tune(job, subject_id, args)
+        if cmd == "reference":
+            return lambda job: self._reference(job, subject_id, args)
+        if cmd == "tile":
+            return lambda job: self._tile(job, subject_id, args)
+        if cmd == "wang":
+            return lambda job: self._wang(job, subject_id, args)
+        if cmd == "guide-redraw":
+            return lambda job: self._guide_redraw(job, subject_id, args)
+        if cmd == "body":
+            return lambda job: self._body(job, subject_id, args)
+        if cmd == "edit":
+            return lambda job: self._edit(job, subject_id, args)
+        if cmd == "smooth":
+            return lambda job: self._smooth(job, subject_id, args)
         if cmd == "keyframes":
             return lambda job: self._keyframes(job, subject_id, args)
         if cmd == "rig":
@@ -1558,6 +1616,8 @@ class Backend:
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
                 raise Cancelled() from None
+            for warning in plan.warnings:
+                job.emit("log", warning)
             new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
             if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
                 new.append(plan.dest)
@@ -1571,6 +1631,267 @@ class Backend:
                 "added": self.register(subject_id, made, job,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used}
+
+    # ---- tiles (M6) -----------------------------------------------------------------
+
+    def _tile(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make one seamless material tile through the tile workflow, then measure its seam.
+
+        The workflow carries the seam pass (the dd_seamless_tile nodes); the check here only
+        measures what came back — it reports the seam verdict in the log and the result and
+        never remakes or alters the picture. The tile is registered with the material name
+        the step's tiles table gives its piece, so a Wang run can find the material by name."""
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+        from depthdriver.imaging import tile as tile_img
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        job.emit("stage", f"Making the {args.get('kind') or 'seamless'} tile", 20)
+        before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+        try:
+            plan = runner.run(self.game, "tile", client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                              prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                              settings=over.get("settings"), store=self.store,
+                              cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        for warning in plan.warnings:
+            job.emit("log", warning)
+        new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
+        if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
+            new.append(plan.dest)
+        if not new:
+            raise ApiError(502, "the tile workflow finished without saving a picture")
+        job.check_cancel()
+        made = plan.dest if plan.dest in new else new[-1]
+        try:
+            with Image.open(made) as im:
+                seam = tile_img.seam_score(im.convert("RGB"))
+        except (OSError, ValueError) as exc:
+            raise ApiError(400, str(exc)) from None
+        words = {"ok": "wraps cleanly", "soft": "a faint seam shows when it repeats",
+                 "seam": "a visible seam shows when it repeats"}
+        job.emit("log", f"tile: saved {made.name}; seam check: {words.get(seam['verdict'], seam['verdict'])} "
+                        f"(edge step {seam['worst']}x the usual step inside the picture)")
+        piece = str(args.get("kind") or "")
+        material = next((str(r["name"]) for r in fields.get("tiles") or []
+                         if isinstance(r, dict) and str(r.get("piece") or "") == piece and r.get("name")), None)
+        used = [{"path": self.rel(p), "seed": plan.used.get("seed"),
+                 "settings": {k: v for k, v in plan.used.items() if k != "seed"}} for p in new]
+        return {"ok": True, "outs": [self.rel(p) for p in new], "seam": seam,
+                "added": self.register(subject_id, new, job, extra={"material": material} if material else None,
+                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                "used": used}
+
+    def _guide_redraw(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Redraw one facing or frame over its guide render, then check the drawing against the guide.
+
+        The guide-redraw workflow restyles the guide picture itself — the conditioning holds
+        the guide's geometry while the prompt decides the look — and the real guide checker
+        scores each drawing. A drawing that does not keep its guide is redrawn with a new
+        seed; the better drawing is kept and the worse one discarded, never warped. Up to
+        three drawings are tried, and the kept one is registered with the seed that made it
+        and its verify result (docs/design/guide-redraw.md)."""
+        import random
+
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+        from depthdriver.imaging import guidecheck
+
+        if not args.get("image"):
+            raise ApiError(400, "pick the guide render to redraw over first")
+        guide_path = self.resolve_file(str(args["image"]))
+        try:
+            with Image.open(guide_path) as im:
+                guide = im.convert("RGBA")
+                guide.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{guide_path.name} is not a picture DepthDriver can open") from None
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        settings = dict(over.get("settings") or {})
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        attempts = 3
+        best: tuple[Path, dict, dict] | None = None
+        tries = 0
+        for n in range(attempts):
+            job.check_cancel()
+            tries = n + 1
+            job.emit("stage", "Redrawing over the guide" + (f" — try {tries} of {attempts}" if n else ""), 15 + 25 * n)
+            before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+            run_settings = dict(settings)
+            if n:
+                run_settings["seed"] = random.randint(1, 2**31 - 1)  # a redraw is a new seed on the same guide
+            try:
+                plan = runner.run(self.game, "frames", workflow="guide-redraw", client=self.comfy_client,
+                                  dest=folder, type_id=doc["type"], step=step, subject=subject_id,
+                                  fields=fields, images=[guide_path],
+                                  prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                                  settings=run_settings, store=self.store,
+                                  cancelled=lambda: job.cancel_requested)
+            except ComfyCancelled:
+                raise Cancelled() from None
+            except ValueError as exc:
+                raise ApiError(400, str(exc)) from None
+            for warning in plan.warnings:
+                job.emit("log", warning)
+            made = plan.dest
+            if made is None or not made.is_file():
+                new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
+                if not new:
+                    raise ApiError(502, "the guide-redraw workflow finished without saving a picture")
+                made = new[-1]
+            try:
+                with Image.open(made) as im:
+                    frame = im.convert("RGBA")
+                    frame.load()
+            except (OSError, ValueError) as exc:
+                raise ApiError(400, str(exc)) from None
+            check = guidecheck.check_guide(guide, frame)
+            job.emit("log", f"guide check, try {tries}: {check['message']}")
+            used = {"path": self.rel(made), "seed": plan.used.get("seed"),
+                    "settings": {k: v for k, v in plan.used.items() if k != "seed"}}
+            if best is None or check["iou"] > best[1]["iou"]:
+                if best is not None:
+                    best[0].unlink(missing_ok=True)  # the worse drawing is discarded, never kept or warped
+                best = (made, check, used)
+            else:
+                made.unlink(missing_ok=True)
+            if check["ok"]:
+                break
+        kept, check, used = best
+        job.check_cancel()
+        job.emit("log", f"guide-redraw: kept {kept.name} after {tries} {'try' if tries == 1 else 'tries'}")
+        return {"ok": True, "outs": [self.rel(kept)], "guide": self.rel(guide_path),
+                "verify": check, "next": check["next"], "attempts": tries,
+                "added": self.register(subject_id, [kept], job,
+                                       extras=[{"seed": used["seed"], "settings": used["settings"]}]),
+                "used": [used]}
+
+    def _material_picture(self, doc: dict, name: str) -> Path:
+        """The subject's approved seamless tile for one material name.
+
+        A tile run records the material name its step's tiles table gives the piece it made;
+        a tile made before that recording falls back to the table: the piece the table names
+        `name`, then that piece's newest approved tile."""
+        rows = self.stills(doc)
+        named = [r for r in rows if r.get("state") == "approved"
+                 and str(r.get("material") or "").lower() == name.lower()]
+        if not named:
+            piece = None
+            for section in (doc.get("sections") or {}).values():
+                for row in ((section.get("data") or {}).get("tiles") or []):
+                    if isinstance(row, dict) and str(row.get("name") or "").lower() == name.lower():
+                        piece = str(row.get("piece") or "")
+            if piece:
+                named = [r for r in rows if r.get("state") == "approved" and r.get("cmd") == "tile"
+                         and str((r.get("args") or {}).get("kind") or "") == piece]
+        if not named:
+            raise ApiError(409, f"No approved seamless tile for the {name} material yet — "
+                                "make one with the tile action and approve it first.",
+                           gate="approvals", needed=["tile"], missing=[name], cmd="wang")
+        return self.resolve_file(named[0]["path"])
+
+    def _wang(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make a Wang or blob tileset from two approved seamless materials.
+
+        Python builds the mask of every tile in the set; the masked-edit workflow paints one
+        tile per mask (the first material everywhere, the second where the mask is white);
+        Python then packs the sheet, draws a preview map from the painted tiles, and — for
+        the terrain layouts — writes the Godot TileSet next to the sheet. Every tile of a set
+        is painted with the one seed, so the second material reads the same way in each tile."""
+        import random
+
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+        from depthdriver.export.godot import tileset
+        from depthdriver.imaging import wang
+        from depthdriver.imaging.resize import scale_to
+
+        kind = str(args.get("kind") or "wang-corner-16")
+        try:
+            wang.check_kind(kind)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        first_name = str(args.get("from") or "").strip()
+        second_name = str(args.get("to") or "").strip()
+        if not first_name or not second_name:
+            raise ApiError(400, "name both materials first")
+        try:
+            size = int(args.get("size") or 128)
+        except (TypeError, ValueError):
+            raise ApiError(400, "Tile size must be a whole number") from None
+        layout = str(args.get("layout") or "sheet")
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        first = self._material_picture(doc, first_name)
+        second = self._material_picture(doc, second_name)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        folder.mkdir(parents=True, exist_ok=True)
+        tag = f"{subject_id}-{step}-wang-{kind}-{job.id[:6]}"
+        seed = random.randint(1, 2**31 - 1)
+        tiles: dict[int, Image.Image] = {}
+        if kind == "seamless":
+            with Image.open(first) as im:
+                tiles[0] = scale_to(im.convert("RGBA"), (size, size), "area")
+        else:
+            mask_dir = folder / f"{tag}-masks"
+            mask_dir.mkdir(parents=True, exist_ok=True)
+            order = tileset.masks(kind)
+            for i, m in enumerate(order):
+                job.check_cancel()
+                job.emit("stage", f"Tile {i + 1} of {len(order)}: {first_name} into {second_name}",
+                         10 + 70 * i // len(order))
+                mask_path = mask_dir / f"mask-{i:02d}.png"
+                wang.tile_mask(size, kind, m).save(mask_path)
+                try:
+                    plan = runner.run(self.game, "wang-tile", client=self.comfy_client, dest=folder,
+                                      type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                                      images=[first, second], mask=mask_path, seed=seed,
+                                      adjust=f"Where the mask is white the material is {second_name}; "
+                                             f"everywhere else it is {first_name}.",
+                                      store=self.store, cancelled=lambda: job.cancel_requested)
+                except ComfyCancelled:
+                    raise Cancelled() from None
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from None
+                for warning in plan.warnings:
+                    job.emit("log", warning)
+                with Image.open(plan.dest) as im:
+                    tile_im = im.convert("RGBA")
+                tiles[m] = scale_to(tile_im, (size, size), "area") if tile_im.size != (size, size) else tile_im
+        job.check_cancel()
+        job.emit("stage", "Packing the sheet", 85)
+        sheet_path = folder / f"{tag}-sheet.png"
+        tileset.pack(kind, tiles).save(sheet_path)
+        preview_path = folder / f"{tag}-preview.png"
+        wang.preview_tiles(kind, tiles).save(preview_path)
+        job.emit("log", f"wang {kind}: {len(tiles)} tile(s) at {size}px from {first_name} and {second_name} (seed {seed})")
+        out: dict = {"ok": True, "kind": kind, "tiles": len(tiles), "columns": tileset.LAYOUT[kind][1],
+                     "size": size, "layout": layout, "seed": seed,
+                     "added": self.register(subject_id, [sheet_path, preview_path], job)}
+        if layout in ("terrain", "both"):
+            tres_path = folder / f"{tag}.tres"
+            tres_path.write_text(tileset.tres(kind, texture=f"res://{self.rel(sheet_path)}", size=size,
+                                              first=first_name, second=second_name), encoding="utf-8")
+            out["tileset"] = self.rel(tres_path)
+        return out
 
     def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
         """Trim empty edges, drop specks and centre the subject on the game canvas."""
@@ -1895,6 +2216,506 @@ class Backend:
         return {"ok": measure["ok"], "target": self.rel(src), "view": measure["view"], "reason": measure["reason"],
                 "failed": measure["failed"], "head_ratio": measure["head_ratio"], "thigh_ratio": measure["thigh_ratio"],
                 "calf_ratio": measure["calf_ratio"], "aspect_ratio": measure["aspect_ratio"]}
+
+    # ---- picture checks (M4) ---------------------------------------------------
+
+    def _asker(self, job: Job, workflow: str | None = None, key: str = "checks"):
+        """The review driver over this backend's ComfyUI client. The job's cancel flag rides
+        into every wait, so a cancel interrupts the run at the server (as with _picture).
+        `key` is the reply extraction the asker applies: "checks" for checklist replies,
+        "" for a raw reply (the reference describe reads the whole text)."""
+        from depthdriver.drivers import review as vision
+
+        return vision.comfy_asker(self.game, client=self.comfy_client, workflow=workflow or None, key=key,
+                                  cancelled=lambda: job.cancel_requested)
+
+    def _review_views(self, job: Job, image: Path, role: str, type_id: str | None, folder: Path) -> list[Path]:
+        """The prepared views a check sends beside the picture: the role's or recipe's prepare
+        filters, made by the ops chains and saved in the review's folder. A broken prepare
+        list is logged and skipped — it must not sink the check itself."""
+        from PIL import Image
+
+        from depthdriver.ops import chains
+
+        with Image.open(image) as im:
+            picture = im.convert("RGBA")
+            picture.load()
+        try:
+            packed = chains.prepare_for_review(self.game, [picture], role=role, type_id=type_id, step=job.step)
+        except Exception as exc:
+            job.emit("log", f"review: prepare views skipped ({exc})")
+            return []
+        out: list[Path] = []
+        folder.mkdir(parents=True, exist_ok=True)
+        for i, view in enumerate(packed.get("views") or []):
+            dest = folder / f"{image.stem}-{view.name}-{i}.png"
+            view.image.save(dest)
+            out.append(dest)
+        return out
+
+    def _run_review(self, job: Job, src: Path, role: str, workflow: str | None = None,
+                    type_id: str | None = None, folder: Path | None = None) -> dict:
+        """One real review of a picture through the vision driver (prepare views, region crops
+        in the review folder). A server cancel becomes the job system's Cancelled."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import review as vision
+
+        folder = folder or (self.wip() / "review" / f"{src.stem}-views")
+        views = self._review_views(job, src, role, type_id, folder)
+        try:
+            return vision.review_image(self.game.checks, src, role, self._asker(job, workflow),
+                                       views=views, folder=folder,
+                                       log=lambda msg: job.emit("log", msg))
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
+    def _write_review(self, image: str, role: str, doc: dict) -> Path:
+        """The review file the subject page and the job view read, in the practice layout."""
+        dest = self.wip() / "review" / f"{Path(image).stem}-{role}.json"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps({**doc, "role": role, "image": image}, indent=2) + "\n", encoding="utf-8")
+        return dest
+
+    def _review(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Check a picture against a checklist role with the vision model. A check makes no picture."""
+        job.emit("stage", "Checking the picture", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to check first")
+        src = self.resolve_file(str(args["image"]))
+        role = str(args.get("role") or "")
+        doc = self._load(subject_id) if subject_id else None
+        reviewed = self._run_review(job, src, role, args.get("workflow") or None,
+                                    type_id=doc["type"] if doc else None)
+        job.check_cancel()  # a cancel asked during the asks keeps the review unwritten
+        path = self._write_review(self.rel(src), role, reviewed)
+        job.emit("log", f"review {src.name}: {reviewed['verdict']} failed={','.join(reviewed['failed']) or 'none'}")
+        return {"ok": reviewed["verdict"] == "pass", "verdict": reviewed["verdict"],
+                "failed": reviewed["failed"], "review": self.rel(path)}
+
+    def _correct(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Turn what a check missed into prompt changes, patched into a copy of the still workflow.
+
+        Reads the review it is given (`from`), or runs one on the still first. Makes no picture:
+        the patched workflow is the result, ready for the next generation to use."""
+        from depthdriver.drivers import review as vision
+
+        job.emit("stage", "Reading the review", 20)
+        reviewed = None
+        if args.get("from"):
+            try:
+                reviewed = json.loads(self.resolve_file(str(args["from"])).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                raise ApiError(400, "that review file cannot be read") from None
+            if not isinstance(reviewed, dict) or not isinstance(reviewed.get("failed"), list):
+                raise ApiError(400, "that file is not a review")
+        role = str(args.get("role") or (reviewed or {}).get("role") or "")
+        if not role:
+            raise ApiError(400, "correct needs a checklist role")
+        if reviewed is None:
+            if not args.get("image"):
+                raise ApiError(400, "correct needs a review or a still")
+            src = self.resolve_file(str(args["image"]))
+            doc = self._load(subject_id) if subject_id else None
+            reviewed = self._run_review(job, src, role, args.get("workflow") or None,
+                                        type_id=doc["type"] if doc else None)
+            self._write_review(self.rel(src), role, reviewed)
+        try:
+            spec = vision.role_spec(self.game.checks, role)
+            plan = vision.correction_plan(self.game.checks, spec, [str(f) for f in reviewed["failed"]],
+                                          clauses=reviewed.get("clauses"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        if plan["action"] != "prompt":
+            job.emit("log", f"correct: {plan['action']} — no prompt change to write")
+            return {"ok": plan["action"] == "pass", "action": plan["action"], "failed": plan["failed"],
+                    **({"unfixed": plan["unfixed"]} if "unfixed" in plan else {})}
+        if not args.get("workflow"):
+            raise ApiError(400, "correct needs the still workflow to patch")
+        job.emit("stage", "Patching the workflow prompt", 70)
+        path = self.resolve_file(str(args["workflow"]))
+        try:
+            ui = comfy_workflows.load(path)
+        except comfy_workflows.WorkflowError as exc:
+            raise ApiError(400, str(exc)) from None
+        if not patch_workflow_prompt(ui, plan):
+            raise ApiError(400, "that workflow has no DD:prompt or DD:negative to patch")
+        out = Path(str(args["out"])) if args.get("out") else self.wip() / "gen" / f"{path.stem}-corrected.json"
+        if not out.is_absolute():
+            out = self.root / out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(ui, indent=2) + "\n", encoding="utf-8")
+        job.emit("log", f"correct: patched {path.name} -> {out.name}")
+        return {"ok": True, "action": "prompt", "failed": plan["failed"], "out": self.rel(out)}
+
+    def _tune_seed(self, subject_id: str | None, args: dict, step: str) -> int | None:
+        """The seed a tune re-runs from: the seed recorded on the still being tuned, else the
+        step's saved seed. None when neither exists (the editor then starts from its own)."""
+        if subject_id and args.get("image"):
+            for s in self.stills(self._load(subject_id)):
+                if s["path"] == args["image"] and isinstance(s.get("seed"), int):
+                    return s["seed"]
+        if subject_id:
+            saved = (self.overrides_for(subject_id, step).get("settings") or {}).get("seed")
+            if saved is not None:
+                return int(saved)
+        return None
+
+    def _tune(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Auto-tune: review a still and edit it until the checklist passes, a fix is unknown,
+        or the turn limit hits. Every turn's picture is kept and registered, and each turn is
+        compared with the starting picture's silhouette (source match)."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import proportion, tune as tune_driver
+
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to tune first")
+        src = self.resolve_file(str(args["image"]))
+        role = str(args.get("role") or "")
+        try:
+            turns = max(1, int(args.get("turns") or tune_driver.DEFAULT_TURNS))
+        except (TypeError, ValueError):
+            raise ApiError(400, "How many tries must be a whole number") from None
+        doc = self._load(subject_id) if subject_id else None
+        step = job.step or ""
+        seed = self._tune_seed(subject_id, args, step)
+        gates = self._measure_gates(subject_id, step) if subject_id else None
+        ask = self._asker(job, args.get("workflow") or None)
+        dest = self.wip() / "tune" / f"{subject_id or 'still'}-{src.stem}-{job.id[:6]}"
+        calls = {"n": 0}
+
+        def review(path: Path) -> dict:
+            reviewed = self._run_review(job, Path(path), role, args.get("workflow") or None,
+                                        type_id=doc["type"] if doc else None, folder=dest / "views")
+            if gates is not None:
+                try:
+                    measure = proportion.measure_image(Path(path), gates,
+                                                       view=proportion.still_view(
+                                                           (self.game.checks.get("roles") or {}).get(role)))
+                    reviewed = proportion.merge_review(reviewed, measure)
+                except (OSError, ValueError):
+                    pass  # an unmeasurable still is judged by the vision pass alone
+            turn = calls["n"]
+            calls["n"] += 1
+            name = f"{subject_id or 'tune'}-{src.stem}-turn{turn}-{role}.json"
+            file = self.wip() / "review" / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(json.dumps({**reviewed, "role": role, "image": self.rel(Path(path))},
+                                       indent=2) + "\n", encoding="utf-8")
+            return reviewed
+
+        editor = tune_driver.comfy_editor(self.game, type_id=doc["type"] if doc else "", step=step,
+                                          subject=subject_id, seed=seed if seed is not None else 1,
+                                          workflow=args.get("workflow") or None, client=self.comfy_client,
+                                          cancelled=lambda: job.cancel_requested)
+        try:
+            report = tune_driver.run_tune(self.game.checks, src, role, dest, review, editor,
+                                          turns=turns, seed=seed, source=src,
+                                          cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        job.check_cancel()
+        made = [dest / step_row["image"] for step_row in report["steps"]
+                if step_row["turn"] > 0 and (dest / step_row["image"]).is_file()]
+        match = [line for step_row in report["steps"] for line in step_row.get("match") or []]
+        job.emit("log", f"tune {src.name}: {report['status']} after {report['turns']} edit(s)")
+        return {"ok": report["status"] == "pass", "verdict": "pass" if report["status"] == "pass" else "fail",
+                "status": report["status"], "turns": report["turns"],
+                "review": self.rel(dest / "report.json"), "match": match,
+                "seed": seed,
+                "added": self.register(subject_id, made, job,
+                                       extras=[{"seed": seed + step_row["turn"]} if seed is not None and "seed" in step_row
+                                               else {} for step_row in report["steps"] if step_row["turn"] > 0])}
+
+    def _reference(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Read the subject's reference picture with the vision model and keep what it shows
+        (description, body notes, traits) on the subject's reference record."""
+        from depthdriver.drivers import review as vision
+
+        doc = self._load(subject_id)
+        ref = (doc.get("studio") or {}).get("reference")
+        if not ref:
+            raise ApiError(400, "Add a reference first.")
+        job.emit("stage", "Reading the reference picture", 30)
+        if ref.get("path"):
+            image = self.root / ref["path"]
+        elif ref.get("url"):
+            image = self._fetch_reference(job, subject_id, str(ref["url"]))
+        else:
+            raise ApiError(400, "a post link cannot be read directly — upload the picture instead")
+        if not image.is_file():
+            raise ApiError(400, "the reference picture is missing")
+        from depthdriver.comfy.client import ComfyCancelled
+
+        try:
+            got = vision.describe(self._asker(job, key=""), image)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        job.check_cancel()
+        ingest = {"image": self.rel(image), "description": got["description"],
+                  "base": got["body"], "traits": got["traits"]}
+        doc = self._load(subject_id)
+        doc.setdefault("studio", {}).setdefault("reference", ref)["ingest"] = ingest
+        self.store.save(doc, propagate=False)
+        job.emit("log", f"reference {image.name}: {got['description']}")
+        return {"ok": True, **ingest, "added": self.register(subject_id, [image], job)}
+
+    def _fetch_reference(self, job: Job, subject_id: str, url: str) -> Path:
+        """Download a direct reference link into the subject's ref folder. The bytes must
+        open as a picture; anything else is refused in plain words."""
+        import urllib.request
+
+        from PIL import Image
+
+        dest_dir = self.wip() / "ref" / subject_id
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        raw = dest_dir / f"fetched-{job.id[:6]}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "DepthDriver"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = resp.read(MAX_UPLOAD + 1)
+        except OSError as exc:
+            raise ApiError(400, f"that link could not be fetched ({exc})") from None
+        if not data or len(data) > MAX_UPLOAD:
+            raise ApiError(400, "that link is empty or over 25 MB")
+        raw.write_bytes(data)
+        try:
+            with Image.open(raw) as im:
+                ext = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}.get(im.format or "")
+                if ext is None:
+                    raise ValueError("not a picture")
+                im.verify()
+        except (OSError, ValueError):
+            raw.unlink(missing_ok=True)
+            raise ApiError(400, "that link is not a picture DepthDriver can open") from None
+        dest = raw.with_suffix(ext)
+        raw.rename(dest)
+        return dest
+
+    def _approved_row(self, doc: dict, kind: str, view: str | None = None) -> dict | None:
+        """The subject's newest approved file of one kind (still, mesh, clip), optionally of one view."""
+        rows = [s for s in self.stills(doc) if s.get("kind") == kind and s.get("state") == "approved"
+                and (view is None or self._still_view(s) == view)]
+        return rows[-1] if rows else None
+
+    def _run_body(self, job: Job, subject_id: str, step: str, pictures: list[Path], workflow: str,
+                  gates: dict | None) -> tuple[dict, Path | None]:
+        """Plate the pictures and build the body through the mesh driver, until one try passes.
+
+        Returns (report, kept mesh or None). The job's cancel flag rides into the driver's
+        wait, so a cancel interrupts the run and keeps nothing."""
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import mesh as mesh_driver
+
+        folder = self.wip() / "review" / f"{subject_id}-{step}"
+        plates: list[Path] = []
+        for i, pic in enumerate(pictures):
+            try:
+                with Image.open(pic) as im:
+                    plated, _height = mesh_driver.plate(im.convert("RGBA"))
+            except (OSError, ValueError) as exc:
+                raise ApiError(400, str(exc)) from None
+            dest = folder / "plates" / f"plate-{i}.png"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            plated.save(dest)
+            plates.append(dest)
+        try:
+            report = mesh_driver.run_mesh(self.game, subject=subject_id, type_id=self._load(subject_id)["type"],
+                                          step=step, gates=gates, workflow=workflow, images=plates,
+                                          client=self.comfy_client, dest=folder,
+                                          cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        kept = Path(report["glb"]) if report.get("glb") else None
+        return report, kept
+
+    def _body_result(self, job: Job, subject_id: str, report: dict, kept: Path | None) -> dict:
+        last = (report.get("steps") or [{}])[-1]
+        reason = "" if kept else str(last.get("reason") or last.get("error") or "")
+        return {"ok": kept is not None, "glb": self.rel(kept) if kept else None, "turns": report.get("turns"),
+                "reason": reason, "added": self.register(subject_id, [kept], job) if kept else []}
+
+    def _body(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Build the 3D body from approved pictures: the front alone, or the four views for
+        the multi-view layouts. The mesh driver judges each try (one body, then the
+        subject's proportion measures when it lists any) and keeps the first that passes."""
+        try:
+            spec = mesh_layout(args.get("mesh"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        doc = self._load(subject_id)
+        step = job.step or ""
+        if spec["views"] == ("front",):
+            row = self._approved_row(doc, "still", "front")
+            if row is None:
+                raise ApiError(409, "Approve a front picture first.", gate="approvals",
+                               needed=["front"], missing=["front"], cmd="body")
+            pictures = [self.resolve_file(row["path"])]
+        else:
+            missing = [v for v in spec["views"] if not str(args.get(v) or "").strip()]
+            if missing:
+                raise ApiError(409, f"{spec['label']} needs {', '.join(missing)}.", gate="views",
+                               needed=list(spec["views"]), missing=missing, cmd="body")
+            pictures = [self.resolve_file(str(args[v])) for v in spec["views"]]
+        job.emit("stage", f"Building the 3D body ({spec['label']})", 40)
+        gates = self._measure_gates(subject_id, step)
+        report, kept = self._run_body(job, subject_id, step, pictures, spec["workflow"], gates)
+        job.emit("log", f"body: {'kept ' + report['glb'] if kept else 'no try passed'}")
+        return self._body_result(job, subject_id, report, kept)
+
+    def _edit(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Draw the change on a whole-body picture, then refine a copy of the kept 3D model
+        to match. The refine driver judges the copy the same way the body build is judged;
+        the source mesh is never touched."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import mesh as mesh_driver
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        text = str(args.get("text") or "").strip()
+        if args.get("glb"):
+            source = self.resolve_file(str(args["glb"]))
+        else:
+            row = self._approved_row(doc, "mesh")
+            if row is None:
+                raise ApiError(400, "no 3D model to change yet — build the body first")
+            source = self.resolve_file(row["path"])
+        if args.get("image"):
+            picture = self.resolve_file(str(args["image"]))
+        else:
+            row = self._approved_row(doc, "still", "front")
+            if row is None:
+                raise ApiError(400, "no whole-body picture to draw the change on — approve a front picture first")
+            picture = self.resolve_file(row["path"])
+        refiner = str(args.get("refiner") or "hi3d")
+        if refiner not in REFINERS:
+            raise ApiError(400, f"unknown refiner {refiner}")
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        job.emit("stage", "Drawing the change on a whole-body picture", 25)
+        try:
+            plan = runner.run(self.game, "edit", client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                              images=[picture], adjust=text, prompt=over.get("prompt") or None,
+                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              store=self.store, cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        edited = Path(plan.dest)
+        passes = None
+        if refiner == "hi3d":
+            passes = tuple(p.strip() for p in str(args.get("passes") or "512,1024,1536").split(",") if p.strip())
+        job.emit("stage", "Updating a copy of the 3D model to match", 60)
+        gates = self._measure_gates(subject_id, step)
+        try:
+            report = mesh_driver.run_refine(self.game, subject=subject_id, mesh=source, image=edited,
+                                            type_id=doc["type"], step=step, gates=gates, passes=passes,
+                                            workflow=REFINERS[refiner], client=self.comfy_client,
+                                            cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        kept = Path(report["glb"]) if report.get("glb") else None
+        last = (report.get("steps") or [{}])[-1]
+        made = [edited] + ([kept] if kept else [])
+        job.emit("log", f"edit: drew {edited.name}; refine {'kept ' + report['glb'] if kept else 'did not pass'}")
+        return {"ok": kept is not None, "still": self.rel(edited), "glb": self.rel(kept) if kept else None,
+                "text": text, "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
+                "added": self.register(subject_id, made, job)}
+
+    def _smooth(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make the four body pictures from the recipe's views, tune each against its
+        checklist role (the subject's measures ride along as proportion gates), then build
+        the 3D body from the front picture."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import review as vision
+        from depthdriver.drivers import run as runner
+        from depthdriver.drivers import tune as tune_driver
+        from depthdriver.drivers import views
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        recipe = self.game.recipe(doc["type"], step) or {}
+        try:
+            rows = views.view_rows(recipe)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        try:
+            turns = max(1, int(args.get("turns") or 4))
+        except (TypeError, ValueError):
+            raise ApiError(400, "Turns per still must be a whole number") from None
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        gates = self._measure_gates(subject_id, step)
+        roles = (self.game.checks.get("roles") or {}) if isinstance(self.game.checks, dict) else {}
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        made: list[Path] = []
+        tuned: dict[str, str] = {}
+        front: Path | None = None
+        for i, row in enumerate(rows):
+            job.check_cancel()
+            job.emit("stage", f"{row['slot']} picture: make and tune", 5 + i * 18)
+            try:
+                plan = runner.run(self.game, "still", client=self.comfy_client, dest=folder,
+                                  type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                                  prompt=row["prompt"], negative=row["negative"], seed=row["seed"],
+                                  settings=over.get("settings"), store=self.store,
+                                  cancelled=lambda: job.cancel_requested)
+            except ComfyCancelled:
+                raise Cancelled() from None
+            except ValueError as exc:
+                raise ApiError(400, str(exc)) from None
+            start = Path(plan.dest)
+            final = start
+            role = row.get("role")
+            if role and role in roles:
+                ask = vision.comfy_asker(self.game, client=self.comfy_client,
+                                         cancelled=lambda: job.cancel_requested)
+
+                def review(path: Path, _role: str = role, _ask=ask) -> dict:
+                    return vision.review_image(self.game.checks, path, _role, _ask, log=lambda _m: None)
+
+                editor = tune_driver.comfy_editor(self.game, type_id=doc["type"], step=step, subject=subject_id,
+                                                  seed=row["seed"], client=self.comfy_client,
+                                                  cancelled=lambda: job.cancel_requested)
+                try:
+                    report = tune_driver.run_tune(self.game.checks, start, role,
+                                                  self.wip() / "review" / f"{subject_id}-{step}-{row['slot']}",
+                                                  review, editor, turns=turns, gates=gates, seed=row["seed"],
+                                                  cancelled=lambda: job.cancel_requested)
+                except ComfyCancelled:
+                    raise Cancelled() from None
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from None
+                tuned[row["slot"]] = report["status"]
+                final = self.wip() / "review" / f"{subject_id}-{step}-{row['slot']}" / report["image"]
+            made.append(final)
+            if row["slot"] == "front":
+                front = final
+            job.emit("log", f"smooth {row['slot']}: {final.name} ({tuned.get(row['slot'], 'no checklist role')})")
+        if front is None:
+            raise ApiError(400, "the recipe's views name no front picture to build the body from")
+        job.emit("stage", "3D body from the front", 80)
+        report, kept = self._run_body(job, subject_id, step, [front], "hunyuan-2.1", gates)
+        last = (report.get("steps") or [{}])[-1]
+        paths = made + ([kept] if kept else [])
+        return {"ok": kept is not None, "glb": self.rel(kept) if kept else None, "turns": report.get("turns"),
+                "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
+                "tuned": tuned, "added": self.register(subject_id, paths, job)}
 
     def _clip_frames(self, subject_id: str, clip: str) -> list[Path]:
         """A clip's rendered frames on disk: <wip>/review/<subject>-<clip>/down-<nn>.png,

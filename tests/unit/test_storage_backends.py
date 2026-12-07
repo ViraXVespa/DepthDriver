@@ -1,0 +1,308 @@
+"""The storage backends at parity: one shared set of operations, two stores.
+
+Every operation the data layer and the MCP surface expose — records, facet
+gets/sets (single and bulk), typed links, graph reads, tag pools, lore
+uploads, the data export — runs against BOTH the files backend and the
+SQLite backend here, and the two transcripts must come out identical. The
+migration tests then copy a populated store each way and demand the records
+survive byte-for-byte (as documents), and the selection tests pin the rule
+Vira set: SQLite is the default for new stores, and an existing file store
+is never silently orphaned by that default.
+
+Timing: `DD_BENCH_BACKENDS=1 python -m unittest tests.unit.test_storage_backends`
+adds a side-by-side timing report for the two backends. It is off by default,
+reports only, and never asserts on a duration.
+"""
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import sys
+import time
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from depthdriver.cli.main import main
+from depthdriver.config.load import load_game
+from depthdriver.core.backends import FilesBackend, SqliteBackend, copy_store, db_path_for
+from depthdriver.core.store import Layout, Store
+from depthdriver.data import (add_link, export_data, find, get, graph, set_field, set_many,
+                              tag_pool, upload_lore)
+from tests.helpers import cleanup, fresh_game
+
+STORAGE_BLOCK = re.compile(r"# The fake game is a file-store game.*?backend = \"files\"\n", re.S)
+
+
+def game_with(backend: str | None) -> Path:
+    """A fresh fake game whose [storage] picks `backend` (None: no [storage] at all)."""
+    root = fresh_game()
+    toml = root / "depthdriver.toml"
+    text = toml.read_text(encoding="utf-8")
+    if backend is None:
+        text = STORAGE_BLOCK.sub("", text)
+    else:
+        text = text.replace('backend = "files"', f'backend = "{backend}"')
+    toml.write_text(text, encoding="utf-8")
+    return root
+
+
+def scrub(node):
+    """A document with its timestamps blanked, so two runs can be compared."""
+    if isinstance(node, dict):
+        return {k: ("<ts>" if k in ("updated", "at") else scrub(v)) for k, v in node.items()}
+    if isinstance(node, list):
+        return [scrub(v) for v in node]
+    if isinstance(node, tuple):
+        return tuple(scrub(v) for v in node)
+    return node
+
+
+def exercise(store: Store) -> list:
+    """The shared operations, as one transcript. Both backends must match it."""
+    out: list = []
+    store.create("hero", "Hero", "hero")
+    store.create("slime", "Green Slime", "green-slime")
+    store.create("coin", "Gold", "gold")
+    out.append(("rows", store.list_subjects()))
+    out.append(("get", scrub(get(store, "hero", "hero"))))
+    set_field(store, "hero", "hero", "lore.description", "A brave keeper.")
+    set_field(store, "hero", "hero", "tags", "brave, keeper")
+    set_field(store, "slime", "green-slime", "lore.description", "It jiggles.")
+    out.append(("set-many", set_many(store, path="tags", value="brave")))
+    add_link(store, "slime", "green-slime", "drops", "coin/gold", props={"chance": 0.25})
+    add_link(store, "hero", "hero", "carries", "coin/gold")
+    out.append(("graph-slime", graph(store, "slime", "green-slime")))
+    out.append(("graph-coin", graph(store, "coin", "gold")))
+    out.append(("find-tag", find(store, tag="brave")))
+    out.append(("find-type", find(store, type_id="coin")))
+    out.append(("tag-pool", tag_pool(store, "hero", "hero")))
+    lore = upload_lore(store, "world.md", "# The World\n\nOld and deep.\n")
+    out.append(("lore", scrub(lore)))
+    out.append(("lore-source", (store.lay.subjects / "lore" / f"{lore['id']}.md").read_text(encoding="utf-8")))
+    store.mark_hard("gold", "look")
+    out.append(("hard", scrub(store.load("gold"))["dirty"]))
+    store.clear_flag("gold", kind="hard", reason="look")
+    out.append(("export", export_data(store)))
+    out.append(("linked", sorted(store.linked_ids("gold"))))
+    out.append(("exists", [store.exists("hero"), store.exists("nobody")]))
+    return scrub(out)
+
+
+class BackendParity(unittest.TestCase):
+    def test_both_backends_answer_identically(self):
+        transcripts = {}
+        for name in ("files", "sqlite"):
+            root = game_with(name)
+            try:
+                game = load_game(root)
+                store = Store(game, Layout.real(game))
+                self.assertEqual(store.backend.kind, name)
+                transcripts[name] = exercise(store)
+            finally:
+                cleanup(root)
+        self.assertEqual(transcripts["files"], transcripts["sqlite"])
+
+    def test_sqlite_store_writes_no_record_files(self):
+        root = game_with("sqlite")
+        try:
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            store.create("hero", "Hero", "hero")
+            self.assertTrue(db_path_for(game, Layout.real(game)).is_file())
+            self.assertEqual(list((root / "depthdriver" / "subjects").rglob("*.json")), [])
+        finally:
+            cleanup(root)
+
+    def test_close_lets_the_database_file_go(self):
+        """Store.close() releases the SQLite connection: the database file
+        can be deleted afterwards (on Windows an open file cannot), close
+        is idempotent, and the store reconnects on its next read. This is
+        what lets the smoke runner rebuild a scratch game whose studio
+        held the store open."""
+        root = game_with("sqlite")
+        try:
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            store.create("hero", "Hero", "hero")
+            db = db_path_for(game, Layout.real(game))
+            store.close()
+            store.close()  # idempotent
+            db.unlink()
+            self.assertFalse(db.exists())
+            self.assertEqual(store.list_subjects(), [])  # reconnected, empty
+            store.close()
+        finally:
+            cleanup(root)
+
+    def test_files_store_writes_no_database(self):
+        root = game_with("files")
+        try:
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            store.create("hero", "Hero", "hero")
+            self.assertTrue((root / "depthdriver" / "subjects" / "hero" / "hero.json").is_file())
+            self.assertFalse(db_path_for(game, Layout.real(game)).is_file())
+        finally:
+            cleanup(root)
+
+
+class BackendSelection(unittest.TestCase):
+    def test_new_store_defaults_to_sqlite(self):
+        root = game_with(None)
+        try:
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            self.assertEqual(store.backend.kind, "sqlite")
+            store.create("hero", "Hero", "hero")
+            self.assertTrue(db_path_for(game, Layout.real(game)).is_file())
+        finally:
+            cleanup(root)
+
+    def test_existing_file_store_keeps_its_files(self):
+        root = game_with("files")
+        try:
+            game = load_game(root)
+            Store(game, Layout.real(game)).create("hero", "Hero", "hero")
+            # The game never picked a backend; the default must not orphan its records.
+            toml = root / "depthdriver.toml"
+            toml.write_text(STORAGE_BLOCK.sub("", toml.read_text(encoding="utf-8")), encoding="utf-8")
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            self.assertEqual(store.backend.kind, "files")
+            self.assertEqual(store.load("hero")["name"], "Hero")
+            self.assertFalse(db_path_for(game, Layout.real(game)).is_file())
+        finally:
+            cleanup(root)
+
+    def test_existing_sqlite_store_stays_sqlite(self):
+        root = game_with(None)
+        try:
+            game = load_game(root)
+            Store(game, Layout.real(game)).create("hero", "Hero", "hero")
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            self.assertEqual(store.backend.kind, "sqlite")
+            self.assertEqual(store.load("hero")["name"], "Hero")
+        finally:
+            cleanup(root)
+
+    def test_unknown_backend_is_refused_in_plain_words(self):
+        root = game_with("files")
+        try:
+            game = load_game(root)
+            game.config["storage"] = {"backend": "couchdb"}
+            with self.assertRaisesRegex(ValueError, "not a storage backend"):
+                Store(game, Layout.real(game))
+        finally:
+            cleanup(root)
+
+
+class Migration(unittest.TestCase):
+    def _populated(self, backend: str) -> tuple[Path, Store]:
+        root = game_with(backend)
+        game = load_game(root)
+        store = Store(game, Layout.real(game))
+        exercise(store)
+        return root, store
+
+    def _docs(self, store: Store) -> dict:
+        return {row["id"]: store.load_raw(row["id"]) for row in store.list_subjects()}
+
+    def test_files_to_sqlite_and_back_is_lossless(self):
+        root, source = self._populated("files")
+        other = game_with("sqlite")
+        try:
+            before = self._docs(source)
+            game = load_game(other)
+            lay = Layout.real(game)
+            target = Store(game, lay)
+            count = copy_store(source.backend, target.backend)
+            self.assertEqual(count, len(before))
+            self.assertEqual(self._docs(target), before)
+
+            back_root = game_with("files")
+            try:
+                back_game = load_game(back_root)
+                back_store = Store(back_game, Layout.real(back_game))
+                count = copy_store(target.backend, back_store.backend)
+                self.assertEqual(count, len(before))
+                self.assertEqual(self._docs(back_store), before)
+            finally:
+                cleanup(back_root)
+        finally:
+            cleanup(root)
+            cleanup(other)
+
+    def test_copy_refuses_a_non_empty_target(self):
+        root, source = self._populated("files")
+        try:
+            lay = Layout.real(source.game)
+            target = SqliteBackend(db_path_for(source.game, lay))
+            copy_store(FilesBackend(lay.subjects), target)
+            with self.assertRaisesRegex(ValueError, "already has subjects"):
+                copy_store(FilesBackend(lay.subjects), target)
+        finally:
+            cleanup(root)
+
+    def test_migrate_store_cli(self):
+        root, _store = self._populated("files")
+        try:
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main(["data", "migrate-store", "--to", "sqlite", "--game", str(root)])
+            self.assertEqual(code, 0)
+            self.assertIn("copied 4 subject(s)", out.getvalue())
+            game = load_game(root)
+            lay = Layout.real(game)
+            self.assertEqual(len(SqliteBackend(db_path_for(game, lay)).rows()), 4)
+            # A second run refuses: the target is no longer empty.
+            with redirect_stdout(io.StringIO()):
+                code = main(["data", "migrate-store", "--to", "sqlite", "--game", str(root)])
+            self.assertEqual(code, 1)
+        finally:
+            cleanup(root)
+
+
+@unittest.skipUnless(os.environ.get("DD_BENCH_BACKENDS"), "timing report is opt-in (DD_BENCH_BACKENDS=1)")
+class BackendTiming(unittest.TestCase):
+    """Side-by-side timings, reported and never asserted (see module docstring)."""
+
+    def test_timing_report(self):
+        lines = ["", f"{'operation':<16}{'files':>12}{'sqlite':>12}"]
+        totals = {"files": 0.0, "sqlite": 0.0}
+        per_backend: dict[str, dict[str, float]] = {}
+        for name in ("files", "sqlite"):
+            root = game_with(name)
+            try:
+                game = load_game(root)
+                store = Store(game, Layout.real(game))
+                times: dict[str, float] = {}
+
+                def timed(key, fn):
+                    start = time.perf_counter()
+                    fn()
+                    times[key] = time.perf_counter() - start
+
+                timed("create x25", lambda: [store.create("slime", f"Slime {i}", f"slime-{i}") for i in range(25)])
+                timed("load x25", lambda: [store.load(f"slime-{i}") for i in range(25)])
+                timed("find (all)", lambda: find(store))
+                timed("set_field x25", lambda: [set_field(store, "slime", f"slime-{i}", "lore.description", "Jiggly.")
+                                                for i in range(25)])
+                timed("graph x25", lambda: [graph(store, "slime", f"slime-{i}") for i in range(25)])
+                timed("list", lambda: store.list_subjects())
+                per_backend[name] = times
+                totals[name] = sum(times.values())
+            finally:
+                cleanup(root)
+        for key in per_backend["files"]:
+            lines.append(f"{key:<16}{per_backend['files'][key] * 1000:>10.1f}ms{per_backend['sqlite'][key] * 1000:>10.1f}ms")
+        lines.append(f"{'total':<16}{totals['files'] * 1000:>10.1f}ms{totals['sqlite'] * 1000:>10.1f}ms")
+        sys.stderr.write("\n".join(lines) + "\n")
+        self.assertEqual(set(per_backend["files"]), set(per_backend["sqlite"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

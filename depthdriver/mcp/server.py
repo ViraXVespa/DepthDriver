@@ -588,6 +588,8 @@ def _check_tools() -> list[_Tool]:
     return [
         _Tool("check", "Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify.",
               _args(), _h_check),
+        _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
+              _args(), _h_smoke_coverage),
     ]
 
 
@@ -596,6 +598,17 @@ def _h_check(server: "Server", args: dict) -> dict:
     result = run_check(server.backend.game)
     result.pop("entries", None)
     return result
+
+
+def _h_smoke_coverage(server: "Server", args: dict) -> dict:
+    """The smoke ledger read as coverage (depthdriver.smoke.coverage). Machine
+    state, not game state: the game argument only locates the server."""
+    from depthdriver.smoke import coverage as smoke_coverage
+
+    cov = smoke_coverage.coverage()
+    for row in cov["workflows"] + cov["actions"]:
+        row.pop("entry", None)
+    return cov
 
 
 def _job_tools() -> list[_Tool]:

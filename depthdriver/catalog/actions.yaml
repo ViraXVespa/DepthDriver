@@ -27,7 +27,7 @@ actions:
     prompt: false
     workflow_kind: review
     family: vision
-    wired: false
+    wired: true
     port: M4
     inputs: a local picture, or a picture already stored on the subject
     fields: []
@@ -61,7 +61,7 @@ actions:
     prompt: true
     workflow_kind: review
     family: vision
-    wired: false
+    wired: true
     port: M4
     prepare: true
     inputs: start picture, checklist role, the step's recipe
@@ -95,7 +95,7 @@ actions:
     prompt: false
     workflow_kind: review
     family: vision
-    wired: false
+    wired: true
     port: M4
     prepare: true
     inputs: picture, checklist role
@@ -167,7 +167,7 @@ actions:
       ask: What to check it against
   smooth:
     label: Make the four body pictures
-    about: Makes the four body pictures (front, left, back, right), then the 3D body from the front.
+    about: Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence — each part (making the pictures, tuning them, building the body) has been run live on its own.
     makes: still
     takes: none
     gpu: true
@@ -176,7 +176,7 @@ actions:
     prompt: true
     workflow_kind: still
     family: image
-    wired: false
+    wired: true
     port: M5
     inputs: the subject's body measures
     fields:
@@ -196,7 +196,7 @@ actions:
     prompt: true
     workflow_kind: mesh
     family: mesh
-    wired: false
+    wired: true
     port: M5
     inputs: an approved front picture. The four-view choices need front, left, back, and right pictures
     fields:
@@ -261,7 +261,7 @@ actions:
     prompt: true
     workflow_kind: refine
     family: refine
-    wired: false
+    wired: true
     port: M5
     inputs: what should change, the kept 3D model
     fields:
@@ -372,7 +372,7 @@ actions:
     prompt: true
     workflow_kind: tile
     family: image
-    wired: false
+    wired: true
     port: M6
     ops: [seamless, seams]
     inputs: tile kind
@@ -399,7 +399,7 @@ actions:
     prompt: false
     workflow_kind: wang-tile
     family: image
-    wired: false
+    wired: true
     port: M6
     ops: [wang-masks, wang-sheet]
     inputs: two material names, the variant, tile size, layout
@@ -586,9 +586,9 @@ actions:
     prompt: true
     workflow_kind: frames
     family: image
-    wired: false
+    wired: true
     port: M7
-    inputs: a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. The workflow file is not built yet; practice mode runs the whole loop with the real guide checker
+    inputs: a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. Real mode runs the workflow over the guide, checks the drawing with the real guide checker, and redraws on failure (new seed, better drawing kept, never warped); practice mode runs the same loop with faked pictures
     fields:
     - name: image
       kind: still
@@ -853,7 +853,7 @@ actions:
     prompt: false
     workflow_kind: review
     family: vision
-    wired: false
+    wired: true
     port: M4
     prepare: true
     fields:

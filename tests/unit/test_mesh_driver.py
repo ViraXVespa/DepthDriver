@@ -62,6 +62,34 @@ class Runs(unittest.TestCase):
     def tearDown(self):
         cleanup(self.root)
 
+    def test_run_mesh_sends_every_picture_of_a_multi_view_run(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        pictures = []
+        for name in ("front", "left", "back", "right"):
+            p = self.root / f"{name}.png"
+            Image.new("RGB", (8, 8), "white").save(p)
+            pictures.append(p)
+        seen = {}
+
+        def fake_run(game, kind, **kw):
+            seen.update(kw)
+            dest = Path(game.wip) / "review" / "slime-body" / "made.glb"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            write_tower(dest)
+            return SimpleNamespace(dest=dest)
+
+        with mock.patch("depthdriver.drivers.run.run", side_effect=fake_run):
+            rep = M.run_mesh(self.game, subject="slime", type_id="slime", step="body",
+                             images=pictures, workflow="hunyuan-2.0-mv")
+        self.assertEqual(seen["images"], pictures)
+        self.assertEqual(rep["status"], "pass", rep)
+
+    def test_run_mesh_needs_a_picture(self):
+        with self.assertRaises(ValueError):
+            M.run_mesh(self.game, subject="slime", type_id="slime", step="body")
+
     def test_oom_moves_to_the_smaller_stage_then_keeps(self):
         dest = Path(self.game.wip) / "review" / "rock-mesh"
         seen = []

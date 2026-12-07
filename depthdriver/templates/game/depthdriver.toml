@@ -11,6 +11,17 @@ export = "depthdriver/export"      # what the game reads
 [types]
 order = ["character", "npc", "enemy", "boss", "equipment", "item", "projectile", "decoration", "resource", "area", "building", "ui", "vfx", "lore"]
 
+# Where subject records live. "sqlite" keeps them in one database file
+# (depthdriver/subjects.sqlite, committed like the records were); "files"
+# keeps one JSON file per subject under depthdriver/subjects/. A game with
+# records already on disk as files keeps using them until it migrates with
+# `dd data migrate-store --to sqlite`. On sqlite, `dd data changelog`
+# renders the store's change record as readable markdown history for git.
+# See docs/STORAGE.md.
+[storage]
+backend = "sqlite"
+# changelog_keep_months = 12   # months of changelog kept as monthly files before a year rolls into its archive
+
 [export]
 target = "godot"
 canvas_px = 128          # size the game draws one frame or icon at
@@ -80,11 +91,11 @@ prompt = "One effect burst, centered, plain background."
 
 # Which model each job uses. Left commented out on purpose: your machine's hardware profile picks models that
 # fit it. Uncomment a line (and the [models] heading) to pin that job to one model on every machine.
-# NOTE: Qwen-Image (still, edit) is under a NON-COMMERCIAL license. The picks below are placeholders until a
-# commercially usable model is picked (see docs/ROADMAP.md). Selling your game? Change still and edit now.
+# The profile default for still and edit is FLUX.2 klein base 4B (Apache-2.0). NOTE: Qwen-Image is under a
+# NON-COMMERCIAL license, so pin it for still/edit only for a game you will not sell.
 # [models]
-# still = "qwen-int8"
-# edit = "qwen-int8-edit"
+# still = "klein-base-4b"
+# edit = "klein-base-4b-edit"
 # review = "qwen3-vl-int8"
 # mesh = "hunyuan-2.1"
 # refine = "hi3d-int8"

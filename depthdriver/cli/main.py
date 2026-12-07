@@ -443,6 +443,8 @@ def cmd_run(args) -> int:
     except (runner.RunError, WorkflowError, ComfyError) as exc:
         print(f"{NAME}: {exc}")
         return 1
+    for warning in plan.warnings:  # stderr, so a dry run's JSON on stdout stays readable as JSON
+        print(f"{NAME}: {warning}", file=sys.stderr)
     w = plan.workflow
     if args.dry_run:
         print(json.dumps({"workflow": w["id"], "prompt": plan.composed["prompt"], "negative": plan.composed["negative"],
@@ -529,6 +531,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_mcp_parser(sub)
     from depthdriver.cli.scenarios import add_parser as add_scenarios_parser
     add_scenarios_parser(sub)
+    from depthdriver.smoke.cli import add_parser as add_smoke_parser
+    add_smoke_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p
