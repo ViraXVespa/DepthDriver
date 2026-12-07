@@ -2804,6 +2804,39 @@ class SmokePage(unittest.TestCase):
         with self.assertRaises(ApiError):
             sim.b.resolve_smoke_file("workflow--klein-base-4b", "latest", "made.png")
 
+    def test_a_flagged_note_can_be_resolved_from_the_page(self):
+        """The page's close-out for a flag: resolving needs an account of
+        what was done, and afterwards the note stays on the row as history
+        while the page's flagged count no longer includes it."""
+        status, out = self.api.handle("POST", "/api/studio/smoke/notes",
+                                      {"case": self.CASE, "text": "Passed, but the pose is wrong.",
+                                       "flagged": True})
+        self.assertEqual(status, 200, out)
+        note = out["note"]
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(data["flagged"], 1)
+        # No account of what was done: refused, in plain words.
+        status, out = self.api.handle("POST", f"/api/studio/smoke/notes/{note['id']}/resolve",
+                                      {"case": self.CASE, "resolution": "  "})
+        self.assertEqual(status, 400)
+        self.assertIn("say what was done", out["error"])
+        status, out = self.api.handle("POST", f"/api/studio/smoke/notes/{note['id']}/resolve",
+                                      {"case": self.CASE,
+                                       "resolution": "Re-posed the guide; the re-run matches it."})
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["note"]["resolution"]["text"],
+                         "Re-posed the guide; the re-run matches it.")
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(data["flagged"], 0)
+        row = self._row(data)
+        self.assertEqual(row["flagged"], 0)
+        self.assertEqual(row["notes"][0]["resolution"]["text"],
+                         "Re-posed the guide; the re-run matches it.")
+        # Resolving a note that is not there is a plain 404.
+        status, _ = self.api.handle("POST", "/api/studio/smoke/notes/deadbeef/resolve",
+                                    {"case": self.CASE, "resolution": "done"})
+        self.assertEqual(status, 404)
+
     def _setup_smoke(self, api):
         _, info = api.handle("GET", "/api/studio/info", {})
         return info["registry"]["setups"]

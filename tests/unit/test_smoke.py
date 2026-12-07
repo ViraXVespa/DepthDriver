@@ -661,6 +661,93 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(next(r for r in plain["workflows"]
                               if r["id"] == "klein-base-4b")["notes"], [])
 
+    def test_resolve_marks_a_note_done_and_keeps_it_as_history(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        note = notes_mod.add(doc, self.case.id, "Passed, but the pose is wrong.",
+                             flagged=True, by="Vira", entry=self.entry)
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        done = notes_mod.resolve(doc, self.case.id, note["id"],
+                                 resolution="Fixed in the triage pass; the re-run poses right.",
+                                 by="Muse")
+        self.assertEqual(done["resolution"]["text"],
+                         "Fixed in the triage pass; the re-run poses right.")
+        self.assertEqual(done["resolution"]["by"], "Muse")
+        self.assertIn("at", done["resolution"])
+        # The note, its flag and its run all stay — only the counting moves.
+        self.assertTrue(done["flagged"])
+        self.assertEqual(done["run"]["fingerprint"], self.case.fingerprint)
+        self.assertEqual(notes_mod.flagged_count(doc), 0)
+        self.assertEqual(notes_mod.resolved_count(doc), 1)
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        (saved,) = notes_mod.for_case(doc, self.case.id)
+        self.assertTrue(notes_mod.is_resolved(saved))
+        self.assertFalse(notes_mod.is_outstanding(saved))
+        # Editing the words afterwards never un-resolves it.
+        notes_mod.edit(doc, self.case.id, note["id"], text="Pose was wrong.")
+        self.assertTrue(notes_mod.is_resolved(notes_mod.for_case(doc, self.case.id)[0]))
+
+    def test_resolve_needs_an_account_of_what_was_done(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        note = notes_mod.add(doc, self.case.id, "Needs a look.", flagged=True, entry=self.entry)
+        for empty in ("", "   "):
+            with self.assertRaises(ValueError) as caught:
+                notes_mod.resolve(doc, self.case.id, note["id"], resolution=empty)
+            self.assertIn("say what was done", str(caught.exception))
+        with self.assertRaises(ValueError):
+            notes_mod.resolve(doc, self.case.id, note["id"],
+                              resolution="x" * (notes_mod.MAX_TEXT + 1))
+        with self.assertRaises(ValueError):
+            notes_mod.resolve(doc, self.case.id, "no-such-id", resolution="done")
+        # A refused resolve leaves the note outstanding.
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        self.assertNotIn("resolution", notes_mod.for_case(doc, self.case.id)[0])
+
+    def test_a_notes_file_from_before_resolving_loads_unchanged(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        # The pre-change shape: notes carry no resolution key at all.
+        old = {"schema": "dd.smoke-notes/1",
+               "cases": {self.case.id: [
+                   {"id": "abcd1234", "at": "2026-12-07T00:00:00-06:00", "by": "Vira",
+                    "text": "Passed, but the pose is wrong.", "flagged": True,
+                    "run": {"at": self.entry["at"], "fingerprint": self.case.fingerprint,
+                            "verdict": "pass"}}]}}
+        self.file.write_text(json.dumps(old), encoding="utf-8")
+        doc = notes_mod.load(self.file)
+        (note,) = notes_mod.for_case(doc, self.case.id)
+        self.assertFalse(notes_mod.is_resolved(note))
+        self.assertTrue(notes_mod.is_outstanding(note))
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        self.assertEqual(notes_mod.resolved_count(doc), 0)
+
+    def test_coverage_stops_counting_a_resolved_flag(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                        "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": [], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        note = notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                             flagged=True, entry=self.entry)
+        notes_mod.resolve(notes_doc, self.case.id, note["id"],
+                          resolution="Answered: the pose is the guide's, by design.", by="Muse")
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["flagged"], 0)
+        self.assertEqual(cov["flagged"], 0)
+        self.assertEqual(cov["resolved"], 1)
+        # The note itself still rides on the row, resolution and all.
+        self.assertEqual(row["notes"][0]["resolution"]["text"],
+                         "Answered: the pose is the guide's, by design.")
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("marked done: 1", text)
+
 
 def _fake_case(cid: str, base: str | None, models: tuple[str, ...]) -> cases_mod.Case:
     return cases_mod.Case(id=cid, kind="workflow", label=cid, workflows=(), models=models,
