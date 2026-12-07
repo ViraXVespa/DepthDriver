@@ -21,6 +21,7 @@ from depthdriver.core import catalog
 
 from . import cases as cases_mod
 from . import ledger as ledger_mod
+from . import notes as notes_mod
 
 FRESH = ("pass", "fail", "unjudged")
 
@@ -36,8 +37,14 @@ def case_state(case, doc: dict) -> str:
     return str(entry.get("verdict") or "never")
 
 
-def coverage(doc: dict | None = None) -> dict:
+def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
+    """Coverage from a ledger document. When a notes document is given (see
+    smoke/notes.py — the person's comments and flags, a separate store),
+    each row also carries its case's notes and how many of them are
+    flagged, and the report carries the flagged total: human judgment
+    riding alongside the machine record, never inside it."""
     doc = doc if doc is not None else ledger_mod.load()
+    notes_doc = notes_doc if notes_doc is not None else {}
     all_cases = cases_mod.derive_cases()
     by_workflow = {c.workflows[0]: c for c in all_cases if c.kind == "workflow"}
     workflows = []
@@ -82,8 +89,12 @@ def coverage(doc: dict | None = None) -> dict:
     counts: dict[str, int] = {}
     for row in workflows + actions:
         counts[row["state"]] = counts.get(row["state"], 0) + 1
+        row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
+        row["notes"] = row_notes
+        row["flagged"] = sum(1 for n in row_notes if n.get("flagged"))
     return {"workflows": workflows, "actions": actions,
             "models": [models[k] for k in sorted(models)], "counts": counts,
+            "flagged": notes_mod.flagged_count(notes_doc),
             "cases": {c.id: case_state(c, doc) for c in all_cases}}
 
 
@@ -103,6 +114,10 @@ def _line(row: dict, doc_cases: dict) -> str:
         extra = f" — {case}" if case else ""
     elif entry:
         extra = f" — last run {entry.get('at', '?')[:10]}, {entry.get('verdict')}"
+    if row.get("flagged"):
+        extra += f" — flagged for a look ({row['flagged']} note{'s' if row['flagged'] != 1 else ''})"
+    elif row.get("notes"):
+        extra += f" — {len(row['notes'])} note{'s' if len(row['notes']) != 1 else ''}"
     return f"  [{_STATE_WORDS.get(state, state)}] {row['id']} — {row['label']}{extra}"
 
 
@@ -122,4 +137,7 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     if counts.get("interrupted"):
         tail += f", {counts['interrupted']} interrupted (owed again)"
     lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions; {tail}."]
+    if cov.get("flagged"):
+        lines.append(f"Flagged for a look by a person: {cov['flagged']} note{'s' if cov['flagged'] != 1 else ''} "
+                     "(see the flagged rows above; the notes themselves are in the studio Smoke page).")
     return "\n".join(lines)

@@ -588,7 +588,7 @@ def _check_tools() -> list[_Tool]:
     return [
         _Tool("check", "Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify.",
               _args(), _h_check),
-        _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
+        _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
               _args(), _h_smoke_coverage),
     ]
 
@@ -604,8 +604,13 @@ def _h_smoke_coverage(server: "Server", args: dict) -> dict:
     """The smoke ledger read as coverage (depthdriver.smoke.coverage). Machine
     state, not game state: the game argument only locates the server."""
     from depthdriver.smoke import coverage as smoke_coverage
+    from depthdriver.smoke import notes as smoke_notes
 
-    cov = smoke_coverage.coverage()
+    try:
+        notes_doc = smoke_notes.load()
+    except ValueError:
+        notes_doc = {}
+    cov = smoke_coverage.coverage(notes_doc=notes_doc)
     for row in cov["workflows"] + cov["actions"]:
         row.pop("entry", None)
     return cov
