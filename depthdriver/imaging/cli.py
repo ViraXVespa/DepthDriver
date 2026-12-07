@@ -206,6 +206,71 @@ def t_wang(a):
     return res
 
 
+def _fixed_masks(text):
+    """'x,y:mask;...' -> {(x, y): mask} for --fixed."""
+    fixed = {}
+    for item in (text or "").split(";"):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            xy, mask = item.split(":")
+            x, y = xy.split(",")
+            fixed[(int(x), int(y))] = int(mask)
+        except ValueError:
+            raise ValueError("--fixed is X,Y:MASK;X,Y:MASK (for example 0,0:15;3,2:0)") from None
+    return fixed
+
+
+def _fixed_colors(text):
+    """'x,y:#rrggbb;...' -> {(x, y): (r, g, b, 255)} for --fixed."""
+    fixed = {}
+    for item in (text or "").split(";"):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            xy, color = item.split(":", 1)
+            x, y = xy.split(",")
+            fixed[(int(x), int(y))] = tuple(parse_color(color)) + (255,)
+        except ValueError:
+            raise ValueError("--fixed is X,Y:#rrggbb;X,Y:#rrggbb (for example 0,0:#ff0000)") from None
+    return fixed
+
+
+def t_wfc(a):
+    import json
+
+    from . import wang, wfc
+    kind = wang.check_kind(a.kind)
+    out_dir = Path(a.out_dir or OUT_DIR) / f"wfc-{kind}"
+    layout = wfc.layout_wang(kind, a.width, a.height, seed=a.seed, fixed=_fixed_masks(a.fixed),
+                             periodic=a.periodic, retries=a.retries)
+    first, second = _material(a.first) or (90, 120, 80), _material(a.second) or (140, 105, 60)
+    outs = [_save(wfc.render_layout(kind, layout["grid"], a.size, first, second, a.feather), out_dir / "layout.png")]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    layout_path = out_dir / "layout.json"
+    layout_path.write_text(json.dumps(layout, indent=2), encoding="utf-8")
+    outs.append(str(layout_path))
+    res = {**layout, "check": wfc.check_layout(kind, layout["grid"])}
+    if a.tileset:
+        atlas, _rows = wang.sheet(a.size, kind, first, second, a.feather)
+        outs.append(_save(atlas, out_dir / "sheet.png"))
+        tres = out_dir / "tileset.tres"
+        tres.write_text(wang.terrain_tileset(kind, a.tileset, a.size, a.name_first, a.name_second), encoding="utf-8")
+        outs.append(str(tres))
+    res["outputs"] = outs
+    return res
+
+
+def t_wfc_sample(a):
+    from . import wfc
+    im = imgio.load(a.image)
+    out, info = wfc.synthesize(im, a.width, a.height, n=a.pattern, seed=a.seed,
+                               periodic=not a.not_periodic, retries=a.retries, fixed=_fixed_colors(a.fixed))
+    return {**info, "outputs": [_save(out, _out(a, a.image, "wfc-sample"))]}
+
+
 def t_filter(a):
     from . import filters
     if a.list:
@@ -651,6 +716,36 @@ def _setup_wang(p):
     _a(p, "--out-dir", help=f"folder for the results (default ./{OUT_DIR}/wang-KIND)")
 
 
+def _setup_wfc(p):
+    _a(p, "--kind", default="wang-corner-16", choices=["seamless", "wang-corner-16", "wang-edge-16", "blob-47"], help="the set (default wang-corner-16)")
+    _a(p, "--width", type=int, default=12, help="layout width in tiles (default 12)")
+    _a(p, "--height", type=int, default=9, help="layout height in tiles (default 9)")
+    _a(p, "--seed", type=int, default=1, help="the recorded seed the layout is collapsed from (default 1)")
+    _a(p, "--retries", type=int, default=5, help="how many recorded seeds to try before reporting no completion (default 5)")
+    _a(p, "--fixed", help="cells fixed before collapsing: X,Y:MASK;X,Y:MASK")
+    _a(p, "--periodic", action="store_true", help="the layout wraps at its edges")
+    _a(p, "--size", type=int, default=32, help="tile size in px for the layout picture (default 32)")
+    _a(p, "--from", dest="first", help="the first material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--to", dest="second", help="the second material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--feather", type=float, default=0.0, help="blur the border between the materials by this many px (default 0, hard edge)")
+    _a(p, "--tileset", metavar="RES_PATH", help="also write the set's sheet and a Godot 4 TileSet for it; RES_PATH is where the sheet will be in the project (res://...)")
+    _a(p, "--name-first", default="first", help="terrain name of the first material in the TileSet")
+    _a(p, "--name-second", default="second", help="terrain name of the second material in the TileSet")
+    _a(p, "--out-dir", help=f"folder for the results (default ./{OUT_DIR}/wfc-KIND)")
+
+
+def _setup_wfc_sample(p):
+    _image(p)
+    _a(p, "--width", type=int, default=24, help="output width in cells (default 24)")
+    _a(p, "--height", type=int, default=24, help="output height in cells (default 24)")
+    _a(p, "--pattern", type=int, default=3, help="pattern size: every pattern-by-pattern neighbourhood of the output occurs in the sample (default 3)")
+    _a(p, "--seed", type=int, default=1, help="the recorded seed the field is collapsed from (default 1)")
+    _a(p, "--retries", type=int, default=5, help="how many recorded seeds to try before reporting no completion (default 5)")
+    _a(p, "--fixed", help="cells fixed before collapsing: X,Y:#rrggbb;X,Y:#rrggbb")
+    _a(p, "--not-periodic", action="store_true", help="do not wrap the output's edges (periodic output tiles by construction)")
+    _out_flag(p)
+
+
 def _setup_filter(p):
     p.add_argument("name", nargs="?", help="the filter (see --list): canny, sobel, scharr, prewitt, laplacian, dog, threshold, blur, ...")
     p.add_argument("image", nargs="?", help="a picture file")
@@ -839,6 +934,8 @@ tool("Stack and frames", "align", "line frames up on a baseline or centre so a l
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
 tool("Key and tiles", "plate", "repaint a flat background as one exact colour", t_plate, _setup_plate)
 tool("Key and tiles", "wang", "the tiles, masks and sheet of a Wang or blob tile set for two materials", t_wang, _setup_wang)
+tool("Key and tiles", "wfc", "collapse a seed-driven layout of Wang or blob tiles that all fit, from their peering bits", t_wfc, _setup_wfc)
+tool("Key and tiles", "wfc-sample", "grow a larger field from one sample picture, where every small neighbourhood occurs in the sample", t_wfc_sample, _setup_wfc_sample)
 tool("Key and tiles", "seamless", "make a picture tile without a seam", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats", t_seams, lambda p: _image(p))
 tool("Key and tiles", "pixelgrid", "find the cell grid of art made of cells; read or clean it", t_pixelgrid, _setup_pixelgrid)

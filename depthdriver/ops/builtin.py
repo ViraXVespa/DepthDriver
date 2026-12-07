@@ -218,6 +218,37 @@ def _wang_sheet(ctx, im, kind, second, second_color, size, feather):
     return atlas, {"kind": kind, "tiles": len(rows)}
 
 
+@op("wfc-layout", "Tile layout from a seed", "Collapse a grid of Wang or blob tiles that all fit: adjacency comes from the tiles' peering bits, the layout is reproducible from its recorded seed, and a set with no completion is refused in plain words. The picture is the first material.", G, [
+    P("kind", "choice", "wang-corner-16", "the set", ("seamless", "wang-corner-16", "wang-edge-16", "blob-47")),
+    P("second", "path", None, "the second material: a picture file (or give second_color)"), P("second_color", "color", None, "the second material as a flat colour"),
+    P("width", "int", 12, "layout width, tiles"), P("height", "int", 9, "layout height, tiles"),
+    P("seed", "int", 1, "the recorded seed the layout is collapsed from"),
+    P("size", "int", 32, "tile size, px"), P("feather", "float", 0.0, "blur the border between materials by this many px")], cli="dd img wfc")
+def _wfc_layout(ctx, im, kind, second, second_color, width, height, seed, size, feather):
+    from depthdriver.imaging import wfc
+    if not second and not second_color:
+        raise OpError("wfc-layout: give second (a picture) or second_color")
+    try:
+        layout = wfc.layout_wang(kind, width, height, seed=seed)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    out = wfc.render_layout(kind, layout["grid"], size, im, _load(second) if second else second_color, feather)
+    return out, {"kind": kind, "seed": layout["seed"], "attempts": layout["attempts"], "grid": layout["grid"]}
+
+
+@op("wfc-sample", "Grow a field from a sample", "Grow a larger field from this sample picture: every pattern-sized neighbourhood of the result occurs in the sample, and periodic output tiles by construction. Reproducible from its recorded seed; a sample with no completion is refused in plain words.", G, [
+    P("width", "int", 24, "output width, cells"), P("height", "int", 24, "output height, cells"),
+    P("pattern", "int", 3, "pattern size"), P("seed", "int", 1, "the recorded seed the field is collapsed from"),
+    P("periodic", "bool", True, "wrap the output's edges so it tiles")], cli="dd img wfc-sample")
+def _wfc_sample(ctx, im, width, height, pattern, seed, periodic):
+    from depthdriver.imaging import wfc
+    try:
+        out, info = wfc.synthesize(im, width, height, n=pattern, seed=seed, periodic=periodic)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return out, info
+
+
 # ---------------------------------------------------------------- checks (facts about a picture; the picture passes on)
 G = "Checks"
 
