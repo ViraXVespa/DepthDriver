@@ -2,9 +2,10 @@
 
 A plain sweep runs when someone starts it. The watch is the long-running
 form Vira asked for: it stays resident on the machine that hosts ComfyUI
-and works through the owed cases (never run, stale, failed, interrupted)
-whenever nothing else is using the card — and gets out of the way the
-moment anything else arrives.
+and works through the owed cases (never run, stale, failed, interrupted,
+and — at the very back of the queue — cases whose last run recorded no
+prompt and are owed a redo) whenever nothing else is using the card — and
+gets out of the way the moment anything else arrives.
 
 The rules it lives by:
 
@@ -280,7 +281,10 @@ class Watcher:
         runnable = [c for c in picked
                     if not (c.id in self.session_failed
                             and coverage_mod.case_state(c, doc) == "fail")]
-        return schedule_mod.schedule(runnable)
+        # Same ordering as a sweep: owed-ness first (never-run cases ahead
+        # of prompt-redos), model footprint inside each rank.
+        states = {c.id: coverage_mod.case_state(c, doc) for c in runnable}
+        return schedule_mod.schedule(runnable, states=states)
 
 
 

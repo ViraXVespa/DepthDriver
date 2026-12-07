@@ -12,6 +12,7 @@ const STATE_WORDS = {
   pass: "Passed", fail: "Failed", unjudged: "Ran, unjudged", stale: "Stale",
   never: "Never run", skipped: "Skipped", missing: "No workflow saved",
   interrupted: "Interrupted", "workflow-only": "Workflows pass",
+  "no-prompt": "Prompt not recorded — redo queued",
   uncovered: "Uncovered", "not-wired": "Not set up yet",
 };
 const stateWord = (s) => STATE_WORDS[s] || s;
@@ -29,6 +30,7 @@ const STATE_NOTES = {
   uncovered: "No case of its own, and the workflows behind it are not all passing.",
   "not-wired": "Not set up yet, so there is nothing to run.",
   interrupted: "The last run was interrupted (the card was needed for other work). It counts as still owed, not as a failure.",
+  "no-prompt": "This run is on record, but what was asked — the prompt — was not recorded for it. The case is queued for a redo, behind everything that has not been tested yet; the redo records the prompt and clears this.",
 };
 
 // Measurement keys arrive from the checkers; the page speaks plainly.
@@ -99,6 +101,44 @@ function artifactBlock(title, refs) {
   if (!refs || !refs.length) return null;
   return h("div", { class: "smoke-artifacts" }, h("p", { class: "small" }, title),
     refs.map((r) => artifactView(r)));
+}
+
+// ---- what was asked: the recorded request --------------------------------------------
+// Every run records what was actually sent (see smoke/runner.py) so a kept output can
+// be judged against its request. The block is a fold, closed by default — the prompt
+// shows only when someone opens it, and nothing of it leaks into a summary line.
+
+function requestKids(req) {
+  const kids = [];
+  if (req.prompt) kids.push(h("p", { class: "small smoke-prompt" }, req.prompt));
+  if (req.negative) kids.push(h("p", { class: "small muted" }, `Not this: ${req.negative}`));
+  const facts = [];
+  if (req.workflow) facts.push(["Setup", workflowLabel(req.workflow)]);
+  if (req.seed !== null && req.seed !== undefined) facts.push(["Seed", req.seed]);
+  if (req.size) facts.push(["Size", `${req.size[0]} × ${req.size[1]}`]);
+  for (const m of req.models || []) facts.push(["Model file", m]);
+  if (req.action) facts.push(["Action", req.action]);
+  for (const [k, v] of Object.entries(req.args || {}))
+    if (v !== null && typeof v !== "object") facts.push([measureWord(k), measureValue(v)]);
+  for (const [k, v] of Object.entries(req.settings || {}))
+    if (v !== null && typeof v !== "object") facts.push([measureWord(k), measureValue(v)]);
+  if (facts.length)
+    kids.push(h("div", { class: "smoke-measures" },
+      facts.map(([k, v]) => h("div", { class: "smoke-measure" },
+        h("span", { class: "muted" }, k), h("b", {}, measureValue(v))))));
+  for (const s of req.setups || []) {
+    const sub = requestKids(s);
+    if (sub.length) kids.push(h("div", { class: "smoke-setup-request" },
+      h("p", { class: "small" }, `Set up with ${s.action || "a setup job"}:`), ...sub));
+  }
+  return kids;
+}
+
+function requestBlock(title, req) {
+  if (!req || typeof req !== "object") return null;
+  const kids = requestKids(req);
+  if (!kids.length) return null;
+  return h("details", { class: "details" }, h("summary", {}, title), ...kids);
 }
 
 // ---- notes: a person's comments and flags on a result --------------------------------
@@ -211,8 +251,16 @@ function caseRow(row, skipReasons, refresh) {
         measures.map(([k, v]) => h("div", { class: "smoke-measure" },
           h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
     kids.push(artifactBlock("What it made", e.artifacts));
-    if ((e.fail_artifacts || []).length && e.fail_at && e.fail_at !== e.at)
+    const reqBlock = requestBlock("What was asked", e.request);
+    if (reqBlock) kids.push(reqBlock);
+    else kids.push(h("p", { class: "small muted" },
+      "The prompt wasn't recorded for this run — only runs since prompts started being kept carry one."));
+    if ((e.fail_artifacts || []).length && e.fail_at && e.fail_at !== e.at) {
       kids.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
+      const failReqBlock = requestBlock("What was asked (the failing run)", e.fail_request);
+      if (failReqBlock) kids.push(failReqBlock);
+      else kids.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
+    }
     if ((e.notProven || []).length)
       kids.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
         h("ul", { class: "small" }, e.notProven.map((t) => h("li", {}, t)))));
@@ -239,11 +287,13 @@ function smokePage(d, refresh) {
       h("p", { class: "small muted" },
         "Smoke runs are real generations on this PC, one workflow or action at a time, judged by the studio's own checkers. " +
         "They run from the PC with dd smoke, or in the background when the card is idle. " +
-        "Each run keeps what it made, below, so a verdict can be checked by eye — and if your eye disagrees " +
+        "Each run keeps what it made, below, so a verdict can be checked by eye — and, folded beside it, " +
+        "what was asked, so the result can be judged against its prompt. If your eye disagrees " +
         "with a verdict, leave a note on the result, or flag it for a look."),
       h("div", { class: "count-pills" },
         d.flagged ? h("span", { class: "chip" }, `${d.flagged} flagged for a look`) : null,
         chipFor("fail", "failed"), chipFor("stale", "stale"), chipFor("never", "never run"),
+        chipFor("no-prompt", "prompt not recorded, redo queued"),
         chipFor("unjudged", "ran, unjudged"), chipFor("interrupted", "interrupted"),
         chipFor("skipped", "skipped"), chipFor("missing", "no workflow saved"))),
     group("Workflows", d.workflows, d.skip_reasons || {}, true, refresh),

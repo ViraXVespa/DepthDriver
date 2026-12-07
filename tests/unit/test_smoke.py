@@ -249,7 +249,10 @@ class LedgerCoverageTests(unittest.TestCase):
     def _entry(self, case, verdict="pass"):
         return {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox", "profile": "rtx3080-16gb",
                 "verdict": verdict, "seconds": 12.5, "vram_mib": 8000,
-                "fingerprint": case.fingerprint, "measurements": {}, "problems": [], "notProven": []}
+                "fingerprint": case.fingerprint, "measurements": {}, "problems": [], "notProven": [],
+                "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                            "size": [512, 512], "workflow": "klein-base-4b",
+                            "models": [], "settings": {}}}
 
     def test_record_and_load_roundtrip(self):
         ledger_mod.record(self.case.id, self._entry(self.case), self.file)
@@ -267,6 +270,26 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(coverage_mod.case_state(self.case, doc), "stale")
         skipped = next(c for c in self.cases if c.skip)
         self.assertEqual(coverage_mod.case_state(skipped, doc), "skipped")
+
+    def test_a_run_without_a_recorded_prompt_is_owed_a_redo(self):
+        """Entries from before prompt recording carry no request: they read
+        as their own state — not pass, not stale — and the default selection
+        takes them (the redo records the prompt and clears the state)."""
+        entry = self._entry(self.case)
+        del entry["request"]
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {self.case.id: entry}}
+        self.assertEqual(coverage_mod.case_state(self.case, doc), "no-prompt")
+        cov = coverage_mod.coverage(doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "no-prompt")
+        self.assertEqual(cov["counts"].get("no-prompt"), 1)
+        self.assertIn("prompt not recorded — redo queued", coverage_mod.render_text(cov, {}))
+        self.assertIn(self.case, select(self.cases, doc))
+        # A failure without a recorded prompt keeps the stronger state: it
+        # is re-run for failing, and that re-run records the prompt too.
+        failed = {**entry, "verdict": "fail"}
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {self.case.id: failed}}
+        self.assertEqual(coverage_mod.case_state(self.case, doc), "fail")
 
     def test_coverage_rows_and_counts(self):
         doc = {"schema": ledger_mod.SCHEMA, "cases": {self.case.id: self._entry(self.case)}}
@@ -314,7 +337,10 @@ class NotesTests(unittest.TestCase):
         self.cases = cases_mod.derive_cases()
         self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
         self.entry = {"at": "2026-12-07T00:00:00-06:00", "verdict": "pass",
-                      "fingerprint": self.case.fingerprint}
+                      "fingerprint": self.case.fingerprint,
+                      "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                                  "size": [512, 512], "workflow": "klein-base-4b",
+                                  "models": [], "settings": {}}}
 
     def tearDown(self):
         self.td.cleanup()
@@ -447,6 +473,26 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(schedule_mod.count_changes(schedule_mod.schedule(unknown)),
                          {"base": 0, "aux": 1})
 
+    def test_states_put_untested_work_ahead_of_prompt_redos(self):
+        """With coverage states supplied, owed-ness ranks before model
+        grouping: a never-run case runs before a prompt-redo even when the
+        redo's model group would sort first — and the redo is still in the
+        order when it is the only thing owed."""
+        redo = _fake_case("workflow:redo", "a.safetensors", ("a.safetensors",))
+        never = _fake_case("workflow:never", "z.safetensors", ("z.safetensors",))
+        states = {redo.id: "no-prompt", never.id: "never"}
+        self.assertEqual([c.id for c in schedule_mod.schedule([redo, never], states=states)],
+                         ["workflow:never", "workflow:redo"])
+        self.assertEqual([c.id for c in schedule_mod.schedule([redo], states=states)],
+                         ["workflow:redo"])
+        # The subset property holds with states too.
+        failed = _fake_case("workflow:failed", "m.safetensors", ("m.safetensors",))
+        states = {**states, failed.id: "fail"}
+        full = [c.id for c in schedule_mod.schedule([redo, never, failed], states=states)]
+        self.assertEqual(full, ["workflow:never", "workflow:failed", "workflow:redo"])
+        subset = [c.id for c in schedule_mod.schedule([redo, failed], states=states)]
+        self.assertEqual(subset, [cid for cid in full if cid != "workflow:never"])
+
     def test_subset_keeps_relative_order(self):
         """The resumability property: scheduling a filtered subset gives the
         full order with the other cases removed — never a re-scramble."""
@@ -462,7 +508,10 @@ class SelectTests(unittest.TestCase):
     def setUp(self):
         self.cases = cases_mod.derive_cases()
         self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
-        entry = {"fingerprint": self.case.fingerprint, "verdict": "pass"}
+        entry = {"fingerprint": self.case.fingerprint, "verdict": "pass",
+                 "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                             "size": [512, 512], "workflow": "klein-base-4b",
+                             "models": [], "settings": {}}}
         self.doc = {"schema": ledger_mod.SCHEMA, "cases": {self.case.id: entry}}
 
     def test_default_skips_fresh_passes(self):
@@ -542,6 +591,110 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual(artifacts_mod.locate(refs[0], self.ledger_file), kept)
         doc = ledger_mod.load(self.ledger_file)
         self.assertEqual(doc["cases"]["workflow:qwen-int8"]["artifacts"], refs)
+
+    def test_workflow_case_records_what_was_asked(self):
+        """The entry carries the request that was sent — the composed prompt
+        from the run's own Plan — and it is the prompt inside the graph the
+        fake server was actually given, not a recipe read back afterwards."""
+        outcome = self._run("workflow:qwen-int8")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        req = doc["cases"]["workflow:qwen-int8"]["request"]
+        self.assertTrue(req["prompt"])
+        sent = json.dumps(self.fake.queued)
+        self.assertIn(req["prompt"], sent)
+        if req["negative"]:
+            self.assertIn(req["negative"], sent)
+        self.assertEqual(req["seed"], cases_mod.SEED)
+        self.assertEqual(req["workflow"], "qwen-int8")
+        self.assertTrue(req["models"])
+        self.assertIsNone(doc["cases"]["workflow:qwen-int8"]["fail_request"])
+
+    def test_tile_action_records_what_was_asked(self):
+        """An action case records the handler-composed prompt from the job
+        result's used entries — again, the text inside the submitted graph."""
+        outcome = self._run("action:tile")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        req = doc["cases"]["action:tile"]["request"]
+        self.assertEqual(req["action"], "tile")
+        self.assertTrue(req["prompt"])
+        self.assertIn(req["prompt"], json.dumps(self.fake.queued))
+        self.assertEqual(req["workflow"], "tile-seamless")
+
+    def test_generate_action_records_the_composed_prompt(self):
+        """The generate handler composes the prompt from the recipe, the
+        style lock and the subject's fields: the record is that composed
+        text — the words inside the submitted graph — not the recipe."""
+        outcome = self._run("action:generate")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        req = doc["cases"]["action:generate"]["request"]
+        self.assertEqual(req["action"], "generate")
+        self.assertIn(req["prompt"], json.dumps(self.fake.queued))
+        self.assertIn("Look sample", req["prompt"])  # the filled field, composed in
+
+    def test_wang_action_records_its_setup_requests(self):
+        """A case with setup jobs records those requests too: the body's
+        input picture and the Wang materials are part of what was asked."""
+        outcome = self._run("action:wang")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        req = doc["cases"]["action:wang"]["request"]
+        self.assertEqual(req["action"], "wang")
+        self.assertTrue(req["prompt"])
+        self.assertEqual(len(req["setups"]), 2)
+        self.assertTrue(all(s["prompt"] for s in req["setups"]))
+
+    def test_the_failing_runs_request_is_kept_until_a_pass(self):
+        """fail_request follows the failing outputs' rule: a fail sets it,
+        a run that judges nothing leaves it, a pass clears it."""
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8"]
+
+        def fake_run(verdict, prompt):
+            return ({"verdict": verdict, "measurements": {}, "problems": [], "notProven": [],
+                     "request": {"prompt": prompt, "negative": None, "seed": 1, "size": None,
+                                 "workflow": "qwen-int8", "models": [], "settings": {}}}, [])
+
+        with mock.patch.object(runner_mod, "_run_workflow_case",
+                               side_effect=lambda *a, **kw: fake_run("fail", "first ask")):
+            runner_mod.run_cases([case], client=self.fake, ledger_file=self.ledger_file,
+                                 wait_s=0, progress=lambda s: None, scratch_base=self.base / "run")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["fail_request"]["prompt"], "first ask")
+        with mock.patch.object(runner_mod, "_run_workflow_case",
+                               side_effect=lambda *a, **kw: fake_run("unjudged", "second ask")):
+            runner_mod.run_cases([case], client=self.fake, ledger_file=self.ledger_file,
+                                 wait_s=0, progress=lambda s: None, scratch_base=self.base / "run")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["request"]["prompt"], "second ask")
+        self.assertEqual(entry["fail_request"]["prompt"], "first ask")
+        with mock.patch.object(runner_mod, "_run_workflow_case",
+                               side_effect=lambda *a, **kw: fake_run("pass", "third ask")):
+            runner_mod.run_cases([case], client=self.fake, ledger_file=self.ledger_file,
+                                 wait_s=0, progress=lambda s: None, scratch_base=self.base / "run")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIsNone(entry["fail_request"])
+
+    def test_a_prompt_redo_records_the_prompt_and_clears_the_state(self):
+        """The redo loop closes: an entry recorded without a request reads
+        no-prompt and is selected; after the case runs again (recording its
+        request this time) the state is a plain pass."""
+        case = self.cases["workflow:qwen-int8"]
+        ledger_mod.record(case.id, {"at": "2026-12-07T00:00:00-06:00", "verdict": "pass",
+                                    "fingerprint": case.fingerprint, "seconds": 1.0,
+                                    "vram_mib": None, "measurements": {}, "problems": [],
+                                    "notProven": []}, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(coverage_mod.case_state(case, doc), "no-prompt")
+        self.assertIn(case, select([case], doc))
+        outcome = self._run("workflow:qwen-int8")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(doc["cases"][case.id]["request"]["prompt"])
+        self.assertEqual(coverage_mod.case_state(case, doc), "pass")
 
     def test_tile_action_keeps_its_tile(self):
         outcome = self._run("action:tile")
