@@ -788,7 +788,11 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(coverage_mod.case_state(self.case, doc), "pass")
         doc["cases"][self.case.id] = {**self._entry(self.case), "fingerprint": "changed"}
         self.assertEqual(coverage_mod.case_state(self.case, doc), "stale")
-        skipped = next(c for c in self.cases if c.skip)
+        # No case is skip-declared any more, so declare one on a copy: a
+        # skipped case's state is "skipped" whatever the ledger says.
+        import dataclasses
+
+        skipped = dataclasses.replace(self.case, skip="declared untested, for this test")
         self.assertEqual(coverage_mod.case_state(skipped, doc), "skipped")
 
     def test_a_run_without_a_recorded_prompt_is_owed_a_redo(self):
