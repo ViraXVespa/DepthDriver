@@ -1,0 +1,556 @@
+"""The VL review follow-up: after generation, a vision-language model
+reviews the picture results, and the failures get flagged.
+
+The checkers judge what they know how to measure — dimensions,
+saturation, seams, guide overlap. They cannot say whether a picture
+actually did the work it was asked to do; that gap is exactly what a
+person's flags on passing results keep finding (a melted edit card, a
+tile that is not a tile). So a smoke sweep has a second phase: for each
+case whose kept results include pictures, the review model — the
+catalog's review workflow, through the same asker the review driver
+uses; no new model integration — is sent the result picture(s) plus
+whatever reference media the run was given, with a fixed prompt (the
+template below, in Vira's words): the scenario the case tests, the
+verbatim prompt that was sent to the model, the reference attachments
+named where there are any, and three Yes/No questions. Did the test
+perform the requested work? Does the result look correct? Is the image
+clear of generation errors and evidence of model failure? A No needs
+an explanation.
+
+The review is a layer over the machine verdict, never a replacement:
+the ledger entry keeps the checkers' verdict and gains a `review`
+record — the three answers, the explanation, the reviewing workflow
+and model, the time, and the fingerprint of the run it judged, so a
+re-run makes the old review stale like everything else (a fresh entry
+simply carries no review until the step runs again). A reply that
+cannot be parsed into three answers is recorded as `unparseable` —
+the review failed to judge — never silently as a pass; the one
+exception is a reply that opens with a bare overall "No.": that is a
+failed review on its face (a flag needs any No, and an overall No is
+one), recorded as a fail with the answers left unread rather than
+invented. A bare overall Yes is not taken as a pass — passing is
+earned in the asked form, three answers.
+
+Any No also adds a flagged note to the case in the smoke-notes store,
+authored "VL review" so it is distinct from a person's flags and from
+agents', carrying the answers and the explanation. It lands in the
+same triage flow as a person's flag and leaves the same way. One flag
+per failed review: re-reviewing the same run adds no second note.
+
+Scheduling treats reviews as the lowest-priority owed work: a case is
+review-owed when its freshest run is fresh, judged, has its prompt on
+record, kept at least one picture, and carries no review of that run.
+The programmatic picture operations are not generation results — their
+checkers judge exactly — and are skipped as plainly as audio.
+In the watch, generation is worked through first and reviews only run
+when nothing is owed there; a manual `dd smoke` reviews what it just
+generated, and `dd smoke --review` runs only this step.
+
+The shipped review workflow takes one picture per ask, so the step
+composes a run's results and references into one numbered contact
+sheet — the model sees everything at once, and the prompt's
+attachment numbers are the sheet's panel numbers, results first.
+"""
+from __future__ import annotations
+
+import math
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from depthdriver.core import catalog
+
+from . import artifacts as artifacts_mod
+from . import cases as cases_mod
+from . import fixtures as fixtures_mod
+from . import ledger as ledger_mod
+from . import notes as notes_mod
+from . import verdicts as verdicts_mod
+
+# The author the review step's flags carry in the notes store: not the
+# person, not an agent — the model that reviewed the result.
+AUTHOR = "VL review"
+
+QUESTIONS = ("Did the test successfully perform the requested work?",
+             "Does the result look correct?",
+             "Is the image clear of any generation errors and evidence of model failures?")
+ANSWER_KEYS = ("performed", "looks_correct", "clear")
+OUTCOMES = ("pass", "fail", "unparseable")
+
+# The review prompt, in the words it is always asked in. The scenario
+# and the verbatim prompt are filled per case; the reference section
+# appears only when the run was given reference media.
+TEMPLATE = "\n".join([
+    "The attached image(s) is the result of a structured content generation test in which we were testing the following scenario:",
+    "{scenario}",
+    "",
+    "The following prompt was sent to the model:",
+    "{prompt}",
+    "{references}",
+    "Your job is to review the test results and answer the following Yes/No questions:",
+    "Did the test successfully perform the requested work?",
+    "Does the result look correct?",
+    "Is the image clear of any generation errors and evidence of model failures? ",
+    "",
+    "If you answered No to any of those questions, include an explaination of why you answered No.",
+])
+
+# What fills the prompt slot for a run that sent no text prompt (a
+# denoise workflow takes none): the honest fact, in the prompt's place.
+NO_PROMPT = ("No text prompt was sent for this run — the workflow takes no prompt. "
+             "It was fed the attached reference media and its saved settings.")
+
+
+# ---- what a run made and what it was given -------------------------------------------
+
+def result_images(entry: dict, ledger_file: Path | None = None) -> list[Path]:
+    """The kept pictures a run's verdict was based on, in kept order.
+    A reference whose file a person removed by hand simply drops out."""
+    out: list[Path] = []
+    for ref in entry.get("artifacts") or []:
+        if ref.get("kind") != "image":
+            continue
+        path = artifacts_mod.locate(ref, ledger_file)
+        if path is not None:
+            out.append(path)
+    return out
+
+
+def _role_sentence(role: str) -> str:
+    """A recorded input's role ("The test card") as the prompt's words
+    for it: lower-cased into the attachment line, with its full stop."""
+    words = (role or "reference picture").strip()
+    if words[:1].isupper() and not words.startswith(("I ", "A ")):
+        words = words[:1].lower() + words[1:]
+    return words if words.endswith(".") else words + "."
+
+
+def _fixture_words(name: str, kind: str | None) -> str:
+    """What one fixture was to a run, in plain words — the same words
+    the recorded inputs carry, for entries recorded before inputs were
+    kept. The fixtures are drawn by code, identically every time, so
+    rebuilding them shows what the run was actually sent."""
+    if name.startswith("card"):
+        return "The test card"
+    if name == "guide":
+        return "The guide it had to follow"
+    if name == "mask":
+        return "The mask"
+    if name == "grass":
+        return "The first material"
+    if name == "stone":
+        return "The second material"
+    if name.startswith("view_"):
+        return f"The {name[5:]} view"
+    if name == "silhouette":
+        return {"video": "The first frame"}.get(kind or "", "The picture it started from")
+    return name.replace("_", " ")
+
+
+def reference_images(case, entry: dict, *, ledger_file: Path | None = None,
+                     fixture_paths: dict | None = None) -> list[tuple[Path, str]]:
+    """The reference media a run was given, as (file, description) pairs:
+    the result pictures come first on the sheet, so these are the
+    attachments after them. The run's own recorded inputs win (kept
+    copies, each with its role); an entry recorded before inputs were
+    kept falls back to the case's fixtures for workflow cases — the
+    fixtures are deterministic, so the rebuilt files are what was sent.
+    Meshes and other non-pictures are never attached: a picture ask
+    cannot show them. Action cases without recorded inputs have no
+    reconstructible references and get none."""
+    out: list[tuple[Path, str]] = []
+    for ref in entry.get("inputs") or []:
+        if ref.get("kind") != "image":
+            continue
+        path = artifacts_mod.locate(ref, ledger_file)
+        if path is not None:
+            out.append((path, _role_sentence(str(ref.get("role") or ref.get("name") or "reference picture"))))
+    if out or case.kind != "workflow" or fixture_paths is None:
+        return out
+    spec = case.run
+    names = list(spec.get("pictures") or [])
+    if spec.get("mask"):
+        names.append(spec["mask"])
+    for name in names:
+        path = fixture_paths.get(name)
+        if path is not None and Path(path).is_file():
+            out.append((Path(path), _role_sentence(_fixture_words(name, spec.get("driver_kind")))))
+    return out
+
+
+# ---- the contact sheet -----------------------------------------------------------------
+
+def _badge_font(size: int):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # an older Pillow: the default font at its own size
+        return ImageFont.load_default()
+
+
+def build_sheet(panels: list[Path], out: Path, *, cell: int = 512,
+                captions: list[str] | None = None) -> Path:
+    """Compose the panels into one numbered sheet: results first, then
+    references, in the order given — panel numbers are the prompt's
+    attachment numbers. Each picture is flattened onto white (a guide's
+    transparency must read the way a person would see it) and fitted
+    into its cell; the number sits in a dark badge at its corner, and a
+    caption band under each panel says what the panel IS — RESULT, or
+    REFERENCE and what of. The captions are load-bearing, not decoration:
+    without them a reviewing model can mistake the reference card for
+    the result and judge the wrong picture (seen live: an edit case's
+    review described the card it was given as the run's output)."""
+    flats: list[Image.Image] = []
+    for panel in panels:
+        with Image.open(panel) as im:
+            rgba = im.convert("RGBA")
+        flat = Image.alpha_composite(Image.new("RGBA", rgba.size, (255, 255, 255, 255)), rgba).convert("RGB")
+        flat.thumbnail((cell, cell))
+        flats.append(flat)
+    count = len(flats)
+    cols = math.ceil(math.sqrt(count))
+    rows = math.ceil(count / cols)
+    band = 40 if captions else 0
+    sheet = Image.new("RGB", (cols * cell, rows * (cell + band)), (255, 255, 255))
+    draw = ImageDraw.Draw(sheet)
+    font = _badge_font(26)
+    caption_font = _badge_font(22)
+    for i, flat in enumerate(flats):
+        x0, y0 = (i % cols) * cell, (i // cols) * (cell + band)
+        sheet.paste(flat, (x0 + (cell - flat.width) // 2, y0 + (cell - flat.height) // 2))
+        label = str(i + 1)
+        width = 30 + 14 * len(label)
+        draw.rounded_rectangle([x0 + 10, y0 + 10, x0 + width, y0 + 52], radius=8, fill=(20, 20, 20))
+        draw.text((x0 + 10 + width / 2, y0 + 31), label, fill=(255, 255, 255), font=font, anchor="mm")
+        if captions:
+            draw.text((x0 + cell / 2, y0 + cell + band / 2), f"{label} · {captions[i]}",
+                      fill=(20, 20, 20), font=caption_font, anchor="mm")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out)
+    return out
+
+
+# ---- the prompt -------------------------------------------------------------------------
+
+def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
+                    *, result_count: int) -> str:
+    """Vira's template, filled for one run: the case's scenario, the
+    run's recorded prompt verbatim, and — only when the run was given
+    reference media — the section naming each reference attachment."""
+    scenario = case.scenario or cases_mod.GENERIC_SCENARIO
+    prompt = (entry.get("request") or {}).get("prompt") or NO_PROMPT
+    section = ""
+    if references:
+        lines = [f"Attachment {result_count + i + 1}: {desc} (a reference, not a result)"
+                 for i, (_path, desc) in enumerate(references)]
+        section = ("\nThe additional attached media is what was sent to the model for reference:\n"
+                   + "\n".join(lines) + "\n")
+    return TEMPLATE.format(scenario=scenario, prompt=prompt, references=section)
+
+
+# ---- the reply ----------------------------------------------------------------------------
+
+_LINE_ANSWER = re.compile(r"^\s*(?:\d+\s*[.)]\s*|[-*•]\s*)?(yes|no)\b", re.IGNORECASE)
+_ANY_ANSWER = re.compile(r"\b(yes|no)\b", re.IGNORECASE)
+
+
+def parse_reply(text: str | None) -> tuple[dict | None, str]:
+    """A VL reply as (answers, explanation). The answers are the first
+    three Yes/No answers in the reply, in the questions' order — taken
+    from answer-shaped lines first (a numbered or bulleted Yes/No, or a
+    line starting with one), and only then from bare Yes/No words in
+    the text, because an explanation can contain the words too. The
+    explanation is what follows the third answer; when a No came with
+    nothing after it, the whole reply stands as the explanation.
+    Fewer than three answers is (None, the reply): the review failed
+    to judge, which the caller records as its own state."""
+    text = (text or "").strip()
+    if not text:
+        return None, ""
+    found: list[tuple[int, bool]] = []
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        m = _LINE_ANSWER.match(line)
+        if m:
+            found.append((offset + m.end(), m.group(1).lower() == "yes"))
+        offset += len(line)
+    if len(found) < 3:
+        found = [(m.end(), m.group(1).lower() == "yes") for m in _ANY_ANSWER.finditer(text)]
+    if len(found) < 3:
+        return None, text
+    picked = found[:3]
+    answers = {key: picked[i][1] for i, key in enumerate(ANSWER_KEYS)}
+    explanation = text[picked[2][0]:].strip().lstrip("—–-:.) ").strip()
+    if not all(answers.values()) and not explanation:
+        explanation = text
+    return answers, explanation
+
+
+_BARE_VERDICT = re.compile(r"^\s*(yes|no)\s*[.!]?\s*$", re.IGNORECASE)
+
+
+def summary_verdict(text: str | None) -> bool | None:
+    """A reply's overall verdict, when it opens with one: a first line
+    that is only a verdict word ("No."), before the prose. Returns True
+    for an overall Yes, False for an overall No, None when the reply
+    opens no such line. Only the No is ever acted on (see review_entry):
+    a flag needs any No, and an overall No is one — while a pass must
+    be earned in the asked form, three answers, so a bare overall Yes
+    is not taken as one."""
+    for line in (text or "").splitlines():
+        if not line.strip():
+            continue
+        m = _BARE_VERDICT.match(line)
+        return (m.group(1).lower() == "yes") if m else None
+    return None
+
+
+# ---- owed-ness ----------------------------------------------------------------------------
+
+# The judges whose output is a generated picture — the results this
+# step exists for. The programmatic picture operations (the img
+# judges: pixel, palette, majority, unfake, lone, outline, shades,
+# normal, frame, check, correct) are judged exactly by their own
+# checkers against exact expectations; they are not generation
+# results, and the review step skips them as plainly as it skips
+# audio. ("card" and "mask" name the repaint and segmentation judges
+# on their own branches; a case carrying one is a generation result.)
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "card", "mask"}
+
+
+def review_owed(case, doc: dict, *, force: bool = False) -> bool:
+    """A case is owed a review when its freshest run could be reviewed
+    and has not been: the run is fresh (the case's own fingerprint),
+    judged, has its prompt on record, and kept at least one picture —
+    and no review of that run is on the entry. A declared skip is never
+    owed; a run that recorded no prompt is owed a generation redo
+    first, and that redo is what gets reviewed. `force` (a manual
+    `dd smoke --review --force`) also counts a run that already carries
+    its review: re-asking after the review step itself changed — its
+    sheet, its words — is the point of forcing."""
+    if case.skip:
+        return False
+    if case.judge not in REVIEWABLE_JUDGES:
+        return False
+    entry = (doc.get("cases") or {}).get(case.id)
+    if entry is None:
+        return False
+    if entry.get("fingerprint") != case.fingerprint:
+        return False
+    if entry.get("verdict") not in verdicts_mod.JUDGED:
+        return False
+    if not isinstance(entry.get("request"), dict):
+        return False
+    if not any(ref.get("kind") == "image" for ref in entry.get("artifacts") or []):
+        return False
+    if force:
+        return True
+    review = entry.get("review")
+    return not (isinstance(review, dict) and review.get("fingerprint") == entry.get("fingerprint"))
+
+
+def owed_cases(doc: dict, all_cases: list | None = None, *, force: bool = False) -> list:
+    """Every case owed a review, in schedule order (the review model is
+    the same for all of them, so the footprint grouping costs nothing
+    and keeps the order the rest of the system uses)."""
+    from . import schedule as schedule_mod
+
+    picked = [c for c in (all_cases or cases_mod.derive_cases()) if review_owed(c, doc, force=force)]
+    states = {c.id: "never" for c in picked}
+    return schedule_mod.schedule(picked, states=states)
+
+
+# ---- one review ----------------------------------------------------------------------------
+
+def _reviewer(game) -> tuple[str | None, str | None]:
+    """The review workflow a run would use, and its first model file —
+    what the review record names as who judged."""
+    row = None
+    try:
+        from depthdriver.drivers import run as run_driver
+
+        row = run_driver.choose(game, "review")
+    except Exception:
+        row = next((w for w in catalog.workflows() if w["kind"] == "review" and w.get("file")), None)
+    if not row:
+        return None, None
+    files = (row.get("models") or {}).get("files") or []
+    return row["id"], (files[0] if files else None)
+
+
+def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
+                 fixture_paths: dict | None = None, ledger_file: Path | None = None,
+                 workflow: str | None = None, model: str | None = None) -> dict | None:
+    """Review one case's freshest run. Returns the review record, or
+    None when the run kept no pictures to review. The caller records
+    the review and raises any flag; this only asks and parses."""
+    images = result_images(entry, ledger_file)
+    if not images:
+        return None
+    references = reference_images(case, entry, ledger_file=ledger_file,
+                                  fixture_paths=fixture_paths)
+    panels = images + [path for path, _desc in references]
+    if len(panels) == 1:
+        picture = panels[0]
+    else:
+        captions = (["RESULT"] * len(images)
+                    + [f"REFERENCE — {desc.rstrip('.')}" for _path, desc in references])
+        picture = build_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png",
+                              captions=captions)
+    prompt = assemble_prompt(case, entry, references, result_count=len(images))
+    reply = ask(picture, prompt)
+    answers, explanation = parse_reply(reply)
+    if answers is not None:
+        outcome = "pass" if all(answers.values()) else "fail"
+    elif summary_verdict(reply) is False:
+        # No per-question split could be read, but the reply opens with
+        # a bare overall No: the review failed the result on its face,
+        # and a flag needs any No. The answers stay null — the record
+        # does not pretend to a split the reply never gave.
+        outcome = "fail"
+    else:
+        outcome = "unparseable"
+    return {"at": ledger_mod.now_iso(), "fingerprint": entry.get("fingerprint"),
+            "workflow": workflow, "model": model, "outcome": outcome,
+            "answers": answers, "explanation": explanation}
+
+
+def record_review(case_id: str, review: dict, ledger_file: Path | None = None) -> dict | None:
+    """Write a review onto its case's ledger entry. The entry must
+    still be the run the review judged — if the case ran again while
+    the review was in flight, the review is about a run that is no
+    longer the freshest, and it is dropped rather than misfiled."""
+    doc = ledger_mod.load(ledger_file)
+    entry = (doc.get("cases") or {}).get(case_id)
+    if entry is None or entry.get("fingerprint") != review.get("fingerprint"):
+        return None
+    entry["review"] = review
+    return ledger_mod.record(case_id, entry, ledger_file)
+
+
+def _flag_text(review: dict) -> str:
+    answers = review.get("answers")
+    if answers:
+        lines = ["VL review flagged this result — the reviewing model answered No."]
+        for i, question in enumerate(QUESTIONS):
+            lines.append(f"{i + 1}. {question} {'Yes' if answers.get(ANSWER_KEYS[i]) else 'No'}")
+    else:
+        lines = ["VL review flagged this result — the reviewing model answered No overall; "
+                 "its reply did not split the answer question by question."]
+    explanation = (review.get("explanation") or "").strip()
+    if explanation:
+        lines.append(f"Why: {explanation}")
+    text = "\n".join(lines)
+    if len(text) > notes_mod.MAX_TEXT:
+        keep = notes_mod.MAX_TEXT - (len(text) - len(explanation)) - 1
+        lines[-1] = f"Why: {explanation[:max(keep, 0)].rstrip()}…"
+        text = "\n".join(lines)
+    return text
+
+
+def flag_review(case, entry: dict, review: dict, *, notes_file: Path | None = None) -> dict | None:
+    """Flag a failed review in the notes store, authored by the review
+    step. One flag per failed review: a run whose failed review already
+    flagged it gains no second note. Returns the note, or None when
+    the review did not fail or the flag already stands."""
+    if review.get("outcome") != "fail":
+        return None
+    path = notes_file or (artifacts_mod.home(None) / "smoke-notes.json")
+    doc = notes_mod.load(path)
+    for note in notes_mod.for_case(doc, case.id):
+        run = note.get("run") or {}
+        # The same run — same fingerprint AND same run time. A re-run of
+        # an unchanged case carries the same fingerprint but is a new
+        # run, and its failed review flags again, as it should.
+        if (note.get("by") == AUTHOR and run.get("fingerprint") == review.get("fingerprint")
+                and run.get("at") == entry.get("at")):
+            return None
+    note = notes_mod.add(doc, case.id, _flag_text(review), flagged=True, by=AUTHOR, entry=entry)
+    notes_mod.save(doc, path)
+    return note
+
+
+# ---- the phase --------------------------------------------------------------------------------
+
+def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
+                notes_file: Path | None = None, progress=print,
+                scratch_base: Path | None = None, cancelled=None, ask=None,
+                force: bool = False) -> dict:
+    """Review the selected cases' freshest runs, one at a time, in the
+    order given. Each review is recorded (and flagged, on a No) before
+    the next starts, so a phase stopped halfway keeps every finished
+    review. Cases that are not review-owed are reported, not reviewed.
+    A review that errors is a finding about the review step, not about
+    the case: it is reported and nothing is recorded, so the case stays
+    owed. `cancelled` is the watch's yield hook, in the drivers' own
+    shape: a review it interrupts is reported `interrupted` and the
+    phase stops, the way a generation phase does.
+
+    Returns {"results": [{"case", "outcome", ...}]} with outcomes
+    pass / fail / unparseable / not-owed / not-reviewable /
+    interrupted / error."""
+    from depthdriver.comfy.client import ComfyCancelled
+    from depthdriver.config.host import load_host
+
+    from . import runner as runner_mod
+
+    host = load_host()
+    base = scratch_base or (artifacts_mod.home(ledger_file) / "smoke-run")
+    game = runner_mod.scratch_game(base)
+    if client is None:
+        from depthdriver.comfy.client import Client
+
+        client = Client.from_host(host, game.wip)
+    if ask is None:
+        from depthdriver.drivers.review import comfy_asker
+
+        ask = comfy_asker(game, client=client, key="", cancelled=cancelled)
+    workflow_id, model_file = _reviewer(game)
+    notes_path = notes_file or (artifacts_mod.home(ledger_file) / "smoke-notes.json")
+    fixture_paths: dict | None = None
+    results: list[dict] = []
+    sheet_dir = Path(tempfile.mkdtemp(prefix="dd-smoke-review-", dir=base))
+    try:
+        for case in selected:
+            doc = ledger_mod.load(ledger_file)
+            entry = (doc.get("cases") or {}).get(case.id)
+            if not review_owed(case, doc, force=force):
+                results.append({"case": case.id, "outcome": "not-owed"})
+                progress(f"skip {case.id} — no unreviewed result on record")
+                continue
+            progress(f"review {case.id} — {case.label}")
+            try:
+                if fixture_paths is None and case.kind == "workflow" and not (entry.get("inputs") or []):
+                    fixture_paths = fixtures_mod.build(base / "fixtures")
+                review = review_entry(case, entry, ask=ask, sheet_dir=sheet_dir,
+                                      fixture_paths=fixture_paths, ledger_file=ledger_file,
+                                      workflow=workflow_id, model=model_file)
+            except (ComfyCancelled, runner_mod.CaseInterrupted):
+                results.append({"case": case.id, "outcome": "interrupted"})
+                progress(f"STOPPED {case.id} — the review was interrupted; the case stays owed")
+                break
+            except Exception as exc:  # a broken review must not sink the phase
+                results.append({"case": case.id, "outcome": "error",
+                                "problems": [f"{type(exc).__name__}: {exc}"]})
+                progress(f"ERROR {case.id} — the review could not run ({type(exc).__name__}: {exc})")
+                continue
+            if review is None:
+                results.append({"case": case.id, "outcome": "not-reviewable"})
+                progress(f"skip {case.id} — its kept results hold no picture to review")
+                continue
+            record_review(case.id, review, ledger_file)
+            note = flag_review(case, entry, review, notes_file=notes_path)
+            results.append({"case": case.id, "outcome": review["outcome"],
+                            "review": review, "flagged": note is not None})
+            words = {"pass": "VL PASS", "fail": "VL FLAG", "unparseable": "VL NO VERDICT"}
+            detail = ""
+            if review["outcome"] == "fail" and review.get("explanation"):
+                detail = f" — {review['explanation'].splitlines()[0][:120]}"
+            elif review["outcome"] == "unparseable":
+                detail = " — the reply held no three answers; recorded as failed to judge"
+            progress(f"{words[review['outcome']]} {case.id}{detail}")
+    finally:
+        shutil.rmtree(sheet_dir, ignore_errors=True)
+    return {"results": results}

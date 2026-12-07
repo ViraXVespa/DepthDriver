@@ -1369,7 +1369,7 @@ def _seed_smoke_ledger(root: Path) -> Path:
                                     "problems": [], "notProven": [], **fields}, ledger_file)
 
     record("workflow:qwen-int8-edit", [("The test card", fx["card"])])
-    record("workflow:sdxl-edit", [("The test card", fx["card"])])
+    record("workflow:klein-base-4b-edit", [("The test card", fx["card"])])
     record("workflow:hi3d-int8", [("The picture it refined from", fx["silhouette"]),
                                   ("The mesh it worked on", fx["figure_mesh"])])
     record("workflow:guide-redraw", None)
@@ -1420,13 +1420,98 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.screenshot(path=str(shots / "42-real-home.png"))
     r.step("real mode: home loads, the practice banner stays hidden, the five tabs share one row", real_home)
 
+    def smoke_vl_review():
+        # The VL review follow-up on the page, in real mode (practice mode
+        # serves no machine ledger, so this belongs here): a seeded ledger
+        # entry whose run carries a failed review shows the review's badge
+        # on the row, the fold with its three answers and its explanation,
+        # and the header counts the review's flag apart from a person's.
+        # The ledger is this step's own temp file, named through the env
+        # the backend reads per request; the machine's real ledger is
+        # never touched, and the env is put back whatever happens.
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import ledger as smoke_ledger
+        from depthdriver.smoke import notes as smoke_notes
+
+        case_id = "workflow:klein-base-4b"
+        case = next(c for c in smoke_cases.derive_cases() if c.id == case_id)
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-vl-"))
+        ledger_file = td / "smoke.json"
+        src = td / "made.png"
+        Image.new("RGB", (32, 32), (10, 10, 10)).save(src)
+        fields = smoke_artifacts.keep(case_id, [src], "pass", None,
+                                      at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
+        fields["request"] = {"prompt": "A single red glass potion bottle with a round body and a cork stopper, "
+                                       "centered, on a plain white background, nothing else in the picture.",
+                             "negative": None, "seed": 4242, "size": [512, 512],
+                             "workflow": "klein-base-4b", "models": [], "settings": {}}
+        entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "e2e",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.0,
+                 "vram_mib": 8940, "fingerprint": case.fingerprint,
+                 "measurements": {"saturation": 0.4}, "problems": [], "notProven": [],
+                 **fields,
+                 "review": {"at": "2026-12-07T05:05:00-06:00", "fingerprint": case.fingerprint,
+                            "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                            "outcome": "fail",
+                            "answers": {"performed": True, "looks_correct": False, "clear": False},
+                            "explanation": "The bottle is completely black, not red glass."}}
+        smoke_ledger.record(case_id, entry, ledger_file)
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, case_id,
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            data = r.api("/smoke")[1]
+            assert data["vl_flagged"] == 1, f"the payload does not count the VL flag: {data.get('vl_flagged')}"
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector("text=flagged by VL review")
+            group = pg.locator('details.verify-group:has(.smoke-row[data-case="workflow:klein-base-4b"])')
+            if not group.evaluate("d => d.open"):
+                group.locator("summary").first.click()
+            row = pg.locator('.smoke-row[data-case="workflow:klein-base-4b"]')
+            # Badges render in capitals (the badge style uppercases them),
+            # so the rendered text is matched case-insensitively.
+            assert "vl review: needs a look" in row.inner_text().lower(), \
+                "the row wears no VL review badge"
+            fold = row.locator("details", has_text="VL review — flagged for a recheck")
+            fold.locator("summary").click()
+            text = row.inner_text()
+            assert "Does the result look correct?" in text, "the review's questions are not on the row"
+            assert "The bottle is completely black, not red glass." in text, \
+                "the review's explanation is not readable on the row"
+            pg.screenshot(path=str(shots / "56-smoke-vl-review.png"), full_page=True)
+            # Leave the page where the earlier steps left it (home): the
+            # next step's goto to /#/smoke must be a real navigation, not a
+            # same-address no-op that would leave it reading this ledger's
+            # render.
+            pg.goto(base + "/")
+            pg.wait_for_selector(".tile")
+        finally:
+            # Put the scenario's seeded ledger back, not just out: the
+            # steps after this one read it through the same env.
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart", smoke_vl_review)
     def real_smoke_inputs():
         # What a run was given, beside what it made: the seeded edit runs
         # were fed the test card, the refine run its picture and its
         # mesh, and the run recorded before inputs were kept words the
-        # missing record instead of reconstructing it. The two edit cases
-        # share one ask, so they sit in one comparison group and their
-        # shared card shows once, at the group — not once per model.
+        # missing record instead of reconstructing it. The two seeded
+        # edit cases are both instruction editors, so they share the one
+        # instruction ask and sit in one comparison group, their shared
+        # card shown once, at the group — not once per model. (The edit
+        # kind groups by mechanism since the repaint rework: the SD
+        # repaints and Krea's reference generation carry asks of their
+        # own and group separately, as the unit tests pin.)
         data = r.api("/smoke")[1]
         rows = {row["id"]: row for row in data["workflows"]}
         edit = rows["qwen-int8-edit"]
@@ -1438,7 +1523,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.evaluate("document.querySelectorAll('details.verify-group').forEach(d => { d.open = true; })")
         group = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:qwen-int8-edit"]'))
         assert group.count() == 1, "the two edit cases are not in one comparison group"
-        assert group.locator('[data-case="workflow:sdxl-edit"]').count() == 1, \
+        assert group.locator('[data-case="workflow:klein-base-4b-edit"]').count() == 1, \
             "the second edit case is not in the same group"
         group.evaluate("d => { d.open = true; }")
         assert "What they were all given" in group.locator(".smoke-ask").inner_text(), \
@@ -1473,14 +1558,25 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert loaded, "the test card picture did not load"
         # The two refine cases share one ask too (the same silhouette
         # and mesh), so their inputs also show once, at their group.
-        rgroup = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:hi3d-int8"]'))
-        assert rgroup.count() == 1, "the refine cases are not in one comparison group"
-        rgroup.evaluate("d => { d.open = true; }")
-        assert "What they were all given" in rgroup.locator(".smoke-ask").inner_text(), \
+        # The page updates itself on a beat, so the group can be
+        # replaced — or caught with its fold not yet restored — between
+        # opening it and reading it; locate it again and retry, like
+        # the card load above.
+        refine_text = ""
+        rgroup = None
+        for attempt in range(3):
+            rgroup = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:hi3d-int8"]'))
+            assert rgroup.count() == 1, "the refine cases are not in one comparison group"
+            rgroup.evaluate("d => { d.open = true; }")
+            refine_text = rgroup.locator(".smoke-ask").inner_text()
+            if "What they were all given" in refine_text:
+                break
+            pg.wait_for_timeout(300)
+        assert "What they were all given" in refine_text, \
             "the refine group shows no shared input area"
         assert rgroup.locator(".smoke-ask .smoke-input").count() == 2, \
             "the refine group does not show both shared inputs"
-        assert "The mesh it worked on" in rgroup.locator(".smoke-ask").inner_text(), \
+        assert "The mesh it worked on" in refine_text, \
             "the refine group does not name the shared mesh input"
         assert rgroup.locator(".smoke-row .smoke-input").count() == 0, \
             "a grouped refine row repeats the shared inputs"
@@ -1536,6 +1632,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 assert rows[c.workflows[0]]["state"] == "pass", "the seeded run does not read as a pass"
                 assert rows[c.workflows[0]]["ask"] == rows[stills[0].workflows[0]]["ask"], \
                     "the two still cases do not carry the same ask"
+            # Start from Home, like the steps before this one leave the
+            # page: a goto to the Smoke address from the Smoke page itself
+            # (where a failed earlier step may have left it) is a no-op
+            # that keeps the old ledger's render on screen, and this step
+            # would read that render instead of its own seeded one.
+            pg.goto(base + "/")
+            pg.wait_for_selector(".tile")
             pg.goto(base + "/#/smoke")
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')

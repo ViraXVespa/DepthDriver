@@ -389,3 +389,61 @@ Agents read the flags where they already read coverage: `dd smoke
 Resolving is the one write: agents use the MCP `smoke_note_resolve`
 tool (it needs `--write`), and a person resolves from the page. Practice
 mode's notes are kept in memory only and never reach the real file.
+
+One more author writes flags: the VL review follow-up below signs its
+flags "VL review", so a coverage count can say how many flags are a
+person's and how many are the review model's.
+
+## The VL review: a model's second opinion
+
+The checkers measure; they cannot say whether a picture actually did
+the work it was asked to do. That is the gap a person's flags kept
+finding on passing results — a melted edit card, a texture that is not
+a tile. So generation has a follow-up step: the review model (the
+catalog's review workflow, asked through the review driver's own path)
+is sent a case's kept pictures, plus the reference media the run was
+given, and asked — in a fixed prompt — what the test was (a plain-words
+scenario from the case definition), what prompt was sent (the run's
+recorded request, verbatim), and three Yes/No questions: did the test
+perform the requested work, does the result look correct, is the image
+clear of generation errors and evidence of model failure? A No needs
+an explanation. The review workflow takes one picture per ask, so a
+run's results and references are composed into one numbered contact
+sheet — the prompt's attachment numbers are the sheet's panels,
+results first, and a caption band under each panel says what it is
+(RESULT, or REFERENCE and what of): without the captions a reviewing
+model can mistake the reference for the result and judge the wrong
+picture, which is exactly what the first live proof did.
+
+The review is a layer over the verdict, never a replacement: the entry
+keeps the checkers' verdict and gains a `review` record — the three
+answers, the explanation, the reviewing workflow and model, the time,
+and the fingerprint of the run it judged, so a re-run makes the review
+stale with everything else. A reply with no readable three answers is
+recorded as `unparseable` — the review failed to judge — not as a
+pass — with one exception: a reply that opens with a bare overall
+"No." is a failed review on its face (a flag needs any No, and an
+overall No is one), recorded as a fail with the answers left unread
+rather than invented; a bare overall Yes is not taken as a pass.
+Any No adds a flagged note to the case, authored "VL review",
+carrying the answers and the explanation: it lands in the same triage
+flow as a person's flag and leaves the same way. One flag per failed
+review; a re-review after a re-run is a new run and may flag again.
+The Smoke page shows the outcome as a badge on the row, with the
+answers and explanation in a fold on the entry.
+
+Reviews cost card time, so they are the lowest-priority owed work: a
+case is owed a review when its freshest run is fresh, judged, has its
+prompt on record and kept at least one picture — and carries no review
+of that run. Cases with no picture output (audio, meshes, the review
+case's own text answer) are skipped, plainly — and so are the
+programmatic picture operations, which are not generation results:
+their checkers judge exactly, against exact expectations. In the watch, reviews
+run only when no generation is owed, under the same idle gate and
+yield. A manual `dd smoke` reviews what it just generated;
+`--no-review` skips that (the reviews stay owed), and `dd smoke
+--review` runs only the review step, over everything owed one or the
+named cases; `--review --force` re-reviews results that already carry
+a review — the re-ask after the review step's own sheet or words
+change. A flagged review makes the command exit 1, like a failed
+case.
