@@ -570,7 +570,7 @@
                 "Node name for S&R": "MarkdownNote"
             },
             "widgets_values": [
-                "Authored for DepthDriver's Stable Diffusion setup; not run yet (Untested). Open it in ComfyUI, run it once, then mark it Working or Broken. No reference pictures. Split build: the checkpoint carries the diffusion model and the VAE; the three text encoders (clip_l, clip_g and t5xxl fp8) load separately from the text_encoders folder."
+                "Authored for DepthDriver's Stable Diffusion setup. No reference pictures. Split build: the checkpoint carries the diffusion model and the VAE; the three text encoders (clip_l, clip_g and t5xxl fp8) load separately from the text_encoders folder."
             ],
             "title": "How this workflow runs"
         }

@@ -58,6 +58,111 @@ follow-up below, not built here.
 - *Summaries over dumps.* `roadmap` and `build` return counts and per-group sizes; the rows come from
   `roadmap_item` / `build_section`. `status` returns counts by state alongside the marks.
 
+**Tool inventory.** Every tool the server registers — the hand-registered tools below and the
+`img_*` picture tools — generated from the registry by `tools/mcp_doc.py`, the same list
+`tools/list` returns on a running server. `tools/check_pr.py` fails when this table drifts from
+the registry, so a registered tool cannot ship undocumented. The group sections that follow
+carry the argument and return detail; this table is the complete name list.
+
+| Tool | What it does |
+|---|---|
+| `get` | One subject record, whole, with every facet. Not for searching or listing subjects, use find; not for several records at once, use get_many. |
+| `get_many` | Several subject records in one call, in order. Not for one record only, use get. |
+| `find` | Subjects by type, tag or name: the public summary rows. Not for one subject's whole record, use get. |
+| `set` | Set one facet field on one subject, for example lore.description or the tags facet. Not for changing everything a search matches, use set_many. |
+| `set_many` | Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. Not for one subject only, use set. |
+| `link` | Link one subject to another, creating a named relation between them. Not for viewing a subject's existing links and neighbours, use graph. |
+| `graph` | One subject and its neighbours: the subjects it links to and the subjects that link to it. Not for creating a link, use link. |
+| `upload_lore` | Upload a markdown file as a lore subject: its text is the lore, the name comes from the file's first heading or its file name. |
+| `suggest_tags` | Tags a local model proposes for one subject, for a person to accept. Read-only: it saves nothing; keep some with set on the tags facet. Not for the tags a subject already has, use tag_pool. |
+| `tag_pool` | The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags. |
+| `export_data` | Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write. |
+| `catalog_actions` | The actions a step can offer: id, label, what it does, wired or not. Not for saved workflows, use catalog_workflows. |
+| `catalog_workflows` | The saved ComfyUI workflows: id, label, kind, state, fit for this machine. Not for step actions, use catalog_actions. |
+| `catalog_types` | The game's subject types: id, label, steps and facets. |
+| `brick` | Load one brick file and return it in the new spelling. Not for listing all bricks, use bricks. |
+| `bricks` | The bricks DepthDriver can list: the game's own first, then the in-repo ones. Not for loading one brick file, use brick. |
+| `pack` | One art style pack, by its reference (an id, or an id and version like pixel-art@1). Not for listing all packs, use packs. |
+| `packs` | The art style packs DepthDriver can list: the game's own first, then the shipped ones. Not for one pack's contents, use pack. |
+| `set_pack` | Set the game's style pack (or clear it with no reference). Needs --write. |
+| `scenarios` | The scenarios DepthDriver can list: the game's own first, then the shipped ones, with broken files. Not for matching words to scenarios, use find_scenarios. |
+| `scenario` | One scenario by id, with its resolve report for this game. Not for searching by words, use find_scenarios; not for listing all scenarios, use scenarios. |
+| `find_scenarios` | Up to three scenario matches for the words, each with its resolve report. Not for listing every scenario, use scenarios; not for applying a scenario, use apply_scenario. |
+| `apply_scenario` | Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Needs --write. Not for finding scenarios by words, use find_scenarios. |
+| `build` | The game's Build list as counts and per-section sizes. Not for the rows of one section, use build_section. |
+| `build_section` | One section of the Build list, rows included. Not for counts only, use build; not for one subject's record, use get. |
+| `roadmap` | DepthDriver's open spec items: id, title, status, milestone, area, priority, needs. Not for one spec item in full, use roadmap_item. |
+| `roadmap_item` | One spec item, whole, as written in spec.yaml. Not for listing open spec items, use roadmap. |
+| `check` | Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify. |
+| `smoke_coverage` | Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check. |
+| `job_start` | Start a run: one action on one subject, the same start the studio page uses. Not for watching a run, use job. |
+| `job` | Watch one run: status, stage, progress and new events since a sequence number. Not for starting a run, use job_start; not for listing runs, use jobs. |
+| `jobs` | The runs, newest first. Not for watching one run, use job. |
+| `job_cancel` | Cancel a run: ask a running job to stop. Not for watching a run, use job. |
+| `status` | The game's existing Working / Broken marks and notes, with counts by state. Not for leaving a mark, use mark; not for pending checks, use verify. |
+| `mark` | Mark one workflow, action, step, kind or instance working or broken, with an optional note. Not for listing the marks that already exist, use status; not for deleting a note, use mark_note_delete. |
+| `mark_note_delete` | Delete one note from a mark, by its position in the note list. Not for leaving a mark, use mark. |
+| `verify` | The pending Verify checks: what nobody has marked Working or Broken yet. Not for validating the whole game, use check; not for the marks that already exist, use status. |
+| `feedback` | The feedback reports, newest first. Not for filing a report, use feedback_report. |
+| `feedback_report` | File one feedback report: what is wrong, and where. Not for listing reports, use feedback; not for marking a report seen, use feedback_seen. |
+| `feedback_seen` | Mark one feedback report seen. Not for filing a report, use feedback_report. |
+| `img_info` | size, content box, margins, dominant colours. Not for colours alone, use palette |
+| `img_probe` | the colour of a pixel at given coordinates |
+| `img_count` | count pixels near a colour or darker than a limit. Not for the colour at one pixel, use probe |
+| `img_spans` | the subject row by row: runs of pixels and their colours |
+| `img_regions` | find the elements on a screen and check layout (edges, overlaps, gaps) |
+| `img_contrast` | text contrast ratio in a box (WCAG) |
+| `img_ocr` | read the text in a picture and rate how readable it is (needs Tesseract) |
+| `img_filter` | edge maps, outlines and other filtered views, for preparing a picture before a vision-model review |
+| `img_gridlines` | draw a labeled coordinate grid over a picture. Not for reading the colour at a pixel, use probe |
+| `img_crop` | cut out a box, optionally enlarged |
+| `img_trim` | cut away empty margins |
+| `img_pad` | add margins or place a picture on a bigger canvas |
+| `img_fit` | scale the subject to fit a canvas, centred or standing on the bottom edge. Not for matching a reference picture, use fit-like |
+| `img_fit-like` | place a cut-out on a canvas exactly like a reference picture (size, body size, position). Not for cutting out a box, use crop; not for resizing, use scale |
+| `img_despeckle` | keep only the main mass of a cut-out, or clear small specks |
+| `img_flip` | mirror a picture |
+| `img_scale` | resize with a named method (smooth, exact pixels, thin-line safe) |
+| `img_alpha` | apply a soft, crisp or hard edge rule to transparency |
+| `img_palette` | dominant colours and how many colours are used. Not for repainting to a palette, use snap |
+| `img_snap` | repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq |
+| `img_normal-map` | make a normal map from the picture itself (silhouette pillow plus shading relief) |
+| `img_snap-seq` | quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker |
+| `img_colour-lock` | remove only the chroma drift between frames, banded by body height; lightness never changes |
+| `img_unfake` | recover the real pixel grid of fake pixel art and rebuild it at its true native size |
+| `img_majority-vote` | shrink flat art by majority vote: each output cell takes the majority colour of its source block, never a blend. Not for resizing in general, use scale |
+| `img_clean-lone` | repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels. Not for removing specks on clear ground, use despeckle |
+| `img_outline` | draw the outline ring in a colour derived from the picture's dominant saturated hue, made very dark. Not for edge maps for a review, use filter |
+| `img_shade-steps` | one darker and one lighter step per colour used, for lighting and hit-flash versions of map art |
+| `img_diff` | count and locate changed pixels between two pictures, or pair two folders by file name. Not for a heat map picture, use heatmap |
+| `img_heatmap` | a heat map of what changed between two pictures. Not for counts only, use diff |
+| `img_overlay` | lay a source picture over a target at a scale and anchor point |
+| `img_overlap` | compare two silhouettes: shape overlap score and a red/green/yellow picture |
+| `img_onion` | blend two same-size pictures (onion skin) |
+| `img_group` | one review sheet for a group of pictures, fitted to one cell size. Not for pictures side by side with captions, use montage |
+| `img_montage` | pictures side by side with captions. Not for fitting a group to one cell size, use group |
+| `img_motion` | how much changes from frame to frame |
+| `img_stack` | stack layers into one picture |
+| `img_sheet` | pack frames into a sheet. Not for cutting a sheet into frames, use split |
+| `img_split` | cut a sheet into frames. Not for packing frames into a sheet, use sheet |
+| `img_align` | line frames up on a baseline or centre so a loop does not wobble |
+| `img_key` | remove a flat coloured background (chroma key, any colour) |
+| `img_plate` | repaint a flat background as one exact colour. Not for listing a picture's colours, use palette |
+| `img_wang` | the tiles, masks and sheet of a Wang or blob tile set for two materials. Not for generating a layout of tiles, use wfc |
+| `img_wfc` | collapse a seed-driven layout of Wang or blob tiles that all fit, from their peering bits. Not for making the tile set itself, use wang |
+| `img_wfc-sample` | grow a larger field from one sample picture, where every small neighbourhood occurs in the sample |
+| `img_rewrite` | clean up a painted region map with a rewrite-rule brick (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe), reproducible from its recorded seed. Not for laying tiles out, use wfc; not for dressing a map into tiles, use marching |
+| `img_marching` | dress a painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export. Not for cleaning a layout up first, use rewrite; not for making the tile set itself, use wang |
+| `img_guide-check` | fit a generated frame back onto its guide render and score the agreement (silhouette, box, centre, worst region); a failure asks for a redraw, never a warp. Not for checking a tile seam, use seams; not for proving a tile set, use seam-proof |
+| `img_seam-proof` | prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc |
+| `img_seamless` | make a picture tile without a seam. Not for checking a seam, use seams |
+| `img_seams` | check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless |
+| `img_pixelgrid` | find the cell grid of art made of cells; read or clean it |
+| `img_find` | find where a small picture appears in a bigger one |
+| `img_edges` | edge density |
+| `img_sharpness` | how sharp a picture is |
+| `img_rim` | check a cut-out for a leftover coloured fringe |
+
 **Game data tools.** The same shapes as `dd data --json` and `/data/...`:
 
 | tool | arguments | returns |
@@ -70,7 +175,9 @@ follow-up below, not built here.
 | `link` | `type`, `id`, `rel`, `target`, `props?`, `by?` | the whole updated record. `target` is `type/id`; `props` is an object of plain values. Refused in plain words when the link does not fit the relation the game declares. |
 | `graph` | `type`, `id` | `{subject: {id, type, name, tags}, neighbours: [{rel, id, type, name, direction, props}]}`. Links in read under the inverse relation when the game declares one. |
 | `upload_lore` | `filename`, `text`, `name?`, `by?` | the whole new record. `filename` ends `.md`; `text` is the markdown. The name comes from the file's first heading, or its file name. Refused in plain words when the file is not markdown, empty, or over 1 MB. |
+| `suggest_tags` | `type`, `id` | `{suggestions: [...], tags: [...]}` — the tags a local model proposes for the subject, alongside the tags it already has. Read-only: nothing is saved; a person accepts by keeping some with `set` on the tags facet. |
 | `tag_pool` | `type`, `id` | `{tags: [{tag, from, name, rel}]}` — the subject's own tags first, then the tags of everything it links to in either direction, each named once with the subject it came from. |
+| `export_data` | — | `{path, subjects}` — regenerates the game's data export (subjects, facets and links) in the export folder and reports where it landed and how many subjects it holds. Needs `--write`. |
 
 **Picture tools.** One tool per `dd img` tool, named `img_<name>` (`img_info`, `img_crop`, `img_diff`, and so
 on). Its arguments are exactly that tool's CLI arguments, same names and meanings; the input shape is built
@@ -93,6 +200,18 @@ they are and are never returned whole.
 | `packs` | `limit?`, `offset?` | `{packs: [{id, version, label, about, source, path, preview, sizes, chain, suggests, loras, refs, palette}], broken: [{path, problem}], total, limit, offset}` — the game's own packs first (`depthdriver/styles/<id>/`), then the shipped ones (`styles/<id>/`); a pack file that will not load is listed under `broken` with the reason, and never breaks the list. |
 | `set_pack` | `ref?` | `{pack: {...} or null}` — sets the game's style pack (empty clears it). Needs `--write`; in practice mode the pick stays in practice mode. |
 
+**Scenario tools.** The scenario registry (docs/design/scenarios.md): ready-made subject sets a
+game can take on. The game's own scenarios (`depthdriver/scenarios/`) list first, then the
+shipped ones (`scenarios/`); a scenario file that will not load is listed under `broken` with
+the reason, and never breaks the list.
+
+| tool | arguments | returns |
+|---|---|---|
+| `scenarios` | `limit?`, `offset?` | `{scenarios: [...], broken: [{path, problem}], total, limit, offset}` — every scenario DepthDriver can list, as summaries. |
+| `scenario` | `id` | the scenario's resolve report for this game (what it needs, what is missing, what it would change), with the scenario itself under `scenario`. Refused in plain words when no scenario answers the id. |
+| `find_scenarios` | `query` | `{matches: [...]}` — up to three scenarios matching the words, each with its resolve report. |
+| `apply_scenario` | `id`, `name`, `dry_run?`, `keep_mine?` | applies one scenario: adds what is missing and creates its subjects, each stamped with its provenance, and returns the apply report. `name` names the first new subject; `dry_run` returns the plan instead — the files it would write — and writes nothing; `keep_mine` keeps this game's differing versions. Needs `--write`, dry runs included (the write gate is checked before the plan is made). |
+
 **Build and roadmap tools.** From the same `buildlist` generator as `dd build-list`; the generated markdown
 files are never returned whole.
 
@@ -107,6 +226,12 @@ files are never returned whole.
 data: `{game, root, found_by, counts: {types, recipes, roles}, problems, notes, ok}`. The
 composition lives in one shared function (`depthdriver/core/check.py`), so the CLI and the server
 never hold two copies of it. It only looks.
+
+**Smoke coverage tool.** `smoke_coverage` (no arguments) returns this machine's live smoke
+coverage: which workflows, actions and models carry a fresh passing smoke run, and which are
+stale, failed or never run. It reads the smoke ledger (`depthdriver/smoke/coverage.py`), so it
+is machine state, not game state — the game argument only locates the server. It only looks;
+running the cases is the `dd smoke` command, which the server does not offer.
 
 **Status and mark tools.** The same `status.json` the studio reads and `dd status` lists.
 
@@ -144,8 +269,8 @@ Working or Broken is `mark`.
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
-writes are: `set`, `set_many`, `link`, `mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`,
-`job_start`, `job_cancel`, and
+writes are: `set`, `set_many`, `link`, `upload_lore`, `export_data`, `apply_scenario`, `set_pack`,
+`mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`, `job_start`, `job_cancel`, and
 every picture tool that writes a file. These tools only look, so they run read-only: `check`, `bricks`, `job`,
 `jobs`, `info`, `probe`,
 `count`, `spans`, `contrast`, `ocr`, `palette`, `seams`, `motion`, `edges`, `sharpness`, `rim`, `find` — plus

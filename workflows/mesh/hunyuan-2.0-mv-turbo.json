@@ -965,7 +965,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Four pictures, one mesh: front, left, back, right in DD:image..DD:image4. Hunyuan3D 2.0 multi-view turbo; guidance 3.5, cfg 4."
+    "Four pictures, one mesh: front, left, back, right in DD:image..DD:image4. Hunyuan3D 2.0 multi-view turbo."
    ],
    "title": "How this workflow runs"
   }
