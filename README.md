@@ -141,8 +141,8 @@ learn the studio without touching real work; in real mode every button, Regenera
 ### "How do I know which models and workflows actually work?"
 
 Every workflow (each model choice is its own row) and every action on a step is **Working**, **Broken** or
-**Untested**, with notes. After a run the studio asks "Did that work?". Answers go into the game's committed
-`depthdriver/status.json`, and the studio rewrites `depthdriver/BUILD.md`: Broken first, then Untested, then what
+**Untested**, with notes. After a run the studio asks "Did that work?". Answers go into the game's marks,
+held in the game's store (committed as `depthdriver/status.json` in a file store), and the studio rewrites `depthdriver/BUILD.md`: Broken first, then Untested, then what
 is not built yet. `dd build-list --check` keeps it honest in your game's CI.
 
 The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).

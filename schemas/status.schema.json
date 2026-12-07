@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/status.schema.json",
-  "title": "Working / Broken marks and notes (depthdriver/status.json). Written by the studio; committed in the game repo.",
+  "title": "Working / Broken marks and notes. Written by the studio; held in the game's store (depthdriver/status.json in a file store, a document in the database in a SQLite store).",
   "type": "object",
   "required": [
     "schema"

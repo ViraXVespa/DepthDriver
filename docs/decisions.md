@@ -1,6 +1,11 @@
 # Decisions
 
-Short, dated, final. State lives in `status.json`, not here.
+Short, dated, final. State lives in the game's marks, not here.
+
+- 2026-12-07: The marks live behind the Store seam, in the game's configured backend — one storage
+  system (Vira's call, overruling the assessment in issue #188; built as issue #193). In a file store
+  the marks document is still `status.json`; in a SQLite store it is a document in the database and
+  its changes land in the change record, so `dd data changelog` covers marks.
 
 - 2026-12: Name is DepthDriver; command `dd`; package `depthdriver`.
 - 2026-12: Apache-2.0. Model weights are never shipped; docs/MODELS.md links each model's license.
