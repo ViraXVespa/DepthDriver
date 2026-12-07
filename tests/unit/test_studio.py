@@ -2548,11 +2548,11 @@ class Verify(unittest.TestCase):
         self.assertEqual(v["total"], len(v["pending"]))
         self.assertGreater(len(v["pending"]), 0)
         self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action", "kind"})
-        self.assertEqual([p["key"] for p in v["plan"]], ["tune-source-match"],
-                         "the only repo plan item waiting for confirmation is auto-tune's source "
-                         "match (its full live tune run was never done; it joined the list "
-                         "2026-12-07 when the done rule was made consistent — the MCP job control "
-                         "item left the list when its real-run cancel check passed, and Stable "
+        self.assertEqual([p["key"] for p in v["plan"]], [],
+                         "no repo plan item is waiting for confirmation (auto-tune's source match "
+                         "left the list 2026-12-07 when its live tune run recorded its match "
+                         "sentences and the PR #124 cancel spot-checks passed — before it, the MCP "
+                         "job control item left when its real-run cancel check passed, and Stable "
                          "Diffusion left it 2026-12-07 when the SD 3 split-build run confirmed)")
         for p in v["plan"]:
             self.assertTrue(p["title"] and p["about"] and p["how"], p)

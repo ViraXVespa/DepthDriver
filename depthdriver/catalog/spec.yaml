@@ -144,7 +144,7 @@ items:
 - id: tune-source-match
   title: Auto-tune matches a source picture
   needs: gpu
-  status: pending-verification
+  status: done
   want: >-
     Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's
     silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating
@@ -152,11 +152,16 @@ items:
     reads the pose of both silhouettes and `drivers/tune.run_tune` (given the starting picture as `source`)
     records one sentence per drifted reading in the tune report, once per run and never for a reading the
     checklist already failed that turn. The sentences name the drift only; they drive no edit.
-    Confirmation outstanding (status pending-verification, 2026-12-07): the wiring is built and unit-tested,
-    but a full live tune run has never been done — Batch 1's live smoke exercised review and reference, not
-    tune — and the PR #124 cancel spot-checks for tune and review are still owed. This item is done when a
-    live tune run against a source picture has recorded its match sentences on a real card and those cancel
-    spot-checks have passed.
+    Confirmed live 2026-12-07: a full tune run against a source picture (a generated two-figure still that
+    failed one_figure) recorded its match sentences on the tune report's final turn — "The body sits further
+    right in the frame than in the source picture." and "The gap between the legs is wider than in the source
+    picture." — both true by eye against the turn pictures (the edited pair sits further right and the legs
+    read wider apart; the run reached its turn limit without passing, which the sentences do not depend on).
+    The PR #124 cancel spot-checks passed the same day: tune and review jobs started through the MCP surface
+    and cancelled mid-run both ended cancelled, with ComfyUI's queues empty afterwards, no tune report
+    written and no pictures registered. The spot-checks first exposed a real bug — a mid-review cancel
+    surfaced as a job error, because ComfyCancelled is a ValueError subclass and the review loop treated it
+    as an unusable reply — fixed in the same PR as this confirmation, with regression tests.
   milestone: M4
   roadmap_only: true
 - id: seed-tracking
