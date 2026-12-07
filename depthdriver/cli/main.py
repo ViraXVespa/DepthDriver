@@ -137,6 +137,25 @@ def _blender(path: str) -> str | None:
     return None
 
 
+def _godot(path: str) -> str | None:
+    if path and Path(path).is_file():
+        return path
+    found = shutil.which("godot")
+    if found:
+        return found
+    for guess in (r"C:\Godot", r"C:\Program Files\Godot", "/Applications/Godot.app/Contents/MacOS/Godot",
+                  "/usr/bin/godot", str(Path.home() / ".local" / "share" / "godot")):
+        g = Path(guess)
+        if g.is_file():
+            return str(g)
+        if g.is_dir():
+            hits = sorted(p for p in g.glob("Godot*.exe") if p.is_file()) \
+                or sorted(p for p in g.glob("Godot*") if p.is_file())
+            if hits:
+                return str(hits[-1])
+    return None
+
+
 def _models_dir(host: dict) -> Path | None:
     if host["comfy"].get("models"):
         return Path(host["comfy"]["models"]).expanduser()
