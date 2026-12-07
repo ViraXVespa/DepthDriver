@@ -454,7 +454,7 @@
                 "Node name for S&R": "MarkdownNote"
             },
             "widgets_values": [
-                "Authored for DepthDriver's Stable Diffusion setup; not run yet (Untested). Open it in ComfyUI, run it once, then mark it Working or Broken. No reference pictures. SDXL Turbo is distilled for 512 by 512: four detail passes, euler ancestral, guidance off (CFG 1), and no negative prompt \u2014 the negative box is in the graph only because the sampler needs the wire."
+                "Authored for DepthDriver's Stable Diffusion setup. No reference pictures. SDXL Turbo is distilled for 512 by 512: four detail passes, euler ancestral, guidance off (CFG 1), and no negative prompt \u2014 the negative box is in the graph only because the sampler needs the wire."
             ],
             "title": "How this workflow runs"
         }

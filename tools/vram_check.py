@@ -51,6 +51,7 @@ ALIASES: dict[str, list[str]] = {
     "zimage-turbo": ["z-image turbo", "z-image"],
     "krea2-turbo": ["krea 2 turbo", "krea"],
     "sdxl": ["stable diffusion xl", "sdxl"],
+    "sdxl-turbo": ["stable diffusion xl turbo"],
     "sd15": ["stable diffusion 1.5"],
     "sd3": ["stable diffusion 3.5 medium", "stable diffusion 3.5"],
     "hunyuan-2.1": ["hunyuan3d 2.1", "hunyuan 2.1"],
