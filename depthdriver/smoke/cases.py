@@ -102,19 +102,23 @@ FRAMES_COUNT = 4
 
 # The multi-reference still's ask: a picture whose correct output needs
 # BOTH references the case feeds — the figure from the first (the
-# silhouette) and the four shapes from the second (the test card). A run
-# that drops either reference visibly loses half the picture, which is
-# what makes the case a proof of the reference path and not another
-# text-only still (the gap Vira flagged, 2026-12-07: the case was
-# labelled multi-reference but fed no references at all, and the saved
-# graph had no reference inputs to feed — both halves are fixed with
-# this PR; the graph now wires up to three reference slots the way the
-# Klein edit file does).
+# silhouette) and the shapes from the second (the test card). The words
+# deliberately do not enumerate the shapes: their identity (four of
+# them, those colours) is only in the second reference, so a run whose
+# reference path is broken — slots dropped, chain unwired — cannot
+# produce them from the text and visibly invents something else. (A
+# first version of this ask named every shape, and the A/B proof showed
+# why that fails as a test: with one reference dropped the model simply
+# redrew the missing half from the words. The unenumerated ask is the
+# one whose output depends on the references.) This is the gap Vira
+# flagged, 2026-12-07: the case was labelled multi-reference but fed no
+# references at all, and the saved graph had no reference inputs to
+# feed — both halves are fixed with this PR; the graph now wires up to
+# three reference slots the way the Klein edit file does.
 MULTI_REF_PROMPT = ("The standing figure from the first reference picture, with the "
-                    "four flat shapes from the second reference picture arranged "
-                    "around it — a red square, a blue circle, a yellow triangle "
-                    "and a purple rectangle — on a plain magenta background, flat "
-                    "colours, simple shapes, clean edges, no text.")
+                    "shapes from the second reference picture arranged around it, "
+                    "on a plain magenta background, flat colours, clean edges, "
+                    "no text.")
 
 # Driver kind -> (prompt, negative). Kinds absent here have no prompt to
 # give: review asks REVIEW_ASK; mesh, refine and denoise take no text
