@@ -67,9 +67,12 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # too, by way of a proper name: the catalog's own field label "Wang tilesets"
 # (named for Hao Wang) reaches a button as "Add to wang tilesets". And
 # "proportion": the starter template's own field help says "Width ratios the
-# proportion check allows" — the ordinary noun, not the action id.
+# proportion check allows" — the ordinary noun, not the action id. And
+# "sheet": the overlay action's own inputs text says "one captured sheet per
+# piece" — the ordinary noun for a frame strip, on screen since overlay was
+# wired in the M7 batch.
 _PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
-                   "proportion", "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
+                   "proportion", "reference", "review", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
@@ -674,12 +677,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # none — the heading would only repeat over every row.
         groups = pg.locator(".build-sec[data-sec=missing] .build-group h4").all_inner_texts()
         assert groups == [], groups
-        # One row per catalog workflow with no saved file yet (2 since
-        # guide-redraw was saved with the M5 guide loop, after wang-masked-edit
-        # in #140 and proportion-fix with the M5 mesh actions); bump this when
-        # one is saved.
+        # One row per catalog workflow with no saved file yet. The expected set
+        # is derived from the catalog here, not pinned as a count, so saving a
+        # workflow (frames-2d and wan2.2-ti2v-5b were the last two, saved with
+        # the M7 animation batch) updates this check by itself.
+        from depthdriver import shared
+
+        expected_missing = sorted(w["id"] for w in catalog.workflows()
+                                  if not w.get("file")
+                                  or not (shared("workflows") / w["file"]).is_file())
         missing = pg.locator(".build-sec[data-sec=missing] .build-group .item").count()
-        assert missing == 2, missing
+        assert missing == len(expected_missing), (missing, expected_missing)
+        missing_text = pg.locator(".build-sec[data-sec=missing]").inner_text()
+        for wid in expected_missing:
+            assert wid in missing_text, (wid, missing_text)
         shot("24-build-list", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("section[data-kind='still']")
