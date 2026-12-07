@@ -22,6 +22,7 @@ Modules
     tile       seamless tiles and seam checks
     pixelgrid  find and use the grid of art drawn on a coarse grid
     gridfix    recover the real grid of fake pixel art and rebuild it at its native size
+    sequence   frame sequences: temporal palette hysteresis and colour lock
     cv         OpenCV checks: template find, edges, sharpness (optional extra)
 
 Dependencies: Pillow and numpy. OpenCV is an optional extra, ``pip install "depthdriver[cv]"``; the few tools
