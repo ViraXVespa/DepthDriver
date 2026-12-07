@@ -51,6 +51,14 @@ SEAM_PROOF_NOT_PROVEN = [
     "Whether a feathered set tiles — the proof is exact, so it covers hard-edged sets only.",
 ]
 
+# The verify-against-guide check (imaging/guidecheck.py check_guide).
+GUIDE_CHECK_NOT_PROVEN = [
+    "Whether the drawing's details are right — face, costume, held item as drawn — beyond where its silhouette and box sit against the guide's.",
+    "Whether the held item is the right item, or reads correctly — the check sees the silhouette it makes, not what it is.",
+    "Whether the drawing matches the style, palette or neighbouring frames and facings.",
+    "Whether the guide itself was the right pose — the check measures agreement with the guide it was given, not whether that guide was correct.",
+]
+
 # A WFC layout join check (imaging/wfc.py check_layout).
 LAYOUT_NOT_PROVEN = [
     "Whether the tiles' own edge pixels are right — this check compares peering signatures, not pixels (the seam proof checks the pixels).",

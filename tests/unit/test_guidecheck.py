@@ -1,0 +1,113 @@
+"""Verify-against-guide: synthetic guide/frame pairs, the never-warp rule,
+the practice-mode loop, and the catalog scaffolding for guide-redraw."""
+import unittest
+
+from PIL import Image, ImageDraw
+
+from tests.helpers import REPO  # noqa: F401  (sets DD_HOST_FILE)
+
+from depthdriver.core import catalog
+from depthdriver.imaging import guidecheck
+
+
+def _figure(size=128, limb_dy=0, shift=(0, 0)):
+    """A simple figure silhouette on transparency: head, torso, two legs,
+    and one arm (the 'limb' the failure case displaces)."""
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    ox, oy = shift
+    d.ellipse([54 + ox, 8 + oy, 74 + ox, 28 + oy], fill=(200, 160, 120, 255))          # head
+    d.rectangle([48 + ox, 28 + oy, 80 + ox, 84 + oy], fill=(200, 160, 120, 255))        # torso
+    d.rectangle([50 + ox, 84 + oy, 60 + ox, 120 + oy], fill=(200, 160, 120, 255))       # leg
+    d.rectangle([68 + ox, 84 + oy, 78 + ox, 120 + oy], fill=(200, 160, 120, 255))       # leg
+    d.rectangle([80 + ox, 32 + limb_dy + oy, 124 + ox, 46 + limb_dy + oy],
+                fill=(200, 160, 120, 255))                                             # arm
+    return im
+
+
+class CheckGuide(unittest.TestCase):
+    def test_matching_frame_passes(self):
+        res = guidecheck.check_guide(_figure(), _figure())
+        self.assertTrue(res["ok"], res["message"])
+        self.assertFalse(res["fail"])
+        self.assertEqual(res["next"], "keep")
+        self.assertGreaterEqual(res["iou"], 0.99)
+        self.assertTrue(res["notProven"])
+
+    def test_small_placement_offset_is_fitted_not_failed(self):
+        res = guidecheck.check_guide(_figure(), _figure(shift=(4, 2)))
+        self.assertTrue(res["ok"], res["message"])
+        self.assertEqual(res["fit"], {"dx": -4, "dy": -2, "warped": False})
+
+    def test_displaced_limb_fails_and_localizes(self):
+        res = guidecheck.check_guide(_figure(), _figure(limb_dy=34))
+        self.assertTrue(res["fail"], res["message"])
+        self.assertFalse(res["ok"])
+        self.assertIn("right", res["worst_region"])
+        self.assertIn(res["worst_region"], res["message"])
+
+    def test_failure_path_is_redraw_never_warp(self):
+        res = guidecheck.check_guide(_figure(), _figure(limb_dy=40))
+        self.assertEqual(res["next"], "redraw")
+        self.assertFalse(res["fit"]["warped"])
+        self.assertIn("do not warp", res["message"])
+        # The flow offers exactly two outcomes for a drawing: keep or redraw.
+        self.assertIn(guidecheck.check_guide(_figure(), _figure())["next"], ("keep", "redraw"))
+
+    def test_better_of_keeps_the_better_drawing(self):
+        idx, kept, _other = guidecheck.better_of(_figure(), _figure(limb_dy=40), _figure())
+        self.assertEqual(idx, 1)
+        self.assertTrue(kept["ok"])
+
+    def test_empty_frame_fails_in_plain_words(self):
+        res = guidecheck.check_guide(_figure(), Image.new("RGBA", (128, 128), (0, 0, 0, 0)))
+        self.assertTrue(res["fail"])
+        self.assertIn("empty", res["message"])
+
+
+class _Job:
+    id = "testjob123456"
+    step = "art"
+
+    def emit(self, *args):
+        pass
+
+    def sleep(self, _seconds):
+        pass
+
+
+class PracticeLoop(unittest.TestCase):
+    def test_sim_guide_redraw_runs_the_real_checker(self):
+        from tests.unit.test_studio import cleanup, fresh_game, load_game
+
+        from depthdriver.studio.sim import SimBackend
+
+        root = fresh_game()
+        try:
+            backend = SimBackend(load_game(root))
+            fn = backend.body_for("guide-redraw", "hero", {"facing": "down"})
+            res = fn(_Job())
+            self.assertTrue(res["ok"])
+            self.assertTrue(res["simulated"])
+            # The verify step is the real checker over the faked pictures:
+            # the faked redraw keeps its guide, so it is kept, not redrawn.
+            self.assertTrue(res["verify"]["ok"], res["verify"]["message"])
+            self.assertEqual(res["next"], "keep")
+            self.assertTrue(res["verify"]["notProven"])
+        finally:
+            cleanup(root)
+
+
+class Scaffolding(unittest.TestCase):
+    def test_workflow_entry_is_a_declared_unbuilt_slot(self):
+        rows = {w["id"]: w for w in catalog.workflows()}
+        w = rows["guide-redraw"]
+        self.assertIsNone(w["file"])
+        declared = set(catalog.dd_inputs())
+        for inp in w["inputs"]:
+            self.assertIn(inp.split(":", 1)[1], declared, inp)
+
+    def test_action_is_unwired_like_flatanim(self):
+        action = catalog.actions()["guide-redraw"]
+        self.assertFalse(action["wired"])
+        self.assertEqual(action["workflow_kind"], "frames")
