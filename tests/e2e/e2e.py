@@ -77,8 +77,8 @@ _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WOR
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
 
-def start(game: Path, pin: str = ""):
-    server = make_server(load_game(game), host="127.0.0.1", port=0, simulate=True, pin=pin)
+def start(game: Path, pin: str = "", simulate: bool = True):
+    server = make_server(load_game(game), host="127.0.0.1", port=0, simulate=simulate, pin=pin)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
@@ -1061,6 +1061,35 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     return r
 
 
+def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+    """The practice banner belongs to practice mode only. In real mode the
+    server says simulated: false and the banner must not paint — its own
+    display:flex rule once overrode the hidden attribute, so it showed on
+    every page of a real studio (issue #173). The practice run above asserts
+    the other side: the banner IS visible there."""
+    server, base = start(game, simulate=False)
+    r = Run(base, shots, tag)
+    ctx = browser.new_context(**p.devices["Pixel 7"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
+
+    def real_home():
+        info = r.api("/info")[1]
+        assert info["simulated"] is False, "real-mode server reports simulated"
+        pg.goto(base + "/")
+        pg.wait_for_selector(".tile")
+        pg.wait_for_timeout(400)
+        assert pg.is_hidden("#sim-banner"), "practice banner visible in real mode"
+        display = pg.evaluate("getComputedStyle(document.getElementById('sim-banner')).display")
+        assert display == "none", f"banner computed display is {display!r}, not 'none'"
+        pg.screenshot(path=str(shots / "42-real-home.png"))
+    r.step("real mode: home loads and the practice banner stays hidden", real_home)
+    ctx.close()
+    server.shutdown()
+    server.server_close()
+    return r
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--game", default=str(REPO / "tests" / "fixtures" / "minigame"))
@@ -1087,6 +1116,7 @@ def main() -> int:
             browser = p.chromium.launch(**launch)
             runs.append(scenario(p, browser, base, shots, src.name, game, seed_protected))
             runs.append(pin_scenario(p, browser, game, shots, src.name + " pin"))
+            runs.append(real_mode_scenario(p, browser, game, shots, src.name + " real"))
             browser.close()
     finally:
         server.shutdown()

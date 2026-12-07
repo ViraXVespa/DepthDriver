@@ -22,6 +22,10 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { min-height: 100vh; font-size: 15px; padding-bottom: calc(64px + env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; }
 a { color: var(--accent); }
 button, input, select, textarea { font: inherit; color: inherit; }
+/* The hidden attribute must always win. An element's own display rule
+   overrides the browser's built-in hiding for [hidden] — the practice
+   banner's display:flex did exactly that, so it showed in real mode too. */
+[hidden] { display: none !important; }
 /* Practice is a branded demo state, not a warning: a slim plum bar in the
    product's own palette. The words stay exactly as explicit as ever. */
 .sim-banner { position: sticky; top: 0; z-index: 30; height: 30px; display: flex; align-items: center; justify-content: center; gap: 8px;
