@@ -342,6 +342,21 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(self.by_id["workflow:klein-base-4b"].base,
                          "flux-2-klein-base-4b-fp8.safetensors")
 
+    def test_variant_action_case(self):
+        """The variant case: the card judge, the colour-swap expectation
+        with the change named, the SD repaint workflow it steers its run
+        to, and a review scenario (its output is a picture)."""
+        case = self.by_id["action:variant"]
+        self.assertEqual(case.judge, "card")
+        self.assertEqual(case.run["model"], "sdxl-edit")
+        self.assertTrue(case.run["offer"])
+        self.assertEqual(case.run["inputs"], {"image": "card1024"})
+        self.assertEqual(case.run["args"]["text"], "Change the blue circle to a yellow circle.")
+        self.assertEqual(case.run["expect"]["changed"], "circle")
+        self.assertEqual(case.run["expect"]["regions"],
+                         {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"})
+        self.assertTrue(case.scenario)
+
     def test_every_workflow_case_plans(self):
         """A dry plan for every derived workflow case against the template
         game: derivation must never produce a case the run driver cannot fill."""
@@ -1410,6 +1425,20 @@ class RunnerFakeTests(unittest.TestCase):
         for row in outcome["results"]:
             self.assertEqual(row["verdict"], "pass", row)
 
+
+    def test_variant_action_case_recolours_the_card(self):
+        """The variant case end to end: steered to the SD repaint
+        workflow, the colour change is made exactly — the fake is never
+        queued a graph — the card judge passes it with the change
+        named, and the recorded request carries the run's own note
+        that no model ran."""
+        outcome = self._run("action:variant")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertEqual(self.fake.queued, [])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:variant"]
+        self.assertEqual(entry["request"]["workflow"], "sdxl-edit")
+        self.assertIn("without a model run", entry["request"]["note"])
 
     def test_skipped_case_is_reported_not_recorded(self):
         # No workflow case is skip-declared any more, so the test declares one

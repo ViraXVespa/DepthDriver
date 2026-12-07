@@ -8996,14 +8996,14 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:variant",
         "entry": null,
         "expects_inputs": false,
         "flagged": 0,
         "id": "variant",
         "label": "Make a variant",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9039,6 +9039,7 @@
       "action:sound": "never",
       "action:tile": "never",
       "action:unfake": "never",
+      "action:variant": "never",
       "action:wang": "never",
       "workflow:direct3d-v3-1536": "never",
       "workflow:frames-2d": "never",
@@ -9075,8 +9076,8 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 55,
-      "uncovered": 13
+      "never": 56,
+      "uncovered": 12
     },
     "covered": 0,
     "flagged": 0,

@@ -932,19 +932,24 @@ items:
   needs: none
   area: foundations
   priority: medium
+  status: done
   want: >-
-    The record half of custom-art story scenes, designed in docs/design/story-scenes.md
-    (issue #227). A starter type for story scenes: details with plays-once, skippable and a
-    trigger named as a condition key the game resolves; cast links to the character/NPC
-    subjects who appear, plus the player-character role (a role, not a subject — they do not
-    exist at authoring time); a script step holding the scene as one ordered beat table —
-    each beat a panel reference (or "same panel as before"), a speaker, and the dialogue keys
-    spoken on it, in order; a panel table (id, description, cast, framing, including the
-    character-framing vocabulary: anonymous framings or a character slot); and named variant
-    panel sets as data on the same record, their selection left to the game. No generation in
-    this item: the dialogue text stays with the dialogue system and a scene binds lines by
-    their text keys, so scenes are authored as data in the studio forms every type already
-    gets. The design note and this item are the record; nothing is built yet.
+    Done 2026-12-07 (issue #227, PR #249). The record half of custom-art story scenes,
+    designed in docs/design/story-scenes.md: a starter type `story-scene` in the template
+    game. Details carry the summary, plays-once, skippable, and a trigger named as a
+    condition key the game resolves. The cast step holds the player-character role
+    marker (a role, not a subject — they do not exist at authoring time); the fixed cast
+    are `features` links to character/npc subjects, declared in the template relations
+    file with the inverse `appears_in`. The panel table holds id, description, cast,
+    framing, and the character-framing vocabulary (anonymous framings or a character
+    slot). The script step holds the scene as one ordered beat table — each beat a
+    panel reference (blank = same panel as before), a speaker, a player-speaks marker,
+    and the dialogue keys spoken on it, in order. Named variant panel sets are data on
+    the same record, their selection left to the game. No generation: the dialogue
+    text stays with the dialogue system and a scene binds lines by their text keys.
+    Tests (tests/unit/test_story_scene.py) pin the record shape on both storage
+    backends and through the export contract, which carries the sections and links
+    with no new export code. Panel art is scene-panel-art (issue #228), which follows.
   milestone: null
   roadmap_only: true
 - id: scene-panel-art

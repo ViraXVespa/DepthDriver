@@ -333,6 +333,11 @@ _ACTION_SCENARIO = {
              "are the tileset sheet and its preview. A successful result shows two "
              "clearly different materials with clean, coherent transitions where "
              "they meet — no blur, no mixed-up patches, no broken tiles."),
+    "variant": ("A variant test through the studio's variant action: it was given a "
+                "flat test card — a red square, a blue circle, a yellow triangle and "
+                "a purple rectangle on a green background — and asked for the colour "
+                "change the prompt below names. A successful result is that same "
+                "card with exactly that change made and nothing else altered."),
     "flatanim": ("A flat-animation test: the flatanim action made a strip of frames of "
                  "the effect the prompt below names, from an approved picture of it. "
                  "A successful result is one horizontal strip of frames of that same "
@@ -516,6 +521,12 @@ def _action_expect(action: str) -> dict:
         # (catalog/checks.yaml, role `isolated`): the prompt gains the
         # magenta sentence, the negative gains the scenery words.
         return {"gain": "flat magenta background", "negative_gain": "scenery"}
+    if action == "variant":
+        # The card's own colours with the one change the case's ask
+        # names: the blue circle, yellow — the change the card judge
+        # holds the output to by name (its `changed` region).
+        return {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                "changed": "circle"}
     return {}
 
 
@@ -533,6 +544,7 @@ def _action_case(decl: dict) -> Case:
              "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
              "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
              "proportion": "check", "correct": "correct", "preview": "preview",
+             "variant": "card",
              "sound": "audio"}.get(action, "picture")
     # Declared inputs: an argument fed from a fixture, or from a saved
     # workflow file ("workflow:<id>", resolved to its file here so the
@@ -552,6 +564,7 @@ def _action_case(decl: dict) -> Case:
            "args": dict(decl.get("args") or {}), "data": dict(decl.get("data") or {}),
            "setup": list(decl.get("setup") or []), "inputs": inputs,
            "offer": bool(decl.get("offer")), "palette": [list(c) for c in decl.get("palette") or []],
+           "model": str(decl["model"]) if decl.get("model") else None,
            "expect": _action_expect(action)}
     # The base model is known only when the action's whole family shares one
     # (tile, wang); a family spanning several bases (generate, body) leaves it

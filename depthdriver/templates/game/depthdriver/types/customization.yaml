@@ -1,0 +1,54 @@
+# Customization: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: customization
+label: Customization
+note: Pieces a character wears — eyes, brows, nose, mouth, ears
+parent_field: place.parent
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: kind
+    label: Kind
+    kind: choice
+    options:
+    - eyes
+    - brows
+    - nose
+    - mouth
+    - ears
+    required: true
+- id: place
+  label: Placement
+  fields:
+  - key: mesh
+    label: Mesh file
+    kind: text
+    help: Empty until this piece is built.
+  - key: parent
+    label: Parent socket
+    kind: text
+    help: Where this piece attaches. A missing parent is an error once the piece is placed.
+    required: true
+  - key: facing
+    label: Facing axis
+    kind: choice
+    help: The axis this piece faces. The body mesh faces +Z.
+    options:
+    - +z
+    - -z
+    - +y
+    - -y
+    - +x
+    - -x
+    required: true
+  - key: scale
+    label: Scale
+    kind: number
+    help: One scale for the whole piece.
+    step: 0.01
+    default: 1
+    required: true
+  actions:
+  - review
+  - proportion

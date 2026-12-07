@@ -31,6 +31,23 @@ actions:
     args: {}
     data:
       look: A single red glass potion bottle with a round body and a cork stopper.
+  # The variant action's own case: the test card at the SDXL edit
+  # workflow's working size, asked for the one colour change the card
+  # judge can hold a run to by name. `model:` names the workflow the
+  # case's action runs with — the runner steers the models pick for the
+  # action's kind to it for this run only. The mechanism under test is
+  # the SD repaint's: on an SD repaint a pure colour change is made
+  # exactly, without the model (the model cannot make it — see
+  # docs/SMOKE.md), and the card judge reads the change region by
+  # region. `offer` lends variant to the item's art step, which the
+  # starter template does not offer it on.
+  - action: variant
+    type: item
+    step: art
+    offer: true
+    model: sdxl-edit
+    inputs: {image: card1024}
+    args: {text: "Change the blue circle to a yellow circle."}
   - action: tile
     type: area
     step: art

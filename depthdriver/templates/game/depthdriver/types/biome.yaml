@@ -1,0 +1,144 @@
+# Biome: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: biome
+label: Biome
+note: A whole environment — overview, features, art, layout, rooms
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: mood
+    label: Mood
+    kind: long
+    required: true
+- id: overview
+  fields:
+  - key: light
+    label: Light
+    kind: text
+  - key: music
+    label: Music
+    kind: text
+  actions:
+  - generate
+  - review
+  needs:
+  - pictures
+- id: features
+  fields:
+  - key: enemies
+    label: Enemies
+    kind: multi
+    options:
+      list: enemies
+  - key: props
+    label: Props
+    kind: multi
+    options:
+      list: props
+  - key: resources
+    label: Resources
+    kind: multi
+    options:
+    - ore
+    - tree
+  - key: traps
+    label: Traps and puzzles
+    kind: list
+- id: art
+  fields:
+  - key: tiles
+    label: Tiles
+    kind: multi
+    options:
+    - floor
+    - wall
+    - path
+    - roof
+    required: true
+  - key: palette
+    label: Palette
+    kind: list
+  - use: wang
+  actions:
+  - tile
+  - wang
+  - generate
+  - review
+  - pixel
+  needs:
+  - pictures
+- id: layout
+  fields:
+  - key: rooms
+    label: Rooms
+    kind: number
+    min: 1
+    max: 200
+    step: 1
+    default: 12
+  - key: loops
+    label: Extra loops
+    kind: number
+    min: 0
+    max: 40
+    step: 1
+    default: 2
+  - key: decor
+    label: Decor objects
+    kind: table
+    help: Things that stand in a room. Link one to a decoration you already made.
+    columns:
+    - key: name
+      label: Name
+      kind: text
+    - key: decoration
+      label: Decoration
+      kind: subject
+      of:
+      - decoration
+    - key: count
+      label: How many
+      kind: number
+      step: 1
+  actions:
+  - generate
+  - review
+- id: rooms
+  label: Rooms
+  fields:
+  - use: tiles
+  - use: wang
+  - key: decor
+    label: Decor objects
+    kind: table
+    help: Things that stand in a room, like pots and barrels. Link one to a decoration you already made.
+    columns:
+    - key: name
+      label: Name
+      kind: text
+    - key: decoration
+      label: Decoration
+      kind: subject
+      of:
+      - decoration
+    - key: count
+      label: How many
+      kind: number
+      step: 1
+    - key: destructible
+      label: Breaks when hit
+      kind: bool
+  - use: sounds
+  actions:
+  - generate
+  - tune
+  - review
+  - frame
+  - tile
+  - wang
+  - variant
+  - pixel
+  - sound
+  needs:
+  - pictures

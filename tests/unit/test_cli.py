@@ -66,6 +66,25 @@ class Cli(unittest.TestCase):
             self.assertEqual(code, 0, out)
             self.assertEqual(load_game(game).type_ids(), ["enemy", "item"])
 
+    def test_init_includes_the_settled_types(self):
+        # The game's settled 15 types ship in the starter set (issue #247):
+        # a fresh init carries every one of them, and --types can pick
+        # exactly those 15.
+        settled = ["character", "customization", "npc", "enemy", "sub-boss", "boss",
+                   "equipment", "item", "projectile", "decoration", "resource", "ui",
+                   "biome", "building", "vfx"]
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "g"
+            code, out = run("init", str(game), "--no-host")
+            self.assertEqual(code, 0, out)
+            ids = load_game(game).type_ids()
+            for type_id in settled:
+                self.assertIn(type_id, ids)
+            game2 = Path(tmp) / "g2"
+            code, out = run("init", str(game2), "--types", *settled, "--no-host")
+            self.assertEqual(code, 0, out)
+            self.assertEqual(load_game(game2).type_ids(), settled)
+
     def test_doctor_runs_nothing_and_reports(self):
         env = {"DD_HOST_FILE": "/nonexistent/none.toml", "DD_COMFY_URL": "http://127.0.0.1:9"}
         with mock.patch.dict("os.environ", env):
