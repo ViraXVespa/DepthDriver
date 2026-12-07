@@ -194,6 +194,25 @@
         "type": "string"
       }
     },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "enum": [
+            "files",
+            "sqlite"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "changelog_keep_months": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
     "gpu": {
       "type": "object",
       "additionalProperties": false,
