@@ -42,6 +42,26 @@ STATES = ("pass", "fail", "unjudged", "interrupted", "stale", "never", "no-promp
           "skipped", "missing", "workflow-only", "uncovered", "not-wired")
 
 
+def _ask_of(case) -> dict | None:
+    """The ask a workflow case runs with, read from its definition: the
+    prompt it sends, the fixture pictures it is fed, and the mask/mesh
+    fixtures that go in with them. Two cases in a kind whose asks are
+    equal were asked the same thing the same way and differ only in the
+    model that runs them — the Smoke page groups those for comparison.
+    The definition is the source (not a run's recorded request): it is
+    the ask every member will be run with, it exists for cases that have
+    never run, and a stale entry's recorded request may name an older
+    ask. Action cases carry no ask here — theirs is composed by the
+    action at run time and recorded on the entry — and neither does a
+    workflow with no case."""
+    if case is None or case.kind != "workflow":
+        return None
+    run = case.run
+    return {"prompt": run.get("prompt"), "negative": run.get("negative"),
+            "pictures": list(run.get("pictures") or []),
+            "mask": run.get("mask"), "mesh": run.get("mesh")}
+
+
 def case_state(case, doc: dict) -> str:
     if case.skip:
         return "skipped"
@@ -79,7 +99,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
         else:
             state = case_state(case, doc)
         workflows.append({"id": w["id"], "label": w["label"], "kind": w["kind"], "state": state,
-                          "case": case.id if case else None,
+                          "case": case.id if case else None, "ask": _ask_of(case),
                           "entry": (doc.get("cases") or {}).get(case.id) if case else None})
     actions = []
     own = {c.run["action"]: c for c in all_cases if c.kind == "action"}
@@ -94,7 +114,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
             peers = [r for r in workflows if kind and r["kind"] == kind and r["state"] != "missing"]
             state = "workflow-only" if peers and all(r["state"] == "pass" for r in peers) else "uncovered"
         actions.append({"id": aid, "label": spec.get("label", aid), "state": state,
-                        "case": case.id if case else None,
+                        "case": case.id if case else None, "ask": None,
                         "entry": (doc.get("cases") or {}).get(case.id) if case else None})
     models: dict[str, dict] = {}
     for row in workflows:

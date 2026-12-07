@@ -8552,6 +8552,7 @@
   "smoke": {
     "actions": [
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8561,6 +8562,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": "action:body",
         "entry": null,
         "flagged": 0,
@@ -8570,6 +8572,7 @@
         "state": "never"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8579,6 +8582,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8588,6 +8592,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8597,6 +8602,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": "action:flatanim",
         "entry": null,
         "flagged": 0,
@@ -8606,6 +8612,7 @@
         "state": "never"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8615,6 +8622,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": "action:generate",
         "entry": null,
         "flagged": 0,
@@ -8624,6 +8632,7 @@
         "state": "never"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8633,6 +8642,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": "action:i2v",
         "entry": null,
         "flagged": 0,
@@ -8642,6 +8652,7 @@
         "state": "never"
       },
       {
+        "ask": null,
         "case": "action:icon",
         "entry": null,
         "flagged": 0,
@@ -8651,6 +8662,7 @@
         "state": "never"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8660,6 +8672,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8669,6 +8682,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8678,6 +8692,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8687,6 +8702,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8696,6 +8712,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8705,6 +8722,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8714,6 +8732,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8723,6 +8742,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8732,6 +8752,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8741,6 +8762,7 @@
         "state": "not-wired"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8750,6 +8772,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8759,6 +8782,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8768,6 +8792,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8777,6 +8802,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8786,6 +8812,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8795,6 +8822,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": "action:smooth",
         "entry": null,
         "flagged": 0,
@@ -8804,6 +8832,7 @@
         "state": "never"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8813,6 +8842,7 @@
         "state": "not-wired"
       },
       {
+        "ask": null,
         "case": "action:tile",
         "entry": null,
         "flagged": 0,
@@ -8822,6 +8852,7 @@
         "state": "never"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8831,6 +8862,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8840,6 +8872,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": null,
         "entry": null,
         "flagged": 0,
@@ -8849,6 +8882,7 @@
         "state": "uncovered"
       },
       {
+        "ask": null,
         "case": "action:wang",
         "entry": null,
         "flagged": 0,
@@ -9227,6 +9261,13 @@
     "vl_flagged": 0,
     "workflows": [
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:qwen-int8",
         "entry": null,
         "flagged": 0,
@@ -9237,6 +9278,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+        },
         "case": "workflow:qwen-int8-edit",
         "entry": null,
         "flagged": 0,
@@ -9247,6 +9297,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:qwen-bf16",
         "entry": null,
         "flagged": 0,
@@ -9257,6 +9314,15 @@
         "state": "skipped"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+        },
         "case": "workflow:qwen-bf16-edit",
         "entry": null,
         "flagged": 0,
@@ -9267,6 +9333,13 @@
         "state": "skipped"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:klein-base-4b",
         "entry": null,
         "flagged": 0,
@@ -9277,6 +9350,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+        },
         "case": "workflow:klein-base-4b-edit",
         "entry": null,
         "flagged": 0,
@@ -9287,6 +9369,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:zimage-turbo",
         "entry": null,
         "flagged": 0,
@@ -9297,6 +9386,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+        },
         "case": "workflow:zimage-turbo-edit",
         "entry": null,
         "flagged": 0,
@@ -9307,6 +9405,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:krea2-turbo",
         "entry": null,
         "flagged": 0,
@@ -9317,6 +9422,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+        },
         "case": "workflow:krea2-turbo-edit",
         "entry": null,
         "flagged": 0,
@@ -9327,6 +9441,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:sdxl",
         "entry": null,
         "flagged": 0,
@@ -9337,6 +9458,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+        },
         "case": "workflow:sdxl-edit",
         "entry": null,
         "flagged": 0,
@@ -9347,6 +9477,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:sdxl-turbo",
         "entry": null,
         "flagged": 0,
@@ -9357,6 +9494,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:sd15",
         "entry": null,
         "flagged": 0,
@@ -9367,6 +9511,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+        },
         "case": "workflow:sd15-edit",
         "entry": null,
         "flagged": 0,
@@ -9377,6 +9530,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "pictures": [],
+          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+        },
         "case": "workflow:sd3",
         "entry": null,
         "flagged": 0,
@@ -9387,6 +9547,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+        },
         "case": "workflow:sd3-edit",
         "entry": null,
         "flagged": 0,
@@ -9397,6 +9566,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": "mask",
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Fill the masked centre with the plain green background, matching the rest of the picture. Keep the red square, the blue circle, the yellow triangle and the purple rectangle exactly as they are, and add nothing new."
+        },
         "case": "workflow:proportion-fix",
         "entry": null,
         "flagged": 0,
@@ -9407,6 +9585,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Look at this picture and answer in one short sentence: which shapes and colours does it show?"
+        },
         "case": "workflow:qwen3-vl-int8",
         "entry": null,
         "flagged": 0,
@@ -9417,6 +9604,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "silhouette"
+          ],
+          "prompt": null
+        },
         "case": "workflow:hunyuan-2.1",
         "entry": null,
         "flagged": 0,
@@ -9427,6 +9623,18 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "view_front",
+            "view_left",
+            "view_back",
+            "view_right"
+          ],
+          "prompt": null
+        },
         "case": "workflow:hunyuan-2.0-mv",
         "entry": null,
         "flagged": 0,
@@ -9437,6 +9645,18 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "view_front",
+            "view_left",
+            "view_back",
+            "view_right"
+          ],
+          "prompt": null
+        },
         "case": "workflow:hunyuan-2.0-mv-turbo",
         "entry": null,
         "flagged": 0,
@@ -9447,6 +9667,18 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "view_front",
+            "view_left",
+            "view_back",
+            "view_right"
+          ],
+          "prompt": null
+        },
         "case": "workflow:pixal3d-mv",
         "entry": null,
         "flagged": 0,
@@ -9457,6 +9689,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": "figure_mesh",
+          "negative": null,
+          "pictures": [
+            "silhouette"
+          ],
+          "prompt": null
+        },
         "case": "workflow:hi3d-int8",
         "entry": null,
         "flagged": 0,
@@ -9467,6 +9708,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": "figure_mesh",
+          "negative": null,
+          "pictures": [
+            "silhouette"
+          ],
+          "prompt": null
+        },
         "case": "workflow:direct3d-v3-1536",
         "entry": null,
         "flagged": 0,
@@ -9477,6 +9727,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "card"
+          ],
+          "prompt": null
+        },
         "case": "workflow:scunet-denoise",
         "entry": null,
         "flagged": 0,
@@ -9487,6 +9746,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [],
+          "prompt": "A seamless grass texture, top-down, filling the whole frame edge to edge, even light, no objects, no text."
+        },
         "case": "workflow:tile-seamless",
         "entry": null,
         "flagged": 0,
@@ -9497,6 +9763,16 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": "mask",
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "grass",
+            "stone"
+          ],
+          "prompt": "Blend the two pictured surfaces into one seamless transition, top-down, even light, the join soft and gradual, fills the whole frame, no objects, no text."
+        },
         "case": "workflow:wang-masked-edit",
         "entry": null,
         "flagged": 0,
@@ -9507,6 +9783,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "guide"
+          ],
+          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, drawn as one horizontal strip of 4 animation frames of the same subject, side by side in order, evenly spaced, the subject the same size and in the same position in every frame, plain background."
+        },
         "case": "workflow:frames-2d",
         "entry": null,
         "flagged": 0,
@@ -9517,6 +9802,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "guide"
+          ],
+          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, plain light grey background."
+        },
         "case": "workflow:guide-redraw",
         "entry": null,
         "flagged": 0,
@@ -9527,6 +9821,15 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [
+            "silhouette"
+          ],
+          "prompt": "A short video clip of a standing figure walking in place, arms swinging gently, in place, locked camera, the figure stays centred, plain magenta background."
+        },
         "case": "workflow:wan2.2-ti2v-5b",
         "entry": null,
         "flagged": 0,
@@ -9537,6 +9840,13 @@
         "state": "never"
       },
       {
+        "ask": {
+          "mask": null,
+          "mesh": null,
+          "negative": null,
+          "pictures": [],
+          "prompt": "A short wooden door creak, then a soft thud."
+        },
         "case": "workflow:stable-audio-3",
         "entry": null,
         "flagged": 0,

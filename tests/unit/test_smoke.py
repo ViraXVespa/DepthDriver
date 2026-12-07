@@ -527,6 +527,31 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIn("klein-base-4b", text)
         self.assertIn("Covered:", text)
 
+    def test_coverage_rows_carry_the_case_ask_for_comparison_grouping(self):
+        """The Smoke page groups cases that share one ask: coverage reads
+        the ask off each workflow case's definition, so every still row
+        carries the identical ask, the edit rows carry theirs, a case
+        whose ask is unique in its kind differs from its neighbours, and
+        action rows (their ask is composed at run time) carry none."""
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        rows = {r["id"]: r for r in cov["workflows"]}
+        stills = [r for r in cov["workflows"] if r["kind"] == "still"]
+        self.assertGreater(len(stills), 1)
+        self.assertTrue(all(r["ask"] == stills[0]["ask"] for r in stills))
+        self.assertEqual(stills[0]["ask"]["prompt"], cases_mod.STILL_PROMPT)
+        self.assertEqual(stills[0]["ask"]["pictures"], [])
+        edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
+        self.assertGreater(len(edits), 1)
+        self.assertTrue(all(r["ask"] == edits[0]["ask"] for r in edits))
+        self.assertEqual(edits[0]["ask"]["prompt"], cases_mod.EDIT_PROMPT)
+        self.assertEqual(edits[0]["ask"]["pictures"], ["card"])
+        self.assertNotEqual(stills[0]["ask"], edits[0]["ask"])
+        # Unique in its kind: the inpaint ask stands alone.
+        inpaint = rows["proportion-fix"]["ask"]
+        self.assertEqual(inpaint["mask"], "mask")
+        self.assertNotEqual(inpaint, edits[0]["ask"])
+        self.assertTrue(all(r["ask"] is None for r in cov["actions"]))
+
     def test_missing_workflows_have_no_case(self):
         # Every shipped workflow is saved now, so the missing state is exercised with
         # a copied workflows tree that lacks frames-2d's file: no file, no case, and
@@ -547,6 +572,7 @@ class LedgerCoverageTests(unittest.TestCase):
         row = next(r for r in cov["workflows"] if r["id"] == "frames-2d")
         self.assertEqual(row["state"], "missing")
         self.assertIsNone(row["case"])
+        self.assertIsNone(row["ask"])
 
 
 class NotesTests(unittest.TestCase):
