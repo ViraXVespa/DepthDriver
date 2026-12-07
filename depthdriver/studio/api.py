@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 
 from depthdriver.config.host import who
 from depthdriver.core import flow
-from depthdriver.core.jobs import Job, Registry
+from depthdriver.core.jobs import ACTIVE, Job, Registry
 from depthdriver.core.status import now_minute
 from depthdriver.data import add_link as data_link
 from depthdriver.data import find as data_find
@@ -123,11 +123,14 @@ class Api:
         view = self._asks(job.view(since))
         # Finished jobs only: the page polls a running job every second, and the
         # pictures come from the files on disk, so there is nothing to show yet.
-        if job.status not in ("queued", "running"):
+        if job.status not in ACTIVE:
             view["pictures"] = self.b.job_pictures(job)
         return view
 
     # ---- "Did that work?" ----------------------------------------------------------
+    # The finished job states that carry a result worth asking about — a
+    # subset of core.jobs.STATUSES (cancelled and lost jobs are never asked
+    # about), pinned to that vocabulary by a guard test.
     ASK_STATUSES = ("done", "failed", "error")
 
     def _asks(self, view: dict) -> dict:
@@ -165,14 +168,14 @@ class Api:
         job = self.jobs.get(jid)
         if job is None:
             raise ApiError(404, "no such job")
-        if job.status not in ("queued", "running"):
+        if job.status not in ACTIVE:
             return self._asks(job.row())
         self.b.cancel(job)
         job.emit("log", "cancel requested")
         return self._asks(job.row())
 
     def show(self, sid: str) -> dict:
-        busy = {j.step: j.id for j in self.jobs.jobs.values() if j.subject == sid and j.step and j.status in ("queued", "running")}
+        busy = {j.step: j.id for j in self.jobs.jobs.values() if j.subject == sid and j.step and j.status in ACTIVE}
         return self.b.show(sid, busy)
 
     def start_job(self, q: dict, body: dict) -> dict:
