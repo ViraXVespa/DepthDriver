@@ -64,7 +64,7 @@ The stage list is fixed for every type (7.7, S1, decided): the five stages in th
 
 - **There is no `finish` action.** Finish is a **stage**.
 - **Pixelate is a step kind** (a non-generative op), configured by a style pack's default chain or by hand.
-- **The old `pixel` action id** (in 12 of the 13 starter types and in the reference game's types) stays as a legacy
+- **The old `pixel` action id** (in every starter type but lore, and in the reference game's types) stays as a legacy
   alias meaning "the pixelate step at the end of the Finish stage", which is exactly where it effectively sits
   now. Nothing in a game breaks. Aliases are dropped at the switch-over milestone (M9) with a one-time
   `dd migrate`; how mark keys migrate is open (S3).

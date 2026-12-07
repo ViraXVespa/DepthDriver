@@ -65,8 +65,8 @@ Every game has a **style lock** in its `depthdriver.toml`: a prompt, an avoid-li
 optional palette that go in front of every prompt, with per-type additions (`[style.types.enemy]`). The starter
 lock is neutral; you describe your own look. Each step's prompt comes from the game's own recipes, not from code.
 
-- **Today:** the style lock, per-type styles and recipes are config with schemas, checked by `dd check`.
-- **M3:** they are composed into every real run. **M4:** Qwen3-VL picture checks and auto-tune catch drift.
+- The style lock, per-type styles and recipes are config with schemas, checked by `dd check`, and are
+  composed into every real run; Qwen3-VL picture checks and auto-tune catch drift.
 - **Art style packs** — contributable presets your style lock builds on (`styles/<id>/style.yaml` in the
   repo, or your own in the game's `depthdriver/styles/<id>/style.yaml`): prompt template, avoid-list,
   reference pictures, LoRAs, a default chain, export sizes, how previews are drawn, and suggested workflows

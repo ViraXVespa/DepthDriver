@@ -704,7 +704,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Converted from a graph the old tool built in code; not run yet (Untested). Open it in ComfyUI, run it once, then mark it Working or Broken. No reference pictures."
+    "Converted from a graph the old tool built in code. No reference pictures."
    ],
    "title": "How this workflow runs"
   }

@@ -513,7 +513,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Sound effect from Stable Audio 3. DD:prompt, DD:negative, DD:seed, DD:save, and DD:seconds (the length, on the conditioning and the empty latent). 50 steps, cfg 7, dpmpp_3m_sde, exponential; change those here. Writes FLAC. Not run yet."
+    "Sound effect from Stable Audio 3. DD:prompt, DD:negative, DD:seed, DD:save, and DD:seconds (the length, on the conditioning and the empty latent). Writes FLAC."
    ],
    "title": "How this workflow runs"
   }

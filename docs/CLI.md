@@ -1,19 +1,36 @@
 # Command reference
 
-Every `dd` command, one line each. The quick start in the README shows the first five.
+Every `dd` command, one line each. The table is generated from the command parser
+(`python tools/cli_doc.py --write`); the PR checks fail when it is stale, so what is
+here is what the installed `dd` actually offers. The quick start in the README shows
+the first five. Subcommands (`dd data …`, `dd smoke …`, `dd img …`) are listed by each
+command's own `--help`; the bigger ones have feature docs too
+([STORAGE.md](STORAGE.md) for `dd data`, [SMOKE.md](SMOKE.md) for `dd smoke`).
 
 | Command | What it does |
 |---|---|
-| `dd init` | set up a game: config, starter types, host file |
+| `dd init` | set up a game: depthdriver.toml and starter types |
 | `dd check` | validate the game's config, types, recipes and lists (offline) |
 | `dd doctor` | check this machine and the game; runs nothing |
-| `dd profiles` | list the hardware profiles and what each runs (`--check` validates them) |
-| `dd studio` | start the phone studio (`--simulate` for practice mode) |
-| `dd build-list` | rewrite the game's `depthdriver/BUILD.md` (`--check` for CI) |
-| `dd status` | list the game's Working / Broken marks and notes |
-| `dd img` | image tools: crop, stack, compare, key, palette, review filters, OCR, Wang tile masks, ... (`dd img --help`; OpenCV checks need `pip install "depthdriver[cv]"`, `ocr` needs Tesseract) |
-| `dd clip` | clip tools: trim, join, captions, before/after wipe, X-sized export (needs ffmpeg; `dd clip --help`) |
-| `dd mesh` | `dd mesh check model.glb`: is the 3D model one body? |
-| `dd ops` | the tools as named pipeline steps (ops): list, run, chain, filter presets for model reviews (`dd ops --help`) |
+| `dd migrate` | move old marks to their new homes and remove mirrored link copies |
+| `dd profiles` | list the hardware profiles and what each one runs |
+| `dd studio` | start the phone studio |
+| `dd build-list` | write the game's depthdriver/BUILD.md (or DepthDriver's docs/ROADMAP.md) |
+| `dd status` | list the game's Working / Broken marks and notes (read only) |
+| `dd run` | run one saved ComfyUI workflow for a subject step (needs ComfyUI; --dry-run does not) |
+| `dd img` | image tools: crop, stack, compare, key, palette, ... (dd img --help) |
+| `dd clip` | video clip tools: trim, join, caption, wipe, export (needs ffmpeg) |
+| `dd mesh` | 3D model checks (dd mesh --help) |
+| `dd ops` | pipeline ops: the image tools as named steps; recipes and reviews use them (dd ops --help) |
+| `dd data` | read and write game data: facets, tags and typed links |
+| `dd mcp` | MCP server for agents: the whole system over one local stdio connection (read-only unless --write) |
+| `dd scenarios` | list, show, find and apply scenario routes |
+| `dd smoke` | live generation smoke: run the rigging checks against ComfyUI, or print coverage |
+| `dd version` | print the version |
+
+Flags worth knowing: `dd studio --simulate` is practice mode; `dd build-list --check`
+and `dd profiles --check` validate without writing (CI runs both). The `dd img`
+OpenCV checks need `pip install "depthdriver[cv]"`, and its `ocr` needs the Tesseract
+program.
 
 Config reference: [CONFIG.md](CONFIG.md). Architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
