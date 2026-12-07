@@ -1,0 +1,164 @@
+"""The cutout driver: parts found, claims resolved front-over-back, completions
+under the visible pixels, the rest layer, and the stack proof — with the two
+model runs faked at the runner, the way the recipe prescribes them."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from depthdriver.drivers import cutout
+
+GREEN = (0, 200, 0)
+BLUE = (0, 0, 220)
+RED = (220, 0, 0)
+YELLOW = (230, 200, 0)
+MAGENTA = (255, 0, 255)
+
+# The drawn character, 100x100 on transparency. Rects are (x0, y0, x1, y1).
+VISIBLE = {"back arm": (30, 35, 40, 75), "torso": (40, 30, 62, 80), "head": (43, 4, 59, 28)}
+RAW = {"back arm": (30, 35, 46, 75), "torso": (40, 30, 62, 80), "head": (43, 4, 59, 28)}
+FULL = {"back arm": (28, 33, 46, 77), "torso": (40, 30, 62, 80), "head": (43, 4, 59, 28)}
+COLOUR = {"back arm": GREEN, "torso": BLUE, "head": RED}
+PARTS = ["back arm", "torso", "head"]
+
+
+def character() -> Image.Image:
+    im = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for name in PARTS:  # draw back to front, so the torso covers the arm's strip
+        d.rectangle(VISIBLE[name], fill=COLOUR[name] + (255,))
+    d.ellipse([47, 82, 55, 90], fill=YELLOW + (255,))  # a belt no part claims
+    return im
+
+
+class FakeRunner:
+    """Stands in for drivers.run.run: segmentation returns the part's raw mask;
+    the edit returns the part's full extent in its colour on magenta."""
+
+    def __init__(self, fail_edit: bool = False, empty: str | None = None):
+        self.fail_edit = fail_edit
+        self.empty = empty
+        self.calls: list[tuple[str, str]] = []
+
+    def run(self, game, kind, **kw):
+        dest = Path(kw["dest"])
+        dest.mkdir(parents=True, exist_ok=True)
+        prompt = kw.get("prompt") or ""
+        self.calls.append((kind, prompt))
+        if kind == "segment":
+            im = Image.new("L", (100, 100), 0)
+            if prompt != self.empty:
+                ImageDraw.Draw(im).rectangle(RAW[prompt], fill=255)
+            out = dest / "mask.png"
+            im.save(out)
+            return SimpleNamespace(dest=out, used={}, composed={"prompt": prompt}, workflow={"id": "sam3-segment"})
+        if kind == "edit":
+            if self.fail_edit:
+                raise ValueError("the edit model refused")
+            with Image.open(kw["images"][0]) as src:
+                canvas = np.asarray(src.convert("RGB")).astype(int)
+            flat = np.all(np.abs(canvas - np.array(MAGENTA)) <= 12, axis=2)
+            colours, counts = np.unique(canvas[~flat].reshape(-1, 3), axis=0, return_counts=True)
+            colour = tuple(int(v) for v in colours[counts.argmax()])
+            name = next(n for n, c in COLOUR.items() if c == colour)
+            im = Image.new("RGB", (100, 100), MAGENTA)
+            ImageDraw.Draw(im).rectangle(FULL[name], fill=colour)
+            out = dest / "edit.png"
+            im.save(out)
+            return SimpleNamespace(dest=out, used={}, composed={"prompt": prompt}, workflow={"id": "fake-edit"})
+        raise AssertionError(kind)
+
+
+class ParseParts(unittest.TestCase):
+    def test_splits_trims_and_dedupes(self):
+        self.assertEqual(cutout.parse_parts("back arm, torso\nhead; back arm, ,"), ["back arm", "torso", "head"])
+
+    def test_empty(self):
+        self.assertEqual(cutout.parse_parts("  , \n"), [])
+        self.assertEqual(cutout.parse_parts(None), [])
+
+
+class BuildRig(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.src = self.tmp / "knight.png"
+        character().save(self.src)
+
+    def build(self, fake: FakeRunner, parts=PARTS):
+        dest = self.tmp / "rig"
+        with mock.patch.object(cutout.runner, "run", fake.run):
+            return cutout.build_rig(None, self.src, parts, dest=dest)
+
+    def test_layers_parts_data_and_stack(self):
+        fake = FakeRunner()
+        report = self.build(fake)
+        self.assertEqual(report["status"], "pass", report["problems"])
+        self.assertEqual(report["stack_max_diff"], 0)
+        doc = json.loads((self.tmp / "rig" / "parts.json").read_text())
+        self.assertEqual(doc["schema"], "dd.cutout/1")
+        self.assertEqual([p["name"] for p in doc["parts"]], PARTS)
+        self.assertEqual([p["order"] for p in doc["parts"]], [0, 1, 2])
+        arm = doc["parts"][0]
+        self.assertEqual(arm["box"], [28, 33, 19, 45])  # the completed extent, not the visible strip
+        self.assertTrue(all(p["completed"] for p in doc["parts"]))
+        for p in doc["parts"]:
+            self.assertTrue((self.tmp / "rig" / p["file"]).is_file())
+            x, y = p["pivot"]
+            self.assertTrue(0 <= x < 100 and 0 <= y < 100)
+
+        def px(name, x, y):
+            with Image.open(self.tmp / "rig" / name) as im:
+                return im.convert("RGBA").getpixel((x, y))
+
+        # The arm's layer invents the strip the torso hid, in the arm's colour...
+        self.assertEqual(px("back-arm.png", 44, 50), GREEN + (255,))
+        # ...while the torso's own layer keeps the original pixel there.
+        self.assertEqual(px("torso.png", 44, 50), BLUE + (255,))
+        # The stack is the original picture back: torso blue at the overlap,
+        # arm green where it was visible, belt yellow in no part's layer.
+        self.assertEqual(px("stack.png", 44, 50), BLUE + (255,))
+        self.assertEqual(px("stack.png", 35, 50), GREEN + (255,))
+        self.assertEqual(px("rest.png", 51, 86), YELLOW + (255,))
+        self.assertEqual(px("back-arm.png", 51, 86), (0, 0, 0, 0))
+        # Segmentation ran once per part, in draw order, before any completion.
+        self.assertEqual([c for c in fake.calls if c[0] == "segment"],
+                         [("segment", p) for p in PARTS])
+        self.assertEqual(len([c for c in fake.calls if c[0] == "edit"]), 3)
+        self.assertEqual(report["parts"][1]["visible_px"], 23 * 51)  # torso fully visible
+
+    def test_missing_part_is_a_plain_failure(self):
+        with self.assertRaisesRegex(cutout.CutoutError, "no cape"):
+            self.build(FakeRunner(empty="cape"), parts=["torso", "cape"])
+
+    def test_failed_completion_keeps_the_visible_part(self):
+        report = self.build(FakeRunner(fail_edit=True))
+        self.assertEqual(report["status"], "partial")
+        self.assertEqual(len(report["problems"]), 3)
+        self.assertFalse(any(p["completed"] for p in report["parts"]))
+        with Image.open(self.tmp / "rig" / "torso.png") as im:
+            self.assertEqual(im.convert("RGBA").getpixel((50, 50)), BLUE + (255,))
+        self.assertEqual(report["stack_max_diff"], 0)
+
+
+class Keyed(unittest.TestCase):
+    def test_opaque_picture_is_keyed_on_its_ground(self):
+        im = Image.new("RGB", (40, 40), MAGENTA)
+        ImageDraw.Draw(im).rectangle([10, 10, 30, 30], fill=BLUE)
+        out = cutout.keyed(im)
+        self.assertEqual(out.getpixel((0, 0))[3], 0)
+        self.assertEqual(out.getpixel((20, 20)), BLUE + (255,))
+
+    def test_transparent_picture_passes_through(self):
+        im = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+        ImageDraw.Draw(im).rectangle([2, 2, 8, 8], fill=RED + (255,))
+        out = cutout.keyed(im)
+        self.assertEqual(out.getpixel((5, 5)), RED + (255,))
+
+
+if __name__ == "__main__":
+    unittest.main()

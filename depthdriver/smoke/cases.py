@@ -28,7 +28,8 @@ SEED = 4242
 _KIND_JUDGE = {"still": "picture", "multi-ref-still": "picture", "edit": "picture",
                "inpaint": "picture", "denoise": "picture", "tile": "tile",
                "wang-tile": "picture", "frames": "guide", "mesh": "mesh",
-               "refine": "mesh", "review": "review", "audio": "audio", "video": "video"}
+               "refine": "mesh", "review": "review", "audio": "audio", "video": "video",
+               "segment": "mask"}
 
 # The prompt a review case asks with: a question the test card answers plainly.
 REVIEW_ASK = ("Look at this picture and answer in one short sentence: "
@@ -100,6 +101,12 @@ FRAMES_STRIP_PROMPT = ("A standing figure facing the camera, full body, one arm 
                        "position in every frame, plain background.")
 FRAMES_COUNT = 4
 
+# The segment case receives the silhouette fixture (one solid figure on a
+# flat ground) and asks for the one part every such figure has and the figure
+# drawing names plainly: its head. A referring expression is the whole ask —
+# the runner keeps every other word out of this kind.
+SEGMENT_PROMPT = "the head"
+
 # Driver kind -> (prompt, negative). Kinds absent here have no prompt to
 # give: review asks REVIEW_ASK; mesh, refine and denoise take no text
 # prompt at all (their saved workflows have no prompt input).
@@ -110,7 +117,8 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
              "wang-tile": (WANG_PROMPT, None),
              "tile": (TILE_PROMPT, None),
              "audio": (AUDIO_PROMPT, None),
-             "video": (VIDEO_PROMPT, None)}
+             "video": (VIDEO_PROMPT, None),
+             "segment": (SEGMENT_PROMPT, None)}
 
 # Per-workflow asks, where two workflows of one kind need different words:
 # both frames workflows condition on the guide, but one redraws it as a
@@ -206,6 +214,8 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     elif kind == "refine":
         pictures = ["silhouette"]
     elif kind == "video":
+        pictures = ["silhouette"]
+    elif kind == "segment":
         pictures = ["silhouette"]
     prompt, negative = _KIND_ASK.get(kind, (None, None))
     if w["id"] in _WORKFLOW_ASK:

@@ -507,6 +507,28 @@ actions:
     - name: glb
       kind: glb
       label: Mesh
+  cutout:
+    label: Cut into a 2D rig
+    about: Cuts the character's picture into the named parts as full-canvas layers, completing what other parts hid, with the parts data a 2D skeleton needs.
+    makes: still
+    takes: picture
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M7
+    inputs: the part names in back-to-front draw order, and one approved picture of the character. The segment workflow finds each part and the game's edit workflow completes it
+    fields:
+    - name: image
+      kind: still
+      label: From picture (optional)
+    - name: parts
+      kind: text
+      label: Parts, back to front (comma separated)
+      required: true
   i2v:
     label: Prepare a video seed
     about: Prepares a picture and a description for a short video. It does not make the video yet.
