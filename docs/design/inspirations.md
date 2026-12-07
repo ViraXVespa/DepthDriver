@@ -25,8 +25,26 @@ drift-proof alternative to hand-maintained saved workflows. Borrowable idea, not
 generate the API-format variants from the same definitions first, where drift hurts most (a generated UI-format
 JSON still satisfies the workflow-first rule), plus a builder test — "every `DD:` input in the catalog reaches a
 node" — as a `dd check`-style guard.
+**Done (2026-12-06, spec item `workflow-variants`):** `depthdriver.comfy.variants` generates each catalog
+workflow's API-format variant deterministically from its saved UI-format file (the same conversion the runner
+already performs at submit time, with unfilled picture slots kept), written to `workflows/api/<id>.json` as a
+checked cache — no runtime path changed, the runner still converts at submit time. `dd check` now fails in
+plain words naming the workflow and the input when a declared `DD:` input does not reach a node in the
+generated graph (no node takes it, it is dropped in conversion, its setting is missing, or its node is left
+dangling), or when a variant is missing or stale. The guard caught a real bug on its first run: tile-seamless's
+saved SaveImage node pointed at the decode link instead of the scale link, so its `DD:width`/`DD:height` scale
+was bypassed and never saved — the saved file's link is fixed. Idea only, as ever: no SpriteKiln code or
+workflow JSON was copied.
 
 **Studio forms from the catalog.** SpriteKiln's web UI builds every form from the API graph + `/object_info` —
 nothing hand-written per workflow. DepthDriver's studio adjust panel is hand-built per action; deriving its form
 fields from the workflow's `DD:` inputs, which the catalog already records, would remove a whole class of hand
 maintenance. Their localStorage presets, looks and history do not fit — the studio is server-backed.
+**Done (2026-12-06, spec item `studio-catalog-forms`):** every `DD:` input is declared once in
+`workflows/catalog.yaml` (kind, plain-words label and help, range, and which ones the adjust panel offers); the
+adjust panel is built from those declarations, and the action form is rendered by one generic builder from the
+action catalog's fields — a new catalog action gets a working form with no new studio code. Where a hand-built
+form did something the declarations could not express, the catalog gained minimal generic field hints (`ask`,
+`widget`, `placeholder`, `advanced`, `fill: recipe`, `prefill_from`, `{wip}`/`{subject}`/`{stamp}` default
+placeholders) rather than a per-action special case in studio code. Idea only, as ever: no SpriteKiln code or
+workflow JSON was copied.

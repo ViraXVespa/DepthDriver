@@ -293,10 +293,12 @@ class McpCase(unittest.TestCase):
         (game_bricks / "broken").mkdir()
         (game_bricks / "broken" / "brick.yaml").write_text("schema: dd.nope/1\n", encoding="utf-8")
         out = self.call("bricks", {})
-        self.assertEqual([b["id"] for b in out["bricks"]], ["paperdoll"])
+        game = [b for b in out["bricks"] if b["source"] == "game"]
+        self.assertEqual([b["id"] for b in game], ["paperdoll"])
+        self.assertEqual(out["bricks"][0]["id"], "paperdoll")  # game bricks are found first
         self.assertEqual(out["bricks"][0]["source"], "game")
         self.assertEqual(out["bricks"][0]["steps"], ["pieces", "offsets"])
-        self.assertEqual(out["total"], 1)
+        self.assertEqual(out["total"], len(out["bricks"]))
         self.assertEqual(len(out["broken"]), 1)
         self.assertIn("unknown brick schema", out["broken"][0]["problem"])
 

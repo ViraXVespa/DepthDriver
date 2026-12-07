@@ -1,0 +1,27 @@
+schema: dd.bricks/1
+id: layout-cleanup
+version: 1.0.0
+label: Clean up a tile layout
+about: 'The whole cleanup recipe in one brick: connect, sprinkle extra loops, grow, smooth, then retract dead ends - the reference recipe shape
+  (connectivity pass, extra loops, dead-end retraction) composed from the other layout bricks.'
+params:
+  seed:
+    kind: number
+    default: 1
+style_lock: none
+rules: rules.yaml
+requires:
+  workflow_kinds: []
+  ops:
+  - layout-rules
+  - marching-squares
+  nodes: []
+  actions: []
+steps:
+- id: cleanup
+  label: Clean up
+  stage: finish
+  fields:
+  - key: seed
+    label: Seed
+    kind: number

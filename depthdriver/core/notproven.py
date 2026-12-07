@@ -1,0 +1,86 @@
+"""What a check did NOT prove: the `notProven` list every check result carries.
+
+Adapted from the QA envelope in agent-sprite-forge (MIT License, Copyright
+(c) 2026 0x0funky, https://github.com/0x0funky/agent-sprite-forge): every
+tool there emits its QA result with an explicit `notProven` list, under the
+rule that numeric QA is not visual approval. DepthDriver's checkers follow
+the same rule in DepthDriver's shape: a result — from `dd check`, a picture
+review, a tile checker, or the studio's Verify list — states plainly what
+passing it did not establish, so nobody reads a green check as more than
+it is.
+
+Each checker declares its own list in plain words. A checker that declares
+nothing still gets `GENERIC`: an honest entry rather than an empty silence,
+because a result with no `notProven` at all would read as if the check had
+proved everything.
+"""
+from __future__ import annotations
+
+# The entry a check with no declared list still carries.
+GENERIC = ("Whether the result actually looks right. A passing check is not visual approval — "
+           "a person still has to look at the result and judge it.")
+
+# `dd check` (core/check.py run_check): config, catalogs and records validate.
+CHECK_NOT_PROVEN = [
+    "Whether any workflow or action actually runs — this check reads files, it runs nothing.",
+    "Whether a picture looks right, reads well at game size, or matches the pictures around it.",
+    "Whether the models a workflow needs are on this machine or fit its graphics card.",
+]
+
+# A picture review against a checklist role (drivers/review.py review_image):
+# the listed traits were judged, nothing beyond them was.
+REVIEW_NOT_PROVEN = [
+    "Whether the picture reads well at the size it will be used at in the game.",
+    "Whether the picture faces the way the game needs, beyond what the checklist itself asks.",
+    "Whether the picture matches its neighbours — the other views, frames and subjects around it.",
+    "Whether the style matches beyond the traits the checklist lists.",
+]
+
+# The studio Verify list (studio/backend.py Backend.verify): a Working mark is
+# a person's one run, not a proof the thing always works.
+VERIFY_NOT_PROVEN = [
+    "That a workflow or action works every time — a Working mark records that it worked when someone ran it and looked.",
+    "That the pictures it makes look right at game size, face the right way, or match their neighbours.",
+    "That a Broken mark names the cause — it records what someone saw, not why it happened.",
+]
+
+# The exhaustive seam proof (imaging/seamproof.py prove_tiles / prove_sheet).
+SEAM_PROOF_NOT_PROVEN = [
+    "Whether the tiles look good, or their colours and shading match the rest of the game.",
+    "Whether a layout made from these tiles is interesting or plays well — the proof covers how tiles join, not where they are placed.",
+    "Whether a feathered set tiles — the proof is exact, so it covers hard-edged sets only.",
+]
+
+# The verify-against-guide check (imaging/guidecheck.py check_guide).
+GUIDE_CHECK_NOT_PROVEN = [
+    "Whether the drawing's details are right — face, costume, held item as drawn — beyond where its silhouette and box sit against the guide's.",
+    "Whether the held item is the right item, or reads correctly — the check sees the silhouette it makes, not what it is.",
+    "Whether the drawing matches the style, palette or neighbouring frames and facings.",
+    "Whether the guide itself was the right pose — the check measures agreement with the guide it was given, not whether that guide was correct.",
+]
+
+# A WFC layout join check (imaging/wfc.py check_layout).
+LAYOUT_NOT_PROVEN = [
+    "Whether the tiles' own edge pixels are right — this check compares peering signatures, not pixels (the seam proof checks the pixels).",
+    "Whether the layout looks good, reads clearly, or plays well.",
+]
+
+
+def not_proven(declared: list[str] | tuple[str, ...] | None = None) -> list[str]:
+    """One checker's `notProven` list: its declared entries, cleaned and
+    de-duplicated, or the generic entry when it declares none."""
+    out: list[str] = []
+    for entry in declared or []:
+        text = " ".join(str(entry).split())
+        if text and text not in out:
+            out.append(text)
+    return out or [GENERIC]
+
+
+def attach(result: dict, declared: list[str] | tuple[str, ...] | None = None) -> dict:
+    """The same result with its `notProven` list set. A list the result
+    already carries wins over the declared one, so a checker that computed
+    its own entries keeps them."""
+    if not result.get("notProven"):
+        result["notProven"] = not_proven(declared)
+    return result

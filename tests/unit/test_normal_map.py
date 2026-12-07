@@ -125,6 +125,25 @@ class TestNormalMapWiring(unittest.TestCase):
         with self.assertRaisesRegex(ApiError, "pick a picture"):
             backend.body_for("normal-map", doc["id"], {})(job)
 
+    def test_normal_map_still_inherits_the_source_view(self):
+        # A normal map's file name carries no view, so its still row used to
+        # demand a view label by hand. It belongs to its source picture's view.
+        backend = Backend(self.game)
+        doc = backend.store.create("hero", "Test hero")
+        gen = backend.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        src = gen / f"{doc['id']}-front-a.png"
+        Image.new("RGBA", (16, 16), (100, 150, 200, 255)).save(src)
+        nrm = gen / f"{doc['id']}-normal-b.png"
+        Image.new("RGBA", (16, 16), (128, 128, 255, 255)).save(nrm)
+        ui = backend._ui(doc)
+        ui["stills"].append({"path": backend.rel(nrm), "cmd": "normal-map", "job": "j1",
+                             "args": {"image": backend.rel(src)}, "at": "", "simulated": False, "step": None})
+        backend.store.save(doc, propagate=False)
+        rows = {r["path"]: r for r in backend.stills(doc)}
+        self.assertEqual(rows[backend.rel(nrm)]["view"], "front")
+        self.assertFalse(rows[backend.rel(nrm)]["view_set"], "inherited, not labelled by hand")
+
     def test_practice_runner_fakes_a_result(self):
         backend = SimBackend(self.game)
         doc = backend.store.create("hero", "Test hero")

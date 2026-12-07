@@ -14,7 +14,7 @@ from pathlib import Path
 
 from depthdriver.core import catalog
 from depthdriver.core.jobs import Job
-from depthdriver.core.store import Layout
+from depthdriver.core.store import Layout, now
 
 from depthdriver.data.suggest import fake_ask
 
@@ -59,7 +59,15 @@ class SimBackend(Backend):
             first = self.game.steps(t)[0] if self.game.steps(t) else None
             if first and any(f["key"] == "notes" for f in self.game.step_spec(t, first)["fields"]):
                 doc["sections"][first]["data"] = {"notes": "Simulated sample subject."}
-                self.store.save(doc, propagate=False)
+            # Each sample subject starts with a picture of its own, so the first
+            # screen a practice run (and the public demo, snapshotted from one)
+            # opens on shows art instead of black cards. It waits for an OK
+            # like any fresh picture; nothing is approved on the user's behalf.
+            pic = self._gen(f"{sid}-sim-seed-front-seed01.png")
+            fakes.still_png(pic, label=f"Sim {label}", view="front", seed=1)
+            self._ui(doc)["stills"].append({"path": self.rel(pic), "cmd": "generate", "job": "seed",
+                                            "args": {}, "at": now(), "simulated": True, "step": None})
+            self.store.save(doc, propagate=False)
             made.append(sid)
         for other in made[1:]:
             self.store.link(made[0], "uses", other)
@@ -441,6 +449,24 @@ class SimBackend(Backend):
     def _sim_flatanim(self, job: Job, sid: str, args: dict) -> dict:
         return self._clip(job, sid, str(args.get("clip") or "play"), f"{args.get('frames') or 6} frames from the key picture")
 
+    def _sim_guide_redraw(self, job: Job, sid: str, args: dict) -> dict:
+        # The whole guide loop with fakes, but the REAL checker: render the
+        # guide, fake the redraw over it, fit the drawing back onto the
+        # guide and check it. A failure would ask for a redraw, never a warp.
+        from PIL import Image
+
+        from depthdriver.imaging import guidecheck
+        facing = str(args.get("facing") or "down")
+        view = {"down": "front", "up": "back", "left": "left", "right": "right"}.get(facing, "front")
+        self._step(job, f"Render the guide for {facing}", 30)
+        guide = self._still(job, sid, view, f"{job.step}-guide")
+        self._step(job, "Redraw over the guide", 60)
+        frame = self._still(job, sid, view, f"{job.step}-redraw")
+        self._step(job, "Check the drawing against its guide", 85)
+        result = guidecheck.check_guide(Image.open(guide), Image.open(frame))
+        return {"ok": True, "added": self.register(sid, [frame], job), "simulated": True,
+                "guide": str(guide), "verify": result, "next": result["next"]}
+
     def _sim_pixel(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("canvas_px") or 128)
         self._step(job, f"Shrink to {size} and keep the palette", 50)
@@ -457,6 +483,26 @@ class SimBackend(Backend):
     def _sim_normal_map(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, "Make the normal map", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-normal")], job), "simulated": True}
+
+    def _sim_unfake(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Recover the real pixel grid", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-unfake")], job), "simulated": True}
+
+    def _sim_majority_vote(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Downscale by majority vote", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-majority")], job), "simulated": True}
+
+    def _sim_lone_cleanup(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Clean lone pixels", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-lone")], job), "simulated": True}
+
+    def _sim_outline(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Add the derived outline", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-outline")], job), "simulated": True}
+
+    def _sim_shade_steps(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Make the shade steps", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-shades")], job), "simulated": True}
 
     def _sim_sheet(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("canvas_px") or 128)
