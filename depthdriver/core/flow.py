@@ -19,7 +19,7 @@ def prompt_actions() -> set[str]:
 
 
 def picture_makers() -> set[str]:
-    return {a for a, s in catalog.actions().items() if s["makes"] in ("still", "mesh", "clip") and a not in ("reference", "preview")}
+    return {a for a, s in catalog.actions().items() if s["makes"] in ("still", "mesh", "clip") and a not in ("reference", "preview", "preview-run")}
 
 
 def action_labels() -> dict[str, str]:

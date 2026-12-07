@@ -44,21 +44,32 @@ function soundResult(a, sid, step) {
     h("a", { class: "btn full", href: where, style: { marginTop: "6px" } }, "Open to approve or reject"));
 }
 
+// A film the job made (a preview run): playable right here, like a sound —
+// a thumbnail of a video file would just be a broken image.
+function videoResult(a, sid, step) {
+  const where = step ? `#/s/${sid}/step/${step}/pic?path=${encodeURIComponent(a.path)}` : `#/s/${sid}/pic?path=${encodeURIComponent(a.path)}`;
+  return h("div", { class: "sound-row" },
+    h("video", { controls: true, src: fileUrl(a.path, a.mtime), style: { width: "100%" } }),
+    h("a", { class: "btn full", href: where, style: { marginTop: "6px" } }, "Open the film"));
+}
+
 function resultView(j) {
   const r = j.result || {};
   const sid = j.subject;
-  const kindOf = (p) => /\.glb$/i.test(p) ? "mesh" : /\.(wav|flac|ogg|mp3)$/i.test(p) ? "sound" : "still";
+  const kindOf = (p) => /\.glb$/i.test(p) ? "mesh" : /\.(wav|flac|ogg|mp3)$/i.test(p) ? "sound" : /\.(mp4|webm|mov)$/i.test(p) ? "video" : "still";
   const added = (r.added || []).map((a) => ({ ...a, kind: kindOf(a.path), state: "pending", mtime: 0 }));
   const failed = (r.checks || []).filter((c) => c.pass === false || c.ok === false);
-  const pics = added.filter((a) => a.kind !== "sound");
+  const pics = added.filter((a) => a.kind !== "sound" && a.kind !== "video");
   const sounds = added.filter((a) => a.kind === "sound");
+  const videos = added.filter((a) => a.kind === "video");
   return h("div", { class: "card reveal-in" },
     h("b", {}, j.status === "done" ? "Finished" : "It did not pass"),
     r.adjusted ? h("p", { class: "small muted" }, "Used your adjusted settings.") : null,
     failed.length ? h("ul", { class: "small" }, failed.map((c) => h("li", {}, c.note || c.why || c.text || c.check || "a check"))) : null,
     added.length && sid ? [h("p", { class: "small" }, "New - open each to approve or reject:"),
       pics.length ? h("div", { class: "thumbs reveal" }, pics.map((a) => thumb(a, sid, j.step))) : null,
-      ...sounds.map((a) => soundResult(a, sid, j.step))] : null);
+      ...sounds.map((a) => soundResult(a, sid, j.step)),
+      ...videos.map((a) => videoResult(a, sid, j.step))] : null);
 }
 
 export async function jobView({ params }) {
