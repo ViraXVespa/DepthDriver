@@ -1254,6 +1254,7 @@
       "sound": "Make a sound",
       "tile": "Make a seamless tile",
       "tune": "Auto-tune a picture",
+      "unfake": "Recover the real pixel grid",
       "variant": "Make a variant",
       "wang": "Make Wang tileset"
     },
@@ -2197,6 +2198,35 @@
         "wired": false,
         "workflow_kind": "review"
       },
+      "unfake": {
+        "about": "Rebuilds fake pixel art (off-grid, drifting, anti-aliased or JPEG-damaged) at its true native size, one real pixel per cell. No model is used.",
+        "family": null,
+        "fields": [
+          {
+            "default": null,
+            "kind": "still",
+            "label": "Picture",
+            "name": "image",
+            "options": null,
+            "required": true
+          }
+        ],
+        "gpu": false,
+        "id": "optional",
+        "inputs": "picture",
+        "label": "Recover the real pixel grid",
+        "makes": "still",
+        "ops": [
+          "unfake"
+        ],
+        "port": "M10",
+        "prompt": false,
+        "recipe": false,
+        "subject": "optional",
+        "takes": "picture",
+        "wired": true,
+        "workflow_kind": null
+      },
       "variant": {
         "about": "Makes a changed copy of a picture you approved.",
         "family": "image",
@@ -2552,6 +2582,14 @@
           "recipe": true,
           "setup": "qwen3-vl-int8",
           "wired": false
+        },
+        "unfake": {
+          "inputs": "picture",
+          "label": "Recover the real pixel grid",
+          "port": "M10",
+          "recipe": false,
+          "setup": null,
+          "wired": true
         },
         "variant": {
           "inputs": "approved picture, what should differ",
@@ -4719,6 +4757,17 @@
           },
           {
             "actions": [
+              "unfake"
+            ],
+            "gives": "picture",
+            "id": "unfake",
+            "label": "Recover the real pixel grid",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
               "variant"
             ],
             "gives": "picture",
@@ -5544,6 +5593,17 @@
             "gives": "picture",
             "id": "tune",
             "label": "Auto-tune a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "unfake"
+            ],
+            "gives": "picture",
+            "id": "unfake",
+            "label": "Recover the real pixel grid",
             "takes": [
               "picture"
             ]
@@ -6452,6 +6512,17 @@
           },
           {
             "actions": [
+              "unfake"
+            ],
+            "gives": "picture",
+            "id": "unfake",
+            "label": "Recover the real pixel grid",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
               "variant"
             ],
             "gives": "picture",
@@ -7101,6 +7172,17 @@
             "gives": "picture",
             "id": "tune",
             "label": "Auto-tune a picture",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "unfake"
+            ],
+            "gives": "picture",
+            "id": "unfake",
+            "label": "Recover the real pixel grid",
             "takes": [
               "picture"
             ]
