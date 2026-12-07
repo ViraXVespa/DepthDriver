@@ -145,8 +145,11 @@ function requestBlock(title, req) {
 // ---- notes: a person's comments and flags on a result --------------------------------
 // The ledger says what the checkers found; these notes are what a person found. A note
 // is written about the run that was showing when it was left, and it stays about that
-// run — a later run does not clear a flag. The store is the machine's own notes file
-// (never the ledger); in practice mode the notes are kept in memory only.
+// run — a later run does not clear a flag. A note is closed out deliberately instead:
+// whoever addressed it marks it done with a short account of what was done, and the
+// note stays as history with that resolution on it, no longer counted as flagged.
+// The store is the machine's own notes file (never the ledger); in practice mode the
+// notes are kept in memory only.
 
 function runLine(note, e) {
   if (!note.run) return e ? "Written before this case had run." : null;
@@ -163,12 +166,17 @@ function notesBlock(row, refresh) {
     const kids = [];
     if (notes.length) {
       kids.push(h("ul", { class: "notes" }, notes.map((n) => {
-        const meta = [n.flagged ? "Flagged for a look" : null, when(n.at),
+        const done = n.resolution || null;
+        const meta = [!done && n.flagged ? "Flagged for a look" : null, when(n.at),
           n.by ? `by ${n.by}` : null, n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
-        const li = h("li", {},
+        const li = h("li", done ? { class: "resolved" } : {},
           h("span", { class: "grow" }, n.text,
             h("small", { class: "muted" }, ` — ${meta}`),
-            runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null),
+            runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null,
+            done ? h("small", { class: "note-resolution" },
+              ` Addressed: ${done.text}` +
+              `${done.by ? ` — ${done.by}` : ""} · ${when(done.at)}`) : null),
+          done ? null : h("button", { class: "btn ghost small-btn", onclick: () => resolveNote(n, li) }, "Mark done"),
           h("button", { class: "btn ghost small-btn", onclick: () => editNote(n, li) }, "Edit"),
           h("button", { class: "btn ghost small-btn", onclick: async () => {
             const res = await post(`/smoke/notes/${n.id}/delete`, { case: row.case });
@@ -194,6 +202,24 @@ function notesBlock(row, refresh) {
         refresh();
       } }, "Save the note"));
     holder.replaceChildren(...kids);
+  };
+
+  const resolveNote = (n, li) => {
+    const box = h("textarea", { class: "note-input", rows: "3",
+      placeholder: "What was done about it?" });
+    li.replaceChildren(
+      h("span", { class: "grow" }, box,
+        h("div", { class: "btn-row" },
+          h("button", { class: "btn small-btn", onclick: async () => {
+            if (!box.value.trim()) { box.focus(); return toast("Say what was done about it first."); }
+            const res = await post(`/smoke/notes/${n.id}/resolve`,
+              { case: row.case, resolution: box.value.trim() });
+            if (!res.ok) return showError(res);
+            toast("Marked done");
+            refresh();
+          } }, "Mark it done"),
+          h("button", { class: "btn ghost small-btn", onclick: draw }, "Cancel"))));
+    box.focus();
   };
 
   const editNote = (n, li) => {
