@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**107 of 122 pieces of work are done (88%).**
+**108 of 122 pieces of work are done (89%).**
 
-██████████████████░░ 88%
+██████████████████░░ 89%
 
-- Spec items: 38 of 52 done (12 open, 1 in progress, 1 pending verification).
+- Spec items: 39 of 52 done (11 open, 1 in progress, 1 pending verification).
 - Workflows: 35 of 35 saved.
 - Actions: 34 of 35 wired.
 
@@ -27,7 +27,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M8 | Sound, Godot export, Preview v1 | In Progress | █████░░░░░ 3 of 6 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (15)
+## What remains (14)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
@@ -53,15 +53,14 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 9. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
 10. **Preview in the game** — action not wired yet, needs a GPU / ComfyUI (`preview`)
 
-### Not scheduled (5)
+### Not scheduled (4)
 
-11. **Story scene as a subject type (script and panel record)** — no hardware needed (`story-scene-type`, roadmap only, medium priority, area: foundations): The record half of custom-art story scenes, designed in docs/design/story-scenes.md (issue #227). A starter type for story scenes: details with plays-once, skippable and a trigger named as a condition key the game resolves; cast links to the character/NPC subjects who appear, plus the player-character role (a role, not a subject — they do not exist at authoring time); a script step holding the scene as one ordered beat table — each beat a panel reference (or "same panel as before"), a speaker, and the dialogue keys spoken on it, in order; a panel table (id, description, cast, framing, including the character-framing vocabulary: anonymous framings or a character slot); and named variant panel sets as data on the same record, their selection left to the game. No generation in this item: the dialogue text stays with the dialogue system and a scene binds lines by their text keys, so scenes are authored as data in the studio forms every type already gets. The design note and this item are the record; nothing is built yet.
-12. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
-13. **Layered panels with a character slot (the player's own character in a scene)** — no hardware needed (`scene-character-slot`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's own created character, who does not exist when the scene is authored. The design's answer is an anonymous framing grammar by default (back view, silhouette, hands, over-the-shoulder — the character present but unreadable; that half is writing convention, carried by story-scene-type's panel table), plus this item for the panels that truly need the character visible: the panel is authored in layers with a named character slot and mask, exported with placement data kept close to the shapes that already exist (full-canvas aligned layers, as the paper-doll offsets and the cutout rig's layers use), so the game composites the player's actual character render into the slot when the scene plays. Runtime generation inside the game is rejected by the design: DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
-14. **Panel art step for story scenes (cinematic size, distinct style lock)** — needs a GPU / ComfyUI (`scene-panel-art`, roadmap only, medium priority, area: art): The art half of custom-art story scenes, designed in docs/design/story-scenes.md (issue #228); follows story-scene-type. A scene's panels step makes one picture per panel row — today a step's actions generate for the step as a whole, so a picture per table row is the real build. Each panel: the row's description as the prompt's core, generated at the scene type's own cinematic frame size (a 16:9-class frame; workflows already take DD:width/DD:height and sizes are a type's own data), under the scene type's replace-mode style lock ([style.types.<id>] with mode replace), so scene art reads as deliberately different from the game's regular art rather than game art dressed up. The ordinary generate/edit/tune/review actions apply per panel, each panel approved on its own — a scene is a handful of panels, so per-panel human approval is the intended pace. Confirmation needs a real card running ComfyUI.
-15. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
+11. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
+12. **Layered panels with a character slot (the player's own character in a scene)** — no hardware needed (`scene-character-slot`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's own created character, who does not exist when the scene is authored. The design's answer is an anonymous framing grammar by default (back view, silhouette, hands, over-the-shoulder — the character present but unreadable; that half is writing convention, carried by story-scene-type's panel table), plus this item for the panels that truly need the character visible: the panel is authored in layers with a named character slot and mask, exported with placement data kept close to the shapes that already exist (full-canvas aligned layers, as the paper-doll offsets and the cutout rig's layers use), so the game composites the player's actual character render into the slot when the scene plays. Runtime generation inside the game is rejected by the design: DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
+13. **Panel art step for story scenes (cinematic size, distinct style lock)** — needs a GPU / ComfyUI (`scene-panel-art`, roadmap only, medium priority, area: art): The art half of custom-art story scenes, designed in docs/design/story-scenes.md (issue #228); follows story-scene-type. A scene's panels step makes one picture per panel row — today a step's actions generate for the step as a whole, so a picture per table row is the real build. Each panel: the row's description as the prompt's core, generated at the scene type's own cinematic frame size (a 16:9-class frame; workflows already take DD:width/DD:height and sizes are a type's own data), under the scene type's replace-mode style lock ([style.types.<id>] with mode replace), so scene art reads as deliberately different from the game's regular art rather than game art dressed up. The ordinary generate/edit/tune/review actions apply per panel, each panel approved on its own — a scene is a handful of panels, so per-panel human approval is the intended pace. Confirmation needs a real card running ComfyUI.
+14. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (107)
+## What's done (108)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -187,7 +186,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Pack the frames for the game** (`sheet`, action)
 - [x] **Make a sound** (`sound`, action)
 
-### Not scheduled (9)
+### Not scheduled (10)
 
 - [x] **Hold to edit** (`hold-to-edit`)
 - [x] **LoRA connections for game style locks** (`lora-style-locks`, roadmap only)
@@ -195,6 +194,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Upload lore from the studio** (`studio-lore-upload`, roadmap only)
 - [x] **Flag when the checker misses a problem** (`checker-miss-flags`, roadmap only)
 - [x] **Rename subflows to bricks in code** (`bricks-rename`, roadmap only)
+- [x] **Story scene as a subject type (script and panel record)** (`story-scene-type`, roadmap only)
 - [x] **List bricks from the MCP server** (`mcp-brick-list`, roadmap only)
 - [x] **Structured check tool on the MCP server** (`mcp-check-tool`, roadmap only)
 - [x] **Job control on the MCP server** (`mcp-job-control`, roadmap only)
