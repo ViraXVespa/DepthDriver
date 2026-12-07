@@ -54,15 +54,17 @@ items:
   milestone: M3
   roadmap_only: true
 - id: scunet-denoise
-  title: Neural denoise (SCUNet), untested
+  title: Neural denoise (SCUNet)
   needs: gpu
+  status: done
   want: >-
-    A candidate `scunet-denoise` workflow (kind denoise, workflows/catalog.yaml) for cleaning noise and grain from
+    A `scunet-denoise` workflow (kind denoise, workflows/catalog.yaml) for cleaning noise and grain from
     generated pictures before the non-generative clean tools. It uses ComfyUI's own Load Upscale Model and Upscale
-    Image (using Model) nodes with scunet_color_real_psnr.pth, so no custom node. Untested: nothing has run it.
-    Milestone is M3. First variant to try is PSNR (the catalog file), which stays closer to the source; build the
-    workflow in ComfyUI, run it by hand, save it, pick a tile size, and compare the GAN file later if a sharper look
-    is wanted, then mark it.
+    Image (using Model) nodes with scunet_color_real_psnr.pth, so no custom node. Milestone is M3. Built and run
+    end-to-end on 2026-12-07 (PR #125): the PSNR variant is the saved one — on a grain-added test picture it
+    recovered 39.5 dB PSNR against the clean original, from the noisy input's 26.5 dB, at 512x512 with an
+    839 MiB measured peak. The node exposes no tile setting, so there was no tile size to pick. The GAN file
+    can still be compared later if a sharper look is wanted.
   milestone: M3
   roadmap_only: true
 - id: studio-drivers
