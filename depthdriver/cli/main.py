@@ -443,6 +443,8 @@ def cmd_run(args) -> int:
     except (runner.RunError, WorkflowError, ComfyError) as exc:
         print(f"{NAME}: {exc}")
         return 1
+    for warning in plan.warnings:  # stderr, so a dry run's JSON on stdout stays readable as JSON
+        print(f"{NAME}: {warning}", file=sys.stderr)
     w = plan.workflow
     if args.dry_run:
         print(json.dumps({"workflow": w["id"], "prompt": plan.composed["prompt"], "negative": plan.composed["negative"],
