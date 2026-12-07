@@ -1,0 +1,53 @@
+{
+  "schema": "dd.export/1",
+  "id": "hero",
+  "type": "hero",
+  "name": "Hero",
+  "canvas": 64,
+  "draw_scale": 1,
+  "areas": [
+    "animation",
+    "body",
+    "details"
+  ],
+  "sections": {
+    "animation": {
+      "data": {
+        "frames": {
+          "idle": [
+            0,
+            1,
+            2
+          ]
+        },
+        "sheets": [
+          "hero-sheet"
+        ]
+      }
+    },
+    "body": {
+      "data": {}
+    },
+    "details": {
+      "data": {
+        "place": "the gate"
+      }
+    }
+  },
+  "frames": {
+    "idle": [
+      0,
+      1,
+      2
+    ]
+  },
+  "sheets": [
+    "hero-sheet"
+  ],
+  "paperdoll": [],
+  "rules": [],
+  "dialog": [],
+  "audio": [],
+  "stats": {},
+  "exported_at": "<stamp>"
+}
