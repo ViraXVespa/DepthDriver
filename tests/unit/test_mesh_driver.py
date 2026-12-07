@@ -101,5 +101,83 @@ class Runs(unittest.TestCase):
         self.assertFalse((Path(self.game.wip) / "gen" / "x-mesh.glb").exists())
 
 
+class Cancel(unittest.TestCase):
+    """The cancel seam: run_mesh/run_refine forward the callback into the run's wait, and a
+    ComfyCancelled out of a try propagates — it is not a failed try, and nothing is kept."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.pic = Path(self.game.wip) / "plate.png"
+        self.pic.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGBA", (8, 8), (255, 255, 255, 255)).save(self.pic)
+        self.seen = []
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def fake_run(self, _game, kind, **kw):
+        from types import SimpleNamespace
+
+        self.seen.append((kind, kw.get("cancelled")))
+        if kw.get("cancelled") and kw["cancelled"]():
+            from depthdriver.comfy.client import ComfyCancelled
+
+            raise ComfyCancelled("Cancelled")
+        dest = Path(kw["dest"])
+        dest.mkdir(parents=True, exist_ok=True)
+        out = dest / "made.glb"
+        write_tower(out)
+        return SimpleNamespace(dest=out)
+
+    def test_run_mesh_cancel_interrupts_and_keeps_nothing(self):
+        from unittest import mock
+
+        from depthdriver.comfy.client import ComfyCancelled
+
+        dest = Path(self.game.wip) / "review" / "rock-mesh"
+        with mock.patch("depthdriver.drivers.run.run", side_effect=self.fake_run):
+            with self.assertRaises(ComfyCancelled):
+                M.run_mesh(self.game, subject="rock", image=self.pic, type_id="coin", step="mesh",
+                           stages=[{}], client=object(), dest=dest, cancelled=lambda: True)
+        self.assertEqual([c is not None for _k, c in self.seen], [True], "run_mesh never passed its callback on")
+        self.assertFalse((dest / "report.json").exists(), "a cancelled run wrote a report")
+        self.assertFalse((Path(self.game.wip) / "gen" / "rock-mesh.glb").exists(), "a cancelled run kept a mesh")
+
+    def test_run_mesh_without_a_cancel_still_keeps(self):
+        from unittest import mock
+
+        dest = Path(self.game.wip) / "review" / "rock-mesh"
+        with mock.patch("depthdriver.drivers.run.run", side_effect=self.fake_run):
+            rep = M.run_mesh(self.game, subject="rock", image=self.pic, type_id="coin", step="mesh",
+                             stages=[{}], client=object(), dest=dest, cancelled=lambda: False)
+        self.assertEqual(rep["status"], "pass", rep)
+        self.assertTrue((Path(self.game.wip) / "gen" / "rock-mesh.glb").is_file())
+
+    def test_run_refine_cancel_interrupts(self):
+        from unittest import mock
+
+        from depthdriver.comfy.client import ComfyCancelled
+
+        with mock.patch("depthdriver.drivers.run.run", side_effect=self.fake_run):
+            with self.assertRaises(ComfyCancelled):
+                M.run_refine(self.game, subject="rock", mesh=self.pic, image=self.pic, type_id="coin",
+                             step="mesh", client=object(), cancelled=lambda: True)
+        self.assertEqual([k for k, _c in self.seen], ["refine"])
+        self.assertTrue(all(c is not None for _k, c in self.seen), "run_refine never passed its callback on")
+
+    def test_tries_does_not_swallow_a_cancel(self):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        dest = Path(self.game.wip) / "review" / "x"
+
+        def one(index, widgets):
+            raise ComfyCancelled("Cancelled")
+
+        with self.assertRaises(ComfyCancelled):
+            M._tries(self.game, "mesh", dest, [{}], one, subject="x", step="mesh", gates=None)
+        self.assertFalse((dest / "report.json").exists(), "a cancelled run wrote a report")
+
+
 if __name__ == "__main__":
     unittest.main()
