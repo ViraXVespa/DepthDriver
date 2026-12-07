@@ -850,6 +850,75 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("53-build-setups-smoke", full=True)
     r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
+    def smoke_resolve():
+        # A flagged note is closed out from the page: mark it done with an
+        # account of what was done, and it leaves the outstanding count
+        # while staying on the entry with its resolution showing. The flag
+        # is left through the API (the same store the page writes), so the
+        # step stands on its own; the resolving itself is done in the page.
+        data = r.api("/smoke")[1]
+        before = data["flagged"]
+        case = next(row["case"] for row in data["workflows"] if row.get("case"))
+        st, out = r.api("/smoke/notes", {"case": case, "flagged": True,
+                                         "text": "A flag left by the resolve step, to be marked done."})
+        assert st == 200, out
+        go("/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        pg.wait_for_selector("text=A flag left by the resolve step, to be marked done.")
+        # The page redraws itself every few seconds (the live beat), and
+        # each redraw rebuilds every row: a click sequence spread over
+        # several round trips keeps landing on elements the last redraw
+        # threw away — the click runs, on a detached line, and nothing
+        # shows. So the exchange — find this note's own line among the
+        # row's notes (the smoke page step's flag can share the row),
+        # open its form, write the account, confirm — runs as one script
+        # in a single turn, which no redraw can cut into. The API poll
+        # is the arbiter, and the whole exchange retries if it missed.
+        words = "Looked again at game size: the pose reads fine — answered, not a fault."
+        script = """(words) => {
+          const row = [...document.querySelectorAll(".smoke-row")]
+            .find((r) => r.textContent.includes("A flag left by the resolve step"));
+          if (!row) return "no row";
+          const group = row.closest("details");
+          if (group && !group.open) group.open = true;
+          row.scrollIntoView();
+          const li = [...row.querySelectorAll("ul.notes > li")]
+            .find((n) => n.textContent.includes("A flag left by the resolve step"));
+          if (!li) return "no note line";
+          const open = [...li.querySelectorAll("button")]
+            .find((b) => b.textContent === "Mark done");
+          if (!open) return "no Mark done button";
+          open.click();
+          const box = li.querySelector("textarea");
+          if (!box) return "the form did not open";
+          box.value = words;
+          const confirm = [...li.querySelectorAll("button")]
+            .find((b) => b.textContent === "Mark it done");
+          if (!confirm) return "no confirm button";
+          confirm.click();
+          return "clicked";
+        }"""
+        for attempt in range(3):
+            landed = pg.evaluate(script, words)
+            for _ in range(20):
+                data = r.api("/smoke")[1]
+                if data["flagged"] == before:
+                    break
+                pg.wait_for_timeout(500)
+            if data["flagged"] == before:
+                break
+            if attempt == 2:
+                raise AssertionError(f"the resolve never landed (last try: {landed})")
+            pg.wait_for_selector("text=A flag left by the resolve step, to be marked done.")
+        pg.wait_for_selector("text=Addressed: Looked again at game size")
+        data = r.api("/smoke")[1]
+        assert data["flagged"] == before, \
+            f"the resolved flag still counts as outstanding ({before} -> {data['flagged']})"
+        assert "a flag left by the resolve step, to be marked done." in pg.inner_text("#view").lower(), \
+            "the resolved note vanished instead of staying as history"
+        shot("52c-smoke-resolved", full=True)
+    r.step("smoke resolve: a flag marked done leaves the count and keeps its resolution", smoke_resolve)
+
     def live_updates():
         # The pages keep themselves up to date while open (live.js): a change
         # made somewhere else — here, through the API, standing in for the

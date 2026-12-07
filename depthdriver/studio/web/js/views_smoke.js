@@ -165,8 +165,11 @@ function requestBlock(title, req) {
 // ---- notes: a person's comments and flags on a result --------------------------------
 // The ledger says what the checkers found; these notes are what a person found. A note
 // is written about the run that was showing when it was left, and it stays about that
-// run — a later run does not clear a flag. The store is the machine's own notes file
-// (never the ledger); in practice mode the notes are kept in memory only.
+// run — a later run does not clear a flag. A note is closed out deliberately instead:
+// whoever addressed it marks it done with a short account of what was done, and the
+// note stays as history with that resolution on it, no longer counted as flagged.
+// The store is the machine's own notes file (never the ledger); in practice mode the
+// notes are kept in memory only.
 
 function runLine(note, e) {
   if (!note.run) return e ? "Written before this case had run." : null;
@@ -182,6 +185,11 @@ function runLine(note, e) {
 // data-field names so live.js can tell the editor from the new-note
 // box in the same row).
 const editingNotes = new Map();
+
+// The same memory for the resolve form (marking a note done): which
+// note, per case, is being resolved, so a live redraw reopens the form
+// and live.js carries the half-written account into it the same way.
+const resolvingNotes = new Map();
 
 function notesBlock(row, refresh) {
   const e = row.entry;
@@ -212,15 +220,23 @@ function notesBlock(row, refresh) {
     const kids = [];
     if (editingNotes.has(row.case) && !notes.some((n) => n.id === editingNotes.get(row.case)))
       editingNotes.delete(row.case);
+    if (resolvingNotes.has(row.case) && !notes.some((n) => n.id === resolvingNotes.get(row.case)))
+      resolvingNotes.delete(row.case);
     if (notes.length) {
       kids.push(h("ul", { class: "notes" }, notes.map((n) => {
         if (editingNotes.get(row.case) === n.id) return h("li", {}, noteEditor(n));
-        const meta = [n.flagged ? "Flagged for a look" : null, when(n.at),
+        if (resolvingNotes.get(row.case) === n.id) return h("li", {}, noteResolver(n));
+        const done = n.resolution || null;
+        const meta = [!done && n.flagged ? "Flagged for a look" : null, when(n.at),
           n.by ? `by ${n.by}` : null, n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
-        const li = h("li", {},
+        const li = h("li", done ? { class: "resolved" } : {},
           h("span", { class: "grow" }, n.text,
             h("small", { class: "muted" }, ` — ${meta}`),
-            runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null),
+            runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null,
+            done ? h("small", { class: "note-resolution" },
+              ` Addressed: ${done.text}` +
+              `${done.by ? ` — ${done.by}` : ""} · ${when(done.at)}`) : null),
+          done ? null : h("button", { class: "btn ghost small-btn", onclick: () => resolveNote(n, li) }, "Mark done"),
           h("button", { class: "btn ghost small-btn", onclick: () => editNote(n, li) }, "Edit"),
           h("button", { class: "btn ghost small-btn", onclick: async () => {
             const res = await post(`/smoke/notes/${n.id}/delete`, { case: row.case });
@@ -246,6 +262,30 @@ function notesBlock(row, refresh) {
         refresh();
       } }, "Save the note"));
     holder.replaceChildren(...kids);
+  };
+
+  const noteResolver = (n) => {
+    const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-resolve",
+      placeholder: "What was done about it?" });
+    return h("span", { class: "grow" }, box,
+      h("div", { class: "btn-row" },
+        h("button", { class: "btn small-btn", onclick: async () => {
+          if (!box.value.trim()) { box.focus(); return toast("Say what was done about it first."); }
+          const res = await post(`/smoke/notes/${n.id}/resolve`,
+            { case: row.case, resolution: box.value.trim() });
+          if (!res.ok) return showError(res);
+          resolvingNotes.delete(row.case);
+          toast("Marked done");
+          refresh();
+        } }, "Mark it done"),
+        h("button", { class: "btn ghost small-btn", onclick: () => { resolvingNotes.delete(row.case); draw(); } }, "Cancel")));
+  };
+
+  const resolveNote = (n, li) => {
+    resolvingNotes.set(row.case, n.id);
+    li.replaceChildren(noteResolver(n));
+    const box = li.querySelector("textarea");
+    if (box) box.focus();
   };
 
   const editNote = (n, li) => {

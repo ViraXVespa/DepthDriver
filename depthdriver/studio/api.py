@@ -73,6 +73,7 @@ class Api:
             ("GET", r"/smoke", lambda q, body: self.b.smoke()),
             ("POST", r"/smoke/notes", lambda q, body: self.b.smoke_note_add(str(body.get("case") or ""), body)),
             ("POST", r"/smoke/notes/(?P<nid>[0-9a-f]+)/edit", lambda q, body, nid: self.b.smoke_note_edit(str(body.get("case") or ""), nid, body)),
+            ("POST", r"/smoke/notes/(?P<nid>[0-9a-f]+)/resolve", lambda q, body, nid: self.b.smoke_note_resolve(str(body.get("case") or ""), nid, body)),
             ("POST", r"/smoke/notes/(?P<nid>[0-9a-f]+)/delete", lambda q, body, nid: self.b.smoke_note_delete(str(body.get("case") or ""), nid)),
             ("GET", r"/feedback", lambda q, body: {"reports": self.b.feedback_list(), "new": self.b.feedback_new_count(),
                                                   "checker_misses": self.b.checker_miss_counts()}),
