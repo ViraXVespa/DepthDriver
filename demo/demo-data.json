@@ -3196,11 +3196,11 @@
         "klein-base-4b": {
           "family": "klein",
           "fit": {
-            "peak_mib": 8192,
-            "source": "estimate",
+            "peak_mib": 8940,
+            "source": "measured",
             "state": "fits",
             "why": "",
-            "words": "Fits this PC (estimate)"
+            "words": "Fits this PC"
           },
           "heavy": false,
           "kind": "multi-ref-still",
@@ -3218,11 +3218,11 @@
         "klein-base-4b-edit": {
           "family": "klein",
           "fit": {
-            "peak_mib": 8192,
-            "source": "estimate",
+            "peak_mib": 8940,
+            "source": "measured",
             "state": "fits",
             "why": "",
-            "words": "Fits this PC (estimate)"
+            "words": "Fits this PC"
           },
           "heavy": false,
           "kind": "edit",
@@ -3240,11 +3240,11 @@
         "krea2-turbo": {
           "family": "krea",
           "fit": {
-            "peak_mib": null,
-            "source": null,
-            "state": "unknown",
+            "peak_mib": 14449,
+            "source": "measured",
+            "state": "tight",
             "why": "",
-            "words": "Size not measured yet"
+            "words": "Tight fit on this PC"
           },
           "heavy": false,
           "kind": "still",
@@ -3262,11 +3262,11 @@
         "krea2-turbo-edit": {
           "family": "krea",
           "fit": {
-            "peak_mib": null,
-            "source": null,
-            "state": "unknown",
+            "peak_mib": 14449,
+            "source": "measured",
+            "state": "tight",
             "why": "",
-            "words": "Size not measured yet"
+            "words": "Tight fit on this PC"
           },
           "heavy": false,
           "kind": "edit",
@@ -3614,11 +3614,11 @@
         "tile-seamless": {
           "family": "qwen",
           "fit": {
-            "peak_mib": null,
-            "source": null,
-            "state": "unknown",
+            "peak_mib": 8855,
+            "source": "measured",
+            "state": "fits",
             "why": "",
-            "words": "Size not measured yet"
+            "words": "Fits this PC"
           },
           "heavy": false,
           "kind": "tile",
@@ -3680,11 +3680,11 @@
         "zimage-turbo": {
           "family": "zimage",
           "fit": {
-            "peak_mib": 10240,
-            "source": "estimate",
-            "state": "fits",
+            "peak_mib": 12616,
+            "source": "measured",
+            "state": "tight",
             "why": "",
-            "words": "Fits this PC (estimate)"
+            "words": "Tight fit on this PC"
           },
           "heavy": false,
           "kind": "still",
@@ -3702,11 +3702,11 @@
         "zimage-turbo-edit": {
           "family": "zimage",
           "fit": {
-            "peak_mib": 10240,
-            "source": "estimate",
-            "state": "fits",
+            "peak_mib": 12616,
+            "source": "measured",
+            "state": "tight",
             "why": "",
-            "words": "Fits this PC (estimate)"
+            "words": "Tight fit on this PC"
           },
           "heavy": false,
           "kind": "edit",
