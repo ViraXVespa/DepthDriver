@@ -502,14 +502,7 @@
                     "link": 11
                 }
             ],
-            "outputs": [
-                {
-                    "name": "IMAGE",
-                    "type": "IMAGE",
-                    "slot_index": 0,
-                    "links": []
-                }
-            ],
+            "outputs": [],
             "properties": {
                 "Node name for S&R": "SaveImage",
                 "dd_widgets": [
