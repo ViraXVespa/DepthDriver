@@ -1,0 +1,13 @@
+# The worked example chain: the cleanup vocabulary composed in the
+# reference recipe's shape — connectivity pass, extra loops (the
+# sprinkle), growth, smoothing, and dead-end retraction last. Each pass
+# is another brick's own rule set, run in sequence under one seed.
+schema: dd.rewrite-rules/1
+id: layout-cleanup
+symbols: {".": 0, "#": 1}
+passes:
+- {brick: layout-connect}
+- {brick: layout-sprinkle}
+- {brick: layout-grow}
+- {brick: layout-smooth}
+- {brick: layout-retract}
