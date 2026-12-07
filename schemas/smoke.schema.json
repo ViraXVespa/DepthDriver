@@ -60,6 +60,71 @@
             "null"
           ]
         },
+        "review": {
+          "additionalProperties": true,
+          "properties": {
+            "answers": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "clear": {
+                      "type": "boolean"
+                    },
+                    "looks_correct": {
+                      "type": "boolean"
+                    },
+                    "performed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "at": {
+              "type": "string"
+            },
+            "explanation": {
+              "type": "string"
+            },
+            "fingerprint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "pass",
+                "fail",
+                "unparseable"
+              ],
+              "type": "string"
+            },
+            "workflow": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "at",
+            "fingerprint",
+            "outcome"
+          ],
+          "type": "object"
+        },
         "seconds": {
           "type": "number"
         },

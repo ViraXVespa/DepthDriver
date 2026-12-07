@@ -142,6 +142,44 @@ function requestBlock(title, req) {
   return h("details", { class: "details" }, h("summary", {}, title), ...kids);
 }
 
+// ---- the VL review: a model's second opinion on a result ------------------------------
+// After generation, the review model is sent a case's kept pictures (with
+// the media the run was given) and asked three Yes/No questions about
+// them. The review is a layer over the checkers' verdict, recorded on the
+// entry; this fold is where its answers and its explanation are read. A
+// failed review also stands as a flagged note below, authored "VL review".
+
+const REVIEW_QUESTIONS = ["Did the test successfully perform the requested work?",
+  "Does the result look correct?",
+  "Is the image clear of any generation errors and evidence of model failures?"];
+const REVIEW_KEYS = ["performed", "looks_correct", "clear"];
+
+function reviewBlock(e) {
+  const r = e.review;
+  if (!r) return null;
+  const title = r.outcome === "fail" ? "VL review — flagged for a recheck"
+    : r.outcome === "unparseable" ? "VL review — couldn't judge this result"
+    : "VL review — passed";
+  const kids = [];
+  if (r.fingerprint && e.fingerprint && r.fingerprint !== e.fingerprint)
+    kids.push(h("p", { class: "small muted" },
+      "This review judged an earlier run of this case; the run above has not been reviewed yet."));
+  if (r.answers) {
+    kids.push(h("ul", { class: "small" }, REVIEW_QUESTIONS.map((q, i) =>
+      h("li", {}, `${q} `, h("b", {}, r.answers[REVIEW_KEYS[i]] ? "Yes" : "No")))));
+  } else {
+    kids.push(h("p", { class: "small" },
+      "The review model's reply held no three Yes/No answers, so no verdict could be read from it. What it said is below."));
+  }
+  if (r.explanation) kids.push(h("p", { class: "small" }, r.explanation));
+  const meta = [];
+  if (r.workflow) meta.push(`reviewed by ${r.workflow}`);
+  if (r.model) meta.push(r.model);
+  if (r.at) meta.push(when(r.at));
+  if (meta.length) kids.push(h("p", { class: "small muted" }, meta.join(" · ")));
+  return h("details", { class: "details" }, h("summary", {}, title), ...kids);
+}
+
 // ---- notes: a person's comments and flags on a result --------------------------------
 // The ledger says what the checkers found; these notes are what a person found. A note
 // is written about the run that was showing when it was left, and it stays about that
@@ -226,10 +264,22 @@ function notesBlock(row, refresh) {
 // A case row's heading: its name and its badges. Built on its own so a
 // note save can rewrite just the heading (and the notes block) of the row
 // it touched, instead of redrawing the page (see smoke() below).
+// The VL review's badge on a row's heading: the outcome of the review
+// follow-up on the entry's run, at a glance. Absent until the entry
+// carries a review; the answers and explanation live in the fold below.
+function vlBadge(e) {
+  const r = e && e.review;
+  if (!r) return null;
+  if (r.outcome === "fail") return h("span", { class: "badge fail" }, "VL review: needs a look");
+  if (r.outcome === "unparseable") return h("span", { class: "badge unjudged" }, "VL review: couldn't judge");
+  return h("span", { class: "badge pass" }, "VL review: passed");
+}
+
 function rowHead(row) {
   return h("div", { class: "row between" }, h("b", {}, row.label),
     h("span", { class: "row" },
       row.flagged ? h("span", { class: "badge flagged" }, "Flagged for a look") : null,
+      vlBadge(row.entry),
       h("span", { class: "badge " + row.state }, stateWord(row.state))));
 }
 
@@ -259,6 +309,8 @@ function caseRow(row, skipReasons, onNotes) {
     kids.push(artifactBlock("What it made", e.artifacts));
     const reqBlock = requestBlock("What was asked", e.request);
     if (reqBlock) kids.push(reqBlock);
+    const revBlock = reviewBlock(e);
+    if (revBlock) kids.push(revBlock);
     else kids.push(h("p", { class: "small muted" },
       "The prompt wasn't recorded for this run — only runs since prompts started being kept carry one."));
     if ((e.fail_artifacts || []).length && e.fail_at && e.fail_at !== e.at) {
@@ -337,10 +389,13 @@ function smokePage(d, onNotes) {
         "Smoke runs are real generations on this PC, one workflow or action at a time, judged by the studio's own checkers. " +
         "They run from the PC with dd smoke, or in the background when the card is idle. " +
         "Each run keeps what it made, below, so a verdict can be checked by eye — and, folded beside it, " +
-        "what was asked, so the result can be judged against its prompt. If your eye disagrees " +
+        "what was asked, so the result can be judged against its prompt. Picture results also get a " +
+        "second opinion from the review model — its fold on a row — and when it answers No it flags " +
+        "the result itself. If your eye disagrees " +
         "with a verdict, leave a note on the result, or flag it for a look."),
       h("div", { class: "count-pills" },
-        d.flagged ? h("span", { class: "chip" }, `${d.flagged} flagged for a look`) : null,
+        (d.flagged - (d.vl_flagged || 0)) ? h("span", { class: "chip" }, `${d.flagged - (d.vl_flagged || 0)} flagged for a look`) : null,
+        d.vl_flagged ? h("span", { class: "chip" }, `${d.vl_flagged} flagged by VL review`) : null,
         chipFor("fail", "failed"), chipFor("stale", "stale"), chipFor("never", "never run"),
         chipFor("no-prompt", "prompt not recorded, redo queued"),
         chipFor("unjudged", "ran, unjudged"), chipFor("interrupted", "interrupted"),
