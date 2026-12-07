@@ -51,5 +51,48 @@ class Schema(unittest.TestCase):
         self.assertEqual(validate({"schema": "dd.recipe/1", "prompt": "x"}, "recipe"), [])
 
 
+class SingleSource(unittest.TestCase):
+    """Finding 12: the host defaults are written once (DEFAULTS). The
+    template is generated from them, the docs example is pinned to them,
+    and the consumers' fallbacks are them — any copy that drifts fails."""
+
+    def test_template_parses_back_to_the_defaults(self):
+        import tomllib
+
+        from depthdriver.config.host import TEMPLATE
+
+        self.assertEqual(tomllib.loads(TEMPLATE), DEFAULTS)
+
+    def test_config_docs_example_matches_the_defaults(self):
+        import tomllib
+
+        from depthdriver import REPO_DIR
+
+        text = (REPO_DIR / "docs" / "CONFIG.md").read_text(encoding="utf-8")
+        block = text.split("## Host file", 1)[1].split("```toml", 1)[1].split("```", 1)[0]
+        self.assertEqual(tomllib.loads(block), DEFAULTS)
+
+    def test_consumer_fallbacks_are_the_defaults(self):
+        from depthdriver.comfy.client import DEFAULT_OLLAMA, DEFAULT_URL
+
+        self.assertEqual(DEFAULT_URL, DEFAULTS["comfy"]["url"])
+        self.assertEqual(DEFAULT_OLLAMA, DEFAULTS["ollama"]["url"])
+
+    def test_no_other_module_restates_the_service_addresses(self):
+        from depthdriver import PKG_DIR
+        from depthdriver.config import host as host_mod
+
+        own = Path(host_mod.__file__).resolve()
+        offenders = []
+        for path in sorted(PKG_DIR.rglob("*.py")):
+            if path.resolve() == own:
+                continue
+            text = path.read_text(encoding="utf-8")
+            for url in ("http://127.0.0.1:8188", "http://127.0.0.1:11434"):
+                if url in text:
+                    offenders.append(f"{path.relative_to(PKG_DIR)} restates {url}")
+        self.assertEqual(offenders, [])
+
+
 if __name__ == "__main__":
     unittest.main()
