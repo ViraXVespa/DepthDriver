@@ -8506,239 +8506,307 @@
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "animate",
         "label": "Make the animation",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": "action:body",
         "entry": null,
+        "flagged": 0,
         "id": "body",
         "label": "Build the 3D body",
+        "notes": [],
         "state": "never"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "correct",
         "label": "Correct",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "edit",
         "label": "Change something",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "export",
         "label": "Send to the game",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "flatanim",
         "label": "Make flat frames",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "frame",
         "label": "Center and trim a picture",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": "action:generate",
         "entry": null,
+        "flagged": 0,
         "id": "generate",
         "label": "Make pictures",
+        "notes": [],
         "state": "never"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "guide-redraw",
         "label": "Redraw over a guide render",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "i2v",
         "label": "Prepare a video seed",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": "action:icon",
         "entry": null,
+        "flagged": 0,
         "id": "icon",
         "label": "Make the inventory icon",
+        "notes": [],
         "state": "never"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "keyframes",
         "label": "Make reference frames",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "lone-cleanup",
         "label": "Clean lone pixels",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "majority-vote",
         "label": "Downscale by majority vote",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "mesh",
         "label": "Check the 3D model",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "normal-map",
         "label": "Make a normal map",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "outline",
         "label": "Add a derived outline",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "overlay",
         "label": "Make the worn pictures",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "palette-snap",
         "label": "Snap to a palette",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "pixel",
         "label": "Turn into pixel art",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "preview",
         "label": "Preview in the game",
+        "notes": [],
         "state": "not-wired"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "proportion",
         "label": "Measure proportions",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "reference",
         "label": "Read the reference picture",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "review",
         "label": "Check a picture",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "rig",
         "label": "Probe the rigger",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "shade-steps",
         "label": "Shade steps",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "sheet",
         "label": "Pack the frames for the game",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": "action:smooth",
         "entry": null,
+        "flagged": 0,
         "id": "smooth",
         "label": "Make the four body pictures",
+        "notes": [],
         "state": "never"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "sound",
         "label": "Make a sound",
+        "notes": [],
         "state": "not-wired"
       },
       {
         "case": "action:tile",
         "entry": null,
+        "flagged": 0,
         "id": "tile",
         "label": "Make a seamless tile",
+        "notes": [],
         "state": "never"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "tune",
         "label": "Auto-tune a picture",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "unfake",
         "label": "Recover the real pixel grid",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": null,
         "entry": null,
+        "flagged": 0,
         "id": "variant",
         "label": "Make a variant",
+        "notes": [],
         "state": "uncovered"
       },
       {
         "case": "action:wang",
         "entry": null,
+        "flagged": 0,
         "id": "wang",
         "label": "Make Wang tileset",
+        "notes": [],
         "state": "never"
       }
     ],
@@ -8788,6 +8856,7 @@
       "uncovered": 26
     },
     "covered": 0,
+    "flagged": 0,
     "models": [
       {
         "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
@@ -9101,249 +9170,311 @@
       {
         "case": "workflow:qwen-int8",
         "entry": null,
+        "flagged": 0,
         "id": "qwen-int8",
         "kind": "still",
         "label": "Picture from a description (Qwen Image)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:qwen-int8-edit",
         "entry": null,
+        "flagged": 0,
         "id": "qwen-int8-edit",
         "kind": "edit",
         "label": "Change a picture (Qwen Image)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:qwen-bf16",
         "entry": null,
+        "flagged": 0,
         "id": "qwen-bf16",
         "kind": "still",
         "label": "Picture from a description (Qwen Image, full size)",
+        "notes": [],
         "state": "skipped"
       },
       {
         "case": "workflow:qwen-bf16-edit",
         "entry": null,
+        "flagged": 0,
         "id": "qwen-bf16-edit",
         "kind": "edit",
         "label": "Change a picture (Qwen Image, full size)",
+        "notes": [],
         "state": "skipped"
       },
       {
         "case": "workflow:klein-base-4b",
         "entry": null,
+        "flagged": 0,
         "id": "klein-base-4b",
         "kind": "multi-ref-still",
         "label": "Picture from a description (Flux 2 Klein)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:klein-base-4b-edit",
         "entry": null,
+        "flagged": 0,
         "id": "klein-base-4b-edit",
         "kind": "edit",
         "label": "Change a picture (Flux 2 Klein)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:zimage-turbo",
         "entry": null,
+        "flagged": 0,
         "id": "zimage-turbo",
         "kind": "still",
         "label": "Picture from a description (Z-Image Turbo)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:zimage-turbo-edit",
         "entry": null,
+        "flagged": 0,
         "id": "zimage-turbo-edit",
         "kind": "edit",
         "label": "Change a picture (Z-Image Turbo)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:krea2-turbo",
         "entry": null,
+        "flagged": 0,
         "id": "krea2-turbo",
         "kind": "still",
         "label": "Picture from a description (Krea 2 Turbo)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:krea2-turbo-edit",
         "entry": null,
+        "flagged": 0,
         "id": "krea2-turbo-edit",
         "kind": "edit",
         "label": "Change a picture (Krea 2 Turbo)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:sdxl",
         "entry": null,
+        "flagged": 0,
         "id": "sdxl",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:sdxl-edit",
         "entry": null,
+        "flagged": 0,
         "id": "sdxl-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion XL)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:sd15",
         "entry": null,
+        "flagged": 0,
         "id": "sd15",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 1.5)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:sd15-edit",
         "entry": null,
+        "flagged": 0,
         "id": "sd15-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 1.5)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:sd3",
         "entry": null,
+        "flagged": 0,
         "id": "sd3",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 3.5)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:sd3-edit",
         "entry": null,
+        "flagged": 0,
         "id": "sd3-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 3.5)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:proportion-fix",
         "entry": null,
+        "flagged": 0,
         "id": "proportion-fix",
         "kind": "inpaint",
         "label": "Fix proportions with a masked change",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:qwen3-vl-int8",
         "entry": null,
+        "flagged": 0,
         "id": "qwen3-vl-int8",
         "kind": "review",
         "label": "Check a picture (Qwen3-VL)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:hunyuan-2.1",
         "entry": null,
+        "flagged": 0,
         "id": "hunyuan-2.1",
         "kind": "mesh",
         "label": "3D model from a front picture (Hunyuan3D 2.1)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:hunyuan-2.0-mv",
         "entry": null,
+        "flagged": 0,
         "id": "hunyuan-2.0-mv",
         "kind": "mesh",
         "label": "3D model from four pictures (Hunyuan3D 2.0)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:hunyuan-2.0-mv-turbo",
         "entry": null,
+        "flagged": 0,
         "id": "hunyuan-2.0-mv-turbo",
         "kind": "mesh",
         "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:pixal3d-mv",
         "entry": null,
+        "flagged": 0,
         "id": "pixal3d-mv",
         "kind": "mesh",
         "label": "3D model from four pictures (Pixal3D)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:hi3d-int8",
         "entry": null,
+        "flagged": 0,
         "id": "hi3d-int8",
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Hi3D)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:direct3d-v3-1536",
         "entry": null,
+        "flagged": 0,
         "id": "direct3d-v3-1536",
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Direct3D-V3)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:scunet-denoise",
         "entry": null,
+        "flagged": 0,
         "id": "scunet-denoise",
         "kind": "denoise",
         "label": "Clean noise and grain from a picture (SCUNet)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:tile-seamless",
         "entry": null,
+        "flagged": 0,
         "id": "tile-seamless",
         "kind": "tile",
         "label": "Seamless tile",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:wang-masked-edit",
         "entry": null,
+        "flagged": 0,
         "id": "wang-masked-edit",
         "kind": "wang-tile",
         "label": "One Wang tile from two seamless materials and a mask",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:frames-2d",
         "entry": null,
+        "flagged": 0,
         "id": "frames-2d",
         "kind": "frames",
         "label": "Frames for a flat effect or object",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:guide-redraw",
         "entry": null,
+        "flagged": 0,
         "id": "guide-redraw",
         "kind": "frames",
         "label": "Redraw a frame over its guide render",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:wan2.2-ti2v-5b",
         "entry": null,
+        "flagged": 0,
         "id": "wan2.2-ti2v-5b",
         "kind": "video",
         "label": "Short video from a picture (Wan 2.2 5B)",
+        "notes": [],
         "state": "never"
       },
       {
         "case": "workflow:stable-audio-3",
         "entry": null,
+        "flagged": 0,
         "id": "stable-audio-3",
         "kind": "audio",
         "label": "Sound effect (Stable Audio)",
+        "notes": [],
         "state": "never"
       }
     ]

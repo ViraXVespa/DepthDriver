@@ -94,7 +94,7 @@ carry the argument and return detail; this table is the complete name list.
 | `roadmap` | DepthDriver's open spec items: id, title, status, milestone, area, priority, needs. Not for one spec item in full, use roadmap_item. |
 | `roadmap_item` | One spec item, whole, as written in spec.yaml. Not for listing open spec items, use roadmap. |
 | `check` | Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify. |
-| `smoke_coverage` | Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check. |
+| `smoke_coverage` | Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check. |
 | `job_start` | Start a run: one action on one subject, the same start the studio page uses. Not for watching a run, use job. |
 | `job` | Watch one run: status, stage, progress and new events since a sequence number. Not for starting a run, use job_start; not for listing runs, use jobs. |
 | `jobs` | The runs, newest first. Not for watching one run, use job. |

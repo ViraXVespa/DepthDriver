@@ -13,10 +13,12 @@ from . import ledger as ledger_mod
 from . import schedule as schedule_mod
 from . import vram as vram_mod
 
-# The default selection: work that is owed. A fresh pass is left alone.
-# An interrupted case proved nothing, so it is owed again, like a failure
-# that was never the case's fault.
-OWED = ("never", "stale", "fail", "interrupted")
+# The default selection: work that is owed. A fresh pass with its prompt
+# on record is left alone. An interrupted case proved nothing, so it is
+# owed again, like a failure that was never the case's fault. A case whose
+# last run recorded no prompt is owed a redo (state "no-prompt") — the
+# scheduler puts those at the back of the queue, behind never-run cases.
+OWED = ("never", "stale", "fail", "interrupted", "no-prompt")
 
 
 def select(all_cases: list, doc: dict, *, names=(), all_: bool = False,
@@ -88,7 +90,13 @@ def cmd_smoke(a) -> int:
     doc = ledger_mod.load()
     if a.coverage:
         skip_reasons = {c.id: c.skip for c in all_cases if c.skip}
-        print(coverage_mod.render_text(coverage_mod.coverage(doc), skip_reasons))
+        from . import notes as notes_mod
+
+        try:
+            notes_doc = notes_mod.load()
+        except ValueError:
+            notes_doc = {}
+        print(coverage_mod.render_text(coverage_mod.coverage(doc, notes_doc), skip_reasons))
         return 0
     if a.vram:
         from depthdriver.core import catalog as catalog_mod

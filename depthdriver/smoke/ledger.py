@@ -10,7 +10,12 @@ staleness a comparison instead of a guess. An entry also carries `artifacts`
 (the kept outputs of its own run) and, while one is kept, `fail_artifacts`
 plus `fail_at` (the most recent failing run's outputs — see
 smoke/artifacts.py for the retention rule). Both are additive: readers that
-predate them simply do not show the outputs.
+predate them simply do not show the outputs. The same goes for `request`
+and `fail_request`: what was actually asked of the model on the latest run
+and on the kept failing run (prompt and negative verbatim, plus the seed,
+size, workflow and settings that reached it), recorded by the runner from
+what was sent — never reconstructed later. Entries from before recording
+landed carry neither, and coverage reads those as owed a prompt redo.
 """
 from __future__ import annotations
 
