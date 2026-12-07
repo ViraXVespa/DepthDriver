@@ -1420,6 +1420,81 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.screenshot(path=str(shots / "42-real-home.png"))
     r.step("real mode: home loads, the practice banner stays hidden, the five tabs share one row", real_home)
 
+    def smoke_vl_review():
+        # The VL review follow-up on the page, in real mode (practice mode
+        # serves no machine ledger, so this belongs here): a seeded ledger
+        # entry whose run carries a failed review shows the review's badge
+        # on the row, the fold with its three answers and its explanation,
+        # and the header counts the review's flag apart from a person's.
+        # The ledger is this step's own temp file, named through the env
+        # the backend reads per request; the machine's real ledger is
+        # never touched, and the env is put back whatever happens.
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import ledger as smoke_ledger
+        from depthdriver.smoke import notes as smoke_notes
+
+        case_id = "workflow:klein-base-4b"
+        case = next(c for c in smoke_cases.derive_cases() if c.id == case_id)
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-vl-"))
+        ledger_file = td / "smoke.json"
+        src = td / "made.png"
+        Image.new("RGB", (32, 32), (10, 10, 10)).save(src)
+        fields = smoke_artifacts.keep(case_id, [src], "pass", None,
+                                      at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
+        fields["request"] = {"prompt": "A single red glass potion bottle with a round body and a cork stopper, "
+                                       "centered, on a plain white background, nothing else in the picture.",
+                             "negative": None, "seed": 4242, "size": [512, 512],
+                             "workflow": "klein-base-4b", "models": [], "settings": {}}
+        entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "e2e",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.0,
+                 "vram_mib": 8940, "fingerprint": case.fingerprint,
+                 "measurements": {"saturation": 0.4}, "problems": [], "notProven": [],
+                 **fields,
+                 "review": {"at": "2026-12-07T05:05:00-06:00", "fingerprint": case.fingerprint,
+                            "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                            "outcome": "fail",
+                            "answers": {"performed": True, "looks_correct": False, "clear": False},
+                            "explanation": "The bottle is completely black, not red glass."}}
+        smoke_ledger.record(case_id, entry, ledger_file)
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, case_id,
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            data = r.api("/smoke")[1]
+            assert data["vl_flagged"] == 1, f"the payload does not count the VL flag: {data.get('vl_flagged')}"
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector("text=flagged by VL review")
+            group = pg.locator('details.verify-group:has(.smoke-row[data-case="workflow:klein-base-4b"])')
+            if not group.evaluate("d => d.open"):
+                group.locator("summary").first.click()
+            row = pg.locator('.smoke-row[data-case="workflow:klein-base-4b"]')
+            # Badges render in capitals (the badge style uppercases them),
+            # so the rendered text is matched case-insensitively.
+            assert "vl review: needs a look" in row.inner_text().lower(), \
+                "the row wears no VL review badge"
+            fold = row.locator("details", has_text="VL review — flagged for a recheck")
+            fold.locator("summary").click()
+            text = row.inner_text()
+            assert "Does the result look correct?" in text, "the review's questions are not on the row"
+            assert "The bottle is completely black, not red glass." in text, \
+                "the review's explanation is not readable on the row"
+            pg.screenshot(path=str(shots / "56-smoke-vl-review.png"), full_page=True)
+            # Leave the page where the earlier steps left it (home): the
+            # next step's goto to /#/smoke must be a real navigation, not a
+            # same-address no-op that would leave it reading this ledger's
+            # render.
+            pg.goto(base + "/")
+            pg.wait_for_selector(".tile")
+        finally:
+            os.environ.pop("DD_SMOKE_FILE", None)
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart", smoke_vl_review)
     def real_smoke_inputs():
         # What a run was given, beside what it made: the seeded edit runs
         # were fed the test card, the refine run its picture and its

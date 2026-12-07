@@ -17,6 +17,8 @@ from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
 from depthdriver.smoke import fixtures, ledger as ledger_mod
+from depthdriver.smoke import notes as notes_mod
+from depthdriver.smoke import review as review_mod
 from depthdriver.smoke import runner as runner_mod
 from depthdriver.smoke import schedule as schedule_mod
 from depthdriver.smoke import verdicts
@@ -2089,6 +2091,349 @@ class LockTests(unittest.TestCase):
         lock = watch_mod.WatchLock(self.path)
         self.assertIsNone(lock.acquire())
         lock.release()
+
+
+class ReviewTests(unittest.TestCase):
+    """The VL review follow-up, offline: the template assembled with and
+    without its reference section, the reply parsing (clean, messy,
+    unparseable), the owed-ness rules, and whole review phases against a
+    fake asker — a No flags the entry under the review's own name, an
+    all-Yes does not, and a re-run makes the review owed again."""
+
+    ALL_YES = "1. Yes\n2. Yes\n3. Yes"
+    ONE_NO = ("1. Yes\n2. No\n3. Yes\n"
+              "The circle is still blue — the requested change was not made, "
+              "and the edges are smeared.")
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+        self.made = fixtures.build(self.base / "fx")
+        self.fake = FakeComfy(self.made["mesh"])
+        self.ledger_file = self.base / "smoke.json"
+        self.notes_file = self.base / "smoke-notes.json"
+        self.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    # -- a kept run on the ledger, in the runner's own shape
+    def _record(self, case_id: str, *, verdict: str = "pass", request="default",
+                artifacts="image", inputs=None, fingerprint=None) -> dict:
+        case = self.cases[case_id]
+        entry = {"at": "2026-12-07T10:00:00+00:00", "machine": "testbox", "by": None,
+                 "verdict": verdict, "fingerprint": fingerprint or case.fingerprint,
+                 "problems": [], "measurements": {}, "notProven": [],
+                 "profile": "profile-16gb", "vram_mib": None, "seconds": 1.0,
+                 "request": ({"prompt": cases_mod.STILL_PROMPT, "negative": None,
+                              "seed": cases_mod.SEED, "size": [512, 512],
+                              "workflow": "fake", "settings": {}, "models": []}
+                             if request == "default" else request),
+                 "artifacts": [], "fail_artifacts": [], "fail_at": None, "fail_request": None}
+        if artifacts == "image":
+            kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case_id) / "latest"
+            kept.mkdir(parents=True, exist_ok=True)
+            _checker(kept / "out.png", size=(128, 128))
+            entry["artifacts"] = [{"name": "out.png", "kind": "image", "slot": "latest",
+                                   "path": f"smoke-artifacts/{artifacts_mod.case_key(case_id)}/latest/out.png"}]
+        elif artifacts == "audio":
+            entry["artifacts"] = [{"name": "out.flac", "kind": "audio", "slot": "latest",
+                                   "path": "smoke-artifacts/x/latest/out.flac"}]
+        if inputs is not None:
+            entry["inputs"] = inputs
+        ledger_mod.record(case_id, entry, self.ledger_file)
+        return entry
+
+    def _reviews(self, *case_ids, ask):
+        picked = [self.cases[i] for i in case_ids]
+        return review_mod.run_reviews(picked, client=object(), ledger_file=self.ledger_file,
+                                      notes_file=self.notes_file, progress=lambda s: None,
+                                      scratch_base=self.base / "run", ask=ask)
+
+    # -- the template
+    def test_template_without_references(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn(case.scenario, text)
+        self.assertIn(cases_mod.STILL_PROMPT, text)
+        self.assertNotIn("additional attached media", text)
+        self.assertTrue(text.endswith("include an explaination of why you answered No."))
+
+    def test_template_with_references(self):
+        case = self.cases["workflow:qwen-int8-edit"]
+        entry = self._record(case.id)
+        text = review_mod.assemble_prompt(case, entry, [(Path("card.png"), "the test card.")],
+                                          result_count=1)
+        self.assertIn("The additional attached media is what was sent to the model for reference:\n"
+                      "Attachment 2: the test card. (a reference, not a result)", text)
+
+    def test_template_names_a_promptless_run_plainly(self):
+        case = self.cases["workflow:scunet-denoise"]
+        entry = self._record(case.id, request={"prompt": None, "workflow": "scunet-denoise"})
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn(review_mod.NO_PROMPT, text)
+
+    # -- the reply parsing
+    def test_parse_clean_numbered(self):
+        answers, explanation = review_mod.parse_reply(self.ALL_YES)
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+        self.assertEqual(explanation, "")
+
+    def test_parse_no_with_explanation(self):
+        answers, explanation = review_mod.parse_reply(self.ONE_NO)
+        self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True})
+        self.assertIn("circle is still blue", explanation)
+
+    def test_parse_messy_prose(self):
+        answers, explanation = review_mod.parse_reply(
+            "Looking at the picture: yes, the edit was attempted. Yes, it resembles "
+            "the card. No — the circle stayed blue and the triangle melted.")
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": False})
+        self.assertIn("circle stayed blue", explanation)
+
+    def test_parse_unparseable(self):
+        answers, _ = review_mod.parse_reply("I cannot determine this from the image.")
+        self.assertIsNone(answers)
+        answers, _ = review_mod.parse_reply("Yes. Yes.")
+        self.assertIsNone(answers)
+        answers, _ = review_mod.parse_reply("")
+        self.assertIsNone(answers)
+
+    # -- the contact sheet
+    def test_sheet_composes_numbered_panels(self):
+        panels = []
+        for i, colour in enumerate([(200, 40, 40), (40, 200, 40), (40, 40, 200)]):
+            p = self.base / f"panel{i}.png"
+            Image.new("RGBA" if i == 1 else "RGB", (100, 80), colour + ((128,) if i == 1 else ())).save(p)
+            panels.append(p)
+        out = review_mod.build_sheet(panels, self.base / "sheet.png",
+                                     captions=["RESULT", "REFERENCE — the test card", "REFERENCE — the mask"])
+        with Image.open(out) as im:
+            self.assertEqual(im.mode, "RGB")
+            # 2x2 cells of 512, each with its 40px caption band
+            self.assertEqual(im.size, (1024, 1104))
+
+    # -- owed-ness
+    def test_review_owed_matrix(self):
+        case = self.cases["workflow:qwen-int8"]
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(case, doc))  # never ran
+        entry = self._record(case.id)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        review_mod.record_review(case.id, {"at": "2026-12-07T10:05:00+00:00",
+                                           "fingerprint": entry["fingerprint"],
+                                           "workflow": "qwen3-vl-int8", "model": "qwen3-vl-int8.gguf",
+                                           "outcome": "pass",
+                                           "answers": {"performed": True, "looks_correct": True, "clear": True},
+                                           "explanation": ""}, self.ledger_file)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertFalse(review_mod.review_owed(case, doc))  # this run is reviewed
+
+    def test_review_owed_refusals(self):
+        still = self.cases["workflow:qwen-int8"]
+        self._record(still.id, fingerprint="someone-elses-run")
+        self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
+        self._record(still.id, verdict="blocked")
+        self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
+        self._record(still.id, request=None)
+        self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
+        audio = self.cases["workflow:stable-audio-3"]
+        self._record(audio.id, artifacts="audio")
+        self.assertFalse(review_mod.review_owed(audio, ledger_mod.load(self.ledger_file)))
+        # A programmatic picture operation is judged exactly by its own
+        # checker; it is not a generation result and is never owed one.
+        imgop = self.cases["action:palette-snap"]
+        self.assertNotEqual(imgop.judge, "picture")
+        self._record(imgop.id)
+        self.assertFalse(review_mod.review_owed(imgop, ledger_mod.load(self.ledger_file)))
+
+    # -- references: recorded inputs win; fixtures fill the gap
+    def test_recorded_inputs_are_the_references(self):
+        case = self.cases["workflow:guide-redraw"]
+        kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id) / "inputs"
+        kept.mkdir(parents=True, exist_ok=True)
+        _checker(kept / "guide.png", size=(64, 64))
+        entry = self._record(case.id, inputs=[{"name": "guide.png", "kind": "image", "slot": "inputs",
+                                               "path": f"smoke-artifacts/{artifacts_mod.case_key(case.id)}/inputs/guide.png",
+                                               "role": "The guide it had to follow"}])
+        refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file,
+                                           fixture_paths=self.made)
+        self.assertEqual(len(refs), 1)
+        self.assertEqual(refs[0][0], kept / "guide.png")
+        self.assertEqual(refs[0][1], "the guide it had to follow.")
+
+    def test_fixture_fallback_for_entries_without_inputs(self):
+        case = self.cases["workflow:qwen-int8-edit"]
+        entry = self._record(case.id)
+        self.assertNotIn("inputs", entry)
+        refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file,
+                                           fixture_paths=self.made)
+        self.assertEqual([(p.name, d) for p, d in refs], [("card.png", "the test card.")])
+
+    # -- whole phases against a fake asker
+    def test_all_yes_records_a_pass_and_no_flag(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertFalse(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["fingerprint"], entry["fingerprint"])
+        self.assertEqual(entry["verdict"], "pass")  # the checkers' word stands
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        # one result and no references: the original picture is sent, unsheeted
+        self.assertEqual(seen["picture"].name, "out.png")
+
+    def test_a_no_flags_the_entry_under_the_reviews_name(self):
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ONE_NO
+
+        outcome = self._reviews(case.id, ask=ask)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["answers"]["looks_correct"], False)
+        # the result and the card went up as one numbered sheet
+        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
+        self.assertIn("Attachment 2: the test card.", seen["prompt"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        note = notes[0]
+        self.assertTrue(note["flagged"])
+        self.assertEqual(note["by"], "VL review")
+        self.assertEqual(note["run"]["fingerprint"], entry["fingerprint"])
+        self.assertIn("circle is still blue", note["text"])
+        # and the coverage counts split the flag out as the review's
+        cov = coverage_mod.coverage(ledger_mod.load(self.ledger_file),
+                                    notes_mod.load(self.notes_file))
+        self.assertEqual(cov["vl_flagged"], 1)
+        self.assertEqual(cov["flagged"], 1)
+        self.assertIn("Flagged by the VL review: 1", coverage_mod.render_text(cov))
+
+    def test_a_bare_overall_no_is_a_failed_review_and_flags(self):
+        """The shape the live model actually answers in when a result is
+        bad: a bare overall "No." and then prose. No per-question split
+        can be read, so the answers stay unread — but an overall No is
+        a No, and the review fails and flags on its face."""
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("No.\n\nThe test did not successfully perform the requested work. "
+                 "The result shows only a yellow circle on a green background; the "
+                 "other shapes are gone.")
+        outcome = self._reviews(case.id, ask=lambda p, t: reply)
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertIsNone(entry["review"]["answers"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("answered No overall", notes[0]["text"])
+        self.assertIn("other shapes are gone", notes[0]["text"])
+
+    def test_a_bare_overall_yes_is_not_a_pass(self):
+        """Passing is earned in the asked form — three answers. A bare
+        overall Yes with prose is recorded as failed to judge, and
+        never flags."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: "Yes.\n\nEverything looks right.")
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+
+    def test_unparseable_is_recorded_as_itself_and_never_flags(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: "The image is interesting.")
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "unparseable")
+        self.assertIsNone(entry["review"]["answers"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        # an unparseable review still answers the owed-ness: no re-ask loop
+        self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    def test_force_re_reviews_a_reviewed_run(self):
+        """A run carrying its review is not owed — until forced: re-asking
+        after the review step itself changed is what --force is for, and
+        the new review replaces the old on the same run."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "not-owed")
+        forced = review_mod.run_reviews([case], client=object(), ledger_file=self.ledger_file,
+                                        notes_file=self.notes_file, progress=lambda s: None,
+                                        scratch_base=self.base / "run3",
+                                        ask=lambda p, t: self.ONE_NO, force=True)
+        self.assertEqual(forced["results"][0]["outcome"], "fail")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+
+    def test_one_flag_per_failed_review(self):
+        case = self.cases["workflow:qwen-int8"]
+        entry = self._record(case.id)
+        review = {"at": "2026-12-07T10:05:00+00:00", "fingerprint": entry["fingerprint"],
+                  "workflow": "qwen3-vl-int8", "model": "m.gguf", "outcome": "fail",
+                  "answers": {"performed": False, "looks_correct": True, "clear": True},
+                  "explanation": "Nothing was drawn."}
+        self.assertIsNotNone(review_mod.flag_review(case, entry, review, notes_file=self.notes_file))
+        self.assertIsNone(review_mod.flag_review(case, entry, review, notes_file=self.notes_file))
+        self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 1)
+
+    def test_a_rerun_makes_the_review_owed_again_and_may_flag_again(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 1)
+        # the case runs again (the fake runner): the new entry carries no
+        # review — the old one left with the run it judged
+        outcome = runner_mod.run_cases([case], client=self.fake, ledger_file=self.ledger_file,
+                                       wait_s=0, progress=lambda s: None,
+                                       scratch_base=self.base / "run2")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry)
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+        self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(len(notes_mod.for_case(notes_mod.load(self.notes_file), case.id)), 2)
+
+    # -- the watch's review seat
+    def test_watch_reviews_and_sets_aside_a_broken_review(self):
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        watcher = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
+                                    scratch_base=self.base / "watchrun",
+                                    progress=lambda s: None,
+                                    review_ask=lambda p, t: self.ALL_YES)
+        self.assertIn(case.id, [c.id for c in watcher.review_owed_cases()])
+        self.assertTrue(watcher._run_one_review(case))
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        # a review that cannot run is set aside, not retried in a hot loop
+        self._record(case.id)
+        broken = watch_mod.Watcher(self.fake, ledger_file=self.ledger_file,
+                                   scratch_base=self.base / "watchrun2",
+                                   progress=lambda s: None,
+                                   review_ask=lambda p, t: (_ for _ in ()).throw(RuntimeError("no review workflow")))
+        self.assertFalse(broken._run_one_review(case))
+        self.assertIn(case.id, broken.session_review_failed)
+        self.assertNotIn(case.id, [c.id for c in broken.review_owed_cases()])
 
 
 if __name__ == "__main__":
