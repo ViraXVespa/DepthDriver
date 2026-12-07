@@ -1138,30 +1138,31 @@ class RunnerFakeTests(unittest.TestCase):
     def test_smooth_case_gets_past_the_views_refusal(self):
         """The starter body recipe carries a `views:` block, so the smooth
         case no longer dies on "this recipe has no views" — it runs into
-        the handler. Its remaining blocker is the known measure-gates
-        finding on the scratch subject's sample-filled measures (the same
-        root that keeps action:body red; triaged separately, not here):
-        while that stands the case records it, and this test pins that the
-        recorded problem is the gates' words, never the views refusal."""
+        the handler. The measure gates it used to die on next are read
+        correctly now (the gates take the form's picked names and bands),
+        so the recorded problem must be neither refusal: what remains is
+        downstream of both — the handler's own checks, judged against the
+        scratch subject's sample-filled data."""
         outcome = self._run("action:smooth")
         row = outcome["results"][0]
         text = " ".join(row.get("problems") or [])
         self.assertNotIn("no views", text, row)
-        if row["verdict"] != "pass":
-            self.assertIn("measures[0] needs an id", text, row)
+        self.assertNotIn("measures[0] needs an id", text, row)
 
-    def test_i2v_case_walks_to_the_same_known_finding(self):
+    def test_i2v_case_walks_past_the_measure_gates(self):
         """The i2v case's walk crosses the body step the way a person does
         (the runner builds and approves the mesh a mesh-needing step
-        finishes on), so it too reaches the measure gates rather than
-        dying on the walk: its recorded problem, while the known finding
-        stands, is the gates' words — not "approve the 3D model first"."""
+        finishes on), so it reaches the body build rather than dying on
+        the walk — and the build reads the scratch subject's measures
+        instead of refusing them: the recorded problem is neither
+        "approve the 3D model first" nor the gates' old refusal. (In this
+        fake the build still keeps no mesh: the walk's sample-filled
+        bands pin every range to exactly 1, so no try passes them.)"""
         outcome = self._run("action:i2v")
         row = outcome["results"][0]
         text = " ".join(row.get("problems") or [])
         self.assertNotIn("Approve the 3D model first", text, row)
-        if row["verdict"] != "pass":
-            self.assertIn("measures[0] needs an id", text, row)
+        self.assertNotIn("measures[0] needs an id", text, row)
 
     def test_the_failing_runs_request_is_kept_until_a_pass(self):
         """fail_request follows the failing outputs' rule: a fail sets it,
