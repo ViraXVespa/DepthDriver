@@ -586,9 +586,9 @@ actions:
     prompt: true
     workflow_kind: frames
     family: image
-    wired: false
+    wired: true
     port: M7
-    inputs: a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. The workflow file is not built yet; practice mode runs the whole loop with the real guide checker
+    inputs: a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. Real mode runs the workflow over the guide, checks the drawing with the real guide checker, and redraws on failure (new seed, better drawing kept, never warped); practice mode runs the same loop with faked pictures
     fields:
     - name: image
       kind: still

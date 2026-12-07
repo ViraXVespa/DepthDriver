@@ -99,15 +99,15 @@ class PracticeLoop(unittest.TestCase):
 
 
 class Scaffolding(unittest.TestCase):
-    def test_workflow_entry_is_a_declared_unbuilt_slot(self):
+    def test_workflow_entry_is_built_and_declares_its_inputs(self):
         rows = {w["id"]: w for w in catalog.workflows()}
         w = rows["guide-redraw"]
-        self.assertIsNone(w["file"])
+        self.assertEqual(w["file"], "frames/guide-redraw.json")
         declared = set(catalog.dd_inputs())
         for inp in w["inputs"]:
             self.assertIn(inp.split(":", 1)[1], declared, inp)
 
-    def test_action_is_unwired_like_flatanim(self):
+    def test_action_is_wired(self):
         action = catalog.actions()["guide-redraw"]
-        self.assertFalse(action["wired"])
+        self.assertTrue(action["wired"])
         self.assertEqual(action["workflow_kind"], "frames")
