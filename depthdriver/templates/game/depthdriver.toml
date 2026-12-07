@@ -97,9 +97,9 @@ prompt = "One interface plate or icon, centered."
 mode = "extend"
 prompt = "One effect burst, centered, plain background."
 
+[style.types.story-scene]
 # Story scenes are a different register on purpose: this lock REPLACES the game
 # lock above instead of extending it, so scene panels do not read as game art.
-[style.types.story-scene]
 mode = "replace"
 prompt = "A cinematic story panel: a painted illustration, soft painterly light, rich detail, staged like a film still, no text, no border."
 negative = "pixel art, game sprite, flat magenta background, icon, screenshot, text, letters, watermark, border, frame"
