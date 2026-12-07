@@ -842,19 +842,42 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=covered by a passing run")
         pg.wait_for_selector("text=1 flagged for a look")
         block = pg.locator(".smoke-notes").first
-        done = block.get_by_role("button", name="Mark done")
-        done.scroll_into_view_if_needed()
-        last_y = None
-        for _ in range(40):
-            y = pg.evaluate("window.scrollY")
-            if y == last_y:
+        # The page redraws itself on a beat, and a beat landing between
+        # opening the form and typing in it replaces the form (an untouched
+        # box is not yet a draft the beat waits for) — open, fill and send
+        # again if one lands in the way, like the smoke save step does.
+        # Once the words are typed the beat waits, so the send is safe.
+        words = "Looked again at game size: the pose reads fine — answered, not a fault."
+        for attempt in range(3):
+            if attempt and "Addressed: Looked again at game size" in pg.inner_text("#view"):
+                break  # an earlier attempt landed after all
+            try:
+                done = block.get_by_role("button", name="Mark done")
+                done.scroll_into_view_if_needed()
+                last_y = None
+                for _ in range(40):
+                    y = pg.evaluate("window.scrollY")
+                    if y == last_y:
+                        break
+                    last_y = y
+                    pg.wait_for_timeout(100)
+                done.click()
+                confirm = block.get_by_role("button", name="Mark it done")
+                confirm.wait_for(timeout=5000)
+                block.locator("textarea").first.fill(words)
+                confirm.click(timeout=5000)
                 break
-            last_y = y
-            pg.wait_for_timeout(100)
-        done.click()
-        box = block.locator("textarea").first
-        box.fill("Looked again at game size: the pose reads fine — answered, not a fault.")
-        block.get_by_role("button", name="Mark it done").click()
+            except Exception:
+                # The words may have landed in the add-note box instead
+                # (the form was replaced under us); clear the stray draft
+                # so the page's own updates are not held back by it, then
+                # try again. The wait for the resolution below is the
+                # arbiter: if no attempt landed, it times out and fails.
+                try:
+                    block.locator("textarea").first.fill("")
+                except Exception:
+                    pass
+                pg.wait_for_timeout(300)
         pg.wait_for_selector("text=Addressed: Looked again at game size")
         data = r.api("/smoke")[1]
         assert data["flagged"] == 0, "the resolved flag still counts as outstanding"
