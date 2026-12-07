@@ -8554,6 +8554,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "animate",
         "label": "Make the animation",
@@ -8563,6 +8564,7 @@
       {
         "case": "action:body",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "body",
         "label": "Build the 3D body",
@@ -8572,6 +8574,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "correct",
         "label": "Correct",
@@ -8581,6 +8584,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "edit",
         "label": "Change something",
@@ -8590,6 +8594,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "export",
         "label": "Send to the game",
@@ -8599,6 +8604,7 @@
       {
         "case": "action:flatanim",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "flatanim",
         "label": "Make flat frames",
@@ -8608,6 +8614,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "frame",
         "label": "Center and trim a picture",
@@ -8617,6 +8624,7 @@
       {
         "case": "action:generate",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "generate",
         "label": "Make pictures",
@@ -8626,6 +8634,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "guide-redraw",
         "label": "Redraw over a guide render",
@@ -8635,6 +8644,7 @@
       {
         "case": "action:i2v",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "i2v",
         "label": "Prepare a video seed",
@@ -8644,6 +8654,7 @@
       {
         "case": "action:icon",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "icon",
         "label": "Make the inventory icon",
@@ -8653,6 +8664,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "keyframes",
         "label": "Make reference frames",
@@ -8662,6 +8674,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "lone-cleanup",
         "label": "Clean lone pixels",
@@ -8671,6 +8684,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "majority-vote",
         "label": "Downscale by majority vote",
@@ -8680,6 +8694,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "mesh",
         "label": "Check the 3D model",
@@ -8689,6 +8704,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "normal-map",
         "label": "Make a normal map",
@@ -8698,6 +8714,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "outline",
         "label": "Add a derived outline",
@@ -8707,6 +8724,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "overlay",
         "label": "Make the worn pictures",
@@ -8716,6 +8734,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "palette-snap",
         "label": "Snap to a palette",
@@ -8725,6 +8744,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "pixel",
         "label": "Turn into pixel art",
@@ -8734,6 +8754,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "preview",
         "label": "Preview in the game",
@@ -8743,6 +8764,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "proportion",
         "label": "Measure proportions",
@@ -8752,6 +8774,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "reference",
         "label": "Read the reference picture",
@@ -8761,6 +8784,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "review",
         "label": "Check a picture",
@@ -8770,6 +8794,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "rig",
         "label": "Probe the rigger",
@@ -8779,6 +8804,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "shade-steps",
         "label": "Shade steps",
@@ -8788,6 +8814,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "sheet",
         "label": "Pack the frames for the game",
@@ -8797,6 +8824,7 @@
       {
         "case": "action:smooth",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "smooth",
         "label": "Make the four body pictures",
@@ -8806,6 +8834,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "sound",
         "label": "Make a sound",
@@ -8815,6 +8844,7 @@
       {
         "case": "action:tile",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "tile",
         "label": "Make a seamless tile",
@@ -8824,6 +8854,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "tune",
         "label": "Auto-tune a picture",
@@ -8833,6 +8864,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "unfake",
         "label": "Recover the real pixel grid",
@@ -8842,6 +8874,7 @@
       {
         "case": null,
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "variant",
         "label": "Make a variant",
@@ -8851,6 +8884,7 @@
       {
         "case": "action:wang",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "wang",
         "label": "Make Wang tileset",
@@ -9228,6 +9262,7 @@
       {
         "case": "workflow:qwen-int8",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "qwen-int8",
         "kind": "still",
@@ -9238,6 +9273,7 @@
       {
         "case": "workflow:qwen-int8-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "qwen-int8-edit",
         "kind": "edit",
@@ -9248,6 +9284,7 @@
       {
         "case": "workflow:qwen-bf16",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "qwen-bf16",
         "kind": "still",
@@ -9258,6 +9295,7 @@
       {
         "case": "workflow:qwen-bf16-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "qwen-bf16-edit",
         "kind": "edit",
@@ -9268,6 +9306,7 @@
       {
         "case": "workflow:klein-base-4b",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "klein-base-4b",
         "kind": "multi-ref-still",
@@ -9278,6 +9317,7 @@
       {
         "case": "workflow:klein-base-4b-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "klein-base-4b-edit",
         "kind": "edit",
@@ -9288,6 +9328,7 @@
       {
         "case": "workflow:zimage-turbo",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "zimage-turbo",
         "kind": "still",
@@ -9298,6 +9339,7 @@
       {
         "case": "workflow:zimage-turbo-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "zimage-turbo-edit",
         "kind": "edit",
@@ -9308,6 +9350,7 @@
       {
         "case": "workflow:krea2-turbo",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "krea2-turbo",
         "kind": "still",
@@ -9318,6 +9361,7 @@
       {
         "case": "workflow:krea2-turbo-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "krea2-turbo-edit",
         "kind": "edit",
@@ -9328,6 +9372,7 @@
       {
         "case": "workflow:sdxl",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "sdxl",
         "kind": "still",
@@ -9338,6 +9383,7 @@
       {
         "case": "workflow:sdxl-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "sdxl-edit",
         "kind": "edit",
@@ -9348,6 +9394,7 @@
       {
         "case": "workflow:sdxl-turbo",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "sdxl-turbo",
         "kind": "still",
@@ -9358,6 +9405,7 @@
       {
         "case": "workflow:sd15",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "sd15",
         "kind": "still",
@@ -9368,6 +9416,7 @@
       {
         "case": "workflow:sd15-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "sd15-edit",
         "kind": "edit",
@@ -9378,6 +9427,7 @@
       {
         "case": "workflow:sd3",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "sd3",
         "kind": "still",
@@ -9388,6 +9438,7 @@
       {
         "case": "workflow:sd3-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "sd3-edit",
         "kind": "edit",
@@ -9398,6 +9449,7 @@
       {
         "case": "workflow:proportion-fix",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "proportion-fix",
         "kind": "inpaint",
@@ -9408,6 +9460,7 @@
       {
         "case": "workflow:qwen3-vl-int8",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "qwen3-vl-int8",
         "kind": "review",
@@ -9418,6 +9471,7 @@
       {
         "case": "workflow:hunyuan-2.1",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "hunyuan-2.1",
         "kind": "mesh",
@@ -9428,6 +9482,7 @@
       {
         "case": "workflow:hunyuan-2.0-mv",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "hunyuan-2.0-mv",
         "kind": "mesh",
@@ -9438,6 +9493,7 @@
       {
         "case": "workflow:hunyuan-2.0-mv-turbo",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "hunyuan-2.0-mv-turbo",
         "kind": "mesh",
@@ -9448,6 +9504,7 @@
       {
         "case": "workflow:pixal3d-mv",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "pixal3d-mv",
         "kind": "mesh",
@@ -9458,6 +9515,7 @@
       {
         "case": "workflow:hi3d-int8",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "hi3d-int8",
         "kind": "refine",
@@ -9468,6 +9526,7 @@
       {
         "case": "workflow:direct3d-v3-1536",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "direct3d-v3-1536",
         "kind": "refine",
@@ -9478,6 +9537,7 @@
       {
         "case": "workflow:scunet-denoise",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "scunet-denoise",
         "kind": "denoise",
@@ -9488,6 +9548,7 @@
       {
         "case": "workflow:tile-seamless",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "tile-seamless",
         "kind": "tile",
@@ -9498,6 +9559,7 @@
       {
         "case": "workflow:wang-masked-edit",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "wang-masked-edit",
         "kind": "wang-tile",
@@ -9508,6 +9570,7 @@
       {
         "case": "workflow:frames-2d",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "frames-2d",
         "kind": "frames",
@@ -9518,6 +9581,7 @@
       {
         "case": "workflow:guide-redraw",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "guide-redraw",
         "kind": "frames",
@@ -9528,6 +9592,7 @@
       {
         "case": "workflow:wan2.2-ti2v-5b",
         "entry": null,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "wan2.2-ti2v-5b",
         "kind": "video",
@@ -9538,6 +9603,7 @@
       {
         "case": "workflow:stable-audio-3",
         "entry": null,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "stable-audio-3",
         "kind": "audio",

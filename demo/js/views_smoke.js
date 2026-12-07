@@ -104,6 +104,26 @@ function artifactBlock(title, refs) {
     refs.map((r) => artifactView(r)));
 }
 
+// ---- what it was given: the recorded reference media ---------------------------------
+// A verdict can only be judged against what the model was sent, so every run
+// keeps the media it consumed (see smoke/artifacts.py) and shows it beside
+// what the run made — each input under the plain words for what it was to
+// the run (the test card, the guide it had to follow, the first frame).
+// Runs from before input recording landed carry no record: the row says so
+// in plain words rather than reconstructing what the run must have eaten.
+
+function inputView(ref) {
+  return h("div", { class: "smoke-input" },
+    ref.role ? h("p", { class: "small muted" }, ref.role) : null,
+    artifactView(ref));
+}
+
+function inputsBlock(title, refs) {
+  if (!refs || !refs.length) return null;
+  return h("div", { class: "smoke-artifacts" }, h("p", { class: "small" }, title),
+    h("div", { class: "smoke-input-row" }, refs.map((r) => inputView(r))));
+}
+
 // ---- what was asked: the recorded request --------------------------------------------
 // Every run records what was actually sent (see smoke/runner.py) so a kept output can
 // be judged against its request. The block is a fold, closed by default — the prompt
@@ -233,7 +253,7 @@ function rowHead(row) {
       h("span", { class: "badge " + row.state }, stateWord(row.state))));
 }
 
-function caseRow(row, skipReasons, onNotes) {
+function caseRow(row, skipReasons, onNotes, inGroup = false) {
   const e = row.entry;
   const kids = [rowHead(row)];
   if (row.state === "skipped" && row.case && skipReasons[row.case])
@@ -256,16 +276,34 @@ function caseRow(row, skipReasons, onNotes) {
       kids.push(h("div", { class: "smoke-measures" },
         measures.map(([k, v]) => h("div", { class: "smoke-measure" },
           h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
+    // What it was given sits beside what it made, so the output can be
+    // judged against its inputs. In a comparison group the inputs are
+    // shared by every member and show once, at the group — the row does
+    // not repeat them. A case that is fed media whose run predates
+    // input recording says so in plain words.
+    if (!inGroup) {
+      const given = inputsBlock("What it was given", e.inputs);
+      if (given) kids.push(given);
+      else if (row.expects_inputs && e.inputs === undefined)
+        kids.push(h("p", { class: "small muted" },
+          "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
+    }
     kids.push(artifactBlock("What it made", e.artifacts));
     const reqBlock = requestBlock("What was asked", e.request);
     if (reqBlock) kids.push(reqBlock);
     else kids.push(h("p", { class: "small muted" },
       "The prompt wasn't recorded for this run — only runs since prompts started being kept carry one."));
-    if ((e.fail_artifacts || []).length && e.fail_at && e.fail_at !== e.at) {
-      kids.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
+    // The failing run's inputs stay with its row even in a group — like
+    // its kept outputs, they are that run's own record, not the group's.
+    const failGiven = inputsBlock("What it was given (the failing run)", e.fail_inputs);
+    if (e.fail_at && e.fail_at !== e.at && ((e.fail_artifacts || []).length || failGiven)) {
+      if (failGiven) kids.push(failGiven);
+      if ((e.fail_artifacts || []).length)
+        kids.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
       const failReqBlock = requestBlock("What was asked (the failing run)", e.fail_request);
       if (failReqBlock) kids.push(failReqBlock);
-      else kids.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
+      else if ((e.fail_artifacts || []).length)
+        kids.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
     }
     if ((e.notProven || []).length)
       kids.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
@@ -336,7 +374,8 @@ function smokePage(d, onNotes) {
       h("p", { class: "small muted" },
         "Smoke runs are real generations on this PC, one workflow or action at a time, judged by the studio's own checkers. " +
         "They run from the PC with dd smoke, or in the background when the card is idle. " +
-        "Each run keeps what it made, below, so a verdict can be checked by eye — and, folded beside it, " +
+        "Each run keeps what it was given and what it made, below, so a verdict can be checked by eye " +
+        "against both — and, folded beside it, " +
         "what was asked, so the result can be judged against its prompt. If your eye disagrees " +
         "with a verdict, leave a note on the result, or flag it for a look."),
       h("div", { class: "count-pills" },
