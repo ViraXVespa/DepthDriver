@@ -9426,9 +9426,9 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "card"
+            "silhouette"
           ],
-          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+          "prompt": "A standing figure wearing a long red cloak, full body, facing the camera, plain magenta background, flat colours, clean silhouette, no text."
         },
         "case": "workflow:krea2-turbo-edit",
         "entry": null,
@@ -9460,11 +9460,11 @@
         "ask": {
           "mask": null,
           "mesh": null,
-          "negative": null,
+          "negative": "extra subject, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry",
           "pictures": [
-            "card"
+            "card1024"
           ],
-          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+          "prompt": "Flat vector shapes on a green background: a red square, a blue circle, a yellow triangle and a purple rectangle, bold flat colours, simple geometric shapes, clean edges, no shading, no text."
         },
         "case": "workflow:sdxl-edit",
         "entry": null,
@@ -9513,11 +9513,11 @@
         "ask": {
           "mask": null,
           "mesh": null,
-          "negative": null,
+          "negative": "extra subject, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry",
           "pictures": [
-            "card"
+            "card512"
           ],
-          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+          "prompt": "Flat vector shapes on a green background: a red square, a blue circle, a yellow triangle and a purple rectangle, bold flat colours, simple geometric shapes, clean edges, no shading, no text."
         },
         "case": "workflow:sd15-edit",
         "entry": null,
@@ -9549,11 +9549,11 @@
         "ask": {
           "mask": null,
           "mesh": null,
-          "negative": null,
+          "negative": "extra subject, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry",
           "pictures": [
-            "card"
+            "card1024"
           ],
-          "prompt": "Change the blue circle to a yellow circle. Keep the red square, the yellow triangle, the purple rectangle and the green background exactly as they are, and change nothing else."
+          "prompt": "Flat vector shapes on a green background: a red square, a blue circle, a yellow triangle and a purple rectangle, bold flat colours, simple geometric shapes, clean edges, no shading, no text."
         },
         "case": "workflow:sd3-edit",
         "entry": null,
