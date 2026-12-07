@@ -265,6 +265,8 @@ class TestNoSubflowNames(unittest.TestCase):
             Path(__file__).resolve(),  # this test must spell the old name to test the alias
         }
         # The done spec item's title names the rename itself; it is history, not a live name.
+        # The generated roadmap's What's done list carries that same title, so it is
+        # filtered there too.
         spec_title = "title: Rename subflows to bricks in code"
         bad = []
         for path in repo_files(root):
@@ -276,6 +278,9 @@ class TestNoSubflowNames(unittest.TestCase):
                 continue
             if path == root / "depthdriver" / "catalog" / "spec.yaml":
                 text = "\n".join(ln for ln in text.splitlines() if spec_title not in ln)
+            if path == root / "docs" / "ROADMAP.md":
+                text = "\n".join(ln for ln in text.splitlines()
+                                 if "Rename subflows to bricks in code" not in ln)
             if "subflow" in text.lower():
                 bad.append(str(path.relative_to(root)))
         self.assertEqual(bad, [], f"live subflow names remain in: {bad}")
