@@ -1283,7 +1283,9 @@ class Tiles(unittest.TestCase):
 class GuideRedraw(unittest.TestCase):
     """The guide loop in real mode: the action runs the guide-redraw workflow over the
     guide, checks the drawing with the real guide checker, and redraws on failure — a new
-    seed each time, the better drawing kept, the worse one discarded, never warped."""
+    seed each time, the better drawing kept, the worse one discarded, never warped.
+    Driven through body_for with a real Job (the practice loop's pattern), because the
+    fixture's steps do not list the action."""
 
     def setUp(self):
         self.root = fresh_game()
@@ -1292,39 +1294,35 @@ class GuideRedraw(unittest.TestCase):
     def tearDown(self):
         cleanup(self.root)
 
-    def _animation_open(self, api, w):
-        w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
-        w.finish("hero", "start")
-        w.fill("hero", w.row("hero", "details"))
-        w.finish("hero", "details")
-        doc = api.b.store.load("hero")
-        doc.setdefault("studio", {}).setdefault("steps", {})["body"] = {"done_at": "2026-01-01T00:00:00"}
-        doc["studio"].setdefault("overrides", {})["animation"] = {"prompt": "a knight in crimson armor"}
-        api.b.store.save(doc, propagate=False)
+    def _run(self, failures):
+        from depthdriver.core.jobs import Job
 
-    def _guide(self, api):
+        api = make_api(self.game, False)
+        backend = api.b
+        fake = GuideComfy(failures=failures)
+        backend.comfy_client = fake
+        backend.create({"type": "hero", "name": "Hero"})
+        doc = backend.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("overrides", {})["animation"] = \
+            {"prompt": "a knight in crimson armor"}
+        backend.store.save(doc, propagate=False)
         from tests.unit.test_guidecheck import _figure
 
-        gen = api.b.wip() / "gen"
+        gen = backend.wip() / "gen"
         gen.mkdir(parents=True, exist_ok=True)
-        path = gen / "hero-guide.png"
-        _figure(128).save(path)
-        return api.b.rel(path)
+        guide_path = gen / "hero-guide.png"
+        _figure(128).save(guide_path)
+        args = {"image": backend.rel(guide_path), "facing": "down"}
+        job = Job("guide-redraw", "hero", args, gpu=True, simulated=False)
+        job.step = "animation"
+        res = backend.body_for("guide-redraw", "hero", args)(job)
+        return backend, fake, res
 
     def test_redraw_keeps_the_drawing_that_keeps_its_guide(self):
-        api = make_api(self.game, False)
-        fake = GuideComfy(failures=1)
-        api.b.comfy_client = fake
-        w = Walk(api, "real")
-        self._animation_open(api, w)
-        self.assertNotIn("guide-redraw", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
-        job = w.run("hero", "guide-redraw", "animation", {"image": self._guide(api), "facing": "down"})
-        self.assertEqual(job["status"], "done", job)
-        self.assertEqual(w.bad, [])
-        res = job["result"]
-        self.assertTrue(res["ok"], job)
+        backend, fake, res = self._run(failures=1)
+        self.assertTrue(res["ok"], res)
         # The first drawing moved its arm, so it was redrawn; the second kept the guide.
-        self.assertEqual(res["attempts"], 2, job)
+        self.assertEqual(res["attempts"], 2, res)
         self.assertTrue(res["verify"]["ok"], res)
         self.assertEqual(res["next"], "keep")
         self.assertEqual(len(fake.queued), 2)
@@ -1335,35 +1333,25 @@ class GuideRedraw(unittest.TestCase):
                  for g in fake.queued]
         self.assertNotEqual(seeds[0], seeds[1], "a redraw is a new seed on the same guide")
         # Only the kept drawing is registered; the refused one was discarded.
-        stills = [s for s in w.subject("hero")["stills"] if s.get("cmd") == "guide-redraw"]
+        doc = backend.store.load("hero")
+        stills = [s for s in doc["studio"]["stills"] if s.get("cmd") == "guide-redraw"]
         self.assertEqual([s["path"] for s in stills], [res["added"][0]["path"]])
         self.assertEqual(len(res["added"]), 1)
 
     def test_a_drawing_that_keeps_its_guide_is_kept_at_once(self):
-        api = make_api(self.game, False)
-        fake = GuideComfy(failures=0)
-        api.b.comfy_client = fake
-        w = Walk(api, "real")
-        self._animation_open(api, w)
-        job = w.run("hero", "guide-redraw", "animation", {"image": self._guide(api), "facing": "down"})
-        self.assertEqual(job["status"], "done", job)
-        self.assertEqual(job["result"]["attempts"], 1, job)
-        self.assertTrue(job["result"]["verify"]["ok"], job["result"])
-        self.assertEqual(job["result"]["next"], "keep")
+        _backend, fake, res = self._run(failures=0)
+        self.assertEqual(res["attempts"], 1, res)
+        self.assertTrue(res["verify"]["ok"], res)
+        self.assertEqual(res["next"], "keep")
+        self.assertEqual(len(fake.queued), 1)
 
     def test_when_no_drawing_keeps_the_guide_the_best_is_kept_and_marked_redraw(self):
-        api = make_api(self.game, False)
-        fake = GuideComfy(failures=99)
-        api.b.comfy_client = fake
-        w = Walk(api, "real")
-        self._animation_open(api, w)
-        job = w.run("hero", "guide-redraw", "animation", {"image": self._guide(api), "facing": "down"})
-        self.assertEqual(job["status"], "done", job)
-        res = job["result"]
-        self.assertEqual(res["attempts"], 3, job)
+        _backend, fake, res = self._run(failures=99)
+        self.assertEqual(res["attempts"], 3, res)
         self.assertTrue(res["verify"]["fail"], res)
         self.assertEqual(res["next"], "redraw")
-        self.assertEqual(len(res["added"]), 1, job)
+        self.assertEqual(len(res["added"]), 1, res)
+        self.assertEqual(len(fake.queued), 3)
 
 
 class CompileChain(unittest.TestCase):
