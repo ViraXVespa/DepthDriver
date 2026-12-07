@@ -62,6 +62,12 @@ class ReleaseCheck(unittest.TestCase):
         with mock.patch("depthdriver.core.buildlist.roadmap_markdown", return_value="# changed\n"):
             self.assertIn("ROADMAP.md is stale", " ".join(rc.stale_generated()))
 
+    def test_demo_must_be_current(self):
+        # demo/ is a generated snapshot of the studio's answers (catalog,
+        # profiles, build list, scenarios); a stale copy fails here, not
+        # silently on the public Pages site.
+        self.assertEqual(rc.stale_demo(), [])
+
     def test_packages_must_be_listed(self):
         self.assertEqual(rc.stale_packages(), [])
 

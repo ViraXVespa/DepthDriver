@@ -1180,6 +1180,50 @@ class Guards(unittest.TestCase):
         self.assertFalse(simulate_on({}))
 
 
+class WiredActions(unittest.TestCase):
+    """The exhaustive wired guard (single-source audit, Finding 9).
+
+    "Is this action wired?" is written three times: the catalog's `wired`
+    flag (depthdriver/catalog/actions.yaml), the dispatch chain in
+    Backend.body_for, and the pinned list in
+    test_config.py::test_wired_actions_are_the_ported_ones. The pinned test
+    holds the list against the catalog; this one holds the catalog against
+    the real dispatch, for every action: body_for must hand back a handler
+    exactly when the catalog says wired, and raise NotWired exactly when it
+    does not. The handlers are only constructed here, never run — so the
+    next action to land cannot flip one copy and forget the other.
+    """
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_every_action_reaches_a_handler_iff_the_catalog_says_wired(self):
+        from depthdriver.core import catalog
+        from depthdriver.studio.backend import NotWired
+
+        backend = Backend(self.game)
+        actions = catalog.actions()
+        self.assertTrue(actions)
+        for action_id, spec in sorted(actions.items()):
+            with self.subTest(action=action_id):
+                try:
+                    handler = backend.body_for(action_id, None, {})
+                except NotWired:
+                    handler = None
+                if spec.get("wired"):
+                    self.assertTrue(
+                        callable(handler),
+                        f"{action_id}: the catalog says wired but body_for has no handler for it")
+                else:
+                    self.assertIsNone(
+                        handler,
+                        f"{action_id}: body_for has a handler but the catalog does not say wired")
+
+
 class Tiles(unittest.TestCase):
     """M6 in real mode: the tile action runs the tile workflow and measures the seam; the
     wang action paints one masked-edit tile per mask from two approved materials and packs
