@@ -51,6 +51,7 @@ MODEL_ROWS: dict[str, str] = {
     "zimage": "Z-Image",
     "krea": "Krea 2",
     "sdxl": "Stable Diffusion XL",
+    "sdxl-turbo": "Stable Diffusion XL Turbo",
     "sd15": "Stable Diffusion 1.5",
     "sd3": "Stable Diffusion 3.5",
     "vision": "Qwen3-VL",

@@ -6,12 +6,12 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**100 of 113 pieces of work are done (88%).**
+**101 of 114 pieces of work are done (89%).**
 
-██████████████████░░ 88%
+██████████████████░░ 89%
 
 - Spec items: 37 of 48 done (9 open, 1 in progress, 1 pending verification).
-- Workflows: 31 of 31 saved.
+- Workflows: 32 of 32 saved.
 - Actions: 32 of 34 wired.
 
 | Milestone | Brings | State | Progress |
@@ -19,7 +19,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M1 | Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI | Done | ██████████ 1 of 1 done |
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
 | M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 27 of 27 done |
-| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | █████████░ 27 of 30 done |
+| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | █████████░ 28 of 31 done |
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ███████░░░ 6 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
@@ -62,7 +62,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 13. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
 
-## What's done (100)
+## What's done (101)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -100,7 +100,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Shade steps** (`shade-steps`, action)
 - [x] **Recover the real pixel grid** (`unfake`, action)
 
-### M3 (27)
+### M3 (28)
 
 - [x] **Commercially usable starter model** (`starter-model`, roadmap only)
 - [x] **Mark the model too** (`mark-the-model`, roadmap only)
@@ -119,6 +119,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Change a picture (Krea 2 Turbo)** (`krea2-turbo-edit`, workflow, edit)
 - [x] **Picture from a description (Stable Diffusion XL)** (`sdxl`, workflow, still)
 - [x] **Change a picture (Stable Diffusion XL)** (`sdxl-edit`, workflow, edit)
+- [x] **Picture from a description (Stable Diffusion XL Turbo)** (`sdxl-turbo`, workflow, still)
 - [x] **Picture from a description (Stable Diffusion 1.5)** (`sd15`, workflow, still)
 - [x] **Change a picture (Stable Diffusion 1.5)** (`sd15-edit`, workflow, edit)
 - [x] **Picture from a description (Stable Diffusion 3.5)** (`sd3`, workflow, still)
