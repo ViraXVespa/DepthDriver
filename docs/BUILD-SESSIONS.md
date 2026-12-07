@@ -13,9 +13,9 @@ palette, packing, restack paste, Godot TileSet writing and OpenCV checks. See [W
    note), and `dd build-list --check` fails when it is stale. The studio shows the same list under
    Coverage > Build list.
 2. An item is done when its saved workflow opens in ComfyUI, carries the `DD:*` titles, has run once, and is
-   marked Working or Broken in the game's `status.json` with a note (or the owner marks it).
+   marked Working or Broken in the game's marks with a note (or the owner marks it).
 3. No per-type copies, no Python-built graphs, no notes that read like a session diary. History goes in
-   [decisions.md](decisions.md); state goes in `status.json`.
+   [decisions.md](decisions.md); state goes in the game's marks.
 4. Work in the game's `tools/depthdriver` submodule checkout, push a DepthDriver branch, then bump the submodule
    pointer on the game's active branch.
 5. Before pushing, run all of these and fix what fails:

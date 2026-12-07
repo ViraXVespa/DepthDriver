@@ -28,6 +28,7 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, copy_store, db_path_for
+from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, export_data, find, get, graph, set_field, set_many,
                               tag_pool, upload_lore)
@@ -88,6 +89,13 @@ def exercise(store: Store) -> list:
     out.append(("export", export_data(store)))
     out.append(("linked", sorted(store.linked_ids("gold"))))
     out.append(("exists", [store.exists("hero"), store.exists("nobody")]))
+    # The marks document rides the same seam: the same marks, read back
+    # identically, whichever backend holds them.
+    status = Status(store.game, store)
+    status.mark("workflows", "qwen-int8", state="working", note="Holds up.", by="parity")
+    status.mark("kinds", "pixelate", state="broken")
+    status.mark("steps", "slime/look", note="Wetter shine.")
+    out.append(("marks", status.load()))
     return scrub(out)
 
 
@@ -262,6 +270,58 @@ class Migration(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 code = main(["data", "migrate-store", "--to", "sqlite", "--game", str(root)])
             self.assertEqual(code, 1)
+        finally:
+            cleanup(root)
+
+    def test_migrate_store_cli_carries_the_marks(self):
+        root, store = self._populated("files")
+        try:
+            marks = Status(store.game, store).load()
+            self.assertTrue(marks["workflows"], "the populated game holds marks")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main(["data", "migrate-store", "--to", "sqlite", "--game", str(root)])
+            self.assertEqual(code, 0, out.getvalue())
+            self.assertIn("mark row(s)", out.getvalue())
+            game = load_game(root)
+            lay = Layout.real(game)
+            self.assertEqual(SqliteBackend(db_path_for(game, lay)).read_marks(), marks)
+        finally:
+            cleanup(root)
+
+    def test_migrate_store_cli_writes_marks_back_to_files(self):
+        root = game_with("sqlite")
+        try:
+            game = load_game(root)
+            lay = Layout.real(game)
+            store = Store(game, lay)
+            store.create("hero", "Hero", "hero")
+            status = Status(game, store)
+            status.mark("workflows", "qwen-int8", state="broken", note="Melted hands.", by="Vira")
+            marks = status.load()
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main(["data", "migrate-store", "--to", "files", "--game", str(root)])
+            self.assertEqual(code, 0, out.getvalue())
+            written = json.loads((root / "depthdriver" / "status.json").read_text(encoding="utf-8"))
+            self.assertEqual(written, marks)
+        finally:
+            cleanup(root)
+
+    def test_migrate_store_refuses_when_both_stores_hold_marks(self):
+        root, store = self._populated("files")
+        try:
+            game = load_game(root)
+            lay = Layout.real(game)
+            SqliteBackend(db_path_for(game, lay)).write_marks(
+                {"schema": "dd.status/1", "kinds": {"pixelate": {"state": "working"}}})
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = main(["data", "migrate-store", "--to", "sqlite", "--game", str(root)])
+            self.assertEqual(code, 1)
+            self.assertIn("both stores hold marks", out.getvalue())
+            self.assertEqual(SqliteBackend(db_path_for(game, lay)).rows(), [],
+                             "nothing was copied before the refusal")
         finally:
             cleanup(root)
 
