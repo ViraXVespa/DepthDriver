@@ -103,6 +103,38 @@ def judge_picture(path: Path, *, expect_size: tuple[int, int] | None = None, col
     return _out("fail" if problems else "pass", stats, problems, declared)
 
 
+MASK_NOT_PROVEN = [
+    "Whether the mask covers the part it was asked for — the check measures how much of the picture the mask claims, not where; the placement is judged by the cutout built on the mask, or by eye.",
+    "Whether the mask's edges are tight enough to cut a layer from — the smoke proves the rigging returns a sane mask, not a production-grade one.",
+]
+
+
+def judge_mask(path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+    """The mask checks: exists, decodes, the size asked for, and claims a sane
+    share of the picture. An empty mask means the finder missed its part; a mask
+    claiming (nearly) the whole picture means it found nothing in particular —
+    the same failure wearing the opposite sign."""
+    if not Path(path).is_file():
+        return _out("fail", {}, [f"no picture was saved at {Path(path).name}"], MASK_NOT_PROVEN)
+    try:
+        with Image.open(path) as im:
+            im.load()
+            grey = np.asarray(im.convert("L"), dtype=np.uint8)
+            size = (im.size[0], im.size[1])
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the saved file does not decode as a picture ({exc})"], MASK_NOT_PROVEN)
+    coverage = float((grey > 127).mean())
+    measurements = {"width": size[0], "height": size[1], "coverage": round(coverage, 4)}
+    problems: list[str] = []
+    if expect_size and size != tuple(expect_size):
+        problems.append(f"the mask is {size[0]}x{size[1]}, but {expect_size[0]}x{expect_size[1]} was asked for")
+    if coverage <= 0.0:
+        problems.append("the mask is empty — the finder found none of the part it was asked for")
+    elif coverage >= 0.98:
+        problems.append(f"the mask claims {coverage:.0%} of the picture — it found nothing in particular")
+    return _out("fail" if problems else "pass", measurements, problems, MASK_NOT_PROVEN)
+
+
 def _colour_name(rgb) -> str:
     """A plain colour word for one RGB colour, by hue — the words the card
     judge reports and compares (the card's own colours sit well inside

@@ -222,6 +222,8 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
                                          expect_size=spec["size"]), [out])
     if case.judge == "mesh":
         return done(verdicts.judge_mesh(out), [out])
+    if case.judge == "mask":
+        return done(verdicts.judge_mask(out, expect_size=spec["size"]), [out])
     if case.judge == "audio":
         return done(verdicts.judge_audio(out), [out])
     if case.judge == "video":
