@@ -674,10 +674,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # none — the heading would only repeat over every row.
         groups = pg.locator(".build-sec[data-sec=missing] .build-group h4").all_inner_texts()
         assert groups == [], groups
-        # One row per catalog workflow with no saved file yet (4 since
-        # proportion-fix was saved with the M5 mesh actions); bump this when one is saved.
+        # One row per catalog workflow with no saved file yet (3 since
+        # wang-masked-edit was saved in #140 and proportion-fix with the M5
+        # mesh actions); bump this when one is saved.
         missing = pg.locator(".build-sec[data-sec=missing] .build-group .item").count()
-        assert missing == 4, missing
+        assert missing == 3, missing
         shot("24-build-list", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("section[data-kind='still']")

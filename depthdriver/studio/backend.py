@@ -1554,6 +1554,10 @@ class Backend:
             return lambda job: self._tune(job, subject_id, args)
         if cmd == "reference":
             return lambda job: self._reference(job, subject_id, args)
+        if cmd == "tile":
+            return lambda job: self._tile(job, subject_id, args)
+        if cmd == "wang":
+            return lambda job: self._wang(job, subject_id, args)
         if cmd == "body":
             return lambda job: self._body(job, subject_id, args)
         if cmd == "edit":
@@ -1625,6 +1629,178 @@ class Backend:
                 "added": self.register(subject_id, made, job,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used}
+
+    # ---- tiles (M6) -----------------------------------------------------------------
+
+    def _tile(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make one seamless material tile through the tile workflow, then measure its seam.
+
+        The workflow carries the seam pass (the dd_seamless_tile nodes); the check here only
+        measures what came back — it reports the seam verdict in the log and the result and
+        never remakes or alters the picture. The tile is registered with the material name
+        the step's tiles table gives its piece, so a Wang run can find the material by name."""
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+        from depthdriver.imaging import tile as tile_img
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        job.emit("stage", f"Making the {args.get('kind') or 'seamless'} tile", 20)
+        before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+        try:
+            plan = runner.run(self.game, "tile", client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                              prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                              settings=over.get("settings"), store=self.store,
+                              cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        for warning in plan.warnings:
+            job.emit("log", warning)
+        new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
+        if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
+            new.append(plan.dest)
+        if not new:
+            raise ApiError(502, "the tile workflow finished without saving a picture")
+        job.check_cancel()
+        made = plan.dest if plan.dest in new else new[-1]
+        try:
+            with Image.open(made) as im:
+                seam = tile_img.seam_score(im.convert("RGB"))
+        except (OSError, ValueError) as exc:
+            raise ApiError(400, str(exc)) from None
+        words = {"ok": "wraps cleanly", "soft": "a faint seam shows when it repeats",
+                 "seam": "a visible seam shows when it repeats"}
+        job.emit("log", f"tile: saved {made.name}; seam check: {words.get(seam['verdict'], seam['verdict'])} "
+                        f"(edge step {seam['worst']}x the usual step inside the picture)")
+        piece = str(args.get("kind") or "")
+        material = next((str(r["name"]) for r in fields.get("tiles") or []
+                         if isinstance(r, dict) and str(r.get("piece") or "") == piece and r.get("name")), None)
+        used = [{"path": self.rel(p), "seed": plan.used.get("seed"),
+                 "settings": {k: v for k, v in plan.used.items() if k != "seed"}} for p in new]
+        return {"ok": True, "outs": [self.rel(p) for p in new], "seam": seam,
+                "added": self.register(subject_id, new, job, extra={"material": material} if material else None,
+                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                "used": used}
+
+    def _material_picture(self, doc: dict, name: str) -> Path:
+        """The subject's approved seamless tile for one material name.
+
+        A tile run records the material name its step's tiles table gives the piece it made;
+        a tile made before that recording falls back to the table: the piece the table names
+        `name`, then that piece's newest approved tile."""
+        rows = self.stills(doc)
+        named = [r for r in rows if r.get("state") == "approved"
+                 and str(r.get("material") or "").lower() == name.lower()]
+        if not named:
+            piece = None
+            for section in (doc.get("sections") or {}).values():
+                for row in ((section.get("data") or {}).get("tiles") or []):
+                    if isinstance(row, dict) and str(row.get("name") or "").lower() == name.lower():
+                        piece = str(row.get("piece") or "")
+            if piece:
+                named = [r for r in rows if r.get("state") == "approved" and r.get("cmd") == "tile"
+                         and str((r.get("args") or {}).get("kind") or "") == piece]
+        if not named:
+            raise ApiError(409, f"No approved seamless tile for the {name} material yet — "
+                                "make one with the tile action and approve it first.",
+                           gate="approvals", needed=["tile"], missing=[name], cmd="wang")
+        return self.resolve_file(named[0]["path"])
+
+    def _wang(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make a Wang or blob tileset from two approved seamless materials.
+
+        Python builds the mask of every tile in the set; the masked-edit workflow paints one
+        tile per mask (the first material everywhere, the second where the mask is white);
+        Python then packs the sheet, draws a preview map from the painted tiles, and — for
+        the terrain layouts — writes the Godot TileSet next to the sheet. Every tile of a set
+        is painted with the one seed, so the second material reads the same way in each tile."""
+        import random
+
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+        from depthdriver.export.godot import tileset
+        from depthdriver.imaging import wang
+        from depthdriver.imaging.resize import scale_to
+
+        kind = str(args.get("kind") or "wang-corner-16")
+        try:
+            wang.check_kind(kind)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        first_name = str(args.get("from") or "").strip()
+        second_name = str(args.get("to") or "").strip()
+        if not first_name or not second_name:
+            raise ApiError(400, "name both materials first")
+        try:
+            size = int(args.get("size") or 128)
+        except (TypeError, ValueError):
+            raise ApiError(400, "Tile size must be a whole number") from None
+        layout = str(args.get("layout") or "sheet")
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        first = self._material_picture(doc, first_name)
+        second = self._material_picture(doc, second_name)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        folder.mkdir(parents=True, exist_ok=True)
+        tag = f"{subject_id}-{step}-wang-{kind}-{job.id[:6]}"
+        seed = random.randint(1, 2**31 - 1)
+        tiles: dict[int, Image.Image] = {}
+        if kind == "seamless":
+            with Image.open(first) as im:
+                tiles[0] = scale_to(im.convert("RGBA"), (size, size), "area")
+        else:
+            mask_dir = folder / f"{tag}-masks"
+            mask_dir.mkdir(parents=True, exist_ok=True)
+            order = tileset.masks(kind)
+            for i, m in enumerate(order):
+                job.check_cancel()
+                job.emit("stage", f"Tile {i + 1} of {len(order)}: {first_name} into {second_name}",
+                         10 + 70 * i // len(order))
+                mask_path = mask_dir / f"mask-{i:02d}.png"
+                wang.tile_mask(size, kind, m).save(mask_path)
+                try:
+                    plan = runner.run(self.game, "wang-tile", client=self.comfy_client, dest=folder,
+                                      type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                                      images=[first, second], mask=mask_path, seed=seed,
+                                      adjust=f"Where the mask is white the material is {second_name}; "
+                                             f"everywhere else it is {first_name}.",
+                                      store=self.store, cancelled=lambda: job.cancel_requested)
+                except ComfyCancelled:
+                    raise Cancelled() from None
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from None
+                for warning in plan.warnings:
+                    job.emit("log", warning)
+                with Image.open(plan.dest) as im:
+                    tile_im = im.convert("RGBA")
+                tiles[m] = scale_to(tile_im, (size, size), "area") if tile_im.size != (size, size) else tile_im
+        job.check_cancel()
+        job.emit("stage", "Packing the sheet", 85)
+        sheet_path = folder / f"{tag}-sheet.png"
+        tileset.pack(kind, tiles).save(sheet_path)
+        preview_path = folder / f"{tag}-preview.png"
+        wang.preview_tiles(kind, tiles).save(preview_path)
+        job.emit("log", f"wang {kind}: {len(tiles)} tile(s) at {size}px from {first_name} and {second_name} (seed {seed})")
+        out: dict = {"ok": True, "kind": kind, "tiles": len(tiles), "columns": tileset.LAYOUT[kind][1],
+                     "size": size, "layout": layout, "seed": seed,
+                     "added": self.register(subject_id, [sheet_path, preview_path], job)}
+        if layout in ("terrain", "both"):
+            tres_path = folder / f"{tag}.tres"
+            tres_path.write_text(tileset.tres(kind, texture=f"res://{self.rel(sheet_path)}", size=size,
+                                              first=first_name, second=second_name), encoding="utf-8")
+            out["tileset"] = self.rel(tres_path)
+        return out
 
     def _frame(self, job: Job, subject_id: str, args: dict) -> dict:
         """Trim empty edges, drop specks and centre the subject on the game canvas."""
