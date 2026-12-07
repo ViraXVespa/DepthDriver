@@ -2960,6 +2960,86 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
 
 
+class SmokeInputsPage(unittest.TestCase):
+    """What a run was given, on the Smoke page: a run's recorded inputs are
+    served beside its outputs with their roles, the kept input files
+    resolve through the same guarded route, and an entry from before
+    input recording landed carries no inputs key — while its row still
+    says the case is one that gets fed, so the page can word the absence
+    instead of guessing."""
+
+    CASE = "workflow:klein-base-4b-edit"
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-inputs-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+        from depthdriver.smoke import cases as cases_mod
+
+        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _record(self, with_inputs: bool):
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as artifacts_mod
+        from depthdriver.smoke import ledger as ledger_mod
+
+        made = Path(self.td) / "made.png"
+        Image.new("RGB", (32, 32), (200, 40, 40)).save(made)
+        card = Path(self.td) / "card.png"
+        Image.new("RGB", (32, 32), (24, 120, 60)).save(card)
+        fields = artifacts_mod.keep(self.CASE, [made], "pass", None,
+                                    at="2026-12-07T05:00:00-06:00",
+                                    ledger_file=self.ledger_file)
+        if with_inputs:
+            fields.update(artifacts_mod.keep_inputs(
+                self.CASE, [("The test card", card)], "pass", None,
+                ledger_file=self.ledger_file))
+        entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 12.5,
+                 "vram_mib": 9059, "fingerprint": self.case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [], **fields}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+
+    def _row(self, data):
+        return next(r for r in data["workflows"] if r["id"] == "klein-base-4b-edit")
+
+    def test_recorded_inputs_are_served_with_their_role(self):
+        self._record(with_inputs=True)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = self._row(data)
+        self.assertTrue(row["expects_inputs"])
+        (ref,) = row["entry"]["inputs"]
+        self.assertEqual(ref["role"], "The test card")
+        self.assertTrue(ref["exists"], ref)
+        self.assertIn("slot=inputs", ref["url"])
+        path = self.api.b.resolve_smoke_file("workflow--klein-base-4b-edit", "inputs", "card.png")
+        self.assertEqual(path.read_bytes(),
+                         (Path(self.td) / "smoke-artifacts" / "workflow--klein-base-4b-edit"
+                          / "inputs" / "card.png").read_bytes())
+
+    def test_an_entry_from_before_recording_carries_no_inputs(self):
+        self._record(with_inputs=False)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = self._row(data)
+        # The case is fed media, and the entry says nothing about inputs:
+        # the absence itself is the record the page words.
+        self.assertTrue(row["expects_inputs"])
+        self.assertNotIn("inputs", row["entry"])
+        still = next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+        self.assertFalse(still["expects_inputs"])
+
+
 class SmokeNotes(unittest.TestCase):
     """Comments and flags on smoke results, through the studio API: they
     live in the notes file beside the ledger (never in the ledger itself),
