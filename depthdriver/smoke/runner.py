@@ -191,7 +191,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         from depthdriver.core import catalog
 
         row = catalog.workflow(spec["workflow"]) or {}
-        verdict = verdicts.judge_review(reply)
+        verdict = verdicts.judge_review(reply, expect=spec.get("expect"))
         verdict["request"] = {"prompt": spec["prompt"], "negative": None, "seed": None,
                               "size": None, "workflow": spec["workflow"],
                               "models": list((row.get("models") or {}).get("files") or []),
@@ -215,6 +215,9 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_tile(out, expect_size=spec["size"]), [out])
     if case.judge == "guide":
         return done(verdicts.judge_guide(fixture_paths["guide"], out), [out])
+    if case.judge == "strip":
+        return done(verdicts.judge_strip(out, frames=int(spec.get("frames") or 4),
+                                         expect_size=spec["size"]), [out])
     if case.judge == "mesh":
         return done(verdicts.judge_mesh(out), [out])
     if case.judge == "audio":
@@ -318,8 +321,23 @@ class _Studio:
             if pending:
                 for still in pending:
                     self.approve(sid, still["path"])
+                if "mesh" in (row.get("needs") or []) and "body" in (row.get("actions") or []):
+                    self._make_mesh(sid, row, pending[0]["path"])
                 return
         raise SmokeError(f"step {row['id']} would not finish and none of its actions made a picture")
+
+    def _make_mesh(self, sid: str, row: dict, front_path: str) -> None:
+        """A step that needs a mesh (a character's body step) finishes only
+        with one approved: build it from the picture just approved, the way
+        a person walks the step — approve the picture as the front view,
+        run the body action, approve the mesh it keeps."""
+        self.approve(sid, front_path, view="front")
+        self.run_job(sid, "body", row["id"], {"mesh": "hunyuan"})
+        pending = [s for s in self.subject(sid).get("stills") or []
+                   if s.get("step") == row["id"] and s.get("state") == "pending"
+                   and s.get("kind") == "mesh"]
+        for still in pending:
+            self.approve(sid, still["path"])
 
     def run_job(self, sid: str, cmd: str, step: str, args: dict, timeout: float = JOB_TIMEOUT) -> dict:
         job = self.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
@@ -406,7 +424,12 @@ def _run_action_case(case, studio: _Studio) -> tuple[dict, list[Path]]:
         studio.api.b.store.save(stored, propagate=False)
     setup_requests: list[dict] = []
     for setup in spec["setup"]:
-        job = studio.run_job(sid, setup["run"], spec["step"], dict(setup.get("args") or {}))
+        # A setup runs on the step its action belongs to, when the
+        # declaration names one — a case whose own step carries no
+        # picture action (i2v prepares a seed from an earlier step's
+        # approved still) sets up there instead.
+        job = studio.run_job(sid, setup["run"], setup.get("step") or spec["step"],
+                             dict(setup.get("args") or {}))
         result = job.get("result") or {}
         if not result.get("ok"):
             raise SmokeError(f"setup {setup['run']} reported not-ok: {result.get('reason') or 'no reason given'}")
