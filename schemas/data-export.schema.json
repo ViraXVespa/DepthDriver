@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/data-export.schema.json",
+  "title": "Data export (game contract)",
+  "type": "object",
+  "required": [
+    "schema",
+    "generated",
+    "subjects"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.data-export/1"
+    },
+    "generated": {
+      "type": "string"
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "facets",
+          "links"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "facets": {
+            "type": "object"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "rel",
+                "id"
+              ],
+              "properties": {
+                "rel": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

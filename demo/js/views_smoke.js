@@ -288,7 +288,12 @@ function caseRow(row, skipReasons, onNotes, inGroup = false) {
         kids.push(h("p", { class: "small muted" },
           "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
     }
-    kids.push(artifactBlock("What it made", e.artifacts));
+    // In a comparison group the latest outputs are already side by side
+    // in the grid above; the row keeps the rest of the record (and the
+    // failing run's kept outputs, which the grid does not show).
+    if (inGroup && (e.artifacts || []).length)
+      kids.push(h("p", { class: "small muted" }, "What it made is in the comparison grid above."));
+    else kids.push(artifactBlock("What it made", e.artifacts));
     const reqBlock = requestBlock("What was asked", e.request);
     if (reqBlock) kids.push(reqBlock);
     else kids.push(h("p", { class: "small muted" },
@@ -332,6 +337,128 @@ function kindOf(row) {
   return ((app.info || {}).registry?.setups?.[id] || {}).kind || "";
 }
 
+// ---- comparison groups: one ask, several models --------------------------------
+// Inside a category, cases whose definitions ask the same thing the same
+// way — the `ask` coverage attaches from each case definition: same
+// prompt, same input pictures, same mask/mesh fixtures — differ only in
+// which model runs them. Those form a comparison group: the shared ask
+// shown once, the members' kept outputs side by side in a grid with the
+// facts comparison needs, and each case's own row below for the record.
+// A case whose ask no sibling in its category shares keeps its plain
+// row, unchanged; a case with no ask on record (an action case, a
+// workflow with no case) never groups.
+
+function askKey(row) {
+  const a = row.ask;
+  if (!a) return null;
+  return JSON.stringify([a.prompt || null, a.negative || null,
+    a.pictures || [], a.mask || null, a.mesh || null]);
+}
+
+// Fixture names are the case layer's words for its test pictures; the
+// page names them plainly.
+const FIXTURE_WORDS = { card: "the test card", guide: "the guide render",
+  silhouette: "the test silhouette", mesh: "the test mesh" };
+const fixtureWord = (name) => FIXTURE_WORDS[name] || `the ${name}`;
+
+// How the shared ask was fed, in one plain line: which fixture pictures
+// went in, and what else went in with them.
+function methodLine(ask) {
+  const bits = [];
+  const pics = ask.pictures || [];
+  if (pics.length) {
+    const counts = new Map();
+    for (const p of pics) counts.set(p, (counts.get(p) || 0) + 1);
+    const words = [...counts].map(([p, n]) =>
+      n > 1 ? `${fixtureWord(p)}, in ${n} slots` : fixtureWord(p));
+    bits.push(`Fed ${words.join(" and ")}`);
+  } else bits.push("Fed words only — no input picture");
+  if (ask.mask) bits.push("a mask over the centre of the picture");
+  if (ask.mesh) bits.push(`${fixtureWord(ask.mesh)} to work on`);
+  return bits.join(", ") + ".";
+}
+
+// One member of the comparison grid: its name, its verdict, the facts
+// comparison needs, and what its last run kept — at a size where the
+// outputs can actually be told apart.
+function compareCell(row) {
+  const e = row.entry;
+  const kids = [h("div", { class: "row between" }, h("b", {}, row.label),
+    h("span", { class: "row" },
+      row.flagged ? h("span", { class: "badge flagged" }, "Flagged for a look") : null,
+      h("span", { class: "badge " + row.state }, stateWord(row.state))))];
+  if (e) {
+    const facts = [];
+    if (e.seconds !== null && e.seconds !== undefined) facts.push(`took ${duration(e.seconds)}`);
+    if (e.vram_mib) facts.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
+    facts.push(`last run ${when(e.at)}${e.machine ? ` on ${e.machine}` : ""}`);
+    kids.push(h("p", { class: "small muted" }, facts.join(" · ")));
+    if ((e.artifacts || []).length) kids.push(...e.artifacts.map((r) => artifactView(r)));
+    else kids.push(h("p", { class: "small muted" }, "The last run kept no output."));
+  } else if (row.state === "skipped")
+    kids.push(h("p", { class: "small muted" }, "Skipped — its row below says why."));
+  else kids.push(h("p", { class: "small muted" }, "Not run yet on this PC."));
+  return h("div", { class: "compare-cell" }, kids);
+}
+
+function compareGroup(key, ask, rows, skipReasons, open, onNotes) {
+  const passed = rows.filter((r) => r.state === "pass").length;
+  const failed = rows.filter((r) => r.state === "fail").length;
+  const bits = [`Same ask · ${rows.length} models`];
+  if (passed) bits.push(`${passed} passed`);
+  if (failed) bits.push(`${failed} failed`);
+  const askKids = [];
+  if (ask.prompt) askKids.push(h("p", { class: "small smoke-prompt" }, ask.prompt));
+  if (ask.negative) askKids.push(h("p", { class: "small muted" }, `Not this: ${ask.negative}`));
+  askKids.push(h("p", { class: "small muted" }, methodLine(ask)));
+  // The group's shared inputs: every member was fed the same media (the
+  // ask's pictures, mask and mesh are part of what makes the group), so
+  // they show once, here — the first member that recorded them stands
+  // for all, its copies being of the same fixtures. A group whose
+  // members all predate input recording says so in plain words; the
+  // member rows do not repeat either way.
+  const withInputs = rows.find((r) => r.entry && (r.entry.inputs || []).length);
+  if (withInputs) askKids.push(inputsBlock("What they were all given", withInputs.entry.inputs));
+  else if (rows.some((r) => r.expects_inputs && r.entry && r.entry.inputs === undefined))
+    askKids.push(h("p", { class: "small muted" },
+      "The reference media wasn't recorded for these runs — only runs since inputs started being kept carry it."));
+  return h("details", { class: "smoke-group", "data-group": key, open: open || undefined },
+    h("summary", {}, bits.join(" · ")),
+    h("div", { class: "smoke-ask" }, askKids),
+    h("div", { class: "compare-grid" }, rows.map((r) => compareCell(r))),
+    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, onNotes, true))));
+}
+
+// A category's contents: comparison groups and single rows, in the order
+// the rows arrive — a group renders where its first member sits, and the
+// first group of an open-by-default category starts open with it.
+function categoryKids(key, rows, skipReasons, openCategory, onNotes) {
+  const byKey = new Map();
+  for (const r of rows) {
+    const k = askKey(r);
+    if (k) {
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(r);
+    }
+  }
+  const kids = [];
+  const done = new Set();
+  let groups = 0, openedGroup = false;
+  for (const r of rows) {
+    const k = askKey(r);
+    if (k && byKey.get(k).length > 1) {
+      if (done.has(k)) continue;
+      done.add(k);
+      groups += 1;
+      const open = openCategory && !openedGroup;
+      openedGroup = true;
+      kids.push(compareGroup(`${key}/compare:${groups}`, byKey.get(k)[0].ask,
+        byKey.get(k), skipReasons, open, onNotes));
+    } else kids.push(caseRow(r, skipReasons, onNotes));
+  }
+  return kids;
+}
+
 function category(key, label, rows, skipReasons, open, onNotes) {
   const passed = rows.filter((r) => r.state === "pass").length;
   const failed = rows.filter((r) => r.state === "fail").length;
@@ -340,7 +467,7 @@ function category(key, label, rows, skipReasons, open, onNotes) {
   if (failed) bits.push(`${failed} failed`);
   return h("details", { class: "card verify-group", "data-group": key, open: open || undefined },
     h("summary", {}, bits.join(" · ")),
-    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, onNotes))));
+    h("div", { class: "list" }, categoryKids(key, rows, skipReasons, open, onNotes)));
 }
 
 function smokePage(d, onNotes) {
@@ -376,7 +503,8 @@ function smokePage(d, onNotes) {
         "They run from the PC with dd smoke, or in the background when the card is idle. " +
         "Each run keeps what it was given and what it made, below, so a verdict can be checked by eye " +
         "against both — and, folded beside it, " +
-        "what was asked, so the result can be judged against its prompt. If your eye disagrees " +
+        "what was asked, so the result can be judged against its prompt. Cases that were asked the same " +
+        "thing sit together in a comparison group, so the models can be judged against each other. If your eye disagrees " +
         "with a verdict, leave a note on the result, or flag it for a look."),
       h("div", { class: "count-pills" },
         d.flagged ? h("span", { class: "chip" }, `${d.flagged} flagged for a look`) : null,

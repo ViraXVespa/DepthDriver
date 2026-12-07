@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from depthdriver.config.load import Game
+from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.backends import INDEX_SCHEMA, _marks_rows, _read, _write, make_backend
 
 SCHEMA = "dd.subject/1"
@@ -383,6 +384,12 @@ class Store:
         pack_contract(doc, exported, chosen)
         if hard and bypass_hard:
             exported["bypassed"] = hard
+        # The export is the game contract (docs/EXPORT.md): what is written
+        # must fit the published schemas, so a shape drift fails here, where
+        # it is produced, instead of in the game's reader.
+        problems = validate_schema(exported, "export", f"export of {doc['id']}")
+        if problems:
+            raise ValueError("the export does not fit the export contract: " + "; ".join(problems[:3]))
         _write(self.lay.export / doc["type"] / f"{doc['id']}.json", exported)
         index_path = self._export_index_path()
         index = _read(index_path) if index_path.is_file() else {"schema": EXPORT_INDEX_SCHEMA, "subjects": []}
@@ -390,6 +397,9 @@ class Store:
             raise ValueError(f"invalid export index: {index_path}")
         index["subjects"] = sorted([r for r in index["subjects"] if r["id"] != doc["id"]]
                                    + [{"id": doc["id"], "type": doc["type"], "name": doc["name"], "exported_at": stamp}], key=lambda r: r["id"])
+        problems = validate_schema(index, "export-index", "export index")
+        if problems:
+            raise ValueError("the export index does not fit the export contract: " + "; ".join(problems[:3]))
         _write(index_path, index)
         doc["exported_at"] = stamp
         self.save(doc, propagate=False)
