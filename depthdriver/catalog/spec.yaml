@@ -343,6 +343,38 @@ items:
     and the proof is exact, so it covers hard-edged (feather 0) sets.
   milestone: M10
   roadmap_only: true
+- id: verify-notproven
+  title: "Verify additions: notProven list + QA checklist taxonomy rows"
+  needs: none
+  area: studio
+  priority: medium
+  status: done
+  want: >-
+    Verify is where DepthDriver's trust lives, and two audit findings make
+    it say more honestly what it knows (thank-you-repos audit 2026-12-06
+    §1 technique 5 and §5 technique 2). The `notProven` list
+    (agent-sprite-forge, MIT — Copyright (c) 2026 0x0funky; its QA
+    envelope's rule is that numeric QA is not visual approval): every check
+    result carries an explicit list, in plain words, of what passing it
+    did not establish — the shared helper in core/notproven.py, carried by
+    `dd check`'s run_check, picture reviews, the Verify-shaped tile
+    checkers (seam proof, WFC layout check) and the studio Verify list,
+    and shown plainly on the Verify screen and on check-result cards; a
+    checker that declares no list still gets an honest generic entry
+    rather than silence. The QA checklist taxonomy (GameFactory-3A,
+    Apache-2.0 — taxonomy text only, no model weights or model-zoo
+    content): the trait checklists gain the facing/orientation, plausible
+    scale and attachment-point rows (held items sit in hands, parts join
+    where they should, feet rest on the floor) as checker traits in the
+    existing format — checklist rows plus fix-library wording — so the
+    checker-miss flow refines them like any other trait, and checker-miss
+    reports gain the findings-log shape (symptom → owning layer → fix →
+    re-verified) as optional fields on the existing report: the symptom
+    was already the report's words and the trait/checker-said fields
+    already existed, so only layer, fix and reverified are new. Done
+    2026-12-06 (this PR).
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none

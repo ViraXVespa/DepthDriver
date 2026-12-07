@@ -54,6 +54,8 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from depthdriver.core.notproven import SEAM_PROOF_NOT_PROVEN, not_proven
+
 from . import wang, wfc
 
 _NOTICE = ("Seam-proof approach adapted from agent-sprite-forge by 0x0funky "
@@ -238,16 +240,19 @@ def prove_tiles(kind: str, tiles: dict[int, Image.Image], first, second) -> dict
     missing = [m for m in wanted if m not in tiles]
     if missing:
         return {"ok": False, "fail": True, "checked": 0, "kind": kind,
+                "notProven": not_proven(SEAM_PROOF_NOT_PROVEN),
                 "message": f"this set is missing {len(missing)} tile{'s' if len(missing) != 1 else ''} "
                            f"(mask{'s' if len(missing) != 1 else ''} {', '.join(str(m) for m in missing)}), "
                            "so there is nothing complete to prove"}
     sizes = {tiles[m].size for m in wanted}
     if len(sizes) != 1 or sizes.pop()[0] != tiles[wanted[0]].height:
         return {"ok": False, "fail": True, "checked": 0, "kind": kind,
+                "notProven": not_proven(SEAM_PROOF_NOT_PROVEN),
                 "message": "the tiles are not all the same square size, so they cannot be assembled"}
     size = tiles[wanted[0]].width
     if size < 3:
         return {"ok": False, "fail": True, "checked": 0, "kind": kind,
+                "notProven": not_proven(SEAM_PROOF_NOT_PROVEN),
                 "message": "tiles must be at least 3 px square to have an edge and an interior to prove"}
     order = {m: i for i, m in enumerate(wanted)}
     tile_arrays = np.stack([np.asarray(tiles[m].convert("RGBA"), dtype=np.uint8) for m in wanted])
@@ -325,6 +330,7 @@ def prove_tiles(kind: str, tiles: dict[int, Image.Image], first, second) -> dict
             "size": size, "pixels_compared": pixels, "neighbourhoods_failed": failed,
             "seam_errors": seam_errors, "interior_errors": interior_errors,
             "shapes": shape_counts, "plateau": plateau, "failures": failures[:5],
+            "notProven": not_proven(SEAM_PROOF_NOT_PROVEN),
             "message": message}
 
 
