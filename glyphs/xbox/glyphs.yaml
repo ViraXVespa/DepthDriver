@@ -1,0 +1,182 @@
+# The Xbox button glyph set: prompt marks for the Xbox Wireless Controller
+# (Xbox Series X|S layout), drawn from the drawing specs below — original
+# artwork rendered by depthdriver/glyphs.py, never copied asset files.
+# Microsoft publishes the button names and identities (Xbox button, View
+# button, Menu button, Share button, LB/RB/LT/RT, sticks, D-pad) but no
+# public icon-geometry spec for third-party prompt art; the set follows
+# the published identities and the long-standing letter colours
+# (A green, B red, X blue, Y yellow) conservatively. The marks remain
+# Microsoft's trademarks; the set depicts button identities for prompts.
+schema: dd.glyphs/1
+id: xbox
+version: 1.0.0
+label: Xbox Wireless Controller
+short: Xbox
+about: Prompt glyphs for the Xbox Wireless Controller (Series X|S layout).
+sources:
+- title: "Microsoft, Xbox Wireless Controller button identities (Xbox Support: View, Menu, Share, Xbox button)"
+  governs: "Button names and which buttons exist on the controller."
+- title: "Microsoft input documentation (XInput / DirectInput button naming: A, B, X, Y, LB, RB, LT, RT, sticks, D-pad)"
+  governs: "The canonical names games read for each control."
+notes:
+- "No public Microsoft geometry or clear-space spec for prompt icons was found; geometry here is an original, conservative rendering of the published identities."
+- "Letter colours follow the published button colours: A green, B red, X blue, Y yellow. The hex values in the specs are this set's rendering of those colours, not a Microsoft-published hex spec."
+glyphs:
+- id: face-bottom
+  name: A button
+  position: bottom
+  about: "The letter A in its published green, on the dark button badge."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "A", x: 48, y: 50, size: 52, fill: "#76BC21", bold: true}
+- id: face-right
+  name: B button
+  position: right
+  about: "The letter B in its published red, on the dark button badge."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "B", x: 48, y: 50, size: 52, fill: "#E81123", bold: true}
+- id: face-left
+  name: X button
+  position: left
+  about: "The letter X in its published blue, on the dark button badge."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "X", x: 48, y: 50, size: 52, fill: "#0078D7", bold: true}
+- id: face-top
+  name: Y button
+  position: top
+  about: "The letter Y in its published yellow, on the dark button badge."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "Y", x: 48, y: 50, size: 52, fill: "#FFB900", bold: true}
+- id: bumper-left
+  name: LB
+  position: left shoulder
+  about: "The letters LB on a wide shoulder-button badge."
+  draw:
+  - {shape: rect, x: 4, y: 30, w: 88, h: 36, rx: 12, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "LB", x: 48, y: 49, size: 30, fill: "#F2F3F5", bold: true}
+- id: bumper-right
+  name: RB
+  position: right shoulder
+  about: "The letters RB on a wide shoulder-button badge."
+  draw:
+  - {shape: rect, x: 4, y: 30, w: 88, h: 36, rx: 12, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "RB", x: 48, y: 49, size: 30, fill: "#F2F3F5", bold: true}
+- id: trigger-left
+  name: LT
+  position: left trigger
+  about: "The letters LT on a tall trigger badge."
+  draw:
+  - {shape: rect, x: 4, y: 26, w: 88, h: 44, rx: 12, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "LT", x: 48, y: 49, size: 30, fill: "#F2F3F5", bold: true}
+- id: trigger-right
+  name: RT
+  position: right trigger
+  about: "The letters RT on a tall trigger badge."
+  draw:
+  - {shape: rect, x: 4, y: 26, w: 88, h: 44, rx: 12, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "RT", x: 48, y: 49, size: 30, fill: "#F2F3F5", bold: true}
+- id: stick-left
+  name: Left stick
+  position: left stick
+  about: "The left thumbstick, drawn as its dished round top."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 30, fill: "#2A2E35", stroke: "#101216", width: 3}
+  - {shape: circle, cx: 48, cy: 48, r: 19, fill: "#343943"}
+  - {shape: arc, cx: 48, cy: 48, r: 24, from: 195, to: 345, stroke: "#5A626E", width: 3}
+- id: stick-right
+  name: Right stick
+  position: right stick
+  about: "The right thumbstick, drawn as its dished round top."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 30, fill: "#2A2E35", stroke: "#101216", width: 3}
+  - {shape: circle, cx: 48, cy: 48, r: 19, fill: "#343943"}
+  - {shape: arc, cx: 48, cy: 48, r: 24, from: 195, to: 345, stroke: "#5A626E", width: 3}
+- id: stick-left-press
+  name: Left stick button
+  position: left stick press
+  about: "The left thumbstick with a press chevron: click the stick in."
+  draw:
+  - {shape: circle, cx: 48, cy: 40, r: 25, fill: "#2A2E35", stroke: "#101216", width: 3}
+  - {shape: circle, cx: 48, cy: 40, r: 15, fill: "#343943"}
+  - {shape: poly, points: [[36, 72], [48, 83], [60, 72]], stroke: "#F2F3F5", width: 6}
+- id: stick-right-press
+  name: Right stick button
+  position: right stick press
+  about: "The right thumbstick with a press chevron: click the stick in."
+  draw:
+  - {shape: circle, cx: 48, cy: 40, r: 25, fill: "#2A2E35", stroke: "#101216", width: 3}
+  - {shape: circle, cx: 48, cy: 40, r: 15, fill: "#343943"}
+  - {shape: poly, points: [[36, 72], [48, 83], [60, 72]], stroke: "#F2F3F5", width: 6}
+- id: dpad
+  name: D-pad
+  position: directional pad
+  about: "The directional pad as one cross."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#22252B", stroke: "#3A3F47", width: 2}
+- id: dpad-up
+  name: D-pad up
+  position: directional pad up
+  about: "The directional pad with the up arm lit."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#2A2E35"}
+  - {shape: rect, x: 37, y: 18, w: 22, h: 30, fill: "#F2F3F5"}
+- id: dpad-down
+  name: D-pad down
+  position: directional pad down
+  about: "The directional pad with the down arm lit."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#2A2E35"}
+  - {shape: rect, x: 37, y: 48, w: 22, h: 30, fill: "#F2F3F5"}
+- id: dpad-left
+  name: D-pad left
+  position: directional pad left
+  about: "The directional pad with the left arm lit."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#2A2E35"}
+  - {shape: rect, x: 18, y: 37, w: 30, h: 22, fill: "#F2F3F5"}
+- id: dpad-right
+  name: D-pad right
+  position: directional pad right
+  about: "The directional pad with the right arm lit."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#2A2E35"}
+  - {shape: rect, x: 48, y: 37, w: 30, h: 22, fill: "#F2F3F5"}
+- id: centre-left
+  name: View button
+  position: centre left
+  about: "Two overlapping squares, the View button's own mark."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: rect, x: 41, y: 29, w: 29, h: 23, rx: 4, fill: "#22252B", stroke: "#F2F3F5", width: 4}
+  - {shape: rect, x: 26, y: 43, w: 29, h: 23, rx: 4, fill: "#22252B", stroke: "#F2F3F5", width: 4}
+- id: centre-right
+  name: Menu button
+  position: centre right
+  about: "Three horizontal lines, the Menu button's own mark."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: line, x1: 32, y1: 38, x2: 64, y2: 38, stroke: "#F2F3F5", width: 5}
+  - {shape: line, x1: 32, y1: 48, x2: 64, y2: 48, stroke: "#F2F3F5", width: 5}
+  - {shape: line, x1: 32, y1: 58, x2: 64, y2: 58, stroke: "#F2F3F5", width: 5}
+- id: system
+  name: Xbox button
+  position: centre
+  about: "The Xbox sphere in its green, cut by the white X."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#107C10"}
+  - {shape: poly, points: [[34, 27], [48, 41], [62, 27], [69, 27], [54, 48], [69, 69], [62, 69], [48, 55], [34, 69], [27, 69], [42, 48], [27, 27]], fill: "#F2F3F5"}
+- id: share
+  name: Share button
+  position: centre below
+  about: "An arrow rising out of a tray, the Share button's own mark."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: line, x1: 48, y1: 62, x2: 48, y2: 33, stroke: "#F2F3F5", width: 5}
+  - {shape: poly, points: [[38, 43], [48, 31], [58, 43]], stroke: "#F2F3F5", width: 5}
+  - {shape: poly, points: [[31, 56], [31, 71], [65, 71], [65, 56]], stroke: "#F2F3F5", width: 5}
+- id: touchpad
+  name: Touch pad
+  missing: "Xbox controllers have no touch pad. Capture and system actions live on the Share and Xbox buttons; no Xbox button reports a touch surface, so there is no honest glyph for this prompt in this set."
