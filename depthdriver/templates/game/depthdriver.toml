@@ -9,7 +9,7 @@ wip = "depthdriver/wip"            # scratch (gitignored)
 export = "depthdriver/export"      # what the game reads
 
 [types]
-order = ["character", "npc", "enemy", "boss", "equipment", "item", "projectile", "decoration", "resource", "area", "building", "ui", "vfx", "lore"]
+order = ["character", "npc", "enemy", "boss", "equipment", "item", "projectile", "decoration", "resource", "area", "building", "ui", "vfx", "lore", "story-scene"]
 
 # Where subject records live. "sqlite" keeps them in one database file
 # (depthdriver/subjects.sqlite, committed like the records were); "files"
