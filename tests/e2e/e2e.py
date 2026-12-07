@@ -778,8 +778,16 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go("/build?show=setups")
         pg.wait_for_selector("text=Model picker")
         picker_text = pg.inner_text("#view").lower()
-        assert "smoke never run" in picker_text, "the model picker does not show smoke states"
-        assert "no smoke case" in picker_text, "a setup with no smoke case does not say so"
+        # Derive which smoke badges the picker should show from the API's own
+        # per-setup states instead of assuming a setup lacks a case: which
+        # workflows are saved changes as workflows land (frames-2d was the
+        # last unsaved one), and the badges must match the states either way.
+        states = {s["smoke"]["state"] for s in r.api("/info")[1]["registry"]["setups"].values()
+                  if s.get("smoke")}
+        assert ("smoke never run" in picker_text) == ("never" in states), \
+            "the model picker does not show the never-run smoke state"
+        assert ("no smoke case" in picker_text) == ("missing" in states), \
+            "the picker's no-smoke-case badge does not match the API's states"
         shot("53-build-setups-smoke", full=True)
     r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
