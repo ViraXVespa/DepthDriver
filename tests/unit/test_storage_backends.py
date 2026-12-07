@@ -116,6 +116,27 @@ class BackendParity(unittest.TestCase):
         finally:
             cleanup(root)
 
+    def test_close_lets_the_database_file_go(self):
+        """Store.close() releases the SQLite connection: the database file
+        can be deleted afterwards (on Windows an open file cannot), close
+        is idempotent, and the store reconnects on its next read. This is
+        what lets the smoke runner rebuild a scratch game whose studio
+        held the store open."""
+        root = game_with("sqlite")
+        try:
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            store.create("hero", "Hero", "hero")
+            db = db_path_for(game, Layout.real(game))
+            store.close()
+            store.close()  # idempotent
+            db.unlink()
+            self.assertFalse(db.exists())
+            self.assertEqual(store.list_subjects(), [])  # reconnected, empty
+            store.close()
+        finally:
+            cleanup(root)
+
     def test_files_store_writes_no_database(self):
         root = game_with("files")
         try:
