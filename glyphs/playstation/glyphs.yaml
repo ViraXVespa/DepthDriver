@@ -1,0 +1,201 @@
+# The PlayStation button glyph set: prompt marks for the DualSense
+# wireless controller (PS5 layout), drawn from the drawing specs below —
+# original artwork rendered by depthdriver/glyphs.py, never copied asset
+# files. Sony publishes the button names officially (Cross, Circle,
+# Triangle, Square, Create, Options, PS, touch pad, L1/R1/L2/R2, L3/R3,
+# directional buttons) but no public icon-geometry spec for third-party
+# prompt art; the set follows the published identities and the shapes'
+# long-standing colours (Triangle green, Circle red, Cross blue, Square
+# pink) conservatively. The marks remain Sony Interactive Entertainment's
+# trademarks; the set depicts button identities for prompts.
+schema: dd.glyphs/1
+id: playstation
+version: 1.0.0
+label: DualSense Wireless Controller
+short: PlayStation
+about: Prompt glyphs for the DualSense wireless controller (PS5 layout).
+sources:
+- title: "PlayStation Support, 'What are the controller button functions on PS5 consoles?' (playstation.com)"
+  governs: "Button names and functions: directional buttons, Create button, touch pad button, Options button, action buttons (Cross, Circle, Triangle, Square), sticks/R3/L3, PS button."
+- title: "Sony media release, DualSense Wireless Controller specifications (PS button, Create, Options, directional buttons, action buttons, R1/L1, R2/L2, left stick/L3, right stick/R3, touch pad button, MUTE button)"
+  governs: "The full button inventory of the controller."
+notes:
+- "No public Sony geometry or clear-space spec for prompt icons was found (depiction rules live in the partner programme); geometry here is an original, conservative rendering of the published identities."
+- "Shape colours follow the shapes' published colours: Triangle green, Circle red, Cross blue, Square pink. The hex values in the specs are this set's rendering of those colours, not a Sony-published hex spec."
+- "Sony prints no icon on the Options button; the three-line mark used here is the conventional prompt depiction of that button (as in PlayStation system menus), recorded as a convention, not a copied spec."
+- "The MUTE button is a system function (microphone mute), not a gameplay prompt, so it is not part of the canonical prompt set."
+glyphs:
+- id: face-bottom
+  name: Cross button
+  position: bottom
+  about: "The cross (an X) in its published blue, as an outline mark on the dark badge."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: line, x1: 36, y1: 36, x2: 60, y2: 60, stroke: "#2E7CD6", width: 8}
+  - {shape: line, x1: 60, y1: 36, x2: 36, y2: 60, stroke: "#2E7CD6", width: 8}
+- id: face-right
+  name: Circle button
+  position: right
+  about: "The circle in its published red, as an outline mark on the dark badge."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: circle, cx: 48, cy: 48, r: 15, stroke: "#EE4B5E", width: 7}
+- id: face-left
+  name: Square button
+  position: left
+  about: "The square in its published pink, as an outline mark on the dark badge."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: rect, x: 33, y: 33, w: 30, h: 30, stroke: "#EF7FA8", width: 7}
+- id: face-top
+  name: Triangle button
+  position: top
+  about: "The triangle in its published green, as an outline mark on the dark badge."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: line, x1: 48, y1: 31, x2: 64, y2: 60, stroke: "#35B558", width: 7}
+  - {shape: line, x1: 64, y1: 60, x2: 32, y2: 60, stroke: "#35B558", width: 7}
+  - {shape: line, x1: 32, y1: 60, x2: 48, y2: 31, stroke: "#35B558", width: 7}
+- id: bumper-left
+  name: L1 button
+  position: left shoulder
+  about: "The letters L1 on a wide shoulder-button badge."
+  draw:
+  - {shape: rect, x: 4, y: 30, w: 88, h: 36, rx: 12, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "L1", x: 48, y: 49, size: 30, fill: "#F2F3F5", bold: true}
+- id: bumper-right
+  name: R1 button
+  position: right shoulder
+  about: "The letters R1 on a wide shoulder-button badge."
+  draw:
+  - {shape: rect, x: 4, y: 30, w: 88, h: 36, rx: 12, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "R1", x: 48, y: 49, size: 30, fill: "#F2F3F5", bold: true}
+- id: trigger-left
+  name: L2 button
+  position: left trigger
+  about: "The letters L2 on a tall trigger badge."
+  draw:
+  - {shape: rect, x: 4, y: 26, w: 88, h: 44, rx: 12, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "L2", x: 48, y: 49, size: 30, fill: "#F2F3F5", bold: true}
+- id: trigger-right
+  name: R2 button
+  position: right trigger
+  about: "The letters R2 on a tall trigger badge."
+  draw:
+  - {shape: rect, x: 4, y: 26, w: 88, h: 44, rx: 12, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: text, text: "R2", x: 48, y: 49, size: 30, fill: "#F2F3F5", bold: true}
+- id: stick-left
+  name: Left stick
+  position: left stick
+  about: "The left stick, drawn as its dished round top."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 30, fill: "#2A2E35", stroke: "#101216", width: 3}
+  - {shape: circle, cx: 48, cy: 48, r: 19, fill: "#343943"}
+  - {shape: arc, cx: 48, cy: 48, r: 24, from: 195, to: 345, stroke: "#5A626E", width: 3}
+- id: stick-right
+  name: Right stick
+  position: right stick
+  about: "The right stick, drawn as its dished round top."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 30, fill: "#2A2E35", stroke: "#101216", width: 3}
+  - {shape: circle, cx: 48, cy: 48, r: 19, fill: "#343943"}
+  - {shape: arc, cx: 48, cy: 48, r: 24, from: 195, to: 345, stroke: "#5A626E", width: 3}
+- id: stick-left-press
+  name: L3 button
+  position: left stick press
+  about: "The left stick with a press chevron: the L3 button is the stick clicked in."
+  draw:
+  - {shape: circle, cx: 48, cy: 40, r: 25, fill: "#2A2E35", stroke: "#101216", width: 3}
+  - {shape: circle, cx: 48, cy: 40, r: 15, fill: "#343943"}
+  - {shape: poly, points: [[36, 72], [48, 83], [60, 72]], stroke: "#F2F3F5", width: 6}
+- id: stick-right-press
+  name: R3 button
+  position: right stick press
+  about: "The right stick with a press chevron: the R3 button is the stick clicked in."
+  draw:
+  - {shape: circle, cx: 48, cy: 40, r: 25, fill: "#2A2E35", stroke: "#101216", width: 3}
+  - {shape: circle, cx: 48, cy: 40, r: 15, fill: "#343943"}
+  - {shape: poly, points: [[36, 72], [48, 83], [60, 72]], stroke: "#F2F3F5", width: 6}
+- id: dpad
+  name: Directional buttons
+  position: directional buttons
+  about: "The directional buttons as one cross."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#22252B", stroke: "#3A3F47", width: 2}
+- id: dpad-up
+  name: Directional button up
+  position: directional buttons up
+  about: "The directional buttons with the up arm lit."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#2A2E35"}
+  - {shape: rect, x: 37, y: 18, w: 22, h: 30, fill: "#F2F3F5"}
+- id: dpad-down
+  name: Directional button down
+  position: directional buttons down
+  about: "The directional buttons with the down arm lit."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#2A2E35"}
+  - {shape: rect, x: 37, y: 48, w: 22, h: 30, fill: "#F2F3F5"}
+- id: dpad-left
+  name: Directional button left
+  position: directional buttons left
+  about: "The directional buttons with the left arm lit."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#2A2E35"}
+  - {shape: rect, x: 18, y: 37, w: 30, h: 22, fill: "#F2F3F5"}
+- id: dpad-right
+  name: Directional button right
+  position: directional buttons right
+  about: "The directional buttons with the right arm lit."
+  draw:
+  - {shape: poly, points: [[37, 18], [59, 18], [59, 37], [78, 37], [78, 59], [59, 59], [59, 78], [37, 78], [37, 59], [18, 59], [18, 37], [37, 37]], fill: "#2A2E35"}
+  - {shape: rect, x: 48, y: 37, w: 30, h: 22, fill: "#F2F3F5"}
+- id: centre-left
+  name: Create button
+  position: centre left
+  about: "Three separate bars radiating upward like rays, the Create button's own printed mark (checked against Sony's DualSense product photography)."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: line, x1: 48, y1: 56, x2: 48, y2: 29, stroke: "#F2F3F5", width: 7}
+  - {shape: line, x1: 35, y1: 52, x2: 27, y2: 33, stroke: "#F2F3F5", width: 7}
+  - {shape: line, x1: 61, y1: 52, x2: 69, y2: 33, stroke: "#F2F3F5", width: 7}
+- id: centre-right
+  name: Options button
+  position: centre right
+  about: "Three horizontal lines, the conventional prompt mark for the Options button (Sony prints no icon on the button itself)."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: line, x1: 32, y1: 38, x2: 64, y2: 38, stroke: "#F2F3F5", width: 5}
+  - {shape: line, x1: 32, y1: 48, x2: 64, y2: 48, stroke: "#F2F3F5", width: 5}
+  - {shape: line, x1: 32, y1: 58, x2: 64, y2: 58, stroke: "#F2F3F5", width: 5}
+- id: system
+  name: PS button
+  position: centre
+  about: "The PlayStation mark the PS button is shaped as, drawn as simple geometry: the standing P over its S base."
+  draw:
+  - {shape: circle, cx: 48, cy: 48, r: 45, fill: "#22252B", stroke: "#3A3F47", width: 2}
+  - {shape: rect, x: 42, y: 16, w: 9, h: 42, fill: "#F2F3F5"}
+  - {shape: poly, points: [[51, 16], [63, 20], [67, 27], [67, 35], [63, 42], [51, 45]], fill: "#F2F3F5"}
+  - {shape: poly, points: [[51, 25], [59, 27], [59, 35], [51, 37]], fill: "#22252B"}
+  - {shape: line, x1: 30, y1: 66, x2: 33, y2: 62.5, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 33, y1: 62.5, x2: 36, y2: 59.9, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 36, y1: 59.9, x2: 39, y2: 59, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 39, y1: 59, x2: 42, y2: 59.9, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 42, y1: 59.9, x2: 45, y2: 62.5, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 45, y1: 62.5, x2: 48, y2: 66, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 48, y1: 66, x2: 51, y2: 69.5, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 51, y1: 69.5, x2: 54, y2: 72.1, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 54, y1: 72.1, x2: 57, y2: 73, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 57, y1: 73, x2: 60, y2: 72.1, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 60, y1: 72.1, x2: 63, y2: 69.5, stroke: "#F2F3F5", width: 6}
+  - {shape: line, x1: 63, y1: 69.5, x2: 66, y2: 66, stroke: "#F2F3F5", width: 6}
+- id: touchpad
+  name: Touch pad button
+  position: centre
+  about: "The wide touch pad as an outlined plate: pressing it is the touch pad button."
+  draw:
+  - {shape: rect, x: 8, y: 29, w: 80, h: 38, rx: 9, fill: "#22252B", stroke: "#F2F3F5", width: 4}
+  - {shape: circle, cx: 48, cy: 48, r: 3, fill: "#F2F3F5"}
+- id: share
+  name: Share button
+  missing: "DualSense has no Share button (the DualShock 4 had one). Capture lives on the Create button (centre-left in this set), so there is no separate honest glyph for this prompt in this set."
