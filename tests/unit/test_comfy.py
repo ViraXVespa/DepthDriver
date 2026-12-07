@@ -126,6 +126,47 @@ class ClientNoServer(unittest.TestCase):
             c.queue({})
 
 
+class WaitCancel(unittest.TestCase):
+    def _client(self, calls: list, completed: bool = False):
+        def opener(req, timeout=0):
+            url = req if isinstance(req, str) else req.full_url
+            calls.append(url)
+            if "/history/p1" in url:
+                body = {"p1": {"status": {"completed": True}, "outputs": {}}} if completed else {}
+                return FakeResp(json.dumps(body).encode())
+            if url.endswith("/interrupt") or url.endswith("/free"):
+                return FakeResp(b"{}")
+            raise AssertionError(url)
+        return C.Client("http://stub", opener=opener)
+
+    def test_cancel_interrupts_and_raises_cancelled(self):
+        calls: list = []
+        c = self._client(calls)
+        with self.assertRaises(C.ComfyCancelled):
+            c.wait("p1", timeout=5, poll=0.01, cancelled=lambda: True)
+        self.assertTrue(any(u.endswith("/interrupt") for u in calls), calls)
+
+    def test_cancel_landing_as_the_run_completes_still_wins(self):
+        calls: list = []
+        c = self._client(calls, completed=True)
+        seen = {"n": 0}
+
+        def cancelled():
+            seen["n"] += 1
+            return seen["n"] > 1  # not yet at the poll check, yes by the time the run reports done
+
+        with self.assertRaises(C.ComfyCancelled):
+            c.wait("p1", timeout=5, poll=0.01, cancelled=cancelled)
+        self.assertTrue(any(u.endswith("/interrupt") for u in calls), calls)
+
+    def test_no_cancel_returns_the_finished_run(self):
+        calls: list = []
+        c = self._client(calls, completed=True)
+        item = c.wait("p1", timeout=5, poll=0.01, cancelled=lambda: False)
+        self.assertTrue(item["status"]["completed"])
+        self.assertFalse(any(u.endswith("/interrupt") for u in calls), calls)
+
+
 class Splice(unittest.TestCase):
     """S2's compile: saved workflows spliced into one, each step's picture feeding the next."""
 

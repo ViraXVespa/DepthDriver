@@ -45,6 +45,28 @@ class FakeComfy:
         return [path]
 
 
+class SlowComfy(FakeComfy):
+    """A run that never finishes on its own: its wait polls the cancelled callback, like
+    Client.wait does, and raises ComfyCancelled (after noting the interrupt) when it turns true."""
+
+    def __init__(self):
+        super().__init__()
+        self.waiting = threading.Event()
+        self.interrupts = 0
+
+    def wait(self, prompt_id, timeout=1200, poll=5, cancelled=None):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        self.waiting.set()
+        end = time.time() + 30
+        while time.time() < end:
+            if cancelled is not None and cancelled():
+                self.interrupts += 1
+                raise ComfyCancelled("Cancelled")
+            time.sleep(0.02)
+        raise AssertionError("nobody cancelled the slow run")
+
+
 def _queued_prompt(graph):
     return next(n["inputs"]["prompt"] for n in graph.values()
                 if isinstance(n, dict) and "prompt" in (n.get("inputs") or {}))
@@ -695,6 +717,31 @@ class Guards(unittest.TestCase):
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
         self.assertEqual(sorted(s["path"] for s in stills), sorted(job["result"]["outs"]))
 
+    def test_cancel_interrupts_a_running_generate(self):
+        api = make_api(self.game, False)
+        fake = SlowComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        code, job = w.call("POST", "/jobs", {"cmd": "generate", "subject": "gold", "step": "art", "args": {"count": 1}})
+        self.assertEqual(code, 200, job)
+        self.assertTrue(fake.waiting.wait(10), "the run never reached the wait")
+        code, out = w.call("POST", f"/jobs/{job['id']}/cancel", {})
+        self.assertEqual(code, 200, out)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["status"], "cancelled", job)
+        self.assertEqual(fake.interrupts, 1, "the cancel never reached the run's wait")
+        self.assertEqual(fake.runs, 0, "a cancelled run saved a picture")
+        self.assertEqual(w.pics("gold", "art"), [], "a cancelled run registered a picture")
+        self.assertEqual(w.bad, [])
+
     def test_generate_uses_adjusted_settings(self):
         api, fake = self._fake_api()
         w = Walk(api, "real")
@@ -1220,8 +1267,9 @@ class Verify(unittest.TestCase):
         self.assertEqual(v["total"], len(v["pending"]))
         self.assertGreater(len(v["pending"]), 0)
         self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action", "kind"})
-        self.assertEqual([p["key"] for p in v["plan"]], ["mcp-job-control"],
-                         "the one repo plan item waiting for confirmation is the MCP job control")
+        self.assertEqual([p["key"] for p in v["plan"]], [],
+                         "no repo plan item is waiting for confirmation: the MCP job control "
+                         "was the last one, and its real-run cancel check passed")
         for p in v["plan"]:
             self.assertTrue(p["title"] and p["about"] and p["how"], p)
         missing = {w["id"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"}
