@@ -716,6 +716,7 @@ items:
   needs: gpu
   area: hardware
   priority: high
+  status: done
   want: >-
     A setup's peak lives in exactly one place: `vram_mib` in workflows/catalog.yaml once a real run has
     measured it, `vram_est_mib` (the top of the estimate) until then. docs/VRAM.md and the hardware profiles
@@ -726,8 +727,10 @@ items:
     Turbo fp8, Wan 2.2 TI2V 5B and Qwen Image bf16 (15,485 MiB still, 15,790 MiB edit, measured 2026-12-07
     on the 16 GB card with its text encoder on the CPU — the "too big for the card" note it carried was
     never measured and turned out wrong, so the FUTURE-WORK item that waited for a bigger card is closed
-    by that measurement). Still estimates, and measurable on the 16 GB baseline card: Hunyuan3D 2.0
-    multi-view and turbo.
+    by that measurement) and Hunyuan3D 2.0 multi-view (6,216 MiB) and turbo (10,126 MiB), measured
+    2026-12-07 on the 16 GB card at their saved settings — the plain multi-view came in well under
+    its estimate; the turbo sat near the top of it. Nothing in this item's scope is still an
+    estimate: every setup the catalog carries now has a measured peak.
   milestone: M3
   roadmap_only: true
 - id: game-data
