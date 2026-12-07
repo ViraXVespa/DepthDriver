@@ -348,6 +348,49 @@ class SavedWorkflows(unittest.TestCase):
         self.assertEqual(refs["32"]["inputs"]["conditioning"], ["30", 0])
         self.assertEqual(refs["32"]["inputs"]["latent"], ["19", 0])
 
+    def test_krea_still_references_reach_the_text_encode(self):
+        # The Krea still wires its reference slots into the text encode the
+        # way the Krea edit file does. Given pictures, all three land on the
+        # encode; given none, the encode stands on clip + prompt alone and
+        # the multi-reference method still feeds the guider — a text-only
+        # run from the same saved file.
+        ui = W.load(WF / "still/krea2-turbo.json")
+        base = {"prompt": "A figure.", "negative": "", "seed": 3, "save": "dd/s",
+                "width": 512, "height": 512, "steps": 8}
+        api = W.to_api(ui, dict(base, image="a.png", image2="b.png", image3="c.png"))
+        enc = W.by_class(api, "TextEncodeQwenImageEditPlus")[0][1]
+        self.assertEqual(enc["inputs"]["image1"], ["20", 0])
+        self.assertEqual(enc["inputs"]["image2"], ["21", 0])
+        self.assertEqual(enc["inputs"]["image3"], ["22", 0])
+        api = W.to_api(ui, base)
+        self.assertEqual([n for n in api.values() if n["class_type"] == "LoadImage"], [])
+        enc = W.by_class(api, "TextEncodeQwenImageEditPlus")[0][1]
+        self.assertFalse(any(k.startswith("image") for k in enc["inputs"]))
+        method_id, _ = W.by_class(api, "FluxKontextMultiReferenceLatentMethod")[0]
+        guider = W.by_class(api, "CFGGuider")[0][1]
+        self.assertEqual(guider["inputs"]["positive"], [method_id, 0])
+
+    def test_zimage_still_control_chain_splices_out_without_a_picture(self):
+        # The Z-Image still's Fun ControlNet chain reads one reference
+        # picture. Given the picture, the chain stands between the sampling
+        # patch and the guidance; given none, the control node — a model
+        # pass-through left with no image — is spliced out and the guidance
+        # reads the patched model directly, so the file also runs text-only.
+        ui = W.load(WF / "still/zimage-turbo.json")
+        base = {"prompt": "A figure.", "negative": "", "seed": 3, "save": "dd/s",
+                "width": 512, "height": 512, "steps": 8}
+        api = W.to_api(ui, dict(base, image="a.png"))
+        ctl = W.by_class(api, "QwenImageDiffsynthControlnet")[0][1]
+        self.assertEqual(ctl["inputs"]["image"], ["11", 0])
+        self.assertEqual(ctl["inputs"]["model"], ["4", 0])
+        nag = W.by_class(api, "NAGuidance")[0][1]
+        self.assertEqual(nag["inputs"]["model"], ["14", 0])
+        api = W.to_api(ui, base)
+        self.assertEqual([n for n in api.values() if n["class_type"] == "QwenImageDiffsynthControlnet"], [])
+        self.assertEqual([n for n in api.values() if n["class_type"] == "ModelPatchLoader"], [])
+        nag = W.by_class(api, "NAGuidance")[0][1]
+        self.assertEqual(nag["inputs"]["model"], ["4", 0])
+
     def test_set_widgets_by_title(self):
         ui = W.load(WF / "review/qwen3-vl-int8.json")
         api = W.to_api(ui, {"image": "p.png", "prompt": "Name one color.", "save": "dd/r", "max_length": 16384},
