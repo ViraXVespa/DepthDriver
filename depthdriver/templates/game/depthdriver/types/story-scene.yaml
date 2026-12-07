@@ -1,0 +1,120 @@
+# Story scene: a DepthDriver starter type. dd init copied it; edit freely.
+schema: dd.type/1
+id: story-scene
+label: Story scene
+note: A custom-art scene — authored panels and a script the game plays
+steps:
+- id: details
+  fields:
+  - use: summary
+  - key: plays_once
+    label: Plays once
+    kind: bool
+    default: true
+    help: Most story scenes play a single time, when their moment comes.
+  - key: skippable
+    label: Skippable
+    kind: bool
+    default: true
+    help: The player can skip the scene. A scene that hides a loading wait is the usual exception.
+  - key: trigger
+    label: Trigger (condition key)
+    kind: text
+    help: The named condition the game checks to play this scene. DepthDriver records the name; the game owns what it means.
+- id: cast
+  fields:
+  - key: player_character
+    label: The player's character appears
+    kind: bool
+    default: false
+    help: The player character is a role in the scene, not a subject — there is no record for them when the scene is written. Link the fixed cast on the Links side instead; panels and beats say how the character is framed and when they speak.
+- id: panels
+  fields:
+  - key: panels
+    label: Panels
+    kind: table
+    required: true
+    help: One row per picture in the scene, in the order the beats use them. The description is what the panel's picture is made from.
+    columns:
+    - key: id
+      label: Panel id
+      kind: text
+    - key: description
+      label: What the picture shows
+      kind: long
+    - key: cast
+      label: Who is in it
+      kind: list
+      help: Subject ids of the cast in this panel, one per line.
+    - key: player
+      label: Player character framing
+      kind: choice
+      options:
+      - absent
+      - from-behind
+      - silhouette
+      - hands
+      - over-shoulder
+      - hooded
+      - slot
+      labels:
+        absent: Not in the picture
+        from-behind: Seen from behind
+        silhouette: Silhouette
+        hands: Hands and arms only
+        over-shoulder: Over a cast member's shoulder
+        hooded: Hooded or shadowed
+        slot: Character slot (layered panel)
+      default: absent
+      help: How the player's character is framed, so no panel has to match a created character's face. A slot panel is drawn in layers and the game places the character in it.
+    - key: framing
+      label: Framing
+      kind: text
+      help: The shot, in your own words — a wide establishing shot, a close two-shot, a detail.
+- id: script
+  fields:
+  - key: beats
+    label: Beats
+    kind: table
+    required: true
+    help: The scene as one ordered list — each beat is a panel plus what is said over it. Lines are dialogue keys; the words themselves live with the dialogue, never in the scene.
+    columns:
+    - key: panel
+      label: Panel
+      kind: text
+      help: A panel id. Leave blank when the line lands on the same panel as the beat before.
+    - key: speaker
+      label: Speaker
+      kind: subject
+      of:
+      - character
+      - npc
+    - key: player
+      label: Player speaks
+      kind: bool
+      help: Tick when the player character speaks this beat instead of a cast member.
+    - key: lines
+      label: Dialogue keys
+      kind: list
+      help: The dialogue keys spoken on this beat, in order, one per line.
+    - key: variant
+      label: Variant only
+      kind: text
+      help: Name of the variant this beat belongs to. Leave blank when the beat plays in every version.
+- id: variants
+  fields:
+  - key: variants
+    label: Variant panel sets
+    kind: table
+    help: Alternate versions of the scene, held as data on this record. Which one plays is the game's choice, by a condition key like the trigger.
+    columns:
+    - key: name
+      label: Name
+      kind: text
+    - key: when
+      label: Only when (condition key)
+      kind: text
+    - key: panels
+      label: Panels in this set
+      kind: list
+      help: Panel ids in this version of the scene, one per line.
