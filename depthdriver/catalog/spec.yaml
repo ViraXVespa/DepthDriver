@@ -181,6 +181,12 @@ items:
   needs: gpu
   want: On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
   milestone: M8
+- id: studio-audio-review
+  title: Studio audio review (audition + approve/mark)
+  needs: gpu
+  status: in-progress
+  want: The studio treats a generated sound as a first-class result, the way it treats a picture (settled requirement from the game's content-production design pass, Vira 2026-12-07; issue #261). A sound can be listened to where it surfaces — on the job page when its run finishes, and in place on its step — and approved or marked from its review screen through the same approvals machinery pictures use, including being placed onto the step that holds its sounds. Until this lands, approval on generated files outside the studio is the interim path. Semantic audio judging is not this item (that is the smoke review-layer extension, issue #259).
+  milestone: M8
 - id: multi-angle-gen
   title: Multi-angle views in one generation
   needs: gpu
