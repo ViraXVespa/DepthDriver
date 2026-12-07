@@ -271,6 +271,39 @@ def t_wfc_sample(a):
     return {**info, "outputs": [_save(out, _out(a, a.image, "wfc-sample"))]}
 
 
+def t_rewrite(a):
+    from . import rewrite
+    im = imgio.load(a.image)
+    try:
+        grid, report = rewrite.apply_brick(rewrite.grid_from_picture(im), a.brick, seed=a.seed)
+    except ValueError as exc:
+        raise Fail(str(exc)) from None
+    out = rewrite.grid_to_picture(grid, cell=a.cell)
+    return {**report, "grid": grid, "outputs": [_save(out, _out(a, a.image, "rewrite"))]}
+
+
+def t_marching(a):
+    from . import marching, rewrite
+    im = imgio.load(a.image)
+    points = rewrite.grid_from_picture(im)
+    try:
+        grid = marching.dress(points)
+    except ValueError as exc:
+        raise Fail(str(exc)) from None
+    first, second = _material(a.first) or (90, 120, 80), _material(a.second) or (140, 105, 60)
+    from . import wfc
+    outs = [_save(wfc.render_layout("wang-corner-16", grid, a.size, first, second, a.feather),
+                  _out(a, a.image, "marching"))]
+    res = {"kind": "wang-corner-16", "grid": grid, "check": wfc.check_layout("wang-corner-16", grid)}
+    if a.tileset:
+        out_dir = Path(a.out or _out(a, a.image, "marching")).parent
+        tres = out_dir / "tileset.tres"
+        tres.write_text(marching.tileset_for(grid, a.tileset, a.size, a.name_first, a.name_second), encoding="utf-8")
+        outs.append(str(tres))
+    res["outputs"] = outs
+    return res
+
+
 def t_seam_proof(a):
     from . import seamproof, wang
     kind = wang.check_kind(a.kind)
@@ -812,6 +845,26 @@ def _setup_wfc_sample(p):
     _out_flag(p)
 
 
+def _setup_rewrite(p):
+    _image(p)
+    _a(p, "--brick", default="layout-cleanup", choices=["layout-grow", "layout-retract", "layout-connect", "layout-smooth", "layout-sprinkle", "layout-cleanup"], help="the cleanup brick to run (default layout-cleanup, the whole recipe)")
+    _a(p, "--seed", type=int, default=1, help="the recorded seed the pass is run from (default 1)")
+    _a(p, "--cell", type=int, default=16, help="cell size, px, for the cleaned map picture (default 16)")
+    _out_flag(p)
+
+
+def _setup_marching(p):
+    _image(p)
+    _a(p, "--size", type=int, default=32, help="tile size in px for the dressed layout picture (default 32)")
+    _a(p, "--from", dest="first", help="the first material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--to", dest="second", help="the second material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--feather", type=float, default=0.0, help="blur the border between materials by this many px (default 0, hard edge)")
+    _a(p, "--tileset", metavar="RES_PATH", help="also write a Godot 4 TileSet for the dressed tiles; RES_PATH is where the sheet will be in the project (res://...)")
+    _a(p, "--name-first", default="first", help="terrain name of the first material in the TileSet")
+    _a(p, "--name-second", default="second", help="terrain name of the second material in the TileSet")
+    _out_flag(p)
+
+
 def _setup_seam_proof(p):
     _image(p, "image")
     _a(p, "--kind", default="wang-corner-16", choices=["seamless", "wang-corner-16", "wang-edge-16", "blob-47"], help="the set in the atlas (default wang-corner-16)")
@@ -1053,6 +1106,8 @@ tool("Key and tiles", "plate", "repaint a flat background as one exact colour. N
 tool("Key and tiles", "wang", "the tiles, masks and sheet of a Wang or blob tile set for two materials. Not for generating a layout of tiles, use wfc", t_wang, _setup_wang)
 tool("Key and tiles", "wfc", "collapse a seed-driven layout of Wang or blob tiles that all fit, from their peering bits. Not for making the tile set itself, use wang", t_wfc, _setup_wfc)
 tool("Key and tiles", "wfc-sample", "grow a larger field from one sample picture, where every small neighbourhood occurs in the sample", t_wfc_sample, _setup_wfc_sample)
+tool("Key and tiles", "rewrite", "clean up a painted region map with a rewrite-rule brick (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe), reproducible from its recorded seed. Not for laying tiles out, use wfc; not for dressing a map into tiles, use marching", t_rewrite, _setup_rewrite)
+tool("Key and tiles", "marching", "dress a painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export. Not for cleaning a layout up first, use rewrite; not for making the tile set itself, use wang", t_marching, _setup_marching)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))

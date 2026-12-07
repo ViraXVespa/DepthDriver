@@ -412,6 +412,47 @@ items:
     picture while its job result and op carry the full per-colour table.
   milestone: M10
   roadmap_only: true
+- id: rewrite-rule-bricks
+  title: Rewrite-rule cleanup bricks + marching-squares map step
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    WFC (wfc-tile-layout) gives locally-consistent layouts; the
+    thank-you-repos audit 2026-12-06 §3 techniques 1, 2 and 5 describes
+    the proven companion (MarkovJunior, MIT — Copyright (c) 2022 Maxim
+    Gumin; idioms and rule shapes adapted with the notice kept in
+    imaging/rewrite.py, the C# interpreter not ported, and no
+    third-party-credited model files copied — the rule sets are
+    DepthDriver's own): small named rewrite-rule passes over a
+    tile-index grid, plus its `map` node as a marching-squares dressing
+    step. Done 2026-12-06 (this PR): imaging/rewrite.py, a data-driven
+    engine whose rules are authored pattern in/out data (same-size
+    replacements, wildcards, per-rule probability, symmetry expansion
+    declared per pass), and the first real in-repo bricks — layout-grow,
+    layout-retract, layout-connect, layout-smooth, layout-sprinkle, and
+    layout-cleanup composing them in the reference recipe's shape
+    (connectivity, extra loops, growth, smoothing, dead-end retraction)
+    — each a dd.bricks/1 brick.yaml with its rules as a rules.yaml
+    beside it, versioned, includable via include:, and listed by the
+    brick list tooling; the layout-rules and marching-squares ops and
+    the dd img rewrite / marching tools run them over painted region
+    maps, deterministically per recorded seed. The marching-squares
+    step (imaging/marching.py) maps each 2x2 binary neighbourhood to
+    its dressed wang-corner tile through a data table authored as six
+    canonical neighbourhoods and expanded under rotations to all 16,
+    feeding the existing wang TileSet export. Judgment calls, flagged
+    in the PR: bricks.md's brick format has no symmetry field, so the
+    symmetry declaration lives in each brick's rule-set file (the data
+    it expands), not in the brick record; and connect bridges one-cell
+    gaps (the local-rule form of the connectivity pass) rather than
+    searching whole components, which is the observe/inference item the
+    audit marks as later work. Out of scope, as the audit marks them:
+    drawn before/after PNG rule authoring, observe/inference
+    global-goal constraints, and the full MarkovJunior language.
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none

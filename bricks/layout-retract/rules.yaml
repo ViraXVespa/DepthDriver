@@ -1,0 +1,15 @@
+# The dead-end retraction pass: a filled cell with exactly one filled
+# orthogonal neighbour is emptied, pass after pass, so spurs shorten from
+# their tips until no dead end is left. See layout-grow/rules.yaml for the
+# pattern notation and attribution.
+schema: dd.rewrite-rules/1
+id: layout-retract
+symbols: {".": 0, "#": 1}
+passes:
+- mode: all
+  repeats: 32
+  symmetry: rotations
+  rules:
+  # a dead end pointing east: only its east neighbour is filled
+  - in:  ["?.?", ".##", "?.?"]
+    out: ["???", "?.?", "???"]

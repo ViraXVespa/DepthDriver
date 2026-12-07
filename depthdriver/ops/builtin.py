@@ -266,6 +266,35 @@ def _wfc_layout(ctx, im, kind, second, second_color, width, height, seed, size, 
     return out, {"kind": kind, "seed": layout["seed"], "attempts": layout["attempts"], "grid": layout["grid"]}
 
 
+@op("layout-rules", "Clean up a layout with rewrite rules", "Run one of the layout cleanup bricks (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe) over this painted region map: white cells are filled, everything else is empty, one pixel is one cell. The rules are the brick's authored data, expanded under their declared symmetry, and the result is reproducible from its recorded seed.", G, [
+    P("brick", "choice", "layout-cleanup", "the cleanup brick to run", ("layout-grow", "layout-retract", "layout-connect", "layout-smooth", "layout-sprinkle", "layout-cleanup")),
+    P("seed", "int", 1, "the recorded seed the pass is run from"),
+    P("cell", "int", 16, "cell size, px, for the cleaned map picture")], cli="dd img rewrite")
+def _layout_rules(ctx, im, brick, seed, cell):
+    from depthdriver.imaging import rewrite
+    try:
+        grid, report = rewrite.apply_brick(rewrite.grid_from_picture(im), brick, seed=seed)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return rewrite.grid_to_picture(grid, cell=cell), {**report, "grid": grid}
+
+
+@op("marching-squares", "Dress a region map into tiles", "Dress this painted region map (white = second material, one pixel per tile corner) into wang-corner tiles by the marching-squares table: each 2x2 neighbourhood of corners becomes the tile of exactly those corners, and the dressed layout feeds the wang TileSet export. The picture is the first material.", G, [
+    P("second", "path", None, "the second material: a picture file (or give second_color)"), P("second_color", "color", None, "the second material as a flat colour"),
+    P("size", "int", 32, "tile size, px"), P("feather", "float", 0.0, "blur the border between materials by this many px")], cli="dd img marching")
+def _marching_squares(ctx, im, second, second_color, size, feather):
+    from depthdriver.imaging import marching, rewrite, wfc
+    if not second and not second_color:
+        raise OpError("marching-squares: give second (a picture) or second_color")
+    points = rewrite.grid_from_picture(im)
+    try:
+        grid = marching.dress(points)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    out = wfc.render_layout("wang-corner-16", grid, size, im, _load(second) if second else second_color, feather)
+    return out, {"kind": "wang-corner-16", "grid": grid}
+
+
 @op("wfc-sample", "Grow a field from a sample", "Grow a larger field from this sample picture: every pattern-sized neighbourhood of the result occurs in the sample, and periodic output tiles by construction. Reproducible from its recorded seed; a sample with no completion is refused in plain words.", G, [
     P("width", "int", 24, "output width, cells"), P("height", "int", 24, "output height, cells"),
     P("pattern", "int", 3, "pattern size"), P("seed", "int", 1, "the recorded seed the field is collapsed from"),
