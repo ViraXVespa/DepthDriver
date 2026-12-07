@@ -27,7 +27,7 @@ actions:
     prompt: false
     workflow_kind: review
     family: vision
-    wired: false
+    wired: true
     port: M4
     inputs: a local picture, or a picture already stored on the subject
     fields: []
@@ -61,7 +61,7 @@ actions:
     prompt: true
     workflow_kind: review
     family: vision
-    wired: false
+    wired: true
     port: M4
     prepare: true
     inputs: start picture, checklist role, the step's recipe
@@ -95,7 +95,7 @@ actions:
     prompt: false
     workflow_kind: review
     family: vision
-    wired: false
+    wired: true
     port: M4
     prepare: true
     inputs: picture, checklist role
@@ -853,7 +853,7 @@ actions:
     prompt: false
     workflow_kind: review
     family: vision
-    wired: false
+    wired: true
     port: M4
     prepare: true
     fields:

@@ -115,6 +115,23 @@ class Parse(unittest.TestCase):
             R.parse_review(reply({"a": True, "z": True}), ["a"])
         self.assertEqual(R.kept_checks(json.dumps({"checks": [{"id": "/no_think", "pass": True}, {"id": "a", "pass": True}]}), ["a"])["a"]["pass"], True)
 
+    def test_decorated_check_id_is_straightened(self):
+        # The live model answered "background_magenta" for the magenta check
+        # (found by the Batch 1 live smoke): the row is kept under the asked id,
+        # with the model's own verdict and reason.
+        text = json.dumps({"checks": [{"id": "background_magenta", "pass": False, "reason": "purple, not magenta"},
+                                       {"id": "one_thing", "pass": True, "reason": ""}]})
+        got = R.kept_checks(text, ["one_thing", "magenta"])
+        self.assertEqual(got["magenta"], {"id": "magenta", "pass": False, "reason": "purple, not magenta"})
+        # An ambiguous decoration (two missing checks are parts of it) still refuses.
+        with self.assertRaises(ValueError):
+            R.kept_checks(json.dumps({"checks": [{"id": "no_text_or_border", "pass": True}]}),
+                          ["no_text", "no_border"])
+        # A decoration of a check that was also answered plainly still refuses.
+        with self.assertRaises(ValueError):
+            R.kept_checks(json.dumps({"checks": [{"id": "magenta", "pass": True},
+                                                  {"id": "background_magenta", "pass": True}]}), ["magenta"])
+
     def test_json_in_thinking_trace(self):
         self.assertEqual(json.loads(R.reply_text("", 'thinking... {"checks": []} done'))["checks"], [])
 

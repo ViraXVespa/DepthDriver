@@ -275,7 +275,21 @@ def kept_checks(text: str, expected: list[str]) -> dict[str, dict]:
         if not isinstance(reason, str):
             raise ValueError(f"check {row['id']} reason must be a string")
         by_id[row["id"]] = {"id": row["id"], "pass": row["pass"], "reason": reason.strip()}
+    # A model sometimes decorates the id it was given (background_magenta for the
+    # magenta check). Map a stray id onto the one still-missing check whose name is
+    # a whole part of it, when the mapping is unambiguous — the verdict and reason
+    # stay the model's own; only the label is straightened.
     extra = [cid for cid in by_id if cid not in allowed]
+    claimed: set[str] = set()
+    for cid in list(extra):
+        parts = re.split(r"[^a-z0-9]+", cid.lower())
+        hits = [e for e in expected if e not in by_id and e not in claimed and e.lower() in parts]
+        if len(hits) == 1:
+            row = by_id.pop(cid)
+            row["id"] = hits[0]
+            by_id[hits[0]] = row
+            claimed.add(hits[0])
+            extra.remove(cid)
     if extra:
         missing = [cid for cid in expected if cid not in by_id]
         raise ValueError(f"check ids missing={missing} extra={extra}")
