@@ -286,6 +286,97 @@ class DerivationTests(unittest.TestCase):
                     seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
                 self.assertTrue(plan.api, case.id)
 
+    def test_body_and_smooth_cases_declare_sane_bands(self):
+        """The two cases judged by the body step's proportion gates declare
+        their own ranges, in the form's shape (picked names plus the bands
+        group) — the walk's sample fill pins every band to exactly 1, which
+        no build can measure, so a case that left its gates to the fill
+        would fail every build for a reason that says nothing about the
+        build. Both cases declare the same ranges, and every bound pair in
+        them has room inside it."""
+        from depthdriver.drivers import proportion
+
+        body = self.by_id["action:body"].run["data"]
+        smooth = self.by_id["action:smooth"].run["data"]
+        self.assertEqual(body, smooth)
+        self.assertEqual(body["measures"], ["head", "thigh", "calf"])
+        gates = proportion.gates_for(body)
+        rows = {(m["id"], m["view"]): m for m in gates["measures"]}
+        self.assertEqual((rows[("head", "front")]["min"], rows[("head", "front")]["max"]), (0.5, 1.5))
+        self.assertEqual((rows[("head", "side")]["min"], rows[("head", "side")]["max"]), (0.75, 2.2))
+        self.assertEqual(rows[("thigh", "front")]["max"], 0.8)
+        self.assertEqual(rows[("thigh", "side")]["max"], 1.1)
+        self.assertEqual(rows[("calf", "front")]["max"], 0.6)
+        self.assertEqual(rows[("calf", "side")]["max"], 0.9)
+        for row in gates["measures"]:
+            if "min" in row and "max" in row:
+                self.assertLess(row["min"], row["max"], row)
+
+    def test_the_body_cases_gates_still_bite(self):
+        """The declared gates pass a figure in plain proportions and refuse
+        a wrong shape: the strip fixture — every width the same, and no
+        side view to measure — fails on its front thigh and calf alone."""
+        from depthdriver.drivers import proportion
+        from depthdriver.mesh import glb
+
+        def box_figure(path):
+            """Boxes in the proportion tests' synthetic-figure proportions
+            (head 40, chest 36, thigh 14 on a 320-tall figure), no arm
+            raised: a plainly proportioned standing figure."""
+            import numpy as np
+
+            boxes = [
+                (0.0, 2.75, 0.0, 0.40, 0.58, 0.40),    # head
+                (0.0, 2.39, 0.0, 0.16, 0.30, 0.16),    # neck
+                (0.0, 1.95, 0.0, 0.36, 0.66, 0.36),    # torso
+                (-0.17, 0.95, 0.0, 0.14, 1.50, 0.14),  # leg
+                (0.17, 0.95, 0.0, 0.14, 1.50, 0.14),   # leg
+            ]
+            pts, faces = [], []
+            for cx, cy, cz, sx, sy, sz in boxes:
+                base = len(pts)
+                for dx in (-sx / 2, sx / 2):
+                    for dy in (-sy / 2, sy / 2):
+                        for dz in (-sz / 2, sz / 2):
+                            pts.append((cx + dx, cy + dy, cz + dz))
+                for a, b, c in ((0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5),
+                                (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6),
+                                (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)):
+                    faces.append((base + a, base + b, base + c))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            return glb.write_glb(path, np.array(pts, dtype=np.float32),
+                                 np.array(faces, dtype=np.uint64))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            made = fixtures.build(root / "fx")
+            gates = proportion.gates_for(self.by_id["action:body"].run["data"])
+            self.assertTrue(proportion.check_glb(box_figure(root / "figure.glb"), gates)["ok"])
+            strip = proportion.check_glb(made["mesh"], gates)
+            self.assertFalse(strip["ok"])
+            self.assertIn("thigh_thick", strip["front"]["failed"])
+            self.assertIn("calf_thick", strip["front"]["failed"])
+
+    def test_the_sample_fill_widens_a_collapsed_band_pair(self):
+        """The walk's fill must not pin a range to a point: a group's bound
+        pair that samples to one number (the bands fields carry no
+        defaults, so both ends sample to 1) is widened into a real range.
+        A lone bound, and a pair whose fields carry real defaults, are
+        left exactly as they sampled."""
+        bands = {"kind": "group", "fields": [
+            {"key": "front_head_min", "kind": "number"},
+            {"key": "front_head_max", "kind": "number"},
+            {"key": "front_thigh_max", "kind": "number"}]}
+        filled = runner_mod._sample(bands)
+        self.assertLess(filled["front_head_min"], 1)
+        self.assertGreater(filled["front_head_max"], 1)
+        self.assertEqual(filled["front_thigh_max"], 1)
+        real = {"kind": "group", "fields": [
+            {"key": "front_head_min", "kind": "number", "default": 0.75},
+            {"key": "front_head_max", "kind": "number", "default": 1.2}]}
+        self.assertEqual(runner_mod._sample(real),
+                         {"front_head_min": 0.75, "front_head_max": 1.2})
+
 
 class VerdictTests(unittest.TestCase):
     def setUp(self):
@@ -1109,6 +1200,46 @@ class RunnerFakeTests(unittest.TestCase):
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
 
+    def test_edit_case_records_the_card_it_was_given(self):
+        outcome = self._run("workflow:qwen-int8-edit")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome["results"][0])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8-edit"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
+                         [("The test card", "card.png")])
+        self.assertIsNotNone(artifacts_mod.locate(entry["inputs"][0], self.ledger_file))
+        self.assertEqual(entry["fail_inputs"], [])
+
+    def test_still_case_records_that_it_was_fed_nothing(self):
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertIn("inputs", entry)
+        self.assertEqual(entry["inputs"], [])
+
+    def test_refine_case_records_its_picture_and_mesh(self):
+        self._run("workflow:hi3d-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:hi3d-int8"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
+                         [("The picture it refined from", "silhouette.png"),
+                          ("The mesh it worked on", "figure-mesh.glb")])
+
+    def test_failing_case_keeps_what_it_was_given(self):
+        # The fake's output does not follow the guide, so the guide judge
+        # fails the run — and the failing run's guide is kept with it.
+        outcome = self._run("workflow:guide-redraw")
+        self.assertEqual(outcome["results"][0]["verdict"], "fail", outcome["results"][0])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:guide-redraw"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["fail_inputs"]],
+                         [("The guide it had to follow", "guide.png")])
+        self.assertIsNotNone(artifacts_mod.locate(entry["fail_inputs"][0], self.ledger_file))
+
+    def test_wang_case_records_what_its_setups_made(self):
+        self._run("action:wang")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:wang"]
+        self.assertTrue(entry["inputs"], entry)
+        self.assertTrue(all(r["role"] == "Made by a setup job, then fed to this action"
+                            for r in entry["inputs"]))
+        for ref in entry["inputs"]:
+            self.assertIsNotNone(artifacts_mod.locate(ref, self.ledger_file))
     def test_picture_operation_cases_pass(self):
         """The picture-operation cases end to end against the fake: the
         handlers are programmatic, so each runs for real in process and
@@ -1122,6 +1253,7 @@ class RunnerFakeTests(unittest.TestCase):
                                        progress=lambda s: None, scratch_base=self.base / "run")
         for row in outcome["results"]:
             self.assertEqual(row["verdict"], "pass", row)
+
 
     def test_skipped_case_is_reported_not_recorded(self):
         outcome = self._run("workflow:qwen-bf16")
@@ -1227,9 +1359,10 @@ class RunnerFakeTests(unittest.TestCase):
         case no longer dies on "this recipe has no views" — it runs into
         the handler. The measure gates it used to die on next are read
         correctly now (the gates take the form's picked names and bands),
-        so the recorded problem must be neither refusal: what remains is
-        downstream of both — the handler's own checks, judged against the
-        scratch subject's sample-filled data."""
+        and the case declares sane ranges of its own rather than the
+        sample fill's exactly-1 pin, so the recorded problem must be
+        neither refusal: what remains is downstream of both — the
+        handler's own checks."""
         outcome = self._run("action:smooth")
         row = outcome["results"][0]
         text = " ".join(row.get("problems") or [])
@@ -1243,8 +1376,10 @@ class RunnerFakeTests(unittest.TestCase):
         the walk — and the build reads the scratch subject's measures
         instead of refusing them: the recorded problem is neither
         "approve the 3D model first" nor the gates' old refusal. (In this
-        fake the build still keeps no mesh: the walk's sample-filled
-        bands pin every range to exactly 1, so no try passes them.)"""
+        fake the build still keeps no mesh — the fake mesh is a flat
+        strip whose side view has nothing to measure, so the walk's
+        build is refused there. The sample-filled bands it is judged
+        against are real ranges now, not the exactly-1 pin they were.)"""
         outcome = self._run("action:i2v")
         row = outcome["results"][0]
         text = " ".join(row.get("problems") or [])
@@ -1410,6 +1545,54 @@ class ArtifactTests(unittest.TestCase):
                                 ("..--..", "latest", "a.png")):
             with self.assertRaises(ValueError, msg=(key, slot, name)):
                 artifacts_mod.resolve(key, slot, name, self.ledger_file)
+
+    def _keep_inputs(self, verdict, labelled, prev=None):
+        return artifacts_mod.keep_inputs("workflow:demo", labelled, verdict, prev,
+                                         ledger_file=self.ledger_file)
+
+    def test_input_refs_carry_their_role_and_resolve(self):
+        fields = self._keep_inputs("pass", [("The test card", self._made("card.png")),
+                                            ("The mask", self._made("mask.png"))])
+        by_name = {r["name"]: r for r in fields["inputs"]}
+        self.assertEqual(by_name["card.png"]["role"], "The test card")
+        self.assertEqual(by_name["card.png"]["kind"], "image")
+        self.assertEqual(by_name["card.png"]["slot"], "inputs")
+        self.assertEqual(by_name["card.png"]["path"],
+                         "smoke-artifacts/workflow--demo/inputs/card.png")
+        self.assertTrue(artifacts_mod.file_url(by_name["mask.png"]).startswith("/api/studio/smoke-file?"))
+        got = artifacts_mod.resolve("workflow--demo", "inputs", "card.png", self.ledger_file)
+        self.assertEqual(got.name, "card.png")
+        self.assertEqual(fields["fail_inputs"], [])
+
+    def test_inputs_follow_the_output_retention_rule(self):
+        card = [("The test card", self._made("card.png"))]
+        failed = self._keep_inputs("fail", card)
+        self.assertEqual([r["name"] for r in failed["fail_inputs"]], ["card.png"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # An unjudged run replaces the latest inputs but leaves the kept
+        # failing ones in place.
+        unjudged = self._keep_inputs("unjudged", [("The guide it had to follow",
+                                                   self._made("guide.png"))], prev=failed)
+        self.assertEqual([r["name"] for r in unjudged["inputs"]], ["guide.png"])
+        self.assertEqual(unjudged["fail_inputs"], failed["fail_inputs"])
+        self.assertEqual(self._slot("inputs"), ["guide.png"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # A pass supersedes: the kept failing inputs go away.
+        passed = self._keep_inputs("pass", card, prev=unjudged)
+        self.assertEqual(passed["fail_inputs"], [])
+        self.assertEqual(self._slot("failing-inputs"), [])
+
+    def test_interrupted_run_carries_inputs_and_fed_nothing_records_empty(self):
+        first = self._keep_inputs("pass", [("The test card", self._made("card.png"))])
+        carried = self._keep_inputs("interrupted", None, prev=first)
+        self.assertEqual(carried["inputs"], first["inputs"])
+        self.assertEqual(carried["fail_inputs"], first["fail_inputs"])
+        self.assertEqual(self._slot("inputs"), ["card.png"])
+        # A run that was fed nothing records an empty list — a recorded
+        # fact, not a missing record — and the old copies go.
+        empty = self._keep_inputs("pass", [], prev=carried)
+        self.assertEqual(empty["inputs"], [])
+        self.assertEqual(self._slot("inputs"), [])
 
 
 class WatchFakeComfy(FakeComfy):

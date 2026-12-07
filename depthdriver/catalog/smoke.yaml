@@ -52,16 +52,59 @@ actions:
     setup:
       - {run: tile, args: {kind: floor}, approve: true}
       - {run: tile, args: {kind: path}, approve: true}
+  # The body build is judged by the subject's proportion gates, so the
+  # case declares them: its `data` replaces the step's sample-filled
+  # measures and bands (the proportion case below declares its own the
+  # same way). The picks are the ratio measures in the form's shape —
+  # picked names plus the bands group — so the build also proves the
+  # form's data reads as gates end to end. The ranges start from the
+  # proportion spec's own sane bands (the drivers/proportion.py example,
+  # pinned in its tests) and widen where a built mesh reads differently
+  # from a flat silhouette: the head floor drops to the proportion case's
+  # 0.5 (a plainly proportioned figure's head is about half its chest
+  # width), the head ceiling and calf ceiling rise past the coarse
+  # figure mesh's readings (its calf reads 0.37 against the silhouette
+  # bands' 0.32). A wrong-shaped build still fails: a head under half or
+  # over one-and-a-half times the chest, thighs or calves as wide as the
+  # chest, or a side view too blobby to measure at all. The ears flag is
+  # not picked — it takes no range, and whether a generated figure's
+  # silhouette shows ear lobes is a style question, not a build question.
   - action: body
     type: character
     step: body
     args: {mesh: hunyuan}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
     setup:
       - {run: generate, args: {count: 1}, approve: front}
+  # Smooth tunes its view pictures against the subject's gates and then
+  # builds through them, on this same step — so it declares the body
+  # case's ranges too, instead of the sample-filled bands that pin every
+  # range to exactly 1 and leave no try able to pass.
   - action: smooth
     type: character
     step: body
     args: {}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
   # The flatanim handler's own case: its strip ask (the Batch 6 prompt
   # shape) is exercised here, on the step that carries both the key
   # picture's generate and the action. The subject's Look names the effect
@@ -77,13 +120,11 @@ actions:
   # The i2v handler prepares a video seed from an approved still: the setup
   # makes that still on the body step (the animation step has no picture
   # action of its own) and approves it as the front view the seed fits.
-  # Known state: walking a character to the animation step crosses the
-  # body step's measure gates, which fail on the scratch subject's
-  # sample-filled measures ("measures[0] needs an id") — the same known
-  # finding that keeps action:body red, triaged separately. Until it is
-  # fixed this case records that fail on its way in; the runner's walk
-  # (generate, approve as front, build the body, approve the mesh) is in
-  # place, so the case reaches the handler as soon as the gates pass.
+  # Walking a character to the animation step crosses the body step, whose
+  # build the walk judges against the scratch subject's sample-filled
+  # measures: the sampler widens a band pair that samples to a single
+  # number into a real range, so the crossing build faces plausible
+  # ranges rather than the exactly-1 pin it used to record as its fail.
   - action: i2v
     type: character
     step: animation
@@ -162,8 +203,8 @@ actions:
     setup:
       - {run: generate, args: {count: 1}, approve: true}
   # Proportion checks the silhouette against gates the case itself
-  # declares (its `data` replaces the step's sample-filled measures, the
-  # known-broken fill the body case records).
+  # declares (its `data` replaces the step's sample-filled measures —
+  # the body and smooth cases above declare theirs the same way).
   - action: proportion
     type: character
     step: body
