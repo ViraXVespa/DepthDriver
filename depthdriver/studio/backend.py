@@ -160,9 +160,10 @@ def patch_workflow_prompt(ui: dict, plan: dict) -> bool:
 
 def finish_message(row: dict) -> str:
     lack = ", ".join(row.get("finish_missing") or [])
+    word = row.get("media_word") or "pictures"
     return {
-        "pending": f"Some pictures on {row['label']} still need your OK.",
-        "rejected": "Regenerate or hide the rejected pictures first.",
+        "pending": f"Some {word} on {row['label']} still need your OK.",
+        "rejected": f"Regenerate or hide the rejected {word} first.",
         "fields": f"Fill in: {lack}.",
         "empty": "Fill something in first.",
         "no_approved": "Approve at least one picture first.",
@@ -1585,8 +1586,15 @@ class Backend:
         step = str(body.get("step") or "") or None
         if step:
             target = self._step_row(doc, step)
-            if target["kind"] != "pictures":
-                raise ApiError(400, f"{target['label']} does not hold pictures.")
+            # A picture step holds every medium. A sound also belongs on the
+            # step that makes its sounds (a fields step: a sounds table and
+            # the sound action) — refusing that step strands a sound with
+            # nowhere to be placed.
+            holds = target["kind"] == "pictures" or (
+                current["kind"] == "sound" and "sound" in (target.get("actions") or []))
+            if not holds:
+                what = "sounds" if current["kind"] == "sound" else "pictures"
+                raise ApiError(400, f"{target['label']} does not hold {what}.")
             self.require_open(doc, step)
         if current.get("step"):
             self.require_open(doc, current["step"])
