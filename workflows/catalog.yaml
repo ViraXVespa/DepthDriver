@@ -334,7 +334,7 @@ workflows:
   vram_mib: null
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   nodes: [DDSeamlessTileModel, DDSeamlessVAEDecode]
-  note: "Seam pass built in (the dd_seamless_tile pack in comfy_nodes/, which ComfyUI needs in custom_nodes/): the model is patched so every sampling step rolls the latent by a new timestep-derived offset, and the decode is wrap-padded. Real confirmation pending — run it in ComfyUI and compare dd img seams verdicts with the seam nodes bypassed."
+  note: "Seam pass built in (the dd_seamless_tile pack in comfy_nodes/, which ComfyUI needs in custom_nodes/): the model is patched so every sampling step rolls the latent by a new timestep-derived offset, and the decode is wrap-padded. Confirmed on a real card 2026-12-07 (issue #128): verdict ok on both axes at 512 and 128, seeds 1234 and 777. The first confirmation run caught a crop bug in the decode node — it read the picture's height/width in the latent's axis order — fixed in the pack the same day."
 - id: wang-masked-edit
   kind: wang-tile
   needs: gpu

@@ -31,7 +31,7 @@ milestone_states:
   M3: in-progress
   M4: in-progress
   M5: in-progress
-  M6: in-progress
+  M6: done
   M7: in-progress
   M8: in-progress
   M9: planned
@@ -279,7 +279,22 @@ items:
   needs: gpu
   area: art
   priority: medium
+  status: done
   want: >-
+    Done 2026-12-07 (PR #151, issue #128). The real run compares the pass
+    in use and bypassed, and the pass now scores ok on both axes — after a
+    bug in the pass itself was found and fixed. The first confirmation
+    (issue #128) showed the vertical wrap getting worse with the pass
+    (ratio_y 3.8–7.0 at 512×512); isolating the halves (roll only, decode
+    only, and a VAE roundtrip on one fixed latent) put the damage in the
+    wrap-padded decode, which read the decoded picture's height and width
+    as its last two axes — but a ComfyUI picture is [batch, height, width,
+    channels], so it cropped the width by the vertical amount and left the
+    padded height in the picture for the workflow's scale node to squash
+    into the tile. Fixed in the pack and re-run on the reference card
+    (Qwen Image 2.1 int8, the issue's prompt): seeds 1234 and 777 at 512
+    and 128 all verdict ok on both axes (worst ratio 1.30; at 512 the
+    vertical ratio fell from 3.848 / 7.045 to 0.806 / 0.782).
     The tile workflow gains a wrap/seam pass, so its output is guaranteed
     seamless. Today the workflow has no seam pass and its own note says so.
     Approach to prototype (SpriteKiln audit 2026-12-06): make the model itself
