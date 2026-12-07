@@ -18,6 +18,10 @@ The plan records what it actually used in ``used``: the numeric settings that re
 workflow (seed, steps, strength, width, height — only the ones the workflow takes), plus the
 style lock's LoRA (name and strength) when the workflow takes DD:lora, so a run can be
 repeated from the record, and the seed is never lost when it was rolled.
+
+A size the caller asked for is also checked against the model's native pool (the catalog's
+``native_px``): far below it, the plan carries a plain-words warning in ``warnings``. The
+warning only informs — the run still goes ahead at the requested size.
 """
 from __future__ import annotations
 
@@ -46,6 +50,29 @@ class Plan:
     uploads: list[Path] = field(default_factory=list)
     dest: Path | None = None
     used: dict = field(default_factory=dict)  # the settings that actually reached the workflow
+    warnings: list[str] = field(default_factory=list)  # plain-words notices for the caller; never blocks
+
+
+def size_warning(w: dict, values: dict) -> str | None:
+    """A plain-words warning when the size the caller asked for is far below the model's
+    native pool, else None.
+
+    The catalog records the pool as ``native_px``, the side of the square the model was made
+    to fill (that many pixels in total, in any aspect); a workflow with no recorded pool is
+    resolution-flexible and never warns. Far below means under half the native pixels: SDXL
+    asked for 512x512 is at a quarter of its pool and mangles faces, while 768x768 is over
+    half and holds up, so half is where the line sits. The check only fires when the
+    requested width and height both reached the workflow — a size the workflow does not take
+    is dropped, not run at, so there is nothing to warn about."""
+    native = w.get("native_px")
+    width, height = values.get("width"), values.get("height")
+    if not native or width is None or height is None:
+        return None
+    width, height, native = int(width), int(height), int(native)
+    if width * height * 2 >= native * native:
+        return None
+    return (f"{w['label']} is made for {native}x{native} pictures. {width}x{height} is far below that, "
+            f"so faces and fine detail may come out muddled. The run goes ahead at {width}x{height} anyway.")
 
 
 def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
@@ -155,6 +182,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     have = {n[3:] for n in W.inputs(ui)}
     values = {k: v for k, v in values.items() if k in have}
     used = {k: v for k, v in values.items() if k in SETTING_KEYS or k in ("lora", "lora_strength")}
+    warning = size_warning(w, values)
     api = W.to_api(ui, values, set_widgets=set_widgets)
     if any(n.get("class_type") == "TextEncodeQwenImage21" for n in api.values()):
         qwen_size = width if width is not None and width == height else int(game.export.get("source_px") or 0) or None
@@ -170,7 +198,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         uploads = uploads + [Path(mesh)]
     if mask is not None and "mask" in have:
         uploads = uploads + [Path(mask)]
-    return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used)
+    return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used,
+                warnings=[warning] if warning else [])
 
 
 def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800,

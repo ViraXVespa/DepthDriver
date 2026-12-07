@@ -1599,6 +1599,8 @@ class Backend:
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
                 raise Cancelled() from None
+            for warning in plan.warnings:
+                job.emit("log", warning)
             new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
             if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
                 new.append(plan.dest)
