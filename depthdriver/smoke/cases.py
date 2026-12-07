@@ -41,12 +41,12 @@ class Case:
     label: str
     workflows: tuple[str, ...]   # catalog workflow ids the case exercises
     models: tuple[str, ...]      # weight files the case loads
-    base: str | None = None      # the base model/checkpoint among them, when one is known
-                                 # (the catalog lists it first); the scheduler groups on it
     judge: str                   # a key of verdicts.JUDGES ("video" = existence only, unjudged)
     color: bool = True           # colour expected in the output (the saturation floor applies)
     skip: str | None = None      # declared untested, with the reason coverage shows
     run: dict = field(default_factory=dict)
+    base: str | None = None      # the base model/checkpoint among `models`, when one is known
+                                 # (the catalog lists it first); the scheduler groups on it
     fingerprint: str = ""
 
     def describe(self) -> str:
