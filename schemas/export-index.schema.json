@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/export-index.schema.json",
+  "title": "Export index (game contract)",
+  "type": "object",
+  "required": [
+    "schema",
+    "subjects"
+  ],
+  "properties": {
+    "schema": {
+      "const": "dd.export.index/1"
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "exported_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "exported_at": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

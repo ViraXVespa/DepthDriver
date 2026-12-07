@@ -1,8 +1,11 @@
 """Measure a silhouette (or a mesh's front/side projection) against the measures one asset lists.
 
 The tool does not assume a head, a thigh or a calf: an asset's recipe or subject lists the measures it wants
-(``measures: [{id: head, view: front, min: 0.75, max: 1.2}, ...]``) and the numbers live there. A missing list is
-an error. A pass is not a look approval; the vision review and the person still judge the picture.
+and the numbers live there. A recipe lists them as rows (``measures: [{id: head, view: front, min: 0.75,
+max: 1.2}, ...]``); a subject filled in through the form lists the picked names (``measures: [head, thigh]``)
+with the allowed ranges in its ``bands`` (``front_head_min``, ``front_head_max``, ...), and `gates_for`
+translates that shape into the same rows. A missing list is an error. A pass is not a look approval; the
+vision review and the person still judge the picture.
 
 Measures: head, thigh and calf as a share of the chest width, the silhouette aspect, and an ear-lobe flag. A fail
 names a fix id (head_wide, thigh_thin, ...) that the checklist's fix library words for auto-tune. Measuring does
@@ -49,11 +52,47 @@ _FIELDS = (
 )
 
 
+def _form_rows(name: str, bands: dict) -> list[dict]:
+    """One picked measure name from the form, as gate rows.
+
+    The form's bands hold one optional bound per view and measure
+    (``front_head_min``, ``side_thigh_max``, ...): a view with at least one
+    bound set becomes a row, a view left blank is simply not gated. A flag
+    measure (ears) takes no bounds and is always a front row. A ratio
+    measure whose bands are all blank has nothing to check against, and
+    that is refused in plain words rather than silently not measured."""
+    if name not in _RATIO and name not in _FLAG:
+        known = ", ".join(sorted([*_RATIO, *_FLAG]))
+        raise ValueError(f"unknown measure {name}. Known measures: {known}")
+    if name in _FLAG:
+        return [{"id": name, "view": "front"}]
+    rows = []
+    for view in ("front", "side"):
+        row: dict = {"id": name, "view": view}
+        for bound in ("min", "max"):
+            value = bands.get(f"{view}_{name}_{bound}")
+            if value is not None:
+                row[bound] = value
+        if len(row) > 2:
+            rows.append(row)
+    if not rows:
+        raise ValueError(f"measure {name} has no allowed range set")
+    return rows
+
+
 def gates_for(spec: dict) -> dict:
-    """Read one asset's measure list. An unknown measure or a missing bound is an error."""
+    """Read one asset's measure list. An unknown measure or a missing bound is an error.
+
+    Rows may be authored dicts ({id, view, min, max}) or picked names from
+    the form, whose bounds live in the spec's ``bands`` (see `_form_rows`);
+    both shapes are validated by the one path below."""
     raw = spec.get("measures")
     if not isinstance(raw, list) or not raw:
         raise ValueError("body data needs measures")
+    bands = spec.get("bands")
+    if not isinstance(bands, dict):
+        bands = {}
+    raw = [row for item in raw for row in (_form_rows(item, bands) if isinstance(item, str) else [item])]
     measures = []
     seen: set[tuple[str, str]] = set()
     for index, row in enumerate(raw):

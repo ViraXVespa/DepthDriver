@@ -11,6 +11,13 @@
     "canvas",
     "areas",
     "sections",
+    "frames",
+    "sheets",
+    "paperdoll",
+    "rules",
+    "dialog",
+    "audio",
+    "stats",
     "exported_at"
   ],
   "properties": {
@@ -30,7 +37,7 @@
       "type": "integer"
     },
     "draw_scale": {
-      "type": "integer"
+      "type": "number"
     },
     "areas": {
       "type": "array",
@@ -39,7 +46,10 @@
       }
     },
     "sections": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
     },
     "frames": {
       "type": "object"
