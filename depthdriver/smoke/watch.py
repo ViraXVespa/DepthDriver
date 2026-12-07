@@ -30,6 +30,11 @@ The rules it lives by:
   is interrupted the same way a yield interrupts it, the ledger keeps
   every finished entry (it is written atomically, per case), and the
   lock is released.
+- **Reviews last.** The VL review follow-up (smoke/review.py) is owed
+  work too, and it is the lowest-priority work there is: a review runs
+  only when no generation case is owed at all, under the same gate and
+  the same yield — a review the guard interrupts records nothing and
+  stays owed, exactly like a case.
 """
 from __future__ import annotations
 
@@ -43,6 +48,7 @@ from pathlib import Path
 from . import cases as cases_mod
 from . import coverage as coverage_mod
 from . import ledger as ledger_mod
+from . import review as review_mod
 from . import runner as runner_mod
 from . import schedule as schedule_mod
 from .cli import select
@@ -249,7 +255,8 @@ class Watcher:
                  poll_seconds: float = DEFAULT_POLL_SECONDS,
                  recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
                  clock=time.monotonic, sleep=time.sleep, progress=print,
-                 ledger_file: Path | None = None, scratch_base: Path | None = None) -> None:
+                 ledger_file: Path | None = None, scratch_base: Path | None = None,
+                 review_ask=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.poll_seconds = float(poll_seconds)
@@ -269,6 +276,15 @@ class Watcher:
         # lifts by itself when the case's fingerprint changes (its state
         # stops being "fail") and when the watch restarts.
         self.session_failed: set[str] = set()
+        # The same set-aside for the VL review step, and for the same
+        # reason: a review that cannot run (the review workflow missing,
+        # a kept picture deleted by hand) records nothing, so without a
+        # set-aside the watch would retry it at full speed forever. It
+        # lifts on restart. `review_ask` is the tests' seam for the
+        # review step's asker; production leaves it None and the step
+        # builds the review driver's own asker.
+        self.session_review_failed: set[str] = set()
+        self.review_ask = review_ask
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -285,6 +301,51 @@ class Watcher:
         # of prompt-redos), model footprint inside each rank.
         states = {c.id: coverage_mod.case_state(c, doc) for c in runnable}
         return schedule_mod.schedule(runnable, states=states)
+
+    def review_owed_cases(self) -> list:
+        """Cases owed a VL review, minus this session's set-asides. The
+        review step is the watch's lowest-priority work — it spends the
+        card judging results generation may still replace — so the loop
+        only consults this when no generation is owed at all."""
+        all_cases = cases_mod.derive_cases()
+        doc = ledger_mod.load(self.ledger_file)
+        return [c for c in review_mod.owed_cases(doc, all_cases)
+                if c.id not in self.session_review_failed]
+
+    # -- one VL review, under the same yield discipline as a case
+    def _run_one_review(self, case) -> bool:
+        """Review one case's freshest run. True when a review was
+        recorded; a review that could not run is set aside for the
+        session (see __init__), and one the yield interrupted stays
+        owed — both are False, and neither is the case's fault."""
+        self.progress(f"smoke watch: reviewing {case.id} — {case.label}")
+        self.guard.begin_case()
+        try:
+            outcome = review_mod.run_reviews(
+                [case], client=self.tracked, ledger_file=self.ledger_file,
+                progress=self.progress, scratch_base=self.scratch_base,
+                cancelled=self.guard.cancelled, ask=self.review_ask)
+        except Exception as exc:
+            self.progress(f"smoke watch: the review of {case.id} could not run "
+                          f"({type(exc).__name__}: {exc}); set aside for this session")
+            self.session_review_failed.add(case.id)
+            return False
+        row = (outcome.get("results") or [{}])[0]
+        result = row.get("outcome")
+        if result == "interrupted":
+            self._free_card()
+            if self.stop_event.is_set():
+                self.progress(f"smoke watch: stopped during the review of {case.id}; it stays owed")
+            else:
+                self.progress(f"smoke watch: yielded during the review of {case.id} — "
+                              f"{self.guard.reason or 'other work arrived'}; "
+                              "the card is free and the review stays owed")
+            return False
+        if result in ("error", "not-reviewable"):
+            self.session_review_failed.add(case.id)
+            return False
+        self.session_review_failed.discard(case.id)
+        return result in ("pass", "fail", "unparseable")
 
 
 
@@ -353,7 +414,13 @@ class Watcher:
         need_gate = True  # the startup gate: prove a full quiet window first
         while not self.stop_event.is_set():
             owed = self.owed_cases()
-            if not owed:
+            # Reviews are the lowest-priority owed work: they are only
+            # looked at when no generation is owed at all, so a sweep
+            # generates everything first and reviews what is unreviewed
+            # after — and generation that becomes owed mid-window takes
+            # the card back at the re-read below.
+            reviews = [] if owed else self.review_owed_cases()
+            if not owed and not reviews:
                 if self.session_failed:
                     tried = len(self.session_failed)
                     self.progress(f"smoke watch: {tried} case{'s' if tried != 1 else ''} "
@@ -366,14 +433,25 @@ class Watcher:
                     break
                 continue
             if need_gate:
-                if not self._wait_for_idle_window(len(owed)):
+                if not self._wait_for_idle_window(len(owed) + len(reviews)):
                     break
                 need_gate = False
                 if self.stop_event.is_set():
                     break
                 owed = self.owed_cases()  # the window took a while; re-read the ledger
-                if not owed:
+                reviews = [] if owed else self.review_owed_cases()
+                if not owed and not reviews:
                     continue
+            if not owed:
+                if self._run_one_review(reviews[0]):
+                    ran += 1
+                if self.stop_event.is_set():
+                    break
+                if self.guard.yielded:
+                    # Foreign work was seen around the review: the next
+                    # item waits for a fresh quiet window.
+                    need_gate = True
+                continue
             case = owed[0]
             self.progress(f"smoke watch: running {case.id} — {case.label} "
                           f"({len(owed)} owed)")
