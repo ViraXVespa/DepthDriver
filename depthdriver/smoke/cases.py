@@ -61,39 +61,26 @@ INPAINT_PROMPT = ("Fill the masked centre with the plain green background, match
                   "the rest of the picture. Keep the red square, the blue circle, "
                   "the yellow triangle and the purple rectangle exactly as they are, "
                   "and add nothing new.")
-# The seamless-tile case asks for a named material, not an object — a
-# centered object is exactly what a seamless tile must not have.
-TILE_PROMPT = ("Seamless green grass texture, top-down, fine grass blades, even light, "
-               "fills the whole frame edge to edge, no objects, no text, no border.")
 # The Wang workflow case blends its two input pictures across the mask.
+# Known limit, flagged rather than fixed here: the case feeds the same test
+# card as both "materials", where production blends two different material
+# pictures — so this ask can only prove the blend runs, not that two real
+# materials blend. Two-material fixtures are a separate fix.
 WANG_PROMPT = ("Blend the two pictured surfaces into one seamless transition, top-down, "
                "even light, the join soft and gradual, fills the whole frame, "
                "no objects, no text.")
-# The frames cases redraw the guide fixture: a standing figure, one arm raised.
-FRAMES_PROMPT = ("One standing figure, front view, full body, one arm raised, "
-                 "flat colours, plain light background, nothing else in the picture.")
-# The video case asks for the canonical still's scene, with one gentle motion.
-VIDEO_PROMPT = ("A single red glass potion bottle with a round body and a cork stopper, "
-                "centered, on a plain white background, nothing else in the picture. "
-                "The light glints slowly across the glass.")
-# The audio case's workflow takes a prompt too — and was receiving the item
-# recipe's picture words. It gets a concrete sound instead: one named sound,
-# judgeable by ear.
-AUDIO_PROMPT = "A single clear bell chime: one strike, bright and clean, no other sounds."
 
 # Driver kind -> (prompt, negative). Kinds absent here keep no prompt of
-# their own: review asks REVIEW_ASK, and mesh, refine and denoise take no
-# text prompt at all (their saved workflows have no prompt input), so there
-# is nothing to write for them.
+# their own in this pass: review asks REVIEW_ASK; mesh, refine and denoise
+# take no text prompt at all (their saved workflows have no prompt input),
+# so there is nothing to write for them; and the tile, frames, video and
+# audio kinds keep the inherited recipe ask for now — their asks are being
+# reworked separately, together with the fixtures and judges they pair with.
 _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
              "multi-ref-still": (STILL_PROMPT, STILL_NEGATIVE),
              "edit": (EDIT_PROMPT, None),
              "inpaint": (INPAINT_PROMPT, None),
-             "tile": (TILE_PROMPT, None),
-             "wang-tile": (WANG_PROMPT, None),
-             "frames": (FRAMES_PROMPT, None),
-             "video": (VIDEO_PROMPT, STILL_NEGATIVE),
-             "audio": (AUDIO_PROMPT, None)}
+             "wang-tile": (WANG_PROMPT, None)}
 
 
 @dataclass

@@ -43,19 +43,21 @@ feeds in (a colour test card, a mask, a guide silhouette, a small mesh) are
 synthetic and made fresh each sweep. What a run makes does not stay in the
 scratch game — see "Kept outputs" below.
 
-The cases also say exactly what to draw. A picture case never sends a bare
+The cases also say exactly what to draw. A still case never sends a bare
 "object" the model is free to invent: stills all ask for one canonical
 picture (a single red glass potion bottle with a round body and a cork
 stopper, on a plain white background), so different models' results compare
-apples-to-apples; edit and inpaint cases get an instruction tied to the test
-card they receive (change exactly one named shape, keep the rest); the tile,
-Wang, frames, video and audio cases get the closest concrete equivalent for
-what they make. The wording lives in the case layer
-(`depthdriver/smoke/cases.py`, with the action subjects' descriptions in
-`depthdriver/catalog/smoke.yaml`) and is part of each case's fingerprint —
-change an ask and that case's earlier results read stale and re-run. Cases
-whose workflows take no text prompt at all (mesh, refine, SCUNet denoise)
-have no ask to give.
+apples-to-apples; the edit and inpaint cases get an instruction tied to the
+test card they receive (change exactly one named shape, keep the rest), and
+the Wang workflow case a concrete blend instruction. The generate and icon
+action subjects name the same bottle in their Look. The wording lives in
+the case layer (`depthdriver/smoke/cases.py`, with the action subjects'
+descriptions in `depthdriver/catalog/smoke.yaml`) and is part of each
+case's fingerprint — change an ask and that case's earlier results read
+stale and re-run. Cases whose workflows take no text prompt at all (mesh,
+refine, SCUNet denoise) have no ask to give; the tile, frames, video and
+audio cases still inherit the recipe's ask for now and are reworked
+separately, together with the fixtures and judges they pair with.
 
 ## The watch: smoke in the background (`dd smoke --watch`)
 
