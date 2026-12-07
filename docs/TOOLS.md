@@ -263,8 +263,8 @@ The shipped thresholds are starting points, set gently so low-contrast art still
 pictures with `dd ops chain ... --preset NAME --set k=v`, or replace a preset in the game's `style/filters.yaml`.
 From Python, the call a picture-check action makes is `depthdriver.ops.prepare_for_review(game, pictures, role=...)`,
 which returns the originals, the filtered views, and `send`: a flat list of **separate images** (originals first, then
-each view) that a review should pass to the model. They are never composed into one sheet. Wiring it into the review
-actions comes with the picture checks (M4).
+each view) that a review should pass to the model. They are never composed into one sheet; that is the call the
+picture-check actions make.
 
 **Marks.** An op has no mark of its own. It is marked through the actions that use it: an action in
 `depthdriver/catalog/actions.yaml` may list `ops: [...]`, and the Working / Broken row is the action's
@@ -323,8 +323,9 @@ These are plain building blocks. The same code is also available as [ops](#ops-p
 ## What is not here
 
 - **Anything that generates pixels.** That is a ComfyUI workflow (the [workflow-first rule](../CONTRIBUTING.md#the-workflow-first-rule)).
-- **Neural denoising.** SCUNet is a candidate ComfyUI workflow (`scunet-denoise`, untested, M3). The first variant to
-  try is the PSNR file (`scunet_color_real_psnr.pth`); the GAN file can be compared later.
+- **Neural denoising.** Denoising is a ComfyUI workflow, not a Python tool: the shipped `scunet-denoise`
+  workflow (SCUNet, measured on the reference card). The PSNR file (`scunet_color_real_psnr.pth`) is the
+  default; the GAN file is sharper but invents detail.
 - **Promo and advanced clip editing** from the game DepthDriver grew out of (tracked portrait crops, promo chips,
   mark/callout/punch, an edit-spec file, before/after auto-layout) stay in that game; they are not DepthDriver tools.
   The clip tools above stay small, and stay CLI-only (not ops).

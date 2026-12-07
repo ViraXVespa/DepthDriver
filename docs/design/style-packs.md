@@ -54,7 +54,7 @@ Fixed in Part A (small config defaults):
 
 Not fixed (bigger than a config default; questions 32 to 34):
 
-- **The `pixel` action** ("Turn into pixel art") is in 12 of the 13 starter types. The first draft proposed
+- **The `pixel` action** ("Turn into pixel art") is in every starter type but lore. The first draft proposed
   renaming it to a generic `finish` action. **Withdrawn after Vira's answer:** finishing is a *stage* of a
   subject's chain and pixelating is a *step* that can sit at several places in it. See signal-chain.md §7.3 for what
   `pixel` becomes and what happens to mark keys.
