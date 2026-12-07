@@ -196,6 +196,10 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
             problems.append(f"the {part} has no pixels of its own — everything the finder gave it is "
                             f"covered by a part in front of it, so its layer is the edit model's "
                             f"invention from the name alone; treat it as a sketch, not a cut")
+        elif vis.sum() < 64:
+            problems.append(f"the {part} has only {int(vis.sum())} pixels of its own — the finder "
+                            f"all but missed it, so its layer is mostly the edit model's invention; "
+                            f"treat it as a sketch, not a cut")
         layer = np.zeros_like(arr)
         layer[vis] = arr[vis]
         completed = False

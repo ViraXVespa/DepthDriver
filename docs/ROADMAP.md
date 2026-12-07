@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**103 of 116 pieces of work are done (89%).**
+**104 of 116 pieces of work are done (90%).**
 
-██████████████████░░ 89%
+██████████████████░░ 90%
 
-- Spec items: 37 of 48 done (9 open, 1 in progress, 1 pending verification).
+- Spec items: 38 of 48 done (8 open, 1 in progress, 1 pending verification).
 - Workflows: 33 of 33 saved.
 - Actions: 33 of 35 wired.
 
@@ -23,11 +23,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ███████░░░ 6 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
-| M7 | Animation, rigging, 2D frames, image-to-video | In Progress | █████████░ 12 of 13 done |
+| M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
 | M8 | Sound, Godot export, Preview v1 | In Progress | ███░░░░░░░ 2 of 6 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (13)
+## What remains (12)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
@@ -47,22 +47,18 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 7. **Multi-angle views in one generation** — needs a GPU / ComfyUI (`multi-angle-gen`, roadmap only): One image generation produces the angles a turnaround needs (for example front, side and back) instead of one generation per angle, so the views match each other. The design is open: one workflow that emits all angles, or one call that runs the angles together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring the west views is a free consistency win for any per-angle approach. Feeds the turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a deterministic guide render per angle conditions the redraw, so the views share geometry; the one-pass LoRA candidates remain alternatives for the redraw step. This item stays open until the real workflow runs on a real card.
 
-### M7 (1)
-
-8. **2D cutout rig from one character picture** — needs a GPU / ComfyUI (`cutout-rig`, roadmap only): One finished character picture becomes a 2D cutout rig (SpriteKiln audit 2026-12-06, its workflow 27; SpriteKiln is GPL v3.0 — ideas only, reimplement from scratch, never copy its code or workflow JSON). The recipe, designed in docs/design/cutout-rig.md: name the parts in back-to-front draw order → a segmentation model finds each named part → an edit model redraws each part complete, including the areas hidden behind other parts (visible pixels stay as in the original; unclaimed pixels go to a rest layer at the back) → out: full-canvas aligned layers (one PNG per part, stacking back into the original) plus parts data with each part's box, draw order and pivot guess, importable into an engine 2D skeleton (Godot Skeleton2D). This is the 2D counterpart of the 3D rig route, not a replacement for it, and it composes with the paper-doll work in docs/design/bricks.md: the paper-doll layers worn/held extras over a whole base, while a cutout rig cuts the base itself into moving parts — their layer/parts data shapes should stay alike. Future M7 pass only: needs segmentation and edit-model runs in ComfyUI on a real card; no action, workflow or scaffolding is built by the design note that recorded this item.
-
 ### M8 (4)
 
-9. **Preview, first version** — needs a GPU / ComfyUI (`preview-v1`): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR
-10. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
-11. **Preview in the game** — action not wired yet, needs a GPU / ComfyUI (`preview`)
-12. **Make a sound** — action not wired yet, needs a GPU / ComfyUI (`sound`)
+8. **Preview, first version** — needs a GPU / ComfyUI (`preview-v1`): An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR
+9. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
+10. **Preview in the game** — action not wired yet, needs a GPU / ComfyUI (`preview`)
+11. **Make a sound** — action not wired yet, needs a GPU / ComfyUI (`sound`)
 
 ### Not scheduled (1)
 
-13. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
+12. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
 
-## What's done (103)
+## What's done (104)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -164,8 +160,9 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Make a seamless tile** (`tile`, action)
 - [x] **Make Wang tileset** (`wang`, action)
 
-### M7 (12)
+### M7 (13)
 
+- [x] **2D cutout rig from one character picture** (`cutout-rig`, roadmap only)
 - [x] **Frames for a flat effect or object** (`frames-2d`, workflow, frames)
 - [x] **Redraw a frame over its guide render** (`guide-redraw`, workflow, frames)
 - [x] **Short video from a picture (Wan 2.2 5B)** (`wan2.2-ti2v-5b`, workflow, video)

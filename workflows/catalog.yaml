@@ -422,6 +422,6 @@ workflows:
   port: M7
   models: {plain: "SAM 3.1 multiplex fp16", files: [sam3.1_multiplex_fp16.safetensors]}
   family: sam3
-  vram_mib: null
+  vram_mib: 2533
   inputs: [DD:image, DD:prompt, DD:save]
   note: "Text-prompted segmentation in ComfyUI core nodes (SAM3_Detect): DD:prompt is the part's name and nothing else — the runner keeps the style lock out of this kind, the way review keeps its checklist alone. Saves the part's mask as a white-on-black picture. The cutout driver runs it once per named part. The model file is Meta's SAM 3.1 multiplex build in Comfy-Org's repack (not gated), in the checkpoints folder."

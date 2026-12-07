@@ -29,6 +29,7 @@ so the number to copy is never buried in run notes.
 | Stable Diffusion 1.5 still/edit | 3,236 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 512×512. The smallest picture setup; its home size is 512 by 512. |
 | Stable Diffusion 3.5 Medium still/edit | 12,354 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 1024×1024. Split build: the checkpoint carries the diffusion model and the VAE; clip_l, clip_g and t5xxl fp8 load separately from the text_encoders folder. |
 | SCUNet denoise | 839 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 512×512 (the PSNR variant). A 1x model — the picture keeps its size — so it can run beside other families. |
+| SAM 3.1 segmentation | 2,533 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 256×256, the cutout rig's finder step (whole-card peak while the segment runs ran). |
 | Stable Audio 3 | 1,830 MiB | Yes | |
 | Wan 2.2 TI2V 5B | 13,809 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 512×512, 49 frames (the saved length), through dd run. Encoder on CPU, short clips. 14B does not fit. |
 | Z-Image Turbo int8 frames (frames-2d strip) | 15,777 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 1536×256 through the flatanim action; the guide-redraw stack at a wide latent. |

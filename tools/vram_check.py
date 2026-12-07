@@ -64,6 +64,7 @@ ALIASES: dict[str, list[str]] = {
     "qwen3-vl-int8": ["qwen3-vl"],
     "wan2.2-ti2v-5b": ["wan 2.2 ti2v 5b", "wan 2.2 5b", "wan 2.2"],
     "stable-audio-3": ["stable audio 3", "stable audio"],
+    "sam3-segment": ["sam 3.1", "sam 3", "sam3"],
 }
 
 MIB_RE = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\s*MiB")
