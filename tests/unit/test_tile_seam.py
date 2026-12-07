@@ -126,6 +126,72 @@ class RollAndPad(unittest.TestCase):
         self.assertTrue(np.array_equal(decoded[..., top:top + h, left:left + w], a))
 
 
+class FakeImage(FakeTensor):
+    """A decoded picture in ComfyUI's [batch, height, width, channels] layout."""
+
+    def contiguous(self):
+        return self
+
+
+class FakeVAE:
+    """Decodes a latent to a picture at 16x, each pixel stamped with its own
+    (row, column), so a test can see exactly which part of the padded decode
+    the crop kept."""
+
+    def __init__(self):
+        self.seen_shape = None
+
+    def decode(self, latent):
+        self.seen_shape = tuple(latent.shape)
+        h, w = latent.shape[-2] * 16, latent.shape[-1] * 16
+        img = np.zeros((h, w, 3), dtype=np.float32)
+        img[..., 0] = np.arange(h, dtype=np.float32)[:, None]
+        img[..., 1] = np.arange(w, dtype=np.float32)[None, :]
+        return FakeImage(img[None])
+
+
+class WrapDecodeCrop(unittest.TestCase):
+    """The seamless decode's crop, against ComfyUI's real picture layout.
+
+    Regression (issue #128): the crop read the picture's height and width as
+    its last two axes — the latent's layout — so on a square tile it cropped
+    the width correctly by luck and left the whole padded height in the
+    picture. The workflow's scale node then squashed the extra pad rows into
+    the tile, wrecking the vertical wrap while the horizontal measured fine.
+    """
+
+    def setUp(self):
+        self.nodes = _load_nodes()
+        self.vae = FakeVAE()
+
+    def _decode(self, h, w, pad):
+        latent = FakeTensor(np.zeros((1, 64, h, w), dtype=np.float32))
+        (image,) = self.nodes.DDSeamlessVAEDecode().decode({"samples": latent}, self.vae, pad)
+        return np.asarray(image)
+
+    def test_square_tile_comes_back_at_the_latents_own_size(self):
+        image = self._decode(8, 8, pad=4)
+        self.assertEqual(self.vae.seen_shape, (1, 64, 16, 16))  # the padded latent was decoded
+        self.assertEqual(image.shape, (1, 128, 128, 3))
+        # The crop kept the centre: the first kept pixel is the padded
+        # decode's (64, 64) — the pad measured in pixels — on BOTH axes.
+        self.assertEqual((image[0, 0, 0, 0], image[0, 0, 0, 1]), (64.0, 64.0))
+        self.assertEqual((image[0, -1, -1, 0], image[0, -1, -1, 1]), (191.0, 191.0))
+
+    def test_non_square_tile_crops_each_axis_by_its_own_amount(self):
+        image = self._decode(6, 10, pad=2)
+        self.assertEqual(image.shape, (1, 96, 160, 3))
+        self.assertEqual((image[0, 0, 0, 0], image[0, 0, 0, 1]), (32.0, 32.0))
+
+    def test_zero_pad_and_non_grid_latents_decode_plainly(self):
+        latent = FakeTensor(np.zeros((1, 64, 8, 8), dtype=np.float32))
+        (image,) = self.nodes.DDSeamlessVAEDecode().decode({"samples": latent}, self.vae, 0)
+        self.assertEqual(np.asarray(image).shape, (1, 128, 128, 3))
+        flat = FakeTensor(np.zeros((2, 3), dtype=np.float32))
+        (image,) = self.nodes.DDSeamlessVAEDecode().decode({"samples": flat}, self.vae, 4)
+        self.assertEqual(self.vae.seen_shape, (2, 3))  # passed through, never padded
+
+
 class WrapperCalls(unittest.TestCase):
     """The seam model's wrapper, driven the way ComfyUI actually calls it.
 
