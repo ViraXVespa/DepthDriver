@@ -1558,6 +1558,8 @@ class Backend:
             return lambda job: self._tile(job, subject_id, args)
         if cmd == "wang":
             return lambda job: self._wang(job, subject_id, args)
+        if cmd == "guide-redraw":
+            return lambda job: self._guide_redraw(job, subject_id, args)
         if cmd == "body":
             return lambda job: self._body(job, subject_id, args)
         if cmd == "edit":
@@ -1689,6 +1691,95 @@ class Backend:
                 "added": self.register(subject_id, new, job, extra={"material": material} if material else None,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used}
+
+    def _guide_redraw(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Redraw one facing or frame over its guide render, then check the drawing against the guide.
+
+        The guide-redraw workflow restyles the guide picture itself — the conditioning holds
+        the guide's geometry while the prompt decides the look — and the real guide checker
+        scores each drawing. A drawing that does not keep its guide is redrawn with a new
+        seed; the better drawing is kept and the worse one discarded, never warped. Up to
+        three drawings are tried, and the kept one is registered with the seed that made it
+        and its verify result (docs/design/guide-redraw.md)."""
+        import random
+
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+        from depthdriver.imaging import guidecheck
+
+        if not args.get("image"):
+            raise ApiError(400, "pick the guide render to redraw over first")
+        guide_path = self.resolve_file(str(args["image"]))
+        try:
+            with Image.open(guide_path) as im:
+                guide = im.convert("RGBA")
+                guide.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{guide_path.name} is not a picture DepthDriver can open") from None
+        doc = self._load(subject_id)
+        step = job.step or ""
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        settings = dict(over.get("settings") or {})
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        attempts = 3
+        best: tuple[Path, dict, dict] | None = None
+        tries = 0
+        for n in range(attempts):
+            job.check_cancel()
+            tries = n + 1
+            job.emit("stage", "Redrawing over the guide" + (f" — try {tries} of {attempts}" if n else ""), 15 + 25 * n)
+            before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+            run_settings = dict(settings)
+            if n:
+                run_settings["seed"] = random.randint(1, 2**31 - 1)  # a redraw is a new seed on the same guide
+            try:
+                plan = runner.run(self.game, "frames", workflow="guide-redraw", client=self.comfy_client,
+                                  dest=folder, type_id=doc["type"], step=step, subject=subject_id,
+                                  fields=fields, images=[guide_path],
+                                  prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                                  settings=run_settings, store=self.store,
+                                  cancelled=lambda: job.cancel_requested)
+            except ComfyCancelled:
+                raise Cancelled() from None
+            except ValueError as exc:
+                raise ApiError(400, str(exc)) from None
+            for warning in plan.warnings:
+                job.emit("log", warning)
+            made = plan.dest
+            if made is None or not made.is_file():
+                new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
+                if not new:
+                    raise ApiError(502, "the guide-redraw workflow finished without saving a picture")
+                made = new[-1]
+            try:
+                with Image.open(made) as im:
+                    frame = im.convert("RGBA")
+                    frame.load()
+            except (OSError, ValueError) as exc:
+                raise ApiError(400, str(exc)) from None
+            check = guidecheck.check_guide(guide, frame)
+            job.emit("log", f"guide check, try {tries}: {check['message']}")
+            used = {"path": self.rel(made), "seed": plan.used.get("seed"),
+                    "settings": {k: v for k, v in plan.used.items() if k != "seed"}}
+            if best is None or check["iou"] > best[1]["iou"]:
+                if best is not None:
+                    best[0].unlink(missing_ok=True)  # the worse drawing is discarded, never kept or warped
+                best = (made, check, used)
+            else:
+                made.unlink(missing_ok=True)
+            if check["ok"]:
+                break
+        kept, check, used = best
+        job.check_cancel()
+        job.emit("log", f"guide-redraw: kept {kept.name} after {tries} {'try' if tries == 1 else 'tries'}")
+        return {"ok": True, "outs": [self.rel(kept)], "guide": self.rel(guide_path),
+                "verify": check, "next": check["next"], "attempts": tries,
+                "added": self.register(subject_id, [kept], job,
+                                       extras=[{"seed": used["seed"], "settings": used["settings"]}]),
+                "used": [used]}
 
     def _material_picture(self, doc: dict, name: str) -> Path:
         """The subject's approved seamless tile for one material name.

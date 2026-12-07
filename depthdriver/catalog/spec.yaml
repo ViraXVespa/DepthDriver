@@ -183,6 +183,7 @@ items:
 - id: guide-redraw
   title: Guide-render → redraw → verify-against-guide
   needs: gpu
+  status: done
   area: art
   priority: medium
   want: >-
@@ -232,6 +233,18 @@ items:
     feet line so extended arms/weapons do not drag the body, plus a
     uniform tight crop keeping the feet line) — a note only; the op is
     unchanged until flatanim is wired.
+    Real part done 2026-12-07: the guide-redraw workflow is built and the
+    action is wired. The conditioning decision was made at the real ComfyUI
+    and scored with the checker itself: Z-Image Turbo with the Fun
+    ControlNet Union patch, the guide picture feeding the conditioning node
+    directly, DD:strength as the conditioning strength (saved default 1.0).
+    On a clay test guide in a raised-sword pose the redraw scored 90%
+    silhouette overlap (a keep), against 81% for Canny edges of the guide,
+    70% for a MoGe depth render, and 17% unconditioned; the studio action
+    runs the loop for real — redraw, check, redraw on failure with the
+    better drawing kept. Still open elsewhere, as designed: multi-angle-gen
+    closes when real guide renders from the 3D route feed this workflow for
+    a subject's facings end to end, and flatanim/i2v ride it in M7.
   milestone: M5
   roadmap_only: true
 - id: cutout-rig

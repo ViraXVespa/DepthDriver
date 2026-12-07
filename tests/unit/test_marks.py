@@ -155,7 +155,7 @@ class Marks(unittest.TestCase):
                          "the pixelate kind needs no hardware; the workflow does")
         text = buildlist.game_markdown(self.game, self.status.load())
         untested = text[text.index("## Untested"):text.index("## Missing workflows")]
-        self.assertIn("### Needs a GPU / ComfyUI (27)", untested)
+        self.assertIn("### Needs a GPU / ComfyUI (28)", untested)
         self.assertNotIn("### No hardware needed", untested)
         spec_sec = text[text.index("## Open spec items"):]
         self.assertLess(spec_sec.index("### Needs a GPU / ComfyUI"), spec_sec.index("`preview-v1`"))
