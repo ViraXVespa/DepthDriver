@@ -795,7 +795,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             last_y = y
             pg.wait_for_timeout(100)
         save.click()
-        pg.wait_for_selector("text=flagged for a look")
+        # Wait for the redrawn page, not the toast: the toast also says
+        # "flagged for a look" and fades in 2 seconds, while this tall page
+        # takes longer than that to rebuild — so wait on the note itself
+        # and on the header's count, which only the redrawn page carries.
+        pg.wait_for_selector("text=The checks passed this, but the pose is wrong.")
+        pg.wait_for_selector("text=1 flagged for a look")
         page_text = pg.inner_text("#view").lower()
         assert "the checks passed this, but the pose is wrong." in page_text, "the saved note is not on the page"
         assert "1 flagged for a look" in page_text, "the header does not count the flag"
