@@ -378,10 +378,10 @@ def _catalog_tools() -> list[_Tool]:
               _args(wired_only=_opt(_bool("only actions DepthDriver has set up")),
                      **_paging({})),
               _h_catalog_actions),
-        _Tool("catalog_workflows", "The saved ComfyUI workflows: id, label, kind, state, fit for this machine. Not for step actions, use catalog_actions.",
+        _Tool("catalog_workflows", "The ComfyUI workflows in the catalog: id, label, kind, whether the workflow file is saved, fit for this machine. File presence only — marks are in status, run proof is in smoke_coverage. Not for step actions, use catalog_actions.",
               _args(kind=_opt(_str("only workflows of this kind")),
-                     state=_opt({"type": "string", "enum": ["missing", "untested"],
-                                 "description": "only workflows with no saved file yet, or untested ones"}),
+                     file=_opt({"type": "string", "enum": ["missing", "saved"],
+                                "description": "only workflows with no saved file yet, or only ones whose file is saved"}),
                      **_paging({})),
               _h_catalog_workflows),
         _Tool("catalog_types", "The game's subject types: id, label, steps and facets.",
@@ -489,13 +489,13 @@ def _h_catalog_actions(server: "Server", args: dict) -> dict:
 def _h_catalog_workflows(server: "Server", args: dict) -> dict:
     rows = []
     for w in catalog.workflows():
-        state = catalog.workflow_file_state(w)
+        file_state = catalog.workflow_file_state(w)
         if args.get("kind") and w.get("kind") != args["kind"]:
             continue
-        if args.get("state") and state != args["state"]:
+        if args.get("file") and file_state != args["file"]:
             continue
         rows.append({"id": w["id"], "label": w.get("label", ""), "kind": w.get("kind"),
-                     "family": w.get("family"), "state": state, "port": w.get("port"),
+                     "family": w.get("family"), "file": file_state, "port": w.get("port"),
                      "heavy": bool(w.get("heavy")), "models": (w.get("models") or {}).get("plain", ""),
                      "fit": profiles.fit(server.backend.profile, w)})
     page, total, limit, offset = _page(rows, args)
@@ -519,7 +519,7 @@ def _build_tools() -> list[_Tool]:
               _args(), _h_build),
         _Tool("build_section", "One section of the Build list, rows included. Not for counts only, use build; not for one subject's record, use get.",
               _args("section", section={"type": "string",
-                                        "enum": ["broken", "untested", "missing", "unwired", "seams",
+                                        "enum": ["broken", "unmarked", "missing", "unwired", "seams",
                                                  "decide", "spec", "notes"],
                                         "description": "which section of the Build list"},
                      **_paging({})),

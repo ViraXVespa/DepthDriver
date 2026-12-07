@@ -264,7 +264,7 @@ class Backend:
                        "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
         smoke = self.smoke_states()
         setups = {w["id"]: {"label": w["label"], "models": (w.get("models") or {}).get("plain", ""), "kind": w["kind"],
-                            "status": catalog.workflow_file_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy")),
+                            "file_state": catalog.workflow_file_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy")),
                             "fit": profiles.fit(self.profile, w), "family": w["family"],
                             "smoke": smoke.get(w["id"]),
                             "lora": "DD:lora" in (w.get("inputs") or [])}
@@ -381,7 +381,7 @@ class Backend:
         marked Working or Broken yet, each in plain words (what it is, what to do, what to look for).
         Each row carries a `group` (the setup kind for workflows, the type and step for actions,
         "Step kinds" for kinds) so the screen can fold the long list into sections.
-        `checked` counts the ones already marked, so the screen can say \"X of Y checked\".
+        `checked` counts the ones already marked, so the screen can say "X of Y marked".
         `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
         pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
         the plan, so they carry no mark buttons — only the words. Today that list is empty."""

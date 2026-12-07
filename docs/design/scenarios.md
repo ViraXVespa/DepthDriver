@@ -40,8 +40,8 @@ game repo (`depthdriver/scenarios/`), and later packages.
 1. **Match.** The request is matched against `label` and `asks` (keywords and synonyms; an optional local model
    may rank later, never required, never a cloud call). The studio shows up to three matches.
 2. **Resolve.** For each match: which types, bricks, ops and workflow kinds the game already has, which would be
-   added, and how each workflow pick fits this PC's profile. Build list states decide the wording: Working,
-   Untested, Broken, Not set up yet.
+   added, and how each workflow pick fits this PC's profile. Build list states decide the wording: Marked
+   working, Marked broken, Not marked yet, Not set up yet.
 3. **Explain.** One plain card per route: "Makes a hero and outfits. Uses 3 bricks you have and 1 new one
    (Paper-doll). Pictures and 3D fit this PC; animation is not set up yet (arrives in M7)."
 4. **Apply.** "Use this" adds what is missing to the game (types, includes, recipes), creates the subject
@@ -152,8 +152,8 @@ four buckets, each entry named in plain words:
 
 Fit, worded on the card (§5.8):
 
-- **Kinds:** one line per kind — the workflow the pick would use and its Build list state (Working,
-  Untested, Broken, Not set up yet), as §5.3 step 2 already requires.
+- **Kinds:** one line per kind — the workflow the pick would use and its Build list state (Marked
+  working, Marked broken, Not marked yet, Not set up yet), as §5.3 step 2 already requires.
 - **Styles:** the game's active pack is one the scenario lists → "Known to work with your style
   (Pixel art)". The scenario lists other packs → "Known to work with Painted; your game uses Pixel
   art — untested together", and the route carries the untested label. `styles: [any]` → "Works with
