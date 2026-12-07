@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from depthdriver import PKG_DIR
+from depthdriver import PKG_DIR, shared
 from depthdriver.config.load import load_game
 
 from . import artifacts as artifacts_mod
@@ -160,6 +160,78 @@ def _request_from_result(spec: dict, result: dict, setups: list | None = None) -
     return req
 
 
+# ---- what it was given: the input record ----------------------------------------------
+# A kept output can only be judged against what produced it, and for most
+# cases that includes media: the card an edit rewrote, the guide a redraw
+# had to follow, the views a mesh was built from. Every run records the
+# media it consumed — for a workflow case, the fixture files it is fed
+# (known from its definition, and the very files the driver sends); for an
+# action, the media its setup jobs made and fed forward. The runner keeps copies
+# of the files (smoke/artifacts.py) because the fixtures live in the
+# sweep's scratch area and an action's pictures in its scratch game: what
+# the page later shows must be what THIS run ate, not a fixture a later
+# sweep rebuilt.
+
+def _fixture_role(kind: str, name: str) -> str:
+    """What one fixture was to a workflow run, in plain words."""
+    if name == "card":
+        return "The test card"
+    if name == "guide":
+        return "The guide it had to follow"
+    if name == "mask":
+        return "The mask"
+    if name == "grass":
+        return "The first material"
+    if name == "stone":
+        return "The second material"
+    if name == "figure_mesh":
+        return "The mesh it worked on"
+    if name in ("blocks", "fake", "speckled", "tones", "review"):
+        # The seeded givens of the picture-operation cases.
+        return "The picture it worked on"
+    if name.startswith("view_"):
+        return f"The {name[5:]} view"
+    if name == "silhouette":
+        return {"mesh": "The picture it built from",
+                "refine": "The picture it refined from",
+                "video": "The first frame"}.get(kind, "The picture it started from")
+    return name.replace("_", " ")
+
+
+def _workflow_inputs(case, fixture_paths: dict) -> list:
+    """The (role, file) pairs a workflow case feeds, in feeding order:
+    its pictures, then its mask, then its mesh."""
+    spec = case.run
+    kind = spec["driver_kind"]
+    fed = [(_fixture_role(kind, n), fixture_paths[n]) for n in spec["pictures"]]
+    if spec["mask"]:
+        fed.append((_fixture_role(kind, "mask"), fixture_paths[spec["mask"]]))
+    if spec["mesh"]:
+        fed.append((_fixture_role(kind, spec["mesh"]), fixture_paths[spec["mesh"]]))
+    return fed
+
+
+def _action_inputs(studio: _Studio, fed: list) -> list:
+    """The (role, file) pairs an action case's judged run works from:
+    what its setup jobs made and fed forward — the tile pictures a Wang
+    run blends, the still a body is built from, the key picture a flat
+    animation animates — collected in `fed` while the setups ran, in
+    feeding order, each path once. (The step walk also approves pictures
+    on earlier steps to get the subject to the action's step; those are
+    the walk's scaffolding, not the action's inputs, and are not
+    recorded.) Paths are the game's own, relative like the outputs';
+    the runner keeps copies."""
+    root = studio.game.root
+    seen: set[str] = set()
+    out: list = []
+    for role, rel in fed:
+        if not rel or str(rel) in seen:
+            continue
+        seen.add(str(rel))
+        out.append((role, root / str(rel)))
+    return out
+
+
 # ---- workflow cases -------------------------------------------------------------------
 
 def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
@@ -213,8 +285,12 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
 
     if case.judge == "tile":
         return done(verdicts.judge_tile(out, expect_size=spec["size"]), [out])
+    if case.judge == "card":
+        return done(verdicts.judge_card(out, expect=spec.get("expect")), [out])
     if case.judge == "guide":
         return done(verdicts.judge_guide(fixture_paths["guide"], out), [out])
+    if case.judge == "denoise":
+        return done(verdicts.judge_denoise(images[0], out), [out])
     if case.judge == "strip":
         return done(verdicts.judge_strip(out, frames=int(spec.get("frames") or 4),
                                          expect_size=spec["size"]), [out])
@@ -259,8 +335,33 @@ def _sample(fd: dict):
     if kind == "table":
         return [{c["key"]: _sample(c) for c in fd.get("columns") or []}]
     if kind == "group":
-        return {c["key"]: _sample(c) for c in fd.get("fields") or []}
+        return _sample_group(fd)
     return "x"
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _sample_group(fd: dict) -> dict:
+    """Fill a group's fields. A bound pair (`front_head_min` / `front_head_max`)
+    that samples to a single number is not a range — no measurement can land
+    inside one point — so a collapsed pair is widened around its value. The
+    walk fills forms for a build to satisfy; a pinned band (the bands group's
+    fields carry no defaults, so both ends sampled to 1) fails every build
+    for a reason that says nothing about the build."""
+    data = {c["key"]: _sample(c) for c in fd.get("fields") or []}
+    for key, value in list(data.items()):
+        if not key.endswith("_min") or not _is_number(value):
+            continue
+        hi_key = key[:-len("_min")] + "_max"
+        hi = data.get(hi_key)
+        if _is_number(hi) and value >= hi:
+            mid = (value + hi) / 2
+            half = max(0.5, abs(mid) / 2)
+            data[key] = round(mid - half, 4)
+            data[hi_key] = round(mid + half, 4)
+    return data
 
 
 class _Studio:
@@ -370,16 +471,32 @@ class _Studio:
         self.call("POST", f"/subjects/{sid}/stills", body)
 
 
-def _action_verdict(case, studio: _Studio, result: dict) -> tuple[dict, list[Path]]:
+def _action_verdict(case, studio: _Studio, result: dict,
+                    seeded: dict | None = None) -> tuple[dict, list[Path]]:
     """Judge an action case's result; returns the verdict and the output
     files it was based on (the pictures the action saved, the mesh it kept,
-    a Wang run's tileset alongside its sheet)."""
+    a Wang run's tileset alongside its sheet). `seeded` maps the case's
+    declared input arguments to the fixture files the runner fed in —
+    the picture-operation judges compare the output against its input."""
     root = studio.game.root
     action = case.run["action"]
+    seeded = seeded or {}
     if not result.get("ok"):
         return {"verdict": "fail", "measurements": {},
                 "problems": [f"the action reported not-ok: {result.get('reason') or 'no reason given'}"],
                 "notProven": []}, []
+    if case.judge == "check":
+        # A check action (proportion): the handler's ok above is the gate;
+        # the verdict records the measurements it made.
+        return verdicts.judge_check(result), []
+    if case.judge == "correct":
+        out = result.get("out")
+        if not out:
+            return {"verdict": "fail", "measurements": {},
+                    "problems": ["the action saved no patched workflow"], "notProven": []}, []
+        expect = case.run.get("expect") or {}
+        return verdicts.judge_correct(root / out, gain=str(expect.get("gain") or ""),
+                                      negative_gain=str(expect.get("negative_gain") or "")), [root / out]
     if case.judge == "mesh":
         glb = result.get("glb")
         if not glb:
@@ -387,9 +504,12 @@ def _action_verdict(case, studio: _Studio, result: dict) -> tuple[dict, list[Pat
         return verdicts.judge_mesh(root / glb), [root / glb]
     outs = result.get("outs") or [a["path"] for a in result.get("added") or [] if a.get("path")]
     if not outs:
-        return {"verdict": "fail", "measurements": {}, "problems": ["the action saved no picture"], "notProven": []}, []
+        what = "sound" if case.judge == "audio" else "picture"
+        return {"verdict": "fail", "measurements": {}, "problems": [f"the action saved no {what}"], "notProven": []}, []
     kept = [root / o for o in outs]
     first = kept[0]
+    if case.judge == "audio":
+        return verdicts.judge_audio(first), kept
     if case.judge == "tile":
         judged = verdicts.judge_tile(first)
         seam = result.get("seam") or {}
@@ -410,44 +530,136 @@ def _action_verdict(case, studio: _Studio, result: dict) -> tuple[dict, list[Pat
             elif (root / tres) not in kept:
                 kept.append(root / tres)
         return judged, kept
+    # The programmatic picture operations: each is judged on its own
+    # effect, against the known input the runner seeded (see cases.py).
+    expect = case.run.get("expect") or {}
+    canvas = int(studio.game.export.get("canvas_px") or 0)
+    source = seeded.get("image")
+    if case.judge == "pixel":
+        return verdicts.judge_pixel(first, expect_size=(canvas, canvas)), kept
+    if case.judge == "frame":
+        return verdicts.judge_frame(first, canvas=(canvas, canvas)), kept
+    if case.judge == "majority":
+        return verdicts.judge_majority(source, first, cells=int(case.run["args"].get("to") or 0),
+                                       speckle=tuple(expect.get("speckle") or ())), kept
+    if case.judge == "palette":
+        return verdicts.judge_palette(source, first, case.run.get("palette") or []), kept
+    if case.judge == "unfake":
+        return verdicts.judge_unfake(first, grid=result.get("grid") or {},
+                                     expect=tuple(expect.get("grid") or ())), kept
+    if case.judge == "lone":
+        judged = verdicts.judge_lone(source, first,
+                                     planted=[tuple(p) for p in expect.get("planted") or []],
+                                     spared=tuple(expect.get("spared") or ()))
+        judged["measurements"]["cleaned"] = result.get("cleaned")
+        if result.get("cleaned") != expect.get("cleaned"):
+            judged["verdict"] = "fail"
+            judged["problems"].append(f"the cleanup reports {result.get('cleaned')} pixels cleaned — "
+                                      f"the input plants exactly {expect.get('cleaned')} strays")
+        return judged, kept
+    if case.judge == "outline":
+        return verdicts.judge_outline(source, first, outline_hex=str(result.get("outline") or ""),
+                                      pixels=int(result.get("pixels") or 0)), kept
+    if case.judge == "shades":
+        return verdicts.judge_shades(source, first, shades=result.get("shades") or {}), kept
+    if case.judge == "normal":
+        return verdicts.judge_normal(source, first), kept
     return verdicts.judge_picture(first), kept
 
 
-def _run_action_case(case, studio: _Studio) -> tuple[dict, list[Path]]:
+def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, list[Path], list]:
     spec = case.run
-    name = f"Smoke {spec['action']}"
-    doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]
-    sid = doc["id"]
-    studio.open_through(sid, spec["step"])
-    if spec["data"]:
-        stored = studio.api.b.store.load(sid)
-        section = stored.setdefault("sections", {}).setdefault(spec["step"], {}).setdefault("data", {})
-        section.update(spec["data"])
-        studio.api.b.store.save(stored, propagate=False)
-    setup_requests: list[dict] = []
-    for setup in spec["setup"]:
-        # A setup runs on the step its action belongs to, when the
-        # declaration names one — a case whose own step carries no
-        # picture action (i2v prepares a seed from an earlier step's
-        # approved still) sets up there instead.
-        job = studio.run_job(sid, setup["run"], setup.get("step") or spec["step"],
-                             dict(setup.get("args") or {}))
+    game = studio.game
+    restores: list = []
+    if spec.get("offer"):
+        # The starter template offers most finish actions on no step. A
+        # case that declares `offer` lends its action to its step for
+        # this run only — the scratch game's type is put back afterwards,
+        # so the template itself never changes.
+        tdef = (game.types or {}).get(spec["type"]) or {}
+        step = next((s for s in tdef.get("steps") or [] if s.get("id") == spec["step"]), None)
+        if step is not None and spec["action"] not in (step.get("actions") or []):
+            step.setdefault("actions", []).append(spec["action"])
+            restores.append(lambda step=step, action=spec["action"]:
+                            step["actions"].remove(action))
+    if spec.get("palette"):
+        # A case may declare the palette its type's style lock carries
+        # (the template's carries none); it is set for this run only.
+        style = game.config.setdefault("style", {})
+        types_map = style.setdefault("types", {})
+        old = types_map.get(spec["type"])
+        merged = dict(old or {})
+        merged["palette"] = [list(c) for c in spec["palette"]]
+        types_map[spec["type"]] = merged
+
+        def _restore_palette(types_map=types_map, old=old, type_id=spec["type"]):
+            if old is None:
+                types_map.pop(type_id, None)
+            else:
+                types_map[type_id] = old
+        restores.append(_restore_palette)
+    try:
+        name = f"Smoke {spec['action']}"
+        doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]
+        sid = doc["id"]
+        studio.open_through(sid, spec["step"])
+        if spec["data"]:
+            stored = studio.api.b.store.load(sid)
+            section = stored.setdefault("sections", {}).setdefault(spec["step"], {}).setdefault("data", {})
+            section.update(spec["data"])
+            studio.api.b.store.save(stored, propagate=False)
+        # Seed the case's declared inputs: a fixture (or a saved workflow
+        # file) copied into the scratch game's work area, passed to the
+        # action as the argument the declaration names.
+        args = dict(spec["args"])
+        seeded: dict[str, Path] = {}
+        backend = studio.api.b
+        for arg, source in (spec.get("inputs") or {}).items():
+            if str(source).startswith("workflow-file:"):
+                src = shared("workflows") / str(source).split(":", 1)[1]
+            else:
+                src = fixture_paths[source]
+            dest = backend.wip() / "gen" / f"smoke-{spec['action']}-{arg}{src.suffix}"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            seeded[arg] = dest
+            args[arg] = backend.rel(dest)
+        setup_requests: list[dict] = []
+        fed: list = []
+        for setup in spec["setup"]:
+            # A setup runs on the step its action belongs to, when the
+            # declaration names one — a case whose own step carries no
+            # picture action (i2v prepares a seed from an earlier step's
+            # approved still) sets up there instead.
+            job = studio.run_job(sid, setup["run"], setup.get("step") or spec["step"],
+                                 dict(setup.get("args") or {}))
+            result = job.get("result") or {}
+            if not result.get("ok"):
+                raise SmokeError(f"setup {setup['run']} reported not-ok: {result.get('reason') or 'no reason given'}")
+            setup_requests.append(_request_from_result(
+                {"action": setup["run"], "args": dict(setup.get("args") or {})}, result))
+            # What the setup made is what the judged action is fed next;
+            # the paths ride along for the input record (see _action_inputs).
+            for a in result.get("added") or []:
+                if a.get("path"):
+                    fed.append(("Made by a setup job, then fed to this action", a["path"]))
+            if setup.get("approve"):
+                added = result.get("added") or []
+                if not added:
+                    raise SmokeError(f"setup {setup['run']} registered nothing to approve")
+                view = setup["approve"] if isinstance(setup["approve"], str) else None
+                studio.approve(sid, added[0]["path"], view=view)
+        job = studio.run_job(sid, spec["action"], spec["step"], args)
         result = job.get("result") or {}
-        if not result.get("ok"):
-            raise SmokeError(f"setup {setup['run']} reported not-ok: {result.get('reason') or 'no reason given'}")
-        setup_requests.append(_request_from_result(
-            {"action": setup["run"], "args": dict(setup.get("args") or {})}, result))
-        if setup.get("approve"):
-            added = result.get("added") or []
-            if not added:
-                raise SmokeError(f"setup {setup['run']} registered nothing to approve")
-            view = setup["approve"] if isinstance(setup["approve"], str) else None
-            studio.approve(sid, added[0]["path"], view=view)
-    job = studio.run_job(sid, spec["action"], spec["step"], dict(spec["args"]))
-    result = job.get("result") or {}
-    verdict, outs = _action_verdict(case, studio, result)
-    verdict["request"] = _request_from_result(spec, result, setup_requests)
-    return verdict, outs
+        verdict, outs = _action_verdict(case, studio, result, seeded)
+        verdict["request"] = _request_from_result(spec, result, setup_requests)
+        given = [(("The saved workflow it was fed" if str(source).startswith("workflow-file:")
+                   else _fixture_role(case.kind, source)), seeded[arg])
+                 for arg, source in (spec.get("inputs") or {}).items()]
+        return verdict, outs, given + _action_inputs(studio, fed)
+    finally:
+        for undo in reversed(restores):
+            undo()
 
 
 # ---- the sweep -------------------------------------------------------------------------
@@ -503,18 +715,27 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         poll.start()
         started = time.time()
         outputs: list[Path] = []
+        inputs = None
         try:
             if case.kind == "action":
                 if studio is None:
                     studio = _Studio(game, client)
                 studio.cancelled = cancelled
-                verdict, outputs = _run_action_case(case, studio)
+                verdict, outputs, inputs = _run_action_case(case, studio, fixture_paths)
             else:
+                # A workflow case's inputs are known before it runs — the
+                # fixture files its definition feeds, and the very files
+                # the driver sends — so a run that dies on the way (a
+                # validation refusal, a dead server) still records what
+                # it was given. An interrupted run records nothing new:
+                # its inputs stay the previous entry's, like its outputs.
+                inputs = _workflow_inputs(case, fixture_paths)
                 verdict, outputs = _run_workflow_case(case, game, client, fixture_paths,
                                                       game.wip / "gen", cancelled=cancelled)
         except (CaseInterrupted, ComfyCancelled):
             # Stopped on purpose (the watch yielded, or was stopped): nothing
             # was proven, and the case is owed again — never a failure.
+            inputs = None
             verdict = {"verdict": "interrupted", "measurements": {}, "notProven": [],
                        "problems": ["the run was interrupted before it finished; "
                                     "nothing was judged and the case stays owed"]}
@@ -542,6 +763,10 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             entry["fail_request"] = (prev or {}).get("fail_request")
         entry.update(artifacts_mod.keep(case.id, outputs, verdict["verdict"], prev,
                                         at=at, ledger_file=ledger_file))
+        # And what the run was given, under the same retention rule, so
+        # the kept outputs can be judged against their inputs.
+        entry.update(artifacts_mod.keep_inputs(case.id, inputs, verdict["verdict"], prev,
+                                               ledger_file=ledger_file))
         ledger_mod.record(case.id, entry, ledger_file)
         results.append({"case": case.id, **entry})
         words = {"pass": "PASS", "fail": "FAIL", "unjudged": "RAN (unjudged)",

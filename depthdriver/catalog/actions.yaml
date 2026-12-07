@@ -816,7 +816,7 @@ actions:
     prompt: true
     workflow_kind: audio
     family: audio
-    wired: false
+    wired: true
     port: M8
     inputs: cue name, description
     fields:

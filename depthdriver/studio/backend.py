@@ -112,32 +112,48 @@ def mesh_layout(name: str | None) -> dict:
 def patch_workflow_prompt(ui: dict, plan: dict) -> bool:
     """Patch a saved workflow's DD:prompt / DD:negative text with a correction plan, in place.
 
-    The text widget is the one the node's own dd_inputs name (``text`` when unnamed).
-    False when the workflow has neither node — there is nothing to patch."""
+    The text goes where a run would fill it: every node that takes the
+    DD:prompt (or DD:negative) input, in every widget that input maps to
+    in the node's dd_inputs (``text`` when a titled node names none). One
+    node may carry both texts, and an encoder may take the negative in
+    two widgets — all of them are patched, so the patched workflow says
+    the same thing everywhere the filler would write it. False when no
+    node takes either input — there is nothing to patch."""
     from depthdriver.drivers.review import patch_prompt
 
-    found: dict[str, tuple[dict, int, str]] = {}
+    spots: dict[str, list[tuple[dict, int]]] = {"DD:prompt": [], "DD:negative": []}
     for node in ui.get("nodes") or []:
+        wanted: dict[str, list[str]] = {}
+        for key, widgets in ((node.get("properties") or {}).get("dd_inputs") or {}).items():
+            if str(key) in spots:
+                wanted[str(key)] = [widgets] if isinstance(widgets, str) else [str(w) for w in widgets]
         title = str(node.get("title") or "")
-        if title not in ("DD:prompt", "DD:negative") or title in found:
+        if title in spots and title not in wanted:
+            wanted[title] = ["text"]
+        if not wanted:
             continue
-        targets = (node.get("properties") or {}).get("dd_inputs") or {}
-        widget = str(targets.get(title) or "text")
         try:
             names = comfy_workflows.widget_names(node)
         except comfy_workflows.WorkflowError:
             continue
         values = node.get("widgets_values") or []
-        if widget in names and names.index(widget) < len(values):
-            found[title] = (node, names.index(widget), str(values[names.index(widget)]))
-    if not found:
+        for key, widgets in wanted.items():
+            for widget in widgets:
+                if widget in names and names.index(widget) < len(values):
+                    spots[key].append((node, names.index(widget)))
+    if not spots["DD:prompt"] and not spots["DD:negative"]:
         return False
-    prompt = found.get("DD:prompt", (None, 0, ""))[2]
-    negative = found.get("DD:negative", (None, 0, ""))[2]
-    new_prompt, new_negative = patch_prompt(prompt, negative, plan.get("adds") or [], plan.get("negatives") or [])
-    for title, text in (("DD:prompt", new_prompt), ("DD:negative", new_negative)):
-        if title in found:
-            node, idx, _old = found[title]
+
+    def _current(places: list[tuple[dict, int]]) -> str:
+        if not places:
+            return ""
+        node, idx = places[0]
+        return str((node.get("widgets_values") or [])[idx])
+
+    new_prompt, new_negative = patch_prompt(_current(spots["DD:prompt"]), _current(spots["DD:negative"]),
+                                            plan.get("adds") or [], plan.get("negatives") or [])
+    for key, text in (("DD:prompt", new_prompt), ("DD:negative", new_negative)):
+        for node, idx in spots[key]:
             node["widgets_values"][idx] = text
     return True
 
@@ -531,6 +547,24 @@ class Backend:
         self._save_smoke_notes_doc(doc)
         return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
 
+    def smoke_note_resolve(self, case_id: str, note_id: str, body: dict) -> dict:
+        """Mark a note done: what it pointed at has been addressed. The
+        resolution — what was done — is required, and rides on the note
+        as history from then on; the note itself is never removed."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        self._smoke_note(doc, case_id, note_id)
+        try:
+            note = smoke_notes.resolve(doc, case_id, note_id,
+                                       resolution=str(body.get("resolution") or ""),
+                                       by=str(body.get("by") or who() or "") or None)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+
     def smoke_note_delete(self, case_id: str, note_id: str) -> dict:
         from depthdriver.smoke import notes as smoke_notes
 
@@ -578,9 +612,18 @@ class Backend:
         from depthdriver.smoke import coverage as smoke_coverage
 
         cov = smoke_coverage.coverage(doc, self._smoke_notes_doc())
+        # Which cases are fed media at all — a workflow case's fixture
+        # pictures/mask/mesh, an action case's setup jobs — so the page can
+        # tell a run that was fed nothing (recorded, empty) from a run
+        # whose inputs were never recorded (an entry from before input
+        # recording landed) and say the second in plain words.
+        expects = {c.id: bool((c.run.get("pictures") or []) or c.run.get("mask")
+                              or c.run.get("mesh") or c.run.get("setup"))
+                   for c in smoke_cases.derive_cases()}
 
         def rows(rs: list[dict]) -> list[dict]:
-            return [{**r, "entry": self._smoke_entry(r.get("entry"))} for r in rs]
+            return [{**r, "expects_inputs": expects.get(r.get("case") or "", False),
+                     "entry": self._smoke_entry(r.get("entry"))} for r in rs]
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "counts": counts, "flagged": cov["flagged"],
@@ -596,6 +639,13 @@ class Backend:
         out = dict(entry)
         for key in ("artifacts", "fail_artifacts"):
             out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
+        # The input records stay absent when the ledger entry has none:
+        # absence is the signal that the run predates input recording,
+        # and the page words it as such — an empty list would claim the
+        # run was fed nothing, which is a different (recorded) fact.
+        for key in ("inputs", "fail_inputs"):
+            if key in entry:
+                out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
         return out
 
     def _smoke_artifact(self, ref: dict) -> dict:
@@ -1749,6 +1799,8 @@ class Backend:
             return lambda job: self._cutout(job, subject_id, args)
         if cmd == "sheet":
             return lambda job: self._sheet(job, subject_id, args)
+        if cmd == "sound":
+            return lambda job: self._sound(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
 
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -2340,6 +2392,8 @@ class Backend:
         """The subject's proportion measures, as `drivers/proportion.gates_for` reads them.
 
         The step's own section data lists them first; the step's recipe lists them otherwise.
+        Section data written by the form lists the picked measure names, with their allowed
+        ranges in the sibling `bands` group; authored rows ({id, view, min, max}) pass as-is.
         None when the subject lists no measures anywhere — measuring needs bounds to check against.
         A measures list that names an unknown measure or a missing bound is refused in plain words.
         """
@@ -2353,12 +2407,16 @@ class Backend:
                 spec = {"measures": fields["measures"]}
                 if isinstance(fields.get("deltas"), dict):
                     spec["deltas"] = fields["deltas"]
+                if isinstance(fields.get("bands"), dict):
+                    spec["bands"] = fields["bands"]
             else:
                 recipe = self.game.recipe(doc["type"], step) or {}
                 if isinstance(recipe.get("measures"), list):
                     spec = {"measures": recipe["measures"]}
                     if isinstance(recipe.get("deltas"), dict):
                         spec["deltas"] = recipe["deltas"]
+                    if isinstance(recipe.get("bands"), dict):
+                        spec["bands"] = recipe["bands"]
         if spec is None:
             return None
         try:
@@ -3007,6 +3065,53 @@ class Backend:
         job.emit("log", f"packed {len(made)} sheet(s): " + ", ".join(sorted(sheets)))
         job.check_cancel()  # a cancel asked during the work keeps the sheets unregistered
         return {"ok": True, "sheets": sheets, "frames": frames_meta, "added": self.register(subject_id, made, job)}
+
+    def _sound(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make one cue's sound through the audio workflow and register what comes back.
+
+        The words that reach the workflow are the sheet's own description when it
+        gives one; with none, the step's sounds table speaks for the cue — that
+        table is where a cue's description lives. With neither there is nothing
+        honest to ask for, and the run refuses in plain words rather than sending
+        the style lock's picture words to a sound model. The adjust panel's own
+        prompt and settings ride the way they do for a picture run, and the job's
+        cancel flag reaches the driver's wait the same way."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        cue = str(args.get("cue") or "").strip()
+        text = str(args.get("text") or "").strip()
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        if not text:
+            for row in fields.get("sounds") or []:
+                if isinstance(row, dict) and str(row.get("cue") or "").strip() == cue:
+                    text = str(row.get("describe") or "").strip()
+                    break
+        if not text:
+            raise ApiError(400, "say what it sounds like: write the description on the sheet, "
+                                "or give this cue one in the step's sounds table")
+        over = self.overrides_for(subject_id, step)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        job.emit("stage", "Making the sound", 30)
+        try:
+            plan = runner.run(self.game, "audio", client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                              adjust=text, prompt=over.get("prompt") or None,
+                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              store=self.store, cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        for warning in plan.warnings:
+            job.emit("log", warning)
+        made = Path(plan.dest)
+        used = self._used_entry(plan, made)
+        job.emit("log", f"sound: saved {made.name} for the {cue} cue")
+        return {"ok": True, "cue": cue, "outs": [self.rel(made)],
+                "added": self.register(subject_id, [made], job,
+                                       extras=[{"seed": used["seed"], "settings": used["settings"]}]),
+                "used": [used]}
 
     _CLIP_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 

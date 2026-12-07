@@ -22,7 +22,12 @@ classifiers = [
 
 [project.optional-dependencies]
 cv = ["opencv-python-headless>=4.8"]
-e2e = ["playwright>=1.40"]
+# Playwright is pinned exactly, on purpose: the CI e2e jobs cache the
+# browser it downloads under a key hashed from this file, so the version
+# must live here. A bump changes this file, changes the key, and the new
+# browser gets a cache entry of its own (an unpinned install under an
+# unchanged key would re-download the browser on every run forever).
+e2e = ["playwright==1.65.3"]
 
 [project.urls]
 Homepage = "https://github.com/ViraXVespa/DepthDriver"
