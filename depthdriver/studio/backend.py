@@ -1517,7 +1517,12 @@ class Backend:
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
 
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
-        """Queue the step's picture workflow through the driver and keep what comes back."""
+        """Queue the step's picture workflow through the driver and keep what comes back.
+
+        The job's cancel flag rides into the driver's wait as its `cancelled` callback, so a
+        cancel reaches ComfyUI's /interrupt while the run is waiting; the wait's ComfyCancelled
+        becomes the job system's Cancelled, and nothing from the run is registered."""
+        from depthdriver.comfy.client import ComfyCancelled
         from depthdriver.drivers import run as runner
 
         doc = self._load(subject_id)
@@ -1540,14 +1545,19 @@ class Backend:
         made: list[Path] = []
         used: list[dict] = []  # one entry per picture made, parallel to `made`
         for i in range(count):
+            job.check_cancel()
             job.emit("stage", f"Making picture {i + 1} of {count}" if count > 1 else "Making the picture",
                      10 + 80 * i // count)
             before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
-            plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
-                              type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
-                              adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
-                              prompt=over.get("prompt") or None, negative=over.get("negative") or None, size=size,
-                              settings=over.get("settings"), store=self.store)
+            try:
+                plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
+                                  type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
+                                  adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
+                                  prompt=over.get("prompt") or None, negative=over.get("negative") or None, size=size,
+                                  settings=over.get("settings"), store=self.store,
+                                  cancelled=lambda: job.cancel_requested)
+            except ComfyCancelled:
+                raise Cancelled() from None
             new = sorted(p for p in folder.iterdir() if p.is_file() and p.name not in before)
             if plan.dest is not None and plan.dest.is_file() and plan.dest not in new:
                 new.append(plan.dest)
@@ -1555,6 +1565,7 @@ class Backend:
                 made.append(p)
                 used.append({"path": self.rel(p), "seed": plan.used.get("seed"),
                              "settings": {k: v for k, v in plan.used.items() if k != "seed"}})
+        job.check_cancel()
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(subject_id, made, job,
