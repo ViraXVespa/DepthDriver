@@ -330,14 +330,15 @@ class Catalogs(unittest.TestCase):
         # needs split inside each group. M10 has no open items left (normal-maps, its last one,
         # is done), so the first group is M3, which holds the GPU picture work and the VRAM
         # measurement; its first item in catalog order is starter-model, which takes the pin
-        # normal-maps held. Not scheduled keeps only the two deliberate
-        # leftovers (mcp-job-control is pending verification, interaction-history is deferred).
+        # normal-maps held. Not scheduled keeps only the one deliberate
+        # leftover (interaction-history is deferred; mcp-job-control was pending
+        # verification and is now done, so it leaves the open list entirely).
         self.assertNotIn("### M10", items)
         self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
         self.assertLess(items.index("### M3"), items.index("(`starter-model`"))
         self.assertLess(items.index("(`starter-model`"), items.index("### M4"))
         self.assertLess(items.index("### M3"), items.index("(`measure-estimates`"))
-        self.assertLess(items.index("### Not scheduled"), items.index("(`mcp-job-control`"))
+        self.assertNotIn("(`mcp-job-control`", items)
         self.assertLess(items.index("### Not scheduled"), items.index("(`interaction-history`"))
 
     def test_roadmap_orders_unscheduled_items_high_first(self):
