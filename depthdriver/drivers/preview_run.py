@@ -106,6 +106,7 @@ def run_preview(game_root: Path, subject_id: str, changed_picture: Path, view: s
     from PIL import Image
 
     from depthdriver import clip
+    from depthdriver.clip import edit as clip_edit
     from depthdriver.config.load import load_game
     from depthdriver.core.store import Layout, Store
     from depthdriver.data import write_data_export
@@ -180,8 +181,8 @@ def run_preview(game_root: Path, subject_id: str, changed_picture: Path, view: s
         dest = Path(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
         try:
-            clip.edit.trim(avi, 0, 0, dest)
-            info = clip.edit.info(dest)
+            clip_edit.trim(avi, 0, 0, dest)
+            info = clip_edit.info(dest)
         except (clip.NeedsFFmpeg, clip.ClipError) as exc:
             raise PreviewRunError(str(exc)) from None
         note(f"filmed {info['sec']:.1f} seconds in the copy; the copy is deleted, the game untouched")

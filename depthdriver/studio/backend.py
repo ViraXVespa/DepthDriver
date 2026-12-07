@@ -36,6 +36,7 @@ UI_KEY = "studio"
 STILL_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 MESH_EXT = {".glb"}
 SOUND_EXT = {".wav", ".ogg", ".flac"}
+VIDEO_EXT = {".mp4", ".webm", ".mov"}
 MAX_UPLOAD = 25 * 1024 * 1024
 SETTING_KEYS = catalog.setting_keys()
 FLOAT_SETTING_KEYS = frozenset(f["name"] for f in catalog.adjust_fields() if f.get("float"))
@@ -1430,7 +1431,7 @@ class Backend:
             if not base.is_dir():
                 continue
             for p in base.iterdir():
-                if p.is_file() and p.suffix.lower() in STILL_EXT | MESH_EXT | SOUND_EXT and not self.hidden(p.name):
+                if p.is_file() and p.suffix.lower() in STILL_EXT | MESH_EXT | SOUND_EXT | VIDEO_EXT and not self.hidden(p.name):
                     if folder.startswith("ref/") or p.name.startswith((subject_id + "-", subject_id + "_")):
                         out.append(p)
         return out
@@ -1471,7 +1472,7 @@ class Backend:
         for rel, row in rows.items():
             p = self.root / rel
             suffix = p.suffix.lower()
-            row["kind"] = "mesh" if suffix in MESH_EXT else "sound" if suffix in SOUND_EXT else "clip" if row.get("clip") else "still"
+            row["kind"] = "mesh" if suffix in MESH_EXT else "sound" if suffix in SOUND_EXT else "video" if suffix in VIDEO_EXT else "clip" if row.get("clip") else "still"
             row["mtime"] = p.stat().st_mtime
             row["size"] = p.stat().st_size
             appr = approvals.get(kept_of.get(rel, rel)) or {}
@@ -1812,6 +1813,8 @@ class Backend:
             return lambda job: self._sound(job, subject_id, args)
         if cmd == "preview":
             return lambda job: self._preview(job, subject_id, args)
+        if cmd == "preview-run":
+            return lambda job: self._preview_run(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
 
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -3232,15 +3235,30 @@ class Backend:
                                        extras=[{"seed": used["seed"], "settings": used["settings"]}]),
                 "used": [used]}
 
+    def _pick_changed(self, doc: dict, args: dict, rows: list[dict], pool: list[dict]) -> dict:
+        """The picture a preview is about, picked the one way both previews
+        pick it: the sheet's chosen picture when one is named (refused in
+        plain words when it is not this subject's), else the subject's
+        newest picture still waiting for an OK, else its newest picture at
+        all — a preview is always reachable, so a subject with pictures
+        never refuses for want of a pending one. `pool` is `rows` without
+        the previews' own results, so a preview never previews a preview."""
+        if args.get("image"):
+            want = self.rel(self.resolve_file(str(args["image"])))
+            picked = next((r for r in rows if r["path"] == want), None)
+            if picked is None:
+                raise ApiError(400, "that picture is not one of this subject's pictures")
+            return picked
+        if not pool:
+            raise ApiError(400, "this subject has no pictures yet — make one first, then preview it")
+        return next((r for r in pool if r.get("state") == "pending"), pool[0])
+
     def _preview(self, job: Job, subject_id: str, args: dict) -> dict:
         """Compose one before/after shot: the changed picture beside what was
         approved for its slot before it.
 
-        The after side is the picture the sheet picked; with none picked it is
-        the subject's newest picture still waiting for an OK, and with nothing
-        waiting, its newest picture at all — the Preview is always reachable,
-        so a subject with pictures never refuses for want of a pending one.
-        The before side is the newest approved picture for the same step and
+        The changed picture is picked the shared way (_pick_changed). The
+        before side is the newest approved picture for the same step and
         view, leaving the picked one out; with none approved for the slot yet,
         the before side is an empty panel and the log says so. The pair is
         composed with the compare montage (Before/After captions) and the
@@ -3253,16 +3271,7 @@ class Backend:
         doc = self._load(subject_id)
         rows = [r for r in self.stills(doc) if r.get("kind") == "still"]
         pool = [r for r in rows if r.get("cmd") != "preview"]
-        picked = None
-        if args.get("image"):
-            want = self.rel(self.resolve_file(str(args["image"])))
-            picked = next((r for r in rows if r["path"] == want), None)
-            if picked is None:
-                raise ApiError(400, "that picture is not one of this subject's pictures")
-        if picked is None:
-            if not pool:
-                raise ApiError(400, "this subject has no pictures yet — make one first, then preview it")
-            picked = next((r for r in pool if r.get("state") == "pending"), pool[0])
+        picked = self._pick_changed(doc, args, rows, pool)
         slot = (picked.get("step"), self._still_view(picked))
         before = next((r for r in pool if r["path"] != picked["path"]
                        and r.get("state") == "approved"
@@ -3294,6 +3303,40 @@ class Backend:
         job.emit("log", f"preview: {Path(before['path']).name if before else 'empty before'}"
                         f" → {Path(picked['path']).name}")
         return {"ok": True, "before": before_rel, "after": picked["path"], "out": self.rel(dest),
+                "added": self.register(subject_id, [dest], job)}
+
+    def _preview_run(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Film the changed picture in the game: pack it into a separate
+        copy of the game, run the copy, and capture video of it on stage.
+
+        The changed picture is picked the shared way (_pick_changed) — the
+        same picture the Preview sheet would show as its after side. The
+        driver (drivers/preview_run.py) does the packing, running and
+        filming; the game's real files are never written to, the copy is
+        deleted whatever happens, and a failed run refuses in plain words
+        with nothing registered. The film is registered on the subject
+        like the sheet is, and plays where it lands."""
+        from depthdriver.drivers import preview_run as preview_driver
+
+        doc = self._load(subject_id)
+        rows = [r for r in self.stills(doc) if r.get("kind") == "still"]
+        pool = [r for r in rows if r.get("cmd") != "preview"]
+        picked = self._pick_changed(doc, args, rows, pool)
+        view = self._still_view(picked) or "front"
+        dest = self.wip() / "gen" / f"{subject_id}-preview-run-{job.id[:6]}.mp4"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        job.emit("stage", "Packing a copy of the game and filming the change", 30)
+        try:
+            report = preview_driver.run_preview(
+                self.game.root, subject_id, self.root / picked["path"], view, dest,
+                host=self.host, note=lambda msg: job.emit("log", f"preview run: {msg}"))
+        except preview_driver.PreviewRunError as exc:
+            raise ApiError(400, str(exc)) from None
+        job.check_cancel()  # a cancel asked while filming keeps the film unregistered
+        job.emit("log", f"preview run: {Path(picked['path']).name} filmed in a copy of the game "
+                        f"({report['seconds']:.1f} seconds); the game itself was not touched")
+        return {"ok": True, "video": self.rel(dest), "after": picked["path"], "view": view,
+                "seconds": report["seconds"],
                 "added": self.register(subject_id, [dest], job)}
 
     _CLIP_NAME = re.compile(r"^[A-Za-z0-9_-]+$")

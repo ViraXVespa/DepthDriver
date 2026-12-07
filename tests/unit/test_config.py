@@ -224,14 +224,14 @@ class Catalogs(unittest.TestCase):
         # Every workflow runs a model in ComfyUI, so every one needs a card to run or confirm.
         for w in catalog.workflows():
             self.assertEqual(buildlist.needs_of(w, "workflow", w["id"]), "gpu", w["id"])
-        # Actions follow their gpu flag (the job lock) unless needs is set outright; only the three
+        # Actions follow their gpu flag (the job lock) unless needs is set outright; only the four
         # where gpu does not answer the question carry one.
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if "needs" in s),
-                         ["i2v", "preview", "wang"])
+                         ["i2v", "preview", "preview-run", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "gpu"),
                          ["animate", "body", "correct", "cutout", "edit", "flatanim", "generate", "guide-redraw", "i2v", "icon",
-                          "overlay", "preview", "reference", "review", "smooth", "sound", "tile", "tune",
+                          "overlay", "preview", "preview-run", "reference", "review", "smooth", "sound", "tile", "tune",
                           "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "none"),
@@ -420,12 +420,12 @@ class Catalogs(unittest.TestCase):
         # Every action flipped to wired has a real driver behind it; flip this list
         # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
         # M1: export; M4: review, correct, tune, reference; M5: mesh, proportion, body, edit, smooth;
-        # M6: tile, wang; M7: keyframes, rig, animate, flatanim, i2v, overlay; M8: sheet, sound, preview;
+        # M6: tile, wang; M7: keyframes, rig, animate, flatanim, i2v, overlay; M8: sheet, sound, preview, preview-run;
         # M10: palette-snap, normal-map, unfake, majority-vote, lone-cleanup, outline, shade-steps;
         # the M5 guide loop: guide-redraw; M7's cutout rig: cutout).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
                          ["animate", "body", "correct", "cutout", "edit", "export", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "keyframes", "lone-cleanup", "majority-vote",
-                          "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "preview", "proportion", "reference", "review",
+                          "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "preview", "preview-run", "proportion", "reference", "review",
                           "rig", "shade-steps", "sheet", "smooth", "sound", "tile", "tune", "unfake", "variant", "wang"])
 
     def test_every_action_kind_has_a_workflow(self):
