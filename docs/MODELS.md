@@ -9,7 +9,11 @@ use**. Summary as of December 2026; the linked page is what counts.
 | [FLUX.2 klein base 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) | pictures, edits (starter default) | Apache-2.0 | |
 | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | fast pictures | Apache-2.0 | |
 | [Krea 2 Turbo](https://huggingface.co/krea/Krea-2-Turbo) | pictures | Krea 2 Community License | Revenue limit, naming and attribution rules; gated download. |
+| [Stable Diffusion XL base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | pictures, edits | CreativeML Open RAIL++-M License | Use restrictions apply (no illegal or harmful use). The default of the three Stable Diffusion versions. |
+| [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | pictures, edits | CreativeML Open RAIL-M License | Use restrictions apply (no illegal or harmful use). The smallest picture setup; softer at large sizes. |
+| [Stable Diffusion 3.5 Medium](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium) | pictures, edits | Stability AI Community License | Free under a revenue limit; commercial use above it needs an enterprise license. Gated download: the license must be accepted first. |
 | [Qwen3-VL 8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | picture checks | Apache-2.0 | |
+| [SCUNet](https://github.com/cszn/SCUNet) | denoise (picture cleanup) | Apache-2.0 | The PSNR weights are the default; the GAN weights are sharper but invent detail. |
 | [Hunyuan3D 2.1](https://huggingface.co/tencent/Hunyuan3D-2.1) | 3D from a picture | Tencent Hunyuan Community License | Not licensed in the EU, UK or South Korea; user-count limit. |
 | [Hunyuan3D 2.0](https://huggingface.co/tencent/Hunyuan3D-2) | 3D from several views | Tencent Hunyuan Community License | Same as above. |
 | [Pixal3D](https://huggingface.co/TencentARC/Pixal3D) | 3D from several views | MIT | Check the licenses of the parts it loads (DINOv3, TRELLIS.2). |
@@ -21,7 +25,8 @@ use**. Summary as of December 2026; the linked page is what counts.
 
 ## What runs where
 
-A subject type is a list of steps. Each step's actions call saved ComfyUI workflows on your own GPU: Qwen Image
-or Klein for pictures, Hunyuan3D or Pixal3D for a mesh, Hi3D or Direct3D-V3 to refine, Blender to rig and render,
+A subject type is a list of steps. Each step's actions call saved ComfyUI workflows on your own GPU: a picture
+setup (Klein by default; Qwen Image, Z-Image, Krea or a Stable Diffusion version) for pictures, SCUNet to
+denoise, Hunyuan3D or Pixal3D for a mesh, Hi3D or Direct3D-V3 to refine, Blender to rig and render,
 Wan 2.2 for short clips, then Python only for the non-generative parts (downscale, palette, sheet packing, Godot
 TileSet writing).
