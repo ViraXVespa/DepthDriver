@@ -83,6 +83,16 @@ def start(game: Path, pin: str = "", simulate: bool = True):
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
+def assert_tabs_one_row(pg) -> None:
+    """All five bottom tabs must share one row (issue #184: the bar's grid
+    still declared four columns after Smoke became the fifth tab, so Smoke
+    wrapped onto a row of its own and the bar stood two rows tall)."""
+    tops = pg.evaluate("[...document.querySelectorAll('.tabs a')].map(a => Math.round(a.getBoundingClientRect().top))")
+    assert len(tops) == 5 and len(set(tops)) == 1, f"the five tabs are not on one row (tops: {tops})"
+    bar_h = pg.evaluate("document.querySelector('.tabs').getBoundingClientRect().height")
+    assert bar_h < 70, f"the tab bar is {bar_h:.0f}px tall — more than one row of tabs"
+
+
 class Run:
     def __init__(self, base: str, shots: Path, tag: str) -> None:
         self.base, self.shots, self.tag = base, shots, tag
@@ -233,12 +243,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".tabs a").count() == 5
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
         assert pg.locator(".tabs a[data-tab='smoke']").count() == 1
+        assert_tabs_one_row(pg)
         assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
         assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
-    r.step(f"home: {len(types)} types from config, practice banner, the five tabs", home)
+    r.step(f"home: {len(types)} types from config, practice banner, the five tabs on one row", home)
 
     def create():
         pg.click(f".tile:has-text('{label(deep)}')")
@@ -1113,8 +1124,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert pg.is_hidden("#sim-banner"), "practice banner visible in real mode"
         display = pg.evaluate("getComputedStyle(document.getElementById('sim-banner')).display")
         assert display == "none", f"banner computed display is {display!r}, not 'none'"
+        assert_tabs_one_row(pg)
         pg.screenshot(path=str(shots / "42-real-home.png"))
-    r.step("real mode: home loads and the practice banner stays hidden", real_home)
+    r.step("real mode: home loads, the practice banner stays hidden, the five tabs share one row", real_home)
     ctx.close()
     server.shutdown()
     server.server_close()
