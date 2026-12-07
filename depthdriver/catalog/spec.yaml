@@ -5,6 +5,10 @@
 # foundations is the game data store and the core concepts it builds on; studio is the phone studio;
 # agents is what agents use (the MCP server, scenario routing); art is style packs; hardware is
 # measuring, benchmarks and the recommendations they feed. priority is high | medium | low.
+# status: an item is done only when it carries the same grade of confirmation its peers
+# required — where a live confirmation is the outstanding gap, the status is
+# pending-verification (as stable-diffusion is held), with the outstanding confirmation
+# named in the item's want text.
 schema: dd.spec/1
 milestones:
   M1: "Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI"
@@ -121,7 +125,7 @@ items:
 - id: tune-source-match
   title: Auto-tune matches a source picture
   needs: gpu
-  status: done
+  status: pending-verification
   want: >-
     Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's
     silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating
@@ -129,6 +133,11 @@ items:
     reads the pose of both silhouettes and `drivers/tune.run_tune` (given the starting picture as `source`)
     records one sentence per drifted reading in the tune report, once per run and never for a reading the
     checklist already failed that turn. The sentences name the drift only; they drive no edit.
+    Confirmation outstanding (status pending-verification, 2026-12-07): the wiring is built and unit-tested,
+    but a full live tune run has never been done — Batch 1's live smoke exercised review and reference, not
+    tune — and the PR #124 cancel spot-checks for tune and review are still owed. This item is done when a
+    live tune run against a source picture has recorded its match sentences on a real card and those cancel
+    spot-checks have passed.
   milestone: M4
   roadmap_only: true
 - id: seed-tracking
@@ -286,14 +295,17 @@ items:
     native resolution, about 10 s per sprite; a whole sheet gets normals in
     the same layout. The cheapest capability DepthDriver entirely lacks.
     Reimplement from scratch; SpriteKiln is GPLv3, so do not copy its code.
-    Real confirmation needs the op run on a real sprite.
     Done 2026-12-06 (PR #88): imaging/normal.py builds the height from a
     chamfer-distance pillow inside the silhouette plus relief from the
     picture's brightness and turns its slope into normals (OpenGL green-up);
     wired as the normal-map action (takes a picture, makes a still, finish
     work) with a normal-map op, a dd img tool, the real studio runner and
-    the practice-mode fake. Real confirmation still needs the op run on a
-    real sprite.
+    the practice-mode fake. Confirmed on a real sprite the same day
+    (close-out RUN-LOG item 6): `dd img normal-map` on a real generated
+    potion gives a sane map — directions and dome check out — with one
+    caveat: the op builds the silhouette from the sprite's alpha, so the
+    sprite must be keyed first (on the raw opaque generation the map comes
+    out near-flat, with no warning).
   milestone: M10
   roadmap_only: true
 - id: grid-recovery

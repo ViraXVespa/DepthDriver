@@ -167,7 +167,7 @@ actions:
       ask: What to check it against
   smooth:
     label: Make the four body pictures
-    about: Makes the four body pictures (front, left, back, right), then the 3D body from the front.
+    about: Makes the four body pictures (front, left, back, right), then the 3D body from the front. Wired and test-covered, but not yet run as one full live sequence — each part (making the pictures, tuning them, building the body) has been run live on its own.
     makes: still
     takes: none
     gpu: true
