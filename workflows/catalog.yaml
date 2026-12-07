@@ -308,9 +308,9 @@ workflows:
   port: M3
   models: {plain: SCUNet real-world denoise (PSNR; the GAN file is sharper but invents detail), files: [scunet_color_real_psnr.pth]}
   family: image
-  vram_mib: null
-  inputs: [DD:image]
-  note: Candidate, not built or run. ComfyUI's own Load Upscale Model and Upscale Image (using Model) nodes read SCUNet (the file goes in models/upscale_models); it is a 1x model, so the picture keeps its size. Small, so it can run beside other families. First variant to try is the PSNR file (scunet_color_real_psnr.pth), which stays closer to the source; the GAN file is sharper but invents detail and can be compared later, along with a tile size.
+  vram_mib: 839
+  inputs: [DD:image, DD:save]
+  note: Built and run end-to-end on the 16 GB card (2026-12-07, PR #125). ComfyUI's own Load Upscale Model and Upscale Image (using Model) nodes read SCUNet (the file goes in models/upscale_models); it is a 1x model, so the picture keeps its size. The node exposes no tile setting, so there is no tile size to pick — tiling is the node's own business. Measured peak 839 MiB at 512x512 with the card otherwise idle, so it can run beside other families. The PSNR file (scunet_color_real_psnr.pth) is the saved variant: on a grain-added test picture it recovered 39.5 dB PSNR against the clean original, from 26.5 dB for the noisy input. The GAN file is sharper but invents detail and can be compared later.
 # ---- tiles ------------------------------------------------------------------------------------
 - id: tile-seamless
   kind: tile
