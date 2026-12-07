@@ -1,6 +1,8 @@
 # Typed links for this game. A link is stored once, on the `from` record; the inverse is computed when reading.
-# Lore describes the things it is about, and relates to other lore. Edit freely; `dd check` validates this file.
+# Lore describes the things it is about, and relates to other lore. A story scene features the cast who appear in it.
+# Edit freely; `dd check` validates this file.
 schema: dd.relations/1
 relations:
 - {id: describes, from: [lore], to: [character, customization, npc, enemy, sub-boss, boss, equipment, item, projectile, decoration, resource, area, biome, building, ui, vfx], inverse: described_by}
 - {id: related, from: [lore], to: [lore], inverse: related}
+- {id: features, from: [story-scene], to: [character, npc], inverse: appears_in}
