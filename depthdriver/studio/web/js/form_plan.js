@@ -1,0 +1,78 @@
+// The plan for a catalog form: which control each declared field gets, with its
+// label, options, starting value and group (main or Details). Pure data — no DOM,
+// no imports — so tests can drive it directly and form.js only has to render it.
+// A field the catalog declares gets a control here; a new action added to the
+// catalog gets a working form with no new studio code.
+//
+// Field hints the plan reads (all declared in the catalog, all generic):
+//   ask:         the question shown instead of the label
+//   widget:      "textarea" asks a text field over a few lines
+//   placeholder: a text field's empty hint
+//   advanced:    the field sits under Details instead of on the main form
+//   fill:        "recipe" — the step's recipe fills it, so the form does not ask
+// A string default may carry {wip}, {subject} and {stamp} placeholders, which the
+// plan fills in (a generated output path, say).
+export function expandTemplate(tpl, ctx = {}) {
+  return String(tpl ?? "").split("{wip}").join(ctx.wip || "").split("{subject}").join(ctx.subject || "").split("{stamp}").join(ctx.stamp || "");
+}
+
+const start = (f, ctx) => (ctx.prefill || {})[f.name] ?? f.default ?? "";
+
+function planField(f, ctx) {
+  const word = ctx.word || ((s) => String(s));
+  const base = { name: f.name, kind: f.kind, required: !!f.required, help: f.help || "" };
+  if (f.fill) return { ...base, control: "none", group: "hidden", value: undefined };
+  const label = f.ask || f.label || word(f.name);
+  const optSuffix = (text) => (f.required || /optional/i.test(text) ? text : `${text} (optional)`);
+  let p;
+  if (f.kind === "still" || f.kind === "glb") {
+    const pool = f.kind === "glb" ? "mesh" : "still";
+    p = { ...base, control: "picture", pool, label: optSuffix(label),
+      value: ctx.from && ctx.from.kind === pool && f.required ? ctx.from.path : "" };
+  } else if (f.kind === "role") {
+    const roles = ctx.roles || [];
+    p = { ...base, control: "role", label, options: roles.map((r) => ({ value: r, label: word(r) })),
+      value: roles.find((r) => ctx.fromView && r.endsWith(`-${ctx.fromView}`)) || "" };
+  } else if (f.kind === "int" || f.kind === "number") {
+    p = { ...base, control: "number", label, value: start(f, ctx),
+      min: f.min, max: f.max, step: f.step };
+  } else if (f.kind === "long") {
+    p = { ...base, control: "longtext", label, value: start(f, ctx), placeholder: f.placeholder || "", rows: f.rows || 3 };
+  } else if (f.kind === "text") {
+    p = { ...base, control: f.widget === "textarea" ? "longtext" : "text", label: optSuffix(label),
+      value: start(f, ctx), placeholder: f.placeholder || "" };
+  } else if (f.kind === "choice") {
+    const options = (f.options || []).map((o) => ({ value: String(o), label: (f.labels || {})[o] || word(o) }));
+    const candidate = String(start(f, ctx));
+    p = { ...base, control: "choice", label, options, value: options.some((o) => o.value === candidate) ? candidate : "" };
+  } else if (f.kind === "clip") {
+    p = { ...base, control: "choice", label, emptyNote: "List the clips on this step first.",
+      options: (ctx.clips || []).map((c) => ({ value: c, label: word(c) })), value: ctx.firstMissingClip || "" };
+  } else if (f.kind === "path" || f.kind === "str") {
+    p = { ...base, control: "text", label: f.label + (f.required ? " (needed)" : ""),
+      value: expandTemplate(start(f, ctx), ctx), placeholder: "" };
+  } else if (f.kind === "bool") {
+    p = { ...base, control: "toggle", label, value: !!start(f, ctx) };
+  } else {
+    // A kind the form does not know (a step-data kind like areas or review):
+    // no control, and the value is left out of the run's arguments, as before.
+    return { ...base, control: "none", group: "hidden", value: undefined };
+  }
+  p.group = f.advanced ? "advanced" : "main";
+  return p;
+}
+
+export function planForm(fields, ctx = {}) {
+  return (fields || []).map((f) => planField(f, ctx));
+}
+
+// The plain-words answer when a run is missing something the catalog requires,
+// or null when nothing required is missing. Fields the recipe fills never count.
+export function missingMessage(fields, args) {
+  const missing = (fields || []).filter((f) => f.required && !f.fill && !args[f.name]);
+  if (!missing.length) return null;
+  if (missing.some((f) => ["still", "glb", "choice", "clip"].includes(f.kind))) return "Pick one first.";
+  if (missing.some((f) => f.kind === "role")) return "Pick what to check it against.";
+  if (missing.some((f) => f.kind === "text")) return `Fill in ${missing.filter((f) => f.kind === "text").map((f) => f.label.toLowerCase()).join(" and ")}.`;
+  return "Something is missing. Open Details.";
+}

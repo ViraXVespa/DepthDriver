@@ -31,6 +31,23 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
   one file serves "no reference" and "four references".
 - **No machine paths.** No `C:/...`, no home folders. `tools/release_check.py` checks every workflow file.
 
+## Generated API variants
+
+Each saved workflow also has a generated API-format variant in `workflows/api/<workflow id>.json`: the graph
+ComfyUI's `/prompt` API takes, built from the saved file by `depthdriver.comfy.variants` (the same conversion
+the runner performs at submit time, with unfilled picture slots kept so every input stays in the graph).
+They are a checked cache, not a second source — the runner still converts at submit time, and nothing reads
+the variants at runtime. Regenerate them after changing a saved workflow:
+
+```
+python -m depthdriver.comfy.variants        # rewrite workflows/api/
+python -m depthdriver.comfy.variants --check
+```
+
+`dd check` guards them: a variant that is missing or stale fails, and so does any catalog `DD:` input that
+does not reach a node in the generated graph (no node takes it, it is dropped in conversion, its setting is
+missing, or its node is left dangling) — the problem names the workflow and the input in plain words.
+
 ## The catalog entry
 
 `workflows/catalog.yaml` lists every workflow, saved or not:
@@ -58,6 +75,12 @@ dd run mesh --type hero --step model --image plate.png --set "Decode.octree_reso
 dd run refine --type hero --step model --mesh body.glb --image front.png --passes 512,1024
 dd run still --type coin --step art --dry-run                      # print the filled API prompt; no ComfyUI
 ```
+
+Recorded leftover (SpriteKiln audit 2026-12-06, from its scripting CLI; idea only — SpriteKiln is GPL v3.0):
+a `dd run --list` discoverability flag that prints a workflow's nodes and editable inputs, so a person or an
+agent can see what can be set on a workflow before running it. Not built — a note only. The catalog already
+records each workflow's `DD:` inputs, and the studio's forms are derived from them; `--list` would expose the
+same declarations on the CLI.
 
 Which workflow: `--workflow`, else the recipe's `model`, else the game's `[models]` pick, else the hardware profile's
 pick. `--set "Node title.widget=value"` changes one titled setting for this run (the studio's "More settings").

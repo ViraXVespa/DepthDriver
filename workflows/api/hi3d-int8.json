@@ -1,0 +1,309 @@
+{
+ "1": {
+  "class_type": "Hi3DCheckpointLoader",
+  "inputs": {
+   "ckpt_name": "hi3d_v1_int8.safetensors"
+  }
+ },
+ "10": {
+  "class_type": "Load3D",
+  "inputs": {
+   "height": 1024,
+   "image": {
+    "camera_info": {
+     "cameraType": "perspective",
+     "fov": 35,
+     "position": {
+      "x": 0,
+      "y": 1,
+      "z": 3
+     },
+     "target": {
+      "x": 0,
+      "y": 1,
+      "z": 0
+     },
+     "zoom": 1
+    },
+    "image": "dd-input.png",
+    "mask": "dd-input.png",
+    "normal": "dd-input.png",
+    "recording": ""
+   },
+   "model_file": "dd-input.glb",
+   "width": 1024
+  }
+ },
+ "11": {
+  "class_type": "Get3DComponents",
+  "inputs": {
+   "model_3d": [
+    "10",
+    6
+   ]
+  }
+ },
+ "2": {
+  "class_type": "CLIPVisionLoader",
+  "inputs": {
+   "clip_name": "dinov2-large.safetensors"
+  }
+ },
+ "24": {
+  "class_type": "RemeshMesh",
+  "inputs": {
+   "band": 1,
+   "drop_small_components": 0.01,
+   "fix_poles": false,
+   "mesh": [
+    "11",
+    0
+   ],
+   "precluster_max_verts": 20000000,
+   "project_back": 0,
+   "resolution": 1024,
+   "sign_mode": "solid",
+   "sign_mode.fill": 20,
+   "sign_mode.qef": false,
+   "smooth_iters": 0
+  }
+ },
+ "3": {
+  "class_type": "CLIPVisionLoader",
+  "inputs": {
+   "clip_name": "clip-vit-large-patch14.safetensors"
+  }
+ },
+ "30": {
+  "class_type": "Hi3DRefineStage",
+  "inputs": {
+   "mesh": [
+    "24",
+    0
+   ],
+   "negative": [
+    "9",
+    1
+   ],
+   "positive": [
+    "9",
+    0
+   ],
+   "resolution": "512"
+  }
+ },
+ "31": {
+  "class_type": "Hi3DSampler",
+  "inputs": {
+   "latent": [
+    "30",
+    2
+   ],
+   "model": [
+    "1",
+    0
+   ],
+   "negative": [
+    "30",
+    1
+   ],
+   "positive": [
+    "30",
+    0
+   ],
+   "seed": 1,
+   "steps": 25
+  }
+ },
+ "32": {
+  "class_type": "VAEDecodeHi3D",
+  "inputs": {
+   "samples": [
+    "31",
+    0
+   ],
+   "vae": [
+    "1",
+    1
+   ]
+  }
+ },
+ "33": {
+  "class_type": "Hi3DRefineStage",
+  "inputs": {
+   "mesh": [
+    "32",
+    0
+   ],
+   "negative": [
+    "9",
+    1
+   ],
+   "positive": [
+    "9",
+    0
+   ],
+   "resolution": "1024"
+  }
+ },
+ "34": {
+  "class_type": "Hi3DSampler",
+  "inputs": {
+   "latent": [
+    "33",
+    2
+   ],
+   "model": [
+    "1",
+    0
+   ],
+   "negative": [
+    "33",
+    1
+   ],
+   "positive": [
+    "33",
+    0
+   ],
+   "seed": 1,
+   "steps": 25
+  }
+ },
+ "35": {
+  "class_type": "VAEDecodeHi3D",
+  "inputs": {
+   "samples": [
+    "34",
+    0
+   ],
+   "vae": [
+    "1",
+    1
+   ]
+  }
+ },
+ "36": {
+  "class_type": "Hi3DRefineStage",
+  "inputs": {
+   "mesh": [
+    "35",
+    0
+   ],
+   "negative": [
+    "9",
+    1
+   ],
+   "positive": [
+    "9",
+    0
+   ],
+   "resolution": "1536"
+  }
+ },
+ "37": {
+  "class_type": "Hi3DSampler",
+  "inputs": {
+   "latent": [
+    "36",
+    2
+   ],
+   "model": [
+    "1",
+    0
+   ],
+   "negative": [
+    "36",
+    1
+   ],
+   "positive": [
+    "36",
+    0
+   ],
+   "seed": 1,
+   "steps": 25
+  }
+ },
+ "38": {
+  "class_type": "VAEDecodeHi3D",
+  "inputs": {
+   "samples": [
+    "37",
+    0
+   ],
+   "vae": [
+    "1",
+    1
+   ]
+  }
+ },
+ "4": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "5": {
+  "class_type": "LoadBackgroundRemovalModel",
+  "inputs": {
+   "bg_removal_name": "birefnet.safetensors"
+  }
+ },
+ "6": {
+  "class_type": "RemoveBackground",
+  "inputs": {
+   "bg_removal_model": [
+    "5",
+    0
+   ],
+   "image": [
+    "4",
+    0
+   ]
+  }
+ },
+ "7": {
+  "class_type": "ImageCropToMask",
+  "inputs": {
+   "background": "#ffffff",
+   "grow_mask": 0,
+   "height": 1024,
+   "images": [
+    "4",
+    0
+   ],
+   "masks": [
+    "6",
+    0
+   ],
+   "pad_factor": 1.2,
+   "width": 1024
+  }
+ },
+ "80": {
+  "class_type": "SaveGLB",
+  "inputs": {
+   "filename_prefix": "dd/hi3d-int8",
+   "mesh": [
+    "38",
+    0
+   ]
+  }
+ },
+ "9": {
+  "class_type": "Hi3DConditioning",
+  "inputs": {
+   "clip_vision": [
+    "3",
+    0
+   ],
+   "dino_vision": [
+    "2",
+    0
+   ],
+   "image": [
+    "7",
+    0
+   ]
+  }
+ }
+}

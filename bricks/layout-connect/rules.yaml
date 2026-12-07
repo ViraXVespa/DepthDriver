@@ -1,0 +1,17 @@
+# The connectivity pass: filled components separated by a one-cell gap,
+# straight or diagonal, are joined. See layout-grow/rules.yaml for the
+# pattern notation and attribution.
+schema: dd.rewrite-rules/1
+id: layout-connect
+symbols: {".": 0, "#": 1}
+passes:
+- mode: all
+  repeats: 2
+  symmetry: rotations
+  rules:
+  # a straight one-cell gap
+  - in:  ["#.#"]
+    out: ["###"]
+  # a diagonal one-cell gap
+  - in:  ["#??", "?.?", "??#"]
+    out: ["???", "?#?", "???"]

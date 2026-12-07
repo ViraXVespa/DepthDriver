@@ -34,6 +34,15 @@ fix_library:
   no_crowd:
     add: No crowd in the foreground.
     negative: crowd, group of characters
+  facing:
+    add: The subject faces the way this view asks for.
+    negative: facing the wrong way, facing away, back turned
+  scale:
+    add: The subject is a plausible size next to the things around it.
+    negative: far too big, far too small, wrong scale
+  attachment:
+    add: Held items sit in the hand, parts join where they should, and feet rest on the floor.
+    negative: floating item, item not in hand, detached part, feet off the floor, feet floating
 roles:
   isolated:
     flow: prompt
@@ -48,6 +57,12 @@ roles:
       fail_if: Letters, numbers, or a watermark are drawn.
     - id: no_border
       fail_if: A frame or border is drawn around the picture.
+    - id: facing
+      fail_if: The subject faces the wrong way for this view, or which way it faces cannot be told.
+    - id: scale
+      fail_if: The subject is far too big or far too small next to the things around it.
+    - id: attachment
+      fail_if: A held item does not sit in the hand, a part does not join where it should, or the feet do not rest on the floor.
   fill:
     flow: prompt
     about: One material that fills the frame. Not a cut-out on magenta.
@@ -87,3 +102,5 @@ roles:
       fail_if: A crowd of characters fills the foreground.
     - id: no_border
       fail_if: A frame or border is drawn around the picture.
+    - id: scale
+      fail_if: The things in the view are far too big or far too small next to each other.

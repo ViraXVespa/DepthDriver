@@ -46,5 +46,6 @@ packages = [
 [tool.setuptools.package-data]
 depthdriver = ["catalog/*.yaml", "templates/**/*", "templates/**/.gitignore", "templates/**/.gitkeep", "studio/web/*", "studio/web/js/*"]
 "depthdriver.schemas" = ["*.json"]
+"depthdriver.mcp" = ["*.yaml"]
 "depthdriver.workflows" = ["*.yaml", "*.json", "*/*.json"]
 "depthdriver.profiles" = ["*.toml"]

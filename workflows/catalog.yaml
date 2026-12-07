@@ -8,6 +8,30 @@
 # family          one family is loaded at a time; switching frees ComfyUI first.
 # needs: gpu       every workflow runs a model in ComfyUI; nothing here is verifiable without a card.
 schema: dd.workflows/1
+# Every DD:<input> a workflow can take, declared once: what kind of value it is and, for the
+# ones the studio's adjust panel offers, the plain words and range the form shows. The studio
+# builds the adjust panel from this list (adjust: true, in this order) — no hand-built form.
+# kind: long (a few lines of text), number, picture, mesh, or save (filled per run, never asked).
+# float: true means the number may have a fraction (strength); the rest are whole numbers.
+inputs:
+  prompt: {kind: long, label: "Describe what to make", rows: 4, adjust: true}
+  negative: {kind: long, label: "What to avoid", rows: 2, placeholder: "Nothing", adjust: true}
+  seed: {kind: number, label: "Variation number", help: "The same number gives the same picture again.", adjust: true}
+  strength: {kind: number, label: "How much it may change", help: "0 keeps it, 1 redraws it.", min: 0, max: 1, step: 0.05, float: true, adjust: true}
+  steps: {kind: number, label: "Detail passes", help: "More is slower and more detailed.", min: 1, adjust: true}
+  width: {kind: number, label: "Width", help: "Pixels.", min: 1, adjust: true}
+  height: {kind: number, label: "Height", help: "Pixels.", min: 1, adjust: true}
+  image: {kind: picture, label: "Picture"}
+  image2: {kind: picture, label: "Picture 2"}
+  image3: {kind: picture, label: "Picture 3"}
+  image4: {kind: picture, label: "Picture 4"}
+  mask: {kind: picture, label: "Mask picture"}
+  mesh: {kind: mesh, label: "3D model"}
+  lora: {kind: text, label: "Style lock LoRA"}
+  lora_strength: {kind: number, label: "LoRA strength", min: 0, max: 1, step: 0.05, float: true}
+  seconds: {kind: number, label: "Length in seconds", min: 1}
+  max_length: {kind: number, label: "Answer length", min: 1}
+  save: {kind: save, label: "Output"}
 workflows:
 # ---- pictures --------------------------------------------------------------------------------
 - id: qwen-int8
@@ -318,6 +342,16 @@ workflows:
   family: image
   vram_mib: null
   note: Needs a real frames or motion workflow. The old placeholder was not ported.
+- id: guide-redraw
+  kind: frames
+  needs: gpu
+  label: Redraw a frame over its guide render
+  file: null
+  port: M7
+  family: image
+  vram_mib: null
+  inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: "Declared but not built (docs/design/guide-redraw.md). The redraw half of the guide-render loop for multi-angle-gen and flatanim — DD:image is the deterministic guide render (pose, proportions, camera, shadow), and depth/pose/lineart conditioning derived from it restyles the frame while the geometry comes from the guide. Every result is checked against its guide (dd img guide-check) and redrawn — never warped — on failure. The conditioning graph is authored at a real ComfyUI when the workflow is built; no file is faked here."
 - id: wan2.2-ti2v-5b
   kind: video
   needs: gpu
