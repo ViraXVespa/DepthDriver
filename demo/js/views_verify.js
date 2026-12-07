@@ -29,6 +29,7 @@ function verifyRow(row, onChange) {
       row.about ? h("p", { class: "small" }, firstClause(row.about)) : null,
       row.about && firstClause(row.about) !== row.about
         ? h("details", { class: "details" }, h("summary", {}, "Full description"), h("p", { class: "small" }, row.about)) : null,
+      row.specs ? h("details", { class: "details" }, h("summary", {}, "Details"), h("p", { class: "small" }, row.specs)) : null,
       h("p", { class: "small muted" }, row.how)),
     h("div", { class: "btn-row" },
       h("button", { class: "btn good", onclick: confirm }, "It works"),
@@ -65,6 +66,10 @@ function verifyList(data, onChange) {
           : `${left} still to check, in ${groups.length} group${groups.length === 1 ? "" : "s"}. Open a group, run each one, look at the result, then say if it worked. ` +
             (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode."
               : "Marks land in the game's real Build list."))),
+    (data.notProven || []).length ? h("div", { class: "card" },
+      h("b", {}, "What these checks do not prove"),
+      h("p", { class: "small muted" }, "A check passing — or a mark of Working — is not visual approval. These checks do not prove:"),
+      h("ul", { class: "small" }, data.notProven.map((t) => h("li", {}, t)))) : null,
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, "Reports"),
         data.new_reports

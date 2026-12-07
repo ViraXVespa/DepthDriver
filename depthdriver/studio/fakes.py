@@ -11,6 +11,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from depthdriver.core.notproven import REVIEW_NOT_PROVEN, not_proven
+
 SIM_MARK = "SIMULATED"
 VIEWS = ("front", "left", "back", "right")
 
@@ -133,7 +135,8 @@ def review(checks: list[dict], *, seed: int, fail_rate: float = 0.25, force_pass
         reason = "" if ok else f"(simulated) {row.get('fail_if', 'check missed')}"
         rows.append({"id": row["id"], "pass": ok, "reason": reason})
     failed = [r["id"] for r in rows if not r["pass"]]
-    return {"verdict": "fail" if failed else "pass", "checks": rows, "failed": failed, "simulated": True}
+    return {"verdict": "fail" if failed else "pass", "checks": rows, "failed": failed,
+            "notProven": not_proven(REVIEW_NOT_PROVEN), "simulated": True}
 
 
 def proportion(seed: int) -> dict:

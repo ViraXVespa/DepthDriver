@@ -60,30 +60,45 @@ def needs_of(entry: dict, kind: str, entry_id: str) -> str:
     return needs
 
 
-def needs_groups(lines: list[str], entries: list[tuple[str, str]], level: int = 3) -> None:
-    """Group one roadmap section's rows under the two hardware headings, leaving out an empty group."""
-    for needs in ("none", "gpu"):
-        rows = [row for n, row in entries if n == needs]
-        if rows:
-            lines.append(f"{'#' * level} {NEEDS_WORDS[needs]} ({len(rows)})")
-            lines.append("")
-            lines.extend(rows)
-            lines.append("")
+def _progress_bar(done: int, total: int, width: int) -> str:
+    """A text progress bar that renders on GitHub: filled blocks for the done share, light ones for the rest."""
+    if total <= 0:
+        return ""
+    filled = min(width, int(done * width / total + 0.5))
+    return "█" * filled + "░" * (width - filled)
 
 
-def milestone_groups(lines: list[str], entries: list[tuple[str | None, str, str]]) -> None:
-    """Group one roadmap section's rows by milestone in plan order (milestones as listed, then Not scheduled), and within
-    each milestone by hardware need. `entries` are (milestone, needs, row); a milestone the plan does
-    not know gets its own group rather than being dropped."""
+def _needs_clause(needs: str) -> str:
+    """The hardware wait as a clause inside a sentence: 'no hardware needed' / 'needs a GPU / ComfyUI'."""
+    words = NEEDS_WORDS[needs]
+    return words[0].lower() + words[1:]
+
+
+def _group_order(keys: list) -> list:
+    """Milestones in plan order (as listed in spec.yaml, then any extras), with Not scheduled (None) last."""
     miles = list(spec().get("milestones") or {})
-    extra = sorted({mm for mm, _, _ in entries if mm is not None and mm not in miles})
-    for m in miles + extra + [None]:
-        group = [(n, row) for mm, n, row in entries if mm == m]
-        if not group:
-            continue
-        lines.append(f"### {m or 'Not scheduled'} ({len(group)})")
-        lines.append("")
-        needs_groups(lines, group, level=4)
+    extra = sorted({k for k in keys if k is not None and k not in miles})
+    return miles + extra + [None]
+
+
+def _milestone_units(milestone: str | None) -> tuple[int, int]:
+    """(done, total) over every piece of work that belongs to one milestone (None = not scheduled):
+    spec items by their milestone, workflows and actions by their port (the milestone they arrive in).
+    A spec item counts done by its status, a workflow by being saved, an action by being wired."""
+    done = total = 0
+    for i in spec().get("items") or []:
+        if i.get("milestone") == milestone:
+            total += 1
+            done += i.get("status", "open") == "done"
+    for w in catalog.workflows():
+        if w.get("port") == milestone:
+            total += 1
+            done += catalog.workflow_state(w) != "missing"
+    for s in catalog.actions().values():
+        if s.get("port") == milestone:
+            total += 1
+            done += bool(s.get("wired"))
+    return done, total
 
 
 def milestone_state(milestone: str) -> str:
@@ -120,11 +135,76 @@ def roadmap_item_bits(item: dict) -> list[str]:
     return bits
 
 
-def roadmap_item_row(item: dict) -> str:
-    """One spec item's roadmap row: title, id, and the bits that are not already in the group heading."""
+def _spec_paren(item: dict) -> str:
+    """A spec item's parenthetical: its id, then the bits (roadmap-only, state, and for unscheduled
+    items priority and area). Shared by the roadmap's remaining and done rows."""
     bits = roadmap_item_bits(item)
-    paren = f"`{item['id']}`" + (f", {', '.join(bits)}" if bits else "")
-    return f"- **{item['title']}** ({paren}): {item['want']}"
+    return f"`{item['id']}`" + (f", {', '.join(bits)}" if bits else "")
+
+
+def _remaining_entries() -> list[tuple[str | None, str]]:
+    """The remaining work as (milestone, row) pairs, in the order to do it: milestone by milestone
+    (plan order, Not scheduled last); inside a milestone, spec items first, then workflows not saved
+    yet, then actions not wired yet; inside a family, the work that needs no hardware first.
+    Unscheduled spec items order high priority first (catalog order inside a priority)."""
+    entries: list[tuple[str | None, int, int, int, str]] = []  # milestone, family, needs, sequence, row
+    items = [i for i in spec().get("items") or [] if i.get("status", "open") != "done"]
+    nulls = sorted([i for i in items if i.get("milestone") is None],
+                   key=lambda i: PRIORITY_ORDER.get(i.get("priority"), 1))
+    ordered = [i for i in items if i.get("milestone") is not None] + nulls
+    for seq, i in enumerate(ordered):
+        needs = needs_of(i, "spec item", i["id"])
+        entries.append((i.get("milestone"), 0, 0 if needs == "none" else 1, seq,
+                        f"**{i['title']}** — {_needs_clause(needs)} ({_spec_paren(i)}): {i['want']}"))
+    for seq, w in enumerate(catalog.workflows()):
+        if catalog.workflow_state(w) != "missing":
+            continue
+        needs = needs_of(w, "workflow", w["id"])
+        entries.append((w.get("port"), 1, 0 if needs == "none" else 1, seq,
+                        f"**{w['label']}** — workflow not saved yet, {_needs_clause(needs)} "
+                        f"(`{w['id']}`, {w['kind']})"))
+    for seq, (a, s) in enumerate(sorted(catalog.actions().items())):
+        if s.get("wired"):
+            continue
+        needs = needs_of(s, "action", a)
+        entries.append((s.get("port"), 2, 0 if needs == "none" else 1, seq,
+                        f"**{s['label']}** — action not wired yet, {_needs_clause(needs)} (`{a}`)"))
+    by_milestone: dict[str | None, list[tuple[int, int, int, str]]] = {}
+    for milestone, family, need, seq, row in entries:
+        by_milestone.setdefault(milestone, []).append((family, need, seq, row))
+    out: list[tuple[str | None, str]] = []
+    for m in _group_order(list(by_milestone)):
+        for _family, _need, _seq, row in sorted(by_milestone.get(m) or []):
+            out.append((m, row))
+    return out
+
+
+def _done_entries() -> list[tuple[str | None, str]]:
+    """The finished work as (milestone, row) pairs, grouped like the remaining work: spec items done,
+    workflows saved, actions wired, each a checked-off line with its title first and its id after."""
+    entries: list[tuple[str | None, int, int, str]] = []  # milestone, family, sequence, row
+    for seq, i in enumerate(spec().get("items") or []):
+        if i.get("status", "open") != "done":
+            continue
+        bits = ["roadmap only"] if i.get("roadmap_only") else []
+        paren = f"`{i['id']}`" + (f", {', '.join(bits)}" if bits else "")
+        entries.append((i.get("milestone"), 0, seq, f"- [x] **{i['title']}** ({paren})"))
+    for seq, w in enumerate(catalog.workflows()):
+        if catalog.workflow_state(w) == "missing":
+            continue
+        entries.append((w.get("port"), 1, seq, f"- [x] **{w['label']}** (`{w['id']}`, workflow, {w['kind']})"))
+    for seq, (a, s) in enumerate(sorted(catalog.actions().items())):
+        if not s.get("wired"):
+            continue
+        entries.append((s.get("port"), 2, seq, f"- [x] **{s['label']}** (`{a}`, action)"))
+    by_milestone: dict[str | None, list[tuple[int, int, str]]] = {}
+    for milestone, family, seq, row in entries:
+        by_milestone.setdefault(milestone, []).append((family, seq, row))
+    out: list[tuple[str | None, str]] = []
+    for m in _group_order(list(by_milestone)):
+        for _family, _seq, row in sorted(by_milestone.get(m) or []):
+            out.append((m, row))
+    return out
 
 
 def spec_problems() -> list[str]:
@@ -370,33 +450,61 @@ def game_markdown(game: Game, status: dict) -> str:
 def roadmap_markdown() -> str:
     sp = spec()
     miles = sp.get("milestones") or {}
+    items = sp.get("items") or []
+    workflows = catalog.workflows()
+    actions = catalog.actions()
+    spec_done = sum(1 for i in items if i.get("status", "open") == "done")
+    wf_saved = sum(1 for w in workflows if catalog.workflow_state(w) != "missing")
+    act_wired = sum(1 for s in actions.values() if s.get("wired"))
+    done_total = spec_done + wf_saved + act_wired
+    total = len(items) + len(workflows) + len(actions)
+    pct = int(done_total * 100 / total + 0.5) if total else 0
+    state_counts = [f"{sum(1 for i in items if i.get('status', 'open') == s)} {ITEM_STATES.get(s) or 'open'}"
+                    for s in ("open", "in-progress", "pending-verification")
+                    if any(i.get("status", "open") == s for i in items)]
     lines = ["# Roadmap", "",
              "Generated by `dd build-list --roadmap` from DepthDriver's catalogs (`depthdriver/catalog/spec.yaml`, "
              "`actions.yaml`, `workflows/catalog.yaml`). No game's marks are here; each game's own list is its "
              "`depthdriver/BUILD.md`. Do not edit by hand; CI fails when it is stale.", "",
-             "| Milestone | Brings | |", "|---|---|---|"]
+             "## Progress", "",
+             f"**{done_total} of {total} pieces of work are done ({pct}%).**", "",
+             f"{_progress_bar(done_total, total, 20)} {pct}%", "",
+             f"- Spec items: {spec_done} of {len(items)} done ({', '.join(state_counts)}).",
+             f"- Workflows: {wf_saved} of {len(workflows)} saved.",
+             f"- Actions: {act_wired} of {len(actions)} wired.", "",
+             "| Milestone | Brings | State | Progress |", "|---|---|---|---|"]
     for m, text in miles.items():
-        lines.append(f"| {m} | {text} | {milestone_state(m)} |")
+        done, count = _milestone_units(m)
+        progress = f"{_progress_bar(done, count, 10)} {done} of {count} done" if count else "—"
+        lines.append(f"| {m} | {text} | {milestone_state(m) or 'Planned'} | {progress} |")
     lines.append("")
-    wf_missing = [w for w in catalog.workflows() if catalog.workflow_state(w) == "missing"]
-    acts = {a: s for a, s in catalog.actions().items() if not s.get("wired")}
-    lines.extend([f"## Workflows not saved yet ({len(wf_missing)})", ""])
-    milestone_groups(lines, [(w.get("port"), needs_of(w, "workflow", w["id"]),
-                              f"- {w['label']} (`{w['id']}`, {w['kind']}, {w.get('port') or 'not scheduled'})")
-                             for w in wf_missing])
-    lines.extend([f"## Actions not wired yet ({len(acts)})", ""])
-    milestone_groups(lines, [(s.get("port"), needs_of(s, "action", a),
-                              f"- {s['label']} (`{a}`, {s.get('port') or 'not scheduled'})")
-                             for a, s in sorted(acts.items())])
-    items = open_items(roadmap=True)
-    # Unscheduled items read high priority first (catalog order inside a priority); milestone'd
-    # items keep catalog order, and the groups put them under their milestone.
-    nulls = sorted([i for i in items if i.get("milestone") is None],
-                   key=lambda i: PRIORITY_ORDER.get(i.get("priority"), 1))
-    ordered = [i for i in items if i.get("milestone") is not None] + nulls
-    lines.extend([f"## Open spec items ({len(items)})", ""])
-    milestone_groups(lines, [(i.get("milestone"), needs_of(i, "spec item", i["id"]), roadmap_item_row(i))
-                             for i in ordered])
+    remaining = _remaining_entries()
+    lines.extend([f"## What remains ({len(remaining)})", "",
+                  "Everything still to do, in the order to do it: milestone by milestone, and inside a milestone "
+                  "the work that needs no hardware first. Each entry says in plain words what the work is waiting "
+                  "on; a spec entry's words after its id add its state (in progress, pending verification) and, "
+                  "for unscheduled work, its priority and area.", ""])
+    number = 0
+    for m in _group_order([mm for mm, _ in remaining]):
+        group = [row for mm, row in remaining if mm == m]
+        if not group:
+            continue
+        lines.extend([f"### {m or 'Not scheduled'} ({len(group)})", ""])
+        for row in group:
+            number += 1
+            lines.append(f"{number}. {row}")
+        lines.append("")
+    done_entries = _done_entries()
+    lines.extend([f"## What's done ({len(done_entries)})", "",
+                  "Finished work, checked off, grouped by milestone: spec items done, workflows saved, "
+                  "actions wired.", ""])
+    for m in _group_order([mm for mm, _ in done_entries]):
+        group = [row for mm, row in done_entries if mm == m]
+        if not group:
+            continue
+        lines.extend([f"### {m or 'Not scheduled'} ({len(group)})", ""])
+        lines.extend(group)
+        lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
 

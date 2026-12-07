@@ -96,6 +96,8 @@ def cmd_check(args) -> int:
     print(f"  {counts['types']} types, {counts['recipes']} recipes, {counts['roles']} checklist roles")
     for entry in result["entries"]:
         print(f"  {entry['kind']}: {entry['text']}")
+    for entry in result.get("notProven") or []:
+        print(f"  not proven: {entry}")
     print("OK" if result["ok"] else f"{len(result['problems'])} problem(s)")
     return 0 if result["ok"] else 1
 
