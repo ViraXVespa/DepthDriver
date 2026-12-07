@@ -264,7 +264,7 @@ class Backend:
                        "setup": self.setup_for(s.get("workflow_kind")), "port": s.get("port")} for a, s in catalog.actions().items()}
         smoke = self.smoke_states()
         setups = {w["id"]: {"label": w["label"], "models": (w.get("models") or {}).get("plain", ""), "kind": w["kind"],
-                            "status": catalog.workflow_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy")),
+                            "status": catalog.workflow_file_state(w), "port": w.get("port"), "heavy": bool(w.get("heavy")),
                             "fit": profiles.fit(self.profile, w), "family": w["family"],
                             "smoke": smoke.get(w["id"]),
                             "lora": "DD:lora" in (w.get("inputs") or [])}
@@ -393,7 +393,7 @@ class Backend:
             if state in ("working", "broken"):
                 checked += 1
                 continue
-            if catalog.workflow_state(w) == "missing":
+            if catalog.workflow_file_state(w) == "missing":
                 continue
             pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
                             "group": KIND_WORDS.get(w["kind"], w["kind"]),

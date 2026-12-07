@@ -341,7 +341,7 @@ def resolve_scenario(game, scenario: dict, profile: dict | None = None,
                               "state": "missing", "words": f"{catalog.KIND_WORDS.get(kind, kind)} — not set up yet"})
             not_available.append(_feature("kind", kind, kind, catalog.KIND_WORDS.get(kind, kind)))
             continue
-        state = catalog.workflow_state(workflow)
+        state = catalog.workflow_file_state(workflow)
         if marks:
             marked = ((marks.get("workflows") or {}).get(wid) or {}).get("state")
             if marked in state_words:

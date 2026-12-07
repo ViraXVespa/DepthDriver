@@ -489,7 +489,7 @@ def _h_catalog_actions(server: "Server", args: dict) -> dict:
 def _h_catalog_workflows(server: "Server", args: dict) -> dict:
     rows = []
     for w in catalog.workflows():
-        state = catalog.workflow_state(w)
+        state = catalog.workflow_file_state(w)
         if args.get("kind") and w.get("kind") != args["kind"]:
             continue
         if args.get("state") and state != args["state"]:
