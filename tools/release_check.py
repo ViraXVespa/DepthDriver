@@ -121,7 +121,7 @@ def stale_generated() -> list[str]:
     from depthdriver.config.load import load_game
     from depthdriver.core import buildlist
     from depthdriver.core.status import Status
-    from depthdriver.core.store import Layout
+    from depthdriver.core.store import Layout, Store
 
     out = []
     roadmap = REPO / "docs" / buildlist.ROADMAP_NAME
@@ -129,7 +129,7 @@ def stale_generated() -> list[str]:
         out.append("docs/ROADMAP.md is stale: run `python dd.py build-list --roadmap`")
     game = load_game(REPO / "tests" / "fixtures" / "minigame")
     lay = Layout.real(game)
-    if not lay.build.is_file() or lay.build.read_text(encoding="utf-8") != buildlist.game_markdown(game, Status(game, lay.status).load()):
+    if not lay.build.is_file() or lay.build.read_text(encoding="utf-8") != buildlist.game_markdown(game, Status(game, Store(game, lay)).load()):
         out.append("tests/fixtures/minigame/depthdriver/BUILD.md is stale: run `python dd.py build-list --game tests/fixtures/minigame`")
     return out
 
