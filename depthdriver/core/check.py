@@ -103,6 +103,10 @@ def run_check(game, how: str = "") -> dict:
             problem(p)
     for p in buildlist.spec_problems():
         problem(p)
+    from depthdriver.comfy.variants import workflow_variant_problems
+
+    for p in workflow_variant_problems():
+        problem(p)
     ops_problems, ops_notes = check_ops(game)
     for n in ops_notes:
         note(n)
