@@ -6,13 +6,13 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**113 of 123 pieces of work are done (92%).**
+**114 of 124 pieces of work are done (92%).**
 
 ██████████████████░░ 92%
 
 - Spec items: 43 of 53 done (9 open, 1 pending verification).
 - Workflows: 35 of 35 saved.
-- Actions: 35 of 35 wired.
+- Actions: 36 of 36 wired.
 
 | Milestone | Brings | State | Progress |
 |---|---|---|---|
@@ -24,7 +24,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
 | M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
-| M8 | Sound, Godot export, Preview v1 | In Progress | █████████░ 6 of 7 done |
+| M8 | Sound, Godot export, Preview v1 | In Progress | █████████░ 7 of 8 done |
 | M9 | Switch-over for existing users | Planned | — |
 
 ## What remains (10)
@@ -56,7 +56,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 9. **Panel art step for story scenes (cinematic size, distinct style lock)** — needs a GPU / ComfyUI (`scene-panel-art`, roadmap only, medium priority, area: art): The art half of custom-art story scenes, designed in docs/design/story-scenes.md (issue #228); follows story-scene-type. A scene's panels step makes one picture per panel row — today a step's actions generate for the step as a whole, so a picture per table row is the real build. Each panel: the row's description as the prompt's core, generated at the scene type's own cinematic frame size (a 16:9-class frame; workflows already take DD:width/DD:height and sizes are a type's own data), under the scene type's replace-mode style lock ([style.types.<id>] with mode replace), so scene art reads as deliberately different from the game's regular art rather than game art dressed up. The ordinary generate/edit/tune/review actions apply per panel, each panel approved on its own — a scene is a handful of panels, so per-panel human approval is the intended pace. Confirmation needs a real card running ComfyUI.
 10. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (113)
+## What's done (114)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -178,12 +178,13 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Make the worn pictures** (`overlay`, action)
 - [x] **Probe the rigger** (`rig`, action)
 
-### M8 (6)
+### M8 (7)
 
 - [x] **Preview, first version** (`preview-v1`)
 - [x] **Studio audio review (audition + approve/mark)** (`studio-audio-review`)
 - [x] **Sound effect (Stable Audio)** (`stable-audio-3`, workflow, audio)
 - [x] **Preview in the game** (`preview`, action)
+- [x] **Preview run in the game** (`preview-run`, action)
 - [x] **Pack the frames for the game** (`sheet`, action)
 - [x] **Make a sound** (`sound`, action)
 

@@ -1274,6 +1274,7 @@
       "palette-snap": "Snap to a palette",
       "pixel": "Turn into pixel art",
       "preview": "Preview in the game",
+      "preview-run": "Preview run in the game",
       "proportion": "Measure proportions",
       "reference": "Read the reference picture",
       "review": "Check a picture",
@@ -2171,6 +2172,33 @@
         "wired": true,
         "workflow_kind": null
       },
+      "preview-run": {
+        "about": "Packs what you changed into a copy of the game, runs the copy, and films the changed thing on stage. Your real game is never touched.",
+        "family": null,
+        "fields": [
+          {
+            "default": null,
+            "kind": "still",
+            "label": "Changed picture",
+            "name": "image",
+            "options": null,
+            "required": false
+          }
+        ],
+        "gpu": false,
+        "id": "required",
+        "inputs": "a copy of the game, filmed",
+        "label": "Preview run in the game",
+        "makes": "clip",
+        "needs": "gpu",
+        "port": "M8",
+        "prompt": false,
+        "recipe": false,
+        "subject": "required",
+        "takes": "picture",
+        "wired": true,
+        "workflow_kind": null
+      },
       "proportion": {
         "about": "Measures a picture or 3D model against this subject's allowed ranges.",
         "family": null,
@@ -2860,6 +2888,14 @@
         "preview": {
           "inputs": "pictures already in review",
           "label": "Preview in the game",
+          "port": "M8",
+          "recipe": false,
+          "setup": null,
+          "wired": true
+        },
+        "preview-run": {
+          "inputs": "a copy of the game, filmed",
+          "label": "Preview run in the game",
           "port": "M8",
           "recipe": false,
           "setup": null,
@@ -3991,6 +4027,13 @@
                   "recipe": null,
                   "seam": null,
                   "wired": true
+                },
+                {
+                  "id": "preview-run",
+                  "ok": true,
+                  "recipe": null,
+                  "seam": null,
+                  "wired": true
                 }
               ],
               "id": "export",
@@ -4149,6 +4192,13 @@
                   "recipe": null,
                   "seam": null,
                   "wired": true
+                },
+                {
+                  "id": "preview-run",
+                  "ok": true,
+                  "recipe": null,
+                  "seam": null,
+                  "wired": true
                 }
               ],
               "id": "export",
@@ -4191,6 +4241,13 @@
                 },
                 {
                   "id": "preview",
+                  "ok": true,
+                  "recipe": null,
+                  "seam": null,
+                  "wired": true
+                },
+                {
+                  "id": "preview-run",
                   "ok": true,
                   "recipe": null,
                   "seam": null,
@@ -4293,6 +4350,13 @@
                 },
                 {
                   "id": "preview",
+                  "ok": true,
+                  "recipe": null,
+                  "seam": null,
+                  "wired": true
+                },
+                {
+                  "id": "preview-run",
                   "ok": true,
                   "recipe": null,
                   "seam": null,
@@ -4523,7 +4587,8 @@
         {
           "actions": [
             "export",
-            "preview"
+            "preview",
+            "preview-run"
           ],
           "as": null,
           "brick": null,
@@ -4681,7 +4746,8 @@
         {
           "actions": [
             "export",
-            "preview"
+            "preview",
+            "preview-run"
           ],
           "as": null,
           "brick": null,
@@ -4752,7 +4818,8 @@
         {
           "actions": [
             "export",
-            "preview"
+            "preview",
+            "preview-run"
           ],
           "as": null,
           "brick": null,
@@ -4930,7 +4997,8 @@
         {
           "actions": [
             "export",
-            "preview"
+            "preview",
+            "preview-run"
           ],
           "as": null,
           "brick": null,
@@ -5230,11 +5298,13 @@
           {
             "actions": [
               "export",
-              "preview"
+              "preview",
+              "preview-run"
             ],
             "as": null,
             "brick": null,
             "gives": [
+              "clip",
               "picture"
             ],
             "id": "export",
@@ -5490,6 +5560,17 @@
             "gives": "picture",
             "id": "preview",
             "label": "Preview in the game",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "preview-run"
+            ],
+            "gives": "clip",
+            "id": "preview-run",
+            "label": "Preview run in the game",
             "takes": [
               "picture"
             ]
@@ -5938,7 +6019,8 @@
         {
           "actions": [
             "export",
-            "preview"
+            "preview",
+            "preview-run"
           ],
           "approved": 0,
           "as": null,
@@ -6142,11 +6224,13 @@
           {
             "actions": [
               "export",
-              "preview"
+              "preview",
+              "preview-run"
             ],
             "as": null,
             "brick": null,
             "gives": [
+              "clip",
               "picture"
             ],
             "id": "export",
@@ -6402,6 +6486,17 @@
             "gives": "picture",
             "id": "preview",
             "label": "Preview in the game",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "preview-run"
+            ],
+            "gives": "clip",
+            "id": "preview-run",
+            "label": "Preview run in the game",
             "takes": [
               "picture"
             ]
@@ -6952,7 +7047,8 @@
         {
           "actions": [
             "export",
-            "preview"
+            "preview",
+            "preview-run"
           ],
           "approved": 0,
           "as": null,
@@ -7150,11 +7246,13 @@
           {
             "actions": [
               "export",
-              "preview"
+              "preview",
+              "preview-run"
             ],
             "as": null,
             "brick": null,
             "gives": [
+              "clip",
               "picture"
             ],
             "id": "export",
@@ -7410,6 +7508,17 @@
             "gives": "picture",
             "id": "preview",
             "label": "Preview in the game",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "preview-run"
+            ],
+            "gives": "clip",
+            "id": "preview-run",
+            "label": "Preview run in the game",
             "takes": [
               "picture"
             ]
@@ -7718,7 +7827,8 @@
         {
           "actions": [
             "export",
-            "preview"
+            "preview",
+            "preview-run"
           ],
           "approved": 0,
           "as": null,
@@ -7885,11 +7995,13 @@
           {
             "actions": [
               "export",
-              "preview"
+              "preview",
+              "preview-run"
             ],
             "as": null,
             "brick": null,
             "gives": [
+              "clip",
               "picture"
             ],
             "id": "export",
@@ -8145,6 +8257,17 @@
             "gives": "picture",
             "id": "preview",
             "label": "Preview in the game",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "preview-run"
+            ],
+            "gives": "clip",
+            "id": "preview-run",
+            "label": "Preview run in the game",
             "takes": [
               "picture"
             ]
@@ -8625,7 +8748,8 @@
         {
           "actions": [
             "export",
-            "preview"
+            "preview",
+            "preview-run"
           ],
           "approved": 0,
           "as": null,
@@ -9011,6 +9135,18 @@
       },
       {
         "ask": null,
+        "case": null,
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "preview-run",
+        "label": "Preview run in the game",
+        "notes": [],
+        "state": "uncovered"
+      },
+      {
+        "ask": null,
         "case": "action:proportion",
         "entry": null,
         "entry_current": false,
@@ -9228,7 +9364,7 @@
     },
     "counts": {
       "never": 58,
-      "uncovered": 12
+      "uncovered": 13
     },
     "covered": 0,
     "flagged": 0,
@@ -9585,7 +9721,7 @@
     ],
     "simulated": true,
     "skip_reasons": {},
-    "total": 70,
+    "total": 71,
     "vl_flagged": 0,
     "workflows": [
       {
@@ -10954,6 +11090,15 @@
         "title": "Preview in the game on Hero > Send to the game"
       },
       {
+        "about": "Packs what you changed into a copy of the game, runs the copy, and films the changed thing on stage. Your real game is never touched.",
+        "group": "Hero > Send to the game",
+        "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
+        "key": "hero/export/preview-run",
+        "kind": "action",
+        "scope": "actions",
+        "title": "Preview run in the game on Hero > Send to the game"
+      },
+      {
         "about": "Reads a reference picture and writes down what it shows.",
         "group": "Slime > Start",
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
@@ -11024,6 +11169,15 @@
         "kind": "action",
         "scope": "actions",
         "title": "Preview in the game on Slime > Send to the game"
+      },
+      {
+        "about": "Packs what you changed into a copy of the game, runs the copy, and films the changed thing on stage. Your real game is never touched.",
+        "group": "Slime > Send to the game",
+        "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
+        "key": "slime/export/preview-run",
+        "kind": "action",
+        "scope": "actions",
+        "title": "Preview run in the game on Slime > Send to the game"
       },
       {
         "about": "Reads a reference picture and writes down what it shows.",
@@ -11107,6 +11261,15 @@
         "title": "Preview in the game on Coin > Send to the game"
       },
       {
+        "about": "Packs what you changed into a copy of the game, runs the copy, and films the changed thing on stage. Your real game is never touched.",
+        "group": "Coin > Send to the game",
+        "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
+        "key": "coin/export/preview-run",
+        "kind": "action",
+        "scope": "actions",
+        "title": "Preview run in the game on Coin > Send to the game"
+      },
+      {
         "about": "Reads a reference picture and writes down what it shows.",
         "group": "Lore > Start",
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
@@ -11132,6 +11295,15 @@
         "kind": "action",
         "scope": "actions",
         "title": "Preview in the game on Lore > Send to the game"
+      },
+      {
+        "about": "Packs what you changed into a copy of the game, runs the copy, and films the changed thing on stage. Your real game is never touched.",
+        "group": "Lore > Send to the game",
+        "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
+        "key": "lore/export/preview-run",
+        "kind": "action",
+        "scope": "actions",
+        "title": "Preview run in the game on Lore > Send to the game"
       },
       {
         "about": "Used on Hero > Animation",
@@ -11231,6 +11403,15 @@
         "kind": "kind",
         "scope": "kinds",
         "title": "Preview in the game"
+      },
+      {
+        "about": "Used on Hero > Send to the game, Slime > Send to the game, Coin > Send to the game and 1 more",
+        "group": "Step kinds",
+        "how": "Run a step that uses Preview run in the game once, look at what it makes, then say if it worked.",
+        "key": "preview-run",
+        "kind": "kind",
+        "scope": "kinds",
+        "title": "Preview run in the game"
       },
       {
         "about": "Used on Hero > Body",
@@ -11340,6 +11521,6 @@
         "title": "Auto-tune matches a source picture"
       }
     ],
-    "total": 94
+    "total": 99
   }
 }
