@@ -76,6 +76,14 @@ class Store:
         # unless a caller (a migration, a test) hands one in directly.
         self.backend = backend if backend is not None else make_backend(game, layout)
 
+    def close(self) -> None:
+        """Let the backend's resources go (the SQLite connection, today).
+        A caller that deletes or rebuilds the store's folder — the smoke
+        runner between scratch games — needs this on Windows."""
+        close = getattr(self.backend, "close", None)
+        if close is not None:
+            close()
+
     # ---- index -------------------------------------------------------------------
     def load_index(self) -> dict:
         return {"schema": INDEX_SCHEMA, "subjects": self.backend.rows()}
