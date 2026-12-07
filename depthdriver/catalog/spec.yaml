@@ -689,39 +689,10 @@ items:
   want: >-
     Replace the estimates in docs/VRAM.md and `vram_est_mib` in workflows/catalog.yaml with measured peaks
     (nvidia-smi, run by hand in ComfyUI): Flux 2 Klein 4B fp8, Z-Image Turbo int8, Hunyuan3D 2.0 multi-view and
-    turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8 and Qwen Image bf16.
-  milestone: M3
-  roadmap_only: true
-- id: profile-8gb
-  title: Measure the 8 GB community setup
-  needs: gpu
-  area: hardware
-  priority: low
-  want: >-
-    profiles/8gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with an
-    8 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit.
-  milestone: M3
-  roadmap_only: true
-- id: profile-12gb
-  title: Measure the 12 GB community setup
-  needs: gpu
-  area: hardware
-  priority: low
-  want: >-
-    profiles/12gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
-    12 GB card runs its picks, records peaks in its why lines, and changes the picks where they do not fit. A
-    review model that fits 12 GB is also wanted.
-  milestone: M3
-  roadmap_only: true
-- id: profile-24gb
-  title: Measure the 24 GB community setup
-  needs: gpu
-  area: hardware
-  priority: low
-  want: >-
-    profiles/24gb.toml is a community recommendation, untested (16 GB is the official baseline). Someone with a
-    24 GB card runs its picks, records peaks in its why lines (including Qwen Image bf16, unmeasured so far), and
-    changes the picks where they do not fit.
+    turbo, Wan 2.2 TI2V 5B, and the unknown Krea 2 Turbo fp8. Every setup named here is measurable on the
+    16 GB baseline card. Qwen Image bf16 is not: its weights alone are over 16 GB (docs/VRAM.md), so its
+    measured peak waits for a bigger card — it left the roadmap with the other-hardware work on 2026-12-07
+    and is recorded in docs/FUTURE-WORK.md.
   milestone: M3
   roadmap_only: true
 - id: game-data

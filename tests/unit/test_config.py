@@ -271,9 +271,13 @@ class Catalogs(unittest.TestCase):
                          [("game-data", "foundations", "high"), ("mcp-server", "agents", "high"),
                           ("measure-estimates", "hardware", "high"), ("bricks-rename", "foundations", "high")])
         self.assertEqual([(k, items[k]["priority"]) for k in
-                          ("profile-8gb", "profile-12gb", "profile-24gb", "telemetry", "interaction-history")],
-                         [(k, "low") for k in ("profile-8gb", "profile-12gb", "profile-24gb", "telemetry",
-                                               "interaction-history")])
+                          ("telemetry", "interaction-history")],
+                         [(k, "low") for k in ("telemetry", "interaction-history")])
+        # The 8/12/24 GB profile measurements left the roadmap on 2026-12-07 (they need
+        # hardware the baseline 16 GB machine does not have); they live in
+        # docs/FUTURE-WORK.md, not in the spec.
+        for gone in ("profile-8gb", "profile-12gb", "profile-24gb"):
+            self.assertNotIn(gone, items)
         # The schema refuses a missing value, so a new unscheduled item cannot sneak in unlabelled.
         from depthdriver.config.schema import validate
 
