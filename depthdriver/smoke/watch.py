@@ -274,19 +274,15 @@ class Watcher:
 
     # -- what is owed, in the order it should run
     def owed_cases(self) -> list:
-        return self._owed()[0]
-
-    def _owed(self) -> tuple[list, int]:
-        """(the cases to work on, how many are owed in total). The total
-        counts the session's set-aside failures too, so the watch can say
-        honestly that work exists but has all been tried this session."""
         all_cases = cases_mod.derive_cases()
         doc = ledger_mod.load(self.ledger_file)
         picked = [c for c in (select(all_cases, doc) or []) if not c.skip]
         runnable = [c for c in picked
                     if not (c.id in self.session_failed
                             and coverage_mod.case_state(c, doc) == "fail")]
-        return schedule_mod.schedule(runnable), len(picked)
+        return schedule_mod.schedule(runnable)
+
+
 
     # -- sleeping without sleeping through a stop
     def _nap(self, seconds: float) -> bool:
@@ -352,10 +348,11 @@ class Watcher:
         ran = 0
         need_gate = True  # the startup gate: prove a full quiet window first
         while not self.stop_event.is_set():
-            owed, owed_total = self._owed()
+            owed = self.owed_cases()
             if not owed:
-                if owed_total:
-                    self.progress(f"smoke watch: {owed_total} case{'s' if owed_total != 1 else ''} "
+                if self.session_failed:
+                    tried = len(self.session_failed)
+                    self.progress(f"smoke watch: {tried} case{'s' if tried != 1 else ''} "
                                   "still owed, but each has been tried this session and failed; "
                                   "they wait for a change (or a restart) — checking again later")
                 else:
@@ -370,7 +367,7 @@ class Watcher:
                 need_gate = False
                 if self.stop_event.is_set():
                     break
-                owed, _total = self._owed()  # the window took a while; re-read the ledger
+                owed = self.owed_cases()  # the window took a while; re-read the ledger
                 if not owed:
                     continue
             case = owed[0]
@@ -400,6 +397,11 @@ class Watcher:
                 # Set aside for the rest of this session (see __init__):
                 # the ledger keeps it owed, the watch moves on.
                 self.session_failed.add(case.id)
+            else:
+                # A case that ran to a verdict is not a waiting failure
+                # any more (it may have been set aside in an earlier cycle
+                # and come back stale, then passed).
+                self.session_failed.discard(case.id)
             if verdict == "interrupted":
                 self._free_card()
                 if self.stop_event.is_set():
