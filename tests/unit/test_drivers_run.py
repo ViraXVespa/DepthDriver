@@ -87,6 +87,26 @@ class Plan(Base):
         self.assertEqual([n["inputs"]["image"] for _i, n in W.by_class(p.api, "LoadImage")], ["a.png", "b.png"])
         self.assertEqual([x.name for x in p.uploads], ["a.png", "b.png"])
 
+    def test_solo_prompt_stands_alone(self):
+        # A task instruction about the given picture (the cutout completion) must
+        # reach the model as written: the recipe's identity words would contradict
+        # it, the way review's checklist and segment's part name already stand alone.
+        ask = "Show only the lid of this coin, complete and whole."
+        p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")],
+                   prompt=ask, seed=1, solo=True)
+        self.assertEqual(p.composed["prompt"], ask)
+        self.assertEqual(p.composed["negative"], "")
+        self.assertEqual(p.composed["refs"], [])
+        texts = [n["inputs"][k] for n in p.api.values() for k in ("prompt", "text")
+                 if k in n["inputs"] and isinstance(n["inputs"][k], str)]
+        self.assertIn(ask, texts)
+        # Without solo, the same ask rides inside the composition as usual: the
+        # style lock in front of it, not the ask alone.
+        p2 = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")],
+                    prompt=ask, seed=1)
+        self.assertNotEqual(p2.composed["prompt"], ask)
+        self.assertTrue(p2.composed["prompt"].endswith(ask))
+
     def test_plan_expands_tag_names_from_the_subjects_pool(self):
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import add_link, set_field
