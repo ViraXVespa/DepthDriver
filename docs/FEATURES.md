@@ -1,6 +1,8 @@
 # Feature tour
 
-What works today and what each milestone brings. States: works, or the milestone that brings it.
+What works today and what is still planned. Milestone-by-milestone state lives in the
+[roadmap](ROADMAP.md), which is generated from the catalogs; this page only says whether a
+feature itself is in.
 
 | | Feature | State |
 |---|---|---|
@@ -15,18 +17,18 @@ What works today and what each milestone brings. States: works, or the milestone
 | 📋 | Build list in the game repo, with a CI staleness check | works |
 | 🛠️ | Built-in image tools (`dd img`): crop, trim, stack, sheets, diff and heat maps (pictures or whole folders), source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles, Wang tile masks, edge and outline filters for model reviews, OCR readability check; JSON output for agents ([TOOLS.md](TOOLS.md)) | works |
 | 🎞️ | Clip tools (`dd clip`, optional ffmpeg): trim, join, captions, before/after wipe, X-sized export; 3D model one-body check (`dd mesh`) | works |
-| 🧱 | Ops: the tools as named pipeline steps; recipes can run an `ops` chain and prepare filtered views for a vision-language review; third-party ops are off by default | works (review wiring comes with M4) |
+| 🧱 | Ops: the tools as named pipeline steps; recipes can run an `ops` chain and prepare filtered views for a vision-language review; third-party ops are off by default | works |
 | 🖥️ | Hardware profiles: 16 GB official baseline, 8 / 12 / 24 GB community recommendations | works (16 GB measured; others untested) |
-| 🎨 | Style lock composed into every run, model picker | M3 |
-| 🔍 | Picture checks and auto-tune (Qwen3-VL) | M4 |
-| 🧊 | 3D from pictures, refine, proportion checks, viewer | M5 |
-| 🧱 | Seamless tiles and Wang tilesets | M6 |
-| 🏃 | Rigging, animation, 2D frames, image-to-video | M7 |
-| 🔊 | Sound, Godot export, Preview | M8 |
-| 🗃️ | One source of truth: lore, dialog, typed links between things, export into the game | lore upload works; rest planned |
+| 🎨 | Style lock composed into every run, model picker | works |
+| 🔍 | Picture checks and auto-tune (Qwen3-VL) | works |
+| 🧊 | 3D from pictures, refine, proportion checks, viewer | works |
+| 🧱 | Seamless tiles and Wang tilesets | works |
+| 🏃 | Rigging, animation, 2D frames, image-to-video | works |
+| 🔊 | Sound, Godot export, Preview | sound and Godot export work; Preview planned |
+| 🗃️ | One source of truth: lore, dialog, typed links between things, export into the game | works |
 | 📊 | Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio | planned |
-| 🎨 | Art style packs: pixel art, painted, low-poly... as contributable presets | planned |
-| 🧭 | Scenario routing: combine contributed types, bricks and workflows for what you ask for | planned |
+| 🎨 | Art style packs: pixel art, painted, low-poly... as contributable presets | works |
+| 🧭 | Scenario routing: combine contributed types, bricks and workflows for what you ask for | works |
 
 <table>
   <tr>

@@ -1,7 +1,8 @@
 # Architecture
 
 ```
-dd.py / dd (console script)      depthdriver/cli/main.py: init, check, doctor, profiles, studio, build-list, status, run, img, clip, mesh, ops, version
+dd.py / dd (console script)      depthdriver/cli/main.py plus the data, smoke and scenario modules: every dd command
+                                 (docs/CLI.md is the full list, generated from the parser)
 depthdriver/config/              find.py (which game), host.py (this machine), load.py (Game), schema.py (validator)
 depthdriver/core/                store.py (subjects, links, flags, export, lock), flow.py (step gates),
                                  jobs.py (job registry), catalog.py (actions, workflows, field presets),
@@ -48,14 +49,16 @@ config, types, recipes, style lock, subjects, outputs and test status. DepthDriv
 
 **Two modes, one page.** Real mode works on the game's subjects and export folder. Practice mode
 (`--simulate`) uses the same store code on `<wip>/_sim`, with fake long jobs and pictures marked SIMULATED,
-so nothing reaches the game, with its own marks and Build list. Only Send to the game is real so far; every other
-action answers "Not set up yet" in real mode and is on the Build list with the milestone that brings it.
+so nothing reaches the game, with its own marks and Build list. In real mode an action runs when the catalog
+marks it wired; an action that is not wired yet answers "Not set up yet" and is on the Build list with the
+milestone that brings it.
 
 **Marks and the Build list.** `status.json` (schema `dd.status/1`) holds Working / Broken marks per workflow and
 per `type/step/action`, and notes on those and on `type/step`. A missing row is Untested; Untested things still
 run. A job records what it ran (`ask_about`: the action and the workflow `[models]` picks for its kind); when it
-finishes, the page that started it asks "Did that work?" and the answer marks both rows
-(M3 will add a "Mark the model too" checkbox with the model picker). Marks record `by` from the
+finishes, the page that started it asks "Did that work?" and the answer marks both rows; with the model
+picker, a "Mark the model too" checkbox (on by default) lets one answer mark the action alone or the action
+and the workflow it used. Marks record `by` from the
 host file `[me] name` when it is set. Every change rewrites
 `BUILD.md` from the catalog, the marks, `[[seams]]` and `catalog/spec.yaml`; the output has no clock in it, so
 `dd build-list --check` is exact. `docs/ROADMAP.md` comes from the same catalogs with no game marks.
@@ -84,13 +87,10 @@ flowchart LR
     E --> F
     F --> G["Send to the game<br/><sub>record + files</sub>"]
     classDef now fill:#183a26,stroke:#4fbf7a,color:#f1edf7;
-    classDef later fill:#2c2738,stroke:#a59fb3,color:#f1edf7,stroke-dasharray: 4 3;
-    class A,C,G now;
-    class B,D,E,F later;
+    class A,B,C,D,E,F,G now;
 ```
 
-<sub>Green: works today (real mode). Dashed: runs in practice mode today, real from M3 (pictures), M5 (3D),
-M7 (animation) and M8 (packing and Godot export).</sub>
+<sub>Every step runs in real mode today; practice mode runs the same chain with placeholder results.</sub>
 
 **Marks: from a run to the Build list.** After a run the studio asks "Did that work?"; the answer marks the workflow and the action Working or Broken, and the Build list rewrites Broken first.
 
@@ -120,7 +120,7 @@ flowchart TB
         DD["DepthDriver<br/><sub>dd CLI + studio server</sub>"]
         HOST["Host file<br/><sub>paths, GPU profile, PIN, your name</sub>"]
         CF["ComfyUI<br/><sub>saved workflows, DD:* inputs</sub>"]
-        BL["Blender<br/><sub>rig, render (M5+)</sub>"]
+        BL["Blender<br/><sub>rig, render</sub>"]
     end
     subgraph Repo["Your game repo"]
         CFG["depthdriver.toml<br/><sub>style lock, models, protect list</sub>"]
