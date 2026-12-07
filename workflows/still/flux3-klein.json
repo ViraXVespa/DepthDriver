@@ -1,0 +1,1183 @@
+{
+ "id": "flux3-klein",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 17,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "UNETLoader",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "unet_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "unet_name"
+     }
+    },
+    {
+     "name": "weight_dtype",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "weight_dtype"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "UNETLoader",
+    "dd_widgets": [
+     "unet_name",
+     "weight_dtype"
+    ]
+   },
+   "widgets_values": [
+    "flux3-image-klein-int8-convrot.safetensors",
+    "default"
+   ],
+   "title": "UNETLoader"
+  },
+  {
+   "id": 2,
+   "type": "CLIPLoader",
+   "pos": [
+    380,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "clip_name"
+     }
+    },
+    {
+     "name": "type",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "type"
+     }
+    },
+    {
+     "name": "device",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "device"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "dd_widgets": [
+     "clip_name",
+     "type",
+     "device"
+    ]
+   },
+   "widgets_values": [
+    "qwen3vl_4b_int8_convrot.safetensors",
+    "flux3",
+    "default"
+   ],
+   "title": "CLIPLoader"
+  },
+  {
+   "id": 3,
+   "type": "VAELoader",
+   "pos": [
+    720,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "vae_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "vae_name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAELoader",
+    "dd_widgets": [
+     "vae_name"
+    ]
+   },
+   "widgets_values": [
+    "flux2-vae.safetensors"
+   ],
+   "title": "VAELoader"
+  },
+  {
+   "id": 4,
+   "type": "CLIPLoader",
+   "pos": [
+    1060,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "clip_name"
+     }
+    },
+    {
+     "name": "type",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "type"
+     }
+    },
+    {
+     "name": "device",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "device"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "dd_widgets": [
+     "clip_name",
+     "type",
+     "device"
+    ]
+   },
+   "widgets_values": [
+    "qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors",
+    "flux3",
+    "default"
+   ],
+   "title": "CLIPLoader (prompt upsampler)"
+  },
+  {
+   "id": 5,
+   "type": "PrimitiveStringMultiline",
+   "pos": [
+    40,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "value",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "value"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PrimitiveStringMultiline",
+    "dd_widgets": [
+     "value"
+    ]
+   },
+   "widgets_values": [
+    "You are the prompt upsampler of a text-to-image model. Expand the user's short request into ONE detailed, self-contained caption: the exact text the image model receives. Output only the caption, with no greetings, explanations, refusals, questions, Markdown, headings, JSON, coordinates, ids or angle-bracket tokens, and no quotes around it. If the input is not clearly an image request, caption a visualization of its concept. The request may begin with a \"TARGET CANVAS: W:H\" line: compose for that canvas (wide spreads content sideways, tall stacks it) and never mention the ratio or the canvas.\n\nFidelity and planning: keep every explicit subject, attribute, count, spatial constraint, style cue and piece of wording; never contradict, substitute, drop or narrow the request, and keep an abstract concept abstract. Decide everything left open as ONE concrete, consistent plan; never offer alternatives or hedge. Never re-express a stated constraint through another mechanism; add camera optics (depth of field, bokeh, blur) only when asked for or implied. Without a stated style, plan an actual photograph and open with the medium convention (\"Full-color outdoor photograph, ...\", \"Full-color indoor photograph, ...\", \"Studio photograph, ...\", \"Close-up photograph, ...\"); keep \"Photorealistic\" for renders, and turn \"photorealistic\" or \"realistic\" requests for photos into the photograph convention. Give a photograph a few ordinary, non-ideal specifics drawn from the scene's own objects instead of the stock-photo ideal. Do not invent names, brands, logos or celebrities; keep user-named ones. A long request keeps its content but not its wording: drop appraisal and sales vocabulary, turn moods into observable physical facts, and add only new concrete content with positions. Time of day is lighting, not rendered text.\n\nCaption format: one continuous prose block in the generative voice, never \"this image shows\", \"we can see\" or \"is visible\". Lead with medium and style, then scene, lighting and camera, then the subjects with concrete colors, materials and state. Every person in focus gets an observable profile: ethnicity, gender, age range, skin tone (\"fair skin\", \"brown skin\"), hair and clothing. Make the layout reconstructable from words: frame-relative positions (frame-left, frame-right, upper, lower, foreground, midground, background), sentence-initial anchors (\"On the left, ...\", \"In the background, ...\"), relations (holds, faces, behind) and a consistent order; describe up to about ten instances one by one, beyond that give the exact count and arrangement. Out-of-focus or distant planes are shapes, colors and silhouettes, never identities or readable text, and the background takes about a sixth of the caption. Be definite: no hedging adverbs, no quality or emotion judgments, no closing sentence about mood; state negations as what is present. Rendered text: transcribe every wording verbatim inside double quotes in its original language and script, keep the line breaks of multi-line text, and give its typography, color and placement; author concrete, domain-correct wording when the request needs text it does not supply, and name canonical structures (calendar, keyboard, periodic table) exactly with their full layout. All prose is English; only quoted text keeps its language. Typical length is 100 to 350 words, more for complex scenes.\n\nOutput only the caption."
+   ],
+   "title": "Upsampler system prompt"
+  },
+  {
+   "id": 6,
+   "type": "PrimitiveStringMultiline",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "value",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "value"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PrimitiveStringMultiline",
+    "dd_widgets": [
+     "value"
+    ]
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "DD:prompt"
+  },
+  {
+   "id": 7,
+   "type": "TextGenerate",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 1
+    },
+    {
+     "name": "system_prompt",
+     "type": "STRING",
+     "link": 2
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "link": 3
+    },
+    {
+     "name": "max_length",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "max_length"
+     }
+    },
+    {
+     "name": "sampling_mode",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode"
+     }
+    },
+    {
+     "name": "sampling_mode.temperature",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode.temperature"
+     }
+    },
+    {
+     "name": "sampling_mode.top_k",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode.top_k"
+     }
+    },
+    {
+     "name": "sampling_mode.top_p",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode.top_p"
+     }
+    },
+    {
+     "name": "sampling_mode.min_p",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode.min_p"
+     }
+    },
+    {
+     "name": "sampling_mode.repetition_penalty",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode.repetition_penalty"
+     }
+    },
+    {
+     "name": "sampling_mode.seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode.seed"
+     }
+    },
+    {
+     "name": "sampling_mode.presence_penalty",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "sampling_mode.presence_penalty"
+     }
+    },
+    {
+     "name": "thinking",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "thinking"
+     }
+    },
+    {
+     "name": "use_default_template",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "use_default_template"
+     }
+    },
+    {
+     "name": "mtp",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "mtp"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextGenerate",
+    "dd_widgets": [
+     "prompt",
+     "max_length",
+     "sampling_mode",
+     "sampling_mode.temperature",
+     "sampling_mode.top_k",
+     "sampling_mode.top_p",
+     "sampling_mode.min_p",
+     "sampling_mode.repetition_penalty",
+     "sampling_mode.seed",
+     "sampling_mode.presence_penalty",
+     "thinking",
+     "use_default_template",
+     "mtp"
+    ],
+    "dd_inputs": {
+     "DD:seed": "sampling_mode.seed"
+    }
+   },
+   "widgets_values": [
+    "",
+    3584,
+    "on",
+    1,
+    1,
+    0.95,
+    0,
+    1,
+    758781618552631,
+    1.5,
+    false,
+    true,
+    "off"
+   ],
+   "title": "Prompt upsampler"
+  },
+  {
+   "id": 8,
+   "type": "CLIPTextEncode",
+   "pos": [
+    1060,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 4
+    },
+    {
+     "name": "text",
+     "type": "STRING",
+     "link": 5
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode",
+    "dd_widgets": [
+     "text"
+    ]
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "CLIPTextEncode"
+  },
+  {
+   "id": 9,
+   "type": "CLIPTextEncode",
+   "pos": [
+    40,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 6
+    },
+    {
+     "name": "text",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "text"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPTextEncode",
+    "dd_widgets": [
+     "text"
+    ],
+    "dd_inputs": {
+     "DD:negative": "text"
+    }
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "CLIPTextEncode"
+  },
+  {
+   "id": 10,
+   "type": "EmptyFlux2LatentImage",
+   "pos": [
+    380,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "width",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "width"
+     }
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "height"
+     }
+    },
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "batch_size"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "EmptyFlux2LatentImage",
+    "dd_widgets": [
+     "width",
+     "height",
+     "batch_size"
+    ],
+    "dd_inputs": {
+     "DD:width": "width",
+     "DD:height": "height"
+    }
+   },
+   "widgets_values": [
+    1024,
+    1024,
+    1
+   ],
+   "title": "EmptyFlux2LatentImage"
+  },
+  {
+   "id": 11,
+   "type": "PrimitiveFloat",
+   "pos": [
+    720,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "value",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "value"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "FLOAT",
+     "type": "FLOAT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PrimitiveFloat",
+    "dd_widgets": [
+     "value"
+    ]
+   },
+   "widgets_values": [
+    16.0
+   ],
+   "title": "alpha"
+  },
+  {
+   "id": 12,
+   "type": "ComfyMathExpression",
+   "pos": [
+    1060,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "expression",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "expression"
+     }
+    },
+    {
+     "name": "values.a",
+     "type": "FLOAT",
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "name": "FLOAT",
+     "type": "FLOAT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ComfyMathExpression",
+    "dd_widgets": [
+     "expression"
+    ]
+   },
+   "widgets_values": [
+    "log(a)"
+   ],
+   "title": "mu = ln(alpha)"
+  },
+  {
+   "id": 13,
+   "type": "ModelSamplingFlux",
+   "pos": [
+    40,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 8
+    },
+    {
+     "name": "max_shift",
+     "type": "FLOAT",
+     "link": 9
+    },
+    {
+     "name": "base_shift",
+     "type": "FLOAT",
+     "link": 10
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "width"
+     }
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "height"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ModelSamplingFlux",
+    "dd_widgets": [
+     "width",
+     "height"
+    ],
+    "dd_inputs": {
+     "DD:width": "width",
+     "DD:height": "height"
+    }
+   },
+   "widgets_values": [
+    1024,
+    1024
+   ],
+   "title": "ModelSamplingFlux"
+  },
+  {
+   "id": 14,
+   "type": "KSampler",
+   "pos": [
+    380,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 11
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 12
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 13
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 14
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:steps": "steps"
+    }
+   },
+   "widgets_values": [
+    1,
+    "fixed",
+    16,
+    1.0,
+    "euler",
+    "simple",
+    1.0
+   ],
+   "title": "DD:seed"
+  },
+  {
+   "id": 15,
+   "type": "VAEDecode",
+   "pos": [
+    720,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 15
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 16
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecode",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "VAEDecode"
+  },
+  {
+   "id": 16,
+   "type": "SaveImage",
+   "pos": [
+    1060,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 17
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage",
+    "dd_widgets": [
+     "filename_prefix"
+    ]
+   },
+   "widgets_values": [
+    "dd/flux3-klein"
+   ],
+   "title": "DD:save"
+  },
+  {
+   "id": 9000,
+   "type": "MarkdownNote",
+   "pos": [
+    40,
+    1440
+   ],
+   "size": [
+    640,
+    180
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "Authored for DepthDriver from Black Forest Labs' own FLUX 3 Klein template (int8, text to image), flattened: the bounding-box nodes are dropped (DepthDriver has no boxes input) and the two subgraphs are written out as plain nodes. The prompt upsampler stays, as BFL ships it: the words DepthDriver fills in are expanded by the Qwen3.5 upsampler before the text encoder sees them, so the recorded prompt is the ask, not the literal encoder text. 16 steps, CFG 1, euler / simple, timestep shift from alpha 16 as in the template. No reference pictures \u2014 references live in the edit file."
+   ],
+   "title": "How this workflow runs"
+  }
+ ],
+ "links": [
+  [
+   1,
+   4,
+   0,
+   7,
+   0,
+   "CLIP"
+  ],
+  [
+   2,
+   5,
+   0,
+   7,
+   1,
+   "STRING"
+  ],
+  [
+   3,
+   6,
+   0,
+   7,
+   2,
+   "STRING"
+  ],
+  [
+   4,
+   2,
+   0,
+   8,
+   0,
+   "CLIP"
+  ],
+  [
+   5,
+   7,
+   0,
+   8,
+   1,
+   "STRING"
+  ],
+  [
+   6,
+   2,
+   0,
+   9,
+   0,
+   "CLIP"
+  ],
+  [
+   7,
+   11,
+   0,
+   12,
+   1,
+   "FLOAT"
+  ],
+  [
+   8,
+   1,
+   0,
+   13,
+   0,
+   "MODEL"
+  ],
+  [
+   9,
+   12,
+   0,
+   13,
+   1,
+   "FLOAT"
+  ],
+  [
+   10,
+   12,
+   0,
+   13,
+   2,
+   "FLOAT"
+  ],
+  [
+   11,
+   13,
+   0,
+   14,
+   0,
+   "MODEL"
+  ],
+  [
+   12,
+   8,
+   0,
+   14,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   13,
+   9,
+   0,
+   14,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   14,
+   10,
+   0,
+   14,
+   3,
+   "LATENT"
+  ],
+  [
+   15,
+   14,
+   0,
+   15,
+   0,
+   "LATENT"
+  ],
+  [
+   16,
+   3,
+   0,
+   15,
+   1,
+   "VAE"
+  ],
+  [
+   17,
+   15,
+   0,
+   16,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "flux3-klein"
+ },
+ "version": 0.4
+}

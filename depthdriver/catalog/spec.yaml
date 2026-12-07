@@ -81,11 +81,12 @@ items:
 - id: studio-drivers
   title: Studio actions on the drivers
   needs: gpu
-  status: in-progress
+  status: done
   want: >-
     The pipeline steps exist as library calls and `dd run` (depthdriver/drivers/: run, review, tune, proportion,
     mesh and refine, views, animate, rig, finish; export/godot/tileset). Wire each studio action to its
     driver in real mode as its milestone lands; until then real mode answers "Not set up yet".
+    Done 2026-12-07: every studio action is wired in real mode — preview was the last (issue #248).
   milestone: M3
   roadmap_only: true
 - id: reference-tools
@@ -172,12 +173,19 @@ items:
 - id: preview-v1
   title: Preview, first version
   needs: gpu
-  want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR #20).
+  status: done
+  want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR #20). Done 2026-12-07 (issue #248): the review queue is Home's "Needs your OK"; the Preview action pairs the changed picture with the approved one before it into a captioned before/after sheet, on every type's export step.
   milestone: M8
 - id: preview-v2
   title: Preview, game run
   needs: gpu
   want: On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
+  milestone: M8
+- id: studio-audio-review
+  title: Studio audio review (audition + approve/mark)
+  needs: gpu
+  status: done
+  want: The studio treats a generated sound as a first-class result, the way it treats a picture (settled requirement from the game's content-production design pass, Vira 2026-12-07; issue #261). A sound can be listened to where it surfaces — on the job page when its run finishes, and in place on its step — and approved or marked from its review screen through the same approvals machinery pictures use, including being placed onto the step that holds its sounds. Until this lands, approval on generated files outside the studio is the interim path. Semantic audio judging is not this item (that is the smoke review-layer extension, issue #259). Done 2026-12-07 (issue #261): sounds play in place on the job page and on their step, the step's main action offers the review first ("Review sounds"), an unsorted sound can be placed on the step whose actions make sounds, and approve/reject runs through the same stills machinery as pictures — an approved sound is kept into the subject's folder, and a waiting sound holds its step at "Needs your OK" with the message said for sounds.
   milestone: M8
 - id: multi-angle-gen
   title: Multi-angle views in one generation
@@ -714,6 +722,7 @@ items:
   needs: gpu
   area: hardware
   priority: high
+  status: done
   want: >-
     A setup's peak lives in exactly one place: `vram_mib` in workflows/catalog.yaml once a real run has
     measured it, `vram_est_mib` (the top of the estimate) until then. docs/VRAM.md and the hardware profiles
@@ -724,8 +733,10 @@ items:
     Turbo fp8, Wan 2.2 TI2V 5B and Qwen Image bf16 (15,485 MiB still, 15,790 MiB edit, measured 2026-12-07
     on the 16 GB card with its text encoder on the CPU — the "too big for the card" note it carried was
     never measured and turned out wrong, so the FUTURE-WORK item that waited for a bigger card is closed
-    by that measurement). Still estimates, and measurable on the 16 GB baseline card: Hunyuan3D 2.0
-    multi-view and turbo.
+    by that measurement) and Hunyuan3D 2.0 multi-view (6,216 MiB) and turbo (10,126 MiB), measured
+    2026-12-07 on the 16 GB card at their saved settings — the plain multi-view came in well under
+    its estimate; the turbo sat near the top of it. Nothing in this item's scope is still an
+    estimate: every setup the catalog carries now has a measured peak.
   milestone: M3
   roadmap_only: true
 - id: game-data

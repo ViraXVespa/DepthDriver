@@ -8,7 +8,7 @@ import { loadMarks, markChipButton, markOf, stepNotes } from "./marks.js";
 import { closeSheet, errorBox, h, holdable, openSheet, showError, toast, when } from "./ui.js";
 import {
   actionLabel, banners, checkLabel, details, faceOf, finishStep, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
-  notReady, runAction, statusChip, STATUS, techRows, thumb,
+  notReady, PICTURE_STATE, runAction, statusChip, STATUS, techRows, thumb,
 } from "./subject_ui.js";
 
 const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -578,21 +578,40 @@ function sectionEditor(doc, s, readOnly) {
   return { node, save };
 }
 
+// A sound on its step: playable in place, with its state and a way through to
+// the review screen where the verdict is given. A picture auditions itself in
+// the grid; a sound needs its player, so it gets a row of its own.
+function soundRow(x, sid, step) {
+  const where = `#/s/${sid}/step/${step}/pic?path=${encodeURIComponent(x.path)}`;
+  return h("div", { class: "sound-row" },
+    h("audio", { controls: true, src: fileUrl(x.path, x.mtime), style: { width: "100%" } }),
+    h("div", { class: "row between" },
+      h("span", { class: "tag badge " + x.state }, x.state === "pending" ? "Your OK" : PICTURE_STATE[x.state]),
+      h("a", { href: where }, "Open to review")));
+}
+
 function picturesPanel(data, s, readOnly) {
   const sid = data.subject.id;
   const mine = data.stills.filter((x) => x.step === s.id);
   const group = (state, title) => {
     const rows = mine.filter((x) => x.state === state);
     if (!rows.length) return null;
-    const grid = h("div", { class: "thumbs" }, rows.map((x) => thumb(x, sid, s.id)));
-    return state === "hidden" ? h("details", { class: "card" }, h("summary", {}, `${title} (${rows.length})`), grid) : [h("h3", {}, `${title} (${rows.length})`), grid];
+    const pics = rows.filter((x) => x.kind !== "sound");
+    const parts = [
+      pics.length ? h("div", { class: "thumbs" }, pics.map((x) => thumb(x, sid, s.id))) : null,
+      ...rows.filter((x) => x.kind === "sound").map((x) => soundRow(x, sid, s.id)),
+    ];
+    return state === "hidden" ? h("details", { class: "card" }, h("summary", {}, `${title} (${rows.length})`), ...parts) : [h("h3", {}, `${title} (${rows.length})`), ...parts];
   };
   const checks = data.reviews.filter((r) => mine.some((m) => m.path === r.image || (r.image && m.path.endsWith(r.image))));
   const gate = s.actions.includes("body") ? data.gates.body : null;
+  const emptyWords = s.needs.includes("clips") ? "No animations on this step yet."
+    : s.kind !== "pictures" && s.actions.includes("sound") ? "No sounds on this step yet."
+    : "No pictures on this step yet.";
   return h("div", {},
     gate && !gate.ok && !readOnly ? h("div", { class: "note-box small" }, "To build the 3D body: " + gateText(gate)) : null,
     mine.length ? [group("pending", "Waiting for your OK"), group("approved", "Approved"), group("rejected", "Rejected"), group("hidden", "Hidden")]
-      : h("p", { class: "muted" }, s.needs.includes("clips") ? "No animations on this step yet." : "No pictures on this step yet."),
+      : h("p", { class: "muted" }, emptyWords),
     checks.length ? h("details", { class: "card" }, h("summary", {}, `Check results (${checks.length})`), checks.map(checkCard)) : null);
 }
 

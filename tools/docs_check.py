@@ -48,6 +48,7 @@ MODEL_ROWS: dict[str, str] = {
     "qwen": "Qwen-Image",
     "qwen-bf16": "Qwen-Image",
     "klein": "klein",
+    "flux3-klein": "Flux 3 Image Klein",
     "zimage": "Z-Image",
     "krea": "Krea 2",
     "sdxl": "Stable Diffusion XL",

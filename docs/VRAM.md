@@ -17,11 +17,14 @@ so the number to copy is never buried in run notes.
 | Qwen Image bf16 still | 15,485 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card. The text encoder stays on the CPU and the 13.25 GiB transformer fits without offload — the "over 16 GB of weights" estimate it carried before was never measured. |
 | Qwen Image bf16 edit | 15,790 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card (the test-card edit). Same weights as the still; the edit's extra input picture is the difference. |
 | Flux 2 Klein base 4B fp8 | 8,940 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 512×512 (8.73 GB in the starter-model comparison). More reference pictures use more. |
+| FLUX 3 Image Klein 5.6B int8 still | 16,064 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 1024×1024 (two runs peaked between 15.65 and 15.69 GB, and the highest is the one listed). The prompt upsampler and the picture weights take the stage one after another; the peak lands near the whole card, so it fits with little to spare. FLUX Kommunity License — non-commercial weights (see MODELS.md). |
+| Flux 3 Klein 5.6B edit | 16,059 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card (the test-card edit at 1024×1024; two runs peaked between 15.62 and 15.68 GB, and the highest is the one listed). Same weights as the still; the reference pictures are the difference. |
 | Z-Image Turbo int8 | 12,616 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 512×512 (12.32 GB in the starter-model comparison). |
 | Krea 2 Turbo fp8 (encoder on CPU) | 14,449 MiB | Yes, tight | Measured 2026-12-06 on the 16 GB card at 512×512 (the edit variant; three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed). |
 | Qwen3-VL 8B int8 review | 12,502 MiB | Yes, tight | Free it after a review batch. |
 | Hunyuan3D 2.1 (front) | 7,494 MiB | Yes | |
-| Hunyuan3D 2.0 multi-view / turbo | *est. 8-10 GB* | Probably | |
+| Hunyuan3D 2.0 multi-view | 6,216 MiB | Yes | Measured 2026-12-07 on the 16 GB card. Well under the estimate it carried before. |
+| Hunyuan3D 2.0 turbo | 10,126 MiB | Yes | Measured 2026-12-07 on the 16 GB card. Near the top of the estimate it carried before. |
 | Pixal3D multi-view int8 | 4,580 MiB | Yes | |
 | Hi3D int8 chain 512-1024-1536 | 11,267 MiB | Yes | |
 | Direct3D-V3 stage 1536 | 8,889 MiB | Yes | Measured 2026-12-07 on the 16 GB card through dd's refine driver (int8 checkpoints, single 1536 stage). An earlier, higher figure predates the int8 route. |
