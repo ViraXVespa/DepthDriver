@@ -11,6 +11,7 @@ from . import cases as cases_mod
 from . import coverage as coverage_mod
 from . import ledger as ledger_mod
 from . import schedule as schedule_mod
+from . import vram as vram_mod
 
 # The default selection: work that is owed. A fresh pass is left alone.
 # An interrupted case proved nothing, so it is owed again, like a failure
@@ -89,6 +90,11 @@ def cmd_smoke(a) -> int:
         skip_reasons = {c.id: c.skip for c in all_cases if c.skip}
         print(coverage_mod.render_text(coverage_mod.coverage(doc), skip_reasons))
         return 0
+    if a.vram:
+        from depthdriver.core import catalog as catalog_mod
+
+        print(vram_mod.render_text(vram_mod.rows(catalog_mod.workflows(), doc)))
+        return 0
     if a.watch:
         return _cmd_watch(a)
     picked = select(all_cases, doc, names=a.cases, all_=a.all,
@@ -138,6 +144,7 @@ def add_parser(sub) -> None:
     s.add_argument("--stale", action="store_true", help="run only cases whose workflow or definition changed since their last run")
     s.add_argument("--force", action="store_true", help="re-run even fresh passes")
     s.add_argument("--coverage", action="store_true", help="print the coverage report and run nothing")
+    s.add_argument("--vram", action="store_true", help="print the catalog's VRAM peaks next to what this machine's smoke runs measured, and run nothing")
     s.add_argument("--wait", type=float, default=900, help="seconds to wait for a busy ComfyUI queue before skipping a case (default 900)")
     s.add_argument("--no-wait", action="store_true", help="refuse to run while the ComfyUI queue is busy")
     s.add_argument("--watch", action="store_true", help="stay resident: work through the owed cases whenever ComfyUI is idle, yield to other work, and resume after a quiet window (Ctrl-C stops)")

@@ -52,20 +52,27 @@ class Fit(unittest.TestCase):
         self.p16 = profiles.all_profiles()["16gb"]
 
     def test_16gb_matches_the_measured_labels(self):
-        # docs/VRAM.md: Hi3D 11,267 MiB "Yes", Qwen3-VL 12,502 "Yes, tight", Direct3D-V3 8,889 "Yes".
+        # docs/VRAM.md: Hi3D 11,267 MiB "Yes", Qwen3-VL 12,502 "Yes, tight", Direct3D-V3 8,889 "Yes",
+        # Krea 2 Turbo 14,449 "Yes, tight" (measured 2026-12-06; it carried no number before).
         state = lambda wid: profiles.fit(self.p16, catalog.workflow(wid))["state"]
         self.assertEqual(state("hi3d-int8"), "fits")
         self.assertEqual(state("qwen3-vl-int8"), "tight")
         self.assertEqual(state("direct3d-v3-1536"), "fits")
         self.assertEqual(state("qwen-bf16"), "heavy")
-        self.assertEqual(state("krea2-turbo"), "unknown")
+        self.assertEqual(state("krea2-turbo"), "tight")
+        self.assertEqual(state("proportion-fix"), "unknown")
 
     def test_estimates_say_so(self):
-        f = profiles.fit(self.p16, catalog.workflow("klein-base-4b"))
+        f = profiles.fit(self.p16, catalog.workflow("hunyuan-2.0-mv"))
         self.assertEqual(f["source"], "estimate")
         self.assertIn("(estimate)", f["words"])
         f = profiles.fit(self.p16, catalog.workflow("qwen-int8"))
         self.assertEqual((f["source"], f["peak_mib"]), ("measured", 8024))
+        # Klein carried the estimate this test used to read; the starter-model
+        # comparison measured it (8.73 GB at 512x512), so it says "measured" now.
+        f = profiles.fit(self.p16, catalog.workflow("klein-base-4b"))
+        self.assertEqual((f["source"], f["peak_mib"]), ("measured", 8940))
+        self.assertNotIn("(estimate)", f["words"])
 
     def test_too_big_and_override(self):
         p8 = profiles.all_profiles()["8gb"]
