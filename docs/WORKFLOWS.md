@@ -13,7 +13,7 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
   | `DD:prompt` | the composed prompt: style lock, type style, step recipe, subject fields, adjust-panel text |
   | `DD:negative` | the composed avoid-list |
   | `DD:image`, `DD:image2`... | input pictures (uploaded to ComfyUI first) |
-  | `DD:mask` | a mask picture (`dd run --mask`); only the inpaint workflow takes it, and that file is not saved yet |
+  | `DD:mask` | a mask picture (`dd run --mask`); only the inpaint workflow (`proportion-fix`) takes it, and there the mask is required |
   | `DD:mesh` | an input 3D model |
   | `DD:seed`, `DD:steps` | run settings, from the adjust panel or `dd run --seed` / `--steps`; every saved sampler takes them |
   | `DD:strength` | edit strength (the sampler's denoise), from the adjust panel or `dd run --strength`; edit-kind workflows only — a still run denoises from an empty latent, so it takes no strength |
@@ -61,6 +61,9 @@ missing, or its node is left dangling) — the problem names the workflow and th
   port: M3                     # the milestone that brings it
   models: {plain: "...", files: [model file names dd doctor looks for]}
   vram_mib: 8024               # measured peak, if known
+  native_px: 1024              # when the model has a native pool: the side of its square, in pixels
+                               # (that many pixels in total, any aspect). A run asked for far fewer
+                               # pixels warns in plain words; it never blocks. Absent = flexible.
 ```
 
 A game picks which workflow each kind uses in its `[models]` section. A missing file shows as "Not built" on the

@@ -385,13 +385,19 @@ class Catalogs(unittest.TestCase):
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
 
-        # M1 and M2 are done; M3 is in progress (studio-drivers still has unwired
-        # actions); M10 is the current phase, also in progress; M4 and later are
-        # planned, blank.
+        # Milestone states are mechanical (see spec.yaml): planned = nothing
+        # done, in-progress = some done and not all, done = all done. M1, M2
+        # and M10 are done (their pieces all landed); M3 is in progress
+        # (studio-drivers still has unwired actions); M4 and M5 are in
+        # progress (their batches landed; deferred or single items remain);
+        # M6 is done (tile-seam-pass was its last piece, confirmed once the
+        # decode crop bug behind issue #128 was fixed); M7 and M8 are in
+        # progress (2 done pieces each, batches not run);
+        # M9 is planned, blank.
         self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4", "M10")],
-                         ["Done", "Done", "In Progress", "", "In Progress"])
+                         ["Done", "Done", "In Progress", "In Progress", "Done"])
         self.assertEqual([buildlist.milestone_state(m) for m in ("M5", "M6", "M7", "M8", "M9")],
-                         ["", "", "", "", ""])
+                         ["In Progress", "Done", "In Progress", "In Progress", ""])
         self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
         states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
         self.assertEqual(states["studio-drivers"], "in-progress")
@@ -406,12 +412,14 @@ class Catalogs(unittest.TestCase):
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
         # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
-        # M1: export; M4: review, correct, tune, reference; M5: mesh, proportion; M7: keyframes, rig; M8: sheet;
-        # M10: palette-snap, normal-map, unfake, majority-vote, lone-cleanup, outline, shade-steps).
+        # M1: export; M4: review, correct, tune, reference; M5: mesh, proportion, body, edit, smooth;
+        # M6: tile, wang; M7: keyframes, rig; M8: sheet;
+        # M10: palette-snap, normal-map, unfake, majority-vote, lone-cleanup, outline, shade-steps;
+        # the M5 guide loop: guide-redraw).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["correct", "export", "frame", "generate", "icon", "keyframes", "lone-cleanup", "majority-vote",
+                         ["body", "correct", "edit", "export", "frame", "generate", "guide-redraw", "icon", "keyframes", "lone-cleanup", "majority-vote",
                           "mesh", "normal-map", "outline", "palette-snap", "pixel", "proportion", "reference", "review",
-                          "rig", "shade-steps", "sheet", "tune", "unfake", "variant"])
+                          "rig", "shade-steps", "sheet", "smooth", "tile", "tune", "unfake", "variant", "wang"])
 
     def test_every_action_kind_has_a_workflow(self):
         kinds = {w["kind"] for w in catalog.workflows()}
