@@ -85,8 +85,10 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
     """Coverage from a ledger document. When a notes document is given (see
     smoke/notes.py — the person's comments and flags, a separate store),
     each row also carries its case's notes and how many of them are
-    flagged, and the report carries the flagged total: human judgment
-    riding alongside the machine record, never inside it."""
+    flagged and still outstanding (a resolved flag is history, not a look
+    still owed), and the report carries the outstanding flagged total and
+    the resolved total: human judgment riding alongside the machine
+    record, never inside it."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
     all_cases = cases_mod.derive_cases()
@@ -135,17 +137,20 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
         counts[row["state"]] = counts.get(row["state"], 0) + 1
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
-        row["flagged"] = sum(1 for n in row_notes if n.get("flagged"))
-    # The flagged total splits by who flagged: a person's flags and the
-    # VL review follow-up's are triaged the same way, but they are not
-    # the same signal, and the counts say so.
+        row["flagged"] = sum(1 for n in row_notes if notes_mod.is_outstanding(n))
+    # The outstanding flagged total splits by who flagged: a person's
+    # flags and the VL review follow-up's are triaged the same way, but
+    # they are not the same signal, and the counts say so. A resolved VL
+    # flag is history, like anyone's — it leaves this count too.
     vl_flagged = sum(1 for case_notes in (notes_doc.get("cases") or {}).values()
                      for note in case_notes
-                     if note.get("flagged") and note.get("by") == review_mod.AUTHOR)
+                     if notes_mod.is_outstanding(note)
+                     and note.get("by") == review_mod.AUTHOR)
     return {"workflows": workflows, "actions": actions,
             "models": [models[k] for k in sorted(models)], "counts": counts,
             "flagged": notes_mod.flagged_count(notes_doc),
             "vl_flagged": vl_flagged,
+            "resolved": notes_mod.resolved_count(notes_doc),
             "cases": {c.id: case_state(c, doc) for c in all_cases}}
 
 
@@ -199,4 +204,7 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
         lines.append(f"Flagged by the VL review: {cov['vl_flagged']} note{'s' if cov['vl_flagged'] != 1 else ''} "
                      "(a reviewing model answered No on those results; the answers and explanations "
                      "are in the flagged rows' notes, in the studio Smoke page).")
+    if cov.get("resolved"):
+        lines.append(f"Addressed and marked done: {cov['resolved']} note{'s' if cov['resolved'] != 1 else ''} "
+                     "(their resolutions are on their entries, in the studio Smoke page).")
     return "\n".join(lines)

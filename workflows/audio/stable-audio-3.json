@@ -400,10 +400,10 @@
    "widgets_values": [
     1,
     "fixed",
-    50,
-    7.0,
-    "dpmpp_3m_sde",
-    "exponential",
+    8,
+    1.0,
+    "lcm",
+    "simple",
     1.0
    ],
    "title": "DD:seed"
@@ -513,24 +513,87 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Sound effect from Stable Audio 3. DD:prompt, DD:negative, DD:seed, DD:save, and DD:seconds (the length, on the conditioning and the empty latent). Writes FLAC."
+    "Sound effect from Stable Audio 3. DD:prompt, DD:negative, DD:seed, DD:save, and DD:seconds (the length, on the conditioning and the empty latent). Writes FLAC.\n\nThe checkpoint is the distilled small-sfx model (stable_audio_3_small_sfx.safetensors, saved under the shorter name): it carries the model and its audio VAE but no text encoder, so the text boxes are fed by a CLIPLoader (t5gemma_b_b_ul2.safetensors, type stable_audio, on the CPU) \u2014 the wiring in ComfyUI's own Stable Audio 3 templates. Sampler settings are the distilled model's: 8 steps, cfg 1, lcm / simple."
    ],
    "title": "How this workflow runs"
+  },
+  {
+   "id": 9,
+   "type": "CLIPLoader",
+   "pos": [
+    40,
+    260
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "clip_name"
+     }
+    },
+    {
+     "name": "type",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "type"
+     }
+    },
+    {
+     "name": "device",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "device"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CLIPLoader",
+    "dd_widgets": [
+     "clip_name",
+     "type",
+     "device"
+    ]
+   },
+   "widgets_values": [
+    "t5gemma_b_b_ul2.safetensors",
+    "stable_audio",
+    "cpu"
+   ],
+   "title": "CLIPLoader"
   }
  ],
  "links": [
   [
    1,
-   1,
-   1,
+   9,
+   0,
    2,
    1,
    "CLIP"
   ],
   [
    2,
-   1,
-   1,
+   9,
+   0,
    3,
    1,
    "CLIP"

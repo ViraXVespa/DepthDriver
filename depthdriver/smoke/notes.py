@@ -17,6 +17,14 @@ fingerprint and verdict at that moment), so a flag stays attached to the
 run it judges when the case runs again — a later pass does not quietly
 un-flag a result a person objected to. The note leaves only when the
 person edits or removes it.
+
+A note is closed out deliberately, by resolving it: whoever addressed
+what it pointed at records a resolution — who, when, and a short account
+of what was done (the fix, or the verdict that it is answered and why).
+A resolved note stops counting as outstanding but stays on its entry as
+history, resolution and all; resolving never deletes anything, and no
+later run can un-resolve it, because the resolution belongs to the note,
+not to the run state.
 """
 from __future__ import annotations
 
@@ -61,10 +69,29 @@ def for_case(doc: dict, case_id: str) -> list[dict]:
     return list((doc.get("cases") or {}).get(case_id) or [])
 
 
+def is_resolved(note: dict) -> bool:
+    """A note is resolved once it carries a resolution (see resolve())."""
+    return isinstance(note.get("resolution"), dict)
+
+
+def is_outstanding(note: dict) -> bool:
+    """A flagged note nobody has addressed yet — the ones still asking
+    for a look. Resolving a note takes it out of this count for good."""
+    return bool(note.get("flagged")) and not is_resolved(note)
+
+
 def flagged_count(doc: dict) -> int:
-    """How many notes carry a flag, across every case — the page's count."""
+    """How many flagged notes are still outstanding, across every case —
+    the count every surface shows as "flagged for a look". A resolved
+    flag is history, not a look still owed."""
     return sum(1 for notes in (doc.get("cases") or {}).values()
-               for n in notes if n.get("flagged"))
+               for n in notes if is_outstanding(n))
+
+
+def resolved_count(doc: dict) -> int:
+    """How many notes have been resolved, across every case."""
+    return sum(1 for notes in (doc.get("cases") or {}).values()
+               for n in notes if is_resolved(n))
 
 
 def run_snapshot(entry: dict | None) -> dict | None:
@@ -112,6 +139,29 @@ def edit(doc: dict, case_id: str, note_id: str, *, text: str | None = None,
     if flagged is not None:
         note["flagged"] = bool(flagged)
     note["edited_at"] = ledger_mod.now_iso()
+    return note
+
+
+def _clean_resolution(text: str) -> str:
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("say what was done about it first — a note is only "
+                         "marked done with an account of what addressed it")
+    if len(text) > MAX_TEXT:
+        raise ValueError(f"a resolution is at most {MAX_TEXT} characters")
+    return text
+
+
+def resolve(doc: dict, case_id: str, note_id: str, *, resolution: str,
+            by: str | None = None) -> dict:
+    """Mark a note done: someone addressed what it pointed at. The
+    resolution — who, when, and what was done — is required and rides on
+    the note from then on; the note itself, its flag and the run it was
+    made on all stay, as history. Resolving an already-resolved note
+    corrects its resolution rather than refusing: the note stays done."""
+    note = _find(doc, case_id, note_id)
+    note["resolution"] = {"at": ledger_mod.now_iso(), "by": by or None,
+                          "text": _clean_resolution(resolution)}
     return note
 
 
