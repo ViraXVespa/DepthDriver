@@ -70,6 +70,34 @@ From the same audit section, the generation-side rules this design follows:
   exported as a separate layer with placement data, as the guide render
   already separates them.
 
+## Loop and chain patterns for animation (M7)
+
+Two standing patterns for the animation work this design serves
+(`flatanim` / `i2v`), recorded from the SpriteKiln audit (2026-12-06;
+SpriteKiln is GPL v3.0 — the patterns are ideas only, nothing is copied):
+
+- **First=last frame pinning.** For a seamless loop, a clip's end pose IS
+  its start pose: the generation is pinned at both ends to the same pose
+  (the same guide render, in this design's terms), so the clip wraps with
+  no jump. The same pinning serves keyframe in-betweening: two pinned
+  poses (for example stand → crouch, or wind-up → slash end) are the
+  clip's ends, and the model fills the motion between them. Chained moves
+  hand over by the same rule — each move's end pose becomes the next
+  move's start pose, so a combo or a sequence of clips joins without a
+  pose pop at the joins. Any M7 animation workflow (the `frames-2d` and
+  video routes included) is built to this pattern: loops and in-betweens
+  declare their pinned end pose(s) up front rather than trimming a free
+  run afterwards.
+- **Feet-anchored stabilisation (the fuller form of `dd img align`).**
+  The basic `align` op shifts frames to share a baseline so a loop does
+  not wobble. The fuller form, for video-model clips whose frames drift,
+  anchors on the feet: the body is stabilised by its feet line, so an
+  extended arm or weapon swinging through the frame does not drag the
+  body with it, and the frames are then uniformly tight-cropped keeping
+  the feet line fixed across the clip. This is the form `align` grows
+  into when `flatanim` is wired; it is recorded here as a note only —
+  the op is unchanged today.
+
 ## What exists, and what is still a slot
 
 - **Built (this design's PR):** the verify-against-guide checker, for real
