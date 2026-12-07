@@ -1487,7 +1487,8 @@ class AskPictures(unittest.TestCase):
         self.assertEqual(len(view["pictures"]), 1, view)
         self.assertEqual(view["pictures"][0]["path"], pic)
         self.assertEqual([c["id"] for c in view["pictures"][0]["checks"]],
-                         ["one_thing", "magenta", "no_text", "no_border"])
+                         ["one_thing", "magenta", "no_text", "no_border", "facing", "scale", "attachment"])
+        self.assertTrue(view["pictures"][0]["notProven"])
 
     def test_jobs_list_stays_light(self):
         self._picture()
