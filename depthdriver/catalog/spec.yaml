@@ -197,7 +197,46 @@ items:
     serves stay OPEN: real confirmation needs the guide-redraw workflow
     built and run in ComfyUI with a real model, and real guide renders
     from the 3D route, on a real card.
+    Animation patterns recorded 2026-12-06 (SpriteKiln audit leftovers,
+    GPL v3.0 — ideas only; docs/design/guide-redraw.md, "Loop and chain
+    patterns for animation"): first=last frame pinning is the standing
+    pattern for the M7 animation work — for a seamless loop a clip's end
+    pose IS its start pose (pinned at both ends to the same guide), the
+    same pinning serves keyframe in-betweening (two pinned poses, the
+    model fills between), and chained moves hand their end pose to the
+    next move as its start pose. Also recorded there: feet-anchored
+    stabilisation as the fuller form of `dd img align` (anchor on the
+    feet line so extended arms/weapons do not drag the body, plus a
+    uniform tight crop keeping the feet line) — a note only; the op is
+    unchanged until flatanim is wired.
   milestone: M5
+  roadmap_only: true
+- id: cutout-rig
+  title: 2D cutout rig from one character picture
+  needs: gpu
+  area: art
+  priority: low
+  want: >-
+    One finished character picture becomes a 2D cutout rig (SpriteKiln
+    audit 2026-12-06, its workflow 27; SpriteKiln is GPL v3.0 — ideas
+    only, reimplement from scratch, never copy its code or workflow
+    JSON). The recipe, designed in docs/design/cutout-rig.md: name the
+    parts in back-to-front draw order → a segmentation model finds each
+    named part → an edit model redraws each part complete, including
+    the areas hidden behind other parts (visible pixels stay as in the
+    original; unclaimed pixels go to a rest layer at the back) → out:
+    full-canvas aligned layers (one PNG per part, stacking back into
+    the original) plus parts data with each part's box, draw order and
+    pivot guess, importable into an engine 2D skeleton (Godot
+    Skeleton2D). This is the 2D counterpart of the 3D rig route, not a
+    replacement for it, and it composes with the paper-doll work in
+    docs/design/bricks.md: the paper-doll layers worn/held extras over
+    a whole base, while a cutout rig cuts the base itself into moving
+    parts — their layer/parts data shapes should stay alike. Future
+    M7 pass only: needs segmentation and edit-model runs in ComfyUI on
+    a real card; no action, workflow or scaffolding is built by the
+    design note that recorded this item.
+  milestone: M7
   roadmap_only: true
 - id: tile-seam-pass
   title: Tile workflow wrap/seam pass
