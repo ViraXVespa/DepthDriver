@@ -547,6 +547,24 @@ class Backend:
         self._save_smoke_notes_doc(doc)
         return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
 
+    def smoke_note_resolve(self, case_id: str, note_id: str, body: dict) -> dict:
+        """Mark a note done: what it pointed at has been addressed. The
+        resolution — what was done — is required, and rides on the note
+        as history from then on; the note itself is never removed."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        self._smoke_note(doc, case_id, note_id)
+        try:
+            note = smoke_notes.resolve(doc, case_id, note_id,
+                                       resolution=str(body.get("resolution") or ""),
+                                       by=str(body.get("by") or who() or "") or None)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+
     def smoke_note_delete(self, case_id: str, note_id: str) -> dict:
         from depthdriver.smoke import notes as smoke_notes
 

@@ -94,7 +94,8 @@ carry the argument and return detail; this table is the complete name list.
 | `roadmap` | DepthDriver's open spec items: id, title, status, milestone, area, priority, needs. Not for one spec item in full, use roadmap_item. |
 | `roadmap_item` | One spec item, whole, as written in spec.yaml. Not for listing open spec items, use roadmap. |
 | `check` | Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify. |
-| `smoke_coverage` | Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check. |
+| `smoke_coverage` | Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. A note that carries a resolution has been addressed and no longer counts as flagged. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check. |
+| `smoke_note_resolve` | Mark one smoke note done: you addressed what it pointed at. Say what was done — the fix, or the verdict that it is answered and why; without that account the resolve is refused. The note stays on its case as history with the resolution on it, and stops counting as flagged. Needs --write. Not for reading the notes, use smoke_coverage; not for the game's marks, use mark. |
 | `job_start` | Start a run: one action on one subject, the same start the studio page uses. Not for watching a run, use job. |
 | `job` | Watch one run: status, stage, progress and new events since a sequence number. Not for starting a run, use job_start; not for listing runs, use jobs. |
 | `jobs` | The runs, newest first. Not for watching one run, use job. |
@@ -232,6 +233,13 @@ coverage: which workflows, actions and models carry a fresh passing smoke run, a
 stale, failed or never run. It reads the smoke ledger (`depthdriver/smoke/coverage.py`), so it
 is machine state, not game state — the game argument only locates the server. It only looks;
 running the cases is the `dd smoke` command, which the server does not offer.
+
+**Smoke note resolve tool.** `smoke_note_resolve` (`case`, `note`, `resolution`, `by?`) marks
+one smoke note done: the deliberate close-out for a flag a person left on a result. The
+resolution — what was done about it — is required and refused in plain words when missing.
+The note stays on its case as history with the resolution on it and stops counting as
+flagged in `smoke_coverage`; nothing is deleted. Needs `--write`. The same resolve is on
+the studio Smoke page, into the same store (`depthdriver/smoke/notes.py`).
 
 **Status and mark tools.** The same marks the studio reads and `dd status` lists.
 
