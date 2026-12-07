@@ -138,7 +138,7 @@ the same id replaces a shipped one. `dd check` validates every chain, view and p
 }
 ```
 
-`state` is `working` or `broken`; a missing row (or no state) is Untested. Keys are a workflow id from
+`state` is `working` or `broken`; a missing row (or no state) means not marked yet. Keys are a workflow id from
 `workflows/catalog.yaml`, `type/step/action`, or `type/step` (notes only). `by` is the name from the host file
 (`[me] name`, or `DD_ME_NAME`); when that is unset, `by` is omitted. `dd check` notes rows whose step or
 action no longer exists; `dd status` lists every row. Edit it from the studio; the studio rewrites `BUILD.md`
@@ -165,6 +165,9 @@ path = ""        # Blender, for captures (walk/rest clips, piece layers); empty 
 [rig]
 make_it_animatable = ""   # optional: a Make-It-Animatable checkout; `drivers.rig.probe_host` reports if it can run
 skintokens = ""           # optional: a SkinTokens checkout
+
+[ollama]
+url = "http://127.0.0.1:11434"
 
 [gpu]
 vram_gb = 16

@@ -13,6 +13,11 @@ from pathlib import Path
 from typing import Callable
 
 ACTIVE = ("queued", "running")
+# Every word a job's status can be. The studio API and the studio JS take
+# their job words from here (the JS maps are pinned to this list by a guard
+# test); a status read back from the jobs file that is not in this list is
+# treated as `lost`.
+STATUSES = ("queued", "running", "done", "failed", "error", "cancelled", "lost")
 KEEP = 60  # finished jobs kept in the file
 
 
@@ -104,6 +109,8 @@ class Registry:
                       gpu=bool(row.get("gpu")), simulated=bool(row.get("simulated")))
             job.id = row.get("id", job.id)
             job.status = row.get("status", "lost")
+            if job.status not in STATUSES:
+                job.status = "lost"
             if job.status in ACTIVE:
                 job.status = "lost"
                 job.error = "The studio server stopped while this job ran."

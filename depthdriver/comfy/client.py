@@ -19,8 +19,12 @@ import urllib.request
 from pathlib import Path
 from typing import Callable
 
-DEFAULT_URL = "http://127.0.0.1:8188"
-DEFAULT_OLLAMA = "http://127.0.0.1:11434"
+from depthdriver.config.host import DEFAULTS as _HOST_DEFAULTS
+
+# Host-less call sites fall back to the host file's own defaults — the one
+# definition in config/host.py, never a second copy of the addresses.
+DEFAULT_URL = _HOST_DEFAULTS["comfy"]["url"]
+DEFAULT_OLLAMA = _HOST_DEFAULTS["ollama"]["url"]
 _WEIGHT_KEYS = ("unet_name", "ckpt_name", "clip_name", "model")
 # An idle ComfyUI holds about 1 GiB of VRAM; a loaded weight sits above 2 GiB.
 _OCCUPIED = 2 * 1024 * 1024 * 1024

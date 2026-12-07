@@ -513,7 +513,7 @@ function marksCard(doc, s, data, primary, readOnly) {
     h("summary", {}, "Make more" + (summary ? ` (${summary})` : "")),
     h("p", { class: "small muted" }, readOnly
       ? "This step is approved, so these run again once it is reopened. You can still tap a mark to say whether each one works."
-      : "Tap an action to run it — make more, or try a different one. Tap its mark to say whether it works — Untested things still run, and Broken ones go to the top of the Build list."),
+      : "Tap an action to run it — make more, or try a different one. Tap its mark to say whether it works — things with no mark still run, and Broken ones go to the top of the Build list."),
     acts.length ? h("div", { class: "list" }, acts.map(rowFor)) : h("p", { class: "small muted" }, "Nothing on this step runs yet."),
     h("h3", {}, "Notes on this step"),
     stepNotes(key));

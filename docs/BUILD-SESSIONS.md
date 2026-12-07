@@ -8,7 +8,7 @@ palette, packing, restack paste, Godot TileSet writing and OpenCV checks. See [W
 
 ## How a session runs
 
-1. Read the game's `depthdriver/BUILD.md` from the top: Broken first, then Untested, then Missing, then the
+1. Read the game's `depthdriver/BUILD.md` from the top: Broken first, then Not marked yet, then Missing, then the
    game's seams, then open spec items. `dd build-list` writes it (the studio also rewrites it on every mark or
    note), and `dd build-list --check` fails when it is stale. The studio shows the same list under
    Coverage > Build list.

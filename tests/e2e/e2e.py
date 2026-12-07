@@ -83,6 +83,16 @@ def start(game: Path, pin: str = "", simulate: bool = True):
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
+def assert_tabs_one_row(pg) -> None:
+    """All five bottom tabs must share one row (issue #184: the bar's grid
+    still declared four columns after Smoke became the fifth tab, so Smoke
+    wrapped onto a row of its own and the bar stood two rows tall)."""
+    tops = pg.evaluate("[...document.querySelectorAll('.tabs a')].map(a => Math.round(a.getBoundingClientRect().top))")
+    assert len(tops) == 5 and len(set(tops)) == 1, f"the five tabs are not on one row (tops: {tops})"
+    bar_h = pg.evaluate("document.querySelector('.tabs').getBoundingClientRect().height")
+    assert bar_h < 70, f"the tab bar is {bar_h:.0f}px tall — more than one row of tabs"
+
+
 class Run:
     def __init__(self, base: str, shots: Path, tag: str) -> None:
         self.base, self.shots, self.tag = base, shots, tag
@@ -233,12 +243,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".tabs a").count() == 5
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
         assert pg.locator(".tabs a[data-tab='smoke']").count() == 1
+        assert_tabs_one_row(pg)
         assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
         assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
-    r.step(f"home: {len(types)} types from config, practice banner, the five tabs", home)
+    r.step(f"home: {len(types)} types from config, practice banner, the five tabs on one row", home)
 
     def create():
         pg.click(f".tile:has-text('{label(deep)}')")
@@ -390,7 +401,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if about.get("workflow"):
             assert marks["workflows"][about["workflow"]]["notes"][-1]["text"] == broken_note, marks
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
-        assert broken_note in text[text.index("## Broken"):text.index("## Untested")], "the note is not under Broken"
+        assert broken_note in text[text.index("## Broken"):text.index("## Not marked yet")], "the note is not under Broken"
         assert not (game_root / "depthdriver" / "status.json").exists(), "practice marks reached the real status file"
         state["broken"] = about
     r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
@@ -618,7 +629,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("35-mark-sheet")
         pg.click("#sheet button:has-text('Close')")
         assert step_note in (sim_root / "BUILD.md").read_text(encoding="utf-8")
-    r.step("each step lists its actions as Working / Broken / Untested and keeps notes", step_marks)
+    r.step("each step lists its actions with their marks (Working / Broken / Not marked) and keeps notes", step_marks)
 
     def export():
         away()
@@ -671,8 +682,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert heads[0].lower().startswith("broken"), heads
         if state.get("broken"):
             assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
-        # The Untested queue is only counted on the Build page; it is worked on Verify.
-        assert "Go to Verify" in pg.locator(".build-sec[data-sec=untested]").inner_text()
+        # The not-marked queue is only counted on the Build page; it is worked on Verify.
+        assert "Go to Verify" in pg.locator(".build-sec[data-sec=unmarked]").inner_text()
         # The hardware split headings show only where a section mixes both
         # kinds; the Missing workflows section is all one kind, so it shows
         # none — the heading would only repeat over every row.
@@ -703,7 +714,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert any(v.get("state") == "working" for v in marks.values()), marks
         shot("36-build-list-marked", full=True)
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
-        assert text.index("## Broken") < text.index("## Untested") < text.index("## Missing workflows") < text.index("## Game seams")
+        assert text.index("## Broken") < text.index("## Not marked yet") < text.index("## Missing workflows") < text.index("## Game seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
         picker = pg.locator("section[data-kind='still']")
         picker.locator("[data-workflow='zimage-turbo'] button:has-text('Pick')").click()
@@ -749,13 +760,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         before = r.api("/verify")[1]
         assert before["pending"], "nothing pending to verify"
         go("/verify")
-        pg.wait_for_selector("text=still to check")
+        pg.wait_for_selector("text=still to mark")
         assert pg.locator(".verify-row").count() == len(before["pending"]) + len(before["plan"])
         assert pg.locator(".verify-row button.good").count() == len(before["pending"])
-        assert f"{before['checked']} of {before['total']} checked" in pg.inner_text("#view")
+        assert f"{before['checked']} of {before['total']} marked" in pg.inner_text("#view")
         shot("38-verify", full=True)
         pg.locator(".verify-row button.good").first.click()
-        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} checked")
+        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked")
         after = r.api("/verify")[1]
         assert after["checked"] == before["checked"] + 1, (before, after)
         assert len(after["pending"]) == len(before["pending"]) - 1
@@ -1215,8 +1226,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert pg.is_hidden("#sim-banner"), "practice banner visible in real mode"
         display = pg.evaluate("getComputedStyle(document.getElementById('sim-banner')).display")
         assert display == "none", f"banner computed display is {display!r}, not 'none'"
+        assert_tabs_one_row(pg)
         pg.screenshot(path=str(shots / "42-real-home.png"))
-    r.step("real mode: home loads and the practice banner stays hidden", real_home)
+    r.step("real mode: home loads, the practice banner stays hidden, the five tabs share one row", real_home)
     ctx.close()
     server.shutdown()
     server.server_close()
