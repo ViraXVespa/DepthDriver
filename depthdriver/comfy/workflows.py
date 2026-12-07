@@ -218,13 +218,16 @@ def _drop(api: dict, ids: set[str]) -> None:
 def _drop_stranded(api: dict) -> None:
     """Take out the readers a picture drop stranded, splicing the pass-throughs.
 
-    Dropping an unfilled LoadImage deletes the links into its readers, and two
+    Dropping an unfilled LoadImage deletes the links into its readers, and some
     reader shapes cannot be left standing that way. A VAEEncode with no pixels
     left is dead — ComfyUI refuses the whole prompt over its missing input. A
     ReferenceLatent with no latent left has nothing to add, and it passes
     conditioning through, so the nodes that read it are re-pointed at its own
-    conditioning source and the chain runs on without that reference. Repeats
-    until the graph settles: dropping one link of a chain strands the next."""
+    conditioning source and the chain runs on without that reference. A
+    QwenImageDiffsynthControlnet with no image left is the same shape one level
+    up: it passes the model through, so its readers are re-pointed at its own
+    model source and a text-only run keeps the unpatched model. Repeats until
+    the graph settles: dropping one link of a chain strands the next."""
     while True:
         dead: set[str] = set()
         for nid, node in api.items():
@@ -240,6 +243,22 @@ def _drop_stranded(api: dict) -> None:
                             if _link(value) == nid:
                                 other["inputs"][key] = list(through)
                 dead.add(nid)
+            elif kind == "QwenImageDiffsynthControlnet" and "image" not in inputs:
+                through = inputs.get("model")
+                if isinstance(through, list):
+                    for other in api.values():
+                        for key, value in list(other["inputs"].items()):
+                            if _link(value) == nid:
+                                other["inputs"][key] = list(through)
+                dead.add(nid)
+                # The patch loader only existed to feed this node; with the
+                # node spliced out it would stand in the prompt unreferenced.
+                patch = _link(inputs.get("model_patch"))
+                if patch and patch in api and api[patch].get("class_type") == "ModelPatchLoader":
+                    read = any(_link(v) == patch for oid, o in api.items() if oid != nid
+                               for v in (o.get("inputs") or {}).values())
+                    if not read:
+                        dead.add(patch)
         if not dead:
             return
         _drop(api, dead)
