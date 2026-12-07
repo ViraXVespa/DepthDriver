@@ -102,6 +102,20 @@ class MeshFakeComfy(FakeComfy):
         return super().save_all(item, folder, keys)
 
 
+class AudioFakeComfy(FakeComfy):
+    """FakeComfy plus the audio runs: an audio save writes a real WAV (a low
+    sine tone), so the sound action can run end to end without a GPU."""
+
+    def save_all(self, item, folder, keys=("images",)):
+        if "audio" in keys:
+            from tests.unit.test_smoke import _tone_wav
+
+            folder.mkdir(parents=True, exist_ok=True)
+            self.runs += 1
+            return [_tone_wav(folder / f"fake-{self.runs}.wav")]
+        return super().save_all(item, folder, keys)
+
+
 class GuideComfy(FakeComfy):
     """Answers guide-redraw runs with drawings of the guide checker's test figure:
     `failures` displaced-limb drawings first (the checker refuses those), then the
@@ -1226,6 +1240,69 @@ class WiredActions(unittest.TestCase):
                     self.assertIsNone(
                         handler,
                         f"{action_id}: body_for has a handler but the catalog does not say wired")
+
+
+class Sound(unittest.TestCase):
+    """M8 in real mode: the sound action runs the audio workflow for one cue and
+    the file that comes back is registered on the subject as its sound."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _stats_open(self, api, w):
+        """A coin walked to its stats step (art made and approved), with the
+        stats fields filled — the fill samples the sounds table, so the step
+        holds one cue: 'Cue sample', described as 'What it sounds like sample'."""
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        w.make("gold", w.row("gold", "art"), {})
+        w.fill("gold", w.row("gold", "stats"))
+
+    def test_sound_runs_the_audio_workflow_and_registers_the_sound(self):
+        api = make_api(self.game, False)
+        fake = AudioFakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        self.assertNotIn("sound", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("sound", w.row("gold", "stats")["not_ready"])
+        job = w.run("gold", "sound", "stats", {"cue": "pickup", "text": "A bright coin chime."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        result = job["result"]
+        self.assertTrue(result["ok"], job)
+        self.assertEqual(result["cue"], "pickup")
+        self.assertTrue(result["outs"][0].endswith(".wav"), result)
+        # The sheet's description reached the workflow, inside the graph itself.
+        self.assertIn("A bright coin chime.", json.dumps(fake.queued))
+        sounds = [s for s in w.pics("gold", "stats") if s["kind"] == "sound"]
+        self.assertEqual(len(sounds), 1, w.pics("gold", "stats"))
+        self.assertEqual(sounds[0]["path"], result["outs"][0])
+
+    def test_sound_without_sheet_words_uses_the_cues_table_description(self):
+        api = make_api(self.game, False)
+        fake = AudioFakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats", {"cue": "Cue sample"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertIn("What it sounds like sample", json.dumps(fake.queued))
+
+    def test_sound_with_no_description_anywhere_refuses_in_plain_words(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats", {"cue": "mystery"})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("say what it sounds like", job["error"])
 
 
 class Tiles(unittest.TestCase):
