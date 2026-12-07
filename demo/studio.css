@@ -279,6 +279,15 @@ ul.notes li { display: flex; align-items: center; gap: 8px; padding: 6px 0; bord
 .verify-group .list { margin-top: 8px; }
 .count-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .count-pills .chip { white-space: nowrap; cursor: default; }
+/* Smoke states wear the badge colours of their meaning. */
+.badge.stale { background: #4a3417; color: var(--warn); }
+.badge.unjudged, .badge.interrupted { background: #1d2c40; color: var(--info); }
+.badge.never, .badge.skipped, .badge.missing, .badge.uncovered, .badge.not-wired { background: #2f2a3b; color: var(--muted); }
+.badge.workflow-only { background: #183a26; color: var(--good); }
+.smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
+.smoke-measure { display: flex; gap: 6px; font-size: 13px; }
+.smoke-artifacts { margin-top: 8px; }
+.smoke-img { max-width: 100%; max-height: 320px; border-radius: 10px; background: #0f0d13; }
 .build-row { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .build-row > .item { border: 0; margin: 0; box-shadow: none; }
 .build-row ul.notes { padding: 0 12px 8px; margin: 0; }
