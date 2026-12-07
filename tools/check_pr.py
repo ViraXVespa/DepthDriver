@@ -9,8 +9,10 @@
 
 Runs the affected unit tests (or the full suite with --full) plus the fast
 cross-cutting guards that are never skipped: release check, generated lists,
-hardware profiles, dd check on the fake game and a fresh dd init, and the
-wheel build + install smoke. Stops at the first failing step.
+hardware profiles, the VRAM-figure guard, the docs guards (workflow notes,
+model license rows, starter-type counts), the generated CLI table and the
+generated MCP tool inventory, dd check on the fake game and a fresh dd
+init, and the wheel build + install smoke. Stops at the first failing step.
 
 The e2e runs are a separate CI job: they run on a PR only when the studio or
 the e2e run itself changed. This script prints that decision at the end
@@ -93,6 +95,10 @@ def main(argv: list[str] | None = None) -> int:
     steps.append(("generated game list is current",
                   [VENV, "dd.py", "build-list", "--game", "tests/fixtures/minigame", "--check"], None))
     steps.append(("hardware profiles are valid", [VENV, "dd.py", "profiles", "--check"], None))
+    steps.append(("VRAM figures agree with the catalog", [VENV, "tools/vram_check.py"], None))
+    steps.append(("docs copies agree with their sources", [VENV, "tools/docs_check.py"], None))
+    steps.append(("CLI reference matches the parser", [VENV, "tools/cli_doc.py"], None))
+    steps.append(("MCP doc inventory matches the registry", [VENV, "tools/mcp_doc.py"], None))
     steps.append(("dd check on the fake game", [VENV, "dd.py", "check", "--game", "tests/fixtures/minigame"], None))
     with tempfile.TemporaryDirectory(prefix="dd-check-pr-") as tmp:
         tmp_path = Path(tmp)

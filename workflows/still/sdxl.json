@@ -500,7 +500,7 @@
                 "Node name for S&R": "MarkdownNote"
             },
             "widgets_values": [
-                "Authored for DepthDriver's Stable Diffusion setup; not run yet (Untested). Open it in ComfyUI, run it once, then mark it Working or Broken. No reference pictures. The separate VAE loader carries the fixed SDXL VAE."
+                "Authored for DepthDriver's Stable Diffusion setup. No reference pictures. The separate VAE loader carries the fixed SDXL VAE."
             ],
             "title": "How this workflow runs"
         }

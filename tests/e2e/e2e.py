@@ -67,15 +67,18 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # too, by way of a proper name: the catalog's own field label "Wang tilesets"
 # (named for Hao Wang) reaches a button as "Add to wang tilesets". And
 # "proportion": the starter template's own field help says "Width ratios the
-# proportion check allows" — the ordinary noun, not the action id.
+# proportion check allows" — the ordinary noun, not the action id. And
+# "sheet": the overlay action's own inputs text says "one captured sheet per
+# piece" — the ordinary noun for a frame strip, on screen since overlay was
+# wired in the M7 batch.
 _PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
-                   "proportion", "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
+                   "proportion", "reference", "review", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
 
-def start(game: Path, pin: str = ""):
-    server = make_server(load_game(game), host="127.0.0.1", port=0, simulate=True, pin=pin)
+def start(game: Path, pin: str = "", simulate: bool = True):
+    server = make_server(load_game(game), host="127.0.0.1", port=0, simulate=simulate, pin=pin)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
@@ -227,14 +230,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.goto(base + "/")
         pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 4
+        assert pg.locator(".tabs a").count() == 5
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
+        assert pg.locator(".tabs a[data-tab='smoke']").count() == 1
         assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
         assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
-    r.step(f"home: {len(types)} types from config, practice banner, the four tabs", home)
+    r.step(f"home: {len(types)} types from config, practice banner, the five tabs", home)
 
     def create():
         pg.click(f".tile:has-text('{label(deep)}')")
@@ -674,12 +678,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # none — the heading would only repeat over every row.
         groups = pg.locator(".build-sec[data-sec=missing] .build-group h4").all_inner_texts()
         assert groups == [], groups
-        # One row per catalog workflow with no saved file yet (2 since
-        # guide-redraw was saved with the M5 guide loop, after wang-masked-edit
-        # in #140 and proportion-fix with the M5 mesh actions); bump this when
-        # one is saved.
+        # One row per catalog workflow with no saved file yet. The expected set
+        # is derived from the catalog here, not pinned as a count, so saving a
+        # workflow (frames-2d and wan2.2-ti2v-5b were the last two, saved with
+        # the M7 animation batch) updates this check by itself.
+        from depthdriver import shared
+
+        expected_missing = sorted(w["id"] for w in catalog.workflows()
+                                  if not w.get("file")
+                                  or not (shared("workflows") / w["file"]).is_file())
         missing = pg.locator(".build-sec[data-sec=missing] .build-group .item").count()
-        assert missing == 2, missing
+        assert missing == len(expected_missing), (missing, expected_missing)
+        missing_text = pg.locator(".build-sec[data-sec=missing]").inner_text()
+        for wid in expected_missing:
+            assert wid in missing_text, (wid, missing_text)
         shot("24-build-list", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("section[data-kind='still']")
@@ -751,6 +763,33 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert r.api("/build")[1]["counts"]["working"] >= 1, "the Build list did not move"
         shot("39-verify-checked", full=True)
     r.step("verify: confirm one check, the count moves and the Build list updates", verify)
+
+    def smoke_page():
+        data = r.api("/smoke")[1]
+        assert data["total"] > 0, "no smoke cases listed"
+        assert data["covered"] == 0, "practice mode claims a real smoke run"
+        go("/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        rows = pg.locator(".smoke-row").count()
+        assert rows >= data["total"], (rows, data["total"])
+        # Badges render in capitals (the studio's badge style), so compare loosely.
+        assert "never run" in pg.inner_text("#view").lower(), "practice smoke page does not show the never-run state"
+        shot("52-smoke", full=True)
+        go("/build?show=setups")
+        pg.wait_for_selector("text=Model picker")
+        picker_text = pg.inner_text("#view").lower()
+        # Derive which smoke badges the picker should show from the API's own
+        # per-setup states instead of assuming a setup lacks a case: which
+        # workflows are saved changes as workflows land (frames-2d was the
+        # last unsaved one), and the badges must match the states either way.
+        states = {s["smoke"]["state"] for s in r.api("/info")[1]["registry"]["setups"].values()
+                  if s.get("smoke")}
+        assert ("smoke never run" in picker_text) == ("never" in states), \
+            "the model picker does not show the never-run smoke state"
+        assert ("no smoke case" in picker_text) == ("missing" in states), \
+            "the picker's no-smoke-case badge does not match the API's states"
+        shot("53-build-setups-smoke", full=True)
+    r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the
@@ -1022,6 +1061,35 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     return r
 
 
+def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+    """The practice banner belongs to practice mode only. In real mode the
+    server says simulated: false and the banner must not paint — its own
+    display:flex rule once overrode the hidden attribute, so it showed on
+    every page of a real studio (issue #173). The practice run above asserts
+    the other side: the banner IS visible there."""
+    server, base = start(game, simulate=False)
+    r = Run(base, shots, tag)
+    ctx = browser.new_context(**p.devices["Pixel 7"])
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
+
+    def real_home():
+        info = r.api("/info")[1]
+        assert info["simulated"] is False, "real-mode server reports simulated"
+        pg.goto(base + "/")
+        pg.wait_for_selector(".tile")
+        pg.wait_for_timeout(400)
+        assert pg.is_hidden("#sim-banner"), "practice banner visible in real mode"
+        display = pg.evaluate("getComputedStyle(document.getElementById('sim-banner')).display")
+        assert display == "none", f"banner computed display is {display!r}, not 'none'"
+        pg.screenshot(path=str(shots / "42-real-home.png"))
+    r.step("real mode: home loads and the practice banner stays hidden", real_home)
+    ctx.close()
+    server.shutdown()
+    server.server_close()
+    return r
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--game", default=str(REPO / "tests" / "fixtures" / "minigame"))
@@ -1048,6 +1116,7 @@ def main() -> int:
             browser = p.chromium.launch(**launch)
             runs.append(scenario(p, browser, base, shots, src.name, game, seed_protected))
             runs.append(pin_scenario(p, browser, game, shots, src.name + " pin"))
+            runs.append(real_mode_scenario(p, browser, game, shots, src.name + " real"))
             browser.close()
     finally:
         server.shutdown()

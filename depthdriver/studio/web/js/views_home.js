@@ -300,6 +300,20 @@ const SETUP_KIND = { still: "Pictures", edit: "Changing pictures", "multi-ref-st
 // How a model setup fits this PC's hardware profile (profiles/<id>.toml), in words.
 const fitWords = (id) => ((app.info.registry.setups[id] || {}).fit || {}).words || "";
 
+// A setup's smoke state, read by the backend from the smoke ledger — the
+// ledger is the only record of what was tested; the picker just shows it
+// next to the setup it belongs to. A setup with no case says so plainly.
+const SMOKE_WORDS = { pass: "Smoke passed", fail: "Smoke failed", unjudged: "Smoke ran, unjudged",
+  stale: "Smoke stale", never: "Smoke never run", skipped: "Smoke skipped",
+  missing: "No smoke case", interrupted: "Smoke interrupted" };
+
+function smokeBadge(st) {
+  const s = st.smoke;
+  if (!s || !SMOKE_WORDS[s.state]) return null;
+  const ago = s.at && (s.state === "pass" || s.state === "fail") ? ` · ${when(s.at)}` : "";
+  return h("span", { class: "badge " + s.state }, SMOKE_WORDS[s.state] + ago);
+}
+
 // Rows speak plainly: the first clause only. The full catalog text rides along
 // as the mark sheet's About, so nothing is lost — it just stops shouting on
 // the row itself, where a choice is being presented.
@@ -346,6 +360,7 @@ function modelPicker(onChange) {
               h("small", {}, [(st.fit || {}).words, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - ")),
               h("div", { class: "row", style: { marginTop: "6px" } },
                 markChipButton({ scope: "workflows", key: id, title: st.label, about: st.models || "", onChange }),
+                smokeBadge(st),
                 suggested ? h("span", { class: "small muted" }, `Suggested by ${pack.label}`) : null)),
             isPicked ? h("span", { class: "chip fit-fits" }, "Picked")
               : h("button", { class: "btn", onclick: async (ev) => {

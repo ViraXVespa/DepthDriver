@@ -18,6 +18,7 @@ dd smoke                # run every case that is missing or stale
 dd smoke --all          # run every case, fresh passes included
 dd smoke klein-base-4b tile   # named cases only (a workflow id, or an action name)
 dd smoke --coverage     # print the coverage report; run nothing
+dd smoke --vram         # print the catalog's peaks next to this machine's measured peaks; run nothing
 ```
 
 `dd smoke` is a local tool, not a CI job: run it when the studio and the card
@@ -39,7 +40,8 @@ ordering actually caused, against what the selection order would have cost.
 Runs happen in a scratch game DepthDriver builds for itself from the starter
 template, so a smoke run never touches a real game's subjects. The pictures it
 feeds in (a colour test card, a mask, a guide silhouette, a small mesh) are
-synthetic and made fresh each sweep.
+synthetic and made fresh each sweep. What a run makes does not stay in the
+scratch game — see "Kept outputs" below.
 
 ## The watch: smoke in the background (`dd smoke --watch`)
 
@@ -78,6 +80,12 @@ on its own while the machine would otherwise sit idle.
 - **Clean stops.** Ctrl-C (SIGINT) or SIGTERM stops the watch: the case
   in flight is interrupted the same way a yield interrupts it, every
   finished case is already in the ledger, and the lock is released.
+- **No spinning on a failure.** A case that records a fresh `fail` is set
+  aside for the rest of that watch session: the ledger still shows it
+  owed, and the watch moves on to the next case instead of retrying the
+  failure at full speed. The set-aside lifts on its own when the case's
+  fingerprint changes (a fix changes its inputs, so it reads `stale`)
+  or when the watch restarts.
 
 To run it in the background, start it detached with its output going to a
 log file — on Windows, a scheduled task running
@@ -136,3 +144,58 @@ changed since its last pass. `dd smoke --coverage` (and the MCP
 `smoke_coverage` tool) report, per workflow, per action and per model:
 covered, failed, unjudged, stale, never run, or no case — so implementing a
 new model and seeing exactly what is untested is the same screen.
+
+The ledger's peaks have a landing step, too: `dd smoke --vram` prints, per
+workflow, what the catalog says (`vram_mib`, or the estimate while nothing is
+measured) next to what this machine's smoke runs measured, and flags where
+they differ. The catalog is the one place a peak lives, so a difference is a
+candidate one-line edit there — the report itself never writes it.
+
+## Kept outputs
+
+A verdict is only as checkable as the output it was based on, and the scratch
+game is rebuilt by the next sweep — so each run's judged outputs are copied
+out of the scratch game into a kept store beside the ledger:
+
+```
+smoke-artifacts/<case>/latest/    the most recent run's outputs
+smoke-artifacts/<case>/failing/   the most recent failing run's outputs
+```
+
+The retention rule is deliberately small — a case keeps at most two runs:
+
+- `latest` is replaced by every run that produced output.
+- `failing` is replaced by a failing run, and removed when a pass
+  supersedes it. An unjudged run neither supersedes nor is kept as one:
+  the failing outputs stay until a pass says the rigging works again.
+- A run that produced nothing (it crashed before making anything) replaces
+  nothing.
+
+A review case's output is the model's answer, kept as a text file. Ledger
+entries reference the kept files by paths relative to the ledger's home, so
+older readers are unaffected — the references are additive fields.
+
+## The studio page
+
+The studio's **Smoke** page (in the console row next to Build, Coverage and
+Verify) shows the same ledger as a page: coverage at a glance, then every
+workflow and action case with its state, its last run (when, by whom, on
+which machine, how long, the peak card memory), its measurements and
+problems in plain words, what the run does not prove — and the kept outputs
+themselves. Pictures are shown in the page, meshes open in the 3D viewer,
+sound and video play in place, a review answer can be read, and anything
+else downloads. A kept file that has been removed by hand shows as a note,
+not a broken picture.
+
+The page is a viewer: runs still start from `dd smoke` (or the background
+watcher), because a run needs the card to itself in a way a page visit
+should not have to arrange. Practice mode never reads the machine's real
+ledger — its Smoke page lists the cases with nothing run.
+
+The same ledger also annotates the Build page's model picker: each setup
+carries a smoke badge (passed, with when; failed; stale; never run; ran,
+unjudged; interrupted; skipped — and "No smoke case" for a setup whose
+workflow is not saved yet). The badge is read from the ledger every time
+the picker loads; nothing about testing is stored on the setup or in the
+catalog, so the ledger stays the one record and the picker is never out
+of date with it.

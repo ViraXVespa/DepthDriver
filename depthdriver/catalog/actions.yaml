@@ -348,7 +348,7 @@ actions:
     prompt: false
     workflow_kind: null
     family: null
-    wired: false
+    wired: true
     port: M7
     ops: [stack, fit-like]
     inputs: a body type. A character needs one captured sheet per piece. Anything else needs one picture
@@ -480,7 +480,7 @@ actions:
     prompt: false
     workflow_kind: null
     family: blender
-    wired: false
+    wired: true
     port: M7
     inputs: a posed blend, clip name, directions
     fields:
@@ -519,7 +519,7 @@ actions:
     prompt: false
     workflow_kind: video
     family: video
-    wired: false
+    wired: true
     port: M7
     ops: [fit]
     inputs: a picture or an approved front. Writes a seed and a prompt and stops
@@ -563,7 +563,7 @@ actions:
     prompt: true
     workflow_kind: frames
     family: image
-    wired: false
+    wired: true
     port: M7
     inputs: one picture, clip name, frame count. A missing picture fails
     fields:
