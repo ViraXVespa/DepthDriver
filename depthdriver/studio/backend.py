@@ -51,11 +51,9 @@ CHECKER_MISS_SAID_MAX = 500
 # layer (where the fix belongs), the fix, and whether it was checked again after.
 CHECKER_MISS_LAYER_MAX = 200
 CHECKER_MISS_FIX_MAX = 500
-# What one workflow kind makes, in the words the Verify screen uses.
-KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
-              "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
-              "tile": "Tiles", "wang-tile": "Tile edges", "frames": "Flat frames", "video": "Video", "audio": "Sound",
-              "denoise": "Cleaning pictures"}
+# What one workflow kind makes, in the words the Verify screen uses (the one
+# map lives with the catalog; the studio borrows it from there).
+KIND_WORDS = catalog.KIND_WORDS
 POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
@@ -359,7 +357,8 @@ class Backend:
                 continue
             pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
                             "group": KIND_WORDS.get(w["kind"], w["kind"]),
-                            "about": (w.get("models") or {}).get("plain") or KIND_WORDS.get(w["kind"], w["kind"]),
+                            "about": "",
+                            "specs": (w.get("models") or {}).get("plain") or "",
                             "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."
                             + (" It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries."
                                if "DD:lora" in (w.get("inputs") or []) else "")})
@@ -385,19 +384,26 @@ class Backend:
                                     "title": f"{spec.get('label', a)} on {where}",
                                     "about": spec.get("about", ""), "how": how})
         kind_marks = marks.get("kinds", {})
-        used = {}
+        all_kinds = chain.kinds()
+        used, places = {}, {}
         for t in self.game.type_ids():
             for st in flow.plan(self.game, t):
+                where = f"{self.game.types[t]['label']} > {st['label']}"
                 for a in st["actions"]:
-                    used.setdefault(chain.kind_of(a), chain.kinds()[chain.kind_of(a)])
+                    kind = chain.kind_of(a)
+                    used.setdefault(kind, all_kinds[kind])
+                    if where not in places.setdefault(kind, []):
+                        places[kind].append(where)
         for kind, spec in sorted(used.items()):
             state = (kind_marks.get(kind) or {}).get("state")
             if state in ("working", "broken"):
                 checked += 1
                 continue
+            named = places.get(kind, [])
+            about = "Used on " + ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
             pending.append({"scope": "kinds", "key": kind, "kind": "kind", "group": "Step kinds",
-                            "title": f"{spec['label']} (kind)",
-                            "about": "A step kind, used by: " + ", ".join(spec["actions"]),
+                            "title": spec["label"],
+                            "about": about,
                             "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
@@ -793,9 +799,15 @@ class Backend:
             "marked": [r["id"] for r in steps if f"{doc['type']}/{r['id']}" in inst_marks],
             "preview": bool((doc.get(UI_KEY) or {}).get("preview")),
         }
+        scenario_label = ""
+        if doc.get("scenario"):
+            from depthdriver.catalog import scenarios as scenarios_mod
+            scenario = scenarios_mod.get_scenario(self.game.root, str(doc["scenario"]).rpartition("@")[0])
+            scenario_label = (scenario or {}).get("label") or ""
         return {"subject": doc, "links": links, "stills": stills, "reviews": self.reviews(doc),
                 "gates": self.gates(doc, stills), "steps": steps,
                 "facets": facets, "relations": relations, "chain_info": chain_info,
+                "scenario_label": scenario_label,
                 "source_file": self.rel(source) if source.is_file() else None,
                 "overrides": (doc.get(UI_KEY) or {}).get("overrides") or {}}
 
@@ -1214,6 +1226,15 @@ class Backend:
             row["step"] = appr.get("step") or row.get("step") or self.auto_step(doc["type"], rel, row["kind"], row["view"])
             row["simulated"] = bool(row.get("simulated"))
             out.append(row)
+        by_path = {r["path"]: r for r in out}
+        for row in out:
+            if not row["view"] and row.get("cmd") == "normal-map":
+                # A normal map is made from one picture and belongs to that
+                # picture's view — its own file name carries no view, so
+                # without this the picture page demands a label it has already.
+                source = by_path.get((row.get("args") or {}).get("image"))
+                if source is not None and source.get("view"):
+                    row["view"] = source["view"]
         out.sort(key=lambda r: -r["mtime"])
         return out
 
