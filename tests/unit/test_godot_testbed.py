@@ -1,0 +1,177 @@
+"""dd godot testbed: the delivery step (idempotent, hand-edit refusal,
+removals, link mode) and the shipped testbed's contents."""
+import os
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from depthdriver.godot import deliver as dv
+
+
+def _tree(root: Path, files: dict[str, str]) -> Path:
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return root
+
+
+class DeliverTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.source = _tree(self.root / "src", {"a.gd": "A", "sub/b.tscn": "B"})
+        self.into = self.root / "proj"
+        self.into.mkdir()
+        (self.into / "project.godot").write_text("config_version=5\n", encoding="utf-8")
+
+    def run_step(self, **kw):
+        return dv.deliver(self.into, source=self.source, **kw)
+
+    def dest(self, rel=""):
+        return self.into / "dd_testbed" / rel
+
+    def test_fresh_copy_places_everything_and_reports(self):
+        report = self.run_step()
+        self.assertTrue(report["ok"])
+        self.assertEqual(sorted(report["placed"]), ["a.gd", "sub/b.tscn"])
+        self.assertEqual((self.dest("a.gd")).read_text(encoding="utf-8"), "A")
+        self.assertTrue(self.dest(dv.MANIFEST_NAME).is_file())
+
+    def test_second_run_changes_nothing(self):
+        self.run_step()
+        before = {p: p.read_bytes() for p in self.dest().rglob("*") if p.is_file()}
+        report = self.run_step()
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["placed"], [])
+        self.assertEqual(report["updated"], [])
+        self.assertEqual(sorted(report["current"]), ["a.gd", "sub/b.tscn"])
+        after = {p: p.read_bytes() for p in self.dest().rglob("*") if p.is_file()}
+        self.assertEqual(before, after)
+
+    def test_source_change_updates_the_untouched_copy(self):
+        self.run_step()
+        (self.source / "a.gd").write_text("A2", encoding="utf-8")
+        report = self.run_step()
+        self.assertEqual(report["updated"], ["a.gd"])
+        self.assertEqual((self.dest("a.gd")).read_text(encoding="utf-8"), "A2")
+
+    def test_hand_edit_is_refused_and_kept(self):
+        self.run_step()
+        (self.dest("a.gd")).write_text("mine", encoding="utf-8")
+        (self.source / "a.gd").write_text("A2", encoding="utf-8")
+        report = self.run_step()
+        self.assertFalse(report["ok"])
+        self.assertEqual(len(report["refused"]), 1)
+        self.assertIn("changed by hand", report["refused"][0])
+        self.assertEqual((self.dest("a.gd")).read_text(encoding="utf-8"), "mine")
+        forced = self.run_step(force=True)
+        self.assertTrue(forced["ok"])
+        self.assertEqual((self.dest("a.gd")).read_text(encoding="utf-8"), "A2")
+
+    def test_unknown_file_in_the_way_is_refused(self):
+        self.dest().mkdir(parents=True)
+        (self.dest("a.gd")).write_text("someone else's", encoding="utf-8")
+        report = self.run_step()
+        self.assertFalse(report["ok"])
+        self.assertIn("did not place", report["refused"][0])
+        self.assertEqual((self.dest("a.gd")).read_text(encoding="utf-8"), "someone else's")
+
+    def test_dropped_file_is_removed_unless_hand_edited(self):
+        self.run_step()
+        (self.source / "sub/b.tscn").unlink()
+        report = self.run_step()
+        self.assertEqual(report["removed"], ["sub/b.tscn"])
+        self.assertFalse(self.dest("sub/b.tscn").exists())
+        # and the hand-edited variant of the same story
+        (self.source / "a.gd").write_text("A", encoding="utf-8")
+        self.run_step()
+        (self.dest("a.gd")).write_text("mine", encoding="utf-8")
+        (self.source / "a.gd").unlink()
+        report = self.run_step()
+        self.assertFalse(report["ok"])
+        self.assertIn("no longer part of the testbed", report["refused"][0])
+        self.assertTrue(self.dest("a.gd").exists())
+
+    def test_extra_files_are_kept_and_companions_ignored(self):
+        self.run_step()
+        (self.dest("my-notes.txt")).write_text("hello", encoding="utf-8")
+        (self.dest("a.gd.uid")).write_text("uid://whatever", encoding="utf-8")
+        (self.dest("sub/b.tscn.import")).write_text("import", encoding="utf-8")
+        report = self.run_step()
+        self.assertEqual(report["kept"], ["my-notes.txt"])
+        self.assertTrue((self.dest("my-notes.txt")).exists())
+
+    def test_missing_project_file_warns_but_places(self):
+        (self.into / "project.godot").unlink()
+        report = self.run_step()
+        self.assertTrue(report["ok"])
+        self.assertTrue(any("project.godot" in n for n in report["notes"]))
+
+    def test_missing_folder_is_a_plain_refusal(self):
+        with self.assertRaises(ValueError):
+            dv.deliver(self.root / "nope", source=self.source)
+
+    def test_link_mode_links_and_stays_current(self):
+        if os.name == "nt":
+            self.skipTest("symlink creation needs privileges on Windows")
+        report = self.run_step(link=True)
+        self.assertTrue(report["ok"])
+        self.assertTrue((self.dest("a.gd")).is_symlink())
+        again = self.run_step(link=True)
+        self.assertEqual(sorted(again["current"]), ["a.gd", "sub/b.tscn"])
+
+
+class ShippedTestbedTests(unittest.TestCase):
+    """The testbed DepthDriver ships: the portable core the setup
+    step delivers, with its sample and self-check."""
+
+    def test_core_files_ship(self):
+        for rel in ("README.md", "dd_export_loader.gd", "dd_paperdoll.gd",
+                    "dd_subject_stage.gd", "dd_testbed.gd", "dd_self_check.gd",
+                    "subject_stage.tscn", "testbed.tscn", "self_check.tscn",
+                    "sample/record.json", "sample/export/index.json",
+                    "sample/export/data.json",
+                    "sample/export/character/sample-hero.json",
+                    "sample/export/enemy/sample-slime.json"):
+            self.assertTrue((dv.SOURCE / rel).is_file(), rel)
+
+    def test_no_picture_files_ship_in_the_testbed(self):
+        # The repo's picture rule: the sample art is drawn by the
+        # setup step (sample_art.py), never stored as picture files.
+        pictures = [p for p in dv.SOURCE.rglob("*")
+                    if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
+        self.assertEqual(pictures, [])
+
+    def test_sample_export_is_contract_shaped(self):
+        import json
+        index = json.loads((dv.SOURCE / "sample/export/index.json").read_text(encoding="utf-8"))
+        self.assertEqual(index["schema"], "dd.export.index/1")
+        data = json.loads((dv.SOURCE / "sample/export/data.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["schema"], "dd.data-export/1")
+        self.assertEqual({r["id"] for r in index["subjects"]},
+                         {r["id"] for r in data["subjects"]})
+        hero = json.loads((dv.SOURCE / "sample/export/character/sample-hero.json")
+                          .read_text(encoding="utf-8"))
+        self.assertEqual(hero["schema"], "dd.export/1")
+        self.assertEqual([r["slot"] for r in hero["paperdoll"]], ["cape", "hair", "hat"])
+        self.assertEqual([r["layer"] for r in hero["paperdoll"]], [-1, 2, 3])
+
+    def test_delivery_of_the_real_testbed(self):
+        with TemporaryDirectory() as tmp:
+            into = Path(tmp)
+            (into / "project.godot").write_text("config_version=5\n", encoding="utf-8")
+            report = dv.deliver(into)
+            self.assertTrue(report["ok"], report["refused"])
+            self.assertTrue((into / "dd_testbed/dd_self_check.gd").is_file())
+            art = into / "dd_testbed/sample/art/character/sample-hero/front.png"
+            self.assertTrue(art.is_file())
+            self.assertEqual(art.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+            again = dv.deliver(into)
+            self.assertEqual(again["placed"], [])
+            self.assertEqual(again["updated"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
