@@ -1,0 +1,170 @@
+"""Automated verdicts for smoke outputs, reusing DepthDriver's own checkers.
+
+Every judge returns the same shape: {verdict, measurements, problems,
+notProven}. Verdicts are `pass`, `fail`, or `unjudged` — a kind no automatic
+check judges yet (sound) says `unjudged` rather than dressing an existence
+check up as a pass. A smoke pass proves the rigging works; each judge's
+`notProven` says what it does not prove, in the house style (core/notproven).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from depthdriver.core.notproven import GENERIC, not_proven
+
+# A colour-expected picture whose mean saturation sits under this floor is, for
+# smoke purposes, grayscale: fully desaturated output measures 0.000, and real
+# generations of the vivid test prompts measure far above this line.
+SATURATION_FLOOR = 0.05
+# A picture whose brightness barely varies is blank, whatever its colour.
+BLANK_STD = 2.0
+
+PICTURE_NOT_PROVEN = [
+    "Whether the picture looks right, reads at game size, or matches the subject it was meant to be.",
+    "Whether the model's quality is good — the smoke proves the rigging runs and the output is sane, not that it is well made.",
+]
+TILE_NOT_PROVEN = PICTURE_NOT_PROVEN + [
+    "Whether the tile's colours and shading match the rest of the game — the seam score measures the join only.",
+]
+GUIDE_NOT_PROVEN = PICTURE_NOT_PROVEN + [
+    "Whether the drawing's details are right beyond where its silhouette sits against the guide's.",
+]
+MESH_NOT_PROVEN = [
+    "Whether the mesh looks like the subject, or is fit to rig and use — the smoke proves a parseable body came back, not a good one.",
+    "Whether the one-body judge passing or failing on a synthetic input says anything about real subjects.",
+]
+REVIEW_NOT_PROVEN = [
+    "Whether the model's answer is right — the smoke proves the review workflow runs and answers, not that it judges well.",
+]
+AUDIO_NOT_PROVEN = [
+    "Whether the sound is any good, or even audible as intended — no automatic check judges sound yet, so this case is unjudged by design.",
+]
+
+
+def _out(verdict: str, measurements: dict, problems: list[str], declared) -> dict:
+    return {"verdict": verdict, "measurements": measurements, "problems": problems,
+            "notProven": not_proven(declared)}
+
+
+def picture_stats(path: Path) -> dict:
+    """Decode a picture and measure it: size, mean saturation, brightness spread.
+    Raises OSError/ValueError when the file is not a picture that decodes."""
+    with Image.open(path) as im:
+        im.load()
+        rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+        size = (im.size[0], im.size[1])
+    from depthdriver.imaging.color import hsv
+
+    _h, sat, val = hsv(rgb)
+    return {"width": size[0], "height": size[1],
+            "saturation": round(float(sat.mean()), 4),
+            "brightness_std": round(float(val.std() * 255.0), 2)}
+
+
+def judge_picture(path: Path, *, expect_size: tuple[int, int] | None = None, color: bool = True,
+                  declared=PICTURE_NOT_PROVEN) -> dict:
+    """The picture checks: exists, decodes, the size asked for, not blank, and —
+    when colour is expected — not grayscale. The grayscale line is the founding
+    example: a seamless decode once cropped the channel axis away and every
+    tile came out at saturation 0.000 while every other check passed."""
+    if not Path(path).is_file():
+        return _out("fail", {}, [f"no picture was saved at {Path(path).name}"], declared)
+    try:
+        stats = picture_stats(Path(path))
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the saved file does not decode as a picture ({exc})"], declared)
+    problems: list[str] = []
+    if expect_size and (stats["width"], stats["height"]) != tuple(expect_size):
+        problems.append(f"the picture is {stats['width']}x{stats['height']}, but {expect_size[0]}x{expect_size[1]} was asked for")
+    if stats["brightness_std"] < BLANK_STD:
+        problems.append("the picture is blank (its brightness barely varies)")
+    if color and stats["saturation"] < SATURATION_FLOOR:
+        problems.append(f"the picture is grayscale (mean saturation {stats['saturation']:.3f}, under the {SATURATION_FLOOR} floor) "
+                        "— colour was expected, so something in the path dropped the colour channels")
+    return _out("fail" if problems else "pass", stats, problems, declared)
+
+
+def judge_tile(path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+    """A tile: the picture checks plus the seam score. A visible seam fails;
+    a faint one passes with the score recorded, the way the tile action reports it."""
+    result = judge_picture(path, expect_size=expect_size, declared=TILE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    from depthdriver.imaging.tile import seam_score
+
+    with Image.open(path) as im:
+        seam = seam_score(im.convert("RGB"))
+    result["measurements"].update({f"seam_{k}": v for k, v in seam.items()})
+    if seam["verdict"] == "seam":
+        result["verdict"] = "fail"
+        result["problems"].append(f"the tile shows a visible seam when it repeats (worst edge step {seam['worst']}x the usual step inside the picture)")
+    return result
+
+
+def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+    """A guide redraw: the picture checks plus the guide checker against the
+    guide the run was given. Keeping the guide is the workflow's whole job."""
+    result = judge_picture(out_path, expect_size=expect_size, declared=GUIDE_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    from depthdriver.imaging.guidecheck import check_guide
+
+    with Image.open(guide_path) as g, Image.open(out_path) as f:
+        check = check_guide(g.convert("RGBA"), f.convert("RGBA"))
+    result["measurements"].update({"guide_iou": check.get("iou"), "guide_box_iou": check.get("box_iou"),
+                                   "guide_centroid_shift": check.get("centroid_shift")})
+    if not check.get("ok"):
+        result["verdict"] = "fail"
+        result["problems"].append(f"the drawing did not keep its guide: {check.get('message')}")
+    return result
+
+
+def judge_mesh(path: Path) -> dict:
+    """A mesh: the file exists, parses as a .glb, and has vertices and faces.
+    The one-body judge's numbers are recorded as measurements; on a synthetic
+    input its pass/fail is information, not the verdict — the smoke question is
+    whether the rigging produced a body at all."""
+    if not Path(path).is_file():
+        return _out("fail", {}, [f"no mesh was saved at {Path(path).name}"], MESH_NOT_PROVEN)
+    from depthdriver.mesh import glb
+
+    try:
+        pts, faces = glb.load(Path(path))
+        rep = glb.check(Path(path))
+    except Exception as exc:  # a bad .glb is a finding, not a crash
+        return _out("fail", {}, [f"the saved file does not parse as a .glb ({exc})"], MESH_NOT_PROVEN)
+    measurements = {"verts": int(len(pts)), "faces": int(len(faces)),
+                    "one_body_ok": bool(rep.get("ok")), "one_body_share": rep.get("share"),
+                    "pieces": rep.get("pieces")}
+    problems = []
+    if not len(pts) or not len(faces):
+        problems.append("the mesh has no vertices or no faces — it parsed, but there is no body in it")
+    return _out("fail" if problems else "pass", measurements, problems, MESH_NOT_PROVEN)
+
+
+def judge_review(text: str) -> dict:
+    """A review run: the workflow answered with text. Whether the answer is
+    right is not judged — that is what the review workflow itself is for."""
+    text = (text or "").strip()
+    if not text:
+        return _out("fail", {"reply_chars": 0}, ["the review workflow returned no text"], REVIEW_NOT_PROVEN)
+    return _out("pass", {"reply_chars": len(text)}, [], REVIEW_NOT_PROVEN)
+
+
+def judge_audio(path: Path) -> dict:
+    """Sound: the file exists and carries bytes. Nothing judges the content
+    yet, so the verdict is unjudged — recorded, visible, never counted as covered."""
+    if not Path(path).is_file():
+        return _out("fail", {}, [f"no sound was saved at {Path(path).name}"], AUDIO_NOT_PROVEN)
+    size = Path(path).stat().st_size
+    if size < 512:
+        return _out("fail", {"bytes": size}, [f"the saved sound is only {size} bytes — it saved a stub, not a sound"], AUDIO_NOT_PROVEN)
+    return _out("unjudged", {"bytes": size}, [], AUDIO_NOT_PROVEN)
+
+
+JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
+          "mesh": judge_mesh, "review": judge_review, "audio": judge_audio}
+GENERIC_NOT_PROVEN = [GENERIC]
