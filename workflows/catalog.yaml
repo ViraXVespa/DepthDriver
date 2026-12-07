@@ -68,10 +68,9 @@ workflows:
   port: M3
   models: {plain: Qwen Image 2.1 bf16, files: [qwen_image_2.1_bf16.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen-bf16
-  vram_mib: null
-  heavy: true
+  vram_mib: 15485
   inputs: [DD:negative, DD:prompt, DD:save, DD:seed, DD:steps]
-  note: The weights are larger than 16 GB, so ComfyUI has to offload. Slow.
+  note: Runs on the 16 GB card with the text encoder on the CPU; a tight fit, no offload needed.
 - id: qwen-bf16-edit
   kind: edit
   needs: gpu
@@ -80,9 +79,9 @@ workflows:
   port: M3
   models: {plain: Qwen Image 2.1 bf16 edit, files: [qwen_image_2.1_bf16.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen-bf16
-  vram_mib: null
-  heavy: true
+  vram_mib: 15790
   inputs: [DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: Runs on the 16 GB card with the text encoder on the CPU; a tight fit, no offload needed.
 - id: klein-base-4b
   kind: multi-ref-still
   needs: gpu
