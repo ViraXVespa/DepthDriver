@@ -30,3 +30,11 @@ node" — as a `dd check`-style guard.
 nothing hand-written per workflow. DepthDriver's studio adjust panel is hand-built per action; deriving its form
 fields from the workflow's `DD:` inputs, which the catalog already records, would remove a whole class of hand
 maintenance. Their localStorage presets, looks and history do not fit — the studio is server-backed.
+**Done (2026-12-06, spec item `studio-catalog-forms`):** every `DD:` input is declared once in
+`workflows/catalog.yaml` (kind, plain-words label and help, range, and which ones the adjust panel offers); the
+adjust panel is built from those declarations, and the action form is rendered by one generic builder from the
+action catalog's fields — a new catalog action gets a working form with no new studio code. Where a hand-built
+form did something the declarations could not express, the catalog gained minimal generic field hints (`ask`,
+`widget`, `placeholder`, `advanced`, `fill: recipe`, `prefill_from`, `{wip}`/`{subject}`/`{stamp}` default
+placeholders) rather than a per-action special case in studio code. Idea only, as ever: no SpriteKiln code or
+workflow JSON was copied.

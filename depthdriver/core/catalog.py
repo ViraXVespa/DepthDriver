@@ -27,6 +27,37 @@ def workflows() -> list[dict]:
     return list(yamlio.load(WORKFLOWS_FILE)["workflows"])  # type: ignore[index]
 
 
+@lru_cache(maxsize=None)
+def dd_inputs() -> dict:
+    """Every DD:<input> a workflow can take, as declared in workflows/catalog.yaml:
+    kind, plain-words label and help, and a number's range where it has one."""
+    return dict(yamlio.load(WORKFLOWS_FILE).get("inputs") or {})  # type: ignore[union-attr]
+
+
+def adjust_fields() -> list[dict]:
+    """The studio adjust panel's fields, derived from the DD input declarations
+    (adjust: true, in declaration order). Text fields are the step's own prompt and
+    negative; number fields are saved under `settings`. The studio builds the panel
+    from this list — a DD input declared adjustable gets a control with no studio code."""
+    out = []
+    for name, spec in dd_inputs().items():
+        if not spec.get("adjust"):
+            continue
+        row = {"name": name, "kind": spec["kind"], "label": spec["label"]}
+        for key in ("help", "rows", "placeholder", "min", "max", "step", "float"):
+            if key in spec:
+                row[key] = spec[key]
+        if spec["kind"] == "number":
+            row["in"] = "settings"
+        out.append(row)
+    return out
+
+
+def setting_keys() -> tuple[str, ...]:
+    """The adjust panel's numeric settings, from the same declarations."""
+    return tuple(f["name"] for f in adjust_fields() if f["kind"] == "number")
+
+
 def workflow(wid: str) -> dict | None:
     return next((w for w in workflows() if w["id"] == wid), None)
 
