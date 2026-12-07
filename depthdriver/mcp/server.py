@@ -19,6 +19,7 @@ from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 from depthdriver.core import buildlist, catalog, flow, profiles
+from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
 from depthdriver.data import (add_link, find, get, graph, set_field, set_many, tag_pool,
@@ -524,11 +525,13 @@ def _build_tools() -> list[_Tool]:
                                         "description": "which section of the Build list"},
                      **_paging({})),
               _h_build_section),
+        # The roadmap tool lists open work, so its status list is the spec
+        # item vocabulary (core.buildlist.ITEM_STATES) without "done".
         _Tool("roadmap", "DepthDriver's open spec items: id, title, status, milestone, area, priority, needs. Not for one spec item in full, use roadmap_item.",
               _args(milestone=_opt(_str("only items in this milestone, for example M3")),
                      area=_opt({"type": "string", "enum": ["foundations", "studio", "agents", "art", "hardware"],
                                 "description": "only items in this area"}),
-                     status=_opt({"type": "string", "enum": ["open", "in-progress", "pending-verification"],
+                     status=_opt({"type": "string", "enum": [s for s in buildlist.ITEM_STATES if s != "done"],
                                   "description": "only items in this state"}),
                      **_paging({})),
               _h_roadmap),
@@ -663,22 +666,22 @@ def _h_job_cancel(server: "Server", args: dict) -> dict:
 def _status_tools() -> list[_Tool]:
     return [
         _Tool("status", "The game's existing Working / Broken marks and notes, with counts by state. Not for leaving a mark, use mark; not for pending checks, use verify.",
-              _args(scope=_opt({"type": "string", "enum": ["workflows", "actions", "steps", "kinds", "instances"],
+              _args(scope=_opt({"type": "string", "enum": list(status_mod.SCOPES),
                                 "description": "only marks in this scope"})),
               _h_status),
         _Tool("mark", "Mark one workflow, action, step, kind or instance working or broken, with an optional note. Not for listing the marks that already exist, use status; not for deleting a note, use mark_note_delete.",
               _args("scope", "key", "state",
-                     scope={"type": "string", "enum": ["workflows", "actions", "steps", "kinds", "instances"],
+                     scope={"type": "string", "enum": list(status_mod.SCOPES),
                             "description": "what the mark is on"},
                      key=_str("the workflow id, the action key (type/step/action), the step key (type/step), the kind id or the instance key (type/step)"),
-                     state={"type": "string", "enum": ["working", "broken"],
+                     state={"type": "string", "enum": list(status_mod.STORED_STATES),
                             "description": "the mark to leave"},
                      note=_opt(_str("a note to leave with the mark")),
                      by=_opt(_str("who marked it"))),
               _h_mark),
         _Tool("mark_note_delete", "Delete one note from a mark, by its position in the note list. Not for leaving a mark, use mark.",
               _args("scope", "key", "index",
-                     scope={"type": "string", "enum": ["workflows", "actions", "steps", "kinds", "instances"],
+                     scope={"type": "string", "enum": list(status_mod.SCOPES),
                             "description": "what the mark is on"},
                      key=_str("the workflow id, the action key, the step key, the kind id or the instance key"),
                      index=_int("which note to delete, counting from 0")),
