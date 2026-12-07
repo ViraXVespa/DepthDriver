@@ -63,6 +63,7 @@ MODEL_ROWS: dict[str, str] = {
     "image": "SCUNet",
     "wan": "Wan 2.2",
     "audio": "Stable Audio 3",
+    "sam3": "SAM 3.1",
 }
 
 COUNT_RE = re.compile(r"(\d+)\s+(?:\*\*)?starter types")

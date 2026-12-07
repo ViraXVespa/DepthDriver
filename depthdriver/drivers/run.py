@@ -34,7 +34,7 @@ from depthdriver.comfy import workflows as W
 from depthdriver.core import catalog, profiles
 from depthdriver.style.compose import PICTURE_KINDS, compose
 
-PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review")
+PROMPT_KINDS = ("still", "edit", "multi-ref-still", "inpaint", "tile", "wang-tile", "frames", "video", "audio", "review", "segment")
 SETTING_KEYS = catalog.setting_keys()
 
 
@@ -95,7 +95,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
          passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
          settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None,
-         store=None) -> Plan:
+         store=None, solo: bool = False) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
 
@@ -134,6 +134,13 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     except ValueError as exc:
         raise RunError(str(exc)) from None
     if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references
+        composed = dict(composed, prompt=prompt or "", negative="", refs=[])
+    if w["kind"] == "segment":  # the ask is the part's name alone: a referring expression the
+        # segmentation model reads literally, so no style lock or recipe words may ride along
+        composed = dict(composed, prompt=prompt or "", negative="", refs=[])
+    if solo:  # the caller composed the whole ask itself: a task instruction about the given
+        # picture (the cutout driver's completion), which the recipe's identity words would
+        # contradict — a part is not "one human character, full body". The prompt stands alone.
         composed = dict(composed, prompt=prompt or "", negative="", refs=[])
     if w["kind"] == "audio" and (prompt or adjust):
         # The ask is the sound's description alone, the way the review ask travels alone:

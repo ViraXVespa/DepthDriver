@@ -94,7 +94,8 @@
               "denoise",
               "frames",
               "audio",
-              "video"
+              "video",
+              "segment"
             ]
           },
           "label": {

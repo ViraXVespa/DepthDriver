@@ -260,26 +260,36 @@ items:
   needs: gpu
   area: art
   priority: low
+  status: done
   want: >-
-    One finished character picture becomes a 2D cutout rig (SpriteKiln
-    audit 2026-12-06, its workflow 27; SpriteKiln is GPL v3.0 — ideas
-    only, reimplement from scratch, never copy its code or workflow
-    JSON). The recipe, designed in docs/design/cutout-rig.md: name the
-    parts in back-to-front draw order → a segmentation model finds each
-    named part → an edit model redraws each part complete, including
-    the areas hidden behind other parts (visible pixels stay as in the
-    original; unclaimed pixels go to a rest layer at the back) → out:
-    full-canvas aligned layers (one PNG per part, stacking back into
-    the original) plus parts data with each part's box, draw order and
-    pivot guess, importable into an engine 2D skeleton (Godot
-    Skeleton2D). This is the 2D counterpart of the 3D rig route, not a
+    Done 2026-12-07 (issue #209). Built as designed in
+    docs/design/cutout-rig.md (SpriteKiln audit 2026-12-06, its
+    workflow 27; SpriteKiln is GPL v3.0 — ideas only, reimplemented
+    from scratch): the studio's Cut into a 2D rig action on a
+    character's animation step, the sam3-segment workflow (SAM 3.1 in
+    ComfyUI core nodes; the part's name reaches the model alone), and
+    drivers/cutout.py — front parts own shared pixels, each part is
+    completed by the game's edit workflow on a crop around its found
+    box with the instruction standing alone, visible pixels are pasted
+    back byte for byte, unclaimed pixels go to a rest layer, and the
+    out is full-canvas aligned layers plus parts.json (dd.cutout/1:
+    file, draw order, box, pivot guess) and a stack that reproduces
+    the original. Confirmed live on the 16 GB card: a generated robot
+    in side profile on the key plate cut into backpack, back arm,
+    torso, head and front arm — all five completed, the stack
+    reassembling the character, segment peak 2,533 MiB. The live runs
+    also fixed three real bugs the unit tests could not see: generated
+    pictures carry a near-opaque alpha that is not a cutout (the
+    keying gate now treats it as no alpha), a full-canvas completion
+    lets the edit model compose a new picture in the empty space
+    (hence the crop), and a step recipe's identity words contradict
+    the completion instruction (hence the runner's solo prompt). The
+    report names the model-side misses instead of hiding them: SAM 3
+    lumped the legs into the backpack's mask, and the back arm it
+    could not see (10 pixels of its own) is flagged as mostly
+    invention. This is the 2D counterpart of the 3D rig route, not a
     replacement for it, and it composes with the paper-doll work in
-    docs/design/bricks.md: the paper-doll layers worn/held extras over
-    a whole base, while a cutout rig cuts the base itself into moving
-    parts — their layer/parts data shapes should stay alike. Future
-    M7 pass only: needs segmentation and edit-model runs in ComfyUI on
-    a real card; no action, workflow or scaffolding is built by the
-    design note that recorded this item.
+    docs/design/bricks.md, whose layer/parts data shapes stay alike.
   milestone: M7
   roadmap_only: true
 - id: tile-seam-pass

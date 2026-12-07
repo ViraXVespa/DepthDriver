@@ -159,6 +159,55 @@ class StripComfy(FakeComfy):
         return [path]
 
 
+class CutoutComfy(FakeComfy):
+    """Answers the cutout driver's two runs. A graph with SAM3_Detect is a
+    segmentation: the mask is wherever the source picture holds the colour the
+    test assigned to the part the prompt names. Any other graph is the edit
+    run: each row of the canvas that holds part of the part is filled across
+    the whole width in that row's colour — a completion, in the only direction
+    a fake can invent."""
+
+    PART_COLOURS = {"head": (220, 60, 60), "torso": (60, 200, 60), "legs": (60, 60, 220)}
+
+    def __init__(self):
+        super().__init__()
+        self.paths: dict[str, Path] = {}
+
+    def upload(self, path):
+        name = super().upload(path)
+        self.paths[name] = Path(path)
+        return name
+
+    def save_all(self, item, folder, keys=("images",)):
+        import numpy as np
+        from PIL import Image
+
+        graph = self.queued[-1]
+        classes = {n.get("class_type") for n in graph.values()}
+        src = next(self.paths[(n.get("inputs") or {}).get("image")] for n in graph.values()
+                   if n.get("class_type") == "LoadImage")
+        folder.mkdir(parents=True, exist_ok=True)
+        self.runs += 1
+        path = folder / f"fake-{self.runs}.png"
+        with Image.open(src) as im:
+            arr = np.asarray(im.convert("RGB")).astype(int)
+        if "SAM3_Detect" in classes:
+            prompt = next(str((n.get("inputs") or {}).get("text") or "") for n in graph.values()
+                          if n.get("class_type") == "CLIPTextEncode")
+            colour = np.array(self.PART_COLOURS[prompt.strip().lower()])
+            mask = (np.abs(arr - colour).max(axis=2) <= 30).astype(np.uint8) * 255
+            Image.fromarray(mask, "L").save(path)
+            return [path]
+        magenta = np.array((255, 0, 255))
+        out = np.zeros_like(arr) + magenta
+        for y in range(arr.shape[0]):
+            solid = arr[y][np.abs(arr[y] - magenta).max(axis=1) > 30]
+            if len(solid):
+                out[y, :] = solid[0]
+        Image.fromarray(out.astype(np.uint8), "RGB").save(path)
+        return [path]
+
+
 class SlowComfy(FakeComfy):
     """A run that never finishes on its own: its wait polls the cancelled callback, like
     Client.wait does, and raises ComfyCancelled (after noting the interrupt) when it turns true."""
@@ -1741,6 +1790,99 @@ class AnimationActions(unittest.TestCase):
             px = im.convert("RGBA")
         self.assertEqual(px.getpixel((10, 10)), (200, 40, 40, 255))   # body only
         self.assertEqual(px.getpixel((20, 20)), (40, 40, 220, 255))   # coat over body
+
+
+class CutoutActions(unittest.TestCase):
+    """The cutout action end to end on a fake ComfyUI (CutoutComfy answers the
+    driver's segment and edit runs): approved picture in, part layers, rest
+    layer, stack and parts data registered out."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _backend(self):
+        api = make_api(self.game, False)
+        api.b.create({"type": "hero", "name": "Hero"})
+        return api.b
+
+    def _run(self, backend, cmd, args, step="animation"):
+        from depthdriver.core.jobs import Job
+
+        job = Job(cmd, "hero", args, gpu=True, simulated=False)
+        job.step = step
+        return backend.body_for(cmd, "hero", args)(job)
+
+    def _still(self, backend):
+        from PIL import Image, ImageDraw
+
+        from depthdriver.core.jobs import Job
+
+        path = backend.wip() / "gen" / "hero-key.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGBA", (96, 96), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([32, 8, 63, 31], fill=(220, 60, 60, 255))    # head
+        d.rectangle([24, 36, 71, 63], fill=(60, 200, 60, 255))   # torso
+        d.rectangle([32, 68, 63, 87], fill=(60, 60, 220, 255))   # legs
+        im.save(path)
+        backend.register("hero", [path], Job("generate", "hero", {}, gpu=True, simulated=False))
+        doc = backend.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("approvals", {})[backend.rel(path)] = \
+            {"state": "approved", "view": "front"}
+        backend.store.save(doc, propagate=False)
+        return path
+
+    def test_cutout_registers_layers_and_parts_data(self):
+        from PIL import Image
+
+        backend = self._backend()
+        backend.comfy_client = CutoutComfy()
+        self._still(backend)
+        res = self._run(backend, "cutout", {"parts": "head, torso, legs"})
+        self.assertTrue(res["ok"], res)
+        self.assertEqual([p["name"] for p in res["parts"]], ["head", "torso", "legs"])
+        self.assertTrue(all(p["completed"] for p in res["parts"]), res["parts"])
+        self.assertEqual(len(res["added"]), 5)  # the stack, three part layers, the rest layer
+        for row in res["added"]:
+            self.assertTrue((self.root / row["path"]).is_file(), row)
+        data = json.loads(Path(self.root / res["data"]).read_text())
+        self.assertEqual(data["schema"], "dd.cutout/1")
+        self.assertEqual([p["name"] for p in data["parts"]], ["head", "torso", "legs"])
+        segs = [u for u in res["used"] if u["workflow"] == "sam3-segment"]
+        self.assertEqual([u["prompt"] for u in segs], ["head", "torso", "legs"])
+        self.assertEqual(len(res["used"]), 6)  # three segment runs, three edit runs
+        head = next(r for r in res["added"] if r["path"].endswith("head.png"))
+        with Image.open(self.root / head["path"]) as im:
+            px = im.convert("RGBA")
+        self.assertEqual(px.getpixel((10, 20)), (220, 60, 60, 255))  # the completion filled its crop
+        self.assertEqual(px.getpixel((2, 20)), (0, 0, 0, 0))  # and stayed inside it
+        stack = next(r for r in res["added"] if r["path"].endswith("stack.png"))
+        with Image.open(self.root / stack["path"]) as im:
+            spx = im.convert("RGBA")
+        self.assertEqual(spx.getpixel((48, 20)), (220, 60, 60, 255))
+        self.assertEqual(spx.getpixel((48, 50)), (60, 200, 60, 255))
+        self.assertEqual(spx.getpixel((48, 78)), (60, 60, 220, 255))
+
+    def test_cutout_refuses_without_parts(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        backend.comfy_client = CutoutComfy()
+        self._still(backend)
+        with self.assertRaises(ApiError):
+            self._run(backend, "cutout", {"parts": "  "})
+
+    def test_cutout_refuses_without_a_picture(self):
+        from depthdriver.studio.backend import ApiError
+
+        backend = self._backend()
+        backend.comfy_client = CutoutComfy()
+        with self.assertRaises(ApiError):
+            self._run(backend, "cutout", {"parts": "head, torso"})
 
 
 class CompileChain(unittest.TestCase):

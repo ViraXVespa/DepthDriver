@@ -230,7 +230,7 @@ class Catalogs(unittest.TestCase):
                          ["i2v", "preview", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "gpu"),
-                         ["animate", "body", "correct", "edit", "flatanim", "generate", "guide-redraw", "i2v", "icon",
+                         ["animate", "body", "correct", "cutout", "edit", "flatanim", "generate", "guide-redraw", "i2v", "icon",
                           "overlay", "preview", "reference", "review", "smooth", "sound", "tile", "tune",
                           "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
@@ -419,9 +419,9 @@ class Catalogs(unittest.TestCase):
         # M1: export; M4: review, correct, tune, reference; M5: mesh, proportion, body, edit, smooth;
         # M6: tile, wang; M7: keyframes, rig, animate, flatanim, i2v, overlay; M8: sheet, sound;
         # M10: palette-snap, normal-map, unfake, majority-vote, lone-cleanup, outline, shade-steps;
-        # the M5 guide loop: guide-redraw).
+        # the M5 guide loop: guide-redraw; M7's cutout rig: cutout).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["animate", "body", "correct", "edit", "export", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "keyframes", "lone-cleanup", "majority-vote",
+                         ["animate", "body", "correct", "cutout", "edit", "export", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "keyframes", "lone-cleanup", "majority-vote",
                           "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "proportion", "reference", "review",
                           "rig", "shade-steps", "sheet", "smooth", "sound", "tile", "tune", "unfake", "variant", "wang"])
 
