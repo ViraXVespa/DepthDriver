@@ -512,7 +512,13 @@ items:
     setting is missing, or its node is left dangling), or when a variant
     file is missing or stale. No runtime path changed: the runner still
     converts at submit time; the variants are the guard and the cache.
-    The guard found no dangling inputs in the shipped workflows.
+    The guard caught one real dangling input on its first run:
+    tile-seamless's DD:width/DD:height reach its Scale node, but the
+    saved file's SaveImage node pointed at the decode link instead of
+    the scale link, so the scaled picture was never saved and the
+    scale was bypassed at submit time too; the saved file's link is
+    fixed in this PR (the one input/link mismatch in the shipped
+    workflows).
   milestone: M10
   roadmap_only: true
 - id: hold-to-edit

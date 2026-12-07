@@ -31,6 +31,23 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
   one file serves "no reference" and "four references".
 - **No machine paths.** No `C:/...`, no home folders. `tools/release_check.py` checks every workflow file.
 
+## Generated API variants
+
+Each saved workflow also has a generated API-format variant in `workflows/api/<workflow id>.json`: the graph
+ComfyUI's `/prompt` API takes, built from the saved file by `depthdriver.comfy.variants` (the same conversion
+the runner performs at submit time, with unfilled picture slots kept so every input stays in the graph).
+They are a checked cache, not a second source — the runner still converts at submit time, and nothing reads
+the variants at runtime. Regenerate them after changing a saved workflow:
+
+```
+python -m depthdriver.comfy.variants        # rewrite workflows/api/
+python -m depthdriver.comfy.variants --check
+```
+
+`dd check` guards them: a variant that is missing or stale fails, and so does any catalog `DD:` input that
+does not reach a node in the generated graph (no node takes it, it is dropped in conversion, its setting is
+missing, or its node is left dangling) — the problem names the workflow and the input in plain words.
+
 ## The catalog entry
 
 `workflows/catalog.yaml` lists every workflow, saved or not:

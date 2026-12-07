@@ -1,0 +1,100 @@
+{
+ "1": {
+  "class_type": "CheckpointLoaderSimple",
+  "inputs": {
+   "ckpt_name": "stable_audio_3.safetensors"
+  }
+ },
+ "2": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "1",
+    1
+   ],
+   "text": ""
+  }
+ },
+ "3": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "1",
+    1
+   ],
+   "text": ""
+  }
+ },
+ "4": {
+  "class_type": "ConditioningStableAudio",
+  "inputs": {
+   "negative": [
+    "3",
+    0
+   ],
+   "positive": [
+    "2",
+    0
+   ],
+   "seconds_start": 0.0,
+   "seconds_total": 8.0
+  }
+ },
+ "5": {
+  "class_type": "EmptyLatentAudio",
+  "inputs": {
+   "batch_size": 1,
+   "seconds": 8.0
+  }
+ },
+ "6": {
+  "class_type": "KSampler",
+  "inputs": {
+   "cfg": 7.0,
+   "denoise": 1.0,
+   "latent_image": [
+    "5",
+    0
+   ],
+   "model": [
+    "1",
+    0
+   ],
+   "negative": [
+    "4",
+    1
+   ],
+   "positive": [
+    "4",
+    0
+   ],
+   "sampler_name": "dpmpp_3m_sde",
+   "scheduler": "exponential",
+   "seed": 1,
+   "steps": 50
+  }
+ },
+ "7": {
+  "class_type": "VAEDecodeAudio",
+  "inputs": {
+   "samples": [
+    "6",
+    0
+   ],
+   "vae": [
+    "1",
+    2
+   ]
+  }
+ },
+ "8": {
+  "class_type": "SaveAudio",
+  "inputs": {
+   "audio": [
+    "7",
+    0
+   ],
+   "filename_prefix": "dd/stable-audio-3"
+  }
+ }
+}
