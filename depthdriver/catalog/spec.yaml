@@ -193,6 +193,36 @@ items:
     real sprite.
   milestone: M10
   roadmap_only: true
+- id: grid-recovery
+  title: Grid recovery for fake pixel art
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    Pictures arriving in the pipeline rarely carry a clean grid: AI-made,
+    badly upscaled or JPEG-damaged "pixel art" has implied pixels that are
+    off-grid, non-integer or non-square in size, drifting and anti-aliased,
+    while the pixelate and palette ops assume the target grid is known.
+    A model-free `dd img` op recovers the real grid and rebuilds the
+    picture at its true native size (thank-you-repos audit 2026-12-06 §6,
+    pixel-art-fixer, MIT — Copyright (c) 2026 Astropulse, LLC; its Python
+    reference may be ported with attribution). Detection is consensus-first
+    (banded autocorrelation, boundary-distance run-length combs, shift
+    self-similarity), with distillability arbitration, the
+    smallest-qualified-peak and detail-scale-cap hygiene rules, a
+    differentially detected JPEG 8x8 notch, and gated drift-aware
+    counting; reconstruction is two-stage (adaptive k-means for structure,
+    centre-weighted cell votes, colours from the original pixels carrying
+    the winning label), and the result reports how it decided, in plain
+    words, with a confidence. Done 2026-12-06 (PR #92):
+    imaging/gridfix.py, wired as the unfake action (takes a picture, makes
+    a still, finish work) with an unfake op, a dd img tool, the real studio
+    runner and the practice-mode fake. Simplifications against the
+    reference, flagged in the PR: no fused-spectral fourth voter, no
+    per-band cut warping, consensus and arbitration are per axis.
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none

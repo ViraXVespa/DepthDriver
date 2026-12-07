@@ -147,6 +147,14 @@ def _normal_map(ctx, im, strength, pillow, relief):
     return normal.normal_map(im, strength, pillow, relief)
 
 
+@op("unfake", "Recover the real pixel grid", "Rebuild fake pixel art (off-grid, drifting, anti-aliased or JPEG-damaged) at its true native size: the real cell grid is detected, then each cell is rebuilt from the original pixels. No model is used.", G, [
+    P("colors", "int", 0, "structure colours for the rebuild (0 = pick from the picture; clamped to 16-48)")])
+def _unfake(ctx, im, colors):
+    from depthdriver.imaging import gridfix
+    out, info = gridfix.recover(im, colors)
+    return out, {k: info[k] for k in ("cols", "rows", "step_x", "step_y", "decided", "confidence")}
+
+
 @op("palette", "Palette facts", "Dominant colours and how many colours are used.", G, [P("colors", "int", 6, "how many dominant colours to list")], makes="data")
 def _palette(ctx, im, colors):
     from depthdriver.imaging import palette as pal

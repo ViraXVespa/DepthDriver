@@ -1464,6 +1464,8 @@ class Backend:
             return lambda job: self._palette_snap(job, subject_id, args)
         if cmd == "normal-map":
             return lambda job: self._normal_map(job, subject_id, args)
+        if cmd == "unfake":
+            return lambda job: self._unfake(job, subject_id, args)
         if cmd == "frame":
             return lambda job: self._frame(job, subject_id, args)
         if cmd in ("generate", "variant", "icon"):
@@ -1638,6 +1640,37 @@ class Backend:
         out.save(dest)
         job.emit("log", f"normal map {out.width}x{out.height} from {src.name}")
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
+
+    def _unfake(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Recover the real pixel grid of a fake pixel-art picture and rebuild it at its native size."""
+        from PIL import Image
+
+        from depthdriver.imaging import gridfix
+
+        job.emit("stage", "Recovering the real pixel grid", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to recover the pixel grid of first")
+        src = self.resolve_file(str(args.get("image")))
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        try:
+            out, info = gridfix.recover(picture)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        name = Path(str(args.get("out") or "")).name or f"{subject_id or 'unfake'}-unfake-{job.id[:6]}.png"
+        if not name.lower().endswith(".png"):
+            name += ".png"
+        dest = self.wip() / "gen" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        job.emit("log", f"recovered a {info['cols']}x{info['rows']} grid from {src.name} "
+                        f"({info['decided']}; confidence {info['confidence']})")
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job),
+                "grid": {k: info[k] for k in ("cols", "rows", "step_x", "step_y", "decided", "confidence")}}
 
     def _measure_gates(self, subject_id: str | None, step: str) -> dict | None:
         """The subject's proportion measures, as `drivers/proportion.gates_for` reads them.
