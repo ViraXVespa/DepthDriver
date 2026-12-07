@@ -1333,7 +1333,18 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert grp.locator(".smoke-ask").inner_text().count("red glass potion bottle") == 1, \
                 "the shared ask is not shown exactly once above the grid"
             assert grp.locator(".smoke-row").count() >= 2, "the members' own rows are not under the group"
-            grp.scroll_into_view_if_needed()
+            # The page updates itself on a beat, so the located group can
+            # be replaced mid-gesture; locate it again and retry, like the
+            # other steps that touch the live page.
+            for attempt in range(3):
+                try:
+                    grp.scroll_into_view_if_needed()
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    pg.wait_for_timeout(300)
+                    grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             pg.wait_for_timeout(300)
             pg.screenshot(path=str(shots / "43-real-smoke-compare.png"))
             wide = browser.new_context(viewport={"width": 1280, "height": 800})
@@ -1343,7 +1354,16 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             wpg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             wpg.wait_for_function(
                 "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
-            wpg.locator('details.smoke-group[data-group="kind:still/compare:1"]').scroll_into_view_if_needed()
+            wgrp = wpg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
+            for attempt in range(3):
+                try:
+                    wgrp.scroll_into_view_if_needed()
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    wpg.wait_for_timeout(300)
+                    wgrp = wpg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             wpg.wait_for_timeout(300)
             wpg.screenshot(path=str(shots / "44-real-smoke-compare-wide.png"))
             wide.close()
