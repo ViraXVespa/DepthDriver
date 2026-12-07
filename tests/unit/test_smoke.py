@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.smoke import artifacts as artifacts_mod
@@ -54,10 +54,29 @@ def _periodic(path: Path, size=(256, 256)) -> Path:
     return path
 
 
+def _tone_wav(path: Path) -> Path:
+    """A real, decodable sound: half a second of a low sine tone in a WAV,
+    so an audio save is a sound file with plausible bytes, not a stub."""
+    import math
+    import wave
+
+    rate = 22050
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        frames = b"".join(
+            int(12000 * math.sin(2 * math.pi * 220 * i / rate)).to_bytes(2, "little", signed=True)
+            for i in range(rate // 2))
+        w.writeframes(frames)
+    return path
+
+
 class FakeComfy:
     """A ComfyUI that answers at once: uploads pass through, every run saves a
     vivid checkerboard at the size the graph asked for (a real .glb for mesh
-    saves), the queue is always empty and the card always half free."""
+    saves, a real WAV for audio saves), the queue is always empty and the
+    card always half free."""
 
     def __init__(self, mesh_path: Path):
         self.queued: list[dict] = []
@@ -89,6 +108,8 @@ class FakeComfy:
             path = folder / f"fake-{self.runs}.glb"
             path.write_bytes(self._mesh_path.read_bytes())
             return [path]
+        if "audio" in keys:
+            return [_tone_wav(folder / f"fake-{self.runs}.wav")]
         path = folder / f"fake-{self.runs}.png"
         _periodic(path, size=self._size)
         return [path]
@@ -142,6 +163,10 @@ class DerivationTests(unittest.TestCase):
             seen.add(kind)
             if kind == "frames":
                 continue  # the two frames workflows ask differently; see below
+            if case.workflows[0] in cases_mod.REPAINT_EDITS:
+                continue  # the repaint edits describe the card; see below
+            if case.workflows[0] == "krea2-turbo-edit":
+                continue  # Krea's edit describes its target picture; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
@@ -178,12 +203,83 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(self.by_id["workflow:wan2.2-ti2v-5b"].run["pictures"],
                          ["silhouette"])
 
+    def test_repaint_edit_cases_describe_the_card(self):
+        """The SD repaint edits cannot follow an instruction — their
+        mechanism repaints toward a description — so their cases describe
+        the card itself, feed it at the model's working size, and are
+        judged on the output's regions against the card's own colours
+        (the probe story is in smoke/cases.py: no described change takes
+        on the flat card at any strength). Krea's edit generates from a
+        reference instead, so its case feeds a subject picture and
+        describes the target picture. The instruction editors keep the
+        instruction and the picture judge."""
+        for cid, pic in (("workflow:sdxl-edit", "card1024"),
+                         ("workflow:sd3-edit", "card1024"),
+                         ("workflow:sd15-edit", "card512")):
+            case = self.by_id[cid]
+            self.assertEqual(case.run["prompt"], cases_mod.REPAINT_PROMPT, cid)
+            self.assertEqual(case.run["negative"], cases_mod.REPAINT_NEGATIVE, cid)
+            self.assertEqual(case.judge, "card", cid)
+            self.assertEqual(case.run["pictures"], [pic], cid)
+            self.assertEqual(case.run["expect"]["regions"],
+                             dict(fixtures.CARD_REGION_COLOURS), cid)
+            self.assertNotIn("changed", case.run["expect"], cid)
+        krea = self.by_id["workflow:krea2-turbo-edit"]
+        self.assertEqual(krea.run["prompt"], cases_mod.KREA_REF_PROMPT)
+        self.assertEqual(krea.run["pictures"], ["silhouette"])
+        self.assertEqual(krea.judge, "picture")
+        self.assertNotIn("negative", krea.run)
+        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit",
+                    "workflow:zimage-turbo-edit"):
+            case = self.by_id[cid]
+            self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
+            self.assertEqual(case.judge, "picture", cid)
+            self.assertEqual(case.run["pictures"], ["card"], cid)
+
     def test_review_case_carries_its_expectation(self):
         """The review judge's expected words ride in the case definition,
         from the card fixture — so a card change re-proves the case."""
         case = self.by_id["workflow:qwen3-vl-int8"]
         self.assertEqual(case.run["expect"]["shapes"], list(fixtures.CARD_SHAPES))
         self.assertEqual(case.run["expect"]["colours"], list(fixtures.CARD_COLOURS))
+
+    def test_denoise_case_feeds_the_noised_card(self):
+        """The denoise case never feeds the clean card: its input is the
+        noised card, its judge is the noise comparison, and the noise
+        level rides in the definition so retuning it re-proves the case."""
+        case = self.by_id["workflow:scunet-denoise"]
+        self.assertEqual(case.judge, "denoise")
+        self.assertEqual(case.run["pictures"], ["noised_card"])
+        self.assertEqual(case.run["expect"]["noise_sigma"], fixtures.NOISE_SIGMA)
+
+    def test_picture_operation_cases(self):
+        """The programmatic picture operations carry cases: each declares
+        the fixture input it is fed, the finish family is lent to its
+        step (`offer`), and the fixture-derived expectations ride in the
+        definition, so a fixture change re-proves its case."""
+        judges = {"pixel": "pixel", "frame": "frame", "majority-vote": "majority",
+                  "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
+                  "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
+                  "correct": "correct", "proportion": "check"}
+        for action, judge in judges.items():
+            case = self.by_id[f"action:{action}"]
+            self.assertEqual(case.judge, judge, action)
+            self.assertTrue(case.run["inputs"], action)
+        for action in ("majority-vote", "palette-snap", "unfake", "lone-cleanup",
+                       "outline", "shade-steps", "normal-map", "correct"):
+            self.assertTrue(self.by_id[f"action:{action}"].run["offer"], action)
+        self.assertEqual(self.by_id["action:majority-vote"].run["inputs"], {"image": "blocks"})
+        self.assertEqual(self.by_id["action:unfake"].run["expect"]["grid"],
+                         list(fixtures.FAKE_GRID))
+        lone = self.by_id["action:lone-cleanup"]
+        self.assertEqual(lone.run["expect"]["cleaned"], len(fixtures.SPECKLED_PLANTED))
+        correct = self.by_id["action:correct"]
+        self.assertEqual(correct.run["inputs"]["from"], "review")
+        self.assertTrue(correct.run["inputs"]["workflow"].startswith("workflow-file:"))
+        self.assertIn("qwen-int8", correct.run["inputs"]["workflow"])
+        self.assertTrue(self.by_id["action:palette-snap"].run["palette"])
+        measures = self.by_id["action:proportion"].run["data"]["measures"]
+        self.assertEqual([m["id"] for m in measures], ["head", "aspect"])
 
     def test_starter_body_recipe_carries_views(self):
         """The smooth handler reads its per-view prompts from the recipe's
@@ -216,8 +312,12 @@ class DerivationTests(unittest.TestCase):
 
     def test_action_cases_and_their_bases(self):
         for action in ("generate", "icon", "tile", "wang", "body", "smooth",
-                       "flatanim", "i2v"):
+                       "flatanim", "i2v", "sound"):
             self.assertIn(f"action:{action}", self.by_id, action)
+        sound = self.by_id["action:sound"]
+        self.assertEqual(sound.workflows, ("stable-audio-3",))
+        self.assertEqual(sound.base, "stable_audio_3.safetensors")
+        self.assertEqual(sound.judge, "audio")
         tile = self.by_id["action:tile"]
         self.assertEqual(tile.base, "qwen_image_2.1_int8_convrot.safetensors")
         self.assertEqual(tile.workflows, ("tile-seamless",))
@@ -247,6 +347,97 @@ class DerivationTests(unittest.TestCase):
                     mesh=made[spec["mesh"]] if spec["mesh"] else None,
                     seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
                 self.assertTrue(plan.api, case.id)
+
+    def test_body_and_smooth_cases_declare_sane_bands(self):
+        """The two cases judged by the body step's proportion gates declare
+        their own ranges, in the form's shape (picked names plus the bands
+        group) — the walk's sample fill pins every band to exactly 1, which
+        no build can measure, so a case that left its gates to the fill
+        would fail every build for a reason that says nothing about the
+        build. Both cases declare the same ranges, and every bound pair in
+        them has room inside it."""
+        from depthdriver.drivers import proportion
+
+        body = self.by_id["action:body"].run["data"]
+        smooth = self.by_id["action:smooth"].run["data"]
+        self.assertEqual(body, smooth)
+        self.assertEqual(body["measures"], ["head", "thigh", "calf"])
+        gates = proportion.gates_for(body)
+        rows = {(m["id"], m["view"]): m for m in gates["measures"]}
+        self.assertEqual((rows[("head", "front")]["min"], rows[("head", "front")]["max"]), (0.5, 1.5))
+        self.assertEqual((rows[("head", "side")]["min"], rows[("head", "side")]["max"]), (0.75, 2.2))
+        self.assertEqual(rows[("thigh", "front")]["max"], 0.8)
+        self.assertEqual(rows[("thigh", "side")]["max"], 1.1)
+        self.assertEqual(rows[("calf", "front")]["max"], 0.6)
+        self.assertEqual(rows[("calf", "side")]["max"], 0.9)
+        for row in gates["measures"]:
+            if "min" in row and "max" in row:
+                self.assertLess(row["min"], row["max"], row)
+
+    def test_the_body_cases_gates_still_bite(self):
+        """The declared gates pass a figure in plain proportions and refuse
+        a wrong shape: the strip fixture — every width the same, and no
+        side view to measure — fails on its front thigh and calf alone."""
+        from depthdriver.drivers import proportion
+        from depthdriver.mesh import glb
+
+        def box_figure(path):
+            """Boxes in the proportion tests' synthetic-figure proportions
+            (head 40, chest 36, thigh 14 on a 320-tall figure), no arm
+            raised: a plainly proportioned standing figure."""
+            import numpy as np
+
+            boxes = [
+                (0.0, 2.75, 0.0, 0.40, 0.58, 0.40),    # head
+                (0.0, 2.39, 0.0, 0.16, 0.30, 0.16),    # neck
+                (0.0, 1.95, 0.0, 0.36, 0.66, 0.36),    # torso
+                (-0.17, 0.95, 0.0, 0.14, 1.50, 0.14),  # leg
+                (0.17, 0.95, 0.0, 0.14, 1.50, 0.14),   # leg
+            ]
+            pts, faces = [], []
+            for cx, cy, cz, sx, sy, sz in boxes:
+                base = len(pts)
+                for dx in (-sx / 2, sx / 2):
+                    for dy in (-sy / 2, sy / 2):
+                        for dz in (-sz / 2, sz / 2):
+                            pts.append((cx + dx, cy + dy, cz + dz))
+                for a, b, c in ((0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5),
+                                (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6),
+                                (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)):
+                    faces.append((base + a, base + b, base + c))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            return glb.write_glb(path, np.array(pts, dtype=np.float32),
+                                 np.array(faces, dtype=np.uint64))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            made = fixtures.build(root / "fx")
+            gates = proportion.gates_for(self.by_id["action:body"].run["data"])
+            self.assertTrue(proportion.check_glb(box_figure(root / "figure.glb"), gates)["ok"])
+            strip = proportion.check_glb(made["mesh"], gates)
+            self.assertFalse(strip["ok"])
+            self.assertIn("thigh_thick", strip["front"]["failed"])
+            self.assertIn("calf_thick", strip["front"]["failed"])
+
+    def test_the_sample_fill_widens_a_collapsed_band_pair(self):
+        """The walk's fill must not pin a range to a point: a group's bound
+        pair that samples to one number (the bands fields carry no
+        defaults, so both ends sample to 1) is widened into a real range.
+        A lone bound, and a pair whose fields carry real defaults, are
+        left exactly as they sampled."""
+        bands = {"kind": "group", "fields": [
+            {"key": "front_head_min", "kind": "number"},
+            {"key": "front_head_max", "kind": "number"},
+            {"key": "front_thigh_max", "kind": "number"}]}
+        filled = runner_mod._sample(bands)
+        self.assertLess(filled["front_head_min"], 1)
+        self.assertGreater(filled["front_head_max"], 1)
+        self.assertEqual(filled["front_thigh_max"], 1)
+        real = {"kind": "group", "fields": [
+            {"key": "front_head_min", "kind": "number", "default": 0.75},
+            {"key": "front_head_max", "kind": "number", "default": 1.2}]}
+        self.assertEqual(runner_mod._sample(real),
+                         {"front_head_min": 0.75, "front_head_max": 1.2})
 
 
 class VerdictTests(unittest.TestCase):
@@ -345,6 +536,37 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(sorted(partial["measurements"]["answer_missing"]),
                          ["purple", "rectangle", "triangle", "yellow"])
 
+    def _target_card(self, name: str, size: int = 256) -> Path:
+        """The card with the change made: the fixture card with its circle
+        painted yellow — the picture a correct repaint comes back as."""
+        made = fixtures.build(self.dir / f"fx-{name}")
+        im = Image.open(made["card"] if size == 256 else made[f"card{size}"]).convert("RGB")
+        s = size // 256
+        ImageDraw.Draw(im).ellipse([140 * s, 30 * s, 235 * s, 125 * s], fill=(245, 200, 25))
+        path = self.dir / name
+        im.save(path)
+        return path
+
+    def test_card_verdicts(self):
+        """The card judge: the target card passes at either drawn size;
+        the unedited card fails naming the circle (the change was not
+        made); a picture that kept nothing of the card fails on layout."""
+        expect = {"regions": {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"},
+                  "changed": "circle"}
+        got = verdicts.judge_card(self._target_card("target.png"), expect=expect)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["region_circle"], "yellow")
+        got = verdicts.judge_card(self._target_card("target-1024.png", 1024), expect=expect)
+        self.assertEqual(got["verdict"], "pass", got)
+        made = fixtures.build(self.dir / "fx-raw")
+        got = verdicts.judge_card(made["card"], expect=expect)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("circle" in p and "blue" in p for p in got["problems"]),
+                        got["problems"])
+        got = verdicts.judge_card(_checker(self.dir / "noise.png"), expect=expect)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("square" in p for p in got["problems"]), got["problems"])
+
     def _strip(self, name: str, cells: list) -> Path:
         """A horizontal strip from per-cell pictures (the silhouette
         fixture, or a blank/texture stand-in), at the frames-2d run size."""
@@ -395,6 +617,171 @@ class VerdictTests(unittest.TestCase):
         self.assertGreater(len(pts), 20)  # more than the tower's 20 vertices
         self.assertGreater(len(faces), 18)
         self.assertNotEqual(made["grass"].read_bytes(), made["stone"].read_bytes())
+
+    def test_imgop_fixture_shapes(self):
+        """The picture-operation fixtures carry what their cases rely on:
+        the noised card measures near its noise level in the flat areas
+        (the clean card measures ~0), the blocks hold the speckle colour
+        and four quadrant colours, the speckled card holds exactly the
+        planted pixels, the tones are six flat bands, the fake is blown
+        up off its true grid, and the review names its one missed check."""
+        import json
+
+        made = fixtures.build(self.dir / "fx")
+        self.assertLess(verdicts._card_ground_noise(made["card"]), 1.0)
+        noise = verdicts._card_ground_noise(made["noised_card"])
+        self.assertGreater(noise, fixtures.NOISE_SIGMA * 0.6)
+        self.assertLess(noise, fixtures.NOISE_SIGMA * 1.5)
+        _size, colours, _e = verdicts._colours(made["blocks"])
+        self.assertEqual(len(colours), 5)  # four quadrants + the speckle
+        self.assertIn(fixtures.BLOCKS_SPECKLE, colours)
+        with Image.open(made["speckled"]) as im:
+            px = im.convert("RGB").load()
+            for x, y in fixtures.SPECKLED_PLANTED:
+                self.assertEqual(px[x, y], fixtures.SPECKLED_PLANT_COLOUR)
+            sx, sy = fixtures.SPECKLED_SPARED
+            self.assertEqual(px[sx, sy], fixtures.SPECKLED_SPARED_COLOUR)
+        _size, tones, _e = verdicts._colours(made["tones"])
+        self.assertEqual(tones, set(fixtures.TONES))
+        with Image.open(made["fake"]) as im:
+            self.assertNotEqual(im.size, fixtures.FAKE_GRID)
+        review = json.loads(made["review"].read_text(encoding="utf-8"))
+        self.assertEqual(review["failed"], ["magenta"])
+        self.assertEqual(review["role"], "isolated")
+
+    def test_denoise_verdicts(self):
+        """Noise halved passes; the noised card judged against itself
+        fails — a denoise that changed nothing is a finding."""
+        made = fixtures.build(self.dir / "fx")
+        quiet = self.dir / "quiet.png"
+        with Image.open(made["card"]) as im:
+            im.save(quiet)  # the clean card: what a perfect denoise returns
+        got = verdicts.judge_denoise(made["noised_card"], quiet)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertLess(got["measurements"]["noise_after"], got["measurements"]["noise_before"])
+        same = verdicts.judge_denoise(made["noised_card"], made["noised_card"])
+        self.assertEqual(same["verdict"], "fail")
+
+    def test_pixel_and_frame_verdicts(self):
+        small = self.dir / "pix.png"
+        im = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        for x in range(40, 88):
+            for y in range(40, 88):
+                im.putpixel((x, y), (230, 40, 30, 255))
+        im.save(small)
+        self.assertEqual(verdicts.judge_pixel(small, expect_size=(128, 128))["verdict"], "pass")
+        noisy = self.dir / "noisy.png"
+        rng = __import__("random").Random(1)
+        nim = Image.new("RGB", (128, 128))
+        nim.putdata([(rng.randrange(256), rng.randrange(256), rng.randrange(256))
+                     for _ in range(128 * 128)])
+        nim.save(noisy)
+        self.assertEqual(verdicts.judge_pixel(noisy, expect_size=(128, 128))["verdict"], "fail")
+        self.assertEqual(verdicts.judge_frame(small, canvas=(128, 128))["verdict"], "pass")
+        off = self.dir / "off.png"
+        im2 = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        for x in range(0, 30):
+            for y in range(0, 30):
+                im2.putpixel((x, y), (230, 40, 30, 255))
+        im2.save(off)
+        self.assertEqual(verdicts.judge_frame(off, canvas=(128, 128))["verdict"], "fail")
+
+    def test_majority_and_palette_verdicts(self):
+        from depthdriver.imaging import flatfinish, palette as pal
+
+        made = fixtures.build(self.dir / "fx")
+        down = self.dir / "down.png"
+        with Image.open(made["blocks"]) as im:
+            flatfinish.majority_downscale(im.convert("RGBA"), 32).save(down)
+        got = verdicts.judge_majority(made["blocks"], down, cells=32,
+                                      speckle=fixtures.BLOCKS_SPECKLE)
+        self.assertEqual(got["verdict"], "pass", got)
+        # The input itself still holds the speckle: judged as its own
+        # downscale it fails on size and on the speckle surviving.
+        self.assertEqual(verdicts.judge_majority(made["blocks"], made["blocks"], cells=32,
+                                                 speckle=fixtures.BLOCKS_SPECKLE)["verdict"], "fail")
+        case = next(c for c in cases_mod.derive_cases() if c.id == "action:palette-snap")
+        snapped = self.dir / "snapped.png"
+        with Image.open(made["card"]) as im:
+            pal.snap(im.convert("RGBA"), pal.load_palette(case.run["palette"])).save(snapped)
+        self.assertEqual(verdicts.judge_palette(made["card"], snapped,
+                                                case.run["palette"])["verdict"], "pass")
+        self.assertEqual(verdicts.judge_palette(made["card"], made["card"],
+                                                case.run["palette"])["verdict"], "fail")
+
+    def test_unfake_and_lone_verdicts(self):
+        from depthdriver.imaging import flatfinish, gridfix
+
+        made = fixtures.build(self.dir / "fx")
+        with Image.open(made["fake"]) as im:
+            out, info = gridfix.recover(im.convert("RGBA"))
+        rec = self.dir / "rec.png"
+        out.save(rec)
+        got = verdicts.judge_unfake(rec, grid=info, expect=fixtures.FAKE_GRID)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_unfake(rec, grid={"cols": 16, "rows": 16},
+                                               expect=fixtures.FAKE_GRID)["verdict"], "fail")
+        with Image.open(made["speckled"]) as im:
+            cleaned, n_cleaned = flatfinish.clean_lone_pixels(im.convert("RGB"))
+        self.assertEqual(n_cleaned, len(fixtures.SPECKLED_PLANTED))
+        clean = self.dir / "clean.png"
+        cleaned.save(clean)
+        got = verdicts.judge_lone(made["speckled"], clean,
+                                  planted=[list(p) for p in fixtures.SPECKLED_PLANTED],
+                                  spared=fixtures.SPECKLED_SPARED)
+        self.assertEqual(got["verdict"], "pass", got)
+        # The un-cleaned input fails: its strays are still wearing the
+        # planted colour, not their surroundings'.
+        self.assertEqual(verdicts.judge_lone(made["speckled"], made["speckled"],
+                                             planted=[list(p) for p in fixtures.SPECKLED_PLANTED],
+                                             spared=fixtures.SPECKLED_SPARED)["verdict"], "fail")
+
+    def test_outline_shades_normal_verdicts(self):
+        from depthdriver.imaging import flatfinish, normal
+
+        made = fixtures.build(self.dir / "fx")
+        with Image.open(made["guide"]) as im:
+            guide = im.convert("RGBA")
+        outlined, facts = flatfinish.apply_outline(guide)
+        out = self.dir / "outlined.png"
+        outlined.save(out)
+        got = verdicts.judge_outline(made["guide"], out, outline_hex=facts["outline"],
+                                     pixels=facts["pixels"])
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_outline(made["guide"], out, outline_hex=facts["outline"],
+                                                pixels=facts["pixels"] + 1)["verdict"], "fail")
+        with Image.open(made["tones"]) as im:
+            tones = im.convert("RGBA")
+        steps = flatfinish.shade_steps(tones)
+        flashed = self.dir / "flashed.png"
+        flatfinish.shade_picture(tones, which="lighter").save(flashed)
+        got = verdicts.judge_shades(made["tones"], flashed, shades=steps)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_shades(made["tones"], made["tones"],
+                                              shades=steps)["verdict"], "fail")
+        mapped = self.dir / "mapped.png"
+        normal.normal_map(guide).save(mapped)
+        got = verdicts.judge_normal(made["guide"], mapped)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_normal(made["guide"], made["guide"])["verdict"], "fail")
+
+    def test_check_and_correct_verdicts(self):
+        import json
+
+        got = verdicts.judge_check({"ok": True, "head_ratio": 0.65, "aspect_ratio": 0.5})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"]["head_ratio"], 0.65)
+        wf = self.dir / "wf.json"
+        doc = {"nodes": [
+            {"title": "DD:prompt", "widgets_values": ["A hero. A flat magenta background."]},
+            {"title": "DD:negative", "widgets_values": ["scenery, white background"]}]}
+        wf.write_text(json.dumps(doc), encoding="utf-8")
+        got = verdicts.judge_correct(wf, gain="flat magenta background", negative_gain="scenery")
+        self.assertEqual(got["verdict"], "pass", got)
+        doc["nodes"][1]["widgets_values"] = ["blurry"]
+        wf.write_text(json.dumps(doc), encoding="utf-8")
+        self.assertEqual(verdicts.judge_correct(wf, gain="flat magenta background",
+                                               negative_gain="scenery")["verdict"], "fail")
 
 
 class LedgerCoverageTests(unittest.TestCase):
@@ -540,14 +927,30 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(stills[0]["ask"]["pictures"], [])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
-        self.assertTrue(all(r["ask"] == edits[0]["ask"] for r in edits))
-        self.assertEqual(edits[0]["ask"]["prompt"], cases_mod.EDIT_PROMPT)
-        self.assertEqual(edits[0]["ask"]["pictures"], ["card"])
-        self.assertNotEqual(stills[0]["ask"], edits[0]["ask"])
+        # The edit kind carries three asks, one per mechanism: the
+        # instruction editors share theirs, the SD repaints share theirs
+        # (identical rows where the working size matches), and Krea's
+        # reference generation stands alone — the page groups by the
+        # ask itself, so each mechanism's rows group together.
+        instruction = rows["qwen-int8-edit"]["ask"]
+        self.assertEqual(instruction["prompt"], cases_mod.EDIT_PROMPT)
+        self.assertEqual(instruction["pictures"], ["card"])
+        self.assertEqual(rows["klein-base-4b-edit"]["ask"], instruction)
+        self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
+        repaint = rows["sdxl-edit"]["ask"]
+        self.assertEqual(repaint["prompt"], cases_mod.REPAINT_PROMPT)
+        self.assertEqual(rows["sd3-edit"]["ask"], repaint)
+        self.assertEqual(rows["sd15-edit"]["ask"]["prompt"], cases_mod.REPAINT_PROMPT)
+        krea = rows["krea2-turbo-edit"]["ask"]
+        self.assertEqual(krea["prompt"], cases_mod.KREA_REF_PROMPT)
+        self.assertEqual(krea["pictures"], ["silhouette"])
+        self.assertNotEqual(stills[0]["ask"], instruction)
+        self.assertNotEqual(repaint, instruction)
+        self.assertNotEqual(krea, instruction)
         # Unique in its kind: the inpaint ask stands alone.
         inpaint = rows["proportion-fix"]["ask"]
         self.assertEqual(inpaint["mask"], "mask")
-        self.assertNotEqual(inpaint, edits[0]["ask"])
+        self.assertNotEqual(inpaint, instruction)
         self.assertTrue(all(r["ask"] is None for r in cov["actions"]))
 
     def test_missing_workflows_have_no_case(self):
@@ -687,6 +1090,93 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(next(r for r in plain["workflows"]
                               if r["id"] == "klein-base-4b")["notes"], [])
 
+    def test_resolve_marks_a_note_done_and_keeps_it_as_history(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        note = notes_mod.add(doc, self.case.id, "Passed, but the pose is wrong.",
+                             flagged=True, by="Vira", entry=self.entry)
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        done = notes_mod.resolve(doc, self.case.id, note["id"],
+                                 resolution="Fixed in the triage pass; the re-run poses right.",
+                                 by="Muse")
+        self.assertEqual(done["resolution"]["text"],
+                         "Fixed in the triage pass; the re-run poses right.")
+        self.assertEqual(done["resolution"]["by"], "Muse")
+        self.assertIn("at", done["resolution"])
+        # The note, its flag and its run all stay — only the counting moves.
+        self.assertTrue(done["flagged"])
+        self.assertEqual(done["run"]["fingerprint"], self.case.fingerprint)
+        self.assertEqual(notes_mod.flagged_count(doc), 0)
+        self.assertEqual(notes_mod.resolved_count(doc), 1)
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        (saved,) = notes_mod.for_case(doc, self.case.id)
+        self.assertTrue(notes_mod.is_resolved(saved))
+        self.assertFalse(notes_mod.is_outstanding(saved))
+        # Editing the words afterwards never un-resolves it.
+        notes_mod.edit(doc, self.case.id, note["id"], text="Pose was wrong.")
+        self.assertTrue(notes_mod.is_resolved(notes_mod.for_case(doc, self.case.id)[0]))
+
+    def test_resolve_needs_an_account_of_what_was_done(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        note = notes_mod.add(doc, self.case.id, "Needs a look.", flagged=True, entry=self.entry)
+        for empty in ("", "   "):
+            with self.assertRaises(ValueError) as caught:
+                notes_mod.resolve(doc, self.case.id, note["id"], resolution=empty)
+            self.assertIn("say what was done", str(caught.exception))
+        with self.assertRaises(ValueError):
+            notes_mod.resolve(doc, self.case.id, note["id"],
+                              resolution="x" * (notes_mod.MAX_TEXT + 1))
+        with self.assertRaises(ValueError):
+            notes_mod.resolve(doc, self.case.id, "no-such-id", resolution="done")
+        # A refused resolve leaves the note outstanding.
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        self.assertNotIn("resolution", notes_mod.for_case(doc, self.case.id)[0])
+
+    def test_a_notes_file_from_before_resolving_loads_unchanged(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        # The pre-change shape: notes carry no resolution key at all.
+        old = {"schema": "dd.smoke-notes/1",
+               "cases": {self.case.id: [
+                   {"id": "abcd1234", "at": "2026-12-07T00:00:00-06:00", "by": "Vira",
+                    "text": "Passed, but the pose is wrong.", "flagged": True,
+                    "run": {"at": self.entry["at"], "fingerprint": self.case.fingerprint,
+                            "verdict": "pass"}}]}}
+        self.file.write_text(json.dumps(old), encoding="utf-8")
+        doc = notes_mod.load(self.file)
+        (note,) = notes_mod.for_case(doc, self.case.id)
+        self.assertFalse(notes_mod.is_resolved(note))
+        self.assertTrue(notes_mod.is_outstanding(note))
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        self.assertEqual(notes_mod.resolved_count(doc), 0)
+
+    def test_coverage_stops_counting_a_resolved_flag(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                        "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": [], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        note = notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                             flagged=True, entry=self.entry)
+        notes_mod.resolve(notes_doc, self.case.id, note["id"],
+                          resolution="Answered: the pose is the guide's, by design.", by="Muse")
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["flagged"], 0)
+        self.assertEqual(cov["flagged"], 0)
+        self.assertEqual(cov["resolved"], 1)
+        # The note itself still rides on the row, resolution and all.
+        self.assertEqual(row["notes"][0]["resolution"]["text"],
+                         "Answered: the pose is the guide's, by design.")
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("marked done: 1", text)
+
 
 def _fake_case(cid: str, base: str | None, models: tuple[str, ...]) -> cases_mod.Case:
     return cases_mod.Case(id=cid, kind="workflow", label=cid, workflows=(), models=models,
@@ -819,6 +1309,61 @@ class RunnerFakeTests(unittest.TestCase):
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
 
+    def test_edit_case_records_the_card_it_was_given(self):
+        outcome = self._run("workflow:qwen-int8-edit")
+        self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome["results"][0])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8-edit"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
+                         [("The test card", "card.png")])
+        self.assertIsNotNone(artifacts_mod.locate(entry["inputs"][0], self.ledger_file))
+        self.assertEqual(entry["fail_inputs"], [])
+
+    def test_still_case_records_that_it_was_fed_nothing(self):
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertIn("inputs", entry)
+        self.assertEqual(entry["inputs"], [])
+
+    def test_refine_case_records_its_picture_and_mesh(self):
+        self._run("workflow:hi3d-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:hi3d-int8"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
+                         [("The picture it refined from", "silhouette.png"),
+                          ("The mesh it worked on", "figure-mesh.glb")])
+
+    def test_failing_case_keeps_what_it_was_given(self):
+        # The fake's output does not follow the guide, so the guide judge
+        # fails the run — and the failing run's guide is kept with it.
+        outcome = self._run("workflow:guide-redraw")
+        self.assertEqual(outcome["results"][0]["verdict"], "fail", outcome["results"][0])
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:guide-redraw"]
+        self.assertEqual([(r["role"], r["name"]) for r in entry["fail_inputs"]],
+                         [("The guide it had to follow", "guide.png")])
+        self.assertIsNotNone(artifacts_mod.locate(entry["fail_inputs"][0], self.ledger_file))
+
+    def test_wang_case_records_what_its_setups_made(self):
+        self._run("action:wang")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:wang"]
+        self.assertTrue(entry["inputs"], entry)
+        self.assertTrue(all(r["role"] == "Made by a setup job, then fed to this action"
+                            for r in entry["inputs"]))
+        for ref in entry["inputs"]:
+            self.assertIsNotNone(artifacts_mod.locate(ref, self.ledger_file))
+    def test_picture_operation_cases_pass(self):
+        """The picture-operation cases end to end against the fake: the
+        handlers are programmatic, so each runs for real in process and
+        is judged on its own effect — the seeded fixture in, the known
+        property out."""
+        ids = ("action:pixel", "action:frame", "action:majority-vote", "action:palette-snap",
+               "action:unfake", "action:lone-cleanup", "action:outline", "action:shade-steps",
+               "action:normal-map", "action:correct", "action:proportion")
+        outcome = runner_mod.run_cases([self.cases[i] for i in ids], client=self.fake,
+                                       ledger_file=self.ledger_file, wait_s=0,
+                                       progress=lambda s: None, scratch_base=self.base / "run")
+        for row in outcome["results"]:
+            self.assertEqual(row["verdict"], "pass", row)
+
+
     def test_skipped_case_is_reported_not_recorded(self):
         outcome = self._run("workflow:qwen-bf16")
         self.assertEqual(outcome["results"][0]["verdict"], "skipped")
@@ -904,6 +1449,30 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertIn("smoke grass", req["setups"][0]["prompt"])
         self.assertIn("smoke stone", req["setups"][1]["prompt"])
 
+    def test_sound_action_case_runs_unjudged(self):
+        """The sound action's own case: the handler runs the audio workflow
+        through the studio the way a person drives it and registers the
+        file that comes back. The audio judge proves the wiring and the
+        file (existence, plausible bytes) only — the verdict is unjudged
+        by design, never dressed up as a pass — and the recorded request
+        is the sheet's description, the words inside the submitted graph."""
+        outcome = self._run("action:sound")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "unjudged", row)
+        self.assertGreater(row["measurements"].get("bytes", 0), 512)
+        refs = row["artifacts"]
+        self.assertEqual([r["kind"] for r in refs], ["sound"], refs)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:sound"]
+        self.assertEqual(entry["verdict"], "unjudged")
+        self.assertIsNone(entry["fail_request"])
+        req = entry["request"]
+        self.assertEqual(req["action"], "sound")
+        self.assertEqual(req["args"].get("cue"), "door")
+        self.assertIn("wooden door creak", req["prompt"])
+        self.assertIn(req["prompt"], json.dumps(self.fake.queued))
+        self.assertEqual(req["workflow"], "stable-audio-3")
+
     def test_flatanim_action_case_passes(self):
         """The flatanim handler's own case: its strip ask is exercised end
         to end (key picture approved by the setup, strip drawn, sliced,
@@ -921,30 +1490,34 @@ class RunnerFakeTests(unittest.TestCase):
     def test_smooth_case_gets_past_the_views_refusal(self):
         """The starter body recipe carries a `views:` block, so the smooth
         case no longer dies on "this recipe has no views" — it runs into
-        the handler. Its remaining blocker is the known measure-gates
-        finding on the scratch subject's sample-filled measures (the same
-        root that keeps action:body red; triaged separately, not here):
-        while that stands the case records it, and this test pins that the
-        recorded problem is the gates' words, never the views refusal."""
+        the handler. The measure gates it used to die on next are read
+        correctly now (the gates take the form's picked names and bands),
+        and the case declares sane ranges of its own rather than the
+        sample fill's exactly-1 pin, so the recorded problem must be
+        neither refusal: what remains is downstream of both — the
+        handler's own checks."""
         outcome = self._run("action:smooth")
         row = outcome["results"][0]
         text = " ".join(row.get("problems") or [])
         self.assertNotIn("no views", text, row)
-        if row["verdict"] != "pass":
-            self.assertIn("measures[0] needs an id", text, row)
+        self.assertNotIn("measures[0] needs an id", text, row)
 
-    def test_i2v_case_walks_to_the_same_known_finding(self):
+    def test_i2v_case_walks_past_the_measure_gates(self):
         """The i2v case's walk crosses the body step the way a person does
         (the runner builds and approves the mesh a mesh-needing step
-        finishes on), so it too reaches the measure gates rather than
-        dying on the walk: its recorded problem, while the known finding
-        stands, is the gates' words — not "approve the 3D model first"."""
+        finishes on), so it reaches the body build rather than dying on
+        the walk — and the build reads the scratch subject's measures
+        instead of refusing them: the recorded problem is neither
+        "approve the 3D model first" nor the gates' old refusal. (In this
+        fake the build still keeps no mesh — the fake mesh is a flat
+        strip whose side view has nothing to measure, so the walk's
+        build is refused there. The sample-filled bands it is judged
+        against are real ranges now, not the exactly-1 pin they were.)"""
         outcome = self._run("action:i2v")
         row = outcome["results"][0]
         text = " ".join(row.get("problems") or [])
         self.assertNotIn("Approve the 3D model first", text, row)
-        if row["verdict"] != "pass":
-            self.assertIn("measures[0] needs an id", text, row)
+        self.assertNotIn("measures[0] needs an id", text, row)
 
     def test_the_failing_runs_request_is_kept_until_a_pass(self):
         """fail_request follows the failing outputs' rule: a fail sets it,
@@ -1105,6 +1678,54 @@ class ArtifactTests(unittest.TestCase):
                                 ("..--..", "latest", "a.png")):
             with self.assertRaises(ValueError, msg=(key, slot, name)):
                 artifacts_mod.resolve(key, slot, name, self.ledger_file)
+
+    def _keep_inputs(self, verdict, labelled, prev=None):
+        return artifacts_mod.keep_inputs("workflow:demo", labelled, verdict, prev,
+                                         ledger_file=self.ledger_file)
+
+    def test_input_refs_carry_their_role_and_resolve(self):
+        fields = self._keep_inputs("pass", [("The test card", self._made("card.png")),
+                                            ("The mask", self._made("mask.png"))])
+        by_name = {r["name"]: r for r in fields["inputs"]}
+        self.assertEqual(by_name["card.png"]["role"], "The test card")
+        self.assertEqual(by_name["card.png"]["kind"], "image")
+        self.assertEqual(by_name["card.png"]["slot"], "inputs")
+        self.assertEqual(by_name["card.png"]["path"],
+                         "smoke-artifacts/workflow--demo/inputs/card.png")
+        self.assertTrue(artifacts_mod.file_url(by_name["mask.png"]).startswith("/api/studio/smoke-file?"))
+        got = artifacts_mod.resolve("workflow--demo", "inputs", "card.png", self.ledger_file)
+        self.assertEqual(got.name, "card.png")
+        self.assertEqual(fields["fail_inputs"], [])
+
+    def test_inputs_follow_the_output_retention_rule(self):
+        card = [("The test card", self._made("card.png"))]
+        failed = self._keep_inputs("fail", card)
+        self.assertEqual([r["name"] for r in failed["fail_inputs"]], ["card.png"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # An unjudged run replaces the latest inputs but leaves the kept
+        # failing ones in place.
+        unjudged = self._keep_inputs("unjudged", [("The guide it had to follow",
+                                                   self._made("guide.png"))], prev=failed)
+        self.assertEqual([r["name"] for r in unjudged["inputs"]], ["guide.png"])
+        self.assertEqual(unjudged["fail_inputs"], failed["fail_inputs"])
+        self.assertEqual(self._slot("inputs"), ["guide.png"])
+        self.assertEqual(self._slot("failing-inputs"), ["card.png"])
+        # A pass supersedes: the kept failing inputs go away.
+        passed = self._keep_inputs("pass", card, prev=unjudged)
+        self.assertEqual(passed["fail_inputs"], [])
+        self.assertEqual(self._slot("failing-inputs"), [])
+
+    def test_interrupted_run_carries_inputs_and_fed_nothing_records_empty(self):
+        first = self._keep_inputs("pass", [("The test card", self._made("card.png"))])
+        carried = self._keep_inputs("interrupted", None, prev=first)
+        self.assertEqual(carried["inputs"], first["inputs"])
+        self.assertEqual(carried["fail_inputs"], first["fail_inputs"])
+        self.assertEqual(self._slot("inputs"), ["card.png"])
+        # A run that was fed nothing records an empty list — a recorded
+        # fact, not a missing record — and the old copies go.
+        empty = self._keep_inputs("pass", [], prev=carried)
+        self.assertEqual(empty["inputs"], [])
+        self.assertEqual(self._slot("inputs"), [])
 
 
 class WatchFakeComfy(FakeComfy):

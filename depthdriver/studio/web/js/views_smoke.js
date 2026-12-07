@@ -104,6 +104,26 @@ function artifactBlock(title, refs) {
     refs.map((r) => artifactView(r)));
 }
 
+// ---- what it was given: the recorded reference media ---------------------------------
+// A verdict can only be judged against what the model was sent, so every run
+// keeps the media it consumed (see smoke/artifacts.py) and shows it beside
+// what the run made — each input under the plain words for what it was to
+// the run (the test card, the guide it had to follow, the first frame).
+// Runs from before input recording landed carry no record: the row says so
+// in plain words rather than reconstructing what the run must have eaten.
+
+function inputView(ref) {
+  return h("div", { class: "smoke-input" },
+    ref.role ? h("p", { class: "small muted" }, ref.role) : null,
+    artifactView(ref));
+}
+
+function inputsBlock(title, refs) {
+  if (!refs || !refs.length) return null;
+  return h("div", { class: "smoke-artifacts" }, h("p", { class: "small" }, title),
+    h("div", { class: "smoke-input-row" }, refs.map((r) => inputView(r))));
+}
+
 // ---- what was asked: the recorded request --------------------------------------------
 // Every run records what was actually sent (see smoke/runner.py) so a kept output can
 // be judged against its request. The block is a fold, closed by default — the prompt
@@ -145,8 +165,11 @@ function requestBlock(title, req) {
 // ---- notes: a person's comments and flags on a result --------------------------------
 // The ledger says what the checkers found; these notes are what a person found. A note
 // is written about the run that was showing when it was left, and it stays about that
-// run — a later run does not clear a flag. The store is the machine's own notes file
-// (never the ledger); in practice mode the notes are kept in memory only.
+// run — a later run does not clear a flag. A note is closed out deliberately instead:
+// whoever addressed it marks it done with a short account of what was done, and the
+// note stays as history with that resolution on it, no longer counted as flagged.
+// The store is the machine's own notes file (never the ledger); in practice mode the
+// notes are kept in memory only.
 
 function runLine(note, e) {
   if (!note.run) return e ? "Written before this case had run." : null;
@@ -154,21 +177,66 @@ function runLine(note, e) {
   return `About the run on ${when(note.run.at)}${e ? " — this case has run since." : "."}`;
 }
 
+// Which note, per case, is open in its editor. Editing is local page
+// state: a live redraw rebuilds the row from fresh data, which would
+// close the editor mid-sentence — so the block remembers the open
+// editor and reopens it on the redraw, and live.js carries the
+// half-typed words back into the reopened box (the boxes carry
+// data-field names so live.js can tell the editor from the new-note
+// box in the same row).
+const editingNotes = new Map();
+
+// The same memory for the resolve form (marking a note done): which
+// note, per case, is being resolved, so a live redraw reopens the form
+// and live.js carries the half-written account into it the same way.
+const resolvingNotes = new Map();
+
 function notesBlock(row, refresh) {
   const e = row.entry;
   let notes = row.notes || [];
   const holder = h("div", { class: "smoke-notes" });
 
+  const noteEditor = (n) => {
+    const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-edit" });
+    box.value = n.text;
+    const flag = h("input", { type: "checkbox", "data-field": "note-edit-flag" });
+    flag.checked = !!n.flagged;
+    return h("span", { class: "grow" }, box,
+      h("label", { class: "check" }, flag, h("span", {}, "Flagged for a look")),
+      h("div", { class: "btn-row" },
+        h("button", { class: "btn small-btn", onclick: async () => {
+          if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+          const res = await post(`/smoke/notes/${n.id}/edit`,
+            { case: row.case, text: box.value.trim(), flagged: flag.checked });
+          if (!res.ok) return showError(res);
+          editingNotes.delete(row.case);
+          toast("Note saved");
+          refresh();
+        } }, "Save"),
+        h("button", { class: "btn ghost small-btn", onclick: () => { editingNotes.delete(row.case); draw(); } }, "Cancel")));
+  };
+
   const draw = () => {
     const kids = [];
+    if (editingNotes.has(row.case) && !notes.some((n) => n.id === editingNotes.get(row.case)))
+      editingNotes.delete(row.case);
+    if (resolvingNotes.has(row.case) && !notes.some((n) => n.id === resolvingNotes.get(row.case)))
+      resolvingNotes.delete(row.case);
     if (notes.length) {
       kids.push(h("ul", { class: "notes" }, notes.map((n) => {
-        const meta = [n.flagged ? "Flagged for a look" : null, when(n.at),
+        if (editingNotes.get(row.case) === n.id) return h("li", {}, noteEditor(n));
+        if (resolvingNotes.get(row.case) === n.id) return h("li", {}, noteResolver(n));
+        const done = n.resolution || null;
+        const meta = [!done && n.flagged ? "Flagged for a look" : null, when(n.at),
           n.by ? `by ${n.by}` : null, n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
-        const li = h("li", {},
+        const li = h("li", done ? { class: "resolved" } : {},
           h("span", { class: "grow" }, n.text,
             h("small", { class: "muted" }, ` — ${meta}`),
-            runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null),
+            runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null,
+            done ? h("small", { class: "note-resolution" },
+              ` Addressed: ${done.text}` +
+              `${done.by ? ` — ${done.by}` : ""} · ${when(done.at)}`) : null),
+          done ? null : h("button", { class: "btn ghost small-btn", onclick: () => resolveNote(n, li) }, "Mark done"),
           h("button", { class: "btn ghost small-btn", onclick: () => editNote(n, li) }, "Edit"),
           h("button", { class: "btn ghost small-btn", onclick: async () => {
             const res = await post(`/smoke/notes/${n.id}/delete`, { case: row.case });
@@ -179,9 +247,9 @@ function notesBlock(row, refresh) {
         return li;
       })));
     }
-    const box = h("textarea", { class: "note-input", rows: "3",
+    const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-new",
       placeholder: "What do you see that the checks did not?" });
-    const flag = h("input", { type: "checkbox" });
+    const flag = h("input", { type: "checkbox", "data-field": "note-new-flag" });
     kids.push(
       h("label", { class: "field" }, h("span", {}, "Leave a note on this result"), box),
       h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
@@ -196,25 +264,35 @@ function notesBlock(row, refresh) {
     holder.replaceChildren(...kids);
   };
 
+  const noteResolver = (n) => {
+    const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-resolve",
+      placeholder: "What was done about it?" });
+    return h("span", { class: "grow" }, box,
+      h("div", { class: "btn-row" },
+        h("button", { class: "btn small-btn", onclick: async () => {
+          if (!box.value.trim()) { box.focus(); return toast("Say what was done about it first."); }
+          const res = await post(`/smoke/notes/${n.id}/resolve`,
+            { case: row.case, resolution: box.value.trim() });
+          if (!res.ok) return showError(res);
+          resolvingNotes.delete(row.case);
+          toast("Marked done");
+          refresh();
+        } }, "Mark it done"),
+        h("button", { class: "btn ghost small-btn", onclick: () => { resolvingNotes.delete(row.case); draw(); } }, "Cancel")));
+  };
+
+  const resolveNote = (n, li) => {
+    resolvingNotes.set(row.case, n.id);
+    li.replaceChildren(noteResolver(n));
+    const box = li.querySelector("textarea");
+    if (box) box.focus();
+  };
+
   const editNote = (n, li) => {
-    const box = h("textarea", { class: "note-input", rows: "3" });
-    box.value = n.text;
-    const flag = h("input", { type: "checkbox" });
-    flag.checked = !!n.flagged;
-    li.replaceChildren(
-      h("span", { class: "grow" }, box,
-        h("label", { class: "check" }, flag, h("span", {}, "Flagged for a look")),
-        h("div", { class: "btn-row" },
-          h("button", { class: "btn small-btn", onclick: async () => {
-            if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
-            const res = await post(`/smoke/notes/${n.id}/edit`,
-              { case: row.case, text: box.value.trim(), flagged: flag.checked });
-            if (!res.ok) return showError(res);
-            toast("Note saved");
-            refresh();
-          } }, "Save"),
-          h("button", { class: "btn ghost small-btn", onclick: draw }, "Cancel"))));
-    box.focus();
+    editingNotes.set(row.case, n.id);
+    li.replaceChildren(noteEditor(n));
+    const box = li.querySelector("textarea");
+    if (box) box.focus();
   };
 
   draw();
@@ -256,6 +334,18 @@ function caseRow(row, skipReasons, onNotes, inGroup = false) {
       kids.push(h("div", { class: "smoke-measures" },
         measures.map(([k, v]) => h("div", { class: "smoke-measure" },
           h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
+    // What it was given sits beside what it made, so the output can be
+    // judged against its inputs. In a comparison group the inputs are
+    // shared by every member and show once, at the group — the row does
+    // not repeat them. A case that is fed media whose run predates
+    // input recording says so in plain words.
+    if (!inGroup) {
+      const given = inputsBlock("What it was given", e.inputs);
+      if (given) kids.push(given);
+      else if (row.expects_inputs && e.inputs === undefined)
+        kids.push(h("p", { class: "small muted" },
+          "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
+    }
     // In a comparison group the latest outputs are already side by side
     // in the grid above; the row keeps the rest of the record (and the
     // failing run's kept outputs, which the grid does not show).
@@ -266,11 +356,17 @@ function caseRow(row, skipReasons, onNotes, inGroup = false) {
     if (reqBlock) kids.push(reqBlock);
     else kids.push(h("p", { class: "small muted" },
       "The prompt wasn't recorded for this run — only runs since prompts started being kept carry one."));
-    if ((e.fail_artifacts || []).length && e.fail_at && e.fail_at !== e.at) {
-      kids.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
+    // The failing run's inputs stay with its row even in a group — like
+    // its kept outputs, they are that run's own record, not the group's.
+    const failGiven = inputsBlock("What it was given (the failing run)", e.fail_inputs);
+    if (e.fail_at && e.fail_at !== e.at && ((e.fail_artifacts || []).length || failGiven)) {
+      if (failGiven) kids.push(failGiven);
+      if ((e.fail_artifacts || []).length)
+        kids.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
       const failReqBlock = requestBlock("What was asked (the failing run)", e.fail_request);
       if (failReqBlock) kids.push(failReqBlock);
-      else kids.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
+      else if ((e.fail_artifacts || []).length)
+        kids.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
     }
     if ((e.notProven || []).length)
       kids.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
@@ -373,6 +469,17 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes) {
   if (ask.prompt) askKids.push(h("p", { class: "small smoke-prompt" }, ask.prompt));
   if (ask.negative) askKids.push(h("p", { class: "small muted" }, `Not this: ${ask.negative}`));
   askKids.push(h("p", { class: "small muted" }, methodLine(ask)));
+  // The group's shared inputs: every member was fed the same media (the
+  // ask's pictures, mask and mesh are part of what makes the group), so
+  // they show once, here — the first member that recorded them stands
+  // for all, its copies being of the same fixtures. A group whose
+  // members all predate input recording says so in plain words; the
+  // member rows do not repeat either way.
+  const withInputs = rows.find((r) => r.entry && (r.entry.inputs || []).length);
+  if (withInputs) askKids.push(inputsBlock("What they were all given", withInputs.entry.inputs));
+  else if (rows.some((r) => r.expects_inputs && r.entry && r.entry.inputs === undefined))
+    askKids.push(h("p", { class: "small muted" },
+      "The reference media wasn't recorded for these runs — only runs since inputs started being kept carry it."));
   return h("details", { class: "smoke-group", "data-group": key, open: open || undefined },
     h("summary", {}, bits.join(" · ")),
     h("div", { class: "smoke-ask" }, askKids),
@@ -452,7 +559,8 @@ function smokePage(d, onNotes) {
       h("p", { class: "small muted" },
         "Smoke runs are real generations on this PC, one workflow or action at a time, judged by the studio's own checkers. " +
         "They run from the PC with dd smoke, or in the background when the card is idle. " +
-        "Each run keeps what it made, below, so a verdict can be checked by eye — and, folded beside it, " +
+        "Each run keeps what it was given and what it made, below, so a verdict can be checked by eye " +
+        "against both — and, folded beside it, " +
         "what was asked, so the result can be judged against its prompt. Cases that were asked the same " +
         "thing sit together in a comparison group, so the models can be judged against each other. If your eye disagrees " +
         "with a verdict, leave a note on the result, or flag it for a look."),
@@ -499,7 +607,8 @@ export async function smoke() {
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's
-  // place — open folds, focus and the scroll stay put (live.js).
+  // place — open folds, focus, the scroll and any half-typed note stay
+  // put (live.js); a draft never holds the beat back.
   const liveRefresh = async () => {
     const res = await get("/smoke");
     if (!res.ok) return;

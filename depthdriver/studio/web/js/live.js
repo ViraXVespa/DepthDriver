@@ -7,16 +7,18 @@
 // (jobs.js): plain polling. Each page that wants it returns a `refresh`
 // from its view (app.js registers it here); on a slow beat the refresh
 // re-fetches the page's own data and redraws, and `preserve` carries the
-// reader's place across the redraw — open folds and the scroll stay put.
+// reader's place across the redraw — open folds, the scroll, focus, and
+// any half-typed words stay put.
 //
 // A tick is skipped whenever updating could disturb the person: the tab
 // is hidden, a sheet is open, the person touched the page in the last
 // few seconds (tapped, typed, changed a field — the page counts as busy
-// until it has been still a little while), any words on the page are
-// half-typed (a field's text differs from what it started as, a flag box
-// ticked but not saved), or a kept output is playing or being looked at
-// in 3D. Skipping is always safe — the next tick is a few seconds
-// away — and nothing is ever redrawn over unsaved words.
+// until it has been still a little while), or a kept output is playing
+// or being looked at in 3D. Half-typed words are NOT a reason to skip:
+// preserve() snapshots every field the person has changed and writes it
+// back into the redrawn page, in the same field, with the caret where
+// it was — the update lands and the writing carries on through it.
+// Skipping is always safe anyway — the next tick is a few seconds away.
 
 let current = null;   // {fn, every, last} for the page on screen
 let inflight = false;
@@ -40,14 +42,10 @@ function sheetOpen() {
 }
 
 // True while redrawing could disturb the person (see the header note).
+// Half-typed words are not checked here on purpose: preserve() carries
+// them across a redraw, so they never hold an update back.
 function busy(root) {
   if (Date.now() - lastTouch < IDLE_MS) return true;
-  for (const f of root.querySelectorAll("textarea, input")) {
-    if (f.type === "checkbox" || f.type === "radio") { if (f.checked !== f.defaultChecked) return true; }
-    else if (f.tagName === "TEXTAREA" || ["", "text", "number", "search"].includes(f.type)) {
-      if (f.value !== f.defaultValue) return true;
-    }
-  }
   for (const m of root.querySelectorAll("audio, video")) if (!m.paused && !m.ended) return true;
   for (const d of root.querySelectorAll("details")) if (d.open && d.querySelector("canvas")) return true;
   return false;
@@ -146,15 +144,96 @@ function restoreFocus(root, snap) {
   if (el && document.activeElement !== el) el.focus({ preventScroll: true });
 }
 
+// ---- carrying half-typed words across a redraw ----------------------------
+// A redraw rebuilds every element, so a field the person has changed —
+// words typed but not saved, a box ticked but not sent — would come back
+// holding the page's fresh value and eat what they wrote. Instead, every
+// changed field is snapshotted before the redraw and written back into
+// its new copy after it: the same field (known the way a focusable
+// control is known — its region and its shape — or by the name its view
+// gave it in data-field, which wins), the same words, the same caret,
+// and focus staying in it if it had focus. A field the person has not
+// touched is never written back: the redraw's fresh value is the right
+// one for it. If the redraw removed the field altogether (the entry it
+// belonged to is gone), there is nothing to write back into — that is
+// the only way a draft can be lost, and the entry it was about went
+// with it.
+
+const FIELDS = "textarea, input";
+
+function fieldKeyOf(el) {
+  const named = el.getAttribute("data-field");
+  const shape = named || `${el.tagName}|${el.className}|${el.getAttribute("placeholder") || el.getAttribute("name") || ""}`;
+  return `${scopeOf(el)}|${shape}`;
+}
+
+// Changed means: words that differ from what the field started with, or
+// a tick that differs from the tick it started with. (A field the view
+// filled in itself — an editor opened on existing words — counts as
+// changed: those words are the person's to lose, so they are carried.)
+function fieldChanged(el) {
+  if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
+  if (el.tagName === "TEXTAREA" || ["", "text", "number", "search"].includes(el.type)) {
+    return el.value !== el.defaultValue;
+  }
+  return false;
+}
+
+function snapshotFields(root) {
+  const snaps = [];
+  const counts = new Map();
+  for (const el of root.querySelectorAll(FIELDS)) {
+    const key = fieldKeyOf(el);
+    const index = counts.get(key) || 0;
+    counts.set(key, index + 1);
+    if (!fieldChanged(el)) continue;
+    const snap = { key, index, active: document.activeElement === el, top: el.scrollTop || 0 };
+    if (el.type === "checkbox" || el.type === "radio") snap.checked = el.checked;
+    else {
+      snap.value = el.value;
+      try { snap.caret = [el.selectionStart, el.selectionEnd]; } catch (e) { snap.caret = null; }
+    }
+    snaps.push(snap);
+  }
+  return snaps;
+}
+
+function restoreFields(root, snaps) {
+  if (!snaps.length) return;
+  const byKey = new Map();
+  for (const el of root.querySelectorAll(FIELDS)) {
+    const key = fieldKeyOf(el);
+    if (!byKey.has(key)) byKey.set(key, []);
+    byKey.get(key).push(el);
+  }
+  for (const snap of snaps) {
+    const twins = byKey.get(snap.key) || [];
+    const el = twins[Math.min(snap.index, twins.length - 1)];
+    if (!el) continue;
+    if ("checked" in snap) { if (el.checked !== snap.checked) el.checked = snap.checked; }
+    else if (el.value !== snap.value) el.value = snap.value;
+    if (snap.top) el.scrollTop = snap.top;
+    if (snap.active) {
+      if (document.activeElement !== el) el.focus({ preventScroll: true });
+      if (snap.caret && el.setSelectionRange) {
+        try { el.setSelectionRange(snap.caret[0], snap.caret[1]); } catch (e) { /* some fields keep no caret */ }
+      }
+    }
+  }
+}
+
 // Run fn() (which redraws root's contents) with the reader's place kept:
 // folds that were open stay open, folds that were shut stay shut, focus
-// lands back on the same control, and the scroll does not move.
+// lands back on the same control, half-typed words land back in the
+// field they were typed in, and the scroll does not move.
 export async function preserve(root, fn) {
   const folds = snapshotFolds(root);
   const focus = snapshotFocus(root);
+  const fields = snapshotFields(root);
   const y = window.scrollY;
   await fn();
   restoreFolds(root, folds);
+  restoreFields(root, fields);
   restoreFocus(root, focus);
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
 }

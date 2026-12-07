@@ -9,8 +9,8 @@
   "class_type": "CLIPTextEncode",
   "inputs": {
    "clip": [
-    "1",
-    1
+    "9",
+    0
    ],
    "text": ""
   }
@@ -19,8 +19,8 @@
   "class_type": "CLIPTextEncode",
   "inputs": {
    "clip": [
-    "1",
-    1
+    "9",
+    0
    ],
    "text": ""
   }
@@ -50,7 +50,7 @@
  "6": {
   "class_type": "KSampler",
   "inputs": {
-   "cfg": 7.0,
+   "cfg": 1.0,
    "denoise": 1.0,
    "latent_image": [
     "5",
@@ -68,10 +68,10 @@
     "4",
     0
    ],
-   "sampler_name": "dpmpp_3m_sde",
-   "scheduler": "exponential",
+   "sampler_name": "lcm",
+   "scheduler": "simple",
    "seed": 1,
-   "steps": 50
+   "steps": 8
   }
  },
  "7": {
@@ -95,6 +95,14 @@
     0
    ],
    "filename_prefix": "dd/stable-audio-3"
+  }
+ },
+ "9": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "t5gemma_b_b_ul2.safetensors",
+   "device": "cpu",
+   "type": "stable_audio"
   }
  }
 }
