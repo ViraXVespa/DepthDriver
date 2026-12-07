@@ -1398,6 +1398,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "the pre-recording run does not word its missing inputs"
         pg.wait_for_timeout(300)
         pg.screenshot(path=str(shots / "56-real-smoke-inputs.png"))
+        # Leave the page on Home, where the next step expects to start:
+        # it navigates to the Smoke page itself, and a hash-only "goto"
+        # from the Smoke page would not even reload it — the comparison
+        # step would read this step's payload until the next live beat.
+        pg.goto(base + "/")
+        pg.wait_for_selector(".tile")
     r.step("real mode: the Smoke page shows what each run was given, beside what it made", real_smoke_inputs)
 
     def real_smoke_compare():
