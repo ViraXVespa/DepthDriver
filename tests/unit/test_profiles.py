@@ -52,11 +52,11 @@ class Fit(unittest.TestCase):
         self.p16 = profiles.all_profiles()["16gb"]
 
     def test_16gb_matches_the_measured_labels(self):
-        # docs/VRAM.md: Hi3D 11,267 MiB "Yes", Qwen3-VL 12,502 and Direct3D-V3 12,233 "Yes, tight".
+        # docs/VRAM.md: Hi3D 11,267 MiB "Yes", Qwen3-VL 12,502 "Yes, tight", Direct3D-V3 8,889 "Yes".
         state = lambda wid: profiles.fit(self.p16, catalog.workflow(wid))["state"]
         self.assertEqual(state("hi3d-int8"), "fits")
         self.assertEqual(state("qwen3-vl-int8"), "tight")
-        self.assertEqual(state("direct3d-v3-1536"), "tight")
+        self.assertEqual(state("direct3d-v3-1536"), "fits")
         self.assertEqual(state("qwen-bf16"), "heavy")
         self.assertEqual(state("krea2-turbo"), "unknown")
 

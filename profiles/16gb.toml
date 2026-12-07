@@ -24,7 +24,7 @@ edit = "Same model as still."
 multi-ref-still = "The only multi-reference setup. Estimated 6-8 GB; more reference pictures use more."
 review = "Measured 12,502 MiB: fits, tight. Free it after a review batch."
 mesh = "Measured 7,494 MiB from one front picture."
-refine = "Measured 11,267 MiB for the 512-1024-1536 chain. Direct3D-V3 (12,233 MiB) also fits, tighter."
+refine = "Measured 11,267 MiB for the 512-1024-1536 chain. Direct3D-V3 (8,889 MiB, int8 route) also fits."
 video = "Estimated 10-14 GB at low resolution, short clips, encoder on the CPU. Wan 14B does not fit."
 audio = "Measured 1,830 MiB."
 

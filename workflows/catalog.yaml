@@ -309,7 +309,13 @@ workflows:
   port: M5
   models: {plain: Direct3D-V3 stage 1536 int8}
   family: direct3d
-  vram_mib: 12233
+  vram_mib: 8889
+  note: >-
+    Live-confirmed 2026-12-07 on the 16 GB reference card through dd's own refine driver: a real coarse mesh plus
+    picture refined to a 159 MB .glb at the 1536 stage, peak 8,889 MiB. The weights are the int8 checkpoints the
+    node pack keeps in its own models folder (hash-verified against MostAadTech/Direct3D-V3-int8); the earlier
+    12,233 MiB figure predates that route. The workflow runs the pack's current nodes; the pack's legacy file
+    nodes saved the mesh but reported no output dd could collect (issue #149).
   inputs: [DD:image, DD:mesh, DD:save, DD:seed, DD:steps]
 - id: scunet-denoise
   kind: denoise
