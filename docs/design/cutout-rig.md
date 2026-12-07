@@ -5,15 +5,25 @@ rig: named parts as full-canvas aligned layers, plus the parts data an
 engine needs to pose them. Built in the M7 pass (the spec item
 `cutout-rig`): the studio's **Cut into a 2D rig** action on a character's
 animation step, the `sam3-segment` workflow, and the assembly in
-`depthdriver/drivers/cutout.py`. Two details the build settled where
-this note was silent: the completion runs on the full canvas (the part's
-visible pixels on the flat key colour), so alignment holds by
-construction rather than by re-registering a crop; and the pivot guess
-is the part's visible pixel nearest the whole figure's centre — joints
-sit toward the body core, so it is a starting point to nudge, not a
-measurement. The parts data is `parts.json` (`dd.cutout/1`): each part's
-file, draw order, box and pivot, plus the rest layer at the back — the
-shape an engine importer (Godot Skeleton2D first) reads.
+`depthdriver/drivers/cutout.py`. Details the build settled where this
+note was silent, two of them corrected by live runs after the first
+draft: the completion runs on a crop around the part (its found box
+grown by three fifths) and is pasted back at its offset, so alignment
+holds by construction — a full-canvas run let the edit model compose a
+new picture in the empty space instead of finishing the part; the
+completion instruction reaches the model alone, the way review's
+checklist does, because a step recipe's identity words ("one human
+character, full body") contradict the ask and the model obeyed them by
+erasing a robot's torso; and the pivot guess is the part's visible
+pixel nearest the whole figure's centre — joints sit toward the body
+core, so it is a starting point to nudge, not a measurement. The parts
+data is `parts.json` (`dd.cutout/1`): each part's file, draw order, box
+and pivot, plus the rest layer at the back — the shape an engine
+importer (Godot Skeleton2D first) reads. The report names the model's
+misses rather than hiding them: a part the finder leaves with no (or
+only a speck of) pixels of its own is flagged as mostly invention, and
+a completion that comes back as bare key colour is flagged as failed,
+its layer holding the visible part only.
 
 The recipe is recorded from the SpriteKiln audit (2026-12-06, its
 workflow 27). SpriteKiln is GPL v3.0 — ideas, approaches and model

@@ -181,6 +181,14 @@ class BuildRig(unittest.TestCase):
         self.assertEqual(report["parts"][0]["visible_px"], 0)
         self.assertTrue(report["parts"][1]["completed"])
 
+    def test_a_part_with_only_a_speck_of_its_own_is_named(self):
+        with mock.patch.dict(RAW, {"inner": (45, 35, 55, 45), "outer": (48, 30, 62, 80)}):
+            report = self.build(FakeRunner(), parts=["inner", "outer"])
+        self.assertEqual(report["status"], "partial")
+        self.assertTrue(any("pixels of its own" in p and "mostly" in p for p in report["problems"]),
+                        report["problems"])
+        self.assertTrue(0 < report["parts"][0]["visible_px"] < 64)
+
     def test_an_opaque_picture_with_no_key_ground_is_refused(self):
         flat = self.tmp / "flat.png"
         Image.new("RGB", (60, 60), (240, 240, 240)).save(flat)
