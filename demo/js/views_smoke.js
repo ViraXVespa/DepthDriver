@@ -223,14 +223,19 @@ function notesBlock(row, refresh) {
 
 // ---- one case -------------------------------------------------------------------------
 
-function caseRow(row, skipReasons, refresh) {
+// A case row's heading: its name and its badges. Built on its own so a
+// note save can rewrite just the heading (and the notes block) of the row
+// it touched, instead of redrawing the page (see smoke() below).
+function rowHead(row) {
+  return h("div", { class: "row between" }, h("b", {}, row.label),
+    h("span", { class: "row" },
+      row.flagged ? h("span", { class: "badge flagged" }, "Flagged for a look") : null,
+      h("span", { class: "badge " + row.state }, stateWord(row.state))));
+}
+
+function caseRow(row, skipReasons, onNotes) {
   const e = row.entry;
-  const kids = [
-    h("div", { class: "row between" }, h("b", {}, row.label),
-      h("span", { class: "row" },
-        row.flagged ? h("span", { class: "badge flagged" }, "Flagged for a look") : null,
-        h("span", { class: "badge " + row.state }, stateWord(row.state)))),
-  ];
+  const kids = [rowHead(row)];
   if (row.state === "skipped" && row.case && skipReasons[row.case])
     kids.push(h("p", { class: "small muted" }, skipReasons[row.case]));
   else if (STATE_NOTES[row.state])
@@ -266,20 +271,63 @@ function caseRow(row, skipReasons, refresh) {
       kids.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
         h("ul", { class: "small" }, e.notProven.map((t) => h("li", {}, t)))));
   }
-  if (row.case) kids.push(notesBlock(row, refresh));
+  if (row.case) kids.push(notesBlock(row, () => onNotes(row.case)));
   return h("div", { class: "card smoke-row", "data-case": row.case || "" }, kids);
 }
 
-function group(title, rows, skipReasons, open, refresh) {
-  return h("details", { class: "card verify-group", open: open || undefined },
-    h("summary", {}, `${title} · ${rows.length}`),
-    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, refresh))));
+// ---- categories: the cases grouped by what they test ---------------------------
+// Workflow cases group under the kind of work their setup does (the words
+// the studio already uses for setup kinds), the hand-declared action cases
+// under Studio actions, and the model files under their own heading. The
+// grouping derives from the registry the page already has — no second
+// taxonomy. Each heading carries its own counts; the coverage summary at
+// the top stays global.
+
+const KIND_WORDS = { still: "Pictures", edit: "Changing pictures", "multi-ref-still": "Pictures from several references",
+  review: "Checking pictures", mesh: "3D models", refine: "Refining 3D", inpaint: "Masked fixes",
+  denoise: "Denoising", tile: "Tiles", "wang-tile": "Tile edges", frames: "Flat frames", video: "Video", audio: "Sound" };
+const KIND_ORDER = ["still", "edit", "multi-ref-still", "inpaint", "denoise", "review",
+  "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video"];
+
+function kindOf(row) {
+  const id = String(row.case || "").replace(/^workflow:/, "");
+  return ((app.info || {}).registry?.setups?.[id] || {}).kind || "";
 }
 
-function smokePage(d, refresh) {
+function category(key, label, rows, skipReasons, open, onNotes) {
+  const passed = rows.filter((r) => r.state === "pass").length;
+  const failed = rows.filter((r) => r.state === "fail").length;
+  const bits = [`${label} · ${rows.length}`];
+  if (passed) bits.push(`${passed} passed`);
+  if (failed) bits.push(`${failed} failed`);
+  return h("details", { class: "card verify-group", "data-group": key, open: open || undefined },
+    h("summary", {}, bits.join(" · ")),
+    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, onNotes))));
+}
+
+function smokePage(d, onNotes) {
   const pct = d.total ? Math.round((100 * d.covered) / d.total) : 100;
   const chipFor = (state, word) => (d.counts[state]
     ? h("span", { class: "chip" }, `${d.counts[state]} ${word}`) : null);
+  const byKind = new Map();
+  for (const row of d.workflows) {
+    const k = kindOf(row);
+    if (!byKind.has(k)) byKind.set(k, []);
+    byKind.get(k).push(row);
+  }
+  const kinds = [...KIND_ORDER.filter((k) => byKind.has(k)),
+    ...[...byKind.keys()].filter((k) => !KIND_ORDER.includes(k)).sort()];
+  const cats = [];
+  let opened = false;
+  for (const k of kinds) {
+    cats.push(category(`kind:${k || "other"}`, KIND_WORDS[k] || "Other workflows",
+      byKind.get(k), d.skip_reasons || {}, !opened, onNotes));
+    opened = true;
+  }
+  if (d.actions.length) {
+    cats.push(category("actions", "Studio actions", d.actions, d.skip_reasons || {}, !opened, onNotes));
+    opened = true;
+  }
   return h("div", {},
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, `${d.covered} of ${d.total} covered by a passing run`),
@@ -297,9 +345,8 @@ function smokePage(d, refresh) {
         chipFor("no-prompt", "prompt not recorded, redo queued"),
         chipFor("unjudged", "ran, unjudged"), chipFor("interrupted", "interrupted"),
         chipFor("skipped", "skipped"), chipFor("missing", "no workflow saved"))),
-    group("Workflows", d.workflows, d.skip_reasons || {}, true, refresh),
-    group("Actions", d.actions, d.skip_reasons || {}, false, refresh),
-    h("details", { class: "card verify-group" },
+    cats,
+    h("details", { class: "card verify-group", "data-group": "models" },
       h("summary", {}, `Model files · ${d.models.length}`),
       h("div", { class: "list" }, d.models.map((m) => h("div", { class: "card smoke-row" },
         h("div", { class: "row between" }, h("b", {}, m.file),
@@ -309,21 +356,40 @@ function smokePage(d, refresh) {
 
 export async function smoke() {
   const holder = h("div");
-  const refresh = async () => {
+  // A note save (or edit, or removal) rewrites only its own row — the
+  // heading and the notes block — from a fresh read. It used to redraw
+  // the whole page: the rebuild destroyed the control that had focus
+  // (focus fell to the page body) and, together with the toast's
+  // room-making, the page leapt. Now nothing outside the row is touched,
+  // the scroll never moves, and focus lands back in the row's new note
+  // box — the same place it was. The header counts catch up on the next
+  // live beat, like everything else.
+  const updateCase = async (caseId) => {
     const res = await get("/smoke");
-    holder.replaceChildren(res.ok ? smokePage(res.data, refresh) : errorBox(res.data));
+    if (!res.ok) return;
+    const fresh = [...res.data.workflows, ...res.data.actions].find((r) => r.case === caseId);
+    const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
+    if (!fresh || !rowEl) return;
+    const hadFocus = rowEl.contains(document.activeElement);
+    if (rowEl.firstElementChild) rowEl.firstElementChild.replaceWith(rowHead(fresh));
+    const notesEl = rowEl.querySelector(".smoke-notes");
+    if (notesEl) notesEl.replaceWith(notesBlock(fresh, () => updateCase(caseId)));
+    if (hadFocus) {
+      const box = rowEl.querySelector(".smoke-notes textarea");
+      if (box) box.focus({ preventScroll: true });
+    }
   };
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's
-  // place — open folds and the scroll stay put (live.js).
+  // place — open folds, focus and the scroll stay put (live.js).
   const liveRefresh = async () => {
     const res = await get("/smoke");
     if (!res.ok) return;
-    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, refresh)));
+    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, updateCase)));
   };
   const res = await get("/smoke");
   if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
-  holder.append(smokePage(res.data, refresh));
+  holder.append(smokePage(res.data, updateCase));
   return { title: "Smoke", node: holder, tab: "smoke", back: "#/", refresh: liveRefresh, refreshSeconds: 4 };
 }
