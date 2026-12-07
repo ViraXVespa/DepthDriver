@@ -2355,6 +2355,8 @@ class Backend:
         """The subject's proportion measures, as `drivers/proportion.gates_for` reads them.
 
         The step's own section data lists them first; the step's recipe lists them otherwise.
+        Section data written by the form lists the picked measure names, with their allowed
+        ranges in the sibling `bands` group; authored rows ({id, view, min, max}) pass as-is.
         None when the subject lists no measures anywhere — measuring needs bounds to check against.
         A measures list that names an unknown measure or a missing bound is refused in plain words.
         """
@@ -2368,12 +2370,16 @@ class Backend:
                 spec = {"measures": fields["measures"]}
                 if isinstance(fields.get("deltas"), dict):
                     spec["deltas"] = fields["deltas"]
+                if isinstance(fields.get("bands"), dict):
+                    spec["bands"] = fields["bands"]
             else:
                 recipe = self.game.recipe(doc["type"], step) or {}
                 if isinstance(recipe.get("measures"), list):
                     spec = {"measures": recipe["measures"]}
                     if isinstance(recipe.get("deltas"), dict):
                         spec["deltas"] = recipe["deltas"]
+                    if isinstance(recipe.get("bands"), dict):
+                        spec["bands"] = recipe["bands"]
         if spec is None:
             return None
         try:
