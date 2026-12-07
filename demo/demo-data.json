@@ -9224,6 +9224,7 @@
       "workflow:qwen-bf16-edit": "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 edit case covers the Qwen rigging on the card."
     },
     "total": 66,
+    "vl_flagged": 0,
     "workflows": [
       {
         "case": "workflow:qwen-int8",
