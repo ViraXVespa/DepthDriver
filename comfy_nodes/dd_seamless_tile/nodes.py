@@ -128,13 +128,18 @@ class DDSeamlessVAEDecode:
             return (vae.decode(latent),)
         padded = wrap_pad(latent, int(pad))
         image = vae.decode(padded)
+        # A ComfyUI picture is [batch, height, width, channels] — not the
+        # latent's [batch, channels, height, width]. The height is the
+        # third-from-last axis and the width the second-from-last; reading
+        # them as the last two axes (the latent's layout) crops the width by
+        # the vertical amount and leaves the padded height in the picture.
+        ih, iw = int(image.shape[-3]), int(image.shape[-2])
         py, px = crop_amounts((int(padded.shape[-2]), int(padded.shape[-1])),
-                              (int(image.shape[-2]), int(image.shape[-1])), int(pad))
+                              (ih, iw), int(pad))
         if py or px:
-            target = (int(image.shape[-2]) - 2 * py, int(image.shape[-1]) - 2 * px)
-            top, left, height, width = centre_crop_hw(
-                (int(image.shape[-2]), int(image.shape[-1])), target)
-            image = image[..., top:top + height, left:left + width]
+            target = (ih - 2 * py, iw - 2 * px)
+            top, left, height, width = centre_crop_hw((ih, iw), target)
+            image = image[..., top:top + height, left:left + width, :]
         return (image.contiguous(),)
 
 
