@@ -385,9 +385,12 @@ def _action_verdict(case, studio: _Studio, result: dict) -> tuple[dict, list[Pat
         return verdicts.judge_mesh(root / glb), [root / glb]
     outs = result.get("outs") or [a["path"] for a in result.get("added") or [] if a.get("path")]
     if not outs:
-        return {"verdict": "fail", "measurements": {}, "problems": ["the action saved no picture"], "notProven": []}, []
+        what = "sound" if case.judge == "audio" else "picture"
+        return {"verdict": "fail", "measurements": {}, "problems": [f"the action saved no {what}"], "notProven": []}, []
     kept = [root / o for o in outs]
     first = kept[0]
+    if case.judge == "audio":
+        return verdicts.judge_audio(first), kept
     if case.judge == "tile":
         judged = verdicts.judge_tile(first)
         seam = result.get("seam") or {}

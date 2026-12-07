@@ -250,7 +250,8 @@ def _action_case(decl: dict) -> Case:
     workflows = tuple(w["id"] for w in catalog.workflows() if kind and w["kind"] == kind and w.get("file"))
     models = tuple(sorted({f for w in catalog.workflows() if w["id"] in workflows
                            for f in (w.get("models") or {}).get("files") or []}))
-    judge = {"tile": "tile", "wang": "wang", "body": "mesh", "smooth": "mesh"}.get(action, "picture")
+    judge = {"tile": "tile", "wang": "wang", "body": "mesh", "smooth": "mesh",
+             "sound": "audio"}.get(action, "picture")
     run = {"action": action, "type": str(decl["type"]), "step": str(decl["step"]),
            "args": dict(decl.get("args") or {}), "data": dict(decl.get("data") or {}),
            "setup": list(decl.get("setup") or [])}
