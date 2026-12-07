@@ -232,6 +232,20 @@ class Plan(Base):
         p = R.plan(self.game, "still", type_id="coin", step="art", mask=Path("m.png"), seed=1)
         self.assertEqual(p.uploads, [])
 
+    def test_wang_tile_plan_fills_both_materials_and_the_mask(self):
+        p = R.plan(self.game, "wang-tile", type_id="coin", step="art", workflow="wang-masked-edit",
+                   images=[Path("grass.png"), Path("stone.png")], mask=Path("mask-03.png"), seed=7,
+                   adjust="Where the mask is white the material is stone.")
+        self.assertEqual(p.workflow["id"], "wang-masked-edit")
+        self.assertEqual([u.name for u in p.uploads], ["grass.png", "stone.png", "mask-03.png"])
+        loaders = {n["inputs"]["image"] for _nid, n in W.by_class(p.api, "LoadImage")}
+        self.assertEqual(loaders, {"grass.png", "stone.png"})
+        mask_loader = W.by_class(p.api, "LoadImageMask")[0][1]
+        self.assertEqual(mask_loader["inputs"]["image"], "mask-03.png")
+        self.assertEqual(len(W.by_class(p.api, "SetLatentNoiseMask")), 1)
+        prompt = W.by_title(p.api, "DD:prompt")[1]["inputs"]["prompt"]
+        self.assertIn("stone", prompt)
+
     def test_unknown_setting_is_plain_words(self):
         with self.assertRaisesRegex(R.RunError, "unknown setting cfg"):
             R.plan(self.game, "still", type_id="coin", step="art", settings={"cfg": 7})
