@@ -52,8 +52,10 @@ dd smoke --watch --idle-seconds 300 # a longer quiet window before starting
 
 The watch is the long-running form: it stays resident on the machine that
 hosts ComfyUI and works through the owed cases (never run, stale, failed,
-interrupted) whenever nothing else is using the card, so coverage fills in
-on its own while the machine would otherwise sit idle.
+interrupted — and, at the very back of the queue, cases owed a redo
+because their last run recorded no prompt) whenever nothing else is using
+the card, so coverage fills in on its own while the machine would
+otherwise sit idle.
 
 - **Idle-gated starts.** A case starts only after ComfyUI has been
   continuously quiet — empty queue, and no new foreign prompts appearing in
@@ -145,6 +147,17 @@ changed since its last pass. `dd smoke --coverage` (and the MCP
 covered, failed, unjudged, stale, never run, or no case — so implementing a
 new model and seeing exactly what is untested is the same screen.
 
+One more state: **prompt not recorded — redo queued**. A run also records
+what was asked (see "Kept outputs"), and a fresh entry without that record
+— every entry from before recording landed — is owed a redo even when it
+passed, so its result can be judged against its prompt. The redo sits at
+the back of the queue by design: the scheduler ranks never-run and
+interrupted cases first, then failed and stale, and prompt-redos last, in
+both a plain sweep and the watch. Once the redo runs, the new entry
+carries its prompt and the state clears on its own. (A failing or
+interrupted run keeps its own state — it is already owed a re-run, and
+that re-run records the prompt too.)
+
 The ledger's peaks have a landing step, too: `dd smoke --vram` prints, per
 workflow, what the catalog says (`vram_mib`, or the estimate while nothing is
 measured) next to what this machine's smoke runs measured, and flags where
@@ -175,6 +188,27 @@ A review case's output is the model's answer, kept as a text file. Ledger
 entries reference the kept files by paths relative to the ledger's home, so
 older readers are unaffected — the references are additive fields.
 
+## What was asked
+
+A kept output can only be judged against the request that produced it, so
+each run also records the request in its ledger entry (`request`, with
+`fail_request` kept for the failing run under the same rule as the failing
+outputs): the prompt and negative prompt **verbatim as sent**, plus the
+seed, size, workflow and model files, and the other settings that reached
+the workflow. For workflow cases the record comes from the run driver's
+plan — what compose() actually composed — and for action cases from the
+handler's own record of what it sent (the composed prompt, not the recipe
+text it was derived from; setup jobs' requests ride along). A review
+case's request is its question. Runs that send no text prompt (a mesh
+build, a seamless Wang) record their action and arguments instead — that
+is what was asked, for those.
+
+Nothing is reconstructed after the fact: the record is captured at send
+time or not at all. Entries recorded before this landed carry no request,
+and the Smoke page says so plainly next to their outputs — it never
+guesses a prompt from the workflow file, whose text may have changed
+since. Those entries are the ones coverage flags for a redo (above).
+
 ## The studio page
 
 The studio's **Smoke** page (in the console row next to Build, Coverage and
@@ -186,6 +220,14 @@ themselves. Pictures are shown in the page, meshes open in the 3D viewer,
 sound and video play in place, a review answer can be read, and anything
 else downloads. A kept file that has been removed by hand shows as a note,
 not a broken picture.
+
+Beside each run's outputs sits **What was asked**: a fold, closed by
+default, holding the recorded request — the prompt (and negative) and the
+seed, size, setup and settings behind it. It stays folded until someone
+opens it; no part of the prompt shows in a summary line. The failing run
+keeps its own fold. A run with no recorded request gets a plain line
+saying the prompt wasn't recorded for it, and the case wears the
+"prompt not recorded — redo queued" badge until its redo lands.
 
 The page is a viewer: runs still start from `dd smoke` (or the background
 watcher), because a run needs the card to itself in a way a page visit

@@ -469,7 +469,10 @@ class McpCase(unittest.TestCase):
         entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
                  "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 33.9,
                  "vram_mib": 9059, "fingerprint": case.fingerprint,
-                 "measurements": {}, "problems": [], "notProven": []}
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                             "size": [512, 512], "workflow": "klein-base-4b",
+                             "models": [], "settings": {}}}
         with tempfile.TemporaryDirectory() as td:
             ledger_file = Path(td) / "smoke.json"
             ledger_mod.record(case.id, entry, ledger_file)

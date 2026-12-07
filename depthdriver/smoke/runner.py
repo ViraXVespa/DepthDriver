@@ -23,6 +23,7 @@ from depthdriver.config.load import load_game
 
 from . import artifacts as artifacts_mod
 from . import cases as cases_mod
+from . import coverage as coverage_mod
 from . import fixtures, ledger as ledger_mod, schedule as schedule_mod, verdicts
 
 JOB_TIMEOUT = 1800
@@ -115,6 +116,50 @@ def wait_for_idle(client, wait_s: float, progress) -> bool:
         time.sleep(15)
 
 
+# ---- what was asked: the request record ------------------------------------------------
+# A kept output can only be judged against the request that produced it, so
+# every run records what was actually sent — from the run driver's Plan (the
+# composed prompt, verbatim, and the settings that reached the workflow) or,
+# for an action, from the job result's `used` entries (the handler's own
+# record of the same facts). Nothing here reads a recipe or a workflow file
+# after the fact: if it was not captured at send time, it is not recorded.
+
+def _request_from_plan(case, plan) -> dict:
+    used = plan.used or {}
+    size = None
+    if used.get("width") is not None and used.get("height") is not None:
+        size = [used["width"], used["height"]]
+    return {"prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
+            "seed": used.get("seed"), "size": size,
+            "workflow": plan.workflow.get("id"),
+            "models": list((plan.workflow.get("models") or {}).get("files") or []),
+            "settings": {k: v for k, v in used.items() if k not in ("seed", "width", "height")}}
+
+
+def _request_from_result(spec: dict, result: dict, setups: list | None = None) -> dict:
+    """An action case's request, from the job result: the first `used`
+    entry is the judged output's own record (later pictures in one job
+    share its composition). Actions that send no text prompt (a mesh
+    build) record their action and args, plus any setup jobs' requests —
+    that is what was asked, honestly, for those."""
+    used = result.get("used") or []
+    first = used[0] if used and isinstance(used[0], dict) else {}
+    settings = dict(first.get("settings") or {})
+    size = None
+    if settings.get("width") is not None and settings.get("height") is not None:
+        size = [settings.pop("width"), settings.pop("height")]
+    seed = first.get("seed")
+    if seed is None:
+        seed = result.get("seed")
+    req = {"action": spec["action"], "args": dict(spec.get("args") or {}),
+           "prompt": first.get("prompt"), "negative": first.get("negative"),
+           "seed": seed, "size": size, "workflow": first.get("workflow"),
+           "models": [], "settings": settings}
+    if setups:
+        req["setups"] = setups
+    return req
+
+
 # ---- workflow cases -------------------------------------------------------------------
 
 def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
@@ -140,7 +185,18 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
             note = folder / "reply.txt"
             note.write_text(reply.strip() + "\n", encoding="utf-8")
             outs = [note]
-        return verdicts.judge_review(reply), outs
+        # The ask is the request, verbatim — the review driver sends the
+        # given prompt unchanged (drivers/run.py forces it), with the test
+        # card as its picture.
+        from depthdriver.core import catalog
+
+        row = catalog.workflow(spec["workflow"]) or {}
+        verdict = verdicts.judge_review(reply)
+        verdict["request"] = {"prompt": spec["prompt"], "negative": None, "seed": None,
+                              "size": None, "workflow": spec["workflow"],
+                              "models": list((row.get("models") or {}).get("files") or []),
+                              "settings": {}}
+        return verdict, outs
     plan = runner.run(game, spec["driver_kind"], client=client, dest=folder,
                       workflow=spec["workflow"], type_id="item", step="art",
                       seed=cases_mod.SEED, images=images or None,
@@ -149,22 +205,28 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
                       seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
                       cancelled=cancelled)
     out = plan.dest
+    request = _request_from_plan(case, plan)
+
+    def done(verdict: dict, outs: list) -> tuple[dict, list]:
+        verdict["request"] = request
+        return verdict, outs
+
     if case.judge == "tile":
-        return verdicts.judge_tile(out, expect_size=spec["size"]), [out]
+        return done(verdicts.judge_tile(out, expect_size=spec["size"]), [out])
     if case.judge == "guide":
-        return verdicts.judge_guide(fixture_paths["guide"], out), [out]
+        return done(verdicts.judge_guide(fixture_paths["guide"], out), [out])
     if case.judge == "mesh":
-        return verdicts.judge_mesh(out), [out]
+        return done(verdicts.judge_mesh(out), [out])
     if case.judge == "audio":
-        return verdicts.judge_audio(out), [out]
+        return done(verdicts.judge_audio(out), [out])
     if case.judge == "video":
         made = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
         if made:
-            return {"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
-                    "problems": [], "notProven": ["Whether the video plays or looks right — no automatic check judges video yet."]}, made
-        return {"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
-                "notProven": []}, []
-    return verdicts.judge_picture(out, expect_size=spec["size"]), [out]
+            return done({"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
+                         "problems": [], "notProven": ["Whether the video plays or looks right — no automatic check judges video yet."]}, made)
+        return done({"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
+                     "notProven": []}, [])
+    return done(verdicts.judge_picture(out, expect_size=spec["size"]), [out])
 
 
 # ---- action cases (through the studio API, the way a person drives it) ---------------
@@ -342,11 +404,14 @@ def _run_action_case(case, studio: _Studio) -> tuple[dict, list[Path]]:
         section = stored.setdefault("sections", {}).setdefault(spec["step"], {}).setdefault("data", {})
         section.update(spec["data"])
         studio.api.b.store.save(stored, propagate=False)
+    setup_requests: list[dict] = []
     for setup in spec["setup"]:
         job = studio.run_job(sid, setup["run"], spec["step"], dict(setup.get("args") or {}))
         result = job.get("result") or {}
         if not result.get("ok"):
             raise SmokeError(f"setup {setup['run']} reported not-ok: {result.get('reason') or 'no reason given'}")
+        setup_requests.append(_request_from_result(
+            {"action": setup["run"], "args": dict(setup.get("args") or {})}, result))
         if setup.get("approve"):
             added = result.get("added") or []
             if not added:
@@ -354,7 +419,10 @@ def _run_action_case(case, studio: _Studio) -> tuple[dict, list[Path]]:
             view = setup["approve"] if isinstance(setup["approve"], str) else None
             studio.approve(sid, added[0]["path"], view=view)
     job = studio.run_job(sid, spec["action"], spec["step"], dict(spec["args"]))
-    return _action_verdict(case, studio, job.get("result") or {})
+    result = job.get("result") or {}
+    verdict, outs = _action_verdict(case, studio, result)
+    verdict["request"] = _request_from_result(spec, result, setup_requests)
+    return verdict, outs
 
 
 # ---- the sweep -------------------------------------------------------------------------
@@ -394,7 +462,10 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         else:
             runnable.append(case)
     unscheduled = schedule_mod.count_changes(runnable)
-    ordered = schedule_mod.schedule(runnable)
+    # Order by owed-ness first (never-run ahead of prompt-redos), then by
+    # model footprint — the states come from the ledger as it stands now.
+    states = {c.id: coverage_mod.case_state(c, ledger_mod.load(ledger_file)) for c in runnable}
+    ordered = schedule_mod.schedule(runnable, states=states)
     changes = schedule_mod.count_changes(ordered)
     for case in ordered:
         if not wait_for_idle(client, wait_s, progress):
@@ -430,10 +501,20 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         entry = {"at": at, **machine, "verdict": verdict["verdict"],
                  "seconds": round(time.time() - started, 1), "vram_mib": poll.peak_mib(),
                  "fingerprint": case.fingerprint, "measurements": verdict.get("measurements") or {},
-                 "problems": verdict.get("problems") or [], "notProven": verdict.get("notProven") or []}
+                 "problems": verdict.get("problems") or [], "notProven": verdict.get("notProven") or [],
+                 "request": verdict.get("request")}
         # Keep the outputs the verdict was based on before the next sweep's
         # scratch game wipes them; the entry references the kept files.
         prev = (ledger_mod.load(ledger_file).get("cases") or {}).get(case.id)
+        # The failing run's request is kept under the same rule as its
+        # outputs: a fail sets it, a pass clears it, and a run that judged
+        # nothing (unjudged, interrupted) leaves the kept one in place.
+        if verdict["verdict"] == "fail":
+            entry["fail_request"] = verdict.get("request")
+        elif verdict["verdict"] == "pass":
+            entry["fail_request"] = None
+        else:
+            entry["fail_request"] = (prev or {}).get("fail_request")
         entry.update(artifacts_mod.keep(case.id, outputs, verdict["verdict"], prev,
                                         at=at, ledger_file=ledger_file))
         ledger_mod.record(case.id, entry, ledger_file)

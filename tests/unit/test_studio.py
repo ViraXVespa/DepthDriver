@@ -1077,9 +1077,13 @@ class Guards(unittest.TestCase):
         seed = next(i[k] for i in inputs for k in ("seed", "noise_seed") if k in i)
         steps = next(i["steps"] for i in inputs if "steps" in i)
         self.assertEqual((seed, steps), (42, 9))
-        # The seed and the settings that reached the workflow are on the job and on the result.
+        # The seed and the settings that reached the workflow are on the job and on the
+        # result — and so is what was asked: the composed prompt and negative, verbatim,
+        # with the workflow that ran (the smoke runner records exactly this).
         self.assertEqual(job["result"]["used"],
-                         [{"path": job["result"]["outs"][0], "seed": 42, "settings": {"steps": 9}}])
+                         [{"path": job["result"]["outs"][0], "seed": 42, "settings": {"steps": 9},
+                           "prompt": "One shiny coin. One coin, centered. Look sample",
+                           "negative": "text extra coins", "workflow": "klein-base-4b"}])
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
         self.assertEqual([(s["seed"], s["settings"]) for s in stills], [(42, {"steps": 9})])
 
@@ -2674,6 +2678,9 @@ class SmokePage(unittest.TestCase):
         Image.new("RGB", (32, 32), (200, 40, 40)).save(src)
         self.fields = artifacts_mod.keep(self.CASE, [src], "pass", None,
                                          at="2026-12-07T05:00:00-06:00", ledger_file=self.ledger_file)
+        self.fields["request"] = {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                                  "size": [512, 512], "workflow": "klein-base-4b",
+                                  "models": [], "settings": {}}
         self._record("pass", self.case.fingerprint)
 
     def tearDown(self):
@@ -2894,6 +2901,34 @@ class SmokeNotes(unittest.TestCase):
         self.assertEqual(row["flagged"], 1)  # the new pass does not clear the flag
         self.assertEqual(row["notes"][0]["run"]["at"], "2026-12-07T05:00:00-06:00")
         self.assertNotEqual(row["notes"][0]["run"]["at"], row["entry"]["at"])
+
+    def test_the_page_payload_carries_the_recorded_request(self):
+        """The seeded entry predates prompt recording: the page data says so
+        through its state. Once an entry carries a request (and a kept
+        failing run's), the payload passes both through untouched, and the
+        state is a plain pass again."""
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        row = self._row(data)
+        self.assertEqual(row["state"], "no-prompt")
+        self.assertNotIn("request", row["entry"])
+        from depthdriver.smoke import ledger as ledger_mod
+
+        entry = {"at": "2026-12-07T09:30:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 31.0,
+                 "vram_mib": 9000, "fingerprint": self.case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": {"prompt": "a brass compass, top-down game icon",
+                             "negative": "blurry", "seed": 4242, "size": [512, 512],
+                             "workflow": "klein-base-4b", "models": [], "settings": {}},
+                 "fail_request": {"prompt": "the earlier ask", "negative": None,
+                                  "seed": 7, "size": [512, 512],
+                                  "workflow": "klein-base-4b", "models": [], "settings": {}}}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        row = self._row(data)
+        self.assertEqual(row["state"], "pass")
+        self.assertEqual(row["entry"]["request"]["prompt"], "a brass compass, top-down game icon")
+        self.assertEqual(row["entry"]["fail_request"]["prompt"], "the earlier ask")
 
     def test_mistakes_are_plain_errors(self):
         status, data = self._add(text="   ")

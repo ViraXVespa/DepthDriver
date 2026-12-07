@@ -9,6 +9,11 @@ States, per component:
   never    a case exists and has never run
   interrupted  the freshest run was stopped on purpose (the watch yielded
            to other work); nothing was proven, and the case is owed again
+  no-prompt a fresh run exists, but it recorded no request — the prompt
+           that was sent is not on record (every run from before prompt
+           recording landed reads this way). The rigging may have passed;
+           the case is still owed a redo, at the back of the queue, so the
+           result can be judged against what was asked
   skipped  declared untested in smoke.yaml, with its reason
   missing  no saved workflow file, so no case exists yet
 Actions also report `workflow-only`: no action case of their own, but every
@@ -34,7 +39,15 @@ def case_state(case, doc: dict) -> str:
         return "never"
     if entry.get("fingerprint") != case.fingerprint:
         return "stale"
-    return str(entry.get("verdict") or "never")
+    verdict = str(entry.get("verdict") or "never")
+    # A fresh run that recorded no request is owed a redo — unless a
+    # stronger state already owes it one (a failure or an interruption is
+    # re-run for its own reason, and that re-run records the request too).
+    # "Recorded" means a request record exists; some runs (a mesh build, a
+    # seamless Wang) send no text prompt and record that honestly instead.
+    if verdict not in ("fail", "interrupted") and not isinstance(entry.get("request"), dict):
+        return "no-prompt"
+    return verdict
 
 
 def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
@@ -82,7 +95,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
         # A model file is exercised when any workflow that loads it runs: one
         # fresh pass covers the file; a fresh failure anywhere it loads fails it.
         states = [r["state"] for r in workflows if r["id"] in slot["workflows"]]
-        for want in ("fail", "pass", "unjudged", "stale", "interrupted", "never", "skipped"):
+        for want in ("fail", "no-prompt", "pass", "unjudged", "stale", "interrupted", "never", "skipped"):
             if any(s == want for s in states):
                 slot["state"] = want
                 break
@@ -100,6 +113,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
 
 _STATE_WORDS = {"pass": "covered", "fail": "FAILED", "unjudged": "ran, unjudged", "stale": "stale",
                 "never": "never run", "interrupted": "interrupted — owed again",
+                "no-prompt": "prompt not recorded — redo queued",
                 "skipped": "skipped (declared)", "missing": "no workflow saved",
                 "workflow-only": "workflows covered, action wiring untested", "uncovered": "uncovered",
                 "not-wired": "not set up yet"}
@@ -136,6 +150,8 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
             f"{counts.get('fail', 0)} failed, {counts.get('unjudged', 0)} unjudged")
     if counts.get("interrupted"):
         tail += f", {counts['interrupted']} interrupted (owed again)"
+    if counts.get("no-prompt"):
+        tail += f", {counts['no-prompt']} prompt not recorded (redo queued, back of the queue)"
     lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions; {tail}."]
     if cov.get("flagged"):
         lines.append(f"Flagged for a look by a person: {cov['flagged']} note{'s' if cov['flagged'] != 1 else ''} "
