@@ -89,6 +89,36 @@ def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | 
     return w
 
 
+# The node types that make a saved graph a plain SD img2img repaint: a
+# checkpoint loaded whole, the picture encoded and sampled by a plain
+# KSampler under a plain text encode. The other edit mechanisms each
+# carry a tell the SD graphs lack — reference latents (Klein, Krea), a
+# Qwen or Z-Image omni encode, the custom sampler — so the set
+# discriminates all the saved edit workflows (checked against every one).
+_SD_REPAINT_TYPES = {"CheckpointLoaderSimple", "KSampler", "VAEEncode", "CLIPTextEncode", "LoadImage"}
+_SD_REPAINT_TELLS = {"ReferenceLatent", "TextEncodeQwenImage21", "TextEncodeZImageOmni",
+                     "SamplerCustomAdvanced", "UNETLoader"}
+
+
+def is_sd_repaint(w: dict) -> bool:
+    """Whether a catalog workflow is a plain SD img2img repaint — the
+    mechanism that cannot make a described colour change on flat content
+    (imaging/recolour.py). Answered from the saved graph itself, so a
+    workflow saved tomorrow is classified by what it is, not by its name.
+    An unreadable or unsaved graph is not one."""
+    if not w.get("file"):
+        return False
+    path = shared("workflows") / w["file"]
+    if not path.is_file():
+        return False
+    try:
+        ui = W.load(path)
+    except (OSError, ValueError):
+        return False
+    types = {node.get("type") for node in ui.get("nodes") or []}
+    return _SD_REPAINT_TYPES <= types and not (_SD_REPAINT_TELLS & types)
+
+
 def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None, fields: dict | None = None,
          images: list[Path] | None = None, mesh: Path | None = None, mask: Path | None = None,
          seed: int | None = None, workflow: str | None = None,

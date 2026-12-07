@@ -61,7 +61,15 @@ flat card no described change takes at the saved strength — the circle's
 colour, the ground's colour and an added shape all hold from 0.75 to
 0.92, and at full strength the model regenerates and misbinds the change
 — so composition-keeping is what the card can honestly prove for them;
-their verdicts say so.) Krea's edit generates a fresh picture from its
+their verdicts say so.) The variant action answers that limit instead of
+inheriting it: when a variant's words ask for one pure colour change and
+the run would be an SD repaint, the action makes the change exactly, as
+a recolour of the start picture, and no model runs — and when a variant
+does go to the model and its colours come back much the same as the
+picture it started from, the result says so plainly rather than
+silently succeeding. The variant action case proves the exact path on
+this same card: the blue circle asked yellow, judged region by region
+with the change named. Krea's edit generates a fresh picture from its
 input as a reference, so its case feeds a subject picture (the
 silhouette) and describes the target picture, judged as a generation. The Wang workflow case gets a concrete blend instruction over two
 different material pictures. The tile case asks for a texture (a named
