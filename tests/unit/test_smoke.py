@@ -122,16 +122,19 @@ class DerivationTests(unittest.TestCase):
         self.assertTrue(self.by_id["workflow:qwen-bf16"].skip)
 
     def test_picture_cases_carry_concrete_prompts(self):
-        """Every workflow case whose workflow takes a prompt carries the
-        case layer's concrete ask for its kind — one canonical still across
+        """The still, edit, inpaint and wang workflow cases carry the case
+        layer's concrete ask for their kind — one canonical still across
         models, an instruction tied to the fixture the other kinds receive.
         Kinds whose workflows have no prompt input (mesh, refine, denoise)
-        carry none, and the review case keeps its question."""
+        carry none, the review case keeps its question, and the tile,
+        frames, video and audio kinds carry none yet (reworked separately)."""
         expect = {"still": cases_mod.STILL_PROMPT, "multi-ref-still": cases_mod.STILL_PROMPT,
                   "edit": cases_mod.EDIT_PROMPT, "inpaint": cases_mod.INPAINT_PROMPT,
-                  "tile": cases_mod.TILE_PROMPT, "wang-tile": cases_mod.WANG_PROMPT,
-                  "frames": cases_mod.FRAMES_PROMPT, "video": cases_mod.VIDEO_PROMPT,
-                  "audio": cases_mod.AUDIO_PROMPT, "review": cases_mod.REVIEW_ASK,
+                  "wang-tile": cases_mod.WANG_PROMPT, "review": cases_mod.REVIEW_ASK,
+                  # No ask of their own in this pass: mesh/refine/denoise take
+                  # no prompt input; tile/frames/video/audio are reworked
+                  # separately, with the fixtures and judges they pair with.
+                  "tile": None, "frames": None, "video": None, "audio": None,
                   "mesh": None, "refine": None, "denoise": None}
         seen = set()
         for case in self.cases:
