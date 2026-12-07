@@ -25,6 +25,87 @@ def reply(ids_pass: dict) -> str:
     return json.dumps({"verdict": "pass", "checks": [{"id": k, "pass": v, "reason": "r"} for k, v in ids_pass.items()]})
 
 
+class AskerCancel(unittest.TestCase):
+    """The cancel seam in comfy_asker: the callback rides into the wait, a cancel raises
+    ComfyCancelled at once (never retried like a failed ask), and a plain failure still retries."""
+
+    def setUp(self):
+        from tests.helpers import fresh_game
+
+        from depthdriver.config.load import load_game
+
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.pic = Path(self.game.wip) / "still.png"
+        self.pic.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (8, 8), (255, 0, 255)).save(self.pic)
+        self.waits = []
+
+    def tearDown(self):
+        from tests.helpers import cleanup
+
+        cleanup(self.root)
+
+    def fake_client(self, behaviour):
+        test = self
+
+        class Client:
+            def upload(self, path):
+                return Path(path).name
+
+            def queue(self, graph):
+                return "prompt-1"
+
+            def wait(self, prompt_id, timeout, cancelled=None):
+                test.waits.append(cancelled)
+                return behaviour(cancelled)
+
+        return Client()
+
+    def ask_with(self, client, **kw):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        plan = SimpleNamespace(api={"1": {"class_type": "SaveText", "inputs": {}, "_meta": {"title": "DD:save"}}})
+        with mock.patch("depthdriver.drivers.run.plan", return_value=plan):
+            ask = R.comfy_asker(self.game, client=client, **kw)
+            return ask(self.pic, "check it")
+
+    def test_cancel_reaches_the_wait_and_is_not_retried(self):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        def behaviour(cancelled):
+            if cancelled and cancelled():
+                raise ComfyCancelled("Cancelled")
+            raise AssertionError("the wait ran without the cancel landing")
+
+        with self.assertRaises(ComfyCancelled):
+            self.ask_with(self.fake_client(behaviour), cancelled=lambda: True)
+        self.assertEqual(len(self.waits), 1, "a cancelled ask was retried")
+        self.assertIsNotNone(self.waits[0], "comfy_asker never passed its callback to the wait")
+
+    def test_no_cancel_returns_the_reply(self):
+        def behaviour(cancelled):
+            return {"outputs": {"1": {"text": ['{"checks": []}']}}}
+
+        got = self.ask_with(self.fake_client(behaviour), cancelled=lambda: False)
+        self.assertEqual(json.loads(got)["checks"], [])
+        self.assertEqual(len(self.waits), 1)
+
+    def test_a_plain_failure_still_retries(self):
+        calls = {"n": 0}
+
+        def behaviour(cancelled):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise ValueError("boom")
+            return {"outputs": {"1": {"text": ['{"checks": []}']}}}
+
+        got = self.ask_with(self.fake_client(behaviour), cancelled=lambda: False)
+        self.assertEqual(json.loads(got)["checks"], [])
+        self.assertEqual(calls["n"], 2)
+
+
 class Parse(unittest.TestCase):
     def test_parse_fails_closed(self):
         self.assertEqual(R.parse_review(reply({"a": True, "b": False}), ["a", "b"])["failed"], ["b"])
