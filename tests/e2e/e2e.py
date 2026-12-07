@@ -390,7 +390,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if about.get("workflow"):
             assert marks["workflows"][about["workflow"]]["notes"][-1]["text"] == broken_note, marks
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
-        assert broken_note in text[text.index("## Broken"):text.index("## Untested")], "the note is not under Broken"
+        assert broken_note in text[text.index("## Broken"):text.index("## Not marked yet")], "the note is not under Broken"
         assert not (game_root / "depthdriver" / "status.json").exists(), "practice marks reached the real status file"
         state["broken"] = about
     r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
@@ -618,7 +618,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("35-mark-sheet")
         pg.click("#sheet button:has-text('Close')")
         assert step_note in (sim_root / "BUILD.md").read_text(encoding="utf-8")
-    r.step("each step lists its actions as Working / Broken / Untested and keeps notes", step_marks)
+    r.step("each step lists its actions with their marks (Working / Broken / Not marked) and keeps notes", step_marks)
 
     def export():
         away()
@@ -671,8 +671,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert heads[0].lower().startswith("broken"), heads
         if state.get("broken"):
             assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
-        # The Untested queue is only counted on the Build page; it is worked on Verify.
-        assert "Go to Verify" in pg.locator(".build-sec[data-sec=untested]").inner_text()
+        # The not-marked queue is only counted on the Build page; it is worked on Verify.
+        assert "Go to Verify" in pg.locator(".build-sec[data-sec=unmarked]").inner_text()
         # The hardware split headings show only where a section mixes both
         # kinds; the Missing workflows section is all one kind, so it shows
         # none — the heading would only repeat over every row.
@@ -703,7 +703,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert any(v.get("state") == "working" for v in marks.values()), marks
         shot("36-build-list-marked", full=True)
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
-        assert text.index("## Broken") < text.index("## Untested") < text.index("## Missing workflows") < text.index("## Game seams")
+        assert text.index("## Broken") < text.index("## Not marked yet") < text.index("## Missing workflows") < text.index("## Game seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
         picker = pg.locator("section[data-kind='still']")
         picker.locator("[data-workflow='zimage-turbo'] button:has-text('Pick')").click()

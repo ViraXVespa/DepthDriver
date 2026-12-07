@@ -364,9 +364,10 @@ def cmd_status(args) -> int:
     for scope in ("workflows", "actions", "steps", "kinds", "instances"):
         for key, row in marks.get(scope, {}).items():
             rows += 1
-            print(f"{scope[:-1]:8} {key:40} {row.get('state', 'untested'):9} {len(row.get('notes') or [])} note(s)")
+            state = {"working": "working", "broken": "broken"}.get(row.get("state") or "", "not marked")
+            print(f"{scope[:-1]:8} {key:40} {state:10} {len(row.get('notes') or [])} note(s)")
     if not rows:
-        print("No marks or notes yet. Everything is Untested.")
+        print("No marks or notes yet. Nothing has been marked.")
     return 0
 
 

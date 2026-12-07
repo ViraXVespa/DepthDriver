@@ -13,7 +13,7 @@ feature itself is in.
 | ✅ | Approvals with gates: a step opens only when the one before is approved | works |
 | 🗂️ | Subject store in your repo; approved pictures travel with it | works |
 | 🛡️ | Protect list: actions the studio refuses on a subject you never want regenerated | works |
-| 🏷️ | Working / Broken / Untested marks, notes, "Did that work?" | works |
+| 🏷️ | Working / Broken marks, notes, "Did that work?" | works |
 | 📋 | Build list in the game repo, with a CI staleness check | works |
 | 🛠️ | Built-in image tools (`dd img`): crop, trim, stack, sheets, diff and heat maps (pictures or whole folders), source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles, Wang tile masks, edge and outline filters for model reviews, OCR readability check; JSON output for agents ([TOOLS.md](TOOLS.md)) | works |
 | 🎞️ | Clip tools (`dd clip`, optional ffmpeg): trim, join, captions, before/after wipe, X-sized export; 3D model one-body check (`dd mesh`) | works |
