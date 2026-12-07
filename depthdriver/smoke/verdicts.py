@@ -47,6 +47,7 @@ MESH_NOT_PROVEN = [
 CARD_NOT_PROVEN = [
     "Whether the repaint kept the card's edges, shading and fine detail — the check reads the colour at each shape's centre, not the drawing's quality.",
     "Whether the model repaints a real subject this faithfully — the smoke proves it on the test card, whose layout is fixed and known.",
+    "Whether a described change takes — on this flat card none does at the saved strength (probed live 2026-12-07: the circle's colour, the ground's colour and an added star all hold at 0.75–0.92, and at 1.0 the model regenerates and misbinds); changes on textured art are outside what this fixture can judge.",
 ]
 REVIEW_NOT_PROVEN = [
     "Whether the answer pairs each colour with the right shape — the check reads the words the answer names, not the pairing.",
@@ -131,14 +132,13 @@ def _colour_name(rgb) -> str:
 
 
 def judge_card(path: Path, *, expect: dict | None = None) -> dict:
-    """A repaint of the test card (an img2img or reference-guided edit):
-    the picture checks, then the card's own regions — each shape's centre
-    and the ground must read as the target card's colours (the card with
-    the one named change made). A repaint promises the layout and colours
-    follow the input and the description; it never promised pixel-exact
-    keeping, so the centres are what is checked, not the edges. The case
-    carries the expectation (fixtures.CARD_TARGET_COLOURS and which
-    region is the change), the way the review case carries its words."""
+    """A repaint of the test card (an img2img edit): the picture checks,
+    then the card's own regions — each shape's centre and the ground must
+    read as the colours the case expects (the repaint cases carry the
+    card's own colours: the repaint must come back with the same layout
+    and colours, redrawn). A repaint never promised pixel-exact keeping,
+    so the centres are what is checked, not the edges. The case carries
+    the expectation, the way the review case carries its words."""
     result = judge_picture(path, declared=CARD_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result

@@ -52,12 +52,18 @@ cork stopper, on a plain white background), so different models' results
 compare apples-to-apples; the edit and inpaint cases get an instruction tied
 to the test card they receive (change exactly one named shape, keep the
 rest) — except the edit workflows that are not instruction editors. The SD
-family's edits are img2img repaints and Krea's generates from the card as a
-reference; neither can follow "keep everything else exactly", so their
-cases describe the target card instead (the card with the circle yellow),
-feed the card at the model's working size, and are judged on the output's
-regions — each shape's centre and the ground must read as the target
-card's colours. The Wang workflow case gets a concrete blend instruction over two
+family's edits are img2img repaints; they cannot follow "keep everything
+else exactly", so their cases describe the card itself instead, feed it at
+the model's working size, and are judged on the output's regions — each
+shape's centre and the ground must read as the card's own colours, the
+repaint come back redrawn but unchanged. (Probed live 2026-12-07: on the
+flat card no described change takes at the saved strength — the circle's
+colour, the ground's colour and an added shape all hold from 0.75 to
+0.92, and at full strength the model regenerates and misbinds the change
+— so composition-keeping is what the card can honestly prove for them;
+their verdicts say so.) Krea's edit generates a fresh picture from its
+input as a reference, so its case feeds a subject picture (the
+silhouette) and describes the target picture, judged as a generation. The Wang workflow case gets a concrete blend instruction over two
 different material pictures. The tile case asks for a texture (a named
 material, edge to edge, nothing centred), the audio case names a sound, and
 the video case gets the silhouette as its first frame with a motion ask in
