@@ -191,7 +191,8 @@ these without a bump, so readers must tolerate them:
 - a new lifted key on the subject document;
 - new kinds of content inside the carried-verbatim areas (a section's
   `data`, `facets`, a link's extra keys) — those areas are opaque to
-  this contract by design.
+  this contract by design;
+- a **new content type** — see below.
 
 The reader-side rule that makes this work: **ignore keys you don't
 know**, everywhere.
@@ -202,6 +203,34 @@ or place in the tree, dropping a sorting promise, or turning a key this
 contract calls optional into one a reader must handle. A bump ships as a
 new schema string (`dd.export/2`); a published version's meaning never
 changes underneath its readers.
+
+### New content types
+
+Types are the game's own vocabulary, not this contract's — the contract
+fixes the *documents*, and a new type arrives entirely inside them: new
+`type` values, with that type's own sections and facets, in documents of
+exactly the shapes above. So a new content type is a **compatible**
+addition and needs no version bump. (A cinematic story-scene type —
+panels of purpose-made art plus dialogue — is the known example on its
+way; when it lands, its subjects ride the same three documents, its
+dialogue through the existing `dialog` lift. Support for *authoring* it
+is a separate piece of work; the contract is ready for it either way.)
+
+A reader meeting a subject whose `type` it doesn't know follows one
+rule: **validate it like everything else, skip consuming it, and report
+it.** Concretely:
+
+- Structural validation (schema strings, id/type/path agreement, unique
+  ids, the completeness check) covers unknown-type subjects exactly
+  like known ones — an unknown type is never a reason to refuse the
+  export, and never an excuse to skip validation.
+- Consumption skips those subjects, and the reader's report names them
+  in plain words (which subjects, which type), so the skip is a visible
+  fact about the build, not a silent hole in the content.
+- If a future type ever needs more than the carried-verbatim areas and
+  the existing lifted keys — a new guaranteed key, say — that arrives
+  by the compatible-addition rules above, or it is a breaking change
+  and bumps the version like anything else.
 
 ## What a reader does
 
@@ -221,6 +250,10 @@ source, never something to paper over with placeholder content:
 5. If you require a complete export, the subject sets of the index and
    `data.json` are equal (see "How the documents relate" for what that
    does and doesn't prove).
+6. Consume the subjects whose types you know. A subject of a type you
+   don't know is skipped and named in your report — validated like
+   everything else, never silently swallowed, and never by itself a
+   reason to refuse the export (see "New content types").
 
 ## Sound, briefly
 
@@ -238,8 +271,9 @@ strings; the guaranteed keys and their types (the schema files state
 them mechanically); the sorting of `subjects` in the index and in
 `data.json`; a subject document carrying exactly the sections its
 `areas` names; the lifted keys always being present; links living on
-the record that made them; and `data.json` regenerating identically for
-an unchanged store.
+the record that made them; `data.json` regenerating identically for
+an unchanged store; and new content types arriving without a version
+bump, to be skipped-and-reported rather than choked on.
 
 A reader must not rely on: key order or formatting; the wording of
 `generated`; `exported_at` as proof of freshness; the internals of
