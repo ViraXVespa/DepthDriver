@@ -2769,6 +2769,36 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertFalse(self._row(data)["entry"]["artifacts"][0]["exists"])
 
+    def test_review_rides_the_payload_and_vl_flags_count_apart(self):
+        """A run's VL review reaches the page on the entry — the answers
+        and the explanation readable beside the run — and a flag the
+        review step raised counts as a VL flag, apart from a person's."""
+        from depthdriver.smoke import ledger as ledger_mod
+        from depthdriver.smoke import notes as notes_mod
+
+        entry = dict(ledger_mod.load(self.ledger_file)["cases"][self.CASE])
+        entry["review"] = {"at": "2026-12-07T05:30:00-06:00", "fingerprint": entry["fingerprint"],
+                           "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                           "outcome": "fail",
+                           "answers": {"performed": True, "looks_correct": False, "clear": True},
+                           "explanation": "The bottle is black, not red glass."}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+        notes_file = Path(self.td) / "smoke-notes.json"
+        notes_doc = notes_mod.load(notes_file)
+        notes_mod.add(notes_doc, self.CASE, "VL review flagged this result.",
+                      flagged=True, by="VL review", entry=entry)
+        notes_mod.add(notes_doc, self.CASE, "And an objection of my own.",
+                      flagged=True, by="Vira", entry=entry)
+        notes_mod.save(notes_doc, notes_file)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        review = self._row(data)["entry"]["review"]
+        self.assertEqual(review["outcome"], "fail")
+        self.assertEqual(review["answers"]["looks_correct"], False)
+        self.assertEqual(review["explanation"], "The bottle is black, not red glass.")
+        self.assertEqual(data["vl_flagged"], 1)
+        self.assertEqual(data["flagged"], 2)
+
     def test_kept_file_is_served_and_paths_are_guarded(self):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         url = self._row(data)["entry"]["artifacts"][0]["url"]

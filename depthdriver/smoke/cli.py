@@ -2,8 +2,8 @@
 
 A local tool, not a CI job — run it when the studio and the card are idle.
 See docs/SMOKE.md for the design. Exit codes: 0 = everything selected passed
-(or ran unjudged), 1 = a case failed or was blocked by a busy queue,
-2 = usage trouble or ComfyUI unreachable.
+(or ran unjudged), 1 = a case failed, was blocked by a busy queue, or was
+flagged by its VL review, 2 = usage trouble or ComfyUI unreachable.
 """
 from __future__ import annotations
 
@@ -105,6 +105,11 @@ def cmd_smoke(a) -> int:
         return 0
     if a.watch:
         return _cmd_watch(a)
+    if a.review and a.no_review:
+        print("--review and --no-review contradict each other; give at most one.")
+        return 2
+    if a.review:
+        return _cmd_review_only(a, all_cases, doc)
     picked = select(all_cases, doc, names=a.cases, all_=a.all,
                     missing=a.missing, stale=a.stale, force=a.force)
     if picked is None:
@@ -141,7 +146,72 @@ def cmd_smoke(a) -> int:
     print(schedule_mod.describe_changes(outcome["changes"], outcome["changes_unscheduled"],
                                         sum(1 for r in rows if r["verdict"] not in ("skipped",))))
     print(f"Ledger: {ledger_mod.ledger_path()}")
-    return 1 if counts.get("fail") or counts.get("blocked") else 0
+    code = 1 if counts.get("fail") or counts.get("blocked") else 0
+    if not a.no_review:
+        # The follow-up: the runs this invocation just made get their VL
+        # review now, while the card is already warm. --no-review skips
+        # it; the reviews stay owed for a later run or the watch.
+        from . import review as review_mod
+        from . import verdicts as verdicts_mod
+
+        just_ran = [c for c in picked
+                    if any(r["case"] == c.id and r["verdict"] in verdicts_mod.JUDGED for r in rows)]
+        owed = [c for c in just_ran if review_mod.review_owed(c, ledger_mod.load())]
+        if owed:
+            print(f"\nVL review follow-up: {len(owed)} result(s) to review.")
+            review_code = _review_phase(owed, client)
+            code = code or review_code
+    return code
+
+
+def _review_phase(cases: list, client) -> int:
+    """Run the VL review step over cases and print its summary. The exit
+    code carries a flagged review the way it carries a failed case: a
+    No from the reviewer is a finding the operator should see."""
+    from . import review as review_mod
+
+    outcome = review_mod.run_reviews(cases, client=client)
+    counts: dict[str, int] = {}
+    for row in outcome["results"]:
+        counts[row["outcome"]] = counts.get(row["outcome"], 0) + 1
+    parts = ", ".join(f"{n} {v}" for v, n in sorted(counts.items()))
+    print(f"VL review finished: {parts}.")
+    return 1 if counts.get("fail") else 0
+
+
+def _cmd_review_only(a, all_cases: list, doc: dict) -> int:
+    """`dd smoke --review`: run only the VL review step, over every
+    result that is owed one (or the named cases)."""
+    from depthdriver.comfy.client import Client
+    from depthdriver.config.host import load_host
+
+    from . import review as review_mod
+
+    if a.cases:
+        picked = []
+        for name in a.cases:
+            case = cases_mod.case_by_id(all_cases, name)
+            if case is None:
+                known = ", ".join(c.id.split(":", 1)[1] for c in all_cases)
+                print(f"No smoke case matches. Cases are: {known}")
+                return 2
+            if case not in picked:
+                picked.append(case)
+    else:
+        picked = review_mod.owed_cases(doc, all_cases)
+    if not picked:
+        print("No results are waiting for a VL review.")
+        return 0
+    host = load_host()
+    client = Client.from_host(host, None)
+    depth = client.queue_depth()
+    if depth is None:
+        print("ComfyUI did not answer — is it running? (The URL comes from the host file, or DD_COMFY_URL.)")
+        return 2
+    if a.no_wait and depth > 0:
+        print(f"ComfyUI is busy ({depth} in the queue) and --no-wait was given; nothing was reviewed.")
+        return 2
+    return _review_phase(picked, client)
 
 
 def add_parser(sub) -> None:
@@ -157,4 +227,6 @@ def add_parser(sub) -> None:
     s.add_argument("--no-wait", action="store_true", help="refuse to run while the ComfyUI queue is busy")
     s.add_argument("--watch", action="store_true", help="stay resident: work through the owed cases whenever ComfyUI is idle, yield to other work, and resume after a quiet window (Ctrl-C stops)")
     s.add_argument("--idle-seconds", type=float, default=150, help="with --watch: seconds of continuous quiet ComfyUI needs before a case starts or resumes (default 150)")
+    s.add_argument("--review", action="store_true", help="run only the VL review follow-up: send unreviewed picture results to the review model, record its answers on the entries and flag the failures (named cases, or every result owed a review)")
+    s.add_argument("--no-review", action="store_true", help="skip the VL review follow-up that normally reviews what a run just generated; the reviews stay owed")
     s.set_defaults(fn=cmd_smoke)

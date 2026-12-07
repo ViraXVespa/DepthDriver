@@ -125,6 +125,110 @@ _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
 # with guide-redraw, whose case keeps the guide judge and its bars.
 _WORKFLOW_JUDGE = {"frames-2d": "strip"}
 
+# ---- what each case is testing, in plain words -----------------------------------
+# The VL review follow-up (smoke/review.py) judges a kept result the way
+# a person would, and it can only judge against a statement of what the
+# test was — the case labels alone are too thin ("Change a picture (Qwen
+# Image)" says nothing about what success looks like). So every case
+# whose judged output is a picture carries a scenario: a few plain
+# sentences naming what the setup was given, what it was asked to do,
+# and what a successful result shows. The words live here, as data,
+# beside the asks they sit next to. They are review material, not run
+# material, so they are deliberately NOT part of a case's fingerprint —
+# rewording a scenario does not stale a run. Kinds whose output is not
+# a picture (mesh, refine, video, audio, the review case's own text
+# answer) get none: the review step skips them, plainly, so they need
+# nothing to judge against. A picture case with no words of its own
+# falls back to the generic scenario — honest, if thin.
+
+GENERIC_SCENARIO = ("A content generation test: the setup was given the prompt below "
+                    "and the attached reference media, if any. A successful result "
+                    "does the work the prompt asks for, looks correct for that work, "
+                    "and shows no generation errors.")
+
+_KIND_SCENARIO = {
+    "still": ("A text-to-picture generation test: the setup was given only the prompt "
+              "below and had to produce the picture it describes. A successful result "
+              "is one clear picture showing exactly what the prompt names — the object, "
+              "its colour and material, the count, and the setting — with nothing extra "
+              "in the picture."),
+    "multi-ref-still": ("A text-to-picture generation test: the setup was given only the prompt "
+                        "below and had to produce the picture it describes. A successful result "
+                        "is one clear picture showing exactly what the prompt names — the object, "
+                        "its colour and material, the count, and the setting — with nothing extra "
+                        "in the picture."),
+    "edit": ("A picture-editing test: the setup was given the attached test card — a red "
+             "square, a blue circle, a yellow triangle and a purple rectangle on a green "
+             "background — and the instruction below. A successful result is the same "
+             "card with exactly the one named change made and everything else unchanged: "
+             "same shapes, same colours, same places."),
+    "inpaint": ("A masked-fill test: the setup was given the attached test card with its "
+                "centre masked out, and the instruction below. A successful result is "
+                "the card whole again — the centre filled with the plain green background, "
+                "the four shapes untouched, and nothing new added."),
+    "denoise": ("A denoising test: the setup was given the attached test card and had to "
+                "clean it; the workflow takes no text prompt. A successful result is the "
+                "same card — the same shapes in the same places with the same colours — "
+                "clean and sharp, with nothing redrawn, moved or recoloured."),
+    "tile": ("A seamless-texture test: the setup was asked for the texture named in the "
+             "prompt below, filling the whole frame. A successful result is that "
+             "material, edge to edge, even and clean — no object, no border, and no "
+             "visible seam, streak or defect."),
+    "wang-tile": ("A tile-blend test: the setup was given two material pictures (a grass "
+                  "picture and a stone picture) and a mask, and asked to blend them into "
+                  "one seamless transition, as the prompt below says. A successful result "
+                  "is one picture where the two surfaces meet in a soft, gradual join — "
+                  "no hard edge, no objects, and no leftover mask shape."),
+    "frames": ("A guide-based drawing test: the setup was given the attached guide — a "
+               "flat silhouette of a standing figure — and the description below. A "
+               "successful result is a finished drawing of that figure in that pose, "
+               "keeping the guide's outline and proportions."),
+}
+
+_WORKFLOW_SCENARIO = {
+    "guide-redraw": ("A guide-redraw test: the setup was given the attached guide — a flat "
+                     "silhouette of a standing figure, one arm raised and one arm lowered — "
+                     "and the description below. A successful result is a finished drawing "
+                     "of that figure in that pose, facing the camera, full body, keeping "
+                     "the guide's outline and proportions."),
+    "frames-2d": ("An animation-strip test: the setup was given the attached guide — a flat "
+                  "silhouette of a standing figure — and asked for one horizontal strip of "
+                  "4 frames of the same figure, as the prompt below says. A successful result "
+                  "is that strip: the same figure at the same size and in the same position "
+                  "in every frame, evenly spaced, on a plain background."),
+}
+
+# The action cases' scenarios, by action. Only the actions whose judged
+# output is a picture need one; the rest are skipped by the review step.
+_ACTION_SCENARIO = {
+    "generate": ("A studio generation test: the generate action was asked, through a "
+                 "subject's recipe, for the picture the prompt below describes. A "
+                 "successful result is one clear picture showing exactly that — the "
+                 "named object with its stated shape and material, on a plain "
+                 "background, with nothing extra in the picture."),
+    "icon": ("An inventory-icon test: the icon action made a small icon of the subject "
+             "the prompt below describes. A successful result is that one object, "
+             "centred and readable at small size, on a plain ground, with nothing "
+             "else in the picture."),
+    "tile": ("A seamless-tile test through the studio's tile action: it generated the "
+             "material named in the prompt below and made it seamless. A successful "
+             "result is that material filling the whole picture, even and clean, "
+             "with no visible seam, streak or defect, and no object or border."),
+    "wang": ("A Wang-tileset test through the studio's wang action: it made two "
+             "materials and built a corner tileset joining them. The attached results "
+             "are the tileset sheet and its preview. A successful result shows two "
+             "clearly different materials with clean, coherent transitions where "
+             "they meet — no blur, no mixed-up patches, no broken tiles."),
+    "flatanim": ("A flat-animation test: the flatanim action made a strip of frames of "
+                 "the effect the prompt below names, from an approved picture of it. "
+                 "A successful result is one horizontal strip of frames of that same "
+                 "effect, consistent from frame to frame, on a plain background."),
+    "i2v": ("A video-seed test: the i2v action prepared the first frame for a clip "
+            "from an approved picture of the subject. A successful result is a clear "
+            "picture of that subject, framed for the clip, with the subject's "
+            "identity and pose unchanged."),
+}
+
 
 @dataclass
 class Case:
@@ -140,6 +244,8 @@ class Case:
     base: str | None = None      # the base model/checkpoint among `models`, when one is known
                                  # (the catalog lists it first); the scheduler groups on it
     fingerprint: str = ""
+    scenario: str = ""           # what the case tests, in plain words, for the VL review
+                                 # (see the scenario tables above); never fingerprinted
 
     def describe(self) -> str:
         return self.label
@@ -238,7 +344,8 @@ def _workflow_case(w: dict, decl: dict) -> Case:
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
                 judge=_WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture")),
                 skip=(decl.get("skip") or None),
-                run=run, fingerprint=_hash(payload))
+                run=run, fingerprint=_hash(payload),
+                scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""))
 
 
 def _action_case(decl: dict) -> Case:
@@ -263,7 +370,8 @@ def _action_case(decl: dict) -> Case:
                 label=f"{spec.get('label', action)} (studio action)", workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
                 judge=judge, run=run,
-                fingerprint=_hash({"decl": decl, "workflows": workflows, "models": models}))
+                fingerprint=_hash({"decl": decl, "workflows": workflows, "models": models}),
+                scenario=_ACTION_SCENARIO.get(action, ""))
 
 
 def derive_cases() -> list[Case]:

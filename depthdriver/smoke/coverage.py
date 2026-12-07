@@ -27,6 +27,7 @@ from depthdriver.core import catalog
 from . import cases as cases_mod
 from . import ledger as ledger_mod
 from . import notes as notes_mod
+from . import review as review_mod
 from . import verdicts as verdicts_mod
 
 # A fresh verdict is one the judges themselves gave (see smoke/verdicts.py).
@@ -115,9 +116,16 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
         row["flagged"] = sum(1 for n in row_notes if n.get("flagged"))
+    # The flagged total splits by who flagged: a person's flags and the
+    # VL review follow-up's are triaged the same way, but they are not
+    # the same signal, and the counts say so.
+    vl_flagged = sum(1 for case_notes in (notes_doc.get("cases") or {}).values()
+                     for note in case_notes
+                     if note.get("flagged") and note.get("by") == review_mod.AUTHOR)
     return {"workflows": workflows, "actions": actions,
             "models": [models[k] for k in sorted(models)], "counts": counts,
             "flagged": notes_mod.flagged_count(notes_doc),
+            "vl_flagged": vl_flagged,
             "cases": {c.id: case_state(c, doc) for c in all_cases}}
 
 
@@ -163,7 +171,12 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     if counts.get("no-prompt"):
         tail += f", {counts['no-prompt']} prompt not recorded (redo queued, back of the queue)"
     lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions; {tail}."]
-    if cov.get("flagged"):
-        lines.append(f"Flagged for a look by a person: {cov['flagged']} note{'s' if cov['flagged'] != 1 else ''} "
+    person_flagged = cov.get("flagged", 0) - cov.get("vl_flagged", 0)
+    if person_flagged:
+        lines.append(f"Flagged for a look by a person: {person_flagged} note{'s' if person_flagged != 1 else ''} "
                      "(see the flagged rows above; the notes themselves are in the studio Smoke page).")
+    if cov.get("vl_flagged"):
+        lines.append(f"Flagged by the VL review: {cov['vl_flagged']} note{'s' if cov['vl_flagged'] != 1 else ''} "
+                     "(a reviewing model answered No on those results; the answers and explanations "
+                     "are in the flagged rows' notes, in the studio Smoke page).")
     return "\n".join(lines)
