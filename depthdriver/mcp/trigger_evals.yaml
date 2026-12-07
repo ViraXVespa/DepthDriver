@@ -76,6 +76,10 @@ prompts:
 - {prompt: "Quantize a sequence of animation frames to one shared palette without flicker, holding each pixel's previous colour within a margin", type: should, expect: ["img_snap-seq"]}
 - {prompt: "Remove only the chroma drift between frames, banded by body height, and never change the lightness", type: should, expect: ["img_colour-lock"]}
 - {prompt: "Recover the real pixel grid of fake pixel art and rebuild it at its true native size", type: should, expect: [img_unfake]}
+- {prompt: "Shrink this flat art by majority vote so each output cell takes the majority colour of its source block, never a blend", type: should, expect: ["img_majority-vote"]}
+- {prompt: "Repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels", type: should, expect: ["img_clean-lone"]}
+- {prompt: "Draw the outline ring in a colour derived from the picture's dominant saturated hue, made very dark", type: should, expect: [img_outline]}
+- {prompt: "Give me one darker and one lighter step per colour used, for lighting and hit-flash versions of this map art", type: should, expect: ["img_shade-steps"]}
 - {prompt: "Count and locate the changed pixels between two pictures", type: should, expect: [img_diff]}
 - {prompt: "Make a heat map picture showing what changed between two pictures", type: should, expect: [img_heatmap]}
 - {prompt: "Lay one picture over another at a chosen scale and anchor point", type: should, expect: [img_overlay]}
