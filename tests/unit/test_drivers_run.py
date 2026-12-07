@@ -239,6 +239,73 @@ class Plan(Base):
         self.assertEqual((sampler["inputs"]["steps"], sampler["inputs"]["denoise"]), (9, 0.6))
 
 
+class SizeWarning(Base):
+    def test_sdxl_at_a_quarter_of_its_pool_warns_and_still_runs_at_that_size(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                   size=(512, 512), seed=1)
+        self.assertEqual(len(p.warnings), 1)
+        self.assertIn("1024x1024", p.warnings[0])
+        self.assertIn("512x512", p.warnings[0])
+        latent = W.by_class(p.api, "EmptyLatentImage")[0][1]["inputs"]
+        self.assertEqual((latent["width"], latent["height"]), (512, 512))  # warned, not blocked
+
+    def test_sdxl_at_768_is_over_half_the_pool_and_silent(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                   size=(768, 768), seed=1)
+        self.assertEqual(p.warnings, [])
+
+    def test_exactly_half_the_pool_is_silent_and_just_under_warns(self):
+        half = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                      size=(1024, 512), seed=1)
+        self.assertEqual(half.warnings, [])
+        under = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                       size=(1024, 511), seed=1)
+        self.assertEqual(len(under.warnings), 1)
+
+    def test_a_settings_size_warns_too(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                   settings={"width": 512, "height": 512}, seed=1)
+        self.assertEqual(len(p.warnings), 1)
+
+    def test_sd15_at_its_home_size_is_silent_and_below_it_warns(self):
+        home = R.plan(self.game, "still", type_id="coin", step="art", workflow="sd15",
+                      size=(512, 512), seed=1)
+        self.assertEqual(home.warnings, [])
+        below = R.plan(self.game, "still", type_id="coin", step="art", workflow="sd15",
+                       size=(256, 256), seed=1)
+        self.assertEqual(len(below.warnings), 1)
+        self.assertIn("512x512", below.warnings[0])
+
+    def test_a_model_with_no_recorded_pool_never_warns(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="zimage-turbo",
+                   size=(128, 128), seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (128, 128))  # the size did reach it
+        self.assertEqual(p.warnings, [])
+
+    def test_no_size_requested_is_silent(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl", seed=1)
+        self.assertEqual(p.warnings, [])
+
+    def test_a_size_the_workflow_does_not_take_is_dropped_not_warned_about(self):
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="sdxl-edit",
+                   images=[Path("a.png")], size=(512, 512), seed=1)
+        self.assertEqual(p.warnings, [])
+
+    def test_one_sided_size_has_no_total_to_compare(self):
+        self.assertIsNone(R.size_warning({"label": "X", "native_px": 1024}, {"width": 128}))
+        self.assertIsNone(R.size_warning({"label": "X"}, {"width": 128, "height": 128}))
+
+    def test_cli_dry_run_shows_the_warning_and_keeps_its_json_clean(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = main(["run", "still", "--game", str(self.root), "--type", "coin", "--step", "art",
+                       "--workflow", "sdxl", "--size", "512x512", "--seed", "4", "--dry-run"])
+        self.assertEqual(rc, 0)
+        json.loads(out.getvalue())  # stdout is still the filled prompt alone
+        self.assertIn("1024x1024", err.getvalue())
+        self.assertIn("512x512", err.getvalue())
+
+
 class Cancel(Base):
     def test_cancelled_reaches_the_wait_and_saves_nothing(self):
         from depthdriver.comfy.client import ComfyCancelled

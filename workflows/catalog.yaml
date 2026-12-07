@@ -5,6 +5,9 @@
 # port: Mx        the milestone that brings the file and its driver over.
 # vram_mib        measured card peak on a 16 GB card; null until the first real run measures it.
 # vram_est_mib    upper end of an estimate (docs/VRAM.md) when nothing is measured; profiles say "estimate".
+# native_px       the side of the model's native square pool: it was made to generate about
+#                 native_px x native_px pixels in total, in any aspect. Absent when the model is
+#                 resolution-flexible; a run asked for far fewer pixels warns (never blocks).
 # family          one family is loaded at a time; switching frees ComfyUI first.
 # needs: gpu       every workflow runs a model in ComfyUI; nothing here is verifiable without a card.
 schema: dd.workflows/1
@@ -155,6 +158,7 @@ workflows:
   family: sdxl
   vram_mib: 7942   # measured 2026-12-06 on the 16 GB card at 1024x1024 (still 7,942 MiB, edit 7,920 MiB; the bigger of the two is listed)
   vram_est_mib: null
+  native_px: 1024
   inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: The default Stable Diffusion version. The SD setups are listed with this one first, so it is the one a picker shows first and the one to pick when a game wants Stable Diffusion without naming a version (that makes it the default among the three SD versions only, not the starter default). The fixed VAE loads beside the checkpoint.
 - id: sdxl-edit
@@ -167,6 +171,7 @@ workflows:
   family: sdxl
   vram_mib: 7942   # measured 2026-12-06 on the 16 GB card at 1024x1024 (still 7,942 MiB, edit 7,920 MiB; the bigger of the two is listed)
   vram_est_mib: null
+  native_px: 1024
   inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
   note: The default Stable Diffusion version, for changing a picture. The fixed VAE loads beside the checkpoint.
 - id: sd15
@@ -179,6 +184,7 @@ workflows:
   family: sd15
   vram_mib: null
   vram_est_mib: 4096   # upper end of the docs/VRAM.md estimate, not measured
+  native_px: 512
   inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: The smallest picture setup in the catalog. Its home size is 512 by 512; bigger sizes still run, just softer.
 - id: sd15-edit
@@ -191,6 +197,7 @@ workflows:
   family: sd15
   vram_mib: null
   vram_est_mib: 4096   # upper end of the docs/VRAM.md estimate, not measured
+  native_px: 512
   inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
 - id: sd3
   kind: still
@@ -202,6 +209,7 @@ workflows:
   family: sd3
   vram_mib: null
   vram_est_mib: 12288   # upper end of the docs/VRAM.md estimate, not measured
+  native_px: 1024
   inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: The all-in-one checkpoint build. The split build (separate diffusion model plus clip_l, clip_g and t5xxl encoder files in the text_encoders folder) is not saved; this one file is the setup.
 - id: sd3-edit
@@ -214,6 +222,7 @@ workflows:
   family: sd3
   vram_mib: null
   vram_est_mib: 12288   # upper end of the docs/VRAM.md estimate, not measured
+  native_px: 1024
   inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
   note: The all-in-one checkpoint build. The split build (separate diffusion model plus clip_l, clip_g and t5xxl encoder files in the text_encoders folder) is not saved; this one file is the setup.
 - id: proportion-fix

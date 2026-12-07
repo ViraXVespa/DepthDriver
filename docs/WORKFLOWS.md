@@ -61,6 +61,9 @@ missing, or its node is left dangling) — the problem names the workflow and th
   port: M3                     # the milestone that brings it
   models: {plain: "...", files: [model file names dd doctor looks for]}
   vram_mib: 8024               # measured peak, if known
+  native_px: 1024              # when the model has a native pool: the side of its square, in pixels
+                               # (that many pixels in total, any aspect). A run asked for far fewer
+                               # pixels warns in plain words; it never blocks. Absent = flexible.
 ```
 
 A game picks which workflow each kind uses in its `[models]` section. A missing file shows as "Not built" on the
