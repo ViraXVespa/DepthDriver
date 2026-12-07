@@ -1302,9 +1302,30 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.evaluate("document.querySelectorAll('details.verify-group').forEach(d => { d.open = true; })")
         row = pg.locator('[data-case="workflow:qwen-int8-edit"]')
         assert "What it was given" in row.inner_text(), "the edit row shows no input area"
-        card = row.locator(".smoke-input img")
-        assert card.count() == 1, "the edit row does not show exactly its one input"
-        assert card.evaluate("i => i.complete && i.naturalWidth > 0"), "the test card picture did not load"
+        assert row.locator(".smoke-input img").count() == 1, \
+            "the edit row does not show exactly its one input"
+        # The picture loads lazily, like every kept output on the page:
+        # bring it on screen and let it arrive before judging it. The
+        # page updates itself on a beat, so the row can be replaced
+        # mid-gesture — locate the picture again and retry, the way the
+        # smoke save step rides out the same beat.
+        loaded = False
+        for attempt in range(3):
+            card = pg.locator('[data-case="workflow:qwen-int8-edit"] .smoke-input img')
+            try:
+                card.scroll_into_view_if_needed()
+                for _ in range(40):
+                    if card.evaluate("i => i.complete && i.naturalWidth > 0"):
+                        loaded = True
+                        break
+                    pg.wait_for_timeout(200)
+            except Exception:
+                if attempt == 2:
+                    raise
+                pg.wait_for_timeout(300)
+            if loaded:
+                break
+        assert loaded, "the test card picture did not load"
         refine = pg.locator('[data-case="workflow:hi3d-int8"]')
         assert refine.locator(".smoke-input").count() == 2, "the refine row does not show both its inputs"
         assert "The mesh it worked on" in refine.inner_text(), "the refine row does not name its mesh input"
@@ -1324,7 +1345,14 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "the group's shared test card is not shown exactly once"
             assert group.locator(".smoke-row .smoke-input").count() == 0, \
                 "a grouped row repeats the shared input"
-        row.scroll_into_view_if_needed()
+        for attempt in range(3):
+            try:
+                pg.locator('[data-case="workflow:qwen-int8-edit"]').scroll_into_view_if_needed()
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                pg.wait_for_timeout(300)
         pg.wait_for_timeout(300)
         pg.screenshot(path=str(shots / "56-real-smoke-inputs.png"))
     r.step("real mode: the Smoke page shows what each run was given, beside what it made", real_smoke_inputs)
