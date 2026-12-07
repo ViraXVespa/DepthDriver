@@ -119,7 +119,11 @@ class DerivationTests(unittest.TestCase):
 
     def test_declared_size_and_skip(self):
         self.assertEqual(self.by_id["workflow:tile-seamless"].run["size"], (256, 256))
-        self.assertTrue(self.by_id["workflow:qwen-bf16"].skip)
+        # The full-size Qwen cases carried a skip until 2026-12-07, when a real
+        # measurement put both peaks on the 16 GB card (15,485 / 15,790 MiB);
+        # they are ordinary cases in the rotation now.
+        self.assertIsNone(self.by_id["workflow:qwen-bf16"].skip)
+        self.assertIsNone(self.by_id["workflow:qwen-bf16-edit"].skip)
 
     def test_picture_cases_carry_concrete_prompts(self):
         """Every workflow case whose workflow takes a prompt carries the
@@ -1037,6 +1041,10 @@ class RunnerFakeTests(unittest.TestCase):
             self.assertEqual(row["verdict"], "pass", row)
 
     def test_skipped_case_is_reported_not_recorded(self):
+        # No workflow case is skip-declared any more, so the test declares one
+        # on the spot: a skipped case is reported as skipped and the ledger
+        # gains no entry for it.
+        self.cases["workflow:qwen-bf16"].skip = "declared untested, for this test"
         outcome = self._run("workflow:qwen-bf16")
         self.assertEqual(outcome["results"][0]["verdict"], "skipped")
         self.assertFalse(self.ledger_file.is_file())

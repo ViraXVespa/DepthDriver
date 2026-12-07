@@ -45,6 +45,7 @@ GB_TOLERANCE = 0.03
 ALIASES: dict[str, list[str]] = {
     "qwen-int8": ["qwen image 2.1 int8", "qwen int8"],
     "qwen-bf16": ["qwen image bf16", "qwen bf16", "bf16 qwen"],
+    "qwen-bf16-edit": ["qwen image bf16 edit"],
     "klein-base-4b": ["flux 2 klein base 4b", "flux 2 klein", "flux klein 4b",
                       "flux klein", "klein 4b", "klein"],
     "klein-base-4b-edit": ["klein 4b edit", "klein edit"],

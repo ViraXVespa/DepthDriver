@@ -181,7 +181,7 @@ generated from the catalogs in [docs/ROADMAP.md](docs/ROADMAP.md), so it always 
 - **Real runs:** an NVIDIA GPU, [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with the custom
   nodes each workflow lists, the model files you choose to download, and Blender for the 3D steps.
 - **16 GB is the official baseline:** everything in the catalog with a known size fits, Qwen3-VL and Direct3D-V3
-  tightly. Qwen Image bf16 needs offload and is marked heavy; Wan 2.2 14B does not fit.
+  tightly, and the full-size Qwen Image within a few hundred MiB of the limit; Wan 2.2 14B does not fit.
 - **8, 12, 24 GB are community setup recommendations:** they ship untested. If you have one of these cards, your
   numbers are the most useful contribution there is (see [CONTRIBUTING.md](CONTRIBUTING.md#add-a-hardware-profile),
   or send a [benchmark result](https://github.com/ViraXVespa/DepthDriver/issues/new?template=benchmark.yml)).

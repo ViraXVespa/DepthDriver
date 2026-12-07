@@ -3355,13 +3355,13 @@
           "family": "qwen-bf16",
           "file_state": "saved",
           "fit": {
-            "peak_mib": null,
-            "source": null,
-            "state": "heavy",
+            "peak_mib": 15485,
+            "source": "measured",
+            "state": "tight",
             "why": "",
-            "words": "Heavy: slow on this PC"
+            "words": "Tight fit on this PC"
           },
-          "heavy": true,
+          "heavy": false,
           "kind": "still",
           "label": "Picture from a description (Qwen Image, full size)",
           "lora": false,
@@ -3369,7 +3369,7 @@
           "port": "M3",
           "smoke": {
             "at": 0,
-            "state": "skipped",
+            "state": "never",
             "verdict": null
           }
         },
@@ -3377,13 +3377,13 @@
           "family": "qwen-bf16",
           "file_state": "saved",
           "fit": {
-            "peak_mib": null,
-            "source": null,
-            "state": "heavy",
+            "peak_mib": 15790,
+            "source": "measured",
+            "state": "tight",
             "why": "",
-            "words": "Heavy: slow on this PC"
+            "words": "Tight fit on this PC"
           },
-          "heavy": true,
+          "heavy": false,
           "kind": "edit",
           "label": "Change a picture (Qwen Image, full size)",
           "lora": false,
@@ -3391,7 +3391,7 @@
           "port": "M3",
           "smoke": {
             "at": 0,
-            "state": "skipped",
+            "state": "never",
             "verdict": null
           }
         },
@@ -8925,8 +8925,8 @@
       "workflow:krea2-turbo-edit": "never",
       "workflow:pixal3d-mv": "never",
       "workflow:proportion-fix": "never",
-      "workflow:qwen-bf16": "skipped",
-      "workflow:qwen-bf16-edit": "skipped",
+      "workflow:qwen-bf16": "never",
+      "workflow:qwen-bf16-edit": "never",
       "workflow:qwen-int8": "never",
       "workflow:qwen-int8-edit": "never",
       "workflow:qwen3-vl-int8": "never",
@@ -8946,9 +8946,8 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 49,
+      "never": 51,
       "not-wired": 2,
-      "skipped": 2,
       "uncovered": 13
     },
     "covered": 0,
@@ -9125,7 +9124,7 @@
       },
       {
         "file": "qwen_image_2.1_bf16.safetensors",
-        "state": "skipped",
+        "state": "never",
         "workflows": [
           "qwen-bf16",
           "qwen-bf16-edit"
@@ -9264,10 +9263,7 @@
       }
     ],
     "simulated": true,
-    "skip_reasons": {
-      "workflow:qwen-bf16": "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 case covers the Qwen rigging on the card.",
-      "workflow:qwen-bf16-edit": "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 edit case covers the Qwen rigging on the card."
-    },
+    "skip_reasons": {},
     "total": 66,
     "workflows": [
       {
@@ -9321,7 +9317,7 @@
         "kind": "still",
         "label": "Picture from a description (Qwen Image, full size)",
         "notes": [],
-        "state": "skipped"
+        "state": "never"
       },
       {
         "ask": {
@@ -9340,7 +9336,7 @@
         "kind": "edit",
         "label": "Change a picture (Qwen Image, full size)",
         "notes": [],
-        "state": "skipped"
+        "state": "never"
       },
       {
         "ask": {
