@@ -20,6 +20,7 @@ import shutil
 from pathlib import Path
 from typing import Callable
 
+from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.drivers import proportion
 from depthdriver.drivers import review as vision
 
@@ -37,12 +38,16 @@ def edit_prompt(adds: list[str]) -> str:
 
 def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Callable[[Path], dict], edit: Callable,
              *, turns: int = DEFAULT_TURNS, first_review: dict | None = None, gates: dict | None = None,
-             seed: int | None = None) -> dict:
+             seed: int | None = None, cancelled: Callable[[], bool] | None = None) -> dict:
     """Drive review and an edit of the current still until pass, hold, rebuild, error, or the turn limit.
 
     `seed` is the seed the starting picture was made with. Each step records the seed the picture it
     reviewed was made with (turn N used seed + N), and the report records the base seed, so the tune
     can be repeated from the record.
+
+    `cancelled` is a no-arg callable checked before each turn: when it turns true the tune stops
+    by raising `ComfyCancelled` (the same signal a cancelled ComfyUI wait raises, e.g. through
+    `comfy_editor`), so no report is written and no turn's picture is presented as a result.
     """
     image, dest = Path(image), Path(dest)
     if turns < 1:
@@ -58,6 +63,8 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
                     **({"seed": seed} if seed is not None else {})}
     made = 0
     while True:
+        if cancelled and cancelled():
+            raise ComfyCancelled("Cancelled")
         reviewed = first_review if first_review is not None and not report["steps"] else review(current)
         first_review = None
         failed = reviewed.get("failed")
@@ -89,6 +96,8 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
         try:
             got = edit(edit_prompt(plan["adds"]), list(plan["negatives"]), made, current, target)
             step["note"] = f"Edited {current.name}."
+        except ComfyCancelled:
+            raise  # a cancel is not a failed edit: the wait already interrupted the run
         except ValueError as exc:
             step["action"], step["note"] = "error", str(exc)
             report["status"], report["turns"] = "error", made - 1
@@ -102,14 +111,16 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
 
 
 def comfy_editor(game, *, type_id: str, step: str, subject: str | None = None, seed: int = 1, workflow: str | None = None,
-                 client=None):
-    """The real edit: the catalog's edit workflow with the current still as Picture 1; the seed moves each turn."""
+                 client=None, cancelled: Callable[[], bool] | None = None):
+    """The real edit: the catalog's edit workflow with the current still as Picture 1; the seed moves each turn.
+
+    `cancelled` rides into each edit run's wait, so a cancel interrupts the in-flight edit."""
     from depthdriver.drivers import run as runner
 
     def edit(prompt: str, negatives: list[str], turn: int, current: Path, target: Path) -> Path:
         p = runner.run(game, "edit", client=client, dest=target.parent / f"turn-{turn}-out", type_id=type_id, step=step,
                        subject=subject, images=[Path(current)], prompt=prompt, negative=", ".join(negatives),
-                       seed=int(seed) + turn, workflow=workflow)
+                       seed=int(seed) + turn, workflow=workflow, cancelled=cancelled)
         return Path(p.dest)
 
     return edit

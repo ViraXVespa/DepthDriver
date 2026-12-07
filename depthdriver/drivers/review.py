@@ -536,9 +536,14 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
     return parsed
 
 
-def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: float = 480, key: str = "checks") -> Ask:
-    """The real ask: fill the catalog's review workflow (DD:image, DD:prompt) and read the text it saves."""
+def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: float = 480, key: str = "checks",
+                cancelled: Callable[[], bool] | None = None) -> Ask:
+    """The real ask: fill the catalog's review workflow (DD:image, DD:prompt) and read the text it saves.
+
+    `cancelled` is a no-arg callable the wait polls: when it turns true the wait interrupts
+    the run and raises `ComfyCancelled`, which is never retried like a failed ask."""
     from depthdriver.comfy import workflows as W
+    from depthdriver.comfy.client import ComfyCancelled
     from depthdriver.drivers import run as runner
 
     if client is None:
@@ -556,7 +561,9 @@ def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: floa
         last: Exception | None = None
         for _attempt in (1, 2):
             try:
-                item = client.wait(client.queue(W.strip_meta(p.api)), timeout)
+                item = client.wait(client.queue(W.strip_meta(p.api)), timeout, cancelled=cancelled)
+            except ComfyCancelled:
+                raise  # a cancel is not a failed ask: the wait already interrupted the run
             except ValueError as exc:
                 last = exc
                 continue
