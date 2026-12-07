@@ -271,6 +271,16 @@ workflows:
   family: image
   vram_mib: null
   note: Needs a real frames or motion workflow. The old placeholder was not ported.
+- id: guide-redraw
+  kind: frames
+  needs: gpu
+  label: Redraw a frame over its guide render
+  file: null
+  port: M7
+  family: image
+  vram_mib: null
+  inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: "Declared but not built (docs/design/guide-redraw.md). The redraw half of the guide-render loop for multi-angle-gen and flatanim — DD:image is the deterministic guide render (pose, proportions, camera, shadow), and depth/pose/lineart conditioning derived from it restyles the frame while the geometry comes from the guide. Every result is checked against its guide (dd img guide-check) and redrawn — never warped — on failure. The conditioning graph is authored at a real ComfyUI when the workflow is built; no file is faked here."
 - id: wan2.2-ti2v-5b
   kind: video
   needs: gpu

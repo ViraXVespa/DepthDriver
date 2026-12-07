@@ -441,6 +441,24 @@ class SimBackend(Backend):
     def _sim_flatanim(self, job: Job, sid: str, args: dict) -> dict:
         return self._clip(job, sid, str(args.get("clip") or "play"), f"{args.get('frames') or 6} frames from the key picture")
 
+    def _sim_guide_redraw(self, job: Job, sid: str, args: dict) -> dict:
+        # The whole guide loop with fakes, but the REAL checker: render the
+        # guide, fake the redraw over it, fit the drawing back onto the
+        # guide and check it. A failure would ask for a redraw, never a warp.
+        from PIL import Image
+
+        from depthdriver.imaging import guidecheck
+        facing = str(args.get("facing") or "down")
+        view = {"down": "front", "up": "back", "left": "left", "right": "right"}.get(facing, "front")
+        self._step(job, f"Render the guide for {facing}", 30)
+        guide = self._still(job, sid, view, f"{job.step}-guide")
+        self._step(job, "Redraw over the guide", 60)
+        frame = self._still(job, sid, view, f"{job.step}-redraw")
+        self._step(job, "Check the drawing against its guide", 85)
+        result = guidecheck.check_guide(Image.open(guide), Image.open(frame))
+        return {"ok": True, "added": self.register(sid, [frame], job), "simulated": True,
+                "guide": str(guide), "verify": result, "next": result["next"]}
+
     def _sim_pixel(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("canvas_px") or 128)
         self._step(job, f"Shrink to {size} and keep the palette", 50)

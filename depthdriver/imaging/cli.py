@@ -314,6 +314,18 @@ def t_seam_proof(a):
     return res
 
 
+def t_guide_check(a):
+    from . import guidecheck
+    if not a.guide:
+        raise ValueError("give --guide (the guide render the picture was drawn over)")
+    return guidecheck.check_guide(imgio.load(a.guide), imgio.load(a.image))
+
+
+def _setup_guide_check(p):
+    _image(p, "image")
+    _a(p, "--guide", help="the guide render the picture was drawn over")
+
+
 def t_filter(a):
     from . import filters
     if a.list:
@@ -1108,6 +1120,7 @@ tool("Key and tiles", "wfc", "collapse a seed-driven layout of Wang or blob tile
 tool("Key and tiles", "wfc-sample", "grow a larger field from one sample picture, where every small neighbourhood occurs in the sample", t_wfc_sample, _setup_wfc_sample)
 tool("Key and tiles", "rewrite", "clean up a painted region map with a rewrite-rule brick (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe), reproducible from its recorded seed. Not for laying tiles out, use wfc; not for dressing a map into tiles, use marching", t_rewrite, _setup_rewrite)
 tool("Key and tiles", "marching", "dress a painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export. Not for cleaning a layout up first, use rewrite; not for making the tile set itself, use wang", t_marching, _setup_marching)
+tool("Compare", "guide-check", "fit a generated frame back onto its guide render and score the agreement (silhouette, box, centre, worst region); a failure asks for a redraw, never a warp. Not for checking a tile seam, use seams; not for proving a tile set, use seam-proof", t_guide_check, _setup_guide_check)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))
