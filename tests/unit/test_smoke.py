@@ -173,6 +173,8 @@ class DerivationTests(unittest.TestCase):
                 continue  # the repaint edits describe the card; see below
             if case.workflows[0] == "krea2-turbo-edit":
                 continue  # Krea's edit describes its target picture; see below
+            if case.workflows[0] == "zimage-turbo":
+                continue  # Z-Image's still describes its control figure; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
@@ -189,6 +191,22 @@ class DerivationTests(unittest.TestCase):
         case = self.by_id["workflow:klein-base-4b"]
         self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
         self.assertEqual(case.run["pictures"], ["silhouette", "card"])
+        # Krea's still joined the kind when its graph took the edit
+        # file's reference wiring: same ask, same two references.
+        case = self.by_id["workflow:krea2-turbo"]
+        self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
+        self.assertEqual(case.run["pictures"], ["silhouette", "card"])
+
+    def test_zimage_still_case_feeds_its_control_picture(self):
+        """The Z-Image still's reference is a composition control: the
+        Fun ControlNet holds the generation to the silhouette's pose
+        and placement, so its case feeds the silhouette and its ask
+        describes that figure — the still-life ask would fight the
+        control image on every axis at once."""
+        case = self.by_id["workflow:zimage-turbo"]
+        self.assertEqual(case.run["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
+        self.assertEqual(case.run["pictures"], ["silhouette"])
+        self.assertEqual(case.judge, "picture")
 
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
@@ -955,11 +973,19 @@ class LedgerCoverageTests(unittest.TestCase):
         action rows (their ask is composed at run time) carry none."""
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
-        stills = [r for r in cov["workflows"] if r["kind"] == "still"]
+        stills = [r for r in cov["workflows"] if r["kind"] == "still" and r["id"] != "zimage-turbo"]
         self.assertGreater(len(stills), 1)
         self.assertTrue(all(r["ask"] == stills[0]["ask"] for r in stills))
         self.assertEqual(stills[0]["ask"]["prompt"], cases_mod.STILL_PROMPT)
         self.assertEqual(stills[0]["ask"]["pictures"], [])
+        # Z-Image's still stands alone in its kind: its reference is a
+        # composition control, so its ask describes the control figure
+        # and its row carries the silhouette it is fed — the page
+        # groups it by itself, apart from the text-only stills.
+        zimage = rows["zimage-turbo"]["ask"]
+        self.assertEqual(zimage["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
+        self.assertEqual(zimage["pictures"], ["silhouette"])
+        self.assertNotEqual(zimage, stills[0]["ask"])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
         # The edit kind carries three asks, one per mechanism: the
