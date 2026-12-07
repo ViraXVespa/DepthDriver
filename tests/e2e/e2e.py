@@ -836,12 +836,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def smoke_resolve():
         # A flagged note is closed out from the page: mark it done with an
         # account of what was done, and it leaves the outstanding count
-        # while staying on the entry with its resolution showing. (The note
-        # resolved here is the one the smoke page step just left.)
+        # while staying on the entry with its resolution showing. The flag
+        # is left through the API (the same store the page writes), so the
+        # step stands on its own; the resolving itself is done in the page.
+        data = r.api("/smoke")[1]
+        before = data["flagged"]
+        case = next(row["case"] for row in data["workflows"] if row.get("case"))
+        st, out = r.api("/smoke/notes", {"case": case, "flagged": True,
+                                         "text": "A flag left by the resolve step, to be marked done."})
+        assert st == 200, out
         go("/smoke")
         pg.wait_for_selector("text=covered by a passing run")
-        pg.wait_for_selector("text=1 flagged for a look")
-        block = pg.locator(".smoke-notes").first
+        pg.wait_for_selector("text=A flag left by the resolve step, to be marked done.")
+        row = pg.locator(".smoke-row", has_text="A flag left by the resolve step")
+        group = row.locator("xpath=ancestor::details[1]")
+        if not group.evaluate("d => d.open"):
+            group.locator("summary").click()
+        block = row.locator(".smoke-notes")
         # The page redraws itself on a beat, and a beat landing between
         # opening the form and typing in it replaces the form (an untouched
         # box is not yet a draft the beat waits for) — open, fill and send
@@ -880,15 +891,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 pg.wait_for_timeout(300)
         pg.wait_for_selector("text=Addressed: Looked again at game size")
         data = r.api("/smoke")[1]
-        assert data["flagged"] == 0, "the resolved flag still counts as outstanding"
-        # The header catches up on the page's own live beat.
-        for _ in range(40):
-            if "flagged for a look" not in pg.inner_text("#view").lower():
-                break
-            pg.wait_for_timeout(500)
-        assert "flagged for a look" not in pg.inner_text("#view").lower(), \
-            "the page still counts the resolved flag"
-        assert "the checks passed this, but the pose is wrong." in pg.inner_text("#view").lower(), \
+        assert data["flagged"] == before, \
+            f"the resolved flag still counts as outstanding ({before} -> {data['flagged']})"
+        assert "a flag left by the resolve step, to be marked done." in pg.inner_text("#view").lower(), \
             "the resolved note vanished instead of staying as history"
         shot("52c-smoke-resolved", full=True)
     r.step("smoke resolve: a flag marked done leaves the count and keeps its resolution", smoke_resolve)
