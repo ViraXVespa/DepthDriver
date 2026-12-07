@@ -135,6 +135,14 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         raise RunError(str(exc)) from None
     if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references
         composed = dict(composed, prompt=prompt or "", negative="", refs=[])
+    if w["kind"] == "audio" and (prompt or adjust):
+        # The ask is the sound's description alone, the way the review ask travels alone:
+        # the style lock and the subject's look are picture words ("flat magenta
+        # background, three-quarter view"), and a sound model given them makes a worse
+        # sound. A caller's own negative still travels; the lock's picture avoid-list
+        # does not. A bare plan with no description keeps the composed prompt.
+        composed = dict(composed, prompt=prompt or adjust,
+                        negative=negative if negative is not None else "", refs=[])
     pictures = [Path(p) for p in images or []]
     if w["kind"] in PICTURE_KINDS:
         pictures += [Path(r) for r in composed["refs"] if Path(r).is_file()]

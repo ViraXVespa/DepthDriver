@@ -137,6 +137,17 @@ class Plan(Base):
                 if "seconds" in n["inputs"] or "seconds_total" in n["inputs"]]
         self.assertEqual(secs, [1.5, 1.5])
 
+    def test_audio_ask_travels_alone(self):
+        # A sound's description is the whole ask: the style lock and the subject's
+        # look are picture words, so neither they nor the lock's avoid-list reach
+        # the sound model (the review ask travels alone the same way).
+        p = R.plan(self.game, "audio", type_id="coin", step="art",
+                   adjust="A short wooden door creak, then a soft thud.", seed=2)
+        self.assertEqual(p.composed["prompt"], "A short wooden door creak, then a soft thud.")
+        self.assertEqual(p.composed["negative"], "")
+        texts = [n["inputs"].get("text") for n in p.api.values() if n["class_type"] == "CLIPTextEncode"]
+        self.assertIn("A short wooden door creak, then a soft thud.", texts)
+
     def test_settings_reach_a_still_workflow(self):
         p = R.plan(self.game, "still", type_id="coin", step="art",
                    settings={"seed": 11, "steps": 9, "strength": 0.5, "width": 96, "height": 96})
