@@ -2810,7 +2810,7 @@
           "label": "Make pictures",
           "port": "M3",
           "recipe": true,
-          "setup": "qwen-int8",
+          "setup": "klein-base-4b",
           "wired": true
         },
         "guide-redraw": {
@@ -2834,7 +2834,7 @@
           "label": "Make the inventory icon",
           "port": "M3",
           "recipe": true,
-          "setup": "qwen-int8",
+          "setup": "klein-base-4b",
           "wired": true
         },
         "keyframes": {
@@ -2970,7 +2970,7 @@
           "label": "Make the four body pictures",
           "port": "M5",
           "recipe": false,
-          "setup": "qwen-int8",
+          "setup": "klein-base-4b",
           "wired": false
         },
         "sound": {
@@ -3010,7 +3010,7 @@
           "label": "Make a variant",
           "port": "M3",
           "recipe": true,
-          "setup": "qwen-int8-edit",
+          "setup": "klein-base-4b-edit",
           "wired": true
         },
         "wang": {
@@ -3130,7 +3130,7 @@
         },
         "edit": {
           "by": null,
-          "id": "qwen-int8-edit"
+          "id": "klein-base-4b-edit"
         },
         "frames": {
           "by": null,
@@ -3158,7 +3158,7 @@
         },
         "still": {
           "by": null,
-          "id": "qwen-int8"
+          "id": "klein-base-4b"
         },
         "tile": {
           "by": null,
@@ -4875,16 +4875,16 @@
             "id": "still",
             "kind": "kind",
             "ref": "still",
-            "words": "Pictures \u2014 Picture from a description (Qwen Image)"
+            "words": "Pictures \u2014 Picture from a description (Flux 2 Klein)"
           }
         ],
         "kinds": [
           {
             "kind": "still",
-            "state": "working",
-            "words": "Picture from a description (Qwen Image) \u2014 Working",
-            "workflow": "qwen-int8",
-            "workflow_label": "Picture from a description (Qwen Image)"
+            "state": "untested",
+            "words": "Picture from a description (Flux 2 Klein) \u2014 Untested",
+            "workflow": "klein-base-4b",
+            "workflow_label": "Picture from a description (Flux 2 Klein)"
           }
         ],
         "label": "A hero who carries a coin",
