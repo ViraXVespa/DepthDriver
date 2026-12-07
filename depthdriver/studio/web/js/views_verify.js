@@ -65,6 +65,10 @@ function verifyList(data, onChange) {
           : `${left} still to check, in ${groups.length} group${groups.length === 1 ? "" : "s"}. Open a group, run each one, look at the result, then say if it worked. ` +
             (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode."
               : "Marks land in the game's real Build list."))),
+    (data.notProven || []).length ? h("div", { class: "card" },
+      h("b", {}, "What these checks do not prove"),
+      h("p", { class: "small muted" }, "A check passing — or a mark of Working — is not visual approval. These checks do not prove:"),
+      h("ul", { class: "small" }, data.notProven.map((t) => h("li", {}, t)))) : null,
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, "Reports"),
         data.new_reports

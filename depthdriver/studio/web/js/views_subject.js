@@ -587,7 +587,9 @@ export function checkCard(r) {
   const failed = r.checks.filter((c) => c.pass === false || c.ok === false || c.result === "fail");
   return h("div", { class: "check-card" },
     h("b", {}, failed.length ? `${failed.length} of ${r.checks.length} checks did not pass` : `All ${r.checks.length} checks passed`),
-    failed.length ? h("ul", { class: "small" }, failed.map((c) => h("li", {}, h("b", {}, checkLabel(c, r.clauses || {})), c.reason ? ` — ${c.reason}` : ""))) : null);
+    failed.length ? h("ul", { class: "small" }, failed.map((c) => h("li", {}, h("b", {}, checkLabel(c, r.clauses || {})), c.reason ? ` — ${c.reason}` : ""))) : null,
+    (r.notProven || []).length ? h("details", { class: "details" }, h("summary", {}, "What this does not prove"),
+      h("ul", { class: "small" }, r.notProven.map((t) => h("li", {}, t)))) : null);
 }
 
 function startPanel(data, s) {

@@ -44,6 +44,8 @@ import random
 
 from PIL import Image
 
+from depthdriver.core.notproven import LAYOUT_NOT_PROVEN, not_proven
+
 from . import wang
 
 _NOTICE = ("Clean-room implementation of the WaveFunctionCollapse algorithm, "
@@ -272,6 +274,7 @@ def check_layout(kind: str, grid: list[list[int]]) -> dict:
         for x in range(width):
             if grid[y][x] not in index:
                 return {"ok": False, "fail": True, "checked": checked,
+                        "notProven": not_proven(LAYOUT_NOT_PROVEN),
                         "message": f"mask {grid[y][x]} at {x},{y} is not one of this set's tiles"}
             for d in (1, 2):
                 dx, dy = DIRS[d]
@@ -282,9 +285,11 @@ def check_layout(kind: str, grid: list[list[int]]) -> dict:
                         bad += 1
     if bad:
         return {"ok": False, "fail": True, "checked": checked,
+                "notProven": not_proven(LAYOUT_NOT_PROVEN),
                 "message": f"this layout has {bad} join{'s' if bad != 1 else ''} that do not fit — "
                            "neighbouring tiles disagree at the shared edge"}
     return {"ok": True, "fail": False, "checked": checked,
+            "notProven": not_proven(LAYOUT_NOT_PROVEN),
             "message": "every join in this layout fits"}
 
 

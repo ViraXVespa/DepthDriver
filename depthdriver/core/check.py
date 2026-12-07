@@ -13,6 +13,7 @@ from __future__ import annotations
 from depthdriver import NAME
 from depthdriver.config.schema import validate
 from depthdriver.core import buildlist, catalog, chain
+from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import export_problems, find_mirrored_links, known_relations, load_relations
@@ -145,4 +146,5 @@ def run_check(game, how: str = "") -> dict:
             "counts": {"types": len(game.type_ids()), "recipes": len(game.recipes),
                        "roles": len(game.checks.get("roles") or {})},
             "problems": problems, "notes": notes, "entries": entries,
+            "notProven": not_proven(CHECK_NOT_PROVEN),
             "ok": not problems}

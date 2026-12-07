@@ -21,6 +21,7 @@ from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, chain, flow, profiles
+from depthdriver.core.notproven import REVIEW_NOT_PROVEN, VERIFY_NOT_PROVEN, not_proven
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
@@ -44,6 +45,11 @@ FEEDBACK_WORDS_MAX = 2000
 CHECKER_MISS_UNLISTED = "not listed"
 CHECKER_MISS_TRAIT_MAX = 200
 CHECKER_MISS_SAID_MAX = 500
+# A checker-miss report is a findings log: the symptom is the report's own words,
+# and these three optional fields carry the rest of the log's shape — the owning
+# layer (where the fix belongs), the fix, and whether it was checked again after.
+CHECKER_MISS_LAYER_MAX = 200
+CHECKER_MISS_FIX_MAX = 500
 # What one workflow kind makes, in the words the Verify screen uses.
 KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
               "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
@@ -395,6 +401,7 @@ class Backend:
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
         return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
+                "notProven": not_proven(VERIFY_NOT_PROVEN),
                 "new_reports": self.feedback_new_count()}
 
     # ---- feedback ------------------------------------------------------------
@@ -483,6 +490,9 @@ class Backend:
         # checker said about that trait rides along when the sheet knows it.
         trait = str(body.get("trait") or "").strip()
         checker_said = str(body.get("checker_said") or "").strip()
+        layer = str(body.get("layer") or "").strip()
+        fix = str(body.get("fix") or "").strip()
+        reverified = body.get("reverified")
         if kind == "checker-miss":
             if not trait:
                 raise ApiError(400, "say which trait the checker got wrong first")
@@ -490,9 +500,18 @@ class Backend:
                 raise ApiError(400, f"keep the trait under {CHECKER_MISS_TRAIT_MAX} characters")
             if len(checker_said) > CHECKER_MISS_SAID_MAX:
                 raise ApiError(400, f"keep what the checker said under {CHECKER_MISS_SAID_MAX} characters")
+            if len(layer) > CHECKER_MISS_LAYER_MAX:
+                raise ApiError(400, f"keep the owning layer under {CHECKER_MISS_LAYER_MAX} characters")
+            if len(fix) > CHECKER_MISS_FIX_MAX:
+                raise ApiError(400, f"keep the fix under {CHECKER_MISS_FIX_MAX} characters")
+            if reverified not in (None, True, False):
+                raise ApiError(400, "reverified is yes or no")
         else:
             trait = ""
             checker_said = ""
+            layer = ""
+            fix = ""
+            reverified = None
         location = body.get("location") or {}
         if not isinstance(location, dict):
             raise ApiError(400, "location must be an object")
@@ -520,6 +539,7 @@ class Backend:
             raise ApiError(500, "could not pick a report id")
         record = {"schema": FEEDBACK_SCHEMA, "id": rid, "kind": kind, "words": words,
                   "trait": trait or None, "checker_said": checker_said or None,
+                  "layer": layer or None, "fix": fix or None, "reverified": reverified,
                   "where": self._feedback_where(loc), "location": loc,
                   "simulated": bool(self.simulated), "game": self.game.name,
                   "by": str(body.get("by") or who() or "") or None, "at": now_minute(), "state": "new",
@@ -1233,6 +1253,9 @@ class Backend:
                     out.append({"path": self.rel(p), "mtime": p.stat().st_mtime, "verdict": data.get("verdict"),
                                 "role": data.get("role") or p.stem.split("-", 1)[-1], "checks": labeled,
                                 "clauses": data.get("clauses") or {},
+                                # Reviews written before notProven existed still say what
+                                # the review did not prove, from the review checker's list.
+                                "notProven": data.get("notProven") or not_proven(REVIEW_NOT_PROVEN),
                                 "image": data.get("image"), "simulated": bool(data.get("simulated"))})
         return out
 
@@ -1268,6 +1291,7 @@ class Backend:
                 mtime = 0
             out.append({"path": path, "mtime": mtime,
                         "checks": review.get("checks") or [],
+                        "notProven": review.get("notProven") or [],
                         "clauses": review.get("clauses") or {}})
         return out
 
