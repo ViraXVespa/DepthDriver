@@ -25,7 +25,7 @@ review = "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB, over 12 GB. A smaller
 mesh = "Hunyuan3D 2.1 measured 7,494 MiB."
 refine = "Hi3D measured 11,267 MiB: under 12 GB but tight. Direct3D-V3 (8,889 MiB, int8 route) also fits."
 video = "Left out: Wan 2.2 5B measured 13,809 MiB, over 12 GB."
-audio = "Stable Audio measured 1,830 MiB."
+audio = "Stable Audio measured 2,492 MiB."
 
 [offload]
 text_encoder = "cpu"

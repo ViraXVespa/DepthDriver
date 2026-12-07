@@ -51,7 +51,19 @@ canonical picture (a single red glass potion bottle with a round body and a
 cork stopper, on a plain white background), so different models' results
 compare apples-to-apples; the edit and inpaint cases get an instruction tied
 to the test card they receive (change exactly one named shape, keep the
-rest), and the Wang workflow case a concrete blend instruction over two
+rest) — except the edit workflows that are not instruction editors. The SD
+family's edits are img2img repaints; they cannot follow "keep everything
+else exactly", so their cases describe the card itself instead, feed it at
+the model's working size, and are judged on the output's regions — each
+shape's centre and the ground must read as the card's own colours, the
+repaint come back redrawn but unchanged. (Probed live 2026-12-07: on the
+flat card no described change takes at the saved strength — the circle's
+colour, the ground's colour and an added shape all hold from 0.75 to
+0.92, and at full strength the model regenerates and misbinds the change
+— so composition-keeping is what the card can honestly prove for them;
+their verdicts say so.) Krea's edit generates a fresh picture from its
+input as a reference, so its case feeds a subject picture (the
+silhouette) and describes the target picture, judged as a generation. The Wang workflow case gets a concrete blend instruction over two
 different material pictures. The tile case asks for a texture (a named
 material, edge to edge, nothing centred), the audio case names a sound, and
 the video case gets the silhouette as its first frame with a motion ask in
@@ -160,10 +172,11 @@ Cases come from the catalogs, so coverage is automatic:
   back when the run ends. A case whose step sits deep in a type's chain is
   walked there the way a person walks it — earlier steps filled and finished,
   and a step that finishes on an approved mesh gets one built and approved
-  by the walk. One known state rides on that walk: the character chain
-  crosses the body step's measure gates, which fail on the scratch subject's
-  sample-filled measures — the same finding that keeps the body case red,
-  triaged separately; the smooth and i2v cases record it until it is fixed.
+  by the walk. The character chain crosses the body step's measure gates:
+  the cases that are judged by them (body, smooth) declare sane ranges of
+  their own (see their declarations), and a walk that merely crosses the
+  step (i2v) is judged against the sample fill — whose band pairs the
+  sampler widens into real ranges rather than pinning both ends to 1.
 
 ## Verdicts
 
@@ -242,8 +255,10 @@ game is rebuilt by the next sweep — so each run's judged outputs are copied
 out of the scratch game into a kept store beside the ledger:
 
 ```
-smoke-artifacts/<case>/latest/    the most recent run's outputs
-smoke-artifacts/<case>/failing/   the most recent failing run's outputs
+smoke-artifacts/<case>/latest/          the most recent run's outputs
+smoke-artifacts/<case>/failing/         the most recent failing run's outputs
+smoke-artifacts/<case>/inputs/          the most recent run's inputs
+smoke-artifacts/<case>/failing-inputs/  the most recent failing run's inputs
 ```
 
 The retention rule is deliberately small — a case keeps at most two runs:
@@ -258,6 +273,29 @@ The retention rule is deliberately small — a case keeps at most two runs:
 A review case's output is the model's answer, kept as a text file. Ledger
 entries reference the kept files by paths relative to the ledger's home, so
 older readers are unaffected — the references are additive fields.
+
+## What it was given
+
+An output can only be judged against what the model was sent, and for
+most cases that includes media: the card an edit rewrote, the guide a
+redraw had to follow, the views a mesh was built from, the materials a
+Wang blend joined. So each run also records its inputs in its ledger
+entry (`inputs`, with `fail_inputs` kept for the failing run under the
+same rule as the failing outputs): copies of the very files it consumed,
+each with its `role` — the plain words for what the file was to the run
+("The test card", "The guide it had to follow", "The first frame"). For
+workflow cases the inputs are the fixture files the case's definition
+feeds, captured as the run is set up; for action cases they are what the
+case's setup jobs made and fed forward (the tile pictures a Wang run
+blends, the still a body is built from). The copies matter: the fixtures
+live in the sweep's scratch area and an action's pictures in its scratch
+game, so a reference to the original would show whatever a later sweep
+rebuilt, not what this run ate. A case that is fed no media (a still, a
+sound) records an empty list — a recorded fact, distinct from an entry
+with no `inputs` field at all, which predates input recording and says
+nothing: the Smoke page words that plainly ("The reference media wasn't
+recorded for this run") and never reconstructs an input from the case
+definition, whose fixtures may have changed since.
 
 ## What was asked
 
@@ -300,6 +338,13 @@ keeps its own fold. A run with no recorded request gets a plain line
 saying the prompt wasn't recorded for it, and the case wears the
 "prompt not recorded — redo queued" badge until its redo lands.
 
+And beside the outputs sit the run's **inputs** — "What it was given":
+the recorded reference media, each under its role, at a size where the
+input and the output can be compared by eye. In a comparison group
+(same ask, several models) the inputs are the group's own — every member
+was fed the same media — so they show once, at the group, not once per
+model. The failing run keeps its inputs beside its outputs the same way.
+
 The page is a viewer: runs still start from `dd smoke` (or the background
 watcher), because a run needs the card to itself in a way a page visit
 should not have to arrange. Practice mode never reads the machine's real
@@ -330,8 +375,17 @@ case runs again: a later pass does not quietly clear an objection. A note
 leaves only when its author edits or removes it. Notes are signed with
 the host file's `[me]` name when one is set, and unsigned when it is not.
 
+A note is closed out deliberately, by resolving it: whoever addressed
+what it pointed at marks it done and records a resolution — who, when,
+and a short account of what was done (the fix, or the verdict that it is
+answered and why). The account is required; a note cannot be marked done
+without one. A resolved note stops counting as flagged everywhere and
+stays on its entry as history, resolution showing; nothing is deleted,
+and no later run can un-resolve it.
+
 Agents read the flags where they already read coverage: `dd smoke
 --coverage` marks flagged rows and counts them, and the MCP
-`smoke_coverage` tool carries each row's notes and flagged count — read
-only; notes are written from the page. Practice mode's notes are kept in
-memory only and never reach the real file.
+`smoke_coverage` tool carries each row's notes and flagged count.
+Resolving is the one write: agents use the MCP `smoke_note_resolve`
+tool (it needs `--write`), and a person resolves from the page. Practice
+mode's notes are kept in memory only and never reach the real file.
