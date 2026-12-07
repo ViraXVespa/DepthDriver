@@ -51,7 +51,13 @@ canonical picture (a single red glass potion bottle with a round body and a
 cork stopper, on a plain white background), so different models' results
 compare apples-to-apples; the edit and inpaint cases get an instruction tied
 to the test card they receive (change exactly one named shape, keep the
-rest), and the Wang workflow case a concrete blend instruction over two
+rest) — except the edit workflows that are not instruction editors. The SD
+family's edits are img2img repaints and Krea's generates from the card as a
+reference; neither can follow "keep everything else exactly", so their
+cases describe the target card instead (the card with the circle yellow),
+feed the card at the model's working size, and are judged on the output's
+regions — each shape's centre and the ground must read as the target
+card's colours. The Wang workflow case gets a concrete blend instruction over two
 different material pictures. The tile case asks for a texture (a named
 material, edge to edge, nothing centred), the audio case names a sound, and
 the video case gets the silhouette as its first frame with a motion ask in
