@@ -46,7 +46,7 @@ class Cli(unittest.TestCase):
             code, out = run("init", str(game), "--no-host")
             self.assertEqual(code, 0, out)
             text = (game / "depthdriver.toml").read_text(encoding="utf-8")
-            self.assertIn("# [models]\n# still = \"qwen-int8\"\n", text)
+            self.assertIn("# [models]\n# still = \"klein-base-4b\"\n", text)
             self.assertEqual(load_game(game).models, {})
 
     def test_init_some_types(self):
