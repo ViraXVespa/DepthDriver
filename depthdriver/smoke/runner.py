@@ -1,7 +1,9 @@
 """The smoke runner: build a scratch game, run the selected cases one at a
 time against the configured ComfyUI, judge the outputs, and write each result
 to the ledger before moving on — a sweep stopped halfway keeps every finished
-case, and a later sweep picks up only what is missing or stale.
+case, and a later sweep picks up only what is missing or stale. Each case's
+judged outputs are copied to the kept store (smoke/artifacts.py) before the
+next sweep rebuilds the scratch game, and the ledger entry references them.
 
 Politeness is part of the design: before every case the runner checks the
 ComfyUI queue and waits while someone else's work is in it. It never
@@ -17,6 +19,7 @@ from pathlib import Path
 from depthdriver import PKG_DIR
 from depthdriver.config.load import load_game
 
+from . import artifacts as artifacts_mod
 from . import cases as cases_mod
 from . import fixtures, ledger as ledger_mod, schedule as schedule_mod, verdicts
 
@@ -105,7 +108,9 @@ def wait_for_idle(client, wait_s: float, progress) -> bool:
 
 # ---- workflow cases -------------------------------------------------------------------
 
-def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path) -> dict:
+def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path) -> tuple[dict, list[Path]]:
+    """Run one workflow case; returns the verdict and the output files it was
+    based on (the runner keeps those — see smoke/artifacts.py)."""
     from depthdriver.drivers import run as runner
 
     spec = case.run
@@ -115,7 +120,16 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path) 
         from depthdriver.drivers.review import comfy_asker
 
         ask = comfy_asker(game, client=client, workflow=spec["workflow"], key="")
-        return verdicts.judge_review(ask(images[0], spec["prompt"]))
+        reply = ask(images[0], spec["prompt"])
+        outs: list[Path] = []
+        if (reply or "").strip():
+            # The answer is the output: keep it as text so a person can read
+            # what the model actually said, not just its length.
+            folder.mkdir(parents=True, exist_ok=True)
+            note = folder / "reply.txt"
+            note.write_text(reply.strip() + "\n", encoding="utf-8")
+            outs = [note]
+        return verdicts.judge_review(reply), outs
     plan = runner.run(game, spec["driver_kind"], client=client, dest=folder,
                       workflow=spec["workflow"], type_id="item", step="art",
                       seed=cases_mod.SEED, images=images or None,
@@ -124,21 +138,21 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path) 
                       seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
     out = plan.dest
     if case.judge == "tile":
-        return verdicts.judge_tile(out, expect_size=spec["size"])
+        return verdicts.judge_tile(out, expect_size=spec["size"]), [out]
     if case.judge == "guide":
-        return verdicts.judge_guide(fixture_paths["guide"], out)
+        return verdicts.judge_guide(fixture_paths["guide"], out), [out]
     if case.judge == "mesh":
-        return verdicts.judge_mesh(out)
+        return verdicts.judge_mesh(out), [out]
     if case.judge == "audio":
-        return verdicts.judge_audio(out)
+        return verdicts.judge_audio(out), [out]
     if case.judge == "video":
         made = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
         if made:
             return {"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
-                    "problems": [], "notProven": ["Whether the video plays or looks right — no automatic check judges video yet."]}
+                    "problems": [], "notProven": ["Whether the video plays or looks right — no automatic check judges video yet."]}, made
         return {"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
-                "notProven": []}
-    return verdicts.judge_picture(out, expect_size=spec["size"])
+                "notProven": []}, []
+    return verdicts.judge_picture(out, expect_size=spec["size"]), [out]
 
 
 # ---- action cases (through the studio API, the way a person drives it) ---------------
@@ -250,22 +264,26 @@ class _Studio:
         self.call("POST", f"/subjects/{sid}/stills", body)
 
 
-def _action_verdict(case, studio: _Studio, result: dict) -> dict:
+def _action_verdict(case, studio: _Studio, result: dict) -> tuple[dict, list[Path]]:
+    """Judge an action case's result; returns the verdict and the output
+    files it was based on (the pictures the action saved, the mesh it kept,
+    a Wang run's tileset alongside its sheet)."""
     root = studio.game.root
     action = case.run["action"]
     if not result.get("ok"):
         return {"verdict": "fail", "measurements": {},
                 "problems": [f"the action reported not-ok: {result.get('reason') or 'no reason given'}"],
-                "notProven": []}
+                "notProven": []}, []
     if case.judge == "mesh":
         glb = result.get("glb")
         if not glb:
-            return {"verdict": "fail", "measurements": {}, "problems": ["the action kept no mesh"], "notProven": []}
-        return verdicts.judge_mesh(root / glb)
+            return {"verdict": "fail", "measurements": {}, "problems": ["the action kept no mesh"], "notProven": []}, []
+        return verdicts.judge_mesh(root / glb), [root / glb]
     outs = result.get("outs") or [a["path"] for a in result.get("added") or [] if a.get("path")]
     if not outs:
-        return {"verdict": "fail", "measurements": {}, "problems": ["the action saved no picture"], "notProven": []}
-    first = root / outs[0]
+        return {"verdict": "fail", "measurements": {}, "problems": ["the action saved no picture"], "notProven": []}, []
+    kept = [root / o for o in outs]
+    first = kept[0]
     if case.judge == "tile":
         judged = verdicts.judge_tile(first)
         seam = result.get("seam") or {}
@@ -273,7 +291,7 @@ def _action_verdict(case, studio: _Studio, result: dict) -> dict:
         if seam.get("verdict") == "seam" and judged["verdict"] != "fail":
             judged["verdict"] = "fail"
             judged["problems"].append("the action's own seam check reports a visible seam")
-        return judged
+        return judged, kept
     if case.judge == "wang":
         judged = verdicts.judge_picture(first)
         judged["measurements"].update({"tiles": result.get("tiles"), "columns": result.get("columns")})
@@ -283,8 +301,10 @@ def _action_verdict(case, studio: _Studio, result: dict) -> dict:
             if not tres or not (root / tres).is_file():
                 judged["verdict"] = "fail"
                 judged["problems"].append("the Wang run wrote no Godot tileset file")
-        return judged
-    return verdicts.judge_picture(first)
+            elif (root / tres) not in kept:
+                kept.append(root / tres)
+        return judged, kept
+    return verdicts.judge_picture(first), kept
 
 
 def _run_action_case(case, studio: _Studio) -> dict:
@@ -355,21 +375,28 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         poll = _VramPoll(client)
         poll.start()
         started = time.time()
+        outputs: list[Path] = []
         try:
             if case.kind == "action":
                 if studio is None:
                     studio = _Studio(game, client)
-                verdict = _run_action_case(case, studio)
+                verdict, outputs = _run_action_case(case, studio)
             else:
-                verdict = _run_workflow_case(case, game, client, fixture_paths, game.wip / "gen")
+                verdict, outputs = _run_workflow_case(case, game, client, fixture_paths, game.wip / "gen")
         except Exception as exc:  # a broken case is a finding; it must not sink the sweep
             verdict = {"verdict": "fail", "measurements": {}, "notProven": [],
                        "problems": [f"{type(exc).__name__}: {exc}"]}
         poll.stop()
-        entry = {"at": ledger_mod.now_iso(), **machine, "verdict": verdict["verdict"],
+        at = ledger_mod.now_iso()
+        entry = {"at": at, **machine, "verdict": verdict["verdict"],
                  "seconds": round(time.time() - started, 1), "vram_mib": poll.peak_mib(),
                  "fingerprint": case.fingerprint, "measurements": verdict.get("measurements") or {},
                  "problems": verdict.get("problems") or [], "notProven": verdict.get("notProven") or []}
+        # Keep the outputs the verdict was based on before the next sweep's
+        # scratch game wipes them; the entry references the kept files.
+        prev = (ledger_mod.load(ledger_file).get("cases") or {}).get(case.id)
+        entry.update(artifacts_mod.keep(case.id, outputs, verdict["verdict"], prev,
+                                        at=at, ledger_file=ledger_file))
         ledger_mod.record(case.id, entry, ledger_file)
         results.append({"case": case.id, **entry})
         words = {"pass": "PASS", "fail": "FAIL", "unjudged": "RAN (unjudged)"}.get(entry["verdict"], entry["verdict"])

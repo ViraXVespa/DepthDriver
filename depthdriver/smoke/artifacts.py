@@ -1,0 +1,155 @@
+"""Kept smoke outputs: the artifacts a verdict was based on, kept beside the
+ledger so a person can look at them after the sweep's scratch game is gone.
+
+A sweep runs in a scratch game that the next sweep rebuilds, so without this
+the pictures, meshes and sounds a case was judged on would vanish — the
+ledger would say "saturation 0.421, seam worst 1.75" with nothing left to
+eyeball. Instead, each run's judged outputs are copied here, keyed by case:
+
+    smoke-artifacts/<case-key>/latest/    the most recent run's outputs
+    smoke-artifacts/<case-key>/failing/   the most recent failing run's outputs
+
+Retention is deliberately small — a case keeps at most those two runs:
+
+- `latest` is replaced by every run that produced output.
+- `failing` is replaced by a failing run, and removed when a pass
+  supersedes it. An unjudged run neither supersedes nor is kept as one:
+  the failing outputs stay until a pass says the rigging works again.
+- A run that produced nothing replaces nothing: its ledger entry records
+  no artifacts, and whatever was kept before stays on disk, still
+  referenced by the failing slot if it was there.
+
+Ledger entries reference kept files by a path relative to the ledger's
+home (`smoke-artifacts/<case-key>/<slot>/<name>`), never an absolute path,
+so the references stay meaningful wherever the ledger is read.
+"""
+from __future__ import annotations
+
+import re
+import shutil
+from pathlib import Path
+from urllib.parse import urlencode
+
+from . import ledger as ledger_mod
+
+SLOTS = ("latest", "failing")
+ROOT_NAME = "smoke-artifacts"
+
+_KINDS = {".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image", ".gif": "image",
+          ".glb": "mesh",
+          ".wav": "sound", ".mp3": "sound", ".flac": "sound", ".ogg": "sound",
+          ".mp4": "video", ".webm": "video", ".mov": "video",
+          ".txt": "text"}
+
+
+def home(ledger_file: Path | None = None) -> Path:
+    """The ledger's home: kept outputs live beside the ledger they belong to."""
+    return (ledger_file or ledger_mod.ledger_path()).parent
+
+
+def root(ledger_file: Path | None = None) -> Path:
+    return home(ledger_file) / ROOT_NAME
+
+
+def case_key(case_id: str) -> str:
+    """A case id as a folder name: `workflow:klein-base-4b` becomes
+    `workflow--klein-base-4b`. Anything outside the id alphabet becomes a dash."""
+    return re.sub(r"[^a-z0-9._-]+", "-", case_id.replace(":", "--").lower()).strip("-") or "case"
+
+
+def kind_of(name: str) -> str:
+    return _KINDS.get(Path(name).suffix.lower(), "file")
+
+
+def _fill(dest: Path, files: list[Path]) -> list[str]:
+    """Replace one slot folder with copies of `files`; returns the kept names.
+    Copies go to a staging folder first, so a copy that dies halfway never
+    leaves the slot holding half of one run and half of the last."""
+    staging = dest.with_name(dest.name + ".tmp")
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    names: list[str] = []
+    for src in files:
+        name = src.name
+        if name in names:
+            stem, suffix = Path(name).stem, Path(name).suffix
+            n = 2
+            while f"{stem}-{n}{suffix}" in names:
+                n += 1
+            name = f"{stem}-{n}{suffix}"
+        shutil.copy2(src, staging / name)
+        names.append(name)
+    shutil.rmtree(dest, ignore_errors=True)
+    staging.replace(dest)
+    return names
+
+
+def _refs(key: str, slot: str, names: list[str]) -> list[dict]:
+    return [{"name": n, "kind": kind_of(n), "slot": slot,
+             "path": f"{ROOT_NAME}/{key}/{slot}/{n}"} for n in names]
+
+
+def keep(case_id: str, sources, verdict: str, prev_entry: dict | None, *,
+         at: str, ledger_file: Path | None = None) -> dict:
+    """Keep one run's outputs and say what the new ledger entry carries:
+    {"artifacts": [...], "fail_artifacts": [...], "fail_at": ...}.
+
+    `sources` are the files the verdict was based on (they live in the
+    sweep's scratch game and would not survive it). `prev_entry` is the
+    case's ledger entry before this run, so a kept failure can be carried
+    across runs that do not supersede it."""
+    prev = prev_entry or {}
+    carried = {"artifacts": [], "fail_artifacts": list(prev.get("fail_artifacts") or []),
+               "fail_at": prev.get("fail_at")}
+    files = [Path(s) for s in sources if s and Path(s).is_file()]
+    if not files:
+        return carried
+    base = root(ledger_file)
+    key = case_key(case_id)
+    out = dict(carried)
+    out["artifacts"] = _refs(key, "latest", _fill(base / key / "latest", files))
+    if verdict == "fail":
+        out["fail_artifacts"] = _refs(key, "failing", _fill(base / key / "failing", files))
+        out["fail_at"] = at
+    elif verdict == "pass":
+        shutil.rmtree(base / key / "failing", ignore_errors=True)
+        out["fail_artifacts"] = []
+        out["fail_at"] = None
+    return out
+
+
+def locate(ref: dict, ledger_file: Path | None = None) -> Path | None:
+    """The file a ledger artifact reference points at, or None when it is
+    gone (or the reference is not one of ours). Gone is a normal state — a
+    person may clean the folder by hand — and readers degrade to a note."""
+    parts = str((ref or {}).get("path") or "").split("/")
+    if len(parts) != 4 or parts[0] != ROOT_NAME or ".." in parts:
+        return None
+    base = root(ledger_file).resolve()
+    path = (home(ledger_file) / "/".join(parts)).resolve()
+    if base not in path.parents:
+        return None
+    return path if path.is_file() else None
+
+
+def file_url(ref: dict) -> str | None:
+    """The studio URL that serves a kept file, built from its reference."""
+    parts = str((ref or {}).get("path") or "").split("/")
+    if len(parts) != 4 or parts[0] != ROOT_NAME:
+        return None
+    return "/api/studio/smoke-file?" + urlencode({"case": parts[1], "slot": parts[2], "name": parts[3]})
+
+
+def resolve(key: str, slot: str, name: str, ledger_file: Path | None = None) -> Path:
+    """Serve one kept file, named by its parts. Every part is checked: the
+    slot is one of ours, the name is a bare file name, and the result stays
+    inside the case's slot folder. Raises ValueError in plain words."""
+    if slot not in SLOTS:
+        raise ValueError(f"no smoke slot {slot!r}")
+    if not name or name != Path(name).name or name in (".", ".."):
+        raise ValueError("bad file name")
+    path = (root(ledger_file) / key / slot / name).resolve()
+    base = (root(ledger_file) / key / slot).resolve()
+    if base != path.parent or not path.is_file():
+        raise ValueError(f"no kept smoke file {name}")
+    return path
