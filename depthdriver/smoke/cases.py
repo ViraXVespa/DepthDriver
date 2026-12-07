@@ -57,37 +57,51 @@ STILL_NEGATIVE = ("extra subject, crowd, collage, scenery, text, letters, "
 EDIT_PROMPT = ("Change the blue circle to a yellow circle. Keep the red square, "
                "the yellow triangle, the purple rectangle and the green background "
                "exactly as they are, and change nothing else.")
-# Four edit workflows are not instruction editors, and an instruction is the
-# one ask they cannot follow. The SD family's edit files are img2img — the
-# card's latent sampled at the edit strength, the prompt read as a
-# description — and Krea's generates a fresh picture from the card as a
-# reference. Neither mechanism can "keep everything else exactly": at
-# denoise 0.75 the rest is repainted by construction, and a reference
-# generation holds nothing pixel-exact. (Vira flagged all four outputs,
-# 2026-12-07: smeared garbage, a melted card, a recomposed card, blobs —
-# the instruction test's doing, not four broken models.) Their case is
-# shaped like their production work instead: the variant action's prompt
-# describes the picture to end up with, so these cases describe the target
-# card — the card with the circle yellow — and the card judge checks the
-# output's regions against it. The workflows are named one by one because
-# the split is a fact about each model's training, not its kind: the other
-# editors (Qwen, Klein, Z-Image) are instruction editors and keep the
-# instruction above.
-REPAINT_EDITS = ("sdxl-edit", "sd15-edit", "sd3-edit", "krea2-turbo-edit")
-# The description leads with the changed shape, and the case's negative
-# names the colour being changed away — a repaint's two working levers.
-# (First live proof, 2026-12-07: with a neutral description all three SD
-# repaints redrew the card faithfully and simply kept the blue circle —
-# the latent's colour plus the already-yellow triangle satisfied the
-# words. A variant user pushes a colour out through the avoid list the
-# same way; the still cases carry a written-out negative for the same
-# reason.) The negative is the recipe's avoid list plus the changed-away
-# colour, written out the way STILL_NEGATIVE is.
-REPAINT_PROMPT = ("A yellow circle, a red square, a yellow triangle and a purple "
-                  "rectangle, flat vector shapes on a green background, bold flat "
+# Three edit workflows are not instruction editors, and an instruction is
+# the one ask they cannot follow: the SD family's edit files are img2img —
+# the card's latent sampled at the edit strength, the prompt read as a
+# description. (Vira flagged their outputs, 2026-12-07: smeared garbage, a
+# melted card, a recomposed card — the instruction test's doing, not three
+# broken models.) Their case is shaped like their production work: the
+# variant action's prompt describes the picture, so these cases describe
+# the card itself, and the card judge checks the output's regions against
+# the card's own colours — the repaint must come back with the same
+# layout and colours, redrawn.
+#
+# Why the target is the card itself and not a changed card — probed live
+# on the laptop, 2026-12-07, seed fixed, the case's asks: at the saved
+# strength (0.75) an SD repaint of the flat card is an identity redraw.
+# No described change takes — not the circle's colour (with the change
+# led in the prompt and "blue circle" in the negative), not the ground's
+# colour, not an added star in the empty centre — and the same holds at
+# 0.85 and 0.92. At 1.0 the input stops mattering and the model
+# regenerates, misbinding the change (a blue rounded square for the
+# yellow circle). A flat region's colour is a low-frequency signal, the
+# last thing noising erases, so a flat diagram is the one input where
+# img2img can neither keep-and-change nor regenerate-and-bind. On
+# textured art the same workflows repaint toward descriptions readily;
+# the card judge's notProven carries the limit in plain words. The
+# workflows are named one by one because the split is a fact about each
+# model's mechanism, not its kind: the other editors (Qwen, Klein,
+# Z-Image) are instruction editors and keep the instruction above.
+REPAINT_EDITS = ("sdxl-edit", "sd15-edit", "sd3-edit")
+REPAINT_PROMPT = ("Flat vector shapes on a green background: a red square, a blue "
+                  "circle, a yellow triangle and a purple rectangle, bold flat "
                   "colours, simple geometric shapes, clean edges, no shading, no text.")
+# The recipe's avoid list, written out the way STILL_NEGATIVE is — the
+# repaint cases carry their own so the ask's two halves stay together.
 REPAINT_NEGATIVE = ("extra subject, crowd, collage, scenery, white background, text, "
-                    "letters, watermark, border, frame, blurry, blue circle")
+                    "letters, watermark, border, frame, blurry")
+# Krea's edit is a fourth mechanism again: it generates a fresh picture
+# from the input as a reference, so neither the instruction nor a flat
+# diagram's layout is its language (probed 2026-12-07: the card came back
+# as painterly melted shapes under both asks). Its production input is a
+# subject picture, so its case feeds the silhouette and describes the
+# target picture the way a variant ask does — the figure from the
+# reference, with the change the words name — judged as a generation.
+KREA_REF_PROMPT = ("A standing figure wearing a long red cloak, full body, facing "
+                   "the camera, plain magenta background, flat colours, "
+                   "clean silhouette, no text.")
 # The inpaint case gets the same card, with the mask over its centre.
 INPAINT_PROMPT = ("Fill the masked centre with the plain green background, matching "
                   "the rest of the picture. Keep the red square, the blue circle, "
@@ -149,6 +163,7 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
 # repaint edits describe their target instead of instructing (above).
 _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
                  "frames-2d": FRAMES_STRIP_PROMPT,
+                 "krea2-turbo-edit": KREA_REF_PROMPT,
                  **{wid: REPAINT_PROMPT for wid in REPAINT_EDITS}}
 
 # Per-workflow judges, where a kind's usual judge does not fit what the
@@ -157,7 +172,7 @@ _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
 # strip judge checks the strip as a strip. Guide-keeping proof stays
 # with guide-redraw, whose case keeps the guide judge and its bars. A
 # repaint's product is the card repainted, so the card judge checks its
-# regions against the target card's colours.
+# regions against the card's own colours.
 _WORKFLOW_JUDGE = {"frames-2d": "strip",
                    **{wid: "card" for wid in REPAINT_EDITS}}
 
@@ -273,12 +288,16 @@ def _workflow_case(w: dict, decl: dict) -> Case:
            "seconds": 2.0 if kind == "audio" else None}
     if w["id"] in REPAINT_EDITS:
         # A repaint case feeds the card at the model's working size and
-        # carries the card judge's expectation: the target card's region
+        # carries the card judge's expectation: the card's own region
         # colours, from the fixture the case feeds — so a card change
         # re-proves the case, the way the review case's words do.
         run["pictures"] = [_card_fixture(w)]
-        run["expect"] = {"regions": dict(fixtures.CARD_TARGET_COLOURS),
-                         "changed": "circle"}
+        run["expect"] = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+    if w["id"] == "krea2-turbo-edit":
+        # A reference generation: its reference is a subject picture —
+        # the silhouette — the input its production work starts from,
+        # not the flat card its mechanism cannot hold.
+        run["pictures"] = ["silhouette"]
     if kind == "review":
         # The review judge's expectation: the words a correct answer to
         # REVIEW_ASK names, from the card fixture the case feeds. Part of

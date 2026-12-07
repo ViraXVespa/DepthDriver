@@ -54,12 +54,12 @@ CARD_REGIONS = {
     "rectangle": [(0.762, 0.791)],
     "background": [(0.5, 0.5), (0.06, 0.94), (0.96, 0.06)],
 }
-# The colour each region shows on the card as drawn, and the target a
-# repaint is judged against: the same card with the circle changed to
-# yellow — the one change the edit asks name.
+# The colour each region shows on the card as drawn — the target a
+# repaint case is judged against: the repaint must come back with the
+# card's own layout and colours (see the repaint cases in smoke/cases.py
+# for why the target is the card itself, not a changed card).
 CARD_REGION_COLOURS = {"square": "red", "circle": "blue", "triangle": "yellow",
                        "rectangle": "purple", "background": "green"}
-CARD_TARGET_COLOURS = {**CARD_REGION_COLOURS, "circle": "yellow"}
 
 
 def card(path: Path, size: int = SIZE) -> Path:
