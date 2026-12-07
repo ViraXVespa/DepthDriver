@@ -9,7 +9,7 @@ wip = "depthdriver/wip"            # scratch (gitignored)
 export = "depthdriver/export"      # what the game reads
 
 [types]
-order = ["character", "npc", "enemy", "boss", "equipment", "item", "projectile", "decoration", "resource", "area", "building", "ui", "vfx", "lore"]
+order = ["character", "customization", "npc", "enemy", "sub-boss", "boss", "equipment", "item", "projectile", "decoration", "resource", "area", "biome", "building", "ui", "vfx", "lore"]
 
 # Where subject records live. "sqlite" keeps them in one database file
 # (depthdriver/subjects.sqlite, committed like the records were); "files"
@@ -49,6 +49,10 @@ prompt = "One person, full body, readable face."
 mode = "extend"
 prompt = "One creature, full body, the design sheet is the identity."
 
+[style.types.sub-boss]
+mode = "extend"
+prompt = "One large creature, full body, the design sheet is the identity."
+
 [style.types.boss]
 mode = "extend"
 prompt = "One huge creature, full body, drawn for a larger source."
@@ -80,6 +84,10 @@ prompt = "One building, front view, plain background."
 [style.types.area]
 mode = "extend"
 prompt = "One environment view, no characters."
+
+[style.types.biome]
+mode = "extend"
+prompt = "One environment and its materials, no characters."
 
 [style.types.ui]
 mode = "extend"
