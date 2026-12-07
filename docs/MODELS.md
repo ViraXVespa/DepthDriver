@@ -7,6 +7,7 @@ use**. Summary as of December 2026; the linked page is what counts.
 |---|---|---|---|
 | [Qwen-Image 2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) | pictures, edits | Qwen Research License | **Non-commercial.** Commercial use needs permission from Qwen. Pick another still/edit model in `[models]` for a commercial game. |
 | [FLUX.2 klein base 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) | pictures, edits (starter default) | Apache-2.0 | |
+| [FLUX 3 Image Klein 5.6B](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy) | pictures, edits | FLUX Kommunity License | **Non-commercial weights.** If your revenue (including affiliates) is under US$5M, the pictures it makes may be used commercially, and you must either filter its outputs or review them before they ship; above that line a paid Black Forest Labs license is needed. Gated download: you accept the license on Hugging Face yourself before the files will download. The int8 build is the one DepthDriver sets up. |
 | [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | fast pictures | Apache-2.0 | |
 | [Krea 2 Turbo](https://huggingface.co/krea/Krea-2-Turbo) | pictures | Krea 2 Community License | Revenue limit, naming and attribution rules; gated download. |
 | [Stable Diffusion XL base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | pictures, edits | CreativeML Open RAIL++-M License | Use restrictions apply (no illegal or harmful use). The default of the three Stable Diffusion versions. |

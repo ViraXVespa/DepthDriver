@@ -160,9 +160,10 @@ def patch_workflow_prompt(ui: dict, plan: dict) -> bool:
 
 def finish_message(row: dict) -> str:
     lack = ", ".join(row.get("finish_missing") or [])
+    word = row.get("media_word") or "pictures"
     return {
-        "pending": f"Some pictures on {row['label']} still need your OK.",
-        "rejected": "Regenerate or hide the rejected pictures first.",
+        "pending": f"Some {word} on {row['label']} still need your OK.",
+        "rejected": f"Regenerate or hide the rejected {word} first.",
         "fields": f"Fill in: {lack}.",
         "empty": "Fill something in first.",
         "no_approved": "Approve at least one picture first.",
@@ -1585,8 +1586,15 @@ class Backend:
         step = str(body.get("step") or "") or None
         if step:
             target = self._step_row(doc, step)
-            if target["kind"] != "pictures":
-                raise ApiError(400, f"{target['label']} does not hold pictures.")
+            # A picture step holds every medium. A sound also belongs on the
+            # step that makes its sounds (a fields step: a sounds table and
+            # the sound action) — refusing that step strands a sound with
+            # nowhere to be placed.
+            holds = target["kind"] == "pictures" or (
+                current["kind"] == "sound" and "sound" in (target.get("actions") or []))
+            if not holds:
+                what = "sounds" if current["kind"] == "sound" else "pictures"
+                raise ApiError(400, f"{target['label']} does not hold {what}.")
             self.require_open(doc, step)
         if current.get("step"):
             self.require_open(doc, current["step"])
@@ -1802,6 +1810,8 @@ class Backend:
             return lambda job: self._sheet(job, subject_id, args)
         if cmd == "sound":
             return lambda job: self._sound(job, subject_id, args)
+        if cmd == "preview":
+            return lambda job: self._preview(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
 
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -3221,6 +3231,70 @@ class Backend:
                 "added": self.register(subject_id, [made], job,
                                        extras=[{"seed": used["seed"], "settings": used["settings"]}]),
                 "used": [used]}
+
+    def _preview(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Compose one before/after shot: the changed picture beside what was
+        approved for its slot before it.
+
+        The after side is the picture the sheet picked; with none picked it is
+        the subject's newest picture still waiting for an OK, and with nothing
+        waiting, its newest picture at all — the Preview is always reachable,
+        so a subject with pictures never refuses for want of a pending one.
+        The before side is the newest approved picture for the same step and
+        view, leaving the picked one out; with none approved for the slot yet,
+        the before side is an empty panel and the log says so. The pair is
+        composed with the compare montage (Before/After captions) and the
+        sheet is registered on the subject; a preview's own sheets are never
+        picked as a side, so previewing twice never previews a preview."""
+        from PIL import Image
+
+        from depthdriver.imaging import compare
+
+        doc = self._load(subject_id)
+        rows = [r for r in self.stills(doc) if r.get("kind") == "still"]
+        pool = [r for r in rows if r.get("cmd") != "preview"]
+        picked = None
+        if args.get("image"):
+            want = self.rel(self.resolve_file(str(args["image"])))
+            picked = next((r for r in rows if r["path"] == want), None)
+            if picked is None:
+                raise ApiError(400, "that picture is not one of this subject's pictures")
+        if picked is None:
+            if not pool:
+                raise ApiError(400, "this subject has no pictures yet — make one first, then preview it")
+            picked = next((r for r in pool if r.get("state") == "pending"), pool[0])
+        slot = (picked.get("step"), self._still_view(picked))
+        before = next((r for r in pool if r["path"] != picked["path"]
+                       and r.get("state") == "approved"
+                       and (r.get("step"), self._still_view(r)) == slot), None)
+
+        def load(row: dict) -> Image.Image:
+            try:
+                with Image.open(self.root / row["path"]) as im:
+                    pic = im.convert("RGBA")
+                    pic.load()
+                return pic
+            except (OSError, ValueError):
+                raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
+
+        job.emit("stage", "Composing the before and after", 50)
+        after_im = load(picked)
+        if before is not None:
+            before_im = load(before)
+            before_rel: str | None = before["path"]
+        else:
+            before_im = Image.new("RGBA", after_im.size, (0, 0, 0, 0))
+            before_rel = None
+            job.emit("log", "preview: nothing approved for this slot yet — the before side is empty")
+        sheet = compare.montage([before_im, after_im], labels=["Before", "After"])
+        dest = self.wip() / "gen" / f"{subject_id}-preview-{job.id[:6]}.png"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(dest)
+        job.check_cancel()  # a cancel asked while composing keeps the sheet unregistered
+        job.emit("log", f"preview: {Path(before['path']).name if before else 'empty before'}"
+                        f" → {Path(picked['path']).name}")
+        return {"ok": True, "before": before_rel, "after": picked["path"], "out": self.rel(dest),
+                "added": self.register(subject_id, [dest], job)}
 
     _CLIP_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 

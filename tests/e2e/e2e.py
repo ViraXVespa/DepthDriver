@@ -457,6 +457,37 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_timeout(600)
     r.step("approve each picture, then the step", review)
 
+    def sound_review():
+        # The audio review surface, on whichever type/step holds the sound action
+        # in this game: a sound made there is playable on the job page where the
+        # run lands and in place on its step, the step's main button offers the
+        # review, and the verdict is given on the review screen.
+        pair = next(((t, s) for t in types for s in steps[t] if "sound" in s["actions"]), None)
+        assert pair, "no step holds the sound action in this game"
+        sound_type, sound_step = pair[0], pair[1]["id"]
+        st, out = r.api("/subjects", {"type": sound_type, "name": "Sound Check", "id": "sound-check"})
+        assert st == 200, out
+        r.walk_to("sound-check", sound_step)
+        r.fill("sound-check", sound_step)
+        job = r.job("sound-check", "sound", sound_step, {"cue": "sample", "text": "A short bright chime."})
+        assert job["status"] == "done", job
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector(".sound-row audio")
+        shot("54-sound-job")
+        go(f"/s/sound-check/step/{sound_step}")
+        pg.wait_for_selector(".sound-row audio")
+        shot("55-sound-step", full=True)
+        pg.click("button.primary:has-text('Review sounds'), button.primary:has-text('Review pictures')")
+        pg.wait_for_url("**/pic?**")
+        pg.wait_for_selector(".pic-screen audio")
+        shot("56-sound-review")
+        pg.click("button.good:has-text('Approve')")
+        pg.wait_for_url(f"**/step/{sound_step}")
+        pg.wait_for_timeout(400)
+        snd = next(s for s in r.subj("sound-check")["stills"] if s["kind"] == "sound")
+        assert snd["state"] == "approved" and snd["kept"], snd
+    r.step("sound review: playable on the job page and in place on its step, approved from the review screen", sound_review)
+
     def lora_variant():
         # The lock's LoRA has to reach the generation in practice mode: pick the Krea edit
         # setup, name a LoRA on the lock, run a variant, and the result's settings carry it.

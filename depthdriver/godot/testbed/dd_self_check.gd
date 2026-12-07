@@ -1,0 +1,101 @@
+extends Node
+
+## Headless self-check for the DepthDriver Godot testbed.
+##
+## After the project has been imported once, run:
+##   godot --headless --path <project> res://dd_testbed/self_check.tscn
+## (adjust the scene path if the setup step placed the testbed in a
+## different folder). It exercises the testbed's acceptance surfaces
+## against the bundled sample export — loader, subject stage,
+## paperdoll layer ordering, variant swapping, tunable application,
+## the export round-trip, and failing loud — prints one line per
+## check, then TESTBED OK or TESTBED FAILED, and quits with that
+## exit code.
+
+var _failures := 0
+
+
+func _ready() -> void:
+	var here := (get_script() as Script).resource_path.get_base_dir()
+	var loader := DDExportLoader.new()
+	var data := loader.load_export(here.path_join("sample/export"), here.path_join("sample/art"))
+	_check("the loader reads the sample export", data["ok"] and (data["problems"] as Array).is_empty())
+	_check("the loader finds every sampled subject", (data["order"] as Array).size() == 7)
+	_check("the index and data.json agree in the sample", (data["incomplete"] as Array).is_empty())
+
+	# Subject stage: a subject appears, at its exported draw scale,
+	# with its exported record data readable.
+	var stage := DDSubjectStage.new()
+	add_child(stage)
+	var stage_problems := stage.show_subject(loader, data, "sample-slime")
+	_check("the stage shows the slime", stage_problems.is_empty())
+	_check("the stage applies the slime's draw_scale (3)", float(stage.describe()["draw_scale"]) == 3.0)
+	_check("the stage reads the slime's stats (hp 3)", int((stage.current().get("stats", {}) as Dictionary).get("hp", 0)) == 3)
+
+	# Paperdoll: layer ordering and placement come from the export.
+	var doll := DDPaperdoll.new()
+	add_child(doll)
+	var record := _read_record(here.path_join("sample/record.json"))
+	var problems := doll.apply(loader, data, record)
+	_check("the paperdoll assembles without problems", problems.is_empty())
+	var desc := doll.describe()
+	var layers: Array = desc["layers"]
+	_check("the paperdoll stacks cape, hair, hat in the exported layer order",
+			layers.size() == 3 and layers[0]["slot"] == "cape" and layers[1]["slot"] == "hair" and layers[2]["slot"] == "hat")
+	_check("the paperdoll places the hair at its exported offset (y -4)",
+			layers.size() == 3 and float(layers[1]["y"]) == -4.0)
+	_check("the paperdoll applies the hero's draw_scale (2)", float(desc["draw_scale"]) == 2.0)
+
+	# Variant swapping: changing one choice changes only that layer.
+	var swapped := record.duplicate(true)
+	(swapped["choices"] as Dictionary)["hair"] = "blue-hair"
+	problems = doll.apply(loader, data, swapped)
+	var desc2 := doll.describe()
+	_check("a variant swap re-derives cleanly", problems.is_empty())
+	_check("a variant swap changes only the hair layer",
+			(desc2["layers"] as Array).size() == 3 and desc2["layers"][1]["subject"] == "blue-hair"
+			and desc2["layers"][0] == desc["layers"][0] and desc2["layers"][2] == desc["layers"][2])
+
+	# Tunable application: a record-level tunable wins over the export.
+	var tuned := record.duplicate(true)
+	tuned["tunables"] = {"draw_scale": 4}
+	problems = doll.apply(loader, data, tuned)
+	_check("a record tunable overrides the exported draw_scale",
+			problems.is_empty() and float(doll.describe()["draw_scale"]) == 4.0)
+
+	# Export round-trip: save the record, then re-derive the
+	# assembly from the export plus the saved record alone.
+	var saved_path := "user://dd-testbed-roundtrip.json"
+	var f := FileAccess.open(saved_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(record))
+	f.close()
+	var doll2 := DDPaperdoll.new()
+	add_child(doll2)
+	problems = doll2.apply(loader, data, _read_record(saved_path))
+	_check("the round-trip re-derives the identical assembly",
+			problems.is_empty() and doll2.describe() == desc)
+
+	# Failing loud: a record picking a subject that does not exist.
+	var bogus := record.duplicate(true)
+	(bogus["choices"] as Dictionary)["hair"] = "no-such-subject"
+	problems = doll.apply(loader, data, bogus)
+	_check("a record picking a missing subject fails loud", not problems.is_empty())
+
+	if _failures == 0:
+		print("TESTBED OK")
+	else:
+		printerr("TESTBED FAILED: %d check(s) failed" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(check_name: String, ok: bool) -> void:
+	if ok:
+		print("TESTBED CHECK PASS: ", check_name)
+	else:
+		_failures += 1
+		printerr("TESTBED CHECK FAIL: ", check_name)
+
+
+func _read_record(path: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if parsed is Dictionary else {}

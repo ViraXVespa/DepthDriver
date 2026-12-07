@@ -64,9 +64,19 @@ class Fit(unittest.TestCase):
         self.assertEqual(state("proportion-fix"), "unknown")
 
     def test_estimates_say_so(self):
-        f = profiles.fit(self.p16, catalog.workflow("hunyuan-2.0-mv"))
+        # No shipped setup still carries an estimate (Hunyuan3D 2.0 multi-view
+        # and turbo were the last; measured 2026-12-07), so the estimate path
+        # is exercised on a fabricated row: a peak from an estimate says so.
+        f = profiles.fit(self.p16, {"id": "unmeasured-example", "vram_mib": None,
+                                    "vram_est_mib": 10240})
         self.assertEqual(f["source"], "estimate")
         self.assertIn("(estimate)", f["words"])
+        f = profiles.fit(self.p16, catalog.workflow("hunyuan-2.0-mv"))
+        self.assertEqual((f["source"], f["peak_mib"]), ("measured", 6216))
+        self.assertNotIn("(estimate)", f["words"])
+        f = profiles.fit(self.p16, catalog.workflow("hunyuan-2.0-mv-turbo"))
+        self.assertEqual((f["source"], f["peak_mib"]), ("measured", 10126))
+        self.assertNotIn("(estimate)", f["words"])
         f = profiles.fit(self.p16, catalog.workflow("qwen-int8"))
         self.assertEqual((f["source"], f["peak_mib"]), ("measured", 8024))
         # Klein carried the estimate this test used to read; the starter-model

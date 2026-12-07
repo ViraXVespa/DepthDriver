@@ -1,0 +1,55 @@
+class_name DDSubjectStage
+extends Node2D
+
+## Shows one exported subject on a stage: its picture at the size
+## the export declares (the subject's canvas, scaled by its
+## exported draw_scale), with the subject document kept in
+## current() so a panel can show the record data a game would
+## read — name, type, stats, dialog.
+
+var _sprite: Sprite2D
+var _doc: Dictionary = {}
+
+
+func _init() -> void:
+	_sprite = Sprite2D.new()
+	_sprite.name = "Art"
+	_sprite.centered = false
+	add_child(_sprite)
+
+
+## Shows the subject's picture for a view ("front" unless another
+## view is named). Returns plain-words problems; missing art is a
+## problem, never a placeholder.
+func show_subject(loader: DDExportLoader, data: Dictionary, subject_id: String, view := "front") -> Array[String]:
+	var problems: Array[String] = []
+	var subjects: Dictionary = data.get("subjects", {})
+	if not subjects.has(subject_id):
+		problems.append("'%s' is not in the export." % subject_id)
+		return problems
+	_doc = subjects[subject_id]
+	var path := loader.subject_art_path(_doc, view)
+	var tex := loader.load_texture(path)
+	if tex == null:
+		problems.append("Missing art for %s's %s picture (looked for %s)." % [subject_id, view, path])
+		_sprite.texture = null
+		return problems
+	_sprite.texture = tex
+	var draw := float(_doc.get("draw_scale", 1))
+	_sprite.scale = Vector2(draw, draw)
+	_sprite.set_meta("art", path)
+	return problems
+
+
+## The subject document on stage, exactly as exported.
+func current() -> Dictionary:
+	return _doc
+
+
+## What the stage derived: identity, the applied draw scale, the
+## art used, and the picture's true size.
+func describe() -> Dictionary:
+	return {"id": str(_doc.get("id", "")), "type": str(_doc.get("type", "")),
+			"draw_scale": _sprite.scale.x,
+			"art": str(_sprite.get_meta("art", "")) if _sprite.has_meta("art") else "",
+			"texture_size": _sprite.texture.get_size() if _sprite.texture != null else Vector2.ZERO}
