@@ -259,8 +259,33 @@ def _sample(fd: dict):
     if kind == "table":
         return [{c["key"]: _sample(c) for c in fd.get("columns") or []}]
     if kind == "group":
-        return {c["key"]: _sample(c) for c in fd.get("fields") or []}
+        return _sample_group(fd)
     return "x"
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _sample_group(fd: dict) -> dict:
+    """Fill a group's fields. A bound pair (`front_head_min` / `front_head_max`)
+    that samples to a single number is not a range — no measurement can land
+    inside one point — so a collapsed pair is widened around its value. The
+    walk fills forms for a build to satisfy; a pinned band (the bands group's
+    fields carry no defaults, so both ends sampled to 1) fails every build
+    for a reason that says nothing about the build."""
+    data = {c["key"]: _sample(c) for c in fd.get("fields") or []}
+    for key, value in list(data.items()):
+        if not key.endswith("_min") or not _is_number(value):
+            continue
+        hi_key = key[:-len("_min")] + "_max"
+        hi = data.get(hi_key)
+        if _is_number(hi) and value >= hi:
+            mid = (value + hi) / 2
+            half = max(0.5, abs(mid) / 2)
+            data[key] = round(mid - half, 4)
+            data[hi_key] = round(mid + half, 4)
+    return data
 
 
 class _Studio:
