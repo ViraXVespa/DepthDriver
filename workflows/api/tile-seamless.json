@@ -45,6 +45,16 @@
    "width": 128
   }
  },
+ "21": {
+  "class_type": "DDSeamlessTileModel",
+  "inputs": {
+   "model": [
+    "2",
+    0
+   ],
+   "patch_size": 2
+  }
+ },
  "3": {
   "class_type": "VAELoader",
   "inputs": {
@@ -93,7 +103,7 @@
     2
    ],
    "model": [
-    "2",
+    "21",
     0
    ],
    "negative": [
@@ -111,8 +121,9 @@
   }
  },
  "6": {
-  "class_type": "VAEDecode",
+  "class_type": "DDSeamlessVAEDecode",
   "inputs": {
+   "pad": 4,
    "samples": [
     "5",
     0
