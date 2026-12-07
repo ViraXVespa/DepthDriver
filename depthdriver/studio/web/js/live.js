@@ -83,16 +83,20 @@ export function start() {
 
 // ---- carrying the reader's place across a redraw --------------------------
 
+// The stable name of the region an element lives in: the named group,
+// case, row or section around it (an element can name its own region).
+function scopeOf(el) {
+  const s = el.closest("[data-group], [data-case], [data-key], [data-sec], [data-kind]");
+  if (!s) return "";
+  return s.dataset.group ?? s.dataset.case ?? s.dataset.key ?? s.dataset.sec ?? s.dataset.kind ?? "";
+}
+
 // A fold is known by where it lives (the case or row around it) and what
 // its heading says; twins under the same heading count off in order.
 function foldKey(el, counts) {
-  const scopeEl = el.closest("[data-case], [data-key], [data-sec], [data-kind]");
-  const scope = scopeEl
-    ? (scopeEl.dataset.case ?? scopeEl.dataset.key ?? scopeEl.dataset.sec ?? scopeEl.dataset.kind)
-    : "";
   const sum = el.querySelector(":scope > summary");
   const label = sum ? sum.textContent.trim() : "";
-  const base = `${scope}|${label}`;
+  const base = `${scopeOf(el)}|${label}`;
   const n = counts.get(base) || 0;
   counts.set(base, n + 1);
   return `${base}|${n}`;
@@ -113,13 +117,44 @@ function restoreFolds(root, state) {
   }
 }
 
+// Focus is part of the reader's place too: a redraw destroys the element
+// that had it and the browser drops focus to the page body — the control
+// the person was using must be the one focused afterwards, in its new
+// copy. A control is known by its region, kind, class and label; twins
+// count off in order.
+const FOCUSABLE = "textarea, input, select, button, a[href], summary";
+
+function focusKeyOf(el) {
+  const label = (el.tagName === "BUTTON" || el.tagName === "A" || el.tagName === "SUMMARY")
+    ? el.textContent.trim().slice(0, 40)
+    : (el.getAttribute("placeholder") || "");
+  return `${scopeOf(el)}|${el.tagName}|${el.className}|${label}`;
+}
+
+function snapshotFocus(root) {
+  const ae = document.activeElement;
+  if (!ae || !root.contains(ae) || !ae.matches(FOCUSABLE)) return null;
+  const key = focusKeyOf(ae);
+  const twins = [...root.querySelectorAll(FOCUSABLE)].filter((el) => focusKeyOf(el) === key);
+  return { key, index: Math.max(0, twins.indexOf(ae)) };
+}
+
+function restoreFocus(root, snap) {
+  if (!snap) return;
+  const twins = [...root.querySelectorAll(FOCUSABLE)].filter((el) => focusKeyOf(el) === snap.key);
+  const el = twins[Math.min(snap.index, twins.length - 1)];
+  if (el && document.activeElement !== el) el.focus({ preventScroll: true });
+}
+
 // Run fn() (which redraws root's contents) with the reader's place kept:
-// folds that were open stay open, folds that were shut stay shut, and the
-// scroll does not move.
+// folds that were open stay open, folds that were shut stay shut, focus
+// lands back on the same control, and the scroll does not move.
 export async function preserve(root, fn) {
   const folds = snapshotFolds(root);
+  const focus = snapshotFocus(root);
   const y = window.scrollY;
   await fn();
   restoreFolds(root, folds);
+  restoreFocus(root, focus);
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
 }
