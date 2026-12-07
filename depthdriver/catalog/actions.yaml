@@ -575,6 +575,38 @@ actions:
       kind: int
       label: Frames
       default: 6
+  guide-redraw:
+    label: Redraw over a guide render
+    about: Redraws one facing or frame over its deterministic guide render, then checks the drawing against the guide; a drawing that does not keep its guide is redrawn, never warped.
+    makes: still
+    takes: picture
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: frames
+    family: image
+    wired: false
+    port: M7
+    inputs: a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. The workflow file is not built yet; practice mode runs the whole loop with the real guide checker
+    fields:
+    - name: image
+      kind: still
+      label: Guide render
+      required: true
+    - name: facing
+      kind: choice
+      label: Facing
+      default: down
+      options:
+      - down
+      - down_left
+      - left
+      - up_left
+      - up
+      - up_right
+      - right
+      - down_right
   pixel:
     label: Turn into pixel art
     about: Shrinks the picture to game size and keeps its colours clean.

@@ -230,7 +230,7 @@ class Catalogs(unittest.TestCase):
                          ["i2v", "preview", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "gpu"),
-                         ["animate", "body", "correct", "edit", "flatanim", "generate", "i2v", "icon",
+                         ["animate", "body", "correct", "edit", "flatanim", "generate", "guide-redraw", "i2v", "icon",
                           "overlay", "preview", "reference", "review", "smooth", "sound", "tile", "tune",
                           "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
