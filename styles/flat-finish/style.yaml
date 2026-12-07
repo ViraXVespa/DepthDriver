@@ -1,0 +1,28 @@
+# The flat-finish pack: flat lineless art in, clean pixel art out, deterministically.
+# The recipe is the "Hibit" finish described by agent-sprite-forge (MIT, Copyright
+# (c) 2026 0x0funky; see depthdriver/imaging/flatfinish.py): never ask the model for
+# pixel art — ask for flat art, then let the finish steps below make the pixels.
+# A game uses it with `[style] pack = "flat-finish@1"`; its own prompt, negative, refs
+# and palette extend or replace this pack's, the same mode rule as [style.types.*].
+# The palette step uses the one palette held for the subject in the style lock (the
+# pack's palette, or the game's [style] palette), so every picture and clip of one
+# subject is snapped to the same colours; frame sequences use the snap-seq tool with
+# that same palette, whose hysteresis keeps colours steady over time.
+schema: dd.style/1
+id: flat-finish
+version: 1.0.0
+label: Flat finish
+about: Flat lineless art in, clean pixel art out — the finish downscales by majority vote, snaps to the subject's one palette, cleans lone pixels, derives an outline, and emits shade steps for maps.
+prompt: "Flat lineless illustration, solid flat colours, at most three tones per material, clean simple shapes, no outlines, readable at {canvas_px} pixels."
+negative: "pixel art, line art, outline, gradient shading, texture, photo, blur, antialiasing, text"
+refs: []
+chain:
+  finish:
+    - {step: palette-snap, palette: from_style_or_game}
+    - {step: majority-vote, to: canvas_px, block: 8}
+    - {step: lone-cleanup, spare_contrast: 90}
+    - {step: outline}
+    - {step: shade-steps, amount: 0.25}
+sizes: {canvas_px: 64, source_px: 512}
+preview: crisp
+suggests: {still: [qwen-int8], edit: [qwen-int8-edit]}

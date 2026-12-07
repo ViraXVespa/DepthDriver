@@ -1469,6 +1469,14 @@ class Backend:
             return lambda job: self._normal_map(job, subject_id, args)
         if cmd == "unfake":
             return lambda job: self._unfake(job, subject_id, args)
+        if cmd == "majority-vote":
+            return lambda job: self._majority_vote(job, subject_id, args)
+        if cmd == "lone-cleanup":
+            return lambda job: self._lone_cleanup(job, subject_id, args)
+        if cmd == "outline":
+            return lambda job: self._outline(job, subject_id, args)
+        if cmd == "shade-steps":
+            return lambda job: self._shade_steps(job, subject_id, args)
         if cmd == "frame":
             return lambda job: self._frame(job, subject_id, args)
         if cmd in ("generate", "variant", "icon"):
@@ -1674,6 +1682,99 @@ class Backend:
                         f"({info['decided']}; confidence {info['confidence']})")
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job),
                 "grid": {k: info[k] for k in ("cols", "rows", "step_x", "step_y", "decided", "confidence")}}
+
+    def _finish_picture(self, job: Job, subject_id: str, args: dict, stage: str, suffix: str, transform) -> tuple[dict, object]:
+        """Shared shape of the flat-finish steps: load the picked picture, transform it
+        deterministically, save and register the result. `transform` returns
+        (picture, facts dict); the facts ride along in the job result."""
+        from PIL import Image
+
+        job.emit("stage", stage, 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture first")
+        src = self.resolve_file(str(args.get("image")))
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        try:
+            out, facts = transform(picture, args)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        name = Path(str(args.get("out") or "")).name or f"{subject_id or suffix}-{suffix}-{job.id[:6]}.png"
+        if not name.lower().endswith(".png"):
+            name += ".png"
+        dest = self.wip() / "gen" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}, facts
+
+    def _majority_vote(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Shrink flat art by majority vote: no blended colours, ever."""
+        from depthdriver.imaging import flatfinish
+
+        def go(picture, a):
+            to = a.get("to")
+            try:
+                to = int(to) if to not in (None, "") else None
+            except (TypeError, ValueError):
+                raise ApiError(400, "Cells across must be a whole number") from None
+            block = a.get("block") or flatfinish.DEFAULT_BLOCK
+            try:
+                block = int(block)
+            except (TypeError, ValueError):
+                raise ApiError(400, "Block must be a whole number") from None
+            out = flatfinish.majority_downscale(picture, to=to, block=block)
+            return out, {"size": list(out.size)}
+
+        result, facts = self._finish_picture(job, subject_id, args, "Downscaling by majority vote", "majority", go)
+        job.emit("log", f"majority vote: {facts['size'][0]}x{facts['size'][1]} cells")
+        return {**result, **facts}
+
+    def _lone_cleanup(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Repaint lone pixels, sparing the high-contrast ones."""
+        from depthdriver.imaging import flatfinish
+
+        def go(picture, a):
+            try:
+                spare = float(a.get("spare_contrast") or 90.0)
+            except (TypeError, ValueError):
+                raise ApiError(400, "Spare contrast must be a number") from None
+            out, n = flatfinish.clean_lone_pixels(picture, spare_contrast=spare)
+            return out, {"cleaned": n}
+
+        result, facts = self._finish_picture(job, subject_id, args, "Cleaning lone pixels", "lone", go)
+        job.emit("log", f"cleaned {facts['cleaned']} lone pixel(s)")
+        return {**result, **facts}
+
+    def _outline(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Repaint the silhouette edge with the picture's own derived outline colour."""
+        from depthdriver.imaging import flatfinish
+
+        def go(picture, a):
+            return flatfinish.apply_outline(picture)
+
+        result, facts = self._finish_picture(job, subject_id, args, "Adding the derived outline", "outline", go)
+        job.emit("log", f"outline {facts['outline']} on {facts['pixels']} pixel(s)")
+        return {**result, **facts}
+
+    def _shade_steps(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Emit the per-colour darker/lighter shade steps and the lighter (hit-flash) picture."""
+        from depthdriver.imaging import flatfinish
+
+        def go(picture, a):
+            try:
+                amount = float(a.get("amount") or 0.25)
+            except (TypeError, ValueError):
+                raise ApiError(400, "Amount must be a number") from None
+            steps = flatfinish.shade_steps(picture, amount=amount)
+            return flatfinish.shade_picture(picture, amount=amount, which="lighter"), {"shades": steps}
+
+        result, facts = self._finish_picture(job, subject_id, args, "Making the shade steps", "shades", go)
+        job.emit("log", f"shade steps for {len(facts['shades'])} colour(s)")
+        return {**result, **facts}
 
     def _measure_gates(self, subject_id: str | None, step: str) -> dict | None:
         """The subject's proportion measures, as `drivers/proportion.gates_for` reads them.

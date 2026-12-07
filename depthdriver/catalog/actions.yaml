@@ -626,6 +626,86 @@ actions:
       kind: still
       label: Picture
       required: true
+  majority-vote:
+    label: Downscale by majority vote
+    about: Shrinks flat art by majority vote, so each output cell takes the majority colour of its supersampled source block and no blended colours appear. No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [majority-vote]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
+  lone-cleanup:
+    label: Clean lone pixels
+    about: Repaints lone pixels with the colour that surrounds them, sparing high-contrast pixels, which are detail. No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [clean-lone]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
+  outline:
+    label: Add a derived outline
+    about: Draws the outline ring in a colour derived from the picture itself (its dominant saturated hue, made very dark). No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [derived-outline]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
+  shade-steps:
+    label: Shade steps
+    about: Emits one darker and one lighter step per colour the picture uses (for lighting and hit-flash versions of map art), and makes the lighter-step picture. No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [shade-steps]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
   sheet:
     label: Pack the frames for the game
     about: Packs the approved animations into sheets for the game.

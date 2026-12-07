@@ -62,7 +62,7 @@ class TestPackFiles(unittest.TestCase):
     def test_shipped_pixel_art_pack_loads_and_validates(self):
         found = packs.list_packs(FIXTURE)
         self.assertEqual(found["broken"], [])
-        self.assertEqual([p["id"] for p in found["packs"]], ["pixel-art"])
+        self.assertEqual([p["id"] for p in found["packs"]], ["flat-finish", "pixel-art"])
         pack = packs.resolve_pack(FIXTURE, "pixel-art@1")
         self.assertEqual(pack["version"], "1.0.0")
         self.assertEqual(pack["preview"], "crisp")
@@ -269,7 +269,7 @@ class TestPackStudio(unittest.TestCase):
 
     def test_registry_lists_packs_and_no_active_pack(self):
         reg = self.backend.registry()
-        self.assertEqual([p["id"] for p in reg["packs"]["packs"]], ["pixel-art"])
+        self.assertEqual([p["id"] for p in reg["packs"]["packs"]], ["flat-finish", "pixel-art"])
         self.assertEqual(reg["packs"]["broken"], [])
         self.assertIsNone(reg["pack"])
 
