@@ -1762,7 +1762,7 @@ class ReviewTests(unittest.TestCase):
         text = review_mod.assemble_prompt(case, entry, [(Path("card.png"), "the test card.")],
                                           result_count=1)
         self.assertIn("The additional attached media is what was sent to the model for reference:\n"
-                      "Attachment 2: the test card.", text)
+                      "Attachment 2: the test card. (a reference, not a result)", text)
 
     def test_template_names_a_promptless_run_plainly(self):
         case = self.cases["workflow:scunet-denoise"]
@@ -1803,10 +1803,12 @@ class ReviewTests(unittest.TestCase):
             p = self.base / f"panel{i}.png"
             Image.new("RGBA" if i == 1 else "RGB", (100, 80), colour + ((128,) if i == 1 else ())).save(p)
             panels.append(p)
-        out = review_mod.build_sheet(panels, self.base / "sheet.png")
+        out = review_mod.build_sheet(panels, self.base / "sheet.png",
+                                     captions=["RESULT", "REFERENCE — the test card", "REFERENCE — the mask"])
         with Image.open(out) as im:
             self.assertEqual(im.mode, "RGB")
-            self.assertEqual(im.size, (1024, 1024))  # 2x2 cells of 512
+            # 2x2 cells of 512, each with its 40px caption band
+            self.assertEqual(im.size, (1024, 1104))
 
     # -- owed-ness
     def test_review_owed_matrix(self):
@@ -1930,6 +1932,23 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
         # an unparseable review still answers the owed-ness: no re-ask loop
         self.assertFalse(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    def test_force_re_reviews_a_reviewed_run(self):
+        """A run carrying its review is not owed — until forced: re-asking
+        after the review step itself changed is what --force is for, and
+        the new review replaces the old on the same run."""
+        case = self.cases["workflow:qwen-int8"]
+        self._record(case.id)
+        self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "not-owed")
+        forced = review_mod.run_reviews([case], client=object(), ledger_file=self.ledger_file,
+                                        notes_file=self.notes_file, progress=lambda s: None,
+                                        scratch_base=self.base / "run3",
+                                        ask=lambda p, t: self.ONE_NO, force=True)
+        self.assertEqual(forced["results"][0]["outcome"], "fail")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
 
     def test_one_flag_per_failed_review(self):
         case = self.cases["workflow:qwen-int8"]

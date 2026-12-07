@@ -185,12 +185,18 @@ def _badge_font(size: int):
         return ImageFont.load_default()
 
 
-def build_sheet(panels: list[Path], out: Path, *, cell: int = 512) -> Path:
+def build_sheet(panels: list[Path], out: Path, *, cell: int = 512,
+                captions: list[str] | None = None) -> Path:
     """Compose the panels into one numbered sheet: results first, then
     references, in the order given — panel numbers are the prompt's
     attachment numbers. Each picture is flattened onto white (a guide's
     transparency must read the way a person would see it) and fitted
-    into its cell; the number sits in a dark badge at its corner."""
+    into its cell; the number sits in a dark badge at its corner, and a
+    caption band under each panel says what the panel IS — RESULT, or
+    REFERENCE and what of. The captions are load-bearing, not decoration:
+    without them a reviewing model can mistake the reference card for
+    the result and judge the wrong picture (seen live: an edit case's
+    review described the card it was given as the run's output)."""
     flats: list[Image.Image] = []
     for panel in panels:
         with Image.open(panel) as im:
@@ -201,16 +207,21 @@ def build_sheet(panels: list[Path], out: Path, *, cell: int = 512) -> Path:
     count = len(flats)
     cols = math.ceil(math.sqrt(count))
     rows = math.ceil(count / cols)
-    sheet = Image.new("RGB", (cols * cell, rows * cell), (255, 255, 255))
+    band = 40 if captions else 0
+    sheet = Image.new("RGB", (cols * cell, rows * (cell + band)), (255, 255, 255))
     draw = ImageDraw.Draw(sheet)
     font = _badge_font(26)
+    caption_font = _badge_font(22)
     for i, flat in enumerate(flats):
-        x0, y0 = (i % cols) * cell, (i // cols) * cell
+        x0, y0 = (i % cols) * cell, (i // cols) * (cell + band)
         sheet.paste(flat, (x0 + (cell - flat.width) // 2, y0 + (cell - flat.height) // 2))
         label = str(i + 1)
         width = 30 + 14 * len(label)
         draw.rounded_rectangle([x0 + 10, y0 + 10, x0 + width, y0 + 52], radius=8, fill=(20, 20, 20))
         draw.text((x0 + 10 + width / 2, y0 + 31), label, fill=(255, 255, 255), font=font, anchor="mm")
+        if captions:
+            draw.text((x0 + cell / 2, y0 + cell + band / 2), f"{label} · {captions[i]}",
+                      fill=(20, 20, 20), font=caption_font, anchor="mm")
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out)
     return out
@@ -227,7 +238,7 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
     prompt = (entry.get("request") or {}).get("prompt") or NO_PROMPT
     section = ""
     if references:
-        lines = [f"Attachment {result_count + i + 1}: {desc}"
+        lines = [f"Attachment {result_count + i + 1}: {desc} (a reference, not a result)"
                  for i, (_path, desc) in enumerate(references)]
         section = ("\nThe additional attached media is what was sent to the model for reference:\n"
                    + "\n".join(lines) + "\n")
@@ -285,13 +296,16 @@ def parse_reply(text: str | None) -> tuple[dict | None, str]:
 REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "card", "mask"}
 
 
-def review_owed(case, doc: dict) -> bool:
+def review_owed(case, doc: dict, *, force: bool = False) -> bool:
     """A case is owed a review when its freshest run could be reviewed
     and has not been: the run is fresh (the case's own fingerprint),
     judged, has its prompt on record, and kept at least one picture —
     and no review of that run is on the entry. A declared skip is never
     owed; a run that recorded no prompt is owed a generation redo
-    first, and that redo is what gets reviewed."""
+    first, and that redo is what gets reviewed. `force` (a manual
+    `dd smoke --review --force`) also counts a run that already carries
+    its review: re-asking after the review step itself changed — its
+    sheet, its words — is the point of forcing."""
     if case.skip:
         return False
     if case.judge not in REVIEWABLE_JUDGES:
@@ -307,17 +321,19 @@ def review_owed(case, doc: dict) -> bool:
         return False
     if not any(ref.get("kind") == "image" for ref in entry.get("artifacts") or []):
         return False
+    if force:
+        return True
     review = entry.get("review")
     return not (isinstance(review, dict) and review.get("fingerprint") == entry.get("fingerprint"))
 
 
-def owed_cases(doc: dict, all_cases: list | None = None) -> list:
+def owed_cases(doc: dict, all_cases: list | None = None, *, force: bool = False) -> list:
     """Every case owed a review, in schedule order (the review model is
     the same for all of them, so the footprint grouping costs nothing
     and keeps the order the rest of the system uses)."""
     from . import schedule as schedule_mod
 
-    picked = [c for c in (all_cases or cases_mod.derive_cases()) if review_owed(c, doc)]
+    picked = [c for c in (all_cases or cases_mod.derive_cases()) if review_owed(c, doc, force=force)]
     states = {c.id: "never" for c in picked}
     return schedule_mod.schedule(picked, states=states)
 
@@ -355,7 +371,10 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
     if len(panels) == 1:
         picture = panels[0]
     else:
-        picture = build_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png")
+        captions = (["RESULT"] * len(images)
+                    + [f"REFERENCE — {desc.rstrip('.')}" for _path, desc in references])
+        picture = build_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png",
+                              captions=captions)
     prompt = assemble_prompt(case, entry, references, result_count=len(images))
     reply = ask(picture, prompt)
     answers, explanation = parse_reply(reply)
@@ -425,7 +444,8 @@ def flag_review(case, entry: dict, review: dict, *, notes_file: Path | None = No
 
 def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 notes_file: Path | None = None, progress=print,
-                scratch_base: Path | None = None, cancelled=None, ask=None) -> dict:
+                scratch_base: Path | None = None, cancelled=None, ask=None,
+                force: bool = False) -> dict:
     """Review the selected cases' freshest runs, one at a time, in the
     order given. Each review is recorded (and flagged, on a No) before
     the next starts, so a phase stopped halfway keeps every finished
@@ -464,7 +484,7 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
         for case in selected:
             doc = ledger_mod.load(ledger_file)
             entry = (doc.get("cases") or {}).get(case.id)
-            if not review_owed(case, doc):
+            if not review_owed(case, doc, force=force):
                 results.append({"case": case.id, "outcome": "not-owed"})
                 progress(f"skip {case.id} — no unreviewed result on record")
                 continue

@@ -164,13 +164,13 @@ def cmd_smoke(a) -> int:
     return code
 
 
-def _review_phase(cases: list, client) -> int:
+def _review_phase(cases: list, client, *, force: bool = False) -> int:
     """Run the VL review step over cases and print its summary. The exit
     code carries a flagged review the way it carries a failed case: a
     No from the reviewer is a finding the operator should see."""
     from . import review as review_mod
 
-    outcome = review_mod.run_reviews(cases, client=client)
+    outcome = review_mod.run_reviews(cases, client=client, force=force)
     counts: dict[str, int] = {}
     for row in outcome["results"]:
         counts[row["outcome"]] = counts.get(row["outcome"], 0) + 1
@@ -198,7 +198,7 @@ def _cmd_review_only(a, all_cases: list, doc: dict) -> int:
             if case not in picked:
                 picked.append(case)
     else:
-        picked = review_mod.owed_cases(doc, all_cases)
+        picked = review_mod.owed_cases(doc, all_cases, force=a.force)
     if not picked:
         print("No results are waiting for a VL review.")
         return 0
@@ -211,7 +211,7 @@ def _cmd_review_only(a, all_cases: list, doc: dict) -> int:
     if a.no_wait and depth > 0:
         print(f"ComfyUI is busy ({depth} in the queue) and --no-wait was given; nothing was reviewed.")
         return 2
-    return _review_phase(picked, client)
+    return _review_phase(picked, client, force=a.force)
 
 
 def add_parser(sub) -> None:
@@ -227,6 +227,6 @@ def add_parser(sub) -> None:
     s.add_argument("--no-wait", action="store_true", help="refuse to run while the ComfyUI queue is busy")
     s.add_argument("--watch", action="store_true", help="stay resident: work through the owed cases whenever ComfyUI is idle, yield to other work, and resume after a quiet window (Ctrl-C stops)")
     s.add_argument("--idle-seconds", type=float, default=150, help="with --watch: seconds of continuous quiet ComfyUI needs before a case starts or resumes (default 150)")
-    s.add_argument("--review", action="store_true", help="run only the VL review follow-up: send unreviewed picture results to the review model, record its answers on the entries and flag the failures (named cases, or every result owed a review)")
+    s.add_argument("--review", action="store_true", help="run only the VL review follow-up: send unreviewed picture results to the review model, record its answers on the entries and flag the failures (named cases, or every result owed a review; with --force, re-review results that already carry one)")
     s.add_argument("--no-review", action="store_true", help="skip the VL review follow-up that normally reviews what a run just generated; the reviews stay owed")
     s.set_defaults(fn=cmd_smoke)
