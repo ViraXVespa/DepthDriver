@@ -1,5 +1,6 @@
 // DepthDriver studio: hash router, header, tabs, job badge. Screens live in views_*.js.
 import * as jobs from "./jobs.js";
+import * as live from "./live.js";
 import * as notify from "./notify.js";
 import { post } from "./api.js";
 import { app, loadInfo } from "./state.js";
@@ -48,6 +49,7 @@ let renderSeq = 0;
 
 async function render() {
   const seq = ++renderSeq;
+  live.clear();
   closeSheet();
   if (app.beforeLeave) { const f = app.beforeLeave; app.beforeLeave = null; try { await f(); } catch (e) { /* the screen shows its own error */ } }
   if (app.cleanup) { const f = app.cleanup; app.cleanup = null; f(); }
@@ -72,6 +74,9 @@ async function render() {
   // console tint; everything else is a making screen.
   view.dataset.register = ["build", "coverage", "verify", "smoke"].includes(out.tab) ? "console" : "making";
   view.replaceChildren(out.node);
+  // A screen that returns a refresh keeps its own data up to date while it
+  // is open (live.js); the registration goes away with the next navigation.
+  if (out.refresh) live.watch(out.refresh, out.refreshSeconds);
   view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
   backTarget = out.back || "#/";
   back.hidden = path === "/";
@@ -146,6 +151,7 @@ async function boot() {
   await jobs.refresh();
   badges();
   setInterval(badges, 3000);
+  live.start();
 }
 
 boot();

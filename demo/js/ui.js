@@ -26,7 +26,14 @@ export function toast(msg, ms = 2200) {
   // or model viewer's controls; the room goes away with the toast.
   const view = document.getElementById("view");
   if (view) {
-    const need = t.getBoundingClientRect().bottom - view.getBoundingClientRect().top + 12;
+    // Room is made only when the top of the page is actually on screen.
+    // The toast floats at the top of the window; once the page is
+    // scrolled, its top is far above the window, and the same sum invents
+    // thousands of pixels of "room" — the whole page leapt away for the
+    // toast's two seconds and snapped back. Scrolled down, the toast
+    // simply floats over the top, as toasts do, and nothing moves.
+    const top = view.getBoundingClientRect().top;
+    const need = top >= 0 ? t.getBoundingClientRect().bottom - top + 12 : 0;
     if (need > 0) view.style.paddingTop = `${Math.ceil(need)}px`;
   }
   clearTimeout(toastTimer);
