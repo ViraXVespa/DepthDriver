@@ -862,7 +862,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "A material picture for a tile: the shared Qwen still plus a nearest scale to DD:width x DD:height. Seam pass: the Seamless tile (latent roll) node patches the model so every sampling step rolls the latent by a new timestep-derived offset (the wrap seam moves into the middle, where the model paints across it), and the wrap-padded decode pads the latent with its own opposite edges before decoding so the decode does not reintroduce a seam. Needs the dd_seamless_tile node pack in ComfyUI's custom_nodes (comfy_nodes/ in this repo). Real confirmation pending: run it once in ComfyUI and compare dd img seams verdicts with the seam nodes bypassed."
+    "A material picture for a tile: the shared Qwen still plus a nearest scale to DD:width x DD:height. Seam pass: the Seamless tile (latent roll) node patches the model so every sampling step rolls the latent by a new timestep-derived offset (the wrap seam moves into the middle, where the model paints across it), and the wrap-padded decode pads the latent with its own opposite edges before decoding so the decode does not reintroduce a seam. Needs the dd_seamless_tile node pack in ComfyUI's custom_nodes (comfy_nodes/ in this repo)."
    ],
    "title": "How this workflow runs"
   },
