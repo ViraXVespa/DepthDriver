@@ -36,7 +36,8 @@ STILL_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 MESH_EXT = {".glb"}
 SOUND_EXT = {".wav", ".ogg", ".flac"}
 MAX_UPLOAD = 25 * 1024 * 1024
-SETTING_KEYS = ("seed", "strength", "steps", "width", "height")
+SETTING_KEYS = catalog.setting_keys()
+FLOAT_SETTING_KEYS = frozenset(f["name"] for f in catalog.adjust_fields() if f.get("float"))
 # In-studio gap/feedback reports: one JSON file per report, never a mark and never sent anywhere.
 FEEDBACK_SCHEMA = "dd.feedback/1"
 FEEDBACK_KINDS = {"gap": "Gap", "bug": "Bug", "feedback": "Feedback", "checker-miss": "Checker miss"}
@@ -205,6 +206,7 @@ class Backend:
             "action_labels": flow.action_labels(),
             "registry": self.registry(),
             "setting_keys": list(SETTING_KEYS),
+            "adjust_fields": catalog.adjust_fields(),
             "roles": sorted((self.game.checks.get("roles") or {})),
             "role_about": {r: str(role.get("about") or "") for r, role in
                            (self.game.checks.get("roles") or {}).items() if isinstance(role, dict)},
@@ -950,7 +952,7 @@ class Backend:
                 if value in (None, ""):
                     continue
                 try:
-                    clean[key] = float(value) if key == "strength" else int(value)
+                    clean[key] = float(value) if key in FLOAT_SETTING_KEYS else int(value)
                 except (TypeError, ValueError):
                     raise ApiError(400, f"{key} must be a number") from None
             if clean:

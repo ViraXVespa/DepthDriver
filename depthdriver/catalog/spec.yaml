@@ -453,6 +453,42 @@ items:
     global-goal constraints, and the full MarkovJunior language.
   milestone: M10
   roadmap_only: true
+- id: studio-catalog-forms
+  title: "Studio forms derived from the catalog's DD: inputs"
+  needs: none
+  area: studio
+  priority: medium
+  status: done
+  want: >-
+    The thank-you-repos audit 2026-12-06 §8 lists the SpriteKiln leftover:
+    its web UI builds every form from the graph, while DepthDriver's studio
+    adjust panel was hand-built (a hardcoded settings list in the studio
+    code) and the action form carried per-action and per-field-name special
+    cases. SpriteKiln is GPL v3.0 — the idea only; everything here is
+    DepthDriver's own code. Done 2026-12-06 (this PR): every DD:<input> is
+    now declared once in workflows/catalog.yaml (kind, plain-words label and
+    help, a number's range, and adjust: true for the ones the adjust panel
+    offers, in order); the studio's adjust panel is built from those
+    declarations (served as info.adjust_fields), and the run driver's and
+    backend's setting keys derive from the same declarations instead of
+    their own hardcoded lists. The action form is rendered by one generic
+    builder (web/js/form.js over the pure plan in web/js/form_plan.js) from
+    the action catalog's fields, so a new catalog action gets a working
+    form with no new studio code. Judgment calls, flagged in the PR: where
+    a hand-built form did something the field declarations could not
+    express, the catalog schema gained minimal generic hints instead of a
+    studio special case — ask (the question shown instead of the label),
+    widget: textarea, placeholder, advanced (the field sits under
+    Details), fill: recipe (the step's recipe fills it; the form does not
+    ask), an action-level prefill_from (a step-data table whose first row
+    pre-fills the fields), and {wip}/{subject}/{stamp} placeholders in a
+    string field's default (a generated output path). Two kinds stay
+    unrendered by design, as before: step-data kinds the form never asked
+    about (areas, review) get no control and no argument. The export
+    action's bypass toggle, declared in the catalog but previously
+    unrendered, now renders as the checkbox its declaration describes.
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none
