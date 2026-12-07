@@ -370,18 +370,23 @@ class Guards(unittest.TestCase):
         unwired = [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]]
         self.assertNotIn("reference", unwired)
         self.assertNotIn("export", unwired)
-        self.assertIn("tile", unwired)
+        self.assertNotIn("tile", unwired)
+        self.assertNotIn("wang", unwired)
+        self.assertIn("sound", unwired)
         # Export is real in M1: with every step approved it writes the game contract.
         w.finish("gold", "start")
-        # An action nobody has ported yet still answers "Not set up yet" in real mode.
-        code, out = w.call("POST", "/jobs", {"cmd": "tile", "subject": "gold", "step": "art", "args": {"kind": "floor"}})
-        self.assertEqual(code, 501)
-        self.assertEqual(out["not_wired"], "action:tile")
-        self.assertIn("Not set up yet", out["error"])
         w.fill("gold", w.row("gold", "art"))
         doc = api.b.store.load("gold")
         doc["sections"]["stats"]["data"] = {"value": 3}
-        doc.setdefault("studio", {}).setdefault("steps", {}).update({s: {"done_at": "2026-01-01T00:00:00"} for s in ("art", "stats")})
+        doc.setdefault("studio", {}).setdefault("steps", {})["art"] = {"done_at": "2026-01-01T00:00:00"}
+        api.b.store.save(doc, propagate=False)
+        # An action nobody has ported yet still answers "Not set up yet" in real mode.
+        code, out = w.call("POST", "/jobs", {"cmd": "sound", "subject": "gold", "step": "stats", "args": {}})
+        self.assertEqual(code, 501)
+        self.assertEqual(out["not_wired"], "action:sound")
+        self.assertIn("Not set up yet", out["error"])
+        doc = api.b.store.load("gold")
+        doc.setdefault("studio", {}).setdefault("steps", {})["stats"] = {"done_at": "2026-01-01T00:00:00"}
         api.b.store.save(doc, propagate=False)
         job = w.run("gold", "export", "export", {})
         self.assertEqual(job["status"], "done", job)
@@ -972,6 +977,138 @@ class Guards(unittest.TestCase):
         self.assertFalse(simulate_on({}))
 
 
+class Tiles(unittest.TestCase):
+    """M6 in real mode: the tile action runs the tile workflow and measures the seam; the
+    wang action paints one masked-edit tile per mask from two approved materials and packs
+    the sheet (plus the Godot TileSet for the terrain layouts)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _coin_art_open(self, api, w):
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+
+    def _set_tiles_table(self, api, rows):
+        doc = api.b.store.load("gold")
+        doc["sections"]["art"]["data"]["tiles"] = rows
+        api.b.store.save(doc, propagate=False)
+
+    def _approved_material(self, api, w, piece):
+        job = w.run("gold", "tile", "art", {"kind": piece})
+        self.assertEqual(job["status"], "done", job)
+        rel = job["result"]["added"][0]["path"]
+        self.assertEqual(w.judge("gold", rel, "approved"), 200)
+        return rel
+
+    def test_tile_runs_in_real_mode_and_reports_its_seam(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self.assertNotIn("tile", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("tile", w.row("gold", "art")["not_ready"])
+        job = w.run("gold", "tile", "art", {"kind": "floor"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        # The fake's flat picture wraps perfectly, and the verdict rides in the result.
+        self.assertEqual(job["result"]["seam"]["verdict"], "ok", job)
+        classes = {n.get("class_type") for n in api.b.comfy_client.queued[0].values()}
+        self.assertIn("DDSeamlessTileModel", classes)
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual([s["path"] for s in stills], [job["result"]["added"][0]["path"]])
+
+    def test_tile_records_the_material_name_the_table_gives_its_piece(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self._set_tiles_table(api, [{"piece": "floor", "name": "grass", "seamless": True}])
+        job = w.run("gold", "tile", "art", {"kind": "floor"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["added"][0]["material"], "grass", job)
+
+    def test_wang_paints_every_tile_and_packs_the_sheet_and_tileset(self):
+        api = make_api(self.game, False)
+        fake = FakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self._set_tiles_table(api, [{"piece": "floor", "name": "grass", "seamless": True},
+                                    {"piece": "path", "name": "stone", "seamless": True}])
+        self._approved_material(api, w, "floor")
+        self._approved_material(api, w, "path")
+        self.assertNotIn("wang", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        runs_before = len(fake.queued)
+        job = w.run("gold", "wang", "art", {"kind": "wang-corner-16", "from": "grass", "to": "stone",
+                                            "size": "64", "layout": "both"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual((job["result"]["tiles"], job["result"]["columns"]), (16, 4), job)
+        # One masked-edit run per tile of the set, each carrying its mask and both materials.
+        wang_graphs = fake.queued[runs_before:]
+        self.assertEqual(len(wang_graphs), 16)
+        for graph in wang_graphs:
+            classes = {n.get("class_type") for n in graph.values()}
+            self.assertIn("SetLatentNoiseMask", classes)
+        self.assertEqual(sum(1 for name in fake.uploaded if name.startswith("mask-")), 16)
+        sheet = self.root / job["result"]["added"][0]["path"]
+        self.assertTrue(sheet.is_file(), job)
+        from PIL import Image
+
+        with Image.open(sheet) as im:
+            self.assertEqual(im.size, (4 * 64, 4 * 64))
+        tres = self.root / job["result"]["tileset"]
+        self.assertTrue(tres.is_file(), job)
+        self.assertIn("terrain_set_0/mode = 1", tres.read_text(encoding="utf-8"))
+
+    def test_wang_refuses_until_both_materials_are_approved(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        job = self._job_error(w, "wang", "gold", "art", {"kind": "wang-corner-16", "from": "grass",
+                                                         "to": "stone", "size": "64", "layout": "sheet"})
+        self.assertIn("No approved seamless tile", job["error"])
+
+    def _job_error(self, w, cmd, sid, step, args):
+        import time
+
+        code, job = w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step, "args": args})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["status"], "error", job)
+        return job
+
+    def test_wang_seamless_kind_is_the_first_material_alone(self):
+        api = make_api(self.game, False)
+        fake = FakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self._set_tiles_table(api, [{"piece": "floor", "name": "grass", "seamless": True},
+                                    {"piece": "path", "name": "stone", "seamless": True}])
+        self._approved_material(api, w, "floor")
+        self._approved_material(api, w, "path")
+        runs_before = len(fake.queued)
+        job = w.run("gold", "wang", "art", {"kind": "seamless", "from": "grass", "to": "stone",
+                                            "size": "64", "layout": "sheet"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["tiles"], 1, job)
+        self.assertEqual(len(fake.queued), runs_before, "a seamless set paints no masked tiles")
+
+
 class CompileChain(unittest.TestCase):
     """S2: a subject's chain compiled into one ComfyUI workflow (practice mode: file work only)."""
 
@@ -1023,7 +1160,7 @@ class CompileChain(unittest.TestCase):
 
         backend = SimBackend(load_game(self.root))
         set_field(backend.store, "hero", "hero", "chain.edits",
-                  [{"op": "insert", "step": "seams", "kind": "wang", "to": "animation"}])
+                  [{"op": "insert", "step": "seams", "kind": "guide-redraw", "to": "animation"}])
         code, out = self.api.handle("POST", "/api/studio/subjects/hero/compile", {})
         self.assertEqual(code, 200, out)
         self.assertEqual([m["step"] for m in out["missing"]], ["seams"])

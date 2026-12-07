@@ -372,7 +372,7 @@ actions:
     prompt: true
     workflow_kind: tile
     family: image
-    wired: false
+    wired: true
     port: M6
     ops: [seamless, seams]
     inputs: tile kind
@@ -399,7 +399,7 @@ actions:
     prompt: false
     workflow_kind: wang-tile
     family: image
-    wired: false
+    wired: true
     port: M6
     ops: [wang-masks, wang-sheet]
     inputs: two material names, the variant, tile size, layout
