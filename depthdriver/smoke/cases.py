@@ -308,6 +308,28 @@ _REPAINT_SCENARIO = ("A repaint test: the setup was given the attached test card
                      "picture.")
 
 _WORKFLOW_SCENARIO = {
+    # The FLUX 3 Klein workflows expand the ask with the model's own
+    # prompt upsampler before the encoder sees it (the upsampler is saved
+    # in the graph, as BFL's templates ship it), so the result answers
+    # the expansion of the words below, not their exact wording — the
+    # scenarios say so, so the review does not mark added detail the
+    # upsampler was asked to invent as a failure of the ask.
+    "flux3-klein": ("A text-to-picture generation test: the setup was given the prompt "
+                    "below, and its built-in prompt upsampler expanded that prompt into a "
+                    "fuller scene description before the picture was generated. A successful "
+                    "result is one clear picture showing what the prompt names — the object, "
+                    "its colour and material, the count, and the setting — with the "
+                    "upsampler's added detail filling the scene out, and nothing in the "
+                    "picture contradicting what the prompt names."),
+    "flux3-klein-edit": ("A picture-editing test: the setup was given the attached test card "
+                         "— a red square, a blue circle, a yellow triangle and a purple "
+                         "rectangle on a green background — and the instruction below. This "
+                         "setup redraws from the card as a reference rather than editing its "
+                         "pixels, and its prompt upsampler first expands the instruction into "
+                         "a description of the target card. A successful result is the same "
+                         "card with exactly the one named change made and everything else "
+                         "recognisably unchanged — same shapes, same colours, same places — "
+                         "allowing for a redrawn hand."),
     # The repaint-shaped edit workflows (PR #213) describe their target
     # instead of instructing, so the editing scenario would misjudge them.
     "sdxl-edit": _REPAINT_SCENARIO,

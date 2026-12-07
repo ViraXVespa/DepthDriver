@@ -105,6 +105,30 @@ workflows:
   vram_mib: 8940   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the model and settings)
   vram_est_mib: null
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+- id: flux3-klein
+  kind: still
+  needs: gpu
+  label: Picture from a description (Flux 3 Klein)
+  file: still/flux3-klein.json
+  port: M3
+  models: {plain: "Flux 3 Image Klein 5.6B int8 (distilled), with the Qwen3.5 prompt upsampler", files: [flux3-image-klein-int8-convrot.safetensors, qwen3vl_4b_int8_convrot.safetensors, qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors, flux2-vae.safetensors]}
+  family: flux3-klein
+  vram_mib: 16064
+  native_px: 1024
+  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: "The local member of the FLUX 3 family and the generation after the FLUX.2 Klein (which stays the starter default). 16 steps, CFG 1, no reference pictures (references live in the edit file). The prompt is expanded before encoding by the model's own prompt upsampler, saved in the graph the way Black Forest Labs' template ships it: the words DepthDriver records are the ask, and the model works from the expansion, so results follow the ask's intent rather than its exact wording. The VAE is the same flux2-vae.safetensors the FLUX.2 Klein setup already loads. Licensed under the FLUX Kommunity License — the weights are non-commercial, with a commercial-output exception for users under US$5M revenue and a duty to filter outputs or review them before they ship (docs/MODELS.md). The download is gated: a user accepts the licence on Hugging Face themselves before the files will download."
+- id: flux3-klein-edit
+  kind: edit
+  needs: gpu
+  label: Change a picture (Flux 3 Klein)
+  file: edit/flux3-klein-edit.json
+  port: M3
+  models: {plain: "Flux 3 Image Klein 5.6B int8 (distilled) edit, with the Qwen3.5 prompt upsampler", files: [flux3-image-klein-int8-convrot.safetensors, qwen3vl_4b_int8_convrot.safetensors, qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors, flux2-vae.safetensors]}
+  family: flux3-klein
+  vram_mib: 16059
+  native_px: 1024
+  inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:image4, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: "A reference-conditioned redraw, like the FLUX.2 Klein edit: DD:image is the picture to change and DD:image2 to DD:image4 are extra references; every picture is resized to 1 MP and conditions the result through ReferenceMultiLatent, and unused slots are dropped at run time. The prompt upsampler sees the pictures too and expands the edit words into a description of the target picture, so the recorded words are the ask, not the literal encoder text. No strength setting — the model redraws from the references and the words. Same licence as the still: FLUX Kommunity License (docs/MODELS.md)."
 - id: zimage-turbo
   kind: still
   needs: gpu
