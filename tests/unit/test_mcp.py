@@ -195,7 +195,9 @@ class McpCase(unittest.TestCase):
                 ("upload_lore", {"filename": "fall.md", "text": "# The Fall"}),
                 ("mark", {"scope": "workflows", "key": "qwen-int8", "state": "working"}),
                 ("feedback_report", {"kind": "Bug", "words": "something broke"}),
-                ("feedback_seen", {"id": "deadbeef"})):
+                ("feedback_seen", {"id": "deadbeef"}),
+                ("smoke_note_resolve", {"case": "workflow:klein-base-4b", "note": "abcd1234",
+                                        "resolution": "Fixed it."})):
             got = self.call(name, args)
             self.assertTrue(got.get("isError"), name)
             self.assertIn("read-only", got["text"], name)
@@ -492,6 +494,64 @@ class McpCase(unittest.TestCase):
         self.assertEqual(row["notes"][0]["text"], "Passed, but the pose is wrong.")
         self.assertEqual(row["notes"][0]["run"]["verdict"], "pass")
         self.assertEqual(out["flagged"], 1)
+
+    def test_smoke_note_resolve_marks_a_flag_done(self):
+        """The agent close-out for a smoke flag: smoke_note_resolve needs
+        --write, needs an account of what was done, and afterwards the
+        note rides on smoke_coverage as history — resolved, no longer
+        counted as flagged."""
+        import os
+        import tempfile
+
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import ledger as ledger_mod
+        from depthdriver.smoke import notes as notes_mod
+
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:klein-base-4b")
+        entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 33.9,
+                 "vram_mib": 9059, "fingerprint": case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                             "size": [512, 512], "workflow": "klein-base-4b",
+                             "models": [], "settings": {}}}
+        with tempfile.TemporaryDirectory() as td:
+            ledger_file = Path(td) / "smoke.json"
+            ledger_mod.record(case.id, entry, ledger_file)
+            notes_file = Path(td) / "smoke-notes.json"
+            doc = notes_mod.load(notes_file)
+            note = notes_mod.add(doc, case.id, "Passed, but the pose is wrong.",
+                                 flagged=True, by="Vira", entry=entry)
+            notes_mod.save(doc, notes_file)
+            env = {"DD_SMOKE_FILE": str(ledger_file)}
+            with mock.patch.dict(os.environ, env):
+                # Read-only refuses, before anything is written.
+                refused = self.call("smoke_note_resolve",
+                                    {"case": case.id, "note": note["id"],
+                                     "resolution": "Fixed it."})
+                self.assertTrue(refused.get("isError"), refused)
+                self.assertIn("read-only", refused["text"])
+                # A resolve with no account of what was done is refused too.
+                refused = self.call("smoke_note_resolve",
+                                    {"case": case.id, "note": note["id"], "resolution": "  "},
+                                    write=True)
+                self.assertTrue(refused.get("isError"), refused)
+                self.assertIn("say what was done", refused["text"])
+                done = self.call("smoke_note_resolve",
+                                 {"case": case.id, "note": note["id"],
+                                  "resolution": "Re-posed the guide; the re-run matches it.",
+                                  "by": "tester"}, write=True)
+                self.assertEqual(done["note"]["resolution"]["text"],
+                                 "Re-posed the guide; the re-run matches it.")
+                self.assertEqual(done["note"]["resolution"]["by"], "tester")
+                self.assertEqual(done["flagged"], 0)
+                self.assertEqual(done["resolved"], 1)
+                out = self.call("smoke_coverage", {})
+            row = next(r for r in out["workflows"] if r["id"] == "klein-base-4b")
+            self.assertEqual(row["flagged"], 0)
+            self.assertEqual(out["flagged"], 0)
+            self.assertEqual(out["resolved"], 1)
+            self.assertIn("resolution", row["notes"][0])
 
     # ---- the real command ----------------------------------------------------
 

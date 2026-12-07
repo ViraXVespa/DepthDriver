@@ -84,8 +84,10 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
     """Coverage from a ledger document. When a notes document is given (see
     smoke/notes.py — the person's comments and flags, a separate store),
     each row also carries its case's notes and how many of them are
-    flagged, and the report carries the flagged total: human judgment
-    riding alongside the machine record, never inside it."""
+    flagged and still outstanding (a resolved flag is history, not a look
+    still owed), and the report carries the outstanding flagged total and
+    the resolved total: human judgment riding alongside the machine
+    record, never inside it."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
     all_cases = cases_mod.derive_cases()
@@ -134,10 +136,11 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
         counts[row["state"]] = counts.get(row["state"], 0) + 1
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
-        row["flagged"] = sum(1 for n in row_notes if n.get("flagged"))
+        row["flagged"] = sum(1 for n in row_notes if notes_mod.is_outstanding(n))
     return {"workflows": workflows, "actions": actions,
             "models": [models[k] for k in sorted(models)], "counts": counts,
             "flagged": notes_mod.flagged_count(notes_doc),
+            "resolved": notes_mod.resolved_count(notes_doc),
             "cases": {c.id: case_state(c, doc) for c in all_cases}}
 
 
@@ -186,4 +189,7 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     if cov.get("flagged"):
         lines.append(f"Flagged for a look by a person: {cov['flagged']} note{'s' if cov['flagged'] != 1 else ''} "
                      "(see the flagged rows above; the notes themselves are in the studio Smoke page).")
+    if cov.get("resolved"):
+        lines.append(f"Addressed and marked done: {cov['resolved']} note{'s' if cov['resolved'] != 1 else ''} "
+                     "(their resolutions are on their entries, in the studio Smoke page).")
     return "\n".join(lines)
