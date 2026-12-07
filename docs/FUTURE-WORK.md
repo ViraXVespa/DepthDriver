@@ -49,19 +49,3 @@ The GitHub issues stay open as the pickup point for anyone with the hardware:
   catalog, restated in its why lines, the picks that did not fit are changed, and the
   24 GB row in docs/VRAM.md no longer says "untested".
 
-## Measure the Qwen Image bf16 peak (was part of `measure-estimates` and `profile-24gb`)
-
-- **What it is:** the Qwen Image bf16 still/edit setups (`qwen-bf16`,
-  `qwen-bf16-edit`) carry no number at all: docs/VRAM.md notes that their weights
-  alone are over 16 GB, and their catalog rows have neither `vram_mib` nor
-  `vram_est_mib`. On the baseline card the setup only runs with offload, slowly — a
-  peak measured that way would describe the offload, not the setup. The rest of
-  `measure-estimates`
-  (Hunyuan3D 2.0 multi-view and turbo, still estimates) is measurable on the 16 GB
-  card and stays on the roadmap.
-- **Hardware needed:** a card the bf16 setup fits on without offload — the 24 GB
-  profile is its expected home.
-- **Done looks like:** a measured peak (nvidia-smi, run by hand in ComfyUI) is
-  recorded as `vram_mib` in workflows/catalog.yaml — the one place peaks live — and
-  docs/VRAM.md and the profiles restate it from there, the same way as the other
-  measured peaks.

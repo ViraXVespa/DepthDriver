@@ -142,7 +142,11 @@ class DerivationTests(unittest.TestCase):
 
     def test_declared_size_and_skip(self):
         self.assertEqual(self.by_id["workflow:tile-seamless"].run["size"], (256, 256))
-        self.assertTrue(self.by_id["workflow:qwen-bf16"].skip)
+        # The full-size Qwen cases carried a skip until 2026-12-07, when a real
+        # measurement put both peaks on the 16 GB card (15,485 / 15,790 MiB);
+        # they are ordinary cases in the rotation now.
+        self.assertIsNone(self.by_id["workflow:qwen-bf16"].skip)
+        self.assertIsNone(self.by_id["workflow:qwen-bf16-edit"].skip)
 
     def test_picture_cases_carry_concrete_prompts(self):
         """Every workflow case whose workflow takes a prompt carries the
@@ -889,7 +893,11 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(coverage_mod.case_state(self.case, doc), "pass")
         doc["cases"][self.case.id] = {**self._entry(self.case), "fingerprint": "changed"}
         self.assertEqual(coverage_mod.case_state(self.case, doc), "stale")
-        skipped = next(c for c in self.cases if c.skip)
+        # No case is skip-declared any more, so declare one on a copy: a
+        # skipped case's state is "skipped" whatever the ledger says.
+        import dataclasses
+
+        skipped = dataclasses.replace(self.case, skip="declared untested, for this test")
         self.assertEqual(coverage_mod.case_state(skipped, doc), "skipped")
 
     def test_a_run_without_a_recorded_prompt_is_owed_a_redo(self):
@@ -1377,6 +1385,10 @@ class RunnerFakeTests(unittest.TestCase):
 
 
     def test_skipped_case_is_reported_not_recorded(self):
+        # No workflow case is skip-declared any more, so the test declares one
+        # on the spot: a skipped case is reported as skipped and the ledger
+        # gains no entry for it.
+        self.cases["workflow:qwen-bf16"].skip = "declared untested, for this test"
         outcome = self._run("workflow:qwen-bf16")
         self.assertEqual(outcome["results"][0]["verdict"], "skipped")
         self.assertFalse(self.ledger_file.is_file())
