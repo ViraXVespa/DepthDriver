@@ -173,6 +173,8 @@ class DerivationTests(unittest.TestCase):
                 continue  # the repaint edits describe the card; see below
             if case.workflows[0] == "krea2-turbo-edit":
                 continue  # Krea's edit describes its target picture; see below
+            if case.workflows[0] == "zimage-turbo":
+                continue  # Z-Image's still describes its control figure; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
@@ -189,6 +191,22 @@ class DerivationTests(unittest.TestCase):
         case = self.by_id["workflow:klein-base-4b"]
         self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
         self.assertEqual(case.run["pictures"], ["silhouette", "card"])
+        # Krea's still joined the kind when its graph took the edit
+        # file's reference wiring: same ask, same two references.
+        case = self.by_id["workflow:krea2-turbo"]
+        self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
+        self.assertEqual(case.run["pictures"], ["silhouette", "card"])
+
+    def test_zimage_still_case_feeds_its_control_picture(self):
+        """The Z-Image still's reference is a composition control: the
+        Fun ControlNet holds the generation to the silhouette's pose
+        and placement, so its case feeds the silhouette and its ask
+        describes that figure — the still-life ask would fight the
+        control image on every axis at once."""
+        case = self.by_id["workflow:zimage-turbo"]
+        self.assertEqual(case.run["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
+        self.assertEqual(case.run["pictures"], ["silhouette"])
+        self.assertEqual(case.judge, "picture")
 
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
@@ -548,6 +566,33 @@ class VerdictTests(unittest.TestCase):
         big.write_bytes(b"x" * 4096)
         self.assertEqual(verdicts.judge_audio(big)["verdict"], "unjudged")
 
+    def test_preview_verdicts(self):
+        """The preview judge: the sheet must be exactly the compare montage
+        of the pair the run named — a true montage passes, a sheet of the
+        wrong shape fails, and a run that named no after picture fails."""
+        from depthdriver.imaging import compare
+
+        made = fixtures.build(self.dir / "fx")
+        before, after = made["card"], made["silhouette"]
+        sheet = self.dir / "sheet.png"
+        with Image.open(before) as b, Image.open(after) as a:
+            compare.montage([b.convert("RGBA"), a.convert("RGBA")],
+                            labels=["Before", "After"]).save(sheet)
+        got = verdicts.judge_preview(before, after, sheet)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertIn("cell", got["measurements"])
+        # No before named: the blank panel takes the after picture's size,
+        # and the sheet of that shape still passes.
+        blank = self.dir / "blank-sheet.png"
+        with Image.open(after) as a:
+            compare.montage([Image.new("RGBA", a.size, (0, 0, 0, 0)), a.convert("RGBA")],
+                            labels=["Before", "After"]).save(blank)
+        self.assertEqual(verdicts.judge_preview(None, after, blank)["verdict"], "pass")
+        # The after picture alone is not the montage of the pair.
+        self.assertEqual(verdicts.judge_preview(before, after, after)["verdict"], "fail")
+        self.assertEqual(verdicts.judge_preview(before, None, sheet)["verdict"], "fail")
+        self.assertEqual(verdicts.judge_preview(before, after, self.dir / "nope.png")["verdict"], "fail")
+
     def test_review_verdict_checks_the_answer_against_the_card(self):
         """With the card's expectation carried by the case, a reply is
         judged on whether it names what the card shows: the right answer
@@ -845,6 +890,47 @@ class LedgerCoverageTests(unittest.TestCase):
         doc = {"cases": {self.case.id: old}}
         self.assertEqual(coverage_mod.case_state(self.case, doc), "stale")
 
+    def test_coverage_marks_an_entry_recorded_under_a_different_shape(self):
+        """An entry's kept media only stands for the case when the entry
+        was recorded under the case's current shape. Coverage marks each
+        row entry_current by comparing the entry's fingerprint with the
+        case's, so the Smoke page can refuse to present a different
+        shape's kept inputs — a run of a redefined case, made anywhere —
+        as what the case, or a whole comparison group sharing its ask,
+        was fed. The entry itself is never altered or dropped: only its
+        currency is marked."""
+        fed = self._entry(self.case)
+        fed["inputs"] = [{"name": "silhouette.png", "kind": "image", "slot": "inputs",
+                          "path": "smoke-artifacts/workflow--klein-base-4b/inputs/silhouette.png",
+                          "role": "The picture it started from"}]
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {self.case.id: fed}})
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertTrue(row["entry_current"])
+        foreign = {**fed, "fingerprint": "recorded-under-a-different-shape"}
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {self.case.id: foreign}})
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "stale")
+        self.assertFalse(row["entry_current"])
+        self.assertEqual(row["entry"]["inputs"], fed["inputs"])
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertFalse(row["entry_current"])
+        # The incident's exact shape: a still whose definition feeds no
+        # picture, carrying a silhouette input recorded under a shape
+        # that did feed one. The row's ask stays words-only and the
+        # entry is marked not current, so nothing may present the
+        # silhouette as the still's — or its group's — input.
+        still = next(c for c in self.cases if c.id == "workflow:sdxl")
+        sfed = self._entry(still)
+        sfed["inputs"] = [{"name": "silhouette.png", "kind": "image", "slot": "inputs",
+                           "path": "smoke-artifacts/workflow--sdxl/inputs/silhouette.png",
+                           "role": "The picture it started from"}]
+        sfed["fingerprint"] = "a-redefined-shape-from-elsewhere"
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {still.id: sfed}})
+        srow = next(r for r in cov["workflows"] if r["id"] == "sdxl")
+        self.assertEqual(srow["ask"]["pictures"], [])
+        self.assertFalse(srow["entry_current"])
+
     def test_record_and_load_roundtrip(self):
         ledger_mod.record(self.case.id, self._entry(self.case), self.file)
         doc = ledger_mod.load(self.file)
@@ -955,11 +1041,19 @@ class LedgerCoverageTests(unittest.TestCase):
         action rows (their ask is composed at run time) carry none."""
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
-        stills = [r for r in cov["workflows"] if r["kind"] == "still"]
+        stills = [r for r in cov["workflows"] if r["kind"] == "still" and r["id"] != "zimage-turbo"]
         self.assertGreater(len(stills), 1)
         self.assertTrue(all(r["ask"] == stills[0]["ask"] for r in stills))
         self.assertEqual(stills[0]["ask"]["prompt"], cases_mod.STILL_PROMPT)
         self.assertEqual(stills[0]["ask"]["pictures"], [])
+        # Z-Image's still stands alone in its kind: its reference is a
+        # composition control, so its ask describes the control figure
+        # and its row carries the silhouette it is fed — the page
+        # groups it by itself, apart from the text-only stills.
+        zimage = rows["zimage-turbo"]["ask"]
+        self.assertEqual(zimage["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
+        self.assertEqual(zimage["pictures"], ["silhouette"])
+        self.assertNotEqual(zimage, stills[0]["ask"])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
         # The edit kind carries three asks, one per mechanism: the
@@ -1525,6 +1619,21 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertIn("wooden door creak", req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "stable-audio-3")
+
+    def test_preview_action_case_passes(self):
+        """The preview action's own case: the walk to the export step makes
+        the item's pictures and approves them, the preview pairs the newer
+        against the one before it, and the judge reads the sheet as exactly
+        that pair's montage."""
+        outcome = self._run("action:preview")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIn("cell", row["measurements"])
+        self.assertEqual([r["kind"] for r in row["artifacts"]], ["image"], row["artifacts"])
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:preview"]
+        self.assertEqual(entry["verdict"], "pass")
+        self.assertEqual(entry["request"]["action"], "preview")
 
     def test_flatanim_action_case_passes(self):
         """The flatanim handler's own case: its strip ask is exercised end

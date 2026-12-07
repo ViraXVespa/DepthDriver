@@ -135,12 +135,12 @@ workflows:
   label: Picture from a description (Z-Image Turbo)
   file: still/zimage-turbo.json
   port: M3
-  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors]}
+  models: {plain: Z-Image Turbo int8, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
   family: zimage
   vram_mib: 12616   # measured 2026-12-07 on the 16 GB card at 512x512 (12.32 GB in the starter-model comparison)
   vram_est_mib: null
-  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: This file takes no reference pictures (text only); the Fun ControlNet graph is not saved yet.
+  inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: One reference picture steers the composition through the Fun ControlNet, wired the same way the edit file wires it; with no picture the control chain is spliced out at run time, so it also runs text-only.
 - id: zimage-turbo-edit
   kind: edit
   needs: gpu
@@ -153,7 +153,7 @@ workflows:
   vram_est_mib: null
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
 - id: krea2-turbo
-  kind: still
+  kind: multi-ref-still
   needs: gpu
   label: Picture from a description (Krea 2 Turbo)
   file: still/krea2-turbo.json
@@ -161,8 +161,8 @@ workflows:
   models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors]}
   family: krea
   vram_mib: 14449
-  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The peak above was measured on the edit variant (the same model) at 512x512 on the 16 GB card.
+  inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: A still that can take up to 3 reference pictures, wired into the text encode the same way the Krea edit file wires them; unused slots are dropped at run time, so it also runs text-only. The pictures steer the subject and composition; the words say what to make. CFG 1; the negative goes through NAG. The peak above was measured on the edit variant (the same model) at 512x512 on the 16 GB card.
 - id: krea2-turbo-edit
   kind: edit
   needs: gpu
