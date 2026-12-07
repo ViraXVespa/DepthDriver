@@ -398,6 +398,16 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual(outcome["results"][0]["verdict"], "skipped")
         self.assertFalse(self.ledger_file.is_file())
 
+    def test_back_to_back_calls_rebuild_the_scratch_game(self):
+        """The watch calls run_cases once per case, and every call rebuilds
+        the scratch game — the second call must survive the first call's
+        studio having held the scratch store open (on Windows an open
+        SQLite file cannot be deleted; run_cases closes the store)."""
+        first = self._run("action:tile")
+        self.assertEqual(first["results"][0]["verdict"], "pass", first)
+        second = self._run("action:tile")
+        self.assertEqual(second["results"][0]["verdict"], "pass", second)
+
 
 class WatchFakeComfy(FakeComfy):
     """FakeComfy plus the queue and history a watcher reads, and a wait in
@@ -597,6 +607,36 @@ class WatchTests(unittest.TestCase):
         doc = ledger_mod.load(self.ledger_file)
         for cid in wanted:
             self.assertEqual(doc["cases"][cid]["verdict"], "pass", cid)
+
+    def test_a_case_that_cannot_run_does_not_kill_the_watch(self):
+        """A setup failure inside one case's run (the scratch game would
+        not rebuild, a store would not open) is reported and the watch
+        moves on — a background tool must not die on one bad case."""
+        watcher = self._make_watcher()
+        self._only(watcher, "workflow:qwen-int8")
+        real_run = runner_mod.run_cases
+        calls = []
+
+        def flaky(selected, **kw):
+            calls.append(selected[0].id)
+            if len(calls) == 1:
+                raise RuntimeError("the scratch game would not rebuild")
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        try:
+            runner_mod.run_cases = flaky
+            outcome = watcher.run()
+        finally:
+            runner_mod.run_cases = real_run
+        self.assertEqual(calls, ["workflow:qwen-int8", "workflow:qwen-int8"])
+        self.assertTrue(any("could not run" in line for line in self.lines), self.lines)
+        self.assertEqual(outcome["ran"], 1)
 
     def test_clean_stop_during_the_gate_runs_nothing(self):
         watcher = self._make_watcher(idle_seconds=30)
