@@ -114,6 +114,45 @@ class Tune(unittest.TestCase):
         self.assertIn("0.60", self.edits[0][0])
 
 
+class SourceMatch(unittest.TestCase):
+    """The tune-source-match addition: a turn that drifted from the starting
+    picture's silhouette earns one match sentence, said once per run."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        from tests.unit.test_studio import figure
+
+        self.pic = figure(self.root / "source.png")
+        self.edits = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def edit(self, prompt, negatives, turn, current, target):
+        from tests.unit.test_studio import figure
+
+        self.edits.append(turn)
+        return figure(target, shift=30)  # every edit drifts the same way
+
+    def test_a_drifted_turn_earns_one_sentence_said_once(self):
+        answers = iter([fake(["no_nose"]), fake(["no_nose"]), fake([])])
+        rep = T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: next(answers), self.edit,
+                         turns=3, source=self.pic)
+        self.assertEqual(rep["status"], "pass")
+        matched = [(s["turn"], s["match"]) for s in rep["steps"] if s.get("match")]
+        self.assertEqual(len(matched), 1, rep["steps"])
+        self.assertEqual(matched[0][0], 1, "the drift is named on the first edited turn, not repeated")
+        self.assertTrue(any("further right" in line for line in matched[0][1]))
+        report = (self.root / "t" / "report.md").read_text(encoding="utf-8")
+        self.assertEqual(report.count("Source match:"), 1)
+
+    def test_no_source_no_sentences(self):
+        answers = iter([fake(["no_nose"]), fake([])])
+        rep = T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: next(answers), self.edit)
+        self.assertFalse(any(s.get("match") for s in rep["steps"]))
+
+
 class Cancel(unittest.TestCase):
     """The cancel seam: run_tune checks the callback between turns, and a ComfyCancelled out of
     an edit propagates as a cancel — never as an 'error' report, and no report is written."""
