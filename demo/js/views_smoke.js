@@ -391,10 +391,17 @@ function caseRow(row, skipReasons, onNotes, inGroup = false) {
     // judged against its inputs. In a comparison group the inputs are
     // shared by every member and show once, at the group — the row does
     // not repeat them. A case that is fed media whose run predates
-    // input recording says so in plain words.
+    // input recording says so in plain words. A run recorded under a
+    // different shape of the case (its fingerprint is not the case's
+    // current one) was fed whatever that shape asked for, which may be
+    // media this test is not fed at all: its kept inputs are not shown
+    // as this test's, and the row says why instead.
     if (!inGroup) {
-      const given = inputsBlock("What it was given", e.inputs);
+      const given = row.entry_current ? inputsBlock("What it was given", e.inputs) : null;
       if (given) kids.push(given);
+      else if (!row.entry_current && (e.inputs || []).length)
+        kids.push(h("p", { class: "small muted" },
+          "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run."));
       else if (row.expects_inputs && e.inputs === undefined)
         kids.push(h("p", { class: "small muted" },
           "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
@@ -413,7 +420,11 @@ function caseRow(row, skipReasons, onNotes, inGroup = false) {
     if (revBlock) kids.push(revBlock);
     // The failing run's inputs stay with its row even in a group — like
     // its kept outputs, they are that run's own record, not the group's.
-    const failGiven = inputsBlock("What it was given (the failing run)", e.fail_inputs);
+    // The same currency rule as the latest run's inputs applies: a
+    // record from a different shape of the case is not shown as this
+    // test's.
+    const failGiven = row.entry_current
+      ? inputsBlock("What it was given (the failing run)", e.fail_inputs) : null;
     if (e.fail_at && e.fail_at !== e.at && ((e.fail_artifacts || []).length || failGiven)) {
       if (failGiven) kids.push(failGiven);
       if ((e.fail_artifacts || []).length)
@@ -527,11 +538,22 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes) {
   // The group's shared inputs: every member was fed the same media (the
   // ask's pictures, mask and mesh are part of what makes the group), so
   // they show once, here — the first member that recorded them stands
-  // for all, its copies being of the same fixtures. A group whose
-  // members all predate input recording says so in plain words; the
+  // for all, its copies being of the same fixtures. The member that
+  // stands for all must be a run of the test as it now stands, though:
+  // an entry recorded under a different shape of its case (its
+  // fingerprint is not the case's current one — the definition changed
+  // after that run, wherever the run was made) kept whatever THAT shape
+  // was fed, which may be media this group is not fed at all. Such an
+  // entry never supplies the group's inputs; when it is the only input
+  // record the group has, the group says so in plain words instead. A
+  // group whose members all predate input recording says so too; the
   // member rows do not repeat either way.
-  const withInputs = rows.find((r) => r.entry && (r.entry.inputs || []).length);
+  const withInputs = rows.find((r) => r.entry_current && r.entry && (r.entry.inputs || []).length);
   if (withInputs) askKids.push(inputsBlock("What they were all given", withInputs.entry.inputs));
+  else if (rows.some((r) => !r.entry_current && r.entry && (r.entry.inputs || []).length))
+    askKids.push(h("p", { class: "small muted" },
+      "The only inputs on record for this group were kept by a run made under a different shape of its test — " +
+      "the test has changed since that run — so they are not what this group is fed and are not shown as the group's."));
   else if (rows.some((r) => r.expects_inputs && r.entry && r.entry.inputs === undefined))
     askKids.push(h("p", { class: "small muted" },
       "The reference media wasn't recorded for these runs — only runs since inputs started being kept carry it."));
