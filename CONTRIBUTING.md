@@ -99,7 +99,7 @@ python dd.py build-list --roadmap --check                  # docs/ROADMAP.md is 
 python dd.py build-list --game tests/fixtures/minigame --check
 python dd.py profiles --check                              # every hardware profile is valid
 python tests/e2e/e2e.py                                    # phone-size run of the studio (Pixel 7), fake game
-python dd.py init /tmp/starter --name Starter --no-host && python tests/e2e/e2e.py --game /tmp/starter   # 13 starter types
+python dd.py init /tmp/starter --name Starter --no-host && python tests/e2e/e2e.py --game /tmp/starter   # the starter types
 ```
 
 Add `--chrome /path/to/chrome` to the e2e runs if Playwright's own Chromium is not installed.
@@ -249,7 +249,7 @@ Never write a number you did not measure as measured. Estimates go in `vram_est_
 ## Add a subject type
 
 Most types belong in **your game's repo** (`depthdriver/types/<id>.yaml` plus recipes); DepthDriver never needs
-to know about them. The 13 **starter types** that `dd init` copies live in `depthdriver/templates/game/`. Add or
+to know about them. The **starter types** that `dd init` copies live in `depthdriver/templates/game/`. Add or
 change a starter type only when it is useful to any game:
 
 1. Write `depthdriver/templates/game/depthdriver/types/<id>.yaml` (schema `dd.type/1`, see

@@ -10,15 +10,15 @@ Short, dated, final. State lives in `status.json`, not here.
 - 2026-12: The studio binds the LAN by default with an optional PIN from the host file.
 - 2026-12: `DD_SIMULATE` is the practice-mode switch; the previous name is accepted as an alias until the switch milestone (M9).
 - 2026-12: Build sessions edit inside the game's submodule checkout and bump the pointer; later, `main` plus tags.
-- 2026-12: Only Send to the game is real in M1. Every other action reports "Not set up yet" in real mode and runs in practice mode.
+- 2026-12: Only Send to the game is real in M1. Every other action reports "Not set up yet" in real mode and runs in practice mode. (Superseded: most actions are wired in real mode now; docs/ROADMAP.md carries the current state.)
 - 2026-12: Marks are per workflow (each model choice its own row) and per action, with notes on steps too (plan answer 8a). A missing row is Untested and still runs.
 - 2026-12: The Build list is per game (`depthdriver/BUILD.md`, with the marks) plus DepthDriver's generated `docs/ROADMAP.md` (plan answer 12a). Both are generated and checked for staleness in CI.
 - 2026-12: Approved pictures are committed next to their record; scratch stays local (plan answer 7i).
-- 2026-12: "Did that work?" marks both the action and the workflow it used. M3 adds a "Mark the model too" checkbox with the model picker (spec item `mark-the-model`, roadmap only).
+- 2026-12: "Did that work?" marks both the action and the workflow it used. M3 adds a "Mark the model too" checkbox with the model picker (spec item `mark-the-model`, roadmap only). (Done: the checkbox shipped with the model picker.)
 - 2026-12: Marks record `by` from the host file `[me] name` (or `DD_ME_NAME`). When it is unset, `by` is omitted. `dd doctor` mentions it when it is unset.
 - 2026-12: Spec items may be tagged `roadmap_only` so they appear on `docs/ROADMAP.md` but not on a game's Build list. The starter-model and mark-the-model items use this.
 - 2026-12: The running-job badge is "Running". "Working" is only the mark.
-- 2026-12: 13 starter types (resource and building added back). Customization and sub-boss stay game-specific. The starter default model (Qwen-Image, non-commercial) is a placeholder until the model comparison picks a commercial one.
+- 2026-12: Starter types (resource and building added back; the count lives in the templates, not here). Customization and sub-boss stay game-specific. The starter default model (Qwen-Image, non-commercial) is a placeholder until the model comparison picks a commercial one. (Resolved 2026-12-07: the comparison picked FLUX.2 klein base 4B as the starter default; see docs/MODELS.md.)
 - 2026-12: Hardware profiles live in `profiles/<id>.toml` (`dd.profile/1`); the host file's `[gpu] profile` picks one. Kind picks go catalog first-of-kind < profile `[models]` < game `[models]`; a game pick that does not fit is kept and reported, not replaced. 16 GB is the official baseline (`reference`); 8, 12 and 24 GB ship as community setup recommendations (`community`, untested).
 - 2026-12: Fit is computed from the catalog peak (`vram_mib`, measured) or `vram_est_mib` (estimate, labeled), with a 72% tight line that reproduces the measured 16 GB labels. Fit is machine-specific, so it is shown in the studio and `dd doctor` and never written to a game's `BUILD.md`.
 - 2026-12: Pictures in the repo are README screenshots only, in `docs/media/`, under 400 KB each and 4 MB together, shot on a made-up game in practice mode.
@@ -36,5 +36,6 @@ Short, dated, final. State lives in `status.json`, not here.
 - 2026-12-05: Video tools (`dd clip`) stay CLI-only; they are not registered as ops. Ops are picture and mesh steps a recipe can run.
 - 2026-12-05: A vision-language review (M4) is sent the original picture plus each filtered `prepare` view as separate images, not as one composed sheet. `prepare_for_review` returns that list in `send` (originals first, then views). `prepare_original` still defaults to true.
 - 2026-12-05: Shipped edge-filter presets (`catalog/filters.yaml`) use gentler thresholds so low-contrast art still shows edges. They are starting points; they will be tuned once the studio runs reviews.
-- 2026-12-05: Neural denoise stays a candidate workflow at M3 (`scunet-denoise`). The first variant to try is SCUNet PSNR (`scunet_color_real_psnr.pth`); the GAN file can be compared later.
+- 2026-12-05: Neural denoise stays a candidate workflow at M3 (`scunet-denoise`). The first variant to try is SCUNet PSNR (`scunet_color_real_psnr.pth`); the GAN file can be compared later. (Superseded 2026-12-07: `scunet-denoise` shipped with the PSNR file as the default and was measured on the reference card; see docs/MODELS.md.)
+- 2026-12-07: Subject records live behind one store seam with two backends, files or SQLite, chosen per game in its config; SQLite is the default for new stores, and a game with records on disk as files keeps using them until it migrates (`dd data migrate-store`). This replaces the earlier files-only framing. See docs/STORAGE.md.
 

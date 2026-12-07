@@ -17,7 +17,7 @@ practice mode in your browser, made-up data, nothing to install.</p>
   <a href="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue.svg"></a>
-  <a href="docs/ROADMAP.md"><img alt="Milestone M10, current" src="https://img.shields.io/badge/milestone-M10%20current-e9b949.svg"></a>
+  <a href="docs/ROADMAP.md"><img alt="Roadmap, generated from the catalogs" src="https://img.shields.io/badge/roadmap-generated%20from%20the%20catalogs-e9b949.svg"></a>
   <a href="CONTRIBUTING.md"><img alt="Contributions welcome" src="https://img.shields.io/badge/contributions-welcome-4fbf7a.svg"></a>
 </p>
 
@@ -39,10 +39,11 @@ practice mode in your browser, made-up data, nothing to install.</p>
 <sub>Screenshots: the studio in practice mode on a made-up game, "Lantern Hollow", at phone size. Practice mode
 draws placeholder figures; no model made these pictures. Retake them with `python tools/readme_shots.py`.</sub>
 
-> **Where it stands: milestone M10 (current work that does not need a GPU).** The studio, practice mode, the
-> subject store with approval gates, hardware profiles, Working / Broken marks with the Build list, and the
-> signal-chain data model all work today. **Real generation is not wired yet**: it lands from M3 (pictures)
-> through M8 (sound and Godot export). Full plan: [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Where it stands:** the studio, practice mode, the subject store with approval gates, hardware profiles,
+> Working / Broken marks with the Build list, the signal-chain data model — and real generation — all work
+> today: pictures, edits, 3D models, tiles, animation and sound run on your own GPU through saved ComfyUI
+> workflows, and finished work exports to the game. What is still open is listed item by item in the
+> [roadmap](docs/ROADMAP.md), which is generated from the catalogs so it cannot drift from the code.
 
 ## What it is
 
@@ -77,7 +78,7 @@ cd DepthDriver
 pip install -e .                 # gives you the `dd` command (or: pip install -r requirements.txt; python dd.py)
 
 cd path/to/your-game
-dd init --name "My Game"         # depthdriver.toml, depthdriver/ with 13 starter types, a host file template
+dd init --name "My Game"         # depthdriver.toml, depthdriver/ with the starter types, a host file template
 dd check                         # validates the config offline
 dd doctor                        # this machine: ComfyUI, models, Blender, GPU, hardware profile, port
 dd studio --simulate             # practice mode: open the printed address on your phone
@@ -108,15 +109,16 @@ mesh, refine, rig and render, clips — with Python only for the non-generative 
 step: [docs/MODELS.md](docs/MODELS.md#what-runs-where); how they fit together:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).
 
-- **Today:** `dd init` gives you 13 starter types with their steps, fields and gates. Practice mode walks any of
-  them end to end with placeholder results; **Send to the game** works.
+- **Today:** `dd init` gives you the starter types with their steps, fields and gates. Practice mode walks any
+  of them end to end with placeholder results; real mode runs the same steps on your GPU, and **Send to the
+  game** delivers the approved results.
 
 ### "How do I keep my game's art style locked across hundreds of assets?"
 
 The style lives in one place, in your game repo, and every subject of a type walks the same steps with the same
 recipes. Approved pictures are copied next to the subject's record (`depthdriver/subjects/<type>/<id>/`) and
 travel with the repo. Coverage shows which of the slots your game already uses have been sent from DepthDriver.
-Automatic picture checks against the game's rules land with M4.
+Automatic picture checks (a vision-language model, Qwen3-VL) run against the game's rules on the results.
 
 ### "Can I run this on my 16 GB GPU?"
 
@@ -134,8 +136,7 @@ plausible picks from the 16 GB measurements, untested, waiting for someone with 
 `dd studio` serves a phone-first web app on your network (optional PIN). Home shows what **needs your OK**; each
 picture gets Approve, Reject or Regenerate, plus which side it shows. Steps stay locked until the one before is
 approved, so nothing half-finished reaches the game. Practice mode (`--simulate`) has its own store, so anyone can
-learn the studio without touching real work. Regenerate runs in practice mode and becomes real with the M3 picture
-workflows.
+learn the studio without touching real work; in real mode every button, Regenerate included, runs for real.
 
 ### "How do I know which models and workflows actually work?"
 
@@ -159,9 +160,9 @@ How the pieces fit together is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITE
 | | Goal | Where it stands |
 |---|---|---|
 | 📱 | **Non-technical users first.** The phone studio is the main way in: plain words, big buttons, approvals and notes. Technical users get the `dd` command and the files on top, never instead. | **Works today** for the studio; every screen is checked at phone size for plain words and tap size. |
-| 🗃️ | **One source of truth for the whole game.** Descriptions, lore, dialog, how things relate (this enemy drops that item, this NPC lives in that area) and the assets themselves, in one place in your repo, so people and agents go smoothly from idea to implementation. | **Partly works:** subjects, fields, links, approved pictures, marks and lore upload are in. Dialog, typed links and export are still being designed ([roadmap item](docs/ROADMAP.md)). |
+| 🗃️ | **One source of truth for the whole game.** Descriptions, lore, dialog, how things relate (this enemy drops that item, this NPC lives in that area) and the assets themselves, in one place in your repo, so people and agents go smoothly from idea to implementation. | **Works today:** subjects, fields, typed links, approved pictures, marks, lore upload and the data export are in (`dd data`; [the game-data design](docs/design/game-data.md)). |
 | 🖥️ | **16 GB of VRAM is the official baseline.** Everything is built, measured and tested on a 16 GB card. Other sizes are community setup recommendations. | **Works today:** the 16 GB profile is measured; 8, 12 and 24 GB profiles ship as community recommendations, untested, contributions wanted. |
-| 🧭 | **Grows by contribution.** People add subject types, bricks (reusable step building blocks), workflows, nodes and art style packs; DepthDriver combines them into a route for what you ask for ("an 8-direction character with swappable outfits"). | **Planned.** Today types and workflows are contributable; bricks, style packs and routing are being designed. |
+| 🧭 | **Grows by contribution.** People add subject types, bricks (reusable step building blocks), workflows, nodes and art style packs; DepthDriver combines them into a route for what you ask for ("an 8-direction character with swappable outfits"). | **Works today:** types, workflows, bricks, style packs and scenario routing are all in and contributable. |
 | 📊 | **Benchmarks you can trust.** Test and score model setups for accuracy, speed, VRAM, iterations to approval and style adherence; keep every result picture for side-by-side comparison; set up and run batch tests from the studio. | **Planned.** Today the Working / Broken marks record what works; the benchmark system is being designed ([roadmap item](docs/ROADMAP.md)). |
 
 ## Feature tour
@@ -171,15 +172,14 @@ What works today and what each milestone brings — the full tour, with screensh
 
 ## Roadmap
 
-The current milestone is **M10** (work that does not need a GPU); M3 (pictures) is in progress. The full plan
-— every milestone, workflow, action and spec item — is generated from the catalogs in
-[docs/ROADMAP.md](docs/ROADMAP.md).
+The full plan — every milestone, workflow, action and spec item, with what is done and what is left — is
+generated from the catalogs in [docs/ROADMAP.md](docs/ROADMAP.md), so it always matches the code.
 
 ## Hardware notes
 
 - **Practice mode:** any machine with Python 3.11+ and a browser.
-- **Real runs (from M3):** an NVIDIA GPU, [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with the custom
-  nodes each workflow lists, the model files you choose to download, and Blender for 3D steps (from M5).
+- **Real runs:** an NVIDIA GPU, [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with the custom
+  nodes each workflow lists, the model files you choose to download, and Blender for the 3D steps.
 - **16 GB is the official baseline:** everything in the catalog with a known size fits, Qwen3-VL and Direct3D-V3
   tightly. Qwen Image bf16 needs offload and is marked heavy; Wan 2.2 14B does not fit.
 - **8, 12, 24 GB are community setup recommendations:** they ship untested. If you have one of these cards, your

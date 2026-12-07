@@ -759,7 +759,7 @@
       "outputs": [],
       "properties": {},
       "widgets_values": [
-        "Short video from a picture (Wan 2.2 TI2V 5B). DD:image is the start picture; the latent takes the caller's size (DD:width x DD:height) and the saved length of 49 frames at 24 fps. The text encoder runs on the CPU (CLIPLoader device) so the 5B model keeps the card. 20 steps, cfg 5, uni_pc / simple, ModelSamplingSD3 shift 8.0. Built and confirmed live 2026-12-07; see the catalogue note."
+        "Short video from a picture (Wan 2.2 TI2V 5B). DD:image is the start picture; the latent takes the caller's size (DD:width x DD:height) and the saved length of 49 frames at 24 fps. The text encoder runs on the CPU (CLIPLoader device) so the 5B model keeps the card. Built 2026-12-07; see the catalogue note for the live confirmation."
       ],
       "title": "How this workflow runs"
     }

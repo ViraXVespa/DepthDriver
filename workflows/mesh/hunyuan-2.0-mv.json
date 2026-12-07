@@ -917,7 +917,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Four pictures, one mesh. DD:image is the front, DD:image2 the left, DD:image3 the back, DD:image4 the right. Hunyuan3D 2.0 multi-view checkpoint, sampler cfg 7.5."
+    "Four pictures, one mesh. DD:image is the front, DD:image2 the left, DD:image3 the back, DD:image4 the right. Hunyuan3D 2.0 multi-view checkpoint."
    ],
    "title": "How this workflow runs"
   }
