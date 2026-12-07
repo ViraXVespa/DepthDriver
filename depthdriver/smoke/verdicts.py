@@ -47,7 +47,7 @@ MESH_NOT_PROVEN = [
 CARD_NOT_PROVEN = [
     "Whether the repaint kept the card's edges, shading and fine detail — the check reads the colour at each shape's centre, not the drawing's quality.",
     "Whether the model repaints a real subject this faithfully — the smoke proves it on the test card, whose layout is fixed and known.",
-    "Whether a described change takes — on this flat card none does at the saved strength (probed live 2026-12-07: the circle's colour, the ground's colour and an added star all hold at 0.75–0.92, and at 1.0 the model regenerates and misbinds); changes on textured art are outside what this fixture can judge.",
+    "Whether a described change takes from the model — on this flat card none does at the saved strength (probed live 2026-12-07: the circle's colour, the ground's colour and an added star all hold at 0.75–0.92, and at 1.0 the model regenerates and misbinds). A pure colour change is a different path: the variant action makes it exactly, without the model, and the variant action case proves that path on this card; changes on textured art are outside what this fixture can judge.",
 ]
 REVIEW_NOT_PROVEN = [
     "Whether the answer pairs each colour with the right shape — the check reads the words the answer names, not the pairing.",
@@ -144,28 +144,12 @@ def judge_picture(path: Path, *, expect_size: tuple[int, int] | None = None, col
 def _colour_name(rgb) -> str:
     """A plain colour word for one RGB colour, by hue — the words the card
     judge reports and compares (the card's own colours sit well inside
-    their bands). A colour with little saturation has no hue to name."""
-    from depthdriver.imaging.color import hsv
+    their bands). The bands live in imaging.color, shared with the
+    recolour that makes a described colour change exactly, so the word
+    the judge reads is the word the change was made in."""
+    from depthdriver.imaging.color import colour_name
 
-    _h, sat, _v = hsv(np.asarray([[rgb]], dtype=np.uint8))
-    h, s = float(_h[0, 0]), float(sat[0, 0])  # hue in degrees, saturation 0-1
-    if s < 0.2:
-        return "grey"
-    if h < 12 or h >= 343:
-        return "red"
-    if h < 32:
-        return "orange"
-    if h < 68:
-        return "yellow"
-    if h < 168:
-        return "green"
-    if h < 192:
-        return "cyan"
-    if h < 258:
-        return "blue"
-    if h < 310:
-        return "purple"
-    return "pink"
+    return colour_name(rgb)
 
 
 def judge_card(path: Path, *, expect: dict | None = None) -> dict:
