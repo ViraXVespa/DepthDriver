@@ -2,8 +2,19 @@ name: Pages demo
 
 # The public demo of the studio in practice mode. GitHub Pages serves this repo
 # from main (/), so the demo lives in demo/ at the repo root and this workflow
-# rebuilds it there whenever the studio or the demo build changes. The demo is
-# generated output: never edit demo/ by hand.
+# rebuilds it there whenever anything the demo is built from changes. The demo
+# is generated output: never edit demo/ by hand.
+#
+# The trigger paths are the snapshot's inputs, traced from
+# tools/build_pages_demo.py: the studio frontend and the practice-mode backend
+# that answers for it (the whole depthdriver package computes those answers:
+# catalog loaders, build list, profiles, smoke cases, status), the workflow
+# catalog and saved workflows (the registry's setups and their states), the
+# hardware profiles (each setup's fit), the shipped scenarios (listed in the
+# snapshot), the minigame fixture (the demo game), and the build itself. A
+# rebuild that changes nothing commits nothing, so a wide trigger is cheap;
+# a narrow one once let a catalog-only change leave the public demo showing
+# the old registry. tools/release_check.py also fails on a stale demo/.
 #
 # The commit this workflow makes carries [skip ci] and only touches demo/, so
 # it does not retrigger this workflow (its paths filter excludes demo/) or CI.
@@ -12,7 +23,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "depthdriver/studio/**"
+      - "depthdriver/**"
+      - "workflows/**"
+      - "profiles/**"
+      - "scenarios/**"
       - "tools/build_pages_demo.py"
       - "tools/pages_demo/**"
       - "tests/fixtures/minigame/**"
