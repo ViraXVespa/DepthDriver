@@ -1,0 +1,388 @@
+"""The smoke watch: `dd smoke --watch`, the idle-time background mode.
+
+A plain sweep runs when someone starts it. The watch is the long-running
+form Vira asked for: it stays resident on the machine that hosts ComfyUI
+and works through the owed cases (never run, stale, failed, interrupted)
+whenever nothing else is using the card — and gets out of the way the
+moment anything else arrives.
+
+The rules it lives by:
+
+- **Idle-gated starts.** A case starts only after ComfyUI has been
+  continuously quiet — empty queue, no new foreign prompts in history —
+  for a whole idle window (150 s by default, `--idle-seconds`). The gate
+  applies at startup and after every yield; between two of its own cases,
+  when nothing foreign was seen, it goes straight on.
+- **Yield, never fight.** While a case runs, the guard watches the queue
+  and the history. Foreign work — any prompt id the watch did not submit —
+  means yield: the case's own prompt is interrupted (the drivers' own
+  `cancelled` shape does it), the card is freed so the other work starts
+  clean, and the case is recorded `interrupted`: not a failure, just owed
+  again. A job the watch did not submit is never interrupted, deleted or
+  freed around: the guard only ever lets a cancel fire while one of the
+  watch's own prompts is the running one (or nothing is running, when an
+  interrupt can hit nothing at all).
+- **One watch per machine.** A lock file beside the ledger names the
+  holder's pid; a second watch refuses in plain words. A lock whose pid
+  is gone is stale and is taken over.
+- **Clean stops.** SIGINT/SIGTERM set the stop flag: the case in flight
+  is interrupted the same way a yield interrupts it, the ledger keeps
+  every finished entry (it is written atomically, per case), and the
+  lock is released.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+
+from . import cases as cases_mod
+from . import ledger as ledger_mod
+from . import runner as runner_mod
+from . import schedule as schedule_mod
+from .cli import select
+
+DEFAULT_IDLE_SECONDS = 150.0
+DEFAULT_POLL_SECONDS = 5.0
+DEFAULT_RECHECK_SECONDS = 60.0
+
+
+# ---- knowing our own prompts from everyone else's ------------------------------------
+
+class TrackedClient:
+    """The ComfyUI client, wrapped so every prompt id it submits is
+    remembered. The watch tells its own work from foreign work by those
+    ids — in the queue, and in history. Everything else delegates."""
+
+    def __init__(self, inner) -> None:
+        self._inner = inner
+        self.own_ids: list[str] = []
+
+    def queue(self, graph):
+        pid = self._inner.queue(graph)
+        self.own_ids.append(pid)
+        return pid
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+class YieldGuard:
+    """The yield decision for the case in flight, in the drivers' own
+    `cancelled` shape: a no-arg callable the waits poll.
+
+    It returns True only when the watch must stop the case *and* stopping
+    is safe — one of the watch's own prompts is the running one, or
+    nothing is running (an interrupt then hits nothing). While a foreign
+    prompt is running and ours is not, it returns False: ComfyUI's
+    /interrupt hits whatever is running, and that must never be somebody
+    else's job. Our prompt is then still waiting its turn; the cancel
+    fires the moment it is the running one, or the case completes and
+    the yield applies to the next case instead."""
+
+    def __init__(self, tracked: TrackedClient, *, clock=time.monotonic,
+                 history_poll_s: float = 5.0, stop=None) -> None:
+        self.tracked = tracked
+        self.clock = clock
+        self.history_poll_s = history_poll_s
+        self.stop = stop or (lambda: False)
+        self.yielded = False
+        self.reason = ""
+        self._baseline: set[str] = set()
+        self._last_history_check: float | None = None
+
+    # -- server reads (a client without them simply never yields)
+    def _queue_ids(self):
+        fn = getattr(self.tracked, "queue_ids", None)
+        return fn() if fn is not None else None
+
+    def _history_ids(self):
+        fn = getattr(self.tracked, "history_ids", None)
+        return fn() if fn is not None else None
+
+    def _foreign_in(self, running: list[str], pending: list[str]) -> bool:
+        own = set(self.tracked.own_ids)
+        return any(pid not in own for pid in running + pending)
+
+    def _foreign_in_history(self, ids: set[str]) -> bool:
+        own = set(self.tracked.own_ids)
+        return any(pid not in own and pid not in self._baseline for pid in ids)
+
+    # -- the case lifecycle
+    def begin_case(self) -> None:
+        self.yielded = False
+        self.reason = ""
+        ids = self._history_ids()
+        self._baseline = set(ids) if ids is not None else set()
+        self._last_history_check = self.clock()
+
+    def _poll_foreign(self) -> None:
+        if self.yielded:
+            return
+        state = self._queue_ids()
+        if state is not None and self._foreign_in(*state):
+            self.yielded = True
+            self.reason = "other work arrived in the ComfyUI queue"
+            return
+        # History is the backstop for work that came and went between
+        # queue polls; it is read on a throttle, not on every poll.
+        now = self.clock()
+        if self._last_history_check is None or now - self._last_history_check >= self.history_poll_s:
+            self._last_history_check = now
+            ids = self._history_ids()
+            if ids is not None and self._foreign_in_history(ids):
+                self.yielded = True
+                self.reason = "other work ran on ComfyUI while the case was running"
+
+    def cancelled(self) -> bool:
+        if self.stop():
+            if not self.yielded:
+                self.yielded = True
+                self.reason = "the watch was stopped"
+        else:
+            self._poll_foreign()
+        if not self.yielded:
+            return False
+        state = self._queue_ids()
+        if state is None:
+            return False  # cannot verify whose prompt is running: do not risk it
+        running, _pending = state
+        own = set(self.tracked.own_ids)
+        if any(pid in own for pid in running):
+            return True
+        return not running
+
+
+# ---- the single-instance lock ----------------------------------------------------------
+
+def _pid_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if handle:
+            ctypes.windll.kernel32.CloseHandle(handle)
+            return True
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def lock_path(ledger_file: Path | None = None) -> Path:
+    base = ledger_file or ledger_mod.ledger_path()
+    return base.parent / "smoke-watch.lock"
+
+
+class WatchLock:
+    """One watch per machine: a small JSON file beside the ledger naming
+    the holder's pid. A live holder refuses a second watch in plain words;
+    a dead holder's lock is stale and taken over."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.acquired = False
+
+    def _holder(self) -> dict:
+        try:
+            doc = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return doc if isinstance(doc, dict) else {}
+
+    def acquire(self) -> str | None:
+        """None when the lock is ours; otherwise plain words naming the holder."""
+        for _attempt in (1, 2):
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                holder = self._holder()
+                pid = holder.get("pid")
+                if isinstance(pid, int) and _pid_alive(pid):
+                    return (f"another smoke watch is already running (pid {pid}, "
+                            f"started {holder.get('started', 'at an unknown time')}); "
+                            f"not starting a second one. Its lock is {self.path}")
+                try:
+                    self.path.unlink()  # stale: the holder is gone
+                except FileNotFoundError:
+                    pass
+                continue
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({"pid": os.getpid(),
+                           "started": datetime.now().astimezone().isoformat(timespec="seconds")}, fh)
+            self.acquired = True
+            return None
+        return "the smoke watch lock kept changing hands; not starting"
+
+    def release(self) -> None:
+        if self.acquired:
+            try:
+                self.path.unlink()
+            except FileNotFoundError:
+                pass
+            self.acquired = False
+
+
+# ---- the watch itself --------------------------------------------------------------------
+
+class Watcher:
+    """The resident loop. Clock and sleep are injected so the tests can run
+    the whole lifecycle — gates, yields, resumes — on a fake clock with no
+    real waiting."""
+
+    def __init__(self, client, *, idle_seconds: float = DEFAULT_IDLE_SECONDS,
+                 poll_seconds: float = DEFAULT_POLL_SECONDS,
+                 recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
+                 clock=time.monotonic, sleep=time.sleep, progress=print,
+                 ledger_file: Path | None = None, scratch_base: Path | None = None) -> None:
+        self.tracked = TrackedClient(client)
+        self.idle_seconds = float(idle_seconds)
+        self.poll_seconds = float(poll_seconds)
+        self.recheck_seconds = float(recheck_seconds)
+        self.clock = clock
+        self.sleep = sleep
+        self.progress = progress
+        self.ledger_file = ledger_file
+        self.scratch_base = scratch_base
+        self.stop_event = threading.Event()
+        self.guard = YieldGuard(self.tracked, clock=clock, stop=self.stop_event.is_set)
+
+    def stop(self) -> None:
+        self.stop_event.set()
+
+    # -- what is owed, in the order it should run
+    def owed_cases(self) -> list:
+        all_cases = cases_mod.derive_cases()
+        doc = ledger_mod.load(self.ledger_file)
+        picked = select(all_cases, doc) or []
+        return schedule_mod.schedule([c for c in picked if not c.skip])
+
+    # -- sleeping without sleeping through a stop
+    def _nap(self, seconds: float) -> bool:
+        """Sleep in poll-sized steps; True when a stop arrived meanwhile."""
+        end = self.clock() + seconds
+        while not self.stop_event.is_set():
+            left = end - self.clock()
+            if left <= 0:
+                return False
+            self.sleep(min(self.poll_seconds, left))
+        return True
+
+    # -- the idle gate
+    def _wait_for_idle_window(self, owed_count: int) -> bool:
+        """True once ComfyUI has been continuously quiet for the whole idle
+        window; False when a stop arrived first. Quiet means: empty queue,
+        and no foreign prompt appearing in history during the window."""
+        baseline = self.guard._history_ids()
+        baseline = set(baseline) if baseline is not None else set()
+        idle_since: float | None = None
+        last_note = ""
+        while not self.stop_event.is_set():
+            now = self.clock()
+            state = self.guard._queue_ids()
+            ids = self.guard._history_ids()
+            busy_note = ""
+            if state is None:
+                busy_note = "ComfyUI is not answering"
+            else:
+                running, pending = state
+                if running or pending:
+                    busy_note = f"ComfyUI is busy ({len(running) + len(pending)} in the queue)"
+            if ids is not None:
+                fresh = {pid for pid in ids if pid not in baseline}
+                if fresh:
+                    baseline |= fresh  # seen now; the window restarts from here
+                    busy_note = busy_note or "other work just ran on ComfyUI"
+            if busy_note:
+                idle_since = None
+                if busy_note != last_note:
+                    self.progress(f"smoke watch: waiting — {busy_note}; "
+                                  f"a case starts after {int(self.idle_seconds)} s of quiet")
+                    last_note = busy_note
+            else:
+                if idle_since is None:
+                    idle_since = now
+                remaining = self.idle_seconds - (now - idle_since)
+                if remaining <= 0:
+                    return True
+                note = f"quiet, {int(remaining // 30)}"  # announce in 30 s steps, not every poll
+                if note != last_note:
+                    self.progress(f"smoke watch: quiet — resuming in {int(remaining + 0.999)} s "
+                                  f"({owed_count} case{'s' if owed_count != 1 else ''} owed)")
+                    last_note = note
+            if self._nap(self.poll_seconds):
+                return False
+        return False
+
+    # -- the loop
+    def run(self) -> dict:
+        self.progress(f"smoke watch: started — cases run only after {int(self.idle_seconds)} s "
+                      "of quiet, and other work always goes first")
+        ran = 0
+        need_gate = True  # the startup gate: prove a full quiet window first
+        while not self.stop_event.is_set():
+            owed = self.owed_cases()
+            if not owed:
+                self.progress("smoke watch: nothing owed — every case is covered, declared "
+                              "skipped, or already fresh; checking again later")
+                if self._nap(self.recheck_seconds):
+                    break
+                continue
+            if need_gate:
+                if not self._wait_for_idle_window(len(owed)):
+                    break
+                need_gate = False
+                if self.stop_event.is_set():
+                    break
+                owed = self.owed_cases()  # the window took a while; re-read the ledger
+                if not owed:
+                    continue
+            case = owed[0]
+            self.progress(f"smoke watch: running {case.id} — {case.label} "
+                          f"({len(owed)} owed)")
+            self.guard.begin_case()
+            outcome = runner_mod.run_cases([case], client=self.tracked,
+                                           ledger_file=self.ledger_file, wait_s=0,
+                                           progress=self.progress,
+                                           scratch_base=self.scratch_base,
+                                           cancelled=self.guard.cancelled)
+            ran += 1
+            rows = outcome["results"]
+            row = rows[0] if rows else {}
+            verdict = row.get("verdict")
+            if verdict == "interrupted":
+                self._free_card()
+                if self.stop_event.is_set():
+                    self.progress(f"smoke watch: stopped during {case.id}; it stays owed")
+                    break
+                self.progress(f"smoke watch: yielded during {case.id} — "
+                              f"{self.guard.reason or 'other work arrived'}; "
+                              "the card is free and the case stays owed")
+                need_gate = True
+            elif verdict == "blocked":
+                self.progress(f"smoke watch: the queue filled before {case.id} could start; "
+                              "back to waiting for quiet")
+                need_gate = True
+            elif self.guard.yielded:
+                # The case finished, but foreign work was seen around it:
+                # the next case waits for a fresh quiet window.
+                need_gate = True
+        self.progress("smoke watch: stopped")
+        return {"ran": ran}
+
+    def _free_card(self) -> None:
+        fn = getattr(self.tracked, "free", None)
+        if fn is not None:
+            try:
+                fn()
+            except Exception:
+                pass  # handing over is a courtesy; a dead server is already free

@@ -12,12 +12,14 @@ from pathlib import Path
 
 from PIL import Image
 
+from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
 from depthdriver.smoke import fixtures, ledger as ledger_mod
 from depthdriver.smoke import runner as runner_mod
 from depthdriver.smoke import schedule as schedule_mod
 from depthdriver.smoke import verdicts
+from depthdriver.smoke import watch as watch_mod
 from depthdriver.smoke.cli import select
 
 
@@ -395,6 +397,281 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("workflow:qwen-bf16")
         self.assertEqual(outcome["results"][0]["verdict"], "skipped")
         self.assertFalse(self.ledger_file.is_file())
+
+
+class WatchFakeComfy(FakeComfy):
+    """FakeComfy plus the queue and history a watcher reads, and a wait in
+    the real client's shape: it polls `cancelled`, and a True answer
+    interrupts the running prompt — always the watch's own, never the
+    foreign one — and raises ComfyCancelled. Foreign work the test parks
+    in the pending queue 'runs' (moves to history) whenever none of the
+    watch's prompts is running, the way the real queue drains behind us."""
+
+    def __init__(self, mesh_path: Path):
+        super().__init__(mesh_path)
+        self.running_own: str | None = None
+        self.foreign_pending: list[str] = []
+        self.history: set[str] = set()
+        self.interrupted: list[str] = []
+        self.freed = 0
+        self.first_queue_at: float | None = None
+        self.clock = None  # the test's fake clock, for first_queue_at
+        self.on_wait_poll = None  # callable(fake, prompt_id, poll_no): the scenario script
+
+    def queue(self, graph):
+        pid = super().queue(graph)
+        self.running_own = pid
+        if self.first_queue_at is None and self.clock is not None:
+            self.first_queue_at = self.clock()
+        return pid
+
+    def queue_ids(self):
+        if self.foreign_pending and self.running_own is None:
+            self.history.update(self.foreign_pending)
+            self.foreign_pending = []
+        running = [self.running_own] if self.running_own else []
+        return running, list(self.foreign_pending)
+
+    def history_ids(self, limit=100):
+        return set(self.history)
+
+    def queue_depth(self):
+        running, pending = self.queue_ids()
+        return len(running) + len(pending)
+
+    def wait(self, prompt_id, timeout=1200, poll=5, cancelled=None):
+        n = 0
+        while True:
+            n += 1
+            if self.on_wait_poll is not None:
+                self.on_wait_poll(self, prompt_id, n)
+            if cancelled is not None and cancelled():
+                self.interrupted.append(self.running_own)
+                self.running_own = None
+                self.history.add(prompt_id)
+                raise ComfyCancelled("Cancelled")
+            if n >= 2:
+                break
+        self.history.add(prompt_id)
+        self.running_own = None
+        return {"prompt_id": prompt_id, "outputs": {}}
+
+    def free(self):
+        self.freed += 1
+
+
+class FakeClock:
+    """A clock the test advances by sleeping; scheduled events fire as
+    their time passes, so a scenario can land foreign work mid-gate."""
+
+    def __init__(self):
+        self.now = 0.0
+        self.events: list[tuple[float, object]] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def at(self, when: float, fn) -> None:
+        self.events.append((when, fn))
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        due = [e for e in self.events if e[0] <= self.now]
+        self.events = [e for e in self.events if e[0] > self.now]
+        for _when, fn in due:
+            fn()
+
+
+class WatchTests(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+        made = fixtures.build(self.base / "fx")
+        self.fake = WatchFakeComfy(made["mesh"])
+        self.clock = FakeClock()
+        self.fake.clock = self.clock
+        self.ledger_file = self.base / "smoke.json"
+        self.lines: list[str] = []
+        self.watcher = None
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _progress(self, line: str) -> None:
+        self.lines.append(line)
+
+    def _make_watcher(self, **kw) -> watch_mod.Watcher:
+        kw.setdefault("idle_seconds", 10)
+        kw.setdefault("poll_seconds", 5)
+        kw.setdefault("recheck_seconds", 10)
+        watcher = watch_mod.Watcher(self.fake, clock=self.clock, sleep=self.clock.sleep,
+                                    progress=self._progress, ledger_file=self.ledger_file,
+                                    scratch_base=self.base / "run", **kw)
+        self.watcher = watcher
+        return watcher
+
+    def _only(self, watcher: watch_mod.Watcher, case_id: str) -> None:
+        """Restrict the watch to one case by passing everything else."""
+        real = watcher.owed_cases
+        watcher.owed_cases = lambda: [c for c in real() if c.id == case_id]
+
+    def test_foreign_job_mid_case_yields_and_ledgers_interrupted(self):
+        watcher = self._make_watcher()
+        self._only(watcher, "workflow:qwen-int8")
+        injected = []
+
+        def script(fake, prompt_id, n):
+            if not injected:
+                injected.append(prompt_id)
+                fake.foreign_pending.append("foreign-1")  # someone else's work arrives
+
+        self.fake.on_wait_poll = script
+        seen = {}
+
+        def progress(line):
+            self._progress(line)
+            if "yielded during" in line:
+                doc = ledger_mod.load(self.ledger_file)
+                seen["verdict"] = doc["cases"]["workflow:qwen-int8"]["verdict"]
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        # The case was interrupted, not failed — and it is owed again.
+        self.assertEqual(seen.get("verdict"), "interrupted")
+        doc = ledger_mod.load(self.ledger_file)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        self.assertEqual(coverage_mod.case_state(case, doc), "interrupted")
+        self.assertIn(case, select(cases_mod.derive_cases(), doc))
+        # Only the watch's own prompt was interrupted; the card was freed.
+        self.assertEqual(self.fake.interrupted, [injected[0]])
+        self.assertNotIn("foreign-1", self.fake.interrupted)
+        self.assertGreaterEqual(self.fake.freed, 1)
+
+    def test_idle_timer_resets_on_foreign_history(self):
+        watcher = self._make_watcher(idle_seconds=30)
+        self._only(watcher, "workflow:qwen-int8")
+        # Foreign work comes and goes at t=18, inside the first window:
+        # visible only as a new history entry. The case must not start
+        # until a full 30 s of quiet has passed after it.
+        self.clock.at(18, lambda: self.fake.history.add("foreign-quick"))
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        self.assertIsNotNone(self.fake.first_queue_at)
+        self.assertGreaterEqual(self.fake.first_queue_at, 48)
+
+    def test_resume_picks_next_owed_in_schedule_order(self):
+        watcher = self._make_watcher()
+        wanted = {"workflow:klein-base-4b", "workflow:qwen-int8"}
+        real = watcher.owed_cases
+        watcher.owed_cases = lambda: [c for c in real() if c.id in wanted]
+        injected = []
+
+        def script(fake, prompt_id, n):
+            if not injected:  # interrupt only the very first case
+                injected.append(prompt_id)
+                fake.foreign_pending.append("foreign-1")
+
+        self.fake.on_wait_poll = script
+        started = []
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("smoke watch: running "):
+                started.append(line.split(" — ")[0].removeprefix("smoke watch: running "))
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        # klein schedules before qwen (base-model order); the interrupted
+        # klein is owed again and resumes in its scheduled place, then qwen.
+        self.assertEqual(started, ["workflow:klein-base-4b", "workflow:klein-base-4b",
+                                   "workflow:qwen-int8"])
+        doc = ledger_mod.load(self.ledger_file)
+        for cid in wanted:
+            self.assertEqual(doc["cases"][cid]["verdict"], "pass", cid)
+
+    def test_clean_stop_during_the_gate_runs_nothing(self):
+        watcher = self._make_watcher(idle_seconds=30)
+        self._only(watcher, "workflow:qwen-int8")
+        self.clock.at(7, watcher.stop)
+        watcher.run()
+        self.assertIsNone(self.fake.first_queue_at)
+        self.assertFalse(self.ledger_file.is_file())
+
+
+class GuardTests(unittest.TestCase):
+    """The yield guard's safety rule, without a whole case around it."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        made = fixtures.build(Path(self.td.name) / "fx")
+        self.fake = WatchFakeComfy(made["mesh"])
+        self.tracked = watch_mod.TrackedClient(self.fake)
+        self.guard = watch_mod.YieldGuard(self.tracked, clock=FakeClock())
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_never_fires_while_a_foreign_prompt_is_running(self):
+        own = self.tracked.queue({})
+        self.fake.running_own = None  # ours is only pending, theirs is running
+        self.fake.foreign_pending = []
+        self.guard.begin_case()
+        # Model a foreign prompt in the running slot directly.
+        self.fake.running_own = None
+        orig = self.fake.queue_ids
+        self.fake.queue_ids = lambda: (["foreign-9"], [own])
+        try:
+            self.assertFalse(self.guard.cancelled())
+        finally:
+            self.fake.queue_ids = orig
+
+    def test_fires_when_our_prompt_runs_and_foreign_waits(self):
+        own = self.tracked.queue({})
+        self.fake.foreign_pending = ["foreign-1"]
+        self.guard.begin_case()
+        self.assertTrue(self.guard.cancelled())
+        self.assertEqual(self.fake.running_own, own)
+
+
+class LockTests(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.path = Path(self.td.name) / "smoke-watch.lock"
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_second_watch_refused_while_holder_lives(self):
+        first = watch_mod.WatchLock(self.path)
+        self.assertIsNone(first.acquire())
+        second = watch_mod.WatchLock(self.path)
+        refusal = second.acquire()
+        self.assertIsNotNone(refusal)
+        self.assertIn("already running", refusal)
+        first.release()
+        self.assertFalse(self.path.exists())
+        self.assertIsNone(second.acquire())  # and after release it can start
+        second.release()
+
+    def test_stale_lock_is_taken_over(self):
+        import subprocess
+        import sys
+
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        self.path.write_text(json.dumps({"pid": proc.pid, "started": "earlier"}), encoding="utf-8")
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.release()
 
 
 if __name__ == "__main__":

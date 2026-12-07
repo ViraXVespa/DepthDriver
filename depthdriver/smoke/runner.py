@@ -6,6 +6,8 @@ case, and a later sweep picks up only what is missing or stale.
 Politeness is part of the design: before every case the runner checks the
 ComfyUI queue and waits while someone else's work is in it. It never
 interrupts, never frees the card, and never queues over a studio session.
+The one exception is the watch (watch.py): it passes a `cancelled` hook,
+and a case it interrupts is recorded as `interrupted`, never as a failure.
 """
 from __future__ import annotations
 
@@ -26,6 +28,13 @@ JOB_TIMEOUT = 1800
 class SmokeError(ValueError):
     """A smoke setup problem, in plain words (a case run failing is a verdict,
     not this — this is for the sweep itself being unable to proceed)."""
+
+
+class CaseInterrupted(Exception):
+    """A case was stopped on purpose before it finished — the watch yielded
+    to other work, or the watch itself was stopped. Nothing about the case
+    was proven either way: the sweep records it as `interrupted`, a verdict
+    distinct from fail, and the case goes back to owed."""
 
 
 # ---- scratch game -------------------------------------------------------------------
@@ -105,7 +114,8 @@ def wait_for_idle(client, wait_s: float, progress) -> bool:
 
 # ---- workflow cases -------------------------------------------------------------------
 
-def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path) -> dict:
+def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
+                       cancelled=None) -> dict:
     from depthdriver.drivers import run as runner
 
     spec = case.run
@@ -114,14 +124,16 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path) 
     if spec["driver_kind"] == "review":
         from depthdriver.drivers.review import comfy_asker
 
-        ask = comfy_asker(game, client=client, workflow=spec["workflow"], key="")
+        ask = comfy_asker(game, client=client, workflow=spec["workflow"], key="",
+                          cancelled=cancelled)
         return verdicts.judge_review(ask(images[0], spec["prompt"]))
     plan = runner.run(game, spec["driver_kind"], client=client, dest=folder,
                       workflow=spec["workflow"], type_id="item", step="art",
                       seed=cases_mod.SEED, images=images or None,
                       mask=fixture_paths[spec["mask"]] if spec["mask"] else None,
                       mesh=fixture_paths[spec["mesh"]] if spec["mesh"] else None,
-                      seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
+                      seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                      cancelled=cancelled)
     out = plan.dest
     if case.judge == "tile":
         return verdicts.judge_tile(out, expect_size=spec["size"])
@@ -179,6 +191,9 @@ class _Studio:
         self.api = make_api(game, False)
         self.api.b.comfy_client = client
         self.game = game
+        # The watch's yield hook: when it fires, run_job cancels the job in
+        # flight. A plain sweep leaves it None and nothing can cancel.
+        self.cancelled = None
 
     def call(self, method: str, path: str, body: dict | None = None) -> dict:
         code, out = self.api.handle(method, "/api/studio" + path, body or {})
@@ -234,11 +249,20 @@ class _Studio:
         job = self.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
                                           "args": args, "ack_soft": True})
         deadline = time.time() + timeout
+        cancel_sent = False
         while job.get("status") in ("queued", "running"):
             if time.time() >= deadline:
                 raise SmokeError(f"the {cmd} job did not finish in {int(timeout)} s")
+            if self.cancelled is not None and not cancel_sent and self.cancelled():
+                # The watch is yielding (or stopping): cancel our own job.
+                # The job's cancel flag rides into the driver's wait, which
+                # interrupts the job's own prompt at the server.
+                self.call("POST", f"/jobs/{job['id']}/cancel", {})
+                cancel_sent = True
             time.sleep(0.5)
             job = self.call("GET", f"/jobs/{job['id']}")
+        if job.get("status") == "cancelled":
+            raise CaseInterrupted(f"the {cmd} job was cancelled before it finished")
         if job.get("status") != "done":
             raise SmokeError(f"the {cmd} job ended {job.get('status')}: {job.get('error') or 'no reason given'}")
         return job
@@ -316,14 +340,21 @@ def _run_action_case(case, studio: _Studio) -> dict:
 # ---- the sweep -------------------------------------------------------------------------
 
 def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
-              wait_s: float = 900, progress=print, scratch_base: Path | None = None) -> dict:
+              wait_s: float = 900, progress=print, scratch_base: Path | None = None,
+              cancelled=None) -> dict:
     """Run the selected cases; each result is written to the ledger before the
     next case starts. The runnable cases are scheduled by model footprint
     first (schedule.py), so a sweep loads each base model as few times as
     possible; skipped cases are reported, never scheduled or recorded.
     Returns {"results": [...], "changes": {...}, "changes_unscheduled": {...}} —
-    the change counts say what the ordering cost versus selection order."""
-    from depthdriver.comfy.client import Client
+    the change counts say what the ordering cost versus selection order.
+
+    `cancelled` is the watch's yield hook (watch.py): a no-arg callable the
+    case waits poll, in the drivers' own `cancelled` shape. When it fires,
+    the case in flight is interrupted at the server and recorded as
+    `interrupted` — not a failure; the case goes back to owed. A plain sweep
+    passes nothing and no case can be interrupted."""
+    from depthdriver.comfy.client import Client, ComfyCancelled
     from depthdriver.config.host import load_host
 
     host = load_host()
@@ -359,9 +390,17 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             if case.kind == "action":
                 if studio is None:
                     studio = _Studio(game, client)
+                studio.cancelled = cancelled
                 verdict = _run_action_case(case, studio)
             else:
-                verdict = _run_workflow_case(case, game, client, fixture_paths, game.wip / "gen")
+                verdict = _run_workflow_case(case, game, client, fixture_paths, game.wip / "gen",
+                                             cancelled=cancelled)
+        except (CaseInterrupted, ComfyCancelled):
+            # Stopped on purpose (the watch yielded, or was stopped): nothing
+            # was proven, and the case is owed again — never a failure.
+            verdict = {"verdict": "interrupted", "measurements": {}, "notProven": [],
+                       "problems": ["the run was interrupted before it finished; "
+                                    "nothing was judged and the case stays owed"]}
         except Exception as exc:  # a broken case is a finding; it must not sink the sweep
             verdict = {"verdict": "fail", "measurements": {}, "notProven": [],
                        "problems": [f"{type(exc).__name__}: {exc}"]}
@@ -372,7 +411,8 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
                  "problems": verdict.get("problems") or [], "notProven": verdict.get("notProven") or []}
         ledger_mod.record(case.id, entry, ledger_file)
         results.append({"case": case.id, **entry})
-        words = {"pass": "PASS", "fail": "FAIL", "unjudged": "RAN (unjudged)"}.get(entry["verdict"], entry["verdict"])
+        words = {"pass": "PASS", "fail": "FAIL", "unjudged": "RAN (unjudged)",
+                 "interrupted": "STOPPED"}.get(entry["verdict"], entry["verdict"])
         detail = f" — {entry['problems'][0]}" if entry["problems"] else ""
         progress(f"{words} {case.id} ({entry['seconds']} s){detail}")
     return {"results": results, "changes": changes, "changes_unscheduled": unscheduled}
