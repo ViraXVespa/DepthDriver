@@ -191,6 +191,8 @@ class SavedWorkflows(unittest.TestCase):
 
     def test_saved_files_are_empty(self):
         for path in WF.rglob("*.json"):
+            if path.parent == WF / "api":
+                continue  # generated API-format variants, not saved UI files (test_workflow_variants)
             doc = json.loads(path.read_text())
             for node in doc["nodes"]:
                 if "TextEncode" in node["type"]:

@@ -39,6 +39,7 @@ except ImportError:
     sys.exit(2)
 
 from depthdriver.config.load import load_game  # noqa: E402
+from depthdriver.core import catalog, chain  # noqa: E402
 from depthdriver.studio.server import make_server  # noqa: E402
 from tests.walk import sample  # noqa: E402
 
@@ -56,6 +57,21 @@ def retry(fn, *, attempts=3):
 
 # Words that mean a screen leaked internals. Hidden "Details" panels are left out on purpose.
 TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wired\b|\bundefined\b|\bnull\b|\[object|[{}]")
+
+# Action and step-kind ids are internal names: on a screen they must always
+# arrive as their plain-words labels (the audit #3 Verify leak — "A step kind,
+# used by: animate" — is the class this catches). Ids that are also ordinary
+# words in the studio's own copy (a step called Body, "Edit as text",
+# "previews are smooth") cannot be told from the words themselves, so they
+# stay out; a leaked list still trips on the ids around them. "wang" is one
+# too, by way of a proper name: the catalog's own field label "Wang tilesets"
+# (named for Hao Wang) reaches a button as "Add to wang tilesets". And
+# "proportion": the starter template's own field help says "Width ratios the
+# proportion check allows" — the ordinary noun, not the action id.
+_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
+                   "proportion", "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
+_ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
+TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
 
 def start(game: Path, pin: str = ""):
@@ -175,6 +191,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         bad = TECH.findall(plain)
         if bad:
             r.errs.append(f"{name}: technical words {sorted(set(bad))}")
+        ids = TECH_IDS.findall(plain)
+        if ids:
+            r.errs.append(f"{name}: action ids on screen {sorted(set(ids))}")
         if pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"):
             r.errs.append(f"{name}: sideways overflow")
         small = pg.evaluate("""() => [...document.querySelectorAll('button, a.btn, a.item, select, input[type=text], input[type=number], input[type=password], summary, .tabs a')]
@@ -210,7 +229,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.is_visible("#sim-banner"), "practice banner missing"
         assert pg.locator(".tabs a").count() == 4
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
-        assert pg.locator(".tile").count() == len(types), (pg.locator(".tile").count(), len(types))
+        assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
+        assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
@@ -649,9 +669,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
         # The Untested queue is only counted on the Build page; it is worked on Verify.
         assert "Go to Verify" in pg.locator(".build-sec[data-sec=untested]").inner_text()
-        # Each section's rows sit under their hardware subgroup, the BUILD.md split.
+        # The hardware split headings show only where a section mixes both
+        # kinds; the Missing workflows section is all one kind, so it shows
+        # none — the heading would only repeat over every row.
         groups = pg.locator(".build-sec[data-sec=missing] .build-group h4").all_inner_texts()
-        assert groups == ["Needs a GPU / ComfyUI (5)"], groups
+        assert groups == [], groups
+        assert pg.locator(".build-sec[data-sec=missing] .build-group .item").count() == 6
         shot("24-build-list", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("section[data-kind='still']")

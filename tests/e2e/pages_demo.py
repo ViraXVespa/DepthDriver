@@ -41,6 +41,16 @@ except ImportError:
 # Words that mean a screen leaked internals. Hidden "Details" panels are left out on purpose.
 TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wired\b|\bundefined\b|\bnull\b|\[object|[{}]")
 
+# The same action-id net as e2e.py: ids must reach screens as their labels.
+# Ids that are also ordinary words in the studio's own copy stay out — a
+# leaked list still trips on the ids around them.
+from depthdriver.core import catalog, chain  # noqa: E402
+
+_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
+                   "proportion", "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
+_ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
+TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
+
 
 def retry(fn, *, attempts=3):
     """Run fn, retrying transient Playwright timeouts on capture or navigation."""
@@ -84,6 +94,9 @@ class Run:
         bad = TECH.findall(plain)
         if bad:
             raise AssertionError(f"technical words on {name}: {sorted(set(bad))}")
+        ids = TECH_IDS.findall(plain)
+        if ids:
+            raise AssertionError(f"action ids on {name}: {sorted(set(ids))}")
 
 
 def main() -> int:

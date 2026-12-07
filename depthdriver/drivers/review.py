@@ -22,6 +22,8 @@ from typing import Callable
 
 from PIL import Image
 
+from depthdriver.core.notproven import REVIEW_NOT_PROVEN, attach
+
 Ask = Callable[[Path, str], str]
 
 
@@ -533,7 +535,8 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
         prompt_parts.append(_review_spec(ask, path, batch, f"prompt check {group[0]['id']}", log))
     parsed = assemble(_merge_parts(role_parts), clauses, prompt_parts)
     parsed.update(image=str(image), sent=sent, role=role)
-    return parsed
+    # A passed checklist is not visual approval: say what it did not prove.
+    return attach(parsed, REVIEW_NOT_PROVEN)
 
 
 def comfy_asker(game, *, client=None, workflow: str | None = None, timeout: float = 480, key: str = "checks") -> Ask:

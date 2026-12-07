@@ -1,0 +1,19 @@
+# The grow pass of the layout cleanup vocabulary. Rules are data: same-size
+# pattern replacements over a binary tile-index grid ("." empty, "#" filled,
+# "?" any / keep), expanded under their rotations by the rewrite engine.
+# Idiom adapted from MarkovJunior (MIT, Copyright (c) 2022 Maxim Gumin);
+# these rule sets are DepthDriver's own.
+schema: dd.rewrite-rules/1
+id: layout-grow
+symbols: {".": 0, "#": 1}
+passes:
+- mode: all
+  repeats: 2
+  symmetry: rotations
+  rules:
+  # an empty cell with three filled orthogonal neighbours fills in
+  - in:  ["?#?", "#.?", "?#?"]
+    out: ["???", "?#?", "???"]
+  # an empty cell between two opposite filled neighbours fills in
+  - in:  ["?#?", "?.?", "?#?"]
+    out: ["???", "?#?", "???"]

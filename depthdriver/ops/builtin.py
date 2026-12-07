@@ -147,6 +147,53 @@ def _normal_map(ctx, im, strength, pillow, relief):
     return normal.normal_map(im, strength, pillow, relief)
 
 
+@op("unfake", "Recover the real pixel grid", "Rebuild fake pixel art (off-grid, drifting, anti-aliased or JPEG-damaged) at its true native size: the real cell grid is detected, then each cell is rebuilt from the original pixels. No model is used.", G, [
+    P("colors", "int", 0, "structure colours for the rebuild (0 = pick from the picture; clamped to 16-48)")])
+def _unfake(ctx, im, colors):
+    from depthdriver.imaging import gridfix
+    out, info = gridfix.recover(im, colors)
+    return out, {k: info[k] for k in ("cols", "rows", "step_x", "step_y", "decided", "confidence")}
+
+
+@op("guide-check", "Check a drawing against its guide", "Fit a generated frame back onto its guide render and score the agreement (silhouette overlap, box and centre agreement, where the disagreement is). A failure asks for a redraw — the drawing is never warped to fit. No model is used.", G, [
+    P("guide", "path", None, "the guide render the picture was drawn over")], makes="data", cli="dd img guide-check")
+def _guide_check(ctx, im, guide):
+    from depthdriver.imaging import guidecheck
+    if not guide:
+        raise OpError("guide-check: give guide (the guide render picture)")
+    return guidecheck.check_guide(_load(guide), im)
+
+
+@op("majority-vote", "Downscale by majority vote", "Shrink flat art by majority vote: each output cell takes the majority colour of its supersampled source block, never a blend or an average, so every output colour is a colour the source already used. No model is used.", G, [
+    P("to", "int", None, "output width in cells (the height follows the picture's shape)"),
+    P("block", "int", 8, "or: source pixels per cell (the flat finish supersamples 8 by 8)")], cli="dd img majority-vote")
+def _majority_vote(ctx, im, to, block):
+    from depthdriver.imaging import flatfinish
+    return flatfinish.majority_downscale(im, to=to, block=block)
+
+
+@op("clean-lone", "Clean lone pixels", "Repaint lone pixels (surrounded by one other colour) with that colour, sparing high-contrast pixels, which are detail. No model is used.", G, [
+    P("spare_contrast", "float", 90.0, "weighted-RGB distance at or over which a lone pixel is spared as detail")], cli="dd img clean-lone")
+def _clean_lone(ctx, im, spare_contrast):
+    from depthdriver.imaging import flatfinish
+    out, n = flatfinish.clean_lone_pixels(im, spare_contrast=spare_contrast)
+    return out, {"cleaned": n}
+
+
+@op("derived-outline", "Add a derived outline", "Draw the outline ring in a colour derived from the picture itself (its dominant saturated hue, made very dark), never a fixed black. No model is used.", G, [], cli="dd img outline")
+def _outline(ctx, im):
+    from depthdriver.imaging import flatfinish
+    return flatfinish.apply_outline(im)
+
+
+@op("shade-steps", "Shade steps", "Emit one darker and one lighter step per colour the picture uses (for lighting and hit-flash versions of map art), and pass on the lighter-step picture. No model is used.", G, [
+    P("amount", "float", 0.25, "how far each step moves toward black or white (0 to 1)")], cli="dd img shade-steps")
+def _shade_steps(ctx, im, amount):
+    from depthdriver.imaging import flatfinish
+    steps = flatfinish.shade_steps(im, amount=amount)
+    return flatfinish.shade_picture(im, amount=amount, which="lighter"), {"shades": steps, "colors": len(steps)}
+
+
 @op("palette", "Palette facts", "Dominant colours and how many colours are used.", G, [P("colors", "int", 6, "how many dominant colours to list")], makes="data")
 def _palette(ctx, im, colors):
     from depthdriver.imaging import palette as pal
@@ -208,6 +255,66 @@ def _wang_sheet(ctx, im, kind, second, second_color, size, feather):
         raise OpError("wang-sheet: give second (a picture) or second_color")
     atlas, rows = wang.sheet(size, kind, im, _load(second) if second else second_color, feather)
     return atlas, {"kind": kind, "tiles": len(rows)}
+
+
+@op("wfc-layout", "Tile layout from a seed", "Collapse a grid of Wang or blob tiles that all fit: adjacency comes from the tiles' peering bits, the layout is reproducible from its recorded seed, and a set with no completion is refused in plain words. The picture is the first material.", G, [
+    P("kind", "choice", "wang-corner-16", "the set", ("seamless", "wang-corner-16", "wang-edge-16", "blob-47")),
+    P("second", "path", None, "the second material: a picture file (or give second_color)"), P("second_color", "color", None, "the second material as a flat colour"),
+    P("width", "int", 12, "layout width, tiles"), P("height", "int", 9, "layout height, tiles"),
+    P("seed", "int", 1, "the recorded seed the layout is collapsed from"),
+    P("size", "int", 32, "tile size, px"), P("feather", "float", 0.0, "blur the border between materials by this many px")], cli="dd img wfc")
+def _wfc_layout(ctx, im, kind, second, second_color, width, height, seed, size, feather):
+    from depthdriver.imaging import wfc
+    if not second and not second_color:
+        raise OpError("wfc-layout: give second (a picture) or second_color")
+    try:
+        layout = wfc.layout_wang(kind, width, height, seed=seed)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    out = wfc.render_layout(kind, layout["grid"], size, im, _load(second) if second else second_color, feather)
+    return out, {"kind": kind, "seed": layout["seed"], "attempts": layout["attempts"], "grid": layout["grid"]}
+
+
+@op("layout-rules", "Clean up a layout with rewrite rules", "Run one of the layout cleanup bricks (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe) over this painted region map: white cells are filled, everything else is empty, one pixel is one cell. The rules are the brick's authored data, expanded under their declared symmetry, and the result is reproducible from its recorded seed.", G, [
+    P("brick", "choice", "layout-cleanup", "the cleanup brick to run", ("layout-grow", "layout-retract", "layout-connect", "layout-smooth", "layout-sprinkle", "layout-cleanup")),
+    P("seed", "int", 1, "the recorded seed the pass is run from"),
+    P("cell", "int", 16, "cell size, px, for the cleaned map picture")], cli="dd img rewrite")
+def _layout_rules(ctx, im, brick, seed, cell):
+    from depthdriver.imaging import rewrite
+    try:
+        grid, report = rewrite.apply_brick(rewrite.grid_from_picture(im), brick, seed=seed)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return rewrite.grid_to_picture(grid, cell=cell), {**report, "grid": grid}
+
+
+@op("marching-squares", "Dress a region map into tiles", "Dress this painted region map (white = second material, one pixel per tile corner) into wang-corner tiles by the marching-squares table: each 2x2 neighbourhood of corners becomes the tile of exactly those corners, and the dressed layout feeds the wang TileSet export. The picture is the first material.", G, [
+    P("second", "path", None, "the second material: a picture file (or give second_color)"), P("second_color", "color", None, "the second material as a flat colour"),
+    P("size", "int", 32, "tile size, px"), P("feather", "float", 0.0, "blur the border between materials by this many px")], cli="dd img marching")
+def _marching_squares(ctx, im, second, second_color, size, feather):
+    from depthdriver.imaging import marching, rewrite, wfc
+    if not second and not second_color:
+        raise OpError("marching-squares: give second (a picture) or second_color")
+    points = rewrite.grid_from_picture(im)
+    try:
+        grid = marching.dress(points)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    out = wfc.render_layout("wang-corner-16", grid, size, im, _load(second) if second else second_color, feather)
+    return out, {"kind": "wang-corner-16", "grid": grid}
+
+
+@op("wfc-sample", "Grow a field from a sample", "Grow a larger field from this sample picture: every pattern-sized neighbourhood of the result occurs in the sample, and periodic output tiles by construction. Reproducible from its recorded seed; a sample with no completion is refused in plain words.", G, [
+    P("width", "int", 24, "output width, cells"), P("height", "int", 24, "output height, cells"),
+    P("pattern", "int", 3, "pattern size"), P("seed", "int", 1, "the recorded seed the field is collapsed from"),
+    P("periodic", "bool", True, "wrap the output's edges so it tiles")], cli="dd img wfc-sample")
+def _wfc_sample(ctx, im, width, height, pattern, seed, periodic):
+    from depthdriver.imaging import wfc
+    try:
+        out, info = wfc.synthesize(im, width, height, n=pattern, seed=seed, periodic=periodic)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return out, info
 
 
 # ---------------------------------------------------------------- checks (facts about a picture; the picture passes on)
@@ -337,6 +444,42 @@ def _align(ctx, ims, mode, alpha_min):
     from depthdriver.imaging import stack
     out, shifts = stack.align(ims, mode, None, alpha_min)
     return OpResult(list(out), {"shifts": shifts})
+
+
+@op("snap-seq", "Snap frames to a palette, steady over time", "Quantize a whole frame sequence to one shared palette with temporal hysteresis: a pixel keeps the previous frame's palette colour while its colour stays within a small OKLab margin of the best match, so colours at a palette boundary stop flickering. Loop mode seeds the first frame from the last, so a looping clip does not pop where it wraps. No model is used.", G, [
+    P("palette", "palette", None, "'#rrggbb,...', a palette file, or a list; default: the game's [style] palette"),
+    P("colors", "int", 0, "instead: learn a shared palette of this many colours from the frames themselves"),
+    P("margin", "float", 0.02, "OKLab margin: keep the previous colour while it is this close to the best match"),
+    P("mode", "choice", "loop", "how the sequence runs", ("loop", "once", "pingpong")),
+    P("alpha_min", "int", 128, "alpha that counts as opaque")], takes="pictures", cli="dd img snap-seq")
+def _snap_seq(ctx, ims, palette, colors, margin, mode, alpha_min):
+    from depthdriver.imaging import palette as pal
+    from depthdriver.imaging import sequence as seq
+    try:
+        if colors:
+            cols = seq.build_shared_palette(ims, colors)
+        else:
+            spec = palette or ctx.palette
+            if not spec:
+                raise OpError("snap-seq: give palette or colors (or set [style] palette in the game)")
+            cols = pal.load_palette(spec if not isinstance(spec, str) or "," in spec or "#" in spec else ctx.path(spec))
+        out, stats = seq.snap_sequence(ims, cols, margin=margin, mode=mode, alpha_min=alpha_min)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return OpResult(list(out), stats)
+
+
+@op("colour-lock", "Lock the colours of frames", "Remove only the chroma drift between frames (video-model frames drift in hue and saturation): the reference colours are learned in height bands, each frame's local chroma offset from its band's colours is removed, and lightness is never changed. The reference is the first frame unless a master picture is given. No model is used.", G, [
+    P("master", "path", None, "the reference picture (default: the first frame)"),
+    P("strength", "float", 1.0, "how much of the drift to remove (0 to 1)"),
+    P("colors", "int", 12, "reference colours learned per height band")], takes="pictures", cli="dd img colour-lock")
+def _colour_lock(ctx, ims, master, strength, colors):
+    from depthdriver.imaging import sequence as seq
+    try:
+        out, stats = seq.colour_lock(ims, _load(master) if master else None, strength=strength, per_band=colors)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return OpResult(list(out), stats)
 
 
 @op("group", "Review sheet", "One review sheet for a group of pictures, fitted to one cell size.", G, [
