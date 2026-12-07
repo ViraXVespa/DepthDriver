@@ -1,0 +1,6 @@
+# Default prompt for sub-boss / description. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: isolated
+prompt: Larger than a normal foe. The full design of this creature, front view, full body. One subject, flat magenta background, even light, no text, no border.
+negative: extra subject, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry
+model: null
