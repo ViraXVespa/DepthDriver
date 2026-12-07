@@ -887,20 +887,42 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
         assert actions.evaluate("d => d.open"), "the update closed a fold the person had opened"
         assert grp.evaluate("d => d.open"), "the update closed a comparison group the person had opened"
-        # Words half-typed are never redrawn over: while a draft sits in a
-        # note box, updates wait; once the box is clear, they land.
-        box = pg.locator(".smoke-notes textarea").first
+        # Words half-typed no longer hold an update back — and are never
+        # redrawn over either: a draft typed into a case's note box stays
+        # exactly as typed, focus and caret included, while the update
+        # lands around it, and typing carries on through the refresh.
+        row = pg.locator(f'[data-case="{case}"]')
+        row.evaluate("el => { let d = el.closest('details'); while (d) { d.open = true; d = d.parentElement.closest('details'); } }")
+        box = row.locator('[data-field="note-new"]')
+        box.click()
         box.fill("A draft that must not be lost")
-        pg.evaluate("document.activeElement.blur()")
+        box.evaluate("el => el.setSelectionRange(el.value.length, el.value.length)")
+        caret = box.evaluate("el => el.selectionStart")
         st, out = r.api("/smoke/notes", {"case": case, "text": "A second note, posted while a draft was being typed.", "flagged": False})
         assert st == 200, out
-        pg.wait_for_timeout(8000)
-        assert box.input_value() == "A draft that must not be lost", "an update overwrote a half-typed note"
-        assert "A second note, posted while a draft was being typed." not in pg.inner_text("#view"), \
-            "an update landed over a half-typed note"
-        box.fill("")
         pg.wait_for_selector("text=A second note, posted while a draft was being typed.", timeout=20000)
         assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
+        assert box.input_value() == "A draft that must not be lost", "an update overwrote a half-typed note"
+        assert box.evaluate("el => document.activeElement === el"), "the update stole focus from the note box"
+        assert box.evaluate("el => el.selectionStart") == caret, "the update moved the caret in the note box"
+        pg.keyboard.type(" — still typing")
+        assert box.input_value() == "A draft that must not be lost — still typing", \
+            "typing through the refresh lost or reordered words"
+        # The same protection covers a note open in its editor: the
+        # editor reopens across the redraw with the edited words and
+        # focus intact.
+        box.fill("")
+        row.locator("li button", has_text="Edit").first.click()
+        ebox = row.locator('[data-field="note-edit"]')
+        ebox.evaluate("el => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }")
+        pg.keyboard.type(" — edited while updates land")
+        st, out = r.api("/smoke/notes", {"case": case, "text": "A third note, posted while a note was being edited.", "flagged": False})
+        assert st == 200, out
+        pg.wait_for_selector("text=A third note, posted while a note was being edited.", timeout=20000)
+        assert ebox.input_value().endswith(" — edited while updates land"), \
+            "an update overwrote words being edited in a note"
+        assert ebox.evaluate("el => document.activeElement === el"), "the update stole focus from the note editor"
+        row.locator("button", has_text="Cancel").click()
         shot("54-smoke-live", full=True)
         # Verify keeps up the same way: a mark made through the API moves
         # the count on the open page.
@@ -1241,6 +1263,50 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     return r
 
 
+def _seed_smoke_ledger(root: Path) -> Path:
+    """A small real ledger for the real-mode scenario: two edit runs with
+    the test card kept as their input, a refine run with its picture and
+    its mesh, and one run recorded the old way — outputs and a prompt, but
+    no inputs — so the page must word the missing record instead of
+    reconstructing it. Seeded through the kept store's own functions, so
+    the files on disk are exactly what a real sweep would have left."""
+    from PIL import Image
+
+    from depthdriver.smoke import artifacts as artifacts_mod
+    from depthdriver.smoke import cases as cases_mod
+    from depthdriver.smoke import fixtures, ledger as ledger_mod
+
+    ledger_file = root / "smoke.json"
+    fx = fixtures.build(root / "fixtures")
+    made = root / "made.png"
+    Image.new("RGB", (64, 64), (30, 80, 235)).save(made)
+    cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def record(case_id, labelled_inputs):
+        case = cases[case_id]
+        fields = artifacts_mod.keep(case_id, [made], "pass", None,
+                                    at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
+        if labelled_inputs is not None:
+            fields.update(artifacts_mod.keep_inputs(case_id, labelled_inputs, "pass", None,
+                                                    ledger_file=ledger_file))
+        fields["request"] = {"prompt": case.run.get("prompt"), "negative": case.run.get("negative"),
+                             "seed": 4242, "size": None, "workflow": case.workflows[0],
+                             "models": [], "settings": {}}
+        ledger_mod.record(case_id, {"at": "2026-12-07T05:00:00-06:00", "by": None,
+                                    "machine": "e2e", "profile": "16gb", "verdict": "pass",
+                                    "seconds": 9.5, "vram_mib": 8000,
+                                    "fingerprint": case.fingerprint,
+                                    "measurements": {"saturation": 0.8},
+                                    "problems": [], "notProven": [], **fields}, ledger_file)
+
+    record("workflow:qwen-int8-edit", [("The test card", fx["card"])])
+    record("workflow:sdxl-edit", [("The test card", fx["card"])])
+    record("workflow:hi3d-int8", [("The picture it refined from", fx["silhouette"]),
+                                  ("The mesh it worked on", fx["figure_mesh"])])
+    record("workflow:guide-redraw", None)
+    return ledger_file
+
+
 def _solid_png(rgb: tuple, size: int = 96) -> bytes:
     """A solid-colour PNG written by hand (zlib + struct only): the seeded
     smoke outputs the real-mode comparison step looks at."""
@@ -1264,6 +1330,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     display:flex rule once overrode the hidden attribute, so it showed on
     every page of a real studio (issue #173). The practice run above asserts
     the other side: the banner IS visible there."""
+    seed_dir = Path(tempfile.mkdtemp(prefix="dd-e2e-smoke-"))
+    os.environ["DD_SMOKE_FILE"] = str(_seed_smoke_ledger(seed_dir))
     server, base = start(game, simulate=False)
     r = Run(base, shots, tag)
     ctx = browser.new_context(**p.devices["Pixel 7"])
@@ -1282,6 +1350,83 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert_tabs_one_row(pg)
         pg.screenshot(path=str(shots / "42-real-home.png"))
     r.step("real mode: home loads, the practice banner stays hidden, the five tabs share one row", real_home)
+
+    def real_smoke_inputs():
+        # What a run was given, beside what it made: the seeded edit runs
+        # were fed the test card, the refine run its picture and its
+        # mesh, and the run recorded before inputs were kept words the
+        # missing record instead of reconstructing it. The two edit cases
+        # share one ask, so they sit in one comparison group and their
+        # shared card shows once, at the group — not once per model.
+        data = r.api("/smoke")[1]
+        rows = {row["id"]: row for row in data["workflows"]}
+        edit = rows["qwen-int8-edit"]
+        assert edit["entry"]["inputs"][0]["role"] == "The test card", edit["entry"].get("inputs")
+        assert edit["entry"]["inputs"][0]["exists"], "the kept test card is not on disk"
+        assert "inputs" not in rows["guide-redraw"]["entry"], "the old entry grew an inputs record"
+        pg.goto(base + "/#/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        pg.evaluate("document.querySelectorAll('details.verify-group').forEach(d => { d.open = true; })")
+        group = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:qwen-int8-edit"]'))
+        assert group.count() == 1, "the two edit cases are not in one comparison group"
+        assert group.locator('[data-case="workflow:sdxl-edit"]').count() == 1, \
+            "the second edit case is not in the same group"
+        group.evaluate("d => { d.open = true; }")
+        assert "What they were all given" in group.locator(".smoke-ask").inner_text(), \
+            "the group shows no shared input area"
+        assert group.locator(".smoke-ask .smoke-input img").count() == 1, \
+            "the group's shared test card is not shown exactly once"
+        assert group.locator(".smoke-row .smoke-input").count() == 0, \
+            "a grouped row repeats the shared input"
+        # The card loads lazily, like every kept output on the page:
+        # bring it on screen and let it arrive before judging it. The
+        # page updates itself on a beat, so the group can be replaced
+        # mid-gesture — locate the picture again and retry, the way the
+        # smoke save step rides out the same beat.
+        loaded = False
+        for attempt in range(3):
+            card = group.locator(".smoke-ask .smoke-input img")
+            try:
+                card.scroll_into_view_if_needed()
+                for _ in range(40):
+                    if card.evaluate("i => i.complete && i.naturalWidth > 0"):
+                        loaded = True
+                        break
+                    pg.wait_for_timeout(200)
+            except Exception:
+                if attempt == 2:
+                    raise
+                pg.wait_for_timeout(300)
+                group = pg.locator("details.smoke-group",
+                                     has=pg.locator('[data-case="workflow:qwen-int8-edit"]'))
+            if loaded:
+                break
+        assert loaded, "the test card picture did not load"
+        # The two refine cases share one ask too (the same silhouette
+        # and mesh), so their inputs also show once, at their group.
+        rgroup = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:hi3d-int8"]'))
+        assert rgroup.count() == 1, "the refine cases are not in one comparison group"
+        rgroup.evaluate("d => { d.open = true; }")
+        assert "What they were all given" in rgroup.locator(".smoke-ask").inner_text(), \
+            "the refine group shows no shared input area"
+        assert rgroup.locator(".smoke-ask .smoke-input").count() == 2, \
+            "the refine group does not show both shared inputs"
+        assert "The mesh it worked on" in rgroup.locator(".smoke-ask").inner_text(), \
+            "the refine group does not name the shared mesh input"
+        assert rgroup.locator(".smoke-row .smoke-input").count() == 0, \
+            "a grouped refine row repeats the shared inputs"
+        guide = pg.locator('[data-case="workflow:guide-redraw"]')
+        assert "The reference media wasn't recorded for this run" in guide.inner_text(), \
+            "the pre-recording run does not word its missing inputs"
+        pg.wait_for_timeout(300)
+        pg.screenshot(path=str(shots / "56-real-smoke-inputs.png"))
+        # Leave the page on Home, where the next step expects to start:
+        # it navigates to the Smoke page itself, and a hash-only "goto"
+        # from the Smoke page would not even reload it — the comparison
+        # step would read this step's payload until the next live beat.
+        pg.goto(base + "/")
+        pg.wait_for_selector(".tile")
+    r.step("real mode: the Smoke page shows what each run was given, beside what it made", real_smoke_inputs)
 
     def real_smoke_compare():
         # A real ledger with two still runs in it, seeded through the
@@ -1373,6 +1518,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     ctx.close()
     server.shutdown()
     server.server_close()
+    os.environ.pop("DD_SMOKE_FILE", None)
+    shutil.rmtree(seed_dir, ignore_errors=True)
     return r
 
 
