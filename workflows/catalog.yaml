@@ -409,7 +409,7 @@ workflows:
   label: Sound effect (Stable Audio)
   file: audio/stable-audio-3.json
   port: M8
-  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors]}
+  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors, t5gemma_b_b_ul2.safetensors]}
   family: audio
   vram_mib: 1830
   inputs: [DD:negative, DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]
