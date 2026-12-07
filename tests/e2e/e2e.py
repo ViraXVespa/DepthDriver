@@ -881,7 +881,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         before = r.api("/verify")[1]
         assert before["pending"], "nothing pending to verify"
         go("/verify")
-        pg.wait_for_selector("text=still to check")
+        pg.wait_for_selector(f"text=of {before['total']} marked")
         pg.evaluate("window.__liveMark = 1")
         row = before["pending"][0]
         st, out = r.api("/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
@@ -898,13 +898,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # the toast's whole life: none of them may move.
         go("/smoke")
         pg.wait_for_selector("text=covered by a passing run")
-        rows = pg.locator("details.verify-group[data-group]").first.locator(".smoke-row")
-        block = rows.nth(rows.count() - 1).locator(".smoke-notes")
-        box = block.locator("textarea")
-        box.scroll_into_view_if_needed()
-        box.fill("A note saved without the page jumping")
-        save = block.get_by_role("button", name="Save the note")
-        save.scroll_into_view_if_needed()
+        # The page updates itself on a beat, so an element can be replaced
+        # mid-gesture; locate and fill again if one lands in the way.
+        save = None
+        for attempt in range(3):
+            rows = pg.locator("details.verify-group[data-group]").first.locator(".smoke-row")
+            block = rows.nth(rows.count() - 1).locator(".smoke-notes")
+            box = block.locator("textarea")
+            save = block.get_by_role("button", name="Save the note")
+            try:
+                box.scroll_into_view_if_needed()
+                box.fill("A note saved without the page jumping")
+                save.scroll_into_view_if_needed()
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                pg.wait_for_timeout(300)
         last_y = None
         for _ in range(40):
             y = pg.evaluate("window.scrollY")
