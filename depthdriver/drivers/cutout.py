@@ -218,7 +218,7 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
             plan = runner.run(game, "edit", workflow=edit_workflow, client=client,
                               dest=work / f"edit-{slug(part)}", type_id=type_id, step=step,
                               subject=subject, images=[canvas], prompt=completion_prompt(part),
-                              seed=seed, cancelled=cancelled)
+                              seed=seed, cancelled=cancelled, solo=True)
             runs.append((plan, plan.dest))
             with Image.open(plan.dest) as im:
                 done = keyed(im.convert("RGB"))

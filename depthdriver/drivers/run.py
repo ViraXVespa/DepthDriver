@@ -95,7 +95,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
          passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
          settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None,
-         store=None) -> Plan:
+         store=None, solo: bool = False) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
 
@@ -137,6 +137,10 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         composed = dict(composed, prompt=prompt or "", negative="", refs=[])
     if w["kind"] == "segment":  # the ask is the part's name alone: a referring expression the
         # segmentation model reads literally, so no style lock or recipe words may ride along
+        composed = dict(composed, prompt=prompt or "", negative="", refs=[])
+    if solo:  # the caller composed the whole ask itself: a task instruction about the given
+        # picture (the cutout driver's completion), which the recipe's identity words would
+        # contradict — a part is not "one human character, full body". The prompt stands alone.
         composed = dict(composed, prompt=prompt or "", negative="", refs=[])
     pictures = [Path(p) for p in images or []]
     if w["kind"] in PICTURE_KINDS:
