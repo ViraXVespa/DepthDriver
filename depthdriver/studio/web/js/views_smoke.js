@@ -3,9 +3,9 @@
 // (dd smoke, or the background watcher when the card is idle); this page is where the results
 // live: coverage at a glance, every case's last run, and the kept outputs each verdict was
 // based on, so anything can be eyeballed from here instead of trusting the numbers.
-import { get } from "./api.js";
+import { get, post } from "./api.js";
 import { app } from "./state.js";
-import { errorBox, h, when } from "./ui.js";
+import { errorBox, h, showError, toast, when } from "./ui.js";
 import { viewer } from "./glb.js";
 
 const STATE_WORDS = {
@@ -101,13 +101,94 @@ function artifactBlock(title, refs) {
     refs.map((r) => artifactView(r)));
 }
 
+// ---- notes: a person's comments and flags on a result --------------------------------
+// The ledger says what the checkers found; these notes are what a person found. A note
+// is written about the run that was showing when it was left, and it stays about that
+// run — a later run does not clear a flag. The store is the machine's own notes file
+// (never the ledger); in practice mode the notes are kept in memory only.
+
+function runLine(note, e) {
+  if (!note.run) return e ? "Written before this case had run." : null;
+  if (e && note.run.at === e.at && note.run.fingerprint === e.fingerprint) return "About this run.";
+  return `About the run on ${when(note.run.at)}${e ? " — this case has run since." : "."}`;
+}
+
+function notesBlock(row, refresh) {
+  const e = row.entry;
+  let notes = row.notes || [];
+  const holder = h("div", { class: "smoke-notes" });
+
+  const draw = () => {
+    const kids = [];
+    if (notes.length) {
+      kids.push(h("ul", { class: "notes" }, notes.map((n) => {
+        const meta = [n.flagged ? "Flagged for a look" : null, when(n.at),
+          n.by ? `by ${n.by}` : null, n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
+        const li = h("li", {},
+          h("span", { class: "grow" }, n.text,
+            h("small", { class: "muted" }, ` — ${meta}`),
+            runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null),
+          h("button", { class: "btn ghost small-btn", onclick: () => editNote(n, li) }, "Edit"),
+          h("button", { class: "btn ghost small-btn", onclick: async () => {
+            const res = await post(`/smoke/notes/${n.id}/delete`, { case: row.case });
+            if (!res.ok) return showError(res);
+            toast("Note removed");
+            refresh();
+          } }, "Remove"));
+        return li;
+      })));
+    }
+    const box = h("textarea", { class: "note-input", rows: "3",
+      placeholder: "What do you see that the checks did not?" });
+    const flag = h("input", { type: "checkbox" });
+    kids.push(
+      h("label", { class: "field" }, h("span", {}, "Leave a note on this result"), box),
+      h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
+        h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
+      h("button", { class: "btn small-btn", onclick: async () => {
+        if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+        const res = await post("/smoke/notes", { case: row.case, text: box.value.trim(), flagged: flag.checked });
+        if (!res.ok) return showError(res);
+        toast(flag.checked ? "Saved, and flagged for a look" : "Note saved");
+        refresh();
+      } }, "Save the note"));
+    holder.replaceChildren(...kids);
+  };
+
+  const editNote = (n, li) => {
+    const box = h("textarea", { class: "note-input", rows: "3" });
+    box.value = n.text;
+    const flag = h("input", { type: "checkbox" });
+    flag.checked = !!n.flagged;
+    li.replaceChildren(
+      h("span", { class: "grow" }, box,
+        h("label", { class: "check" }, flag, h("span", {}, "Flagged for a look")),
+        h("div", { class: "btn-row" },
+          h("button", { class: "btn small-btn", onclick: async () => {
+            if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+            const res = await post(`/smoke/notes/${n.id}/edit`,
+              { case: row.case, text: box.value.trim(), flagged: flag.checked });
+            if (!res.ok) return showError(res);
+            toast("Note saved");
+            refresh();
+          } }, "Save"),
+          h("button", { class: "btn ghost small-btn", onclick: draw }, "Cancel"))));
+    box.focus();
+  };
+
+  draw();
+  return holder;
+}
+
 // ---- one case -------------------------------------------------------------------------
 
-function caseRow(row, skipReasons) {
+function caseRow(row, skipReasons, refresh) {
   const e = row.entry;
   const kids = [
     h("div", { class: "row between" }, h("b", {}, row.label),
-      h("span", { class: "badge " + row.state }, stateWord(row.state))),
+      h("span", { class: "row" },
+        row.flagged ? h("span", { class: "badge flagged" }, "Flagged for a look") : null,
+        h("span", { class: "badge " + row.state }, stateWord(row.state)))),
   ];
   if (row.state === "skipped" && row.case && skipReasons[row.case])
     kids.push(h("p", { class: "small muted" }, skipReasons[row.case]));
@@ -136,23 +217,21 @@ function caseRow(row, skipReasons) {
       kids.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
         h("ul", { class: "small" }, e.notProven.map((t) => h("li", {}, t)))));
   }
+  if (row.case) kids.push(notesBlock(row, refresh));
   return h("div", { class: "card smoke-row", "data-case": row.case || "" }, kids);
 }
 
-function group(title, rows, skipReasons, open) {
+function group(title, rows, skipReasons, open, refresh) {
   return h("details", { class: "card verify-group", open: open || undefined },
     h("summary", {}, `${title} · ${rows.length}`),
-    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons))));
+    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, refresh))));
 }
 
-export async function smoke() {
-  const res = await get("/smoke");
-  if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
-  const d = res.data;
+function smokePage(d, refresh) {
   const pct = d.total ? Math.round((100 * d.covered) / d.total) : 100;
   const chipFor = (state, word) => (d.counts[state]
     ? h("span", { class: "chip" }, `${d.counts[state]} ${word}`) : null);
-  const node = h("div", {},
+  return h("div", {},
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, `${d.covered} of ${d.total} covered by a passing run`),
         d.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
@@ -160,18 +239,31 @@ export async function smoke() {
       h("p", { class: "small muted" },
         "Smoke runs are real generations on this PC, one workflow or action at a time, judged by the studio's own checkers. " +
         "They run from the PC with dd smoke, or in the background when the card is idle. " +
-        "Each run keeps what it made, below, so a verdict can be checked by eye."),
+        "Each run keeps what it made, below, so a verdict can be checked by eye — and if your eye disagrees " +
+        "with a verdict, leave a note on the result, or flag it for a look."),
       h("div", { class: "count-pills" },
+        d.flagged ? h("span", { class: "chip" }, `${d.flagged} flagged for a look`) : null,
         chipFor("fail", "failed"), chipFor("stale", "stale"), chipFor("never", "never run"),
         chipFor("unjudged", "ran, unjudged"), chipFor("interrupted", "interrupted"),
         chipFor("skipped", "skipped"), chipFor("missing", "no workflow saved"))),
-    group("Workflows", d.workflows, d.skip_reasons || {}, true),
-    group("Actions", d.actions, d.skip_reasons || {}, false),
+    group("Workflows", d.workflows, d.skip_reasons || {}, true, refresh),
+    group("Actions", d.actions, d.skip_reasons || {}, false, refresh),
     h("details", { class: "card verify-group" },
       h("summary", {}, `Model files · ${d.models.length}`),
       h("div", { class: "list" }, d.models.map((m) => h("div", { class: "card smoke-row" },
         h("div", { class: "row between" }, h("b", {}, m.file),
           h("span", { class: "badge " + m.state }, stateWord(m.state))),
         h("p", { class: "small muted" }, `Loaded by ${m.workflows.map(workflowLabel).join(", ")}`))))));
-  return { title: "Smoke", node, tab: "smoke", back: "#/" };
+}
+
+export async function smoke() {
+  const holder = h("div");
+  const refresh = async () => {
+    const res = await get("/smoke");
+    holder.replaceChildren(res.ok ? smokePage(res.data, refresh) : errorBox(res.data));
+  };
+  const res = await get("/smoke");
+  if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
+  holder.append(smokePage(res.data, refresh));
+  return { title: "Smoke", node: holder, tab: "smoke", back: "#/" };
 }

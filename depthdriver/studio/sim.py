@@ -48,6 +48,18 @@ class SimBackend(Backend):
     def resolve_smoke_file(self, key: str, slot: str, name: str) -> Path:
         raise ApiError(404, "practice mode keeps no smoke outputs")
 
+    def _smoke_notes_doc(self) -> dict:
+        """Practice comments live in memory only: the note-taking on the
+        Smoke page can be tried out, but nothing reaches the machine's
+        real smoke notes file — the same boundary as the ledger."""
+        if not hasattr(self, "_sim_smoke_notes"):
+            self._sim_smoke_notes = {"schema": "dd.smoke-notes/1", "cases": {}}
+        return self._sim_smoke_notes
+
+    def _save_smoke_notes_doc(self, doc: dict) -> dict:
+        self._sim_smoke_notes = doc
+        return doc
+
     def _layout(self) -> Layout:
         return Layout.sim(self.game)
 

@@ -88,7 +88,13 @@ def cmd_smoke(a) -> int:
     doc = ledger_mod.load()
     if a.coverage:
         skip_reasons = {c.id: c.skip for c in all_cases if c.skip}
-        print(coverage_mod.render_text(coverage_mod.coverage(doc), skip_reasons))
+        from . import notes as notes_mod
+
+        try:
+            notes_doc = notes_mod.load()
+        except ValueError:
+            notes_doc = {}
+        print(coverage_mod.render_text(coverage_mod.coverage(doc, notes_doc), skip_reasons))
         return 0
     if a.vram:
         from depthdriver.core import catalog as catalog_mod
