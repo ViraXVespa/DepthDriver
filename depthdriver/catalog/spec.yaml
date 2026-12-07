@@ -106,9 +106,15 @@ items:
 - id: stable-diffusion
   title: Stable Diffusion available as a picture model
   needs: gpu
-  status: pending-verification
+  status: done
   want: >-
-    Stable Diffusion is available as a picture model through DepthDriver, in all three
+    Done 2026-12-07: all three versions confirmed end-to-end through DepthDriver on the
+    reference 16 GB machine — SDXL (PR #98 wave, peak 7,942 MiB at 1024x1024), SD 1.5
+    (peak 3,236 MiB at 512x512) and SD 3.5 Medium (peak 12,354 MiB at 1024x1024). The
+    SD 3 confirmation first failed (issue #129): sd3.5_medium.safetensors is the split
+    build with no text encoders in it, so the sd3 workflows now load clip_l, clip_g and
+    t5xxl_fp8_e4m3fn separately through a TripleCLIPLoader, and the catalog names all
+    four files. Stable Diffusion is available as a picture model through DepthDriver, in all three
     versions — SD 1.5, SDXL and SD3 — each as a model-picker setup selectable for the
     hardware profiles it fits (8gb, 12gb, 16gb, 24gb; the picker shows Fits / Tight /
     Heavy / Too big / Size not measured per setup, as for every other model). SDXL is the

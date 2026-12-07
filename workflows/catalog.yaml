@@ -207,8 +207,8 @@ workflows:
   port: M3
   models: {plain: "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder", files: [sd3.5_medium.safetensors, clip_l.safetensors, clip_g.safetensors, t5xxl_fp8_e4m3fn.safetensors]}
   family: sd3
-  vram_mib: null
-  vram_est_mib: 12288   # upper end of the docs/VRAM.md estimate, not measured
+  vram_mib: 12354   # measured 2026-12-07 on the 16 GB card at 1024x1024 (the split-build confirmation run)
+  vram_est_mib: null
   native_px: 1024
   inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: The split build is the setup. sd3.5_medium.safetensors holds the diffusion model and the VAE only — it has no text encoders in it — so the workflow loads clip_l, clip_g and t5xxl_fp8_e4m3fn from the text_encoders folder through a TripleCLIPLoader.
@@ -220,8 +220,8 @@ workflows:
   port: M3
   models: {plain: "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder", files: [sd3.5_medium.safetensors, clip_l.safetensors, clip_g.safetensors, t5xxl_fp8_e4m3fn.safetensors]}
   family: sd3
-  vram_mib: null
-  vram_est_mib: 12288   # upper end of the docs/VRAM.md estimate, not measured
+  vram_mib: 12354   # measured 2026-12-07 on the 16 GB card at 1024x1024 (the still confirmation run; the edit variant shares the checkpoint, encoders and settings)
+  vram_est_mib: null
   native_px: 1024
   inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
   note: The split build is the setup. sd3.5_medium.safetensors holds the diffusion model and the VAE only — it has no text encoders in it — so the workflow loads clip_l, clip_g and t5xxl_fp8_e4m3fn from the text_encoders folder through a TripleCLIPLoader.
