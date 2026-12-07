@@ -140,7 +140,12 @@ GUIDE_REDRAW_PROMPT = ("A standing figure facing the camera, full body, one arm 
 # and holds the generation to them, so — the Batch 5 pattern again —
 # the ask describes that figure, and the still-life ask (a potion
 # bottle, centred) would fight the control image on every axis at once.
-ZIMAGE_CONTROL_PROMPT = ("A standing figure facing the camera, full body, one arm "
+# The ask names a coloured, dressed character, not just a figure: with
+# the bare figure words the style lock's "clean readable silhouette"
+# turns the whole ask into a literal silhouette — the first live run
+# came back a black glyph on grey (saturation 0.009, judge fail).
+ZIMAGE_CONTROL_PROMPT = ("A cartoon man with skin tones and brown hair, wearing a navy "
+                         "suit and tie, standing facing the camera, full body, one arm "
                          "raised and one arm lowered, plain light grey background.")
 # The frames-2d case asks the way the flatanim handler asks: the subject
 # named first, then the strip words — one horizontal strip of frames of
