@@ -775,6 +775,29 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # Badges render in capitals (the studio's badge style), so compare loosely.
         assert "never run" in pg.inner_text("#view").lower(), "practice smoke page does not show the never-run state"
         shot("52-smoke", full=True)
+        # A note with a flag, left on a result: practice notes live in memory
+        # only, but the flow is the real one — write, flag, see it counted.
+        block = pg.locator(".smoke-notes").first
+        block.locator("textarea").fill("The checks passed this, but the pose is wrong.")
+        block.locator("input[type=checkbox]").check()
+        save = block.get_by_role("button", name="Save the note")
+        # The button sits deep in a long page: bring it into view and let the
+        # scroll come to rest first, like a person who has stopped scrolling —
+        # a tap mid-scroll is swallowed by the browser and the note never saves.
+        save.scroll_into_view_if_needed()
+        last_y = None
+        for _ in range(40):
+            y = pg.evaluate("window.scrollY")
+            if y == last_y:
+                break
+            last_y = y
+            pg.wait_for_timeout(100)
+        save.click()
+        pg.wait_for_selector("text=flagged for a look")
+        page_text = pg.inner_text("#view").lower()
+        assert "the checks passed this, but the pose is wrong." in page_text, "the saved note is not on the page"
+        assert "1 flagged for a look" in page_text, "the header does not count the flag"
+        shot("52b-smoke-note", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("text=Model picker")
         picker_text = pg.inner_text("#view").lower()
