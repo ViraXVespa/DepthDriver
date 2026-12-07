@@ -271,6 +271,16 @@ def t_wfc_sample(a):
     return {**info, "outputs": [_save(out, _out(a, a.image, "wfc-sample"))]}
 
 
+def t_seam_proof(a):
+    from . import seamproof, wang
+    kind = wang.check_kind(a.kind)
+    first, second = _material(a.first) or (90, 120, 80), _material(a.second) or (140, 105, 60)
+    res = seamproof.prove_sheet(imgio.load(a.image), kind, a.size, first, second, a.cols)
+    if not res["ok"]:
+        res["fail"] = True
+    return res
+
+
 def t_filter(a):
     from . import filters
     if a.list:
@@ -773,6 +783,15 @@ def _setup_wfc_sample(p):
     _out_flag(p)
 
 
+def _setup_seam_proof(p):
+    _image(p, "image")
+    _a(p, "--kind", default="wang-corner-16", choices=["seamless", "wang-corner-16", "wang-edge-16", "blob-47"], help="the set in the atlas (default wang-corner-16)")
+    _a(p, "--size", type=int, default=64, help="tile size in px in the atlas (default 64)")
+    _a(p, "--cols", type=int, help="tiles per row in the atlas (default: the set's usual sheet layout)")
+    _a(p, "--from", dest="first", help="the first material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--to", dest="second", help="the second material: a picture or a colour (default a placeholder colour)")
+
+
 def _setup_filter(p):
     p.add_argument("name", nargs="?", help="the filter (see --list): canny, sobel, scharr, prewitt, laplacian, dog, threshold, blur, ...")
     p.add_argument("image", nargs="?", help="a picture file")
@@ -983,6 +1002,7 @@ tool("Key and tiles", "plate", "repaint a flat background as one exact colour. N
 tool("Key and tiles", "wang", "the tiles, masks and sheet of a Wang or blob tile set for two materials. Not for generating a layout of tiles, use wfc", t_wang, _setup_wang)
 tool("Key and tiles", "wfc", "collapse a seed-driven layout of Wang or blob tiles that all fit, from their peering bits. Not for making the tile set itself, use wang", t_wfc, _setup_wfc)
 tool("Key and tiles", "wfc-sample", "grow a larger field from one sample picture, where every small neighbourhood occurs in the sample", t_wfc_sample, _setup_wfc_sample)
+tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))
 tool("Key and tiles", "pixelgrid", "find the cell grid of art made of cells; read or clean it", t_pixelgrid, _setup_pixelgrid)

@@ -311,6 +311,38 @@ items:
     100%. After: 100% on every type.
   milestone: M10
   roadmap_only: true
+- id: seam-proof
+  title: Exhaustive seam proof tile checker
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    The wang / TileSet export makes tiles, and wfc.check_layout proves a
+    layout's joins fit, but nothing proved the tiles themselves tile: a set
+    could pass every peering check while one tile's edge pixels were wrong.
+    An exhaustive seam proof (thank-you-repos audit 2026-12-06 §1 technique
+    4, agent-sprite-forge, MIT — Copyright (c) 2026 0x0funky; the proof
+    approach in its scripts/autotile_build.py is adapted with the notice
+    kept): every neighbourhood the set admits — each tile alone, every
+    compatible pair, every compatible 2 x 2 block, derived from the
+    peering signatures — is assembled from the atlas and compared pixel by
+    pixel against an independent global render that paints the whole
+    neighbourhood from global coordinates and shares no code path with the
+    tile rendering, with seam-versus-interior counts so a failure says
+    where it fails in plain words, plus the plateau property (an edge's
+    pixels depend only on that edge's own corners / side). Done 2026-12-06
+    (this PR): imaging/seamproof.py, wired as the dd img seam-proof tool
+    (and so the MCP img_seam-proof tool, read-only) returning the
+    Verify-shaped {ok, fail, checked, message} of wfc.check_layout.
+    Judgment calls, flagged in the PR: the reference enumerates occupancy
+    windows because its tiles read a ring around themselves; DepthDriver
+    tiles are context-free pictures keyed by mask, so the exhaustive cases
+    are the distinct peering-admitted assemblies (blob-47, the largest:
+    47 singles, 491 + 491 pairs, 21,799 blocks — bounded, never sampled);
+    and the proof is exact, so it covers hard-edged (feather 0) sets.
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none
