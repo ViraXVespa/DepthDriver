@@ -176,7 +176,7 @@ actions:
     prompt: true
     workflow_kind: still
     family: image
-    wired: false
+    wired: true
     port: M5
     inputs: the subject's body measures
     fields:
@@ -196,7 +196,7 @@ actions:
     prompt: true
     workflow_kind: mesh
     family: mesh
-    wired: false
+    wired: true
     port: M5
     inputs: an approved front picture. The four-view choices need front, left, back, and right pictures
     fields:
@@ -261,7 +261,7 @@ actions:
     prompt: true
     workflow_kind: refine
     family: refine
-    wired: false
+    wired: true
     port: M5
     inputs: what should change, the kept 3D model
     fields:
