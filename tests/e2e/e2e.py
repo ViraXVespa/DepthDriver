@@ -833,6 +833,118 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("53-build-setups-smoke", full=True)
     r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
+    def live_updates():
+        # The pages keep themselves up to date while open (live.js): a change
+        # made somewhere else — here, through the API, standing in for the
+        # watcher or another window — shows up without a reload, and nothing
+        # the person is doing on the page is disturbed by the update.
+        data = r.api("/smoke")[1]
+        case = next(row["case"] for row in data["workflows"] if row.get("case"))
+        go("/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        pg.evaluate("window.__liveMark = 1")
+        # The cases sit in collapsible categories by what they test, and
+        # every fold heading wears the studio's chevron.
+        cats = pg.locator("details.verify-group[data-group]")
+        assert cats.count() >= 3, "the smoke cases are not grouped into categories"
+        assert pg.locator('details.verify-group[data-group^="kind:"]').count() >= 1, \
+            "no workflow-kind category on the smoke page"
+        chev = pg.evaluate("getComputedStyle(document.querySelector('details.verify-group > summary'), '::after').borderRightWidth")
+        assert chev == "2px", f"fold headings wear no chevron (border {chev})"
+        # A category opened by hand must still be open after the update lands.
+        actions = pg.locator('details.verify-group[data-group="actions"]')
+        if not actions.evaluate("d => d.open"):
+            actions.locator("summary").click()
+        assert actions.evaluate("d => d.open"), "the Studio actions category would not open"
+        st, out = r.api("/smoke/notes", {"case": case, "text": "A note from another window, arriving on its own.", "flagged": True})
+        assert st == 200, out
+        pg.wait_for_selector("text=A note from another window, arriving on its own.", timeout=20000)
+        assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
+        assert actions.evaluate("d => d.open"), "the update closed a fold the person had opened"
+        # Words half-typed are never redrawn over: while a draft sits in a
+        # note box, updates wait; once the box is clear, they land.
+        box = pg.locator(".smoke-notes textarea").first
+        box.fill("A draft that must not be lost")
+        pg.evaluate("document.activeElement.blur()")
+        st, out = r.api("/smoke/notes", {"case": case, "text": "A second note, posted while a draft was being typed.", "flagged": False})
+        assert st == 200, out
+        pg.wait_for_timeout(8000)
+        assert box.input_value() == "A draft that must not be lost", "an update overwrote a half-typed note"
+        assert "A second note, posted while a draft was being typed." not in pg.inner_text("#view"), \
+            "an update landed over a half-typed note"
+        box.fill("")
+        pg.wait_for_selector("text=A second note, posted while a draft was being typed.", timeout=20000)
+        assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
+        shot("54-smoke-live", full=True)
+        # Verify keeps up the same way: a mark made through the API moves
+        # the count on the open page.
+        before = r.api("/verify")[1]
+        assert before["pending"], "nothing pending to verify"
+        go("/verify")
+        pg.wait_for_selector(f"text=of {before['total']} marked")
+        pg.evaluate("window.__liveMark = 1")
+        row = before["pending"][0]
+        st, out = r.api("/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
+        assert st == 200, out
+        pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked", timeout=20000)
+        assert pg.evaluate("window.__liveMark") == 1, "the Verify page reloaded instead of updating in place"
+    r.step("live updates: pages show changes from elsewhere on their own, drafts and folds untouched", live_updates)
+
+    def save_stays_put():
+        # Saving a smoke note used to redraw the whole page (focus fell to
+        # the page body) while the toast's room-making padded the view by
+        # the scroll depth — the page leapt away and snapped back. Scroll
+        # deep, save, and watch scroll, focus and the view's padding for
+        # the toast's whole life: none of them may move.
+        go("/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        # The page updates itself on a beat, so an element can be replaced
+        # mid-gesture; locate and fill again if one lands in the way.
+        save = None
+        for attempt in range(3):
+            rows = pg.locator("details.verify-group[data-group]").first.locator(".smoke-row")
+            block = rows.nth(rows.count() - 1).locator(".smoke-notes")
+            box = block.locator("textarea")
+            save = block.get_by_role("button", name="Save the note")
+            try:
+                box.scroll_into_view_if_needed()
+                box.fill("A note saved without the page jumping")
+                save.scroll_into_view_if_needed()
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                pg.wait_for_timeout(300)
+        last_y = None
+        for _ in range(40):
+            y = pg.evaluate("window.scrollY")
+            if y == last_y:
+                break
+            last_y = y
+            pg.wait_for_timeout(100)
+        y0 = last_y
+        assert y0 and y0 > 200, f"the page is not scrolled deep enough to prove anything ({y0})"
+        save.click()
+        ys, worst_pad, focus_lost = [], 0, False
+        for _ in range(35):
+            s = pg.evaluate("({y: window.scrollY,"
+                            " pad: parseInt(document.getElementById('view').style.paddingTop || '0'),"
+                            " ae: document.activeElement ? document.activeElement.tagName : 'none'})")
+            ys.append(s["y"])
+            worst_pad = max(worst_pad, s["pad"])
+            if s["ae"] in ("BODY", "none"):
+                focus_lost = True
+            pg.wait_for_timeout(100)
+        assert all(abs(y - y0) <= 2 for y in ys), f"the scroll moved while saving: {sorted(set(ys))} around {y0}"
+        assert worst_pad <= 90, f"the toast made {worst_pad}px of room — the page leapt"
+        assert not focus_lost, "focus fell off the controls while saving"
+        assert "A note saved without the page jumping" in pg.inner_text("#view"), "the saved note never showed"
+        ae = pg.evaluate("document.activeElement && document.activeElement.tagName")
+        assert ae == "TEXTAREA", f"focus ended on {ae}, not back in the row's note box"
+        shot("55-smoke-save", full=True)
+
+    r.step("smoke save: scroll and focus stay put, the toast makes no leap", save_stays_put)
+
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the
         # animation step with keyframes/rig/sheet on both games — hero on the minigame, boss on

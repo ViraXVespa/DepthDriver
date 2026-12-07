@@ -148,9 +148,11 @@ table.checks td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-
 .sheet h2 { margin-top: 0; }
 @keyframes sheet-in { from { transform: translateY(26px); opacity: .3; } }
 @keyframes fade-in { from { opacity: 0; } }
-/* Toasts live at the top, under the header, and the page slides down to make
-   room while one is up (ui.js sets the view's top padding), so a toast covers
-   neither the subject's header nor a picture or model viewer's controls. */
+/* Toasts live at the top, under the header. At the top of a page the page
+   slides down to make room while one is up (ui.js sets the view's top
+   padding), so a toast covers neither the subject's header nor a picture
+   or model viewer's controls; scrolled down, a toast just floats — making
+   "room" there would move the whole page (ui.js explains). */
 .toast { position: fixed; left: 50%; top: 74px; transform: translateX(-50%) translateY(-8px); opacity: 0; z-index: 50; background: #000c; color: #fff;
   padding: 10px 16px; border-radius: 10px; transition: all var(--dur-2) var(--ease-out); pointer-events: none; max-width: 90vw; text-align: center; box-shadow: var(--sh2); }
 body.has-sim .toast { top: 104px; }
@@ -158,6 +160,17 @@ body.has-sim .toast { top: 104px; }
 .error-box { background: #3a1716; border: 1px solid var(--bad); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 .note-box { background: #2c2617; border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); }
+/* Every fold wears the same chevron, so what opens is obvious at a glance.
+   The flex summary swallows the browser's own disclosure marker, so the
+   studio draws its own and hides the default everywhere: pointing right
+   when the fold is shut, down when it is open. The whole heading row is
+   the tap target, as summaries always are. */
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+details > summary::after { content: ""; flex: none; margin-left: auto; width: 9px; height: 9px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .75;
+  transform: rotate(-45deg); transition: transform var(--dur-1) var(--ease-out); }
+details[open] > summary::after { transform: rotate(45deg); }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; word-break: break-word; }

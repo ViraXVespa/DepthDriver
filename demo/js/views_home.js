@@ -1,5 +1,6 @@
 // Home picker, type lists, new subject, coverage.
 import { fileUrl, get, post } from "./api.js";
+import * as live from "./live.js";
 import { app, go, loadInfo, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
 import { loadMarks, markChipButton, markRow, stepNotes } from "./marks.js";
@@ -84,9 +85,10 @@ function galleryCard(s, data) {
   return holdable(card, holdEdit(s));
 }
 
-export async function home() {
+// Home's content, built from fresh data; null when the subjects will not load.
+async function homeContent() {
   const [subs, cov] = await Promise.all([loadSubjects(), get("/coverage")]);
-  if (!subs.ok) return { title: app.info.game || "DepthDriver", node: errorBox(subs.data) };
+  if (!subs.ok) return null;
   const list = app.subjects;
   const count = (t) => list.filter((s) => s.type === t).length;
   const { rows: queue, covered } = await needsYou(list);
@@ -125,7 +127,28 @@ export async function home() {
       h("a", { class: "btn", href: "#/new/character?ref=1" }, "Start from a reference"),
       h("a", { class: "btn", href: "#/jobs" }, "Work on the PC")),
     cov.ok ? h("p", { class: "small muted" }, `${cov.data.open} game slots are open. `, h("a", { href: "#/coverage" }, "See Coverage.")) : null);
-  return { title: app.info.game || "DepthDriver", node, tab: "home" };
+  return node;
+}
+
+export async function home() {
+  const holder = h("div");
+  const draw = async () => {
+    const node = await homeContent();
+    if (!node) return false;
+    const y = window.scrollY;
+    holder.replaceChildren(node);
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+    return true;
+  };
+  if (!await draw()) {
+    const res = await loadSubjects();
+    return { title: app.info.game || "DepthDriver", node: errorBox(res.data), tab: "home" };
+  }
+  // The live beat: subjects change under the page (jobs finish, pictures
+  // get OK'd in another window), so Home re-reads on a slow beat — its
+  // fetch fans out per subject, so it beats slower than the console
+  // pages. A failed read keeps the page as it is; the scroll stays put.
+  return { title: app.info.game || "DepthDriver", node: holder, tab: "home", refresh: draw, refreshSeconds: 10 };
 }
 
 export async function typeList({ params }) {
@@ -571,8 +594,17 @@ export async function buildPage({ query }) {
     holder.replaceChildren(show === "setups" ? setupsList(draw) : await buildList(draw));
     window.scrollTo(0, y);
   };
+  // The live beat: marks land from Verify and other windows, and a setup's
+  // smoke badge moves when the watcher records a run — so the page
+  // re-reads the registry and the list while it sits open. A failed read
+  // keeps the page as it is; the redraw keeps folds and scroll.
+  const liveRefresh = async () => {
+    if (show !== "setups") { const probe = await get("/build"); if (!probe.ok) return; }
+    await loadInfo();
+    await live.preserve(holder, draw);
+  };
   await draw();
-  return { title: "Build", node: h("div", {}, seg, h("div", { style: { height: "8px" } }), holder), tab: "build" };
+  return { title: "Build", node: h("div", {}, seg, h("div", { style: { height: "8px" } }), holder), tab: "build", refresh: liveRefresh, refreshSeconds: 5 };
 }
 
 export async function coverage({ query }) {
@@ -583,12 +615,20 @@ export async function coverage({ query }) {
   }
   const res = await get("/coverage");
   if (!res.ok) return { title: "Coverage", node: errorBox(res.data), tab: "coverage" };
-  const cov = res.data;
-  const types = [...new Set(cov.missing.map((s) => s.type))].sort();
+  let cov = res.data;
+  let types = [...new Set(cov.missing.map((s) => s.type))].sort();
   let filter = query.type || "", text = "";
+  const head = h("div");
   const listEl = h("div", { class: "list" });
   const search = h("input", { type: "text", placeholder: "Search", oninput: () => { text = search.value.trim().toLowerCase(); draw(); } });
   const chips = h("div", { class: "row" });
+  function drawHead() {
+    const done = cov.slots - cov.open;
+    head.replaceChildren(h("div", { class: "card" },
+      h("div", { class: "row between" }, h("b", {}, `${done} of ${cov.slots} game slots done`), cov.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
+      h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${cov.slots ? (100 * done) / cov.slots : 0}%` } })),
+      h("p", { class: "small muted" }, "A slot is something the game uses today. It is done when one made here is sent to the game. Tap one to open or start it.")));
+  }
   function drawChips() {
     chips.replaceChildren(...["", ...types].map((t) => h("button", { class: "chip" + (t === filter ? " link" : ""), onclick: () => { filter = t; drawChips(); draw(); } },
       t ? `${human(t)} (${cov.missing.filter((s) => s.type === t).length})` : `All (${cov.missing.length})`)));
@@ -602,13 +642,19 @@ export async function coverage({ query }) {
     rows.length > 300 ? h("p", { class: "muted" }, `${rows.length - 300} more; search to narrow.`) : null,
     !cov.slots ? h("p", { class: "muted" }, "No game slots found. The game's settings list where to look.") : null].filter(Boolean));
   }
-  drawChips(); draw();
-  const done = cov.slots - cov.open;
-  const node = h("div", {},
-    h("div", { class: "card" },
-      h("div", { class: "row between" }, h("b", {}, `${done} of ${cov.slots} game slots done`), cov.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
-      h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${cov.slots ? (100 * done) / cov.slots : 0}%` } })),
-      h("p", { class: "small muted" }, "A slot is something the game uses today. It is done when one made here is sent to the game. Tap one to open or start it.")),
-    search, chips, h("div", { style: { height: "8px" } }), listEl);
-  return { title: "Coverage", node, tab: "coverage" };
+  // The live beat: slots fill in as subjects are sent to the game, so the
+  // counts and the list re-read while the page sits open. Only the counts
+  // card, the chips and the list are redrawn — the search box and the
+  // filter the person set are never rebuilt, so nothing they typed moves.
+  const refresh = async () => {
+    const next = await get("/coverage");
+    if (!next.ok) return;
+    cov = next.data;
+    types = [...new Set(cov.missing.map((s) => s.type))].sort();
+    if (filter && !types.includes(filter)) filter = "";
+    drawHead(); drawChips(); draw();
+  };
+  drawHead(); drawChips(); draw();
+  const node = h("div", {}, head, search, chips, h("div", { style: { height: "8px" } }), listEl);
+  return { title: "Coverage", node, tab: "coverage", refresh, refreshSeconds: 5 };
 }

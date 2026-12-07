@@ -6,6 +6,7 @@
 // instead of one flat scroll. Confirming writes through POST /status, so the Build list updates
 // and the check leaves this list.
 import { get, post } from "./api.js";
+import * as live from "./live.js";
 import { app } from "./state.js";
 import { errorBox, h, toast } from "./ui.js";
 import { loadMarks, markSheet } from "./marks.js";
@@ -103,6 +104,14 @@ export async function verify() {
     if (!res.ok) { holder.replaceChildren(errorBox(res.data)); return; }
     holder.replaceChildren(verifyList(res.data, draw));
   };
+  // The live beat: marks land from other pages and windows too, so the
+  // queue re-reads itself while it sits open — a failed read keeps the
+  // page as it is, and the redraw keeps open groups, folds and scroll.
+  const liveRefresh = async () => {
+    const res = await get("/verify");
+    if (!res.ok) return;
+    await live.preserve(holder, async () => holder.replaceChildren(verifyList(res.data, draw)));
+  };
   await draw();
-  return { title: "Verify", node: holder, tab: "verify", back: "#/" };
+  return { title: "Verify", node: holder, tab: "verify", back: "#/", refresh: liveRefresh, refreshSeconds: 5 };
 }
