@@ -1,4 +1,4 @@
-"""Working / Broken / Untested marks and notes: <game>/depthdriver/status.json (practice mode: <wip>/_sim/status.json).
+"""Working / Broken marks and notes: <game>/depthdriver/status.json (practice mode: <wip>/_sim/status.json).
 
 Five kinds of row, all keyed by plain ids:
   workflows  a saved workflow id from workflows/catalog.yaml (each model choice is its own row)
@@ -6,7 +6,9 @@ Five kinds of row, all keyed by plain ids:
   steps      "type/step", notes only
   kinds      a step kind id, e.g. "pixelate" — kind marks drive the Build list and the Working state (S3)
   instances  "type/step", a mark on that step instance, for position-specific results (S3)
-A row with no state is Untested. Untested things stay runnable; the studio asks "Did that work?" after a run.
+A row with no state has no mark yet (the stored word for that is "untested"; surfaces say
+"not marked"). A mark is a person's claim, not a test result — run proof lives in the smoke
+ledger. Things with no mark stay runnable; the studio asks "Did that work?" after a run.
 """
 from __future__ import annotations
 

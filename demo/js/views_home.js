@@ -357,7 +357,7 @@ function modelPicker(onChange) {
           const suggested = !!((pack && pack.suggests && pack.suggests[kind]) || []).includes(id);
           return h("div", { class: "item", "data-workflow": id },
             h("div", { class: "grow" }, h("b", {}, st.label),
-              h("small", {}, [(st.fit || {}).words, st.status === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - ")),
+              h("small", {}, [(st.fit || {}).words, st.file_state === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - ")),
               h("div", { class: "row", style: { marginTop: "6px" } },
                 markChipButton({ scope: "workflows", key: id, title: st.label, about: st.models || "", onChange }),
                 smokeBadge(st),
@@ -528,18 +528,18 @@ async function buildList(onChange) {
       h("div", { class: "row between" }, h("b", {}, "Build list"), app.info.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
       h("div", { class: "count-pills" },
         h("span", { class: "chip mark-broken" }, `Broken ${c.broken}`),
-        h("span", { class: "chip mark-untested" }, `Untested ${c.untested}`),
+        h("span", { class: "chip mark-untested" }, `Not marked ${c.unmarked}`),
         h("span", { class: "chip mark-working" }, `Working ${c.working}`),
         h("span", { class: "chip locked" }, `Not built ${c.missing + c.unwired}`)),
       h("p", { class: "small muted" }, "Broken first, then what is not built yet. Tap a row to mark it or add a note. " +
         (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode." : "The game's Build list file updates on every change."))),
-    secs.map((sec) => sec.id === "untested" && sec.rows.length
-      // The Untested queue is worked on Verify, with the same marks — this section
+    secs.map((sec) => sec.id === "unmarked" && sec.rows.length
+      // The not-marked queue is worked on Verify, with the same marks — this section
       // only counts it and points there, so the two pages never offer two rituals.
       ? h("section", { class: "build-sec", "data-sec": sec.id },
           h("h3", {}, `${sec.title} (${sec.rows.length})`),
           h("div", { class: "card" },
-            h("p", { class: "small" }, `${sec.rows.length} model setup${sec.rows.length === 1 ? "" : "s"} ha${sec.rows.length === 1 ? "s" : "ve"} not been run and marked yet.`),
+            h("p", { class: "small" }, `${sec.rows.length} model setup${sec.rows.length === 1 ? "" : "s"} ha${sec.rows.length === 1 ? "s" : "ve"} no mark yet.`),
             h("p", { class: "small muted" }, "Work them on the Verify page: run each one, look at the result, then say if it worked. A mark there counts here too."),
             h("a", { class: "btn full", href: "#/verify" }, "Go to Verify")))
       : h("section", { class: "build-sec", "data-sec": sec.id },

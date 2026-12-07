@@ -332,7 +332,9 @@ def resolve_scenario(game, scenario: dict, profile: dict | None = None,
             not_available.append(_feature("op", ref, name, f"{name} tool"))
 
     kind_rows: list[dict] = []
-    state_words = {"working": "Working", "broken": "Broken"}
+    # A mark's words are the mark's: "Marked working" is a person's claim, kept
+    # apart from file presence (missing/saved) and from smoke run proof.
+    state_words = {"working": "Marked working", "broken": "Marked broken"}
     for kind in uses.get("kinds") or []:
         wid, by = profiles.pick(kind, game.models, profile)
         workflow = catalog.workflow(wid) if wid else None
@@ -341,12 +343,12 @@ def resolve_scenario(game, scenario: dict, profile: dict | None = None,
                               "state": "missing", "words": f"{catalog.KIND_WORDS.get(kind, kind)} — not set up yet"})
             not_available.append(_feature("kind", kind, kind, catalog.KIND_WORDS.get(kind, kind)))
             continue
-        state = catalog.workflow_state(workflow)
+        state = catalog.workflow_file_state(workflow)
         if marks:
             marked = ((marks.get("workflows") or {}).get(wid) or {}).get("state")
             if marked in state_words:
                 state = marked
-        words_state = state_words.get(state, "Not set up yet" if state == "missing" else "Untested")
+        words_state = state_words.get(state, "Not set up yet" if state == "missing" else "Not marked yet")
         kind_rows.append({"kind": kind, "workflow": wid, "workflow_label": workflow.get("label", wid),
                           "state": state,
                           "words": f"{workflow.get('label', wid)} — {words_state}"})

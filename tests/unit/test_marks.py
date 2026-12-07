@@ -125,10 +125,10 @@ class Marks(unittest.TestCase):
         self.status.mark("actions", "hero/body/review", state="broken", note="Checks the wrong side.")
         self.status.mark("steps", "slime/look", note="Room list should come from the game.")
         text = buildlist.game_markdown(self.game, self.status.load())
-        order = [text.index(h) for h in ("## Broken (2)", "## Untested", "## Missing workflows", "## Missing actions",
+        order = [text.index(h) for h in ("## Broken (2)", "## Not marked yet", "## Missing workflows", "## Missing actions",
                                          "## Game seams", "## Open spec items", "## Notes on steps and actions (1)")]
         self.assertEqual(order, sorted(order))
-        broken = text[text.index("## Broken"):text.index("## Untested")]
+        broken = text[text.index("## Broken"):text.index("## Not marked yet")]
         self.assertIn("Seams show at the corners.", broken)
         self.assertIn("Checks the wrong side.", broken)
         self.assertNotIn("`zimage-turbo`", text[text.index("## Missing workflows"):])
@@ -154,7 +154,7 @@ class Marks(unittest.TestCase):
                          [("No hardware needed", 1), ("Needs a GPU / ComfyUI", 1)],
                          "the pixelate kind needs no hardware; the workflow does")
         text = buildlist.game_markdown(self.game, self.status.load())
-        untested = text[text.index("## Untested"):text.index("## Missing workflows")]
+        untested = text[text.index("## Not marked yet"):text.index("## Missing workflows")]
         self.assertIn("### Needs a GPU / ComfyUI (31)", untested)
         self.assertNotIn("### No hardware needed", untested)
         spec_sec = text[text.index("## Open spec items"):]
@@ -215,7 +215,7 @@ class DidThatWork(unittest.TestCase):
         self.assertEqual(marks["actions"]["coin/art/generate"]["state"], "broken")
         self.assertEqual(marks["workflows"]["klein-base-4b"]["notes"][0]["text"], "Read the wrong colour.")
         text = (self.sim / "BUILD.md").read_text()
-        self.assertIn("Read the wrong colour.", text[text.index("## Broken"):text.index("## Untested")])
+        self.assertIn("Read the wrong colour.", text[text.index("## Broken"):text.index("## Not marked yet")])
         self.assertFalse((self.root / "depthdriver" / "status.json").exists(), "practice marks stay in the practice store")
         build = self.w.call("GET", "/build")[1]
         self.assertTrue(build["current"])

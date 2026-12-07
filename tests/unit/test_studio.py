@@ -2076,7 +2076,7 @@ class Verify(unittest.TestCase):
                          "Diffusion left it 2026-12-07 when the SD 3 split-build run confirmed)")
         for p in v["plan"]:
             self.assertTrue(p["title"] and p["about"] and p["how"], p)
-        missing = {w["id"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"}
+        missing = {w["id"] for w in catalog.workflows() if catalog.workflow_file_state(w) == "missing"}
         self.assertTrue(any(r["scope"] == "kinds" and r["key"] == "pixelate" for r in v["pending"]),
                         "the pixelate kind is a check to run")
         for r in v["pending"]:

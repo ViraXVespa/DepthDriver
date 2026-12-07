@@ -71,8 +71,10 @@ KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still
               "denoise": "Cleaning pictures"}
 
 
-def workflow_state(w: dict) -> str:
-    """missing: no saved file in the repo yet. Otherwise untested until the game's status file says more (M2)."""
+def workflow_file_state(w: dict) -> str:
+    """File presence only: "missing" when the workflow has no saved file in the repo yet,
+    "saved" when it has. This says nothing about testing — a person's marks live in the
+    game's status file, and run proof lives in the smoke ledger."""
     if not w.get("file") or not (shared("workflows") / w["file"]).is_file():
         return "missing"
-    return "untested"
+    return "saved"
