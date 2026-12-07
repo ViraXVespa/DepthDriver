@@ -470,6 +470,175 @@ class PracticeWalk(unittest.TestCase):
         self.assertEqual(prompts["types"]["coin"], "One shiny coin.")
 
 
+class PanelArt(unittest.TestCase):
+    """Story-scene panel art (issue #228, docs/design/story-scenes.md): the
+    panels step makes one picture per panel row — the row's words as the
+    prompt's core, the recipe's cinematic size, the type's replace-mode lock —
+    and the step finishes only when every panel holds an approved picture."""
+
+    PANELS = [
+        {"id": "bins", "description": "A figure crouched by the refuse bins at dawn.",
+         "cast": [], "player": "from-behind", "framing": "wide establishing shot"},
+        {"id": "caught", "description": "The receptionist, arms folded, looking down.",
+         "cast": ["guild-receptionist"], "player": "over-shoulder", "framing": "close two-shot"},
+    ]
+
+    def setUp(self):
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "Panels"))
+        self.game = load_game(self.root)
+        self.api = make_api(self.game, False)
+        self.fake = FakeComfy()
+        self.api.b.comfy_client = self.fake
+        self.w = Walk(self.api, "panels")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _job(self, sid, cmd, step, args):
+        code, job = self.w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                                  "args": args, "ack_soft": True})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = self.w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        return job
+
+    def _scene(self, panels, sid="caught-at-the-bins"):
+        w = self.w
+        code, out = w.call("POST", "/subjects", {"type": "npc", "name": "Guild Receptionist",
+                                                 "id": "guild-receptionist"})
+        self.assertEqual(code, 200, out)
+        w.finish("guild-receptionist", "start")
+        code, out = w.call("POST", "/subjects/guild-receptionist/sections/details",
+                           {"data": {"summary": "A stern guild receptionist, silver-streaked dark hair in a tight bun, green tabard.",
+                                     "role": "quest giver", "stationary": True}})
+        self.assertEqual(code, 200, out)
+        code, out = w.call("POST", "/subjects", {"type": "story-scene", "name": "Caught at the Bins", "id": sid})
+        self.assertEqual(code, 200, out)
+        w.finish(sid, "start")
+        w.call("POST", f"/subjects/{sid}/sections/details",
+               {"data": {"summary": "Caught at the bins and talked into delving.",
+                         "plays_once": True, "skippable": True, "trigger": "after_creation"}})
+        w.finish(sid, "details")
+        w.call("POST", f"/subjects/{sid}/sections/cast", {"data": {"player_character": True}})
+        w.finish(sid, "cast")
+        w.call("POST", f"/subjects/{sid}/sections/panels", {"data": {"panels": panels}})
+        self.assertEqual(w.bad, [])
+        return sid
+
+    def _panel_stills(self, sid):
+        return [s for s in self.w.subject(sid)["stills"] if s.get("step") == "panels"]
+
+    def test_generate_makes_the_panel_at_cinematic_size_under_the_replace_lock(self):
+        sid = self._scene(self.PANELS)
+        job = self._job(sid, "generate", "panels", {"panel": "bins", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        prompt = _queued_prompt(self.fake.queued[-1])
+        self.assertIn("cinematic story panel", prompt)          # the type's replace-mode lock
+        self.assertNotIn("Game art, one clear subject", prompt)  # the game lock it replaces
+        self.assertIn("wide establishing shot", prompt)          # the row's framing
+        self.assertIn("refuse bins at dawn", prompt)             # the row's description, the core
+        self.assertIn("seen from behind", prompt)                # the player framing, in words
+        sizes = {(n["inputs"]["width"], n["inputs"]["height"]) for n in self.fake.queued[-1].values()
+                 if isinstance(n, dict) and "width" in (n.get("inputs") or {}) and "height" in (n.get("inputs") or {})}
+        self.assertIn((1280, 720), sizes)                        # the recipe's cinematic size
+        stills = self._panel_stills(sid)
+        self.assertEqual(len(stills), 1)
+        self.assertEqual(stills[0]["panel"], "bins")
+        self.assertEqual(stills[0]["state"], "pending")
+
+    def test_cast_words_reach_the_prompt(self):
+        sid = self._scene(self.PANELS)
+        job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        prompt = _queued_prompt(self.fake.queued[-1])
+        self.assertIn("close two-shot", prompt)
+        self.assertIn("silver-streaked dark hair", prompt)  # the cast subject's own words
+        self.assertIn("over a cast member's shoulder", prompt)
+
+    def test_generate_refusals_are_plain_words(self):
+        sid = self._scene(self.PANELS + [
+            {"id": "doorway", "description": "The doorway, empty.", "cast": [],
+             "player": "slot", "framing": "medium shot"},
+            {"id": "ghost", "description": "A stranger watches.", "cast": ["no-such-person"],
+             "player": "absent", "framing": "medium shot"},
+        ])
+        job = self._job(sid, "generate", "panels", {"count": 1})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("Pick a panel first", job["error"])
+        job = self._job(sid, "generate", "panels", {"panel": "nope", "count": 1})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("no panel called nope", job["error"])
+        job = self._job(sid, "generate", "panels", {"panel": "doorway", "count": 1})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("character-slot panel", job["error"])
+        job = self._job(sid, "generate", "panels", {"panel": "ghost", "count": 1})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("no subject with that id", job["error"])
+
+    def test_step_finishes_only_when_every_panel_is_approved(self):
+        sid = self._scene(self.PANELS)
+        job = self._job(sid, "generate", "panels", {"panel": "bins", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        bins = self._panel_stills(sid)[0]
+        self.assertEqual(self.w.judge(sid, bins["path"], "approved"), 200)
+        code, out = self.w.call("POST", f"/subjects/{sid}/steps/panels", {"action": "finish"})
+        self.assertEqual(code, 409, out)
+        self.assertEqual(out["missing"], ["caught"])
+        self.assertIn("Approve a picture for: caught.", out["error"])
+        job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        caught = next(s for s in self._panel_stills(sid) if s["panel"] == "caught")
+        self.assertEqual(self.w.judge(sid, caught["path"], "approved"), 200)
+        self.w.finish(sid, "panels")
+        self.assertEqual(self.w.bad, [])
+        self.assertEqual(self.w.row(sid, "panels")["status"], "done")
+
+    def test_variant_keeps_the_panel(self):
+        sid = self._scene(self.PANELS)
+        job = self._job(sid, "generate", "panels", {"panel": "bins", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        src = self._panel_stills(sid)[0]
+        job = self._job(sid, "variant", "panels", {"image": src["path"], "text": "colder dawn light"})
+        self.assertEqual(job["status"], "done", job)
+        panels = {s["path"]: s.get("panel") for s in self._panel_stills(sid)}
+        self.assertEqual(sorted(set(panels.values())), ["bins"])
+        self.assertEqual(len(panels), 2)
+
+    def test_export_carries_the_scene_and_its_panel_art(self):
+        sid = self._scene(self.PANELS)
+        for panel in ("bins", "caught"):
+            job = self._job(sid, "generate", "panels", {"panel": panel, "count": 1})
+            self.assertEqual(job["status"], "done", job)
+            row = next(s for s in self._panel_stills(sid) if s["panel"] == panel)
+            self.assertEqual(self.w.judge(sid, row["path"], "approved"), 200)
+        self.w.finish(sid, "panels")
+        self.w.call("POST", f"/subjects/{sid}/sections/script",
+                    {"data": {"beats": [{"panel": "bins", "speaker": "", "player": False,
+                                         "lines": ["scene.bins.1"], "variant": ""}]}})
+        self.w.finish(sid, "script")
+        self.w.call("POST", f"/subjects/{sid}/sections/variants",
+                    {"data": {"variants": [{"name": "with-bread", "when": "has_bread",
+                                            "panels": ["bins", "caught"]}]}})
+        self.w.finish(sid, "variants")
+        job = self._job(sid, "export", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        doc_path = self.root / "depthdriver" / "export" / "story-scene" / f"{sid}.json"
+        self.assertTrue(doc_path.is_file())
+        exported = json.loads(doc_path.read_text())
+        self.assertEqual([p["id"] for p in exported["sections"]["panels"]["data"]["panels"]],
+                         ["bins", "caught"])
+        kept = {s["panel"]: s["kept"] for s in self._panel_stills(sid) if s["state"] == "approved"}
+        self.assertEqual(sorted(kept), ["bins", "caught"])
+        for panel, path in kept.items():
+            self.assertTrue((self.root / path).is_file(), f"panel {panel} art kept at {path}")
+
+
 class Guards(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()

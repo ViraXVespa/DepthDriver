@@ -50,6 +50,14 @@ actions:
       kind: int
       label: How many
       default: 2
+    - name: panel
+      kind: panel
+      label: Panel
+      ask: Which panel
+      # Only asked on a step whose data holds a panels table (a story scene's
+      # panel step): the form plan hides the field anywhere else. Optional in
+      # the catalog because most steps have no panels; a panels step's own
+      # generate refuses in plain words when no panel is picked.
   tune:
     label: Auto-tune a picture
     about: Checks a picture and changes it until the checklist passes, or it runs out of tries.
