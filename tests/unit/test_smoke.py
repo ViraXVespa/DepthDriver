@@ -185,6 +185,44 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(case.run["expect"]["shapes"], list(fixtures.CARD_SHAPES))
         self.assertEqual(case.run["expect"]["colours"], list(fixtures.CARD_COLOURS))
 
+    def test_denoise_case_feeds_the_noised_card(self):
+        """The denoise case never feeds the clean card: its input is the
+        noised card, its judge is the noise comparison, and the noise
+        level rides in the definition so retuning it re-proves the case."""
+        case = self.by_id["workflow:scunet-denoise"]
+        self.assertEqual(case.judge, "denoise")
+        self.assertEqual(case.run["pictures"], ["noised_card"])
+        self.assertEqual(case.run["expect"]["noise_sigma"], fixtures.NOISE_SIGMA)
+
+    def test_picture_operation_cases(self):
+        """The programmatic picture operations carry cases: each declares
+        the fixture input it is fed, the finish family is lent to its
+        step (`offer`), and the fixture-derived expectations ride in the
+        definition, so a fixture change re-proves its case."""
+        judges = {"pixel": "pixel", "frame": "frame", "majority-vote": "majority",
+                  "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
+                  "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
+                  "correct": "correct", "proportion": "check"}
+        for action, judge in judges.items():
+            case = self.by_id[f"action:{action}"]
+            self.assertEqual(case.judge, judge, action)
+            self.assertTrue(case.run["inputs"], action)
+        for action in ("majority-vote", "palette-snap", "unfake", "lone-cleanup",
+                       "outline", "shade-steps", "normal-map", "correct"):
+            self.assertTrue(self.by_id[f"action:{action}"].run["offer"], action)
+        self.assertEqual(self.by_id["action:majority-vote"].run["inputs"], {"image": "blocks"})
+        self.assertEqual(self.by_id["action:unfake"].run["expect"]["grid"],
+                         list(fixtures.FAKE_GRID))
+        lone = self.by_id["action:lone-cleanup"]
+        self.assertEqual(lone.run["expect"]["cleaned"], len(fixtures.SPECKLED_PLANTED))
+        correct = self.by_id["action:correct"]
+        self.assertEqual(correct.run["inputs"]["from"], "review")
+        self.assertTrue(correct.run["inputs"]["workflow"].startswith("workflow-file:"))
+        self.assertIn("qwen-int8", correct.run["inputs"]["workflow"])
+        self.assertTrue(self.by_id["action:palette-snap"].run["palette"])
+        measures = self.by_id["action:proportion"].run["data"]["measures"]
+        self.assertEqual([m["id"] for m in measures], ["head", "aspect"])
+
     def test_starter_body_recipe_carries_views(self):
         """The smooth handler reads its per-view prompts from the recipe's
         `views:` block; the starter template's character/body recipe
@@ -395,6 +433,171 @@ class VerdictTests(unittest.TestCase):
         self.assertGreater(len(pts), 20)  # more than the tower's 20 vertices
         self.assertGreater(len(faces), 18)
         self.assertNotEqual(made["grass"].read_bytes(), made["stone"].read_bytes())
+
+    def test_imgop_fixture_shapes(self):
+        """The picture-operation fixtures carry what their cases rely on:
+        the noised card measures near its noise level in the flat areas
+        (the clean card measures ~0), the blocks hold the speckle colour
+        and four quadrant colours, the speckled card holds exactly the
+        planted pixels, the tones are six flat bands, the fake is blown
+        up off its true grid, and the review names its one missed check."""
+        import json
+
+        made = fixtures.build(self.dir / "fx")
+        self.assertLess(verdicts._card_ground_noise(made["card"]), 1.0)
+        noise = verdicts._card_ground_noise(made["noised_card"])
+        self.assertGreater(noise, fixtures.NOISE_SIGMA * 0.6)
+        self.assertLess(noise, fixtures.NOISE_SIGMA * 1.5)
+        _size, colours, _e = verdicts._colours(made["blocks"])
+        self.assertEqual(len(colours), 5)  # four quadrants + the speckle
+        self.assertIn(fixtures.BLOCKS_SPECKLE, colours)
+        with Image.open(made["speckled"]) as im:
+            px = im.convert("RGB").load()
+            for x, y in fixtures.SPECKLED_PLANTED:
+                self.assertEqual(px[x, y], fixtures.SPECKLED_PLANT_COLOUR)
+            sx, sy = fixtures.SPECKLED_SPARED
+            self.assertEqual(px[sx, sy], fixtures.SPECKLED_SPARED_COLOUR)
+        _size, tones, _e = verdicts._colours(made["tones"])
+        self.assertEqual(tones, set(fixtures.TONES))
+        with Image.open(made["fake"]) as im:
+            self.assertNotEqual(im.size, fixtures.FAKE_GRID)
+        review = json.loads(made["review"].read_text(encoding="utf-8"))
+        self.assertEqual(review["failed"], ["magenta"])
+        self.assertEqual(review["role"], "isolated")
+
+    def test_denoise_verdicts(self):
+        """Noise halved passes; the noised card judged against itself
+        fails — a denoise that changed nothing is a finding."""
+        made = fixtures.build(self.dir / "fx")
+        quiet = self.dir / "quiet.png"
+        with Image.open(made["card"]) as im:
+            im.save(quiet)  # the clean card: what a perfect denoise returns
+        got = verdicts.judge_denoise(made["noised_card"], quiet)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertLess(got["measurements"]["noise_after"], got["measurements"]["noise_before"])
+        same = verdicts.judge_denoise(made["noised_card"], made["noised_card"])
+        self.assertEqual(same["verdict"], "fail")
+
+    def test_pixel_and_frame_verdicts(self):
+        small = self.dir / "pix.png"
+        im = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        for x in range(40, 88):
+            for y in range(40, 88):
+                im.putpixel((x, y), (230, 40, 30, 255))
+        im.save(small)
+        self.assertEqual(verdicts.judge_pixel(small, expect_size=(128, 128))["verdict"], "pass")
+        noisy = self.dir / "noisy.png"
+        rng = __import__("random").Random(1)
+        nim = Image.new("RGB", (128, 128))
+        nim.putdata([(rng.randrange(256), rng.randrange(256), rng.randrange(256))
+                     for _ in range(128 * 128)])
+        nim.save(noisy)
+        self.assertEqual(verdicts.judge_pixel(noisy, expect_size=(128, 128))["verdict"], "fail")
+        self.assertEqual(verdicts.judge_frame(small, canvas=(128, 128))["verdict"], "pass")
+        off = self.dir / "off.png"
+        im2 = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        for x in range(0, 30):
+            for y in range(0, 30):
+                im2.putpixel((x, y), (230, 40, 30, 255))
+        im2.save(off)
+        self.assertEqual(verdicts.judge_frame(off, canvas=(128, 128))["verdict"], "fail")
+
+    def test_majority_and_palette_verdicts(self):
+        from depthdriver.imaging import flatfinish, palette as pal
+
+        made = fixtures.build(self.dir / "fx")
+        down = self.dir / "down.png"
+        with Image.open(made["blocks"]) as im:
+            flatfinish.majority_downscale(im.convert("RGBA"), 32).save(down)
+        got = verdicts.judge_majority(made["blocks"], down, cells=32,
+                                      speckle=fixtures.BLOCKS_SPECKLE)
+        self.assertEqual(got["verdict"], "pass", got)
+        # The input itself still holds the speckle: judged as its own
+        # downscale it fails on size and on the speckle surviving.
+        self.assertEqual(verdicts.judge_majority(made["blocks"], made["blocks"], cells=32,
+                                                 speckle=fixtures.BLOCKS_SPECKLE)["verdict"], "fail")
+        case = next(c for c in cases_mod.derive_cases() if c.id == "action:palette-snap")
+        snapped = self.dir / "snapped.png"
+        with Image.open(made["card"]) as im:
+            pal.snap(im.convert("RGBA"), pal.load_palette(case.run["palette"])).save(snapped)
+        self.assertEqual(verdicts.judge_palette(made["card"], snapped,
+                                                case.run["palette"])["verdict"], "pass")
+        self.assertEqual(verdicts.judge_palette(made["card"], made["card"],
+                                                case.run["palette"])["verdict"], "fail")
+
+    def test_unfake_and_lone_verdicts(self):
+        from depthdriver.imaging import flatfinish, gridfix
+
+        made = fixtures.build(self.dir / "fx")
+        with Image.open(made["fake"]) as im:
+            out, info = gridfix.recover(im.convert("RGBA"))
+        rec = self.dir / "rec.png"
+        out.save(rec)
+        got = verdicts.judge_unfake(rec, grid=info, expect=fixtures.FAKE_GRID)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_unfake(rec, grid={"cols": 16, "rows": 16},
+                                               expect=fixtures.FAKE_GRID)["verdict"], "fail")
+        with Image.open(made["speckled"]) as im:
+            cleaned, n_cleaned = flatfinish.clean_lone_pixels(im.convert("RGB"))
+        self.assertEqual(n_cleaned, len(fixtures.SPECKLED_PLANTED))
+        clean = self.dir / "clean.png"
+        cleaned.save(clean)
+        got = verdicts.judge_lone(made["speckled"], clean,
+                                  planted=[list(p) for p in fixtures.SPECKLED_PLANTED],
+                                  spared=fixtures.SPECKLED_SPARED)
+        self.assertEqual(got["verdict"], "pass", got)
+        # The un-cleaned input fails: its strays are still wearing the
+        # planted colour, not their surroundings'.
+        self.assertEqual(verdicts.judge_lone(made["speckled"], made["speckled"],
+                                             planted=[list(p) for p in fixtures.SPECKLED_PLANTED],
+                                             spared=fixtures.SPECKLED_SPARED)["verdict"], "fail")
+
+    def test_outline_shades_normal_verdicts(self):
+        from depthdriver.imaging import flatfinish, normal
+
+        made = fixtures.build(self.dir / "fx")
+        with Image.open(made["guide"]) as im:
+            guide = im.convert("RGBA")
+        outlined, facts = flatfinish.apply_outline(guide)
+        out = self.dir / "outlined.png"
+        outlined.save(out)
+        got = verdicts.judge_outline(made["guide"], out, outline_hex=facts["outline"],
+                                     pixels=facts["pixels"])
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_outline(made["guide"], out, outline_hex=facts["outline"],
+                                                pixels=facts["pixels"] + 1)["verdict"], "fail")
+        with Image.open(made["tones"]) as im:
+            tones = im.convert("RGBA")
+        steps = flatfinish.shade_steps(tones)
+        flashed = self.dir / "flashed.png"
+        flatfinish.shade_picture(tones, which="lighter").save(flashed)
+        got = verdicts.judge_shades(made["tones"], flashed, shades=steps)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_shades(made["tones"], made["tones"],
+                                              shades=steps)["verdict"], "fail")
+        mapped = self.dir / "mapped.png"
+        normal.normal_map(guide).save(mapped)
+        got = verdicts.judge_normal(made["guide"], mapped)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(verdicts.judge_normal(made["guide"], made["guide"])["verdict"], "fail")
+
+    def test_check_and_correct_verdicts(self):
+        import json
+
+        got = verdicts.judge_check({"ok": True, "head_ratio": 0.65, "aspect_ratio": 0.5})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"]["head_ratio"], 0.65)
+        wf = self.dir / "wf.json"
+        doc = {"nodes": [
+            {"title": "DD:prompt", "widgets_values": ["A hero. A flat magenta background."]},
+            {"title": "DD:negative", "widgets_values": ["scenery, white background"]}]}
+        wf.write_text(json.dumps(doc), encoding="utf-8")
+        got = verdicts.judge_correct(wf, gain="flat magenta background", negative_gain="scenery")
+        self.assertEqual(got["verdict"], "pass", got)
+        doc["nodes"][1]["widgets_values"] = ["blurry"]
+        wf.write_text(json.dumps(doc), encoding="utf-8")
+        self.assertEqual(verdicts.judge_correct(wf, gain="flat magenta background",
+                                               negative_gain="scenery")["verdict"], "fail")
 
 
 class LedgerCoverageTests(unittest.TestCase):
@@ -818,6 +1021,20 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("action:wang")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
+
+    def test_picture_operation_cases_pass(self):
+        """The picture-operation cases end to end against the fake: the
+        handlers are programmatic, so each runs for real in process and
+        is judged on its own effect — the seeded fixture in, the known
+        property out."""
+        ids = ("action:pixel", "action:frame", "action:majority-vote", "action:palette-snap",
+               "action:unfake", "action:lone-cleanup", "action:outline", "action:shade-steps",
+               "action:normal-map", "action:correct", "action:proportion")
+        outcome = runner_mod.run_cases([self.cases[i] for i in ids], client=self.fake,
+                                       ledger_file=self.ledger_file, wait_s=0,
+                                       progress=lambda s: None, scratch_base=self.base / "run")
+        for row in outcome["results"]:
+            self.assertEqual(row["verdict"], "pass", row)
 
     def test_skipped_case_is_reported_not_recorded(self):
         outcome = self._run("workflow:qwen-bf16")
