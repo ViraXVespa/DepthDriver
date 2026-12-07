@@ -7,9 +7,14 @@ idea only — SpriteKiln is GPL v3.0, so nothing of its code or workflow JSON is
 2. A segmentation workflow (SAM 3, ``sam3-segment``) finds each named part and saves
    its mask. Where two parts' masks claim one pixel, the front part owns it — the back
    part is hidden there in the original.
-3. An edit workflow redraws each part complete on a flat magenta canvas that shows
-   only the part's visible pixels, so the model invents the areas other parts hid.
-   The finished layer is the completion with the part's visible pixels pasted back
+3. An edit workflow redraws each part complete. The run works on a crop around
+   the part (its found box, grown by three fifths on each side) showing only the
+   part's visible pixels on the flat key colour, so the model invents the areas
+   other parts hid — a crop, not the whole canvas, because an edit model given a
+   mostly empty canvas composes a new picture in the empty space instead of
+   finishing the part (seen live: a second head drawn under the first). The crop
+   is pasted back at its offset, so the layers still align by construction. The
+   finished layer is the completion with the part's visible pixels pasted back
    over it from the original, byte for byte — visible pixels never change.
 4. Pixels no named part claims go to a ``rest`` layer at the back, so the layers
    (rest first, then the parts in draw order) stack back into the original picture.
@@ -133,6 +138,7 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
     work.mkdir(parents=True, exist_ok=True)
     try:
         with Image.open(image_path) as im:
+            was_opaque = im.convert("RGBA").getextrema()[3][0] == 255
             original = keyed(im)
             original.load()
     except (OSError, ValueError):
@@ -142,6 +148,11 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
     silhouette = alpha >= 128
     if not silhouette.any():
         raise CutoutError("the picture has no character in it: every pixel is transparent after keying")
+    if was_opaque and silhouette.mean() >= 0.995:
+        raise CutoutError("the picture has no outline to cut: it is one solid rectangle, with no "
+                          "transparency and no flat key colour behind the character for the keyer "
+                          "to cut away. Use the picture the body step saved (it carries transparency), "
+                          "or a copy of the character on the flat key colour.")
     ys, xs = np.nonzero(silhouette)
     centroid = (float(xs.mean()), float(ys.mean()))
     source = work / "source.png"
@@ -178,13 +189,27 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
     for i, part in enumerate(parts):
         say(f"Completing the {part}", 50 + int(40 * i / total))
         vis = visible[part]
+        if not vis.any():
+            problems.append(f"the {part} has no pixels of its own — everything the finder gave it is "
+                            f"covered by a part in front of it, so its layer is the edit model's "
+                            f"invention from the name alone; treat it as a sketch, not a cut")
         layer = np.zeros_like(arr)
         layer[vis] = arr[vis]
         completed = False
+        # The completion runs on a crop around the part's found box, grown by
+        # three fifths (at least 24 px) on each side: room to invent the hidden
+        # stretch, not a whole empty canvas to compose a new picture in.
+        bys, bxs = np.nonzero(raw[part])
+        bx0, by0, bx1, by1 = int(bxs.min()), int(bys.min()), int(bxs.max()) + 1, int(bys.max()) + 1
+        mx = max(24, int(0.6 * (bx1 - bx0)))
+        my = max(24, int(0.6 * (by1 - by0)))
+        cx0, cy0 = max(0, bx0 - mx), max(0, by0 - my)
+        cx1, cy1 = min(arr.shape[1], bx1 + mx), min(arr.shape[0], by1 + my)
         canvas = work / f"canvas-{slug(part)}.png"
-        flat = np.zeros_like(arr)
+        flat = np.zeros((cy1 - cy0, cx1 - cx0, 4), dtype=np.int32)
         flat[:, :] = (KEY[0], KEY[1], KEY[2], 255)
-        flat[vis] = arr[vis]
+        sub_vis = vis[cy0:cy1, cx0:cx1]
+        flat[sub_vis] = arr[cy0:cy1, cx0:cx1][sub_vis]
         Image.fromarray(flat.astype(np.uint8), "RGBA").convert("RGB").save(canvas)
         try:
             plan = runner.run(game, "edit", workflow=edit_workflow, client=client,
@@ -195,12 +220,11 @@ def build_rig(game, image_path: Path, parts: list[str], *, dest: Path, type_id: 
             with Image.open(plan.dest) as im:
                 done = keyed(im.convert("RGB"))
                 done.load()
+            if done.size != (cx1 - cx0, cy1 - cy0):
+                done = done.resize((cx1 - cx0, cy1 - cy0), Image.LANCZOS)
             done_arr = np.asarray(done).astype(np.int32)
-            if done_arr.shape != arr.shape:
-                done = done.resize(original.size, Image.LANCZOS)
-                done_arr = np.asarray(done).astype(np.int32)
             comp = done_arr[:, :, 3] >= 128
-            layer[comp] = done_arr[comp]
+            layer[cy0:cy1, cx0:cx1][comp] = done_arr[comp]
             layer[vis] = arr[vis]  # the visible pixels are the original's, byte for byte
             completed = bool(comp.any())
         except (ValueError, ComfyError) as exc:
