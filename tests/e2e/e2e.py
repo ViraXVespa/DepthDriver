@@ -785,6 +785,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert rows >= data["total"], (rows, data["total"])
         # Badges render in capitals (the studio's badge style), so compare loosely.
         assert "never run" in pg.inner_text("#view").lower(), "practice smoke page does not show the never-run state"
+        # Cases that share one ask sit in a comparison group: every still
+        # case under one group, its shared ask shown once for all of them,
+        # one grid cell and one full row per member. A case whose ask is
+        # unique in its kind (the inpaint case) keeps a plain row.
+        grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
+        assert grp.count() == 1, "the still cases are not in one comparison group"
+        assert grp.evaluate("d => d.open"), "the first comparison group does not start open"
+        cells = grp.locator(".compare-cell").count()
+        members = grp.locator(".smoke-row").count()
+        assert cells >= 2 and members == cells, (cells, members)
+        assert grp.locator(".smoke-ask").count() == 1, "the group does not carry one shared ask block"
+        assert grp.locator(".smoke-ask").inner_text().count("red glass potion bottle") == 1, \
+            "the shared ask is not shown exactly once for the group"
+        assert pg.locator('details.smoke-group[data-group="kind:edit/compare:1"]').count() == 1, \
+            "the edit cases are not in one comparison group"
+        assert pg.locator('details[data-group="kind:inpaint"] details.smoke-group').count() == 0, \
+            "a case with a unique ask was grouped anyway"
         # A note with a flag, left on a result: practice notes live in memory
         # only, but the flow is the real one — write, flag, see it counted.
         # (Done before the full-page screenshot below: stitching a screenshot
@@ -856,18 +873,26 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if not actions.evaluate("d => d.open"):
             actions.locator("summary").click()
         assert actions.evaluate("d => d.open"), "the Studio actions category would not open"
+        # The same for a comparison group opened by hand inside its category.
+        edit_cat = pg.locator('details.verify-group[data-group="kind:edit"]')
+        if not edit_cat.evaluate("d => d.open"):
+            edit_cat.locator(":scope > summary").click()
+        grp = pg.locator('details.smoke-group[data-group="kind:edit/compare:1"]')
+        if not grp.evaluate("d => d.open"):
+            grp.locator(":scope > summary").click()
+        assert grp.evaluate("d => d.open"), "the edit comparison group would not open"
         st, out = r.api("/smoke/notes", {"case": case, "text": "A note from another window, arriving on its own.", "flagged": True})
         assert st == 200, out
         pg.wait_for_selector("text=A note from another window, arriving on its own.", timeout=20000)
         assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
         assert actions.evaluate("d => d.open"), "the update closed a fold the person had opened"
+        assert grp.evaluate("d => d.open"), "the update closed a comparison group the person had opened"
         # Words half-typed no longer hold an update back — and are never
         # redrawn over either: a draft typed into a case's note box stays
         # exactly as typed, focus and caret included, while the update
         # lands around it, and typing carries on through the refresh.
         row = pg.locator(f'[data-case="{case}"]')
-        if not row.evaluate("el => el.closest('details')?.open"):
-            row.evaluate("el => el.closest('details').querySelector('summary').click()")
+        row.evaluate("el => { let d = el.closest('details'); while (d) { d.open = true; d = d.parentElement.closest('details'); } }")
         box = row.locator('[data-field="note-new"]')
         box.click()
         box.fill("A draft that must not be lost")
@@ -1238,6 +1263,23 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     return r
 
 
+def _solid_png(rgb: tuple, size: int = 96) -> bytes:
+    """A solid-colour PNG written by hand (zlib + struct only): the seeded
+    smoke outputs the real-mode comparison step looks at."""
+    import struct
+    import zlib
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return (struct.pack(">I", len(data)) + tag + data
+                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+
+    raw = b"".join(b"\x00" + bytes(rgb) * size for _ in range(size))
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw))
+            + chunk(b"IEND", b""))
+
+
 def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     """The practice banner belongs to practice mode only. In real mode the
     server says simulated: false and the banner must not paint — its own
@@ -1262,6 +1304,94 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert_tabs_one_row(pg)
         pg.screenshot(path=str(shots / "42-real-home.png"))
     r.step("real mode: home loads, the practice banner stays hidden, the five tabs share one row", real_home)
+
+    def real_smoke_compare():
+        # A real ledger with two still runs in it, seeded through the
+        # ledger's own DD_SMOKE_FILE override, with fingerprints taken
+        # from the case definitions so the runs read as fresh passes.
+        # The two models were asked the same thing, so their kept outputs
+        # must sit side by side in one comparison group, under the shared
+        # ask shown once.
+        from depthdriver.smoke import cases as smoke_cases
+
+        stills = [c for c in smoke_cases.derive_cases()
+                  if c.kind == "workflow" and c.run.get("driver_kind") == "still" and not c.skip][:2]
+        assert len(stills) == 2, "fewer than two still cases to compare"
+        home = Path(tempfile.mkdtemp(prefix="dd-e2e-smoke-"))
+        entries = {}
+        for i, c in enumerate(stills):
+            wid = c.workflows[0]
+            png = home / "smoke-artifacts" / f"workflow--{wid}" / "latest" / "output.png"
+            png.parent.mkdir(parents=True)
+            png.write_bytes(_solid_png((198, 44, 44) if i == 0 else (44, 44, 198)))
+            entries[c.id] = {
+                "at": "2026-12-07T08:00:00-06:00", "by": None, "machine": "e2e",
+                "profile": "16gb", "verdict": "pass", "seconds": 11.0 + i,
+                "vram_mib": 8100 + 100 * i, "fingerprint": c.fingerprint,
+                "measurements": {"width": 512, "height": 512, "saturation": 0.5},
+                "problems": [], "notProven": ["Whether the picture looks right."],
+                "request": {"prompt": "Game art, one clear subject. " + (c.run.get("prompt") or ""),
+                            "negative": c.run.get("negative"), "seed": 4242, "size": [512, 512],
+                            "workflow": wid, "models": list(c.models), "settings": {}},
+                "artifacts": [{"name": "output.png", "kind": "image", "slot": "latest",
+                               "path": f"smoke-artifacts/workflow--{wid}/latest/output.png"}]}
+        (home / "smoke.json").write_text(json.dumps({"schema": "dd.smoke/1", "cases": entries}))
+        os.environ["DD_SMOKE_FILE"] = str(home / "smoke.json")
+        try:
+            data = r.api("/smoke")[1]
+            rows = {row["id"]: row for row in data["workflows"]}
+            for c in stills:
+                assert rows[c.workflows[0]]["state"] == "pass", "the seeded run does not read as a pass"
+                assert rows[c.workflows[0]]["ask"] == rows[stills[0].workflows[0]]["ask"], \
+                    "the two still cases do not carry the same ask"
+            pg.goto(base + "/#/smoke")
+            grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
+            pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
+            assert grp.evaluate("d => d.open"), "the still comparison group does not start open"
+            imgs = grp.locator(".compare-grid .compare-cell img.smoke-img")
+            assert imgs.count() == 2, f"the two kept outputs are not side by side ({imgs.count()} images)"
+            pg.wait_for_function(
+                "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
+            assert grp.locator(".smoke-ask").inner_text().count("red glass potion bottle") == 1, \
+                "the shared ask is not shown exactly once above the grid"
+            assert grp.locator(".smoke-row").count() >= 2, "the members' own rows are not under the group"
+            # The page updates itself on a beat, so the located group can
+            # be replaced mid-gesture; locate it again and retry, like the
+            # other steps that touch the live page.
+            for attempt in range(3):
+                try:
+                    grp.scroll_into_view_if_needed()
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    pg.wait_for_timeout(300)
+                    grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
+            pg.wait_for_timeout(300)
+            pg.screenshot(path=str(shots / "43-real-smoke-compare.png"))
+            wide = browser.new_context(viewport={"width": 1280, "height": 800})
+            wpg = wide.new_page()
+            wpg.on("pageerror", lambda e: r.errs.append("pageerror (wide): " + str(e)))
+            wpg.goto(base + "/#/smoke")
+            wpg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
+            wpg.wait_for_function(
+                "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
+            wgrp = wpg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
+            for attempt in range(3):
+                try:
+                    wgrp.scroll_into_view_if_needed()
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    wpg.wait_for_timeout(300)
+                    wgrp = wpg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
+            wpg.wait_for_timeout(300)
+            wpg.screenshot(path=str(shots / "44-real-smoke-compare-wide.png"))
+            wide.close()
+        finally:
+            os.environ.pop("DD_SMOKE_FILE", None)
+    r.step("real mode: two models asked the same thing compare side by side on the Smoke page", real_smoke_compare)
     ctx.close()
     server.shutdown()
     server.server_close()

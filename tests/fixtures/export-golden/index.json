@@ -1,0 +1,23 @@
+{
+  "schema": "dd.export.index/1",
+  "subjects": [
+    {
+      "id": "gold",
+      "type": "coin",
+      "name": "Gold",
+      "exported_at": "<stamp>"
+    },
+    {
+      "id": "green-slime",
+      "type": "slime",
+      "name": "Green Slime",
+      "exported_at": "<stamp>"
+    },
+    {
+      "id": "hero",
+      "type": "hero",
+      "name": "Hero",
+      "exported_at": "<stamp>"
+    }
+  ]
+}
