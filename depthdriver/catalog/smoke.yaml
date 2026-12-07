@@ -14,8 +14,6 @@ workflows:
   # The frames-2d case runs at strip size: 4 frames of 256x256 side by side
   # (cases.FRAMES_COUNT and the strip words in its prompt are the same 4).
   frames-2d: {size: [1024, 256]}
-  qwen-bf16: {skip: "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 case covers the Qwen rigging on the card."}
-  qwen-bf16-edit: {skip: "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 edit case covers the Qwen rigging on the card."}
 actions:
   # The picture actions name the canonical smoke object (the potion bottle of
   # cases.STILL_PROMPT) in the subject's Look, so the composed prompt a run
