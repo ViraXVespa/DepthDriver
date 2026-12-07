@@ -117,6 +117,20 @@ def _check_primitive(spec: object, where: str) -> dict:
             out[key] = _colour(out[key], where)
     if "width" in out:
         _num(out, "width", where)
+    coords: list[tuple[str, float]] = []
+    if shape in ("circle", "arc"):
+        coords = [("cx", out["cx"]), ("cy", out["cy"])]
+    elif shape == "rect":
+        coords = [("x", out["x"]), ("y", out["y"])]
+    elif shape == "line":
+        coords = [(k, out[k]) for k in ("x1", "y1", "x2", "y2")]
+    elif shape == "poly":
+        coords = [("point", v) for p in out["points"] for v in p]
+    elif shape == "text":
+        coords = [("x", out["x"]), ("y", out["y"])]
+    for key, value in coords:
+        if not 0.0 <= float(value) <= 96.0:
+            raise ValueError(f"{where}: {key}={value:g} sits outside the 96-unit grid (0 to 96)")
     return out
 
 
