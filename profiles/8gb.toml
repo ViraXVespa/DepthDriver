@@ -24,7 +24,7 @@ mesh = "Pixal3D measured 4,580 MiB. It needs front, left, back and right picture
 review = "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB."
 refine = "Left out: Hi3D, the smallest refine chain, peaked at 11,267 MiB."
 video = "Left out: Wan 2.2 5B measured 13,809 MiB."
-audio = "Stable Audio measured 1,830 MiB."
+audio = "Stable Audio measured 2,492 MiB."
 
 [offload]
 text_encoder = "cpu"

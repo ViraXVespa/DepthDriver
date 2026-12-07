@@ -591,8 +591,15 @@ def _check_tools() -> list[_Tool]:
     return [
         _Tool("check", "Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify.",
               _args(), _h_check),
-        _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. The counts split flags by author: vl_flagged counts the flags the VL review follow-up raised when its model answered No on a result (each entry also carries its review record — the three answers and the explanation). Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
+        _Tool("smoke_coverage", "Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. The counts split outstanding flags by author: vl_flagged counts the flags the VL review follow-up raised when its model answered No on a result (each entry also carries its review record — the three answers and the explanation). A note that carries a resolution has been addressed and no longer counts as flagged. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check.",
               _args(), _h_smoke_coverage),
+        _Tool("smoke_note_resolve", "Mark one smoke note done: you addressed what it pointed at. Say what was done — the fix, or the verdict that it is answered and why; without that account the resolve is refused. The note stays on its case as history with the resolution on it, and stops counting as flagged. Needs --write. Not for reading the notes, use smoke_coverage; not for the game's marks, use mark.",
+              _args("case", "note", "resolution",
+                    case=_str("the smoke case the note is on, as smoke_coverage rows name it (for example workflow:klein-base-4b)"),
+                    note=_str("the note's id, as smoke_coverage carries it"),
+                    resolution=_str("what was done about it"),
+                    by=_opt(_str("who resolved it"))),
+              _h_smoke_note_resolve),
     ]
 
 
@@ -617,6 +624,24 @@ def _h_smoke_coverage(server: "Server", args: dict) -> dict:
     for row in cov["workflows"] + cov["actions"]:
         row.pop("entry", None)
     return cov
+
+
+def _h_smoke_note_resolve(server: "Server", args: dict) -> dict:
+    """Resolve one smoke note (depthdriver.smoke.notes): the deliberate
+    close-out for a flag a person left. Machine state, not game state,
+    like smoke_coverage — the notes live beside this machine's ledger."""
+    server._need_write()
+    from depthdriver.smoke import notes as smoke_notes
+
+    doc = smoke_notes.load()
+    note = smoke_notes.resolve(doc, args["case"], args["note"],
+                               resolution=args["resolution"],
+                               by=args.get("by") or server.by)
+    smoke_notes.save(doc)
+    return {"case": args["case"], "note": note,
+            "notes": smoke_notes.for_case(doc, args["case"]),
+            "flagged": smoke_notes.flagged_count(doc),
+            "resolved": smoke_notes.resolved_count(doc)}
 
 
 def _job_tools() -> list[_Tool]:

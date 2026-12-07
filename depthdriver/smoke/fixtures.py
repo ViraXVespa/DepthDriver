@@ -5,6 +5,9 @@ sweep, generic, and chosen so the verdicts have something to measure.
   get a picture whose colourfulness is known, so a grayscale output is a
   finding, not an opinion. Its content is known exactly (CARD_SHAPES,
   CARD_COLOURS), so the review case's answer can be checked against it.
+  `card512` / `card1024` are the same card drawn at those sizes, for the
+  repaints that come back at the size they were fed and work far under
+  it if fed the small card.
 - `noised_card` — the same card with gaussian noise over it at a known
   level (NOISE_SIGMA). The denoise case feeds this, never the clean card:
   denoising a clean picture proves almost nothing, while the card's flat
@@ -63,6 +66,23 @@ FIGURE = (235, 220, 200)
 CARD_SHAPES = ("square", "circle", "triangle", "rectangle")
 CARD_COLOURS = ("red", "blue", "yellow", "purple", "green")
 
+# Where each thing on the card sits, as fractions of the side (the centre
+# of each shape, points on the ground) — the spots the card judge reads a
+# repaint's colours from, at whatever size the repaint comes back.
+CARD_REGIONS = {
+    "square": [(0.246, 0.246)],
+    "circle": [(0.732, 0.303)],
+    "triangle": [(0.508, 0.807)],
+    "rectangle": [(0.762, 0.791)],
+    "background": [(0.5, 0.5), (0.06, 0.94), (0.96, 0.06)],
+}
+# The colour each region shows on the card as drawn — the target a
+# repaint case is judged against: the repaint must come back with the
+# card's own layout and colours (see the repaint cases in smoke/cases.py
+# for why the target is the card itself, not a changed card).
+CARD_REGION_COLOURS = {"square": "red", "circle": "blue", "triangle": "yellow",
+                       "rectangle": "purple", "background": "green"}
+
 
 def _card_image() -> Image.Image:
     im = Image.new("RGB", (SIZE, SIZE), (24, 120, 60))
@@ -74,9 +94,17 @@ def _card_image() -> Image.Image:
     return im
 
 
-def card(path: Path) -> Path:
+def card(path: Path, size: int = SIZE) -> Path:
+    """The test card, at `size`: the same shapes in the same places at
+    any size, so a case can feed it at the size its model works at (an
+    img2img repaint comes back at the size it was fed). The drawn sizes
+    are whole multiples of the base, so the nearest-neighbour scale is
+    pixel-exact."""
+    im = _card_image()
+    if size != SIZE:
+        im = im.resize((size, size), Image.NEAREST)
     path.parent.mkdir(parents=True, exist_ok=True)
-    _card_image().save(path)
+    im.save(path)
     return path
 
 
@@ -389,7 +417,10 @@ def figure_mesh(path: Path) -> Path:
 
 def build(folder: Path) -> dict[str, Path]:
     """Every fixture, written under `folder`; returns them by name."""
-    return {"card": card(folder / "card.png"), "noised_card": noised_card(folder / "noised-card.png"),
+    return {"card": card(folder / "card.png"),
+            "card512": card(folder / "card-512.png", 512),
+            "card1024": card(folder / "card-1024.png", 1024),
+            "noised_card": noised_card(folder / "noised-card.png"),
             "blocks": blocks(folder / "blocks.png"), "speckled": speckled(folder / "speckled.png"),
             "tones": tones(folder / "tones.png"), "fake": fake(folder / "fake.png"),
             "review": review(folder / "review.json"),
