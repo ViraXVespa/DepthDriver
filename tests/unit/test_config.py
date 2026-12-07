@@ -322,15 +322,17 @@ class Catalogs(unittest.TestCase):
         plan = [m for m in buildlist.spec()["milestones"] if m in heads]
         self.assertEqual(heads, plan + (["Not scheduled"] if "Not scheduled" in heads else []))
         # M10 has no work left (normal-maps, its last open item, is done), so it gets
-        # no group. M3 leads the list, and studio-drivers is the first entry of the
+        # no group. M3 leads the list, and reference-tools is the first entry of the
         # whole list. scunet-denoise is done and its workflow saved, and starter-model
         # is done (Klein picked, 2026-12-07), so both have left the remaining list
-        # entirely.
+        # entirely. studio-drivers has left it too: preview was the last unwired
+        # action, so every studio action is wired now.
         self.assertNotIn("### M10", rest)
-        self.assertTrue(rows[0].startswith("1. **Studio actions on the drivers**"), rows[0])
+        self.assertTrue(rows[0].startswith("1. **Reference-image tools (IPAdapter and similar)**"), rows[0])
         self.assertNotIn("(`scunet-denoise`", rest)
         self.assertNotIn("(`starter-model`", rest)
-        self.assertLess(rest.index("(`studio-drivers`"), rest.index("### M4"))
+        self.assertNotIn("(`studio-drivers`", rest)
+        self.assertLess(rest.index("(`reference-tools`"), rest.index("### M4"))
 
     def test_roadmap_orders_unscheduled_items_high_first(self):
         import re
@@ -392,7 +394,8 @@ class Catalogs(unittest.TestCase):
         # Milestone states are mechanical (see spec.yaml): planned = nothing
         # done, in-progress = some done and not all, done = all done. M1, M2
         # and M10 are done (their pieces all landed); M3 is in progress
-        # (studio-drivers still has unwired actions); M4 and M5 are in
+        # (studio-drivers is done — every action is wired — but
+        # reference-tools and the last estimates are still open); M4 and M5 are in
         # progress (their batches landed; deferred or single items remain);
         # M6 is done (tile-seam-pass was its last piece, confirmed once the
         # decode crop bug behind issue #128 was fixed); M7 and M8 are in
@@ -404,14 +407,14 @@ class Catalogs(unittest.TestCase):
                          ["In Progress", "Done", "In Progress", "In Progress", ""])
         self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
         states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
-        self.assertEqual(states["studio-drivers"], "in-progress")
+        self.assertNotIn("studio-drivers", states, "done items leave the open list")
         self.assertNotIn("picker-fit", states, "done items leave the open list")
         self.assertNotIn("mark-the-model", states)
         road = buildlist.roadmap_markdown()
         self.assertIn("| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker.", road)
         self.assertIn("| M10 | Current work that does not need a GPU:", road)
         self.assertIn("| In Progress |", road)
-        self.assertIn("(`studio-drivers`, roadmap only, in progress)", road)
+        self.assertIn("- [x] **Studio actions on the drivers** (`studio-drivers`, roadmap only)", road)
 
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
