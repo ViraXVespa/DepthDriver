@@ -36,7 +36,7 @@ MAX_LIMIT = 200
 # Picture tools that only look: they run read-only. Everything else under `img_`
 # writes a picture and needs --write, except the conditional ones in `_img_writes`.
 IMG_LOOK_ONLY = {"info", "probe", "count", "spans", "contrast", "ocr", "palette",
-                 "seams", "motion", "edges", "sharpness", "rim", "find"}
+                 "seams", "seam-proof", "motion", "edges", "sharpness", "rim", "find"}
 
 
 class _ParamsError(ValueError):
