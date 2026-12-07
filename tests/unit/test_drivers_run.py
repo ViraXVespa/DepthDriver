@@ -70,12 +70,17 @@ class Compose(Base):
 class Plan(Base):
     def test_still_has_no_pictures_and_a_seed(self):
         p = R.plan(self.game, "still", type_id="coin", step="art", seed=7)
-        self.assertEqual(p.workflow["id"], "qwen-int8")
+        self.assertEqual(p.workflow["id"], "klein-base-4b")
         self.assertFalse(W.by_class(p.api, "LoadImage"))
-        self.assertEqual(W.by_title(p.api, "DD:seed")[1]["inputs"]["seed"], 7)
-        enc = W.by_title(p.api, "DD:prompt")[1]["inputs"]
-        self.assertIn("One coin, centered.", enc["prompt"])
-        self.assertEqual(enc["resolution"], self.game.export["source_px"])
+        # Wherever the graph family keeps them (a KSampler/DD:seed "seed", or Flux's
+        # RandomNoise "noise_seed"; a "prompt" input, or CLIPTextEncode "text"), the
+        # seed and the composed prompt landed. Klein has no encode "resolution" —
+        # that was Qwen's alone.
+        seed_in = W.by_title(p.api, "DD:seed")[1]["inputs"]
+        self.assertEqual(next(seed_in[k] for k in ("seed", "noise_seed") if k in seed_in), 7)
+        texts = [n["inputs"][k] for n in p.api.values() for k in ("prompt", "text")
+                 if k in n["inputs"]]
+        self.assertTrue(any("One coin, centered." in t for t in texts))
 
     def test_edit_takes_pictures_in_order(self):
         p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png"), Path("b.png")], seed=1)
@@ -128,16 +133,25 @@ class Plan(Base):
     def test_settings_reach_a_still_workflow(self):
         p = R.plan(self.game, "still", type_id="coin", step="art",
                    settings={"seed": 11, "steps": 9, "strength": 0.5, "width": 96, "height": 96})
-        sampler = W.by_class(p.api, "KSampler")[0][1]
-        self.assertEqual((sampler["inputs"]["seed"], sampler["inputs"]["steps"]), (11, 9))
-        # A still run denoises from an empty latent, so it takes no strength: the saved value stays.
-        self.assertEqual(sampler["inputs"]["denoise"], 1.0)
-        # A square run size sets the Qwen encode resolution instead of the game's source_px (128).
-        self.assertEqual(W.by_title(p.api, "DD:prompt")[1]["inputs"]["resolution"], 96)
+        # Klein's Flux graph keeps the seed on RandomNoise and the steps on the
+        # scheduler; wherever they live, the settings landed.
+        inputs = [n["inputs"] for n in p.api.values()]
+        seed = next(i[k] for i in inputs for k in ("seed", "noise_seed") if k in i)
+        steps = next(i["steps"] for i in inputs if "steps" in i)
+        self.assertEqual((seed, steps), (11, 9))
+        # A still run denoises from an empty latent, so it takes no strength:
+        # no denoise input anywhere, and strength is not recorded as used.
+        self.assertFalse(any("denoise" in i for i in inputs))
+        self.assertNotIn("strength", p.used)
+        # The run size reaches the graph (the latent and the scheduler both carry it).
+        self.assertIn((96, 96), [(i["width"], i["height"]) for i in inputs
+                                 if "width" in i and "height" in i])
 
     def test_settings_strength_reaches_an_edit_workflow(self):
+        # Pinned to a workflow that takes a strength: the default edit (Klein) is a
+        # reference-latent graph with no denoise input, so strength has nowhere to go.
         p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")], seed=1,
-                   settings={"steps": 5, "strength": 0.6})
+                   workflow="sdxl-edit", settings={"steps": 5, "strength": 0.6})
         sampler = W.by_class(p.api, "KSampler")[0][1]
         self.assertEqual((sampler["inputs"]["steps"], sampler["inputs"]["denoise"]), (5, 0.6))
 
@@ -152,20 +166,24 @@ class Plan(Base):
         self.assertEqual((scale["width"], scale["height"]), (96, 48))
 
     def test_settings_seed_overrides_the_random_seed(self):
+        def seed_of(api):
+            inputs = W.by_title(api, "DD:seed")[1]["inputs"]
+            return next(inputs[k] for k in ("seed", "noise_seed") if k in inputs)
+
         a = R.plan(self.game, "still", type_id="coin", step="art", settings={"seed": 42})
         b = R.plan(self.game, "still", type_id="coin", step="art", settings={"seed": 42})
-        self.assertEqual(W.by_title(a.api, "DD:seed")[1]["inputs"]["seed"], 42)
-        self.assertEqual(W.by_title(b.api, "DD:seed")[1]["inputs"]["seed"], 42)
+        self.assertEqual(seed_of(a.api), 42)
+        self.assertEqual(seed_of(b.api), 42)
         explicit = R.plan(self.game, "still", type_id="coin", step="art", seed=7, settings={"seed": 42})
-        self.assertEqual(W.by_title(explicit.api, "DD:seed")[1]["inputs"]["seed"], 7)
+        self.assertEqual(seed_of(explicit.api), 7)
 
     def test_plan_records_the_settings_it_actually_used(self):
         p = R.plan(self.game, "still", type_id="coin", step="art",
                    settings={"seed": 11, "steps": 9, "strength": 0.5, "width": 96, "height": 96})
-        # The still workflow takes a seed and steps, but no strength or size: only what reached it is recorded.
-        self.assertEqual(p.used, {"seed": 11, "steps": 9})
+        # The still workflow takes a seed, steps and a size, but no strength: only what reached it is recorded.
+        self.assertEqual(p.used, {"seed": 11, "steps": 9, "width": 96, "height": 96})
         e = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")], seed=1,
-                   settings={"steps": 5, "strength": 0.6})
+                   workflow="sdxl-edit", settings={"steps": 5, "strength": 0.6})
         self.assertEqual(e.used, {"seed": 1, "steps": 5, "strength": 0.6})
 
     def test_plan_records_a_rolled_seed(self):
@@ -214,6 +232,20 @@ class Plan(Base):
         p = R.plan(self.game, "still", type_id="coin", step="art", mask=Path("m.png"), seed=1)
         self.assertEqual(p.uploads, [])
 
+    def test_wang_tile_plan_fills_both_materials_and_the_mask(self):
+        p = R.plan(self.game, "wang-tile", type_id="coin", step="art", workflow="wang-masked-edit",
+                   images=[Path("grass.png"), Path("stone.png")], mask=Path("mask-03.png"), seed=7,
+                   adjust="Where the mask is white the material is stone.")
+        self.assertEqual(p.workflow["id"], "wang-masked-edit")
+        self.assertEqual([u.name for u in p.uploads], ["grass.png", "stone.png", "mask-03.png"])
+        loaders = {n["inputs"]["image"] for _nid, n in W.by_class(p.api, "LoadImage")}
+        self.assertEqual(loaders, {"grass.png", "stone.png"})
+        mask_loader = W.by_class(p.api, "LoadImageMask")[0][1]
+        self.assertEqual(mask_loader["inputs"]["image"], "mask-03.png")
+        self.assertEqual(len(W.by_class(p.api, "SetLatentNoiseMask")), 1)
+        prompt = W.by_title(p.api, "DD:prompt")[1]["inputs"]["prompt"]
+        self.assertIn("stone", prompt)
+
     def test_unknown_setting_is_plain_words(self):
         with self.assertRaisesRegex(R.RunError, "unknown setting cfg"):
             R.plan(self.game, "still", type_id="coin", step="art", settings={"cfg": 7})
@@ -225,18 +257,89 @@ class Plan(Base):
                        "--set", "DD:seed.steps=8", "--dry-run"])
         self.assertEqual(rc, 0)
         doc = json.loads(out.getvalue())
-        sampler = [n for n in doc["api"].values() if n["class_type"] == "KSampler"][0]
-        self.assertEqual((sampler["inputs"]["seed"], sampler["inputs"]["steps"]), (4, 8))
+        # The --set landed on the seed node's steps widget, wherever the graph
+        # family keeps the seed (KSampler "seed", or Flux's RandomNoise "noise_seed").
+        seed_node = next(n for n in doc["api"].values()
+                         if n["inputs"].get("seed") == 4 or n["inputs"].get("noise_seed") == 4)
+        self.assertEqual(seed_node["inputs"]["steps"], 8)
 
     def test_cli_dry_run_steps_and_strength(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             rc = main(["run", "edit", "--game", str(self.root), "--type", "coin", "--step", "art",
-                       "--image", "a.png", "--seed", "1", "--steps", "9", "--strength", "0.6", "--dry-run"])
+                       "--image", "a.png", "--seed", "1", "--steps", "9", "--strength", "0.6",
+                       "--workflow", "sdxl-edit", "--dry-run"])
         self.assertEqual(rc, 0)
         doc = json.loads(out.getvalue())
         sampler = [n for n in doc["api"].values() if n["class_type"] == "KSampler"][0]
         self.assertEqual((sampler["inputs"]["steps"], sampler["inputs"]["denoise"]), (9, 0.6))
+
+
+class SizeWarning(Base):
+    def test_sdxl_at_a_quarter_of_its_pool_warns_and_still_runs_at_that_size(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                   size=(512, 512), seed=1)
+        self.assertEqual(len(p.warnings), 1)
+        self.assertIn("1024x1024", p.warnings[0])
+        self.assertIn("512x512", p.warnings[0])
+        latent = W.by_class(p.api, "EmptyLatentImage")[0][1]["inputs"]
+        self.assertEqual((latent["width"], latent["height"]), (512, 512))  # warned, not blocked
+
+    def test_sdxl_at_768_is_over_half_the_pool_and_silent(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                   size=(768, 768), seed=1)
+        self.assertEqual(p.warnings, [])
+
+    def test_exactly_half_the_pool_is_silent_and_just_under_warns(self):
+        half = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                      size=(1024, 512), seed=1)
+        self.assertEqual(half.warnings, [])
+        under = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                       size=(1024, 511), seed=1)
+        self.assertEqual(len(under.warnings), 1)
+
+    def test_a_settings_size_warns_too(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",
+                   settings={"width": 512, "height": 512}, seed=1)
+        self.assertEqual(len(p.warnings), 1)
+
+    def test_sd15_at_its_home_size_is_silent_and_below_it_warns(self):
+        home = R.plan(self.game, "still", type_id="coin", step="art", workflow="sd15",
+                      size=(512, 512), seed=1)
+        self.assertEqual(home.warnings, [])
+        below = R.plan(self.game, "still", type_id="coin", step="art", workflow="sd15",
+                       size=(256, 256), seed=1)
+        self.assertEqual(len(below.warnings), 1)
+        self.assertIn("512x512", below.warnings[0])
+
+    def test_a_model_with_no_recorded_pool_never_warns(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="zimage-turbo",
+                   size=(128, 128), seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (128, 128))  # the size did reach it
+        self.assertEqual(p.warnings, [])
+
+    def test_no_size_requested_is_silent(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl", seed=1)
+        self.assertEqual(p.warnings, [])
+
+    def test_a_size_the_workflow_does_not_take_is_dropped_not_warned_about(self):
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="sdxl-edit",
+                   images=[Path("a.png")], size=(512, 512), seed=1)
+        self.assertEqual(p.warnings, [])
+
+    def test_one_sided_size_has_no_total_to_compare(self):
+        self.assertIsNone(R.size_warning({"label": "X", "native_px": 1024}, {"width": 128}))
+        self.assertIsNone(R.size_warning({"label": "X"}, {"width": 128, "height": 128}))
+
+    def test_cli_dry_run_shows_the_warning_and_keeps_its_json_clean(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = main(["run", "still", "--game", str(self.root), "--type", "coin", "--step", "art",
+                       "--workflow", "sdxl", "--size", "512x512", "--seed", "4", "--dry-run"])
+        self.assertEqual(rc, 0)
+        json.loads(out.getvalue())  # stdout is still the filled prompt alone
+        self.assertIn("1024x1024", err.getvalue())
+        self.assertIn("512x512", err.getvalue())
 
 
 class Cancel(Base):

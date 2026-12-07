@@ -15,6 +15,14 @@
    ]
   }
  },
+ "2": {
+  "class_type": "TripleCLIPLoader",
+  "inputs": {
+   "clip_name1": "clip_l.safetensors",
+   "clip_name2": "clip_g.safetensors",
+   "clip_name3": "t5xxl_fp8_e4m3fn.safetensors"
+  }
+ },
  "4": {
   "class_type": "ModelSamplingSD3",
   "inputs": {
@@ -37,8 +45,8 @@
   "class_type": "CLIPTextEncode",
   "inputs": {
    "clip": [
-    "1",
-    1
+    "2",
+    0
    ],
    "text": ""
   }
@@ -47,8 +55,8 @@
   "class_type": "CLIPTextEncode",
   "inputs": {
    "clip": [
-    "1",
-    1
+    "2",
+    0
    ],
    "text": ""
   }

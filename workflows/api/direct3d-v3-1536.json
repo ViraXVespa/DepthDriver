@@ -6,44 +6,78 @@
   }
  },
  "2": {
-  "class_type": "Direct3DMeshPathClean",
+  "class_type": "Load3D",
   "inputs": {
-   "absolute_or_input_relative_path": "dd-input.glb"
+   "height": 1024,
+   "image": {
+    "camera_info": {
+     "cameraType": "perspective",
+     "fov": 35,
+     "position": {
+      "x": 0,
+      "y": 1,
+      "z": 3
+     },
+     "target": {
+      "x": 0,
+      "y": 1,
+      "z": 0
+     },
+     "zoom": 1
+    },
+    "image": "dd-input.png",
+    "mask": "dd-input.png",
+    "normal": "dd-input.png",
+    "recording": ""
+   },
+   "model_file": "dd-input.glb",
+   "width": 1024
   }
  },
  "3": {
-  "class_type": "Direct3DRefineFileClean",
+  "class_type": "Get3DComponents",
   "inputs": {
-   "accel_mode": "lossless",
-   "apg_eta": 0.0,
-   "apg_norm_threshold": 0.0,
-   "attention_backend": "efficient",
-   "cfg_skip_last_steps": 0,
-   "coarse_mesh_path": [
+   "model_3d": [
     "2",
-    0
-   ],
-   "dtype": "fp16",
-   "fdg_high_scale": 6.0,
+    6
+   ]
+  }
+ },
+ "4": {
+  "class_type": "Direct3DV3Refine",
+  "inputs": {
    "file_format": "glb",
+   "filename_prefix": "Direct3D-V3",
+   "fit_large_meshes": true,
    "guidance": 4.0,
-   "guidance_mode": "cfg",
+   "guidance_method": "cfg",
    "image": [
     "1",
     0
    ],
    "max_tokens": 150000,
-   "model": "wushuang98/Direct3D-V3",
-   "offline": true,
-   "output_prefix": "dd/direct3d-v3-1536",
+   "mesh": [
+    "3",
+    0
+   ],
    "resolution": 1536,
+   "save_file": false,
    "seed": 7,
-   "stage_mode": "single_stage",
-   "start_resolution": "1536",
-   "steps": 8,
-   "surface_extraction": "marching_cubes",
-   "token_fit": "shrink_to_fit",
-   "use_alpha": true
+   "sharp_edges": false,
+   "skip_guidance_last_steps": 0,
+   "speed": "lossless",
+   "start_from": "same as resolution",
+   "steps": 8
+  }
+ },
+ "5": {
+  "class_type": "SaveGLB",
+  "inputs": {
+   "filename_prefix": "dd/direct3d-v3-1536",
+   "mesh": [
+    "4",
+    0
+   ]
   }
  }
 }

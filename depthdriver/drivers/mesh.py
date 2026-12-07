@@ -130,15 +130,21 @@ def _tries(game, kind: str, dest: Path, stages, run_one, *, subject: str, step: 
     return report
 
 
-def run_mesh(game, *, subject: str, image: Path, type_id: str, step: str, gates: dict | None = None,
+def run_mesh(game, *, subject: str, image: Path | None = None, type_id: str, step: str, gates: dict | None = None,
              stages=None, seed: int = 3, workflow: str | None = None, client=None, dest: Path | None = None,
-             cancelled=None) -> dict:
+             cancelled=None, images: list[Path] | None = None) -> dict:
     """Picture to mesh through the stages until one passes; see the module docstring.
+
+    One picture (`image`) is the standard route; `images` sends several instead — the
+    multi-view layouts read front, left, back and right in workflow slot order.
 
     `cancelled` is a no-arg callable the run's wait polls: when it turns true the wait
     interrupts the run and raises `ComfyCancelled`, so a cancelled try keeps nothing."""
     from depthdriver.drivers import run as runner
 
+    plates = [Path(p) for p in images] if images else ([Path(image)] if image is not None else [])
+    if not plates:
+        raise ValueError("run_mesh needs a picture")
     dest = Path(dest or Path(game.wip) / "review" / f"{subject}-{step}")
     dest.mkdir(parents=True, exist_ok=True)
     if stages is None:
@@ -147,7 +153,7 @@ def run_mesh(game, *, subject: str, image: Path, type_id: str, step: str, gates:
 
     def one(index, widgets):
         p = runner.run(game, "mesh", client=client, dest=dest / f"turn-{index}-out", type_id=type_id, step=step,
-                       subject=subject, images=[Path(image)], seed=seed + index, workflow=workflow, set_widgets=widgets,
+                       subject=subject, images=plates, seed=seed + index, workflow=workflow, set_widgets=widgets,
                        cancelled=cancelled)
         return p.dest
 

@@ -114,13 +114,27 @@ SpriteKiln is GPL v3.0 — the patterns are ideas only, nothing is copied):
   forms can already show them. No workflow JSON is faked: authoring the
   real conditioning graph (which control/depth nodes, which model) is a
   decision to make at a real ComfyUI, not on paper.
+- **Built since (2026-12-07):** the workflow and the wired action. The
+  conditioning decision was made at the real ComfyUI, scored by the
+  checker: Z-Image Turbo with the Fun ControlNet Union patch, the guide
+  picture feeding the conditioning node directly (no preprocessor in the
+  graph), `DD:strength` as the conditioning strength with a saved default
+  of 1.0, and the latent at the guide's own size. On a clay test guide in
+  a raised-sword pose the redraw scored 90% silhouette overlap (a keep);
+  Canny edges of the guide scored 81%, a MoGe depth render 70%, and no
+  conditioning 17%. The studio action runs the loop for real: redraw,
+  check, redraw on failure with the better drawing kept.
 - **Unchanged:** `multi-angle-gen` and `flatanim`/`i2v` stay open. This
   design is the route they will take; they close when the real workflow
   runs on a real card, not when the design lands.
 
 ## Confirmation still needed (a real PC with a GPU)
 
-- The real guide-redraw workflow, built and run in ComfyUI with a real
-  model: does guide conditioning hold a pose across facings and frames?
+- ~~The real guide-redraw workflow, built and run in ComfyUI with a real
+  model: does guide conditioning hold a pose across facings and frames?~~
+  Done for a single facing 2026-12-07 (see "Built since" above): the
+  conditioning held the test guide's pose at 90% silhouette overlap.
+  Holding it across a subject's full facing set is the multi-angle-gen
+  confirmation, below.
 - Real guide renders from the 3D route (posed body, game camera, shadow
   layer) feeding that workflow end-to-end.

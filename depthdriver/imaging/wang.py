@@ -138,13 +138,14 @@ def mask_sheet(size: int, kind: str, feather: float = 0.0, columns: int | None =
     return atlas
 
 
-def preview(kind: str, first, second, cells: int = 6, cell: int = 32, feather: float = 0.0) -> Image.Image:
-    """A small map made of the set's tiles, so a person sees whether the tiles join: a fixed pattern of the second material."""
-    check_kind(kind)
+def _preview_masks(kind: str, cells: int) -> list[list[int]]:
+    """The mask of every cell of the preview map: a fixed pattern of the second material,
+    each cell's mask read the way a tile engine would pick it, so the joins are real joins."""
     grid = [[((x * 3 + y * 5) % 7) < 3 for x in range(cells + 1)] for y in range(cells + 1)]
     allowed = set(masks(kind))
-    out = Image.new("RGBA", (cells * cell, cells * cell), (0, 0, 0, 0))
+    rows = []
     for y in range(cells):
+        row = []
         for x in range(cells):
             if kind == "wang-corner-16":
                 m = (1 if grid[y][x] else 0) | (2 if grid[y][x + 1] else 0) | (4 if grid[y + 1][x + 1] else 0) | (8 if grid[y + 1][x] else 0)
@@ -159,7 +160,31 @@ def preview(kind: str, first, second, cells: int = 6, cell: int = 32, feather: f
                 m = (1 if here and n else 0) | (2 if here and e else 0) | (4 if here and s else 0) | (8 if here and w else 0)
                 if kind == "blob-47" and here:
                     m |= (16 if n and e else 0) | (32 if s and e else 0) | (64 if s and w else 0) | (128 if n and w else 0)
-            out.paste(tile(cell, kind, m if m in allowed else 0, first, second, feather), (x * cell, y * cell))
+            row.append(m if m in allowed else 0)
+        rows.append(row)
+    return rows
+
+
+def preview(kind: str, first, second, cells: int = 6, cell: int = 32, feather: float = 0.0) -> Image.Image:
+    """A small map made of the set's tiles, so a person sees whether the tiles join: a fixed pattern of the second material."""
+    check_kind(kind)
+    out = Image.new("RGBA", (cells * cell, cells * cell), (0, 0, 0, 0))
+    for y, row in enumerate(_preview_masks(kind, cells)):
+        for x, m in enumerate(row):
+            out.paste(tile(cell, kind, m, first, second, feather), (x * cell, y * cell))
+    return out
+
+
+def preview_tiles(kind: str, tiles: dict[int, Image.Image], cells: int = 6, cell: int = 32) -> Image.Image:
+    """The preview map pasted from tiles already made (a mask -> tile dict, as a masked-edit
+    run set produces), each scaled to the cell. Every tile the map needs must be present."""
+    check_kind(kind)
+    out = Image.new("RGBA", (cells * cell, cells * cell), (0, 0, 0, 0))
+    for y, row in enumerate(_preview_masks(kind, cells)):
+        for x, m in enumerate(row):
+            if m not in tiles:
+                raise ValueError(f"{kind} preview needs the tile for mask {m}")
+            out.paste(_material(tiles[m], cell), (x * cell, y * cell))
     return out
 
 

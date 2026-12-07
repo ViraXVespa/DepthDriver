@@ -2,7 +2,7 @@
     "id": "sd3",
     "revision": 0,
     "last_node_id": 9000,
-    "last_link_id": 10,
+    "last_link_id": 12,
     "nodes": [
         {
             "id": 1,
@@ -41,10 +41,7 @@
                     "name": "CLIP",
                     "type": "CLIP",
                     "slot_index": 0,
-                    "links": [
-                        1,
-                        2
-                    ]
+                    "links": null
                 },
                 {
                     "name": "VAE",
@@ -67,6 +64,72 @@
             "title": "CheckpointLoaderSimple"
         },
         {
+            "id": 2,
+            "type": "TripleCLIPLoader",
+            "pos": [
+                380,
+                40
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "clip_name1",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "clip_name1"
+                    }
+                },
+                {
+                    "name": "clip_name2",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "clip_name2"
+                    }
+                },
+                {
+                    "name": "clip_name3",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "clip_name3"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "CLIP",
+                    "type": "CLIP",
+                    "slot_index": 0,
+                    "links": [
+                        11,
+                        12
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "TripleCLIPLoader",
+                "dd_widgets": [
+                    "clip_name1",
+                    "clip_name2",
+                    "clip_name3"
+                ]
+            },
+            "widgets_values": [
+                "clip_l.safetensors",
+                "clip_g.safetensors",
+                "t5xxl_fp8_e4m3fn.safetensors"
+            ],
+            "title": "TripleCLIPLoader"
+        },
+        {
             "id": 4,
             "type": "ModelSamplingSD3",
             "pos": [
@@ -78,7 +141,7 @@
                 160
             ],
             "flags": {},
-            "order": 1,
+            "order": 2,
             "mode": 0,
             "inputs": [
                 {
@@ -128,7 +191,7 @@
                 160
             ],
             "flags": {},
-            "order": 2,
+            "order": 3,
             "mode": 0,
             "inputs": [
                 {
@@ -197,7 +260,7 @@
                 160
             ],
             "flags": {},
-            "order": 3,
+            "order": 4,
             "mode": 0,
             "inputs": [
                 {
@@ -211,7 +274,7 @@
                 {
                     "name": "clip",
                     "type": "CLIP",
-                    "link": 1
+                    "link": 11
                 }
             ],
             "outputs": [
@@ -250,7 +313,7 @@
                 160
             ],
             "flags": {},
-            "order": 4,
+            "order": 5,
             "mode": 0,
             "inputs": [
                 {
@@ -264,7 +327,7 @@
                 {
                     "name": "clip",
                     "type": "CLIP",
-                    "link": 2
+                    "link": 12
                 }
             ],
             "outputs": [
@@ -303,7 +366,7 @@
                 160
             ],
             "flags": {},
-            "order": 5,
+            "order": 6,
             "mode": 0,
             "inputs": [
                 {
@@ -423,7 +486,7 @@
                 160
             ],
             "flags": {},
-            "order": 6,
+            "order": 7,
             "mode": 0,
             "inputs": [
                 {
@@ -466,7 +529,7 @@
                 160
             ],
             "flags": {},
-            "order": 7,
+            "order": 8,
             "mode": 0,
             "inputs": [
                 {
@@ -499,7 +562,7 @@
                 180
             ],
             "flags": {},
-            "order": 8,
+            "order": 9,
             "mode": 0,
             "inputs": [],
             "outputs": [],
@@ -507,28 +570,12 @@
                 "Node name for S&R": "MarkdownNote"
             },
             "widgets_values": [
-                "Authored for DepthDriver's Stable Diffusion setup; not run yet (Untested). Open it in ComfyUI, run it once, then mark it Working or Broken. No reference pictures. The checkpoint file carries its own text encoders."
+                "Authored for DepthDriver's Stable Diffusion setup; not run yet (Untested). Open it in ComfyUI, run it once, then mark it Working or Broken. No reference pictures. Split build: the checkpoint carries the diffusion model and the VAE; the three text encoders (clip_l, clip_g and t5xxl fp8) load separately from the text_encoders folder."
             ],
             "title": "How this workflow runs"
         }
     ],
     "links": [
-        [
-            1,
-            1,
-            1,
-            6,
-            1,
-            "CLIP"
-        ],
-        [
-            2,
-            1,
-            1,
-            7,
-            1,
-            "CLIP"
-        ],
         [
             3,
             4,
@@ -592,6 +639,22 @@
             4,
             0,
             "MODEL"
+        ],
+        [
+            11,
+            2,
+            0,
+            6,
+            1,
+            "CLIP"
+        ],
+        [
+            12,
+            2,
+            0,
+            7,
+            1,
+            "CLIP"
         ]
     ],
     "groups": [],

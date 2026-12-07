@@ -1,0 +1,138 @@
+# Live smoke runs (`dd smoke`)
+
+A smoke run checks, one component at a time, that everything is rigged up
+properly for generation: it runs real workflows and real studio actions through
+DepthDriver's own machinery against a real ComfyUI, and judges what comes back
+with the checkers DepthDriver already has. Nobody has to eyeball the outputs
+for the run to mean something.
+
+It exists because of a bug nothing caught: the seamless-tile decode cropped
+the wrong axes, tiles came out grayscale with their height unpadded, and every
+existing check still passed — nothing measured the pictures. A smoke case
+measures them.
+
+## Running it
+
+```
+dd smoke                # run every case that is missing or stale
+dd smoke --all          # run every case, fresh passes included
+dd smoke klein-base-4b tile   # named cases only (a workflow id, or an action name)
+dd smoke --coverage     # print the coverage report; run nothing
+```
+
+`dd smoke` is a local tool, not a CI job: run it when the studio and the card
+are otherwise idle. It goes one case at a time, waits politely while the
+ComfyUI queue is busy (it never interrupts a studio session), and writes each
+result to the ledger as it finishes — stop it halfway and the finished cases
+still count. A case that passed is not re-run while it is fresh; `--force`
+re-runs anyway.
+
+Before running, the sweep orders its cases by model footprint: cases that
+share a base model run together (and, inside a group, cases that share their
+auxiliary models — VAE, encoders, ControlNet patches), so the card is not
+unloading and reloading weights case by case. The order depends only on each
+case's own footprint, so filtering to the missing or stale cases keeps their
+relative order — an interrupted sweep resumes where the ordering left off,
+never re-scrambled. The run summary reports how many base-model swaps the
+ordering actually caused, against what the selection order would have cost.
+
+Runs happen in a scratch game DepthDriver builds for itself from the starter
+template, so a smoke run never touches a real game's subjects. The pictures it
+feeds in (a colour test card, a mask, a guide silhouette, a small mesh) are
+synthetic and made fresh each sweep.
+
+## The watch: smoke in the background (`dd smoke --watch`)
+
+```
+dd smoke --watch                    # resident; Ctrl-C stops
+dd smoke --watch --idle-seconds 300 # a longer quiet window before starting
+```
+
+The watch is the long-running form: it stays resident on the machine that
+hosts ComfyUI and works through the owed cases (never run, stale, failed,
+interrupted) whenever nothing else is using the card, so coverage fills in
+on its own while the machine would otherwise sit idle.
+
+- **Idle-gated starts.** A case starts only after ComfyUI has been
+  continuously quiet — empty queue, and no new foreign prompts appearing in
+  history — for a whole idle window (150 seconds by default). The gate
+  applies at startup and after every yield. Between two of its own cases,
+  when nothing foreign was seen, it goes straight on.
+- **Yield, never fight.** While a case runs, the watch keeps an eye on the
+  queue and the history. Any prompt it did not submit itself is foreign
+  work: the case's own prompt is interrupted, the models are freed so the
+  other work starts with a clean card, and the case is recorded as
+  **interrupted** — a verdict of its own, distinct from fail. Nothing was
+  proven, so the case simply goes back to owed and runs again after the
+  next quiet window. The watch never interrupts, deletes or otherwise
+  touches a job it did not submit: a cancel is only ever allowed to fire
+  while one of the watch's own prompts is the running one.
+- **Status in plain words.** The watch says what it is doing as it goes:
+  waiting (and why), how long until it resumes, which case is running, and
+  when it has yielded. When nothing is owed it says so and checks again
+  later — new cases appear on their own when a model or workflow changes.
+- **One watch per machine.** A lock file (`smoke-watch.lock`, beside the
+  ledger) names the holder's pid; a second watch refuses, in words that
+  name the holder. A lock whose pid no longer exists is stale and is
+  taken over.
+- **Clean stops.** Ctrl-C (SIGINT) or SIGTERM stops the watch: the case
+  in flight is interrupted the same way a yield interrupts it, every
+  finished case is already in the ledger, and the lock is released.
+
+To run it in the background, start it detached with its output going to a
+log file — on Windows, a scheduled task running
+`python dd.py smoke --watch` with output redirected works well, and the
+log plus `dd smoke --coverage` are how you see what it has been doing.
+Stop it by ending that task or process (or deleting nothing: a stopped
+watch leaves a stale lock the next start takes over).
+
+## Cases
+
+Cases come from the catalogs, so coverage is automatic:
+
+- **Every saved workflow gets a case.** It runs the workflow through the run
+  driver at the smallest sane size that does not change what is being tested
+  (a model with a recorded native pool runs at that pool; anything else that
+  takes a size runs at 512). A workflow with no saved file has no case — the
+  coverage report lists it as missing, like the Build list does.
+- **Actions get cases where a workflow case does not cover the action's own
+  wiring** — registration, seam measurement, the tileset a Wang run writes,
+  the keep rules. Those are declared by hand in
+  `depthdriver/catalog/smoke.yaml`, one data file, next to the other catalogs.
+  The same file holds per-workflow overrides (a size, a skip with its reason).
+
+## Verdicts
+
+Each case ends in one of these verdicts:
+
+- **pass** — the run finished and the output passed its checks.
+- **fail** — the run failed, or the output failed a check, with the reason in
+  plain words.
+- **unjudged** — the run finished and saved output, but no automatic check
+  judges that kind of output yet (sound, today). An unjudged case says so;
+  it never counts as covered.
+- **interrupted** — the watch stopped the run on purpose (other work
+  arrived, or the watch itself was stopped). Nothing was proven; the case
+  goes back to owed. Only a watch run can end this way.
+
+Picture checks reuse what exists: the output decodes, its dimensions are what
+was asked for, it is not blank, and its mean saturation clears a floor when
+colour is expected — the grayscale bug is the founding example. Tiles add the
+seam score, guide redraws add the guide checker, meshes are parsed and
+measured with the one-body judge's numbers recorded. Every verdict carries
+its `notProven` list: a passing smoke proves the rigging works, never that a
+picture looks right.
+
+## The ledger and coverage
+
+Results live in `smoke.json` beside this machine's host file (never in a
+repo): per case, the time, the machine, the verdict, the key measurements,
+the wall time, the peak VRAM when the poll completed, and a fingerprint of
+what was tested — the workflow file, its catalog row and the case definition.
+
+A case is **stale** when its fingerprint no longer matches what is on disk:
+the workflow changed, the catalog row changed, or the case definition
+changed since its last pass. `dd smoke --coverage` (and the MCP
+`smoke_coverage` tool) report, per workflow, per action and per model:
+covered, failed, unjudged, stale, never run, or no case — so implementing a
+new model and seeing exactly what is untested is the same screen.

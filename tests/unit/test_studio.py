@@ -16,6 +16,24 @@ from tests.helpers import REPO, cleanup, fresh_game
 from tests.walk import Walk
 
 
+def _tower_glb(path):
+    """A one-body strip mesh that passes the mesh checks (the _strip_glb shape)."""
+    import numpy as np
+
+    from depthdriver.mesh import glb
+
+    pts = []
+    for i in range(10):
+        pts.append((0.0, (i + 0.5) / 10, 0.0))
+        pts.append((0.1, (i + 0.5) / 10, 0.0))
+    faces = []
+    for i in range(9):
+        a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+        faces.append((a, b, c))
+        faces.append((b, d, c))
+    glb.write_glb(path, np.array(pts, dtype=np.float32), np.array(faces, dtype=np.uint64))
+
+
 class FakeComfy:
     """A ComfyUI server that answers at once and writes one small PNG per run."""
 
@@ -45,6 +63,63 @@ class FakeComfy:
         return [path]
 
 
+class MeshFakeComfy(FakeComfy):
+    """FakeComfy plus the mesh runs: a mesh or refine save writes a real one-body .glb,
+    and a review run answers with a passing checklist, so body, edit and smooth can run
+    end to end without a GPU."""
+
+    def queue(self, graph):
+        self.graph = graph
+        return super().queue(graph)
+
+    def wait(self, prompt_id, timeout=1200, poll=5, cancelled=None):
+        graph = getattr(self, "graph", {}) or {}
+        # Queued graphs arrive with their titles stripped; the review save node is the
+        # SaveText fed from the generator's first (reply) output, not its thinking output.
+        save = next((nid for nid, n in graph.items()
+                     if n.get("class_type") == "SaveText"
+                     and isinstance((n.get("inputs") or {}).get("text"), list)
+                     and (n["inputs"]["text"] or [None, 1])[1] == 0), None)
+        if save is not None:
+            import re
+
+            prompt = next((str((n.get("inputs") or {}).get("prompt") or "")
+                           for n in graph.values() if n.get("class_type") == "TextGenerateV2"), "")
+            asked = re.findall(r"(?m)^- ([a-z0-9_-]+):", prompt)
+            checks = [{"id": c, "pass": True} for c in asked or
+                      ("one_thing", "magenta", "no_text", "no_border", "facing", "scale", "attachment")]
+            return {"prompt_id": prompt_id, "outputs": {save: {"text": [json.dumps({"checks": checks})]}}}
+        return {"prompt_id": prompt_id, "outputs": {}}
+
+    def save_all(self, item, folder, keys=("images",)):
+        if "3d" in keys:
+            folder.mkdir(parents=True, exist_ok=True)
+            self.runs += 1
+            path = folder / f"fake-{self.runs}.glb"
+            _tower_glb(path)
+            return [path]
+        return super().save_all(item, folder, keys)
+
+
+class GuideComfy(FakeComfy):
+    """Answers guide-redraw runs with drawings of the guide checker's test figure:
+    `failures` displaced-limb drawings first (the checker refuses those), then the
+    figure itself, which keeps its guide."""
+
+    def __init__(self, failures=0):
+        super().__init__()
+        self.failures = failures
+
+    def save_all(self, item, folder, keys=("images",)):
+        from tests.unit.test_guidecheck import _figure
+
+        folder.mkdir(parents=True, exist_ok=True)
+        self.runs += 1
+        path = folder / f"fake-{self.runs}.png"
+        _figure(128, limb_dy=40 if self.runs <= self.failures else 0).save(path)
+        return [path]
+
+
 class SlowComfy(FakeComfy):
     """A run that never finishes on its own: its wait polls the cancelled callback, like
     Client.wait does, and raises ComfyCancelled (after noting the interrupt) when it turns true."""
@@ -68,8 +143,80 @@ class SlowComfy(FakeComfy):
 
 
 def _queued_prompt(graph):
-    return next(n["inputs"]["prompt"] for n in graph.values()
-                if isinstance(n, dict) and "prompt" in (n.get("inputs") or {}))
+    # The filled prompt lands in the input named "prompt" on some encoders
+    # (Qwen's) and "text" on others (Flux's CLIPTextEncode); the positive
+    # encode is the first of its kind in the graph.
+    for key in ("prompt", "text"):
+        for n in graph.values():
+            if isinstance(n, dict) and key in (n.get("inputs") or {}):
+                return n["inputs"][key]
+    raise AssertionError("no prompt input in the queued graph")
+
+
+def figure(path, shift=0):
+    """A plain figure on the flat magenta field the checklists ask for: head, torso,
+    two legs. `shift` moves the whole figure right, for source-match drift."""
+    from PIL import Image
+
+    im = Image.new("RGB", (200, 300), (199, 30, 191))
+    px = im.load()
+
+    def box(x0, x1, y0, y1):
+        for x in range(x0 + shift, x1 + shift):
+            for y in range(y0, y1):
+                px[x, y] = (235, 200, 180)
+
+    box(88, 112, 20, 60)
+    box(75, 125, 60, 150)
+    box(80, 95, 150, 290)
+    box(105, 120, 150, 290)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path)
+    return path
+
+
+class ReviewComfy(FakeComfy):
+    """A ComfyUI fake that answers vision asks. It reads the check ids out of the
+    queued review graph's prompt and passes them all, except the ids `fail` maps
+    to a marker in the asked picture's name. A describe ask gets a description.
+    Any other run (an edit) saves a silhouette shifted right, so a tune's turns
+    drift from their source picture."""
+
+    def __init__(self):
+        super().__init__()
+        self.fail: dict[str, set[str]] = {}
+
+    def wait(self, prompt_id, timeout=1200, poll=5, cancelled=None):
+        graph = self.queued[int(prompt_id.rsplit("-", 1)[1]) - 1]
+        by_class = {}
+        for nid, node in graph.items():
+            if isinstance(node, dict):
+                by_class.setdefault(node.get("class_type"), (nid, node))
+        ask_node = by_class.get("TextGenerateV2")
+        if ask_node is None:
+            return {"outputs": {}}
+        text = str(ask_node[1].get("inputs", {}).get("prompt") or "")
+        save_id = by_class["SaveText"][0]
+        if "description is one sentence" in text:
+            reply = json.dumps({"description": "One figure, full body, facing the camera.",
+                                "body": ["upright, arms at its sides"], "traits": ["dark hair"]})
+            return {"outputs": {save_id: {"text": [reply]}}}
+        image = str((by_class.get("LoadImage") or (None, {}))[1].get("inputs", {}).get("image") or "")
+        fail = set()
+        for marker, ids in self.fail.items():
+            if marker in image:
+                fail |= ids
+        ids = [line[2:].split(":", 1)[0].strip() for line in text.splitlines()
+               if line.startswith("- ") and ": Fail if:" in line]
+        checks = [{"id": cid, "pass": cid not in fail, "reason": "fake miss" if cid in fail else ""}
+                  for cid in ids]
+        reply = json.dumps({"verdict": "fail" if fail else "pass", "checks": checks})
+        return {"outputs": {save_id: {"text": [reply]}}}
+
+    def save_all(self, item, folder, keys=("images",)):
+        folder.mkdir(parents=True, exist_ok=True)
+        self.runs += 1
+        return [figure(folder / f"fake-edit-{self.runs}.png", shift=30)]
 
 
 class PracticeWalk(unittest.TestCase):
@@ -290,19 +437,32 @@ class Guards(unittest.TestCase):
         api = make_api(self.game, False)
         w = Walk(api, "real")
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        # Reference is wired in real mode (M4): the job starts and refuses plainly
+        # because this subject has no picture yet — no "Not set up yet".
         code, out = w.call("POST", "/jobs", {"cmd": "reference", "subject": "gold", "step": "start", "args": {}})
-        self.assertEqual(code, 501)
-        self.assertEqual(out["not_wired"], "action:reference")
-        self.assertIn("Not set up yet", out["error"])
+        self.assertEqual(code, 400)
+        self.assertIn("needs a picture", out["error"])
         unwired = [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]]
-        self.assertIn("reference", unwired)
+        self.assertNotIn("reference", unwired)
         self.assertNotIn("export", unwired)
+        self.assertNotIn("tile", unwired)
+        self.assertNotIn("wang", unwired)
+        self.assertNotIn("guide-redraw", unwired)
+        self.assertIn("sound", unwired)
         # Export is real in M1: with every step approved it writes the game contract.
         w.finish("gold", "start")
         w.fill("gold", w.row("gold", "art"))
         doc = api.b.store.load("gold")
         doc["sections"]["stats"]["data"] = {"value": 3}
-        doc.setdefault("studio", {}).setdefault("steps", {}).update({s: {"done_at": "2026-01-01T00:00:00"} for s in ("art", "stats")})
+        doc.setdefault("studio", {}).setdefault("steps", {})["art"] = {"done_at": "2026-01-01T00:00:00"}
+        api.b.store.save(doc, propagate=False)
+        # An action nobody has ported yet still answers "Not set up yet" in real mode.
+        code, out = w.call("POST", "/jobs", {"cmd": "sound", "subject": "gold", "step": "stats", "args": {}})
+        self.assertEqual(code, 501)
+        self.assertEqual(out["not_wired"], "action:sound")
+        self.assertIn("Not set up yet", out["error"])
+        doc = api.b.store.load("gold")
+        doc.setdefault("studio", {}).setdefault("steps", {})["stats"] = {"done_at": "2026-01-01T00:00:00"}
         api.b.store.save(doc, propagate=False)
         job = w.run("gold", "export", "export", {})
         self.assertEqual(job["status"], "done", job)
@@ -584,6 +744,101 @@ class Guards(unittest.TestCase):
         self.assertEqual(w.bad, [])
         self.assertTrue(job["result"]["ok"], job)
 
+    def _approved_picture(self, api, w, name):
+        rel = self._silhouette_picture(api, name)
+        self.assertEqual(w.judge("hero", rel, "approved"), 200)
+        return rel
+
+    def test_body_builds_a_mesh_from_the_approved_front_picture(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._approved_picture(api, w, "hero-front.png")
+        self.assertNotIn("body", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("body", w.row("hero", "body")["not_ready"])
+        job = w.run("hero", "body", "body", {"mesh": "hunyuan"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body.glb"), job)
+        self.assertIn("mesh", {s["kind"] for s in w.pics("hero", "body")})
+
+    def test_body_refuses_without_an_approved_front_picture(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        code, out = w.call("POST", "/jobs", {"cmd": "body", "subject": "hero", "step": "body",
+                                             "args": {"mesh": "hunyuan"}})
+        self.assertEqual(code, 409, out)
+        self.assertIn("front picture", out["error"])
+
+    def test_body_multi_view_uses_the_four_pictures_it_is_given(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        args = {"mesh": "hunyuan-mv"}
+        for view in ("front", "left", "back", "right"):
+            args[view] = self._silhouette_picture(api, f"hero-{view}.png")
+        job = w.run("hero", "body", "body", args)
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body.glb"), job)
+
+    def test_edit_draws_the_change_and_refines_the_mesh(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._approved_picture(api, w, "hero-front.png")
+        rel = self._strip_glb(api, "hero-body.glb")
+        self.assertEqual(w.judge("hero", rel, "approved"), 200)
+        self.assertNotIn("edit", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        job = w.run("hero", "edit", "body", {"text": "A red hat."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertTrue(job["result"]["still"].endswith(".png"), job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body-next.glb"), job)
+
+    def test_edit_can_refine_with_direct3d(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._approved_picture(api, w, "hero-front.png")
+        rel = self._strip_glb(api, "hero-body.glb")
+        self.assertEqual(w.judge("hero", rel, "approved"), 200)
+        job = w.run("hero", "edit", "body", {"text": "A red hat.", "refiner": "direct3d"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body-next.glb"), job)
+
+    def test_smooth_makes_and_tunes_the_four_views_then_builds(self):
+        recipe = self.root / "depthdriver" / "recipes" / "hero"
+        recipe.mkdir(parents=True, exist_ok=True)
+        (recipe / "body.yaml").write_text(
+            "schema: dd.recipe/1\nrole: isolated\nprompt: A hero in a plain stance.\nnegative: extra people\n"
+            "views:\n"
+            "  front: {prompt: 'Facing the camera.', role: isolated}\n"
+            "  left: {prompt: 'The left side.', role: isolated}\n"
+            "  right: {prompt: 'The right side.', role: isolated}\n"
+            "  back: {prompt: 'Back to the camera.', role: isolated}\n", encoding="utf-8")
+        api = make_api(load_game(self.root), False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self.assertNotIn("smooth", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        job = w.run("hero", "smooth", "body", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertEqual(job["result"]["tuned"],
+                         {"front": "pass", "left": "pass", "right": "pass", "back": "pass"}, job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body.glb"), job)
+
     def _clip_frames(self, api, clip, count=4):
         from PIL import Image
 
@@ -791,8 +1046,12 @@ class Guards(unittest.TestCase):
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(job["result"]["adjusted"]["settings"], {"seed": 42, "steps": 9})
         self.assertEqual(len(fake.queued), 1)
-        sampler = [n for n in fake.queued[0].values() if n.get("class_type") == "KSampler"][0]
-        self.assertEqual((sampler["inputs"]["seed"], sampler["inputs"]["steps"]), (42, 9))
+        # Wherever the sampler family keeps them (KSampler seed/steps, or Flux's
+        # RandomNoise noise_seed + scheduler steps), the adjusted values landed.
+        inputs = [n["inputs"] for n in fake.queued[0].values() if isinstance(n, dict)]
+        seed = next(i[k] for i in inputs for k in ("seed", "noise_seed") if k in i)
+        steps = next(i["steps"] for i in inputs if "steps" in i)
+        self.assertEqual((seed, steps), (42, 9))
         # The seed and the settings that reached the workflow are on the job and on the result.
         self.assertEqual(job["result"]["used"],
                          [{"path": job["result"]["outs"][0], "seed": 42, "settings": {"steps": 9}}])
@@ -889,6 +1148,212 @@ class Guards(unittest.TestCase):
         self.assertFalse(simulate_on({}))
 
 
+class Tiles(unittest.TestCase):
+    """M6 in real mode: the tile action runs the tile workflow and measures the seam; the
+    wang action paints one masked-edit tile per mask from two approved materials and packs
+    the sheet (plus the Godot TileSet for the terrain layouts)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _coin_art_open(self, api, w):
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+
+    def _set_tiles_table(self, api, rows):
+        doc = api.b.store.load("gold")
+        doc["sections"]["art"]["data"]["tiles"] = rows
+        api.b.store.save(doc, propagate=False)
+
+    def _approved_material(self, api, w, piece):
+        job = w.run("gold", "tile", "art", {"kind": piece})
+        self.assertEqual(job["status"], "done", job)
+        rel = job["result"]["added"][0]["path"]
+        self.assertEqual(w.judge("gold", rel, "approved"), 200)
+        return rel
+
+    def test_tile_runs_in_real_mode_and_reports_its_seam(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self.assertNotIn("tile", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("tile", w.row("gold", "art")["not_ready"])
+        job = w.run("gold", "tile", "art", {"kind": "floor"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        # The fake's flat picture wraps perfectly, and the verdict rides in the result.
+        self.assertEqual(job["result"]["seam"]["verdict"], "ok", job)
+        classes = {n.get("class_type") for n in api.b.comfy_client.queued[0].values()}
+        self.assertIn("DDSeamlessTileModel", classes)
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual([s["path"] for s in stills], [job["result"]["added"][0]["path"]])
+
+    def test_tile_records_the_material_name_the_table_gives_its_piece(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self._set_tiles_table(api, [{"piece": "floor", "name": "grass", "seamless": True}])
+        job = w.run("gold", "tile", "art", {"kind": "floor"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["added"][0]["material"], "grass", job)
+
+    def test_wang_paints_every_tile_and_packs_the_sheet_and_tileset(self):
+        api = make_api(self.game, False)
+        fake = FakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self._set_tiles_table(api, [{"piece": "floor", "name": "grass", "seamless": True},
+                                    {"piece": "path", "name": "stone", "seamless": True}])
+        self._approved_material(api, w, "floor")
+        self._approved_material(api, w, "path")
+        self.assertNotIn("wang", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        runs_before = len(fake.queued)
+        job = w.run("gold", "wang", "art", {"kind": "wang-corner-16", "from": "grass", "to": "stone",
+                                            "size": "64", "layout": "both"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual((job["result"]["tiles"], job["result"]["columns"]), (16, 4), job)
+        # One masked-edit run per tile of the set, each carrying its mask and both materials.
+        wang_graphs = fake.queued[runs_before:]
+        self.assertEqual(len(wang_graphs), 16)
+        for graph in wang_graphs:
+            classes = {n.get("class_type") for n in graph.values()}
+            self.assertIn("SetLatentNoiseMask", classes)
+        self.assertEqual(sum(1 for name in fake.uploaded if name.startswith("mask-")), 16)
+        sheet = self.root / job["result"]["added"][0]["path"]
+        self.assertTrue(sheet.is_file(), job)
+        from PIL import Image
+
+        with Image.open(sheet) as im:
+            self.assertEqual(im.size, (4 * 64, 4 * 64))
+        tres = self.root / job["result"]["tileset"]
+        self.assertTrue(tres.is_file(), job)
+        self.assertIn("terrain_set_0/mode = 1", tres.read_text(encoding="utf-8"))
+
+    def test_wang_refuses_until_both_materials_are_approved(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        job = self._job_error(w, "wang", "gold", "art", {"kind": "wang-corner-16", "from": "grass",
+                                                         "to": "stone", "size": "64", "layout": "sheet"})
+        self.assertIn("No approved seamless tile", job["error"])
+
+    def _job_error(self, w, cmd, sid, step, args):
+        import time
+
+        code, job = w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step, "args": args})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["status"], "error", job)
+        return job
+
+    def test_wang_seamless_kind_is_the_first_material_alone(self):
+        api = make_api(self.game, False)
+        fake = FakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._coin_art_open(api, w)
+        self._set_tiles_table(api, [{"piece": "floor", "name": "grass", "seamless": True},
+                                    {"piece": "path", "name": "stone", "seamless": True}])
+        self._approved_material(api, w, "floor")
+        self._approved_material(api, w, "path")
+        runs_before = len(fake.queued)
+        job = w.run("gold", "wang", "art", {"kind": "seamless", "from": "grass", "to": "stone",
+                                            "size": "64", "layout": "sheet"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["tiles"], 1, job)
+        self.assertEqual(len(fake.queued), runs_before, "a seamless set paints no masked tiles")
+
+
+class GuideRedraw(unittest.TestCase):
+    """The guide loop in real mode: the action runs the guide-redraw workflow over the
+    guide, checks the drawing with the real guide checker, and redraws on failure — a new
+    seed each time, the better drawing kept, the worse one discarded, never warped.
+    Driven through body_for with a real Job (the practice loop's pattern), because the
+    fixture's steps do not list the action."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _run(self, failures):
+        from depthdriver.core.jobs import Job
+
+        api = make_api(self.game, False)
+        backend = api.b
+        fake = GuideComfy(failures=failures)
+        backend.comfy_client = fake
+        backend.create({"type": "hero", "name": "Hero"})
+        doc = backend.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("overrides", {})["animation"] = \
+            {"prompt": "a knight in crimson armor"}
+        backend.store.save(doc, propagate=False)
+        from tests.unit.test_guidecheck import _figure
+
+        gen = backend.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        guide_path = gen / "hero-guide.png"
+        _figure(128).save(guide_path)
+        args = {"image": backend.rel(guide_path), "facing": "down"}
+        job = Job("guide-redraw", "hero", args, gpu=True, simulated=False)
+        job.step = "animation"
+        res = backend.body_for("guide-redraw", "hero", args)(job)
+        return backend, fake, res
+
+    def test_redraw_keeps_the_drawing_that_keeps_its_guide(self):
+        backend, fake, res = self._run(failures=1)
+        self.assertTrue(res["ok"], res)
+        # The first drawing moved its arm, so it was redrawn; the second kept the guide.
+        self.assertEqual(res["attempts"], 2, res)
+        self.assertTrue(res["verify"]["ok"], res)
+        self.assertEqual(res["next"], "keep")
+        self.assertEqual(len(fake.queued), 2)
+        classes = {n.get("class_type") for n in fake.queued[0].values()}
+        self.assertIn("ZImageFunControlnet", classes)
+        self.assertIn("ModelPatchLoader", classes)
+        seeds = [next(n["inputs"]["seed"] for n in g.values() if n.get("class_type") == "KSampler")
+                 for g in fake.queued]
+        self.assertNotEqual(seeds[0], seeds[1], "a redraw is a new seed on the same guide")
+        # Only the kept drawing is registered; the refused one was discarded.
+        doc = backend.store.load("hero")
+        stills = [s for s in doc["studio"]["stills"] if s.get("cmd") == "guide-redraw"]
+        self.assertEqual([s["path"] for s in stills], [res["added"][0]["path"]])
+        self.assertEqual(len(res["added"]), 1)
+
+    def test_a_drawing_that_keeps_its_guide_is_kept_at_once(self):
+        _backend, fake, res = self._run(failures=0)
+        self.assertEqual(res["attempts"], 1, res)
+        self.assertTrue(res["verify"]["ok"], res)
+        self.assertEqual(res["next"], "keep")
+        self.assertEqual(len(fake.queued), 1)
+
+    def test_when_no_drawing_keeps_the_guide_the_best_is_kept_and_marked_redraw(self):
+        _backend, fake, res = self._run(failures=99)
+        self.assertEqual(res["attempts"], 3, res)
+        self.assertTrue(res["verify"]["fail"], res)
+        self.assertEqual(res["next"], "redraw")
+        self.assertEqual(len(res["added"]), 1, res)
+        self.assertEqual(len(fake.queued), 3)
+
+
 class CompileChain(unittest.TestCase):
     """S2: a subject's chain compiled into one ComfyUI workflow (practice mode: file work only)."""
 
@@ -910,8 +1375,11 @@ class CompileChain(unittest.TestCase):
         self.assertTrue(path.is_file())
         doc = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(doc["extra"]["dd_compiled"], ["body"])
-        titles = [n.get("title") for n in doc["nodes"]]
-        self.assertIn("DD:body.prompt", titles)
+        # The step's prompt stays fillable in the compiled workflow, under a
+        # DD: title (Qwen) or a dd_inputs key (Klein) depending on the graph.
+        names = {n.get("title") for n in doc["nodes"]} | {
+            k for n in doc["nodes"] for k in (n.get("properties") or {}).get("dd_inputs") or {}}
+        self.assertIn("DD:body.prompt", names)
         self.assertTrue(out["simulated"])
 
     def test_an_inserted_step_compiles_in_too(self):
@@ -937,7 +1405,7 @@ class CompileChain(unittest.TestCase):
 
         backend = SimBackend(load_game(self.root))
         set_field(backend.store, "hero", "hero", "chain.edits",
-                  [{"op": "insert", "step": "seams", "kind": "wang", "to": "animation"}])
+                  [{"op": "insert", "step": "seams", "kind": "guide-redraw", "to": "animation"}])
         code, out = self.api.handle("POST", "/api/studio/subjects/hero/compile", {})
         self.assertEqual(code, 200, out)
         self.assertEqual([m["step"] for m in out["missing"]], ["seams"])
@@ -1303,9 +1771,12 @@ class Verify(unittest.TestCase):
         self.assertEqual(v["total"], len(v["pending"]))
         self.assertGreater(len(v["pending"]), 0)
         self.assertEqual({r["kind"] for r in v["pending"]}, {"workflow", "action", "kind"})
-        self.assertEqual([p["key"] for p in v["plan"]], ["stable-diffusion"],
-                         "the only repo plan item waiting for confirmation is Stable Diffusion: "
-                         "the MCP job control item left the list when its real-run cancel check passed")
+        self.assertEqual([p["key"] for p in v["plan"]], ["tune-source-match"],
+                         "the only repo plan item waiting for confirmation is auto-tune's source "
+                         "match (its full live tune run was never done; it joined the list "
+                         "2026-12-07 when the done rule was made consistent — the MCP job control "
+                         "item left the list when its real-run cancel check passed, and Stable "
+                         "Diffusion left it 2026-12-07 when the SD 3 split-build run confirmed)")
         for p in v["plan"]:
             self.assertTrue(p["title"] and p["about"] and p["how"], p)
         missing = {w["id"] for w in catalog.workflows() if catalog.workflow_state(w) == "missing"}
@@ -1520,6 +1991,145 @@ class Feedback(unittest.TestCase):
         code, after = self.w.call("GET", "/status")
         self.assertEqual(code, 200, after)
         self.assertEqual(after["marks"], before["marks"])
+
+
+class RealPictureChecks(unittest.TestCase):
+    """The M4 picture checks in real mode: review, correct, tune and reference run
+    on the review/tune drivers over a fake ComfyUI that answers vision asks."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.api = make_api(self.game, False)
+        self.fake = ReviewComfy()
+        self.api.b.comfy_client = self.fake
+        self.w = Walk(self.api, "real")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _hero_on_body(self):
+        self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
+        for row in self.w.subject("hero")["steps"]:
+            if row["id"] == "body":
+                break
+            if row["fields"]:
+                self.w.fill("hero", row)
+            self.w.finish("hero", row["id"])
+
+    def _picture(self, name="hero-start.png", shift=0):
+        path = figure(self.api.b.wip() / "gen" / name, shift=shift)
+        return self.api.b.rel(path)
+
+    def test_review_runs_and_writes_the_review_file(self):
+        self._hero_on_body()
+        pic = self._picture()
+        job = self.w.run("hero", "review", "body", {"image": pic, "role": "isolated"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["verdict"], "pass")
+        self.assertEqual(job["result"]["failed"], [])
+        review = self.root / job["result"]["review"]
+        self.assertTrue(review.is_file(), job)
+        doc = self.api.b.store.load("hero")
+        rows = self.api.b.reviews(doc)
+        self.assertEqual([r["verdict"] for r in rows], ["pass"])
+
+    def _run_check(self, sid, cmd, step, args):
+        """Run a picture-check job: a failing check ends the job as "failed" with the
+        result attached (the job system's reading of ok=False), which is the outcome
+        under test — not a job error."""
+        code, job = self.w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                                  "args": args, "ack_soft": True})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = self.w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertIn(job.get("status"), ("done", "failed"), job)
+        return job
+
+    def test_review_fail_is_a_result_not_a_job_error(self):
+        self._hero_on_body()
+        pic = self._picture()
+        self.fake.fail = {"hero-start": {"magenta"}}
+        job = self._run_check("hero", "review", "body", {"image": pic, "role": "isolated"})
+        self.assertIsNone(job["error"], job)
+        self.assertFalse(job["result"]["ok"])
+        self.assertEqual(job["result"]["verdict"], "fail")
+        self.assertEqual(job["result"]["failed"], ["magenta"])
+
+    def test_correct_patches_the_workflow_prompt(self):
+        self._hero_on_body()
+        pic = self._picture()
+        self.fake.fail = {"hero-start": {"magenta"}}
+        job = self._run_check("hero", "review", "body", {"image": pic, "role": "isolated"})
+        wf = self.api.b.wip() / "gen" / "still-wf.json"
+        wf.write_text(json.dumps({"nodes": [
+            {"id": 1, "type": "CLIPTextEncode", "title": "DD:prompt",
+             "properties": {"dd_widgets": ["text"], "dd_inputs": {"DD:prompt": "text"}},
+             "widgets_values": ["A hero."]},
+            {"id": 2, "type": "CLIPTextEncode", "title": "DD:negative",
+             "properties": {"dd_widgets": ["text"], "dd_inputs": {"DD:negative": "text"}},
+             "widgets_values": ["blurry"]},
+        ]}), encoding="utf-8")
+        # Correct is offered on no fixture step, so it runs subject-less here —
+        # its catalog entry makes the subject optional for exactly this use.
+        code, job = self.w.call("POST", "/jobs", {"cmd": "correct",
+                                                  "args": {"from": job["result"]["review"], "role": "isolated",
+                                                           "workflow": self.api.b.rel(wf)}})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = self.w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["action"], "prompt")
+        out = json.loads((self.root / job["result"]["out"]).read_text(encoding="utf-8"))
+        texts = {n["title"]: n["widgets_values"][0] for n in out["nodes"]}
+        self.assertEqual(texts["DD:prompt"], "A hero. A flat magenta background.")
+        self.assertIn("scenery", texts["DD:negative"])
+
+    def test_tune_edits_until_it_passes_and_reports_source_drift(self):
+        # Tune reads the step's recipe in real mode; the fixture hero has none,
+        # so this game copy gets one before the backend is built over it.
+        recipe = self.root / "depthdriver" / "recipes" / "hero" / "body.yaml"
+        recipe.parent.mkdir(parents=True, exist_ok=True)
+        recipe.write_text("schema: dd.recipe/1\nrole: isolated\nprompt: A hero, full body.\n"
+                          "negative: extra people\nmodel: null\n", encoding="utf-8")
+        self.api = make_api(load_game(self.root), False)
+        self.api.b.comfy_client = self.fake
+        self.w = Walk(self.api, "real")
+        self._hero_on_body()
+        pic = self._picture()
+        self.fake.fail = {"turn-0": {"magenta"}}
+        job = self.w.run("hero", "tune", "body", {"image": pic, "role": "isolated", "turns": 2})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["status"], "pass")
+        self.assertEqual(job["result"]["turns"], 1)
+        self.assertEqual(len(job["result"]["added"]), 1)
+        self.assertTrue(any("further right" in line for line in job["result"]["match"]), job["result"])
+        report = json.loads((self.root / job["result"]["review"]).read_text(encoding="utf-8"))
+        self.assertEqual(report["schema"], "dd.tune/1")
+
+    def test_reference_keeps_what_the_picture_shows(self):
+        import base64
+
+        self.w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
+        raw = figure(self.root / "ref-src.png")
+        code, out = self.w.call("POST", "/subjects/hero/reference",
+                                {"kind": "upload", "filename": "ref.png",
+                                 "data": base64.b64encode(raw.read_bytes()).decode()})
+        self.assertEqual(code, 200, out)
+        job = self.w.run("hero", "reference", "start", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["description"], "One figure, full body, facing the camera.")
+        self.assertEqual(job["result"]["traits"], ["dark hair"])
+        doc = self.api.b.store.load("hero")
+        self.assertEqual(doc["studio"]["reference"]["ingest"]["base"], ["upright, arms at its sides"])
 
 
 class AskPictures(unittest.TestCase):

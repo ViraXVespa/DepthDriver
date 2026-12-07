@@ -11,6 +11,11 @@ export = "export"
 [types]
 order = ["hero", "slime", "coin", "lore"]
 
+# The fake game is a file-store game, like the real games made before the
+# SQLite backend existed; the backend parity tests re-point copies of it.
+[storage]
+backend = "files"
+
 [export]
 target = "godot"
 canvas_px = 64

@@ -215,6 +215,66 @@ class Client:
                 return weights_of(graph)
         return "?"
 
+    def device_vram(self) -> tuple[int, int] | None:
+        """(total, free) VRAM in bytes from /system_stats, or None when the
+        server does not answer with usable numbers. For run monitors (the
+        smoke runner's peak poll); `loaded` keeps its own stricter read."""
+        try:
+            stats = self._request("/system_stats", timeout=8)
+        except ComfyError:
+            return None
+        devices = stats.get("devices")
+        if not isinstance(devices, list) or not devices or not isinstance(devices[0], dict):
+            return None
+        total, free = devices[0].get("vram_total"), devices[0].get("vram_free")
+        if not isinstance(total, int) or not isinstance(free, int):
+            return None
+        return total, free
+
+    def queue_depth(self) -> int | None:
+        """How many prompts are running or waiting, or None when the server
+        does not answer. A caller that must not disturb a busy server (the
+        smoke runner) polls this before queueing its own work."""
+        try:
+            body = self._request("/queue", timeout=8)
+        except ComfyError:
+            return None
+        running, pending = body.get("queue_running"), body.get("queue_pending")
+        if not isinstance(running, list) or not isinstance(pending, list):
+            return None
+        return len(running) + len(pending)
+
+    def queue_ids(self) -> tuple[list[str], list[str]] | None:
+        """(running, pending) prompt ids in the queue, or None when the server
+        does not answer with a usable queue. A watcher that must tell its own
+        prompts from everyone else's (the smoke watch) reads this: an id it
+        did not submit is foreign work, and /interrupt is only ever safe
+        while one of its own ids is the running one."""
+        try:
+            body = self._request("/queue", timeout=8)
+        except ComfyError:
+            return None
+        running, pending = body.get("queue_running"), body.get("queue_pending")
+        if not isinstance(running, list) or not isinstance(pending, list):
+            return None
+
+        def ids(rows: list) -> list[str]:
+            return [str(r[1]) for r in rows
+                    if isinstance(r, list) and len(r) > 1 and isinstance(r[1], str)]
+
+        return ids(running), ids(pending)
+
+    def history_ids(self, limit: int = 100) -> set[str] | None:
+        """Prompt ids in recent history, or None when the server does not
+        answer. A foreign job that arrived and finished between two queue
+        polls still shows here, so an idle watcher can see that the quiet
+        it measured was interrupted."""
+        try:
+            body = self._request(f"/history?max_items={int(limit)}", timeout=8)
+        except ComfyError:
+            return None
+        return set(body.keys())
+
     def ollama_models(self) -> list[str]:
         try:
             with self._open(self.ollama + "/api/ps", timeout=8) as resp:

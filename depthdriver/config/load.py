@@ -99,6 +99,27 @@ class Game:
     def models(self) -> dict:
         return dict(self.config.get("models") or {})
 
+    @property
+    def storage_backend(self) -> str | None:
+        """The `[storage] backend` a game picked ('files' or 'sqlite'), or None
+        when it picked none — the store then keeps an existing store's backend
+        and starts a new store on SQLite (see depthdriver/core/backends.py)."""
+        raw = (self.config.get("storage") or {}).get("backend")
+        return str(raw) if raw else None
+
+    @property
+    def storage_file(self) -> str | None:
+        """The `[storage] file` name for the SQLite database, when a game sets one."""
+        raw = (self.config.get("storage") or {}).get("file")
+        return str(raw) if raw else None
+
+    @property
+    def storage_changelog_keep_months(self) -> int:
+        """How many months of changelog stay as monthly files before a year
+        rolls into its archive (`[storage] changelog_keep_months`, default 12)."""
+        raw = (self.config.get("storage") or {}).get("changelog_keep_months")
+        return int(raw) if raw else 12
+
     # ---- types -------------------------------------------------------------------
     def type_ids(self) -> list[str]:
         return list(self.types)
