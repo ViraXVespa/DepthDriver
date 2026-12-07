@@ -74,9 +74,20 @@ EDIT_PROMPT = ("Change the blue circle to a yellow circle. Keep the red square, 
 # editors (Qwen, Klein, Z-Image) are instruction editors and keep the
 # instruction above.
 REPAINT_EDITS = ("sdxl-edit", "sd15-edit", "sd3-edit", "krea2-turbo-edit")
-REPAINT_PROMPT = ("Flat vector shapes on a green background: a red square, a yellow "
-                  "circle, a yellow triangle and a purple rectangle, bold flat "
+# The description leads with the changed shape, and the case's negative
+# names the colour being changed away — a repaint's two working levers.
+# (First live proof, 2026-12-07: with a neutral description all three SD
+# repaints redrew the card faithfully and simply kept the blue circle —
+# the latent's colour plus the already-yellow triangle satisfied the
+# words. A variant user pushes a colour out through the avoid list the
+# same way; the still cases carry a written-out negative for the same
+# reason.) The negative is the recipe's avoid list plus the changed-away
+# colour, written out the way STILL_NEGATIVE is.
+REPAINT_PROMPT = ("A yellow circle, a red square, a yellow triangle and a purple "
+                  "rectangle, flat vector shapes on a green background, bold flat "
                   "colours, simple geometric shapes, clean edges, no shading, no text.")
+REPAINT_NEGATIVE = ("extra subject, crowd, collage, scenery, white background, text, "
+                    "letters, watermark, border, frame, blurry, blue circle")
 # The inpaint case gets the same card, with the mask over its centre.
 INPAINT_PROMPT = ("Fill the masked centre with the plain green background, matching "
                   "the rest of the picture. Keep the red square, the blue circle, "
@@ -251,6 +262,8 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     prompt, negative = _KIND_ASK.get(kind, (None, None))
     if w["id"] in _WORKFLOW_ASK:
         prompt = _WORKFLOW_ASK[w["id"]]
+    if w["id"] in REPAINT_EDITS:
+        negative = REPAINT_NEGATIVE
     if kind == "review":
         prompt = REVIEW_ASK
     run = {"driver_kind": kind, "workflow": w["id"], "size": _run_size(w, decl),

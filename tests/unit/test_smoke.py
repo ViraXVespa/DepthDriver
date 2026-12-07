@@ -193,6 +193,7 @@ class DerivationTests(unittest.TestCase):
                          ("workflow:krea2-turbo-edit", "card512")):
             case = self.by_id[cid]
             self.assertEqual(case.run["prompt"], cases_mod.REPAINT_PROMPT, cid)
+            self.assertEqual(case.run["negative"], cases_mod.REPAINT_NEGATIVE, cid)
             self.assertEqual(case.judge, "card", cid)
             self.assertEqual(case.run["pictures"], [pic], cid)
             self.assertEqual(case.run["expect"]["regions"],
