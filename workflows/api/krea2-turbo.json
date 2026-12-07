@@ -8,13 +8,111 @@
   }
  },
  "10": {
+  "class_type": "EmptyLatentImage",
+  "inputs": {
+   "batch_size": 1,
+   "height": 256,
+   "width": 256
+  }
+ },
+ "11": {
+  "class_type": "CFGGuider",
+  "inputs": {
+   "cfg": 1.0,
+   "model": [
+    "9",
+    0
+   ],
+   "negative": [
+    "18",
+    0
+   ],
+   "positive": [
+    "8",
+    0
+   ]
+  }
+ },
+ "12": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "13": {
+  "class_type": "BasicScheduler",
+  "inputs": {
+   "denoise": 1.0,
+   "model": [
+    "2",
+    0
+   ],
+   "scheduler": "simple",
+   "steps": 8
+  }
+ },
+ "14": {
+  "class_type": "RandomNoise",
+  "inputs": {
+   "noise_seed": 1
+  }
+ },
+ "15": {
+  "class_type": "SamplerCustomAdvanced",
+  "inputs": {
+   "guider": [
+    "11",
+    0
+   ],
+   "latent_image": [
+    "10",
+    0
+   ],
+   "noise": [
+    "14",
+    0
+   ],
+   "sampler": [
+    "12",
+    0
+   ],
+   "sigmas": [
+    "13",
+    0
+   ]
+  }
+ },
+ "16": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "15",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "17": {
   "class_type": "SaveImage",
   "inputs": {
    "filename_prefix": "dd/krea2-turbo",
    "images": [
-    "9",
+    "16",
     0
    ]
+  }
+ },
+ "18": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "1",
+    0
+   ],
+   "text": ""
   }
  },
  "2": {
@@ -24,33 +122,67 @@
    "weight_dtype": "default"
   }
  },
+ "20": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "21": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "22": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
  "3": {
   "class_type": "VAELoader",
   "inputs": {
    "vae_name": "qwen_image_vae.safetensors"
   }
  },
- "4": {
-  "class_type": "CLIPTextEncode",
+ "7": {
+  "class_type": "TextEncodeQwenImageEditPlus",
   "inputs": {
    "clip": [
     "1",
     0
    ],
-   "text": ""
-  }
- },
- "5": {
-  "class_type": "CLIPTextEncode",
-  "inputs": {
-   "clip": [
-    "1",
+   "image1": [
+    "20",
     0
    ],
-   "text": ""
+   "image2": [
+    "21",
+    0
+   ],
+   "image3": [
+    "22",
+    0
+   ],
+   "prompt": "",
+   "vae": [
+    "3",
+    0
+   ]
   }
  },
- "6": {
+ "8": {
+  "class_type": "FluxKontextMultiReferenceLatentMethod",
+  "inputs": {
+   "conditioning": [
+    "7",
+    0
+   ],
+   "reference_latents_method": "index_timestep_zero"
+  }
+ },
+ "9": {
   "class_type": "NAGuidance",
   "inputs": {
    "model": [
@@ -60,54 +192,6 @@
    "nag_alpha": 0.5,
    "nag_scale": 2.5,
    "nag_tau": 1.5
-  }
- },
- "7": {
-  "class_type": "EmptyLatentImage",
-  "inputs": {
-   "batch_size": 1,
-   "height": 256,
-   "width": 256
-  }
- },
- "8": {
-  "class_type": "KSampler",
-  "inputs": {
-   "cfg": 1.0,
-   "denoise": 1.0,
-   "latent_image": [
-    "7",
-    0
-   ],
-   "model": [
-    "6",
-    0
-   ],
-   "negative": [
-    "5",
-    0
-   ],
-   "positive": [
-    "4",
-    0
-   ],
-   "sampler_name": "euler",
-   "scheduler": "simple",
-   "seed": 1,
-   "steps": 8
-  }
- },
- "9": {
-  "class_type": "VAEDecode",
-  "inputs": {
-   "samples": [
-    "8",
-    0
-   ],
-   "vae": [
-    "3",
-    0
-   ]
   }
  }
 }

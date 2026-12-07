@@ -1476,6 +1476,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             group = pg.locator('details.verify-group:has(.smoke-row[data-case="workflow:klein-base-4b"])')
             if not group.evaluate("d => d.open"):
                 group.locator("summary").first.click()
+            # The row sits inside its comparison group now (Krea's still
+            # shares the multi-ref ask, so the group exists where the row
+            # once stood alone): open the group too, or the row is not
+            # rendered to read.
+            compare = pg.locator('details.smoke-group:has(.smoke-row[data-case="workflow:klein-base-4b"])')
+            if compare.count():
+                compare.evaluate("d => { d.open = true; }")
             row = pg.locator('.smoke-row[data-case="workflow:klein-base-4b"]')
             # Badges render in capitals (the badge style uppercases them),
             # so the rendered text is matched case-insensitively.
@@ -1527,8 +1534,19 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert group.count() == 1, "the two edit cases are not in one comparison group"
         assert group.locator('[data-case="workflow:klein-base-4b-edit"]').count() == 1, \
             "the second edit case is not in the same group"
-        group.evaluate("d => { d.open = true; }")
-        assert "What they were all given" in group.locator(".smoke-ask").inner_text(), \
+        # The page updates itself on a beat, so the group can be
+        # replaced — or caught with its fold not yet restored — between
+        # opening it and reading it; locate it again and retry, the way
+        # the refine group below rides out the same beat.
+        ask_text = ""
+        for attempt in range(3):
+            group = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:qwen-int8-edit"]'))
+            group.evaluate("d => { d.open = true; }")
+            ask_text = group.locator(".smoke-ask").inner_text()
+            if "What they were all given" in ask_text:
+                break
+            pg.wait_for_timeout(300)
+        assert "What they were all given" in ask_text, \
             "the group shows no shared input area"
         assert group.locator(".smoke-ask .smoke-input img").count() == 1, \
             "the group's shared test card is not shown exactly once"
