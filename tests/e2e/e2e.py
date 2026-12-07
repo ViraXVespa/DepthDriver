@@ -861,20 +861,43 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=A note from another window, arriving on its own.", timeout=20000)
         assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
         assert actions.evaluate("d => d.open"), "the update closed a fold the person had opened"
-        # Words half-typed are never redrawn over: while a draft sits in a
-        # note box, updates wait; once the box is clear, they land.
-        box = pg.locator(".smoke-notes textarea").first
+        # Words half-typed no longer hold an update back — and are never
+        # redrawn over either: a draft typed into a case's note box stays
+        # exactly as typed, focus and caret included, while the update
+        # lands around it, and typing carries on through the refresh.
+        row = pg.locator(f'[data-case="{case}"]')
+        if not row.evaluate("el => el.closest('details')?.open"):
+            row.evaluate("el => el.closest('details').querySelector('summary').click()")
+        box = row.locator('[data-field="note-new"]')
+        box.click()
         box.fill("A draft that must not be lost")
-        pg.evaluate("document.activeElement.blur()")
+        box.evaluate("el => el.setSelectionRange(el.value.length, el.value.length)")
+        caret = box.evaluate("el => el.selectionStart")
         st, out = r.api("/smoke/notes", {"case": case, "text": "A second note, posted while a draft was being typed.", "flagged": False})
         assert st == 200, out
-        pg.wait_for_timeout(8000)
-        assert box.input_value() == "A draft that must not be lost", "an update overwrote a half-typed note"
-        assert "A second note, posted while a draft was being typed." not in pg.inner_text("#view"), \
-            "an update landed over a half-typed note"
-        box.fill("")
         pg.wait_for_selector("text=A second note, posted while a draft was being typed.", timeout=20000)
         assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
+        assert box.input_value() == "A draft that must not be lost", "an update overwrote a half-typed note"
+        assert box.evaluate("el => document.activeElement === el"), "the update stole focus from the note box"
+        assert box.evaluate("el => el.selectionStart") == caret, "the update moved the caret in the note box"
+        pg.keyboard.type(" — still typing")
+        assert box.input_value() == "A draft that must not be lost — still typing", \
+            "typing through the refresh lost or reordered words"
+        # The same protection covers a note open in its editor: the
+        # editor reopens across the redraw with the edited words and
+        # focus intact.
+        box.fill("")
+        row.locator("li button", has_text="Edit").first.click()
+        ebox = row.locator('[data-field="note-edit"]')
+        ebox.evaluate("el => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }")
+        pg.keyboard.type(" — edited while updates land")
+        st, out = r.api("/smoke/notes", {"case": case, "text": "A third note, posted while a note was being edited.", "flagged": False})
+        assert st == 200, out
+        pg.wait_for_selector("text=A third note, posted while a note was being edited.", timeout=20000)
+        assert ebox.input_value().endswith(" — edited while updates land"), \
+            "an update overwrote words being edited in a note"
+        assert ebox.evaluate("el => document.activeElement === el"), "the update stole focus from the note editor"
+        row.locator("button", has_text="Cancel").click()
         shot("54-smoke-live", full=True)
         # Verify keeps up the same way: a mark made through the API moves
         # the count on the open page.
