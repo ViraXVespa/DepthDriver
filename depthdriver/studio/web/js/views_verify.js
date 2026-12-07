@@ -29,6 +29,7 @@ function verifyRow(row, onChange) {
       row.about ? h("p", { class: "small" }, firstClause(row.about)) : null,
       row.about && firstClause(row.about) !== row.about
         ? h("details", { class: "details" }, h("summary", {}, "Full description"), h("p", { class: "small" }, row.about)) : null,
+      row.specs ? h("details", { class: "details" }, h("summary", {}, "Details"), h("p", { class: "small" }, row.specs)) : null,
       h("p", { class: "small muted" }, row.how)),
     h("div", { class: "btn-row" },
       h("button", { class: "btn good", onclick: confirm }, "It works"),
