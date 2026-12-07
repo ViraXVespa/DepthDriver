@@ -103,6 +103,39 @@ def mesh_layout(name: str | None) -> dict:
     return {"id": key, **MESH_LAYOUTS[key]}
 
 
+def patch_workflow_prompt(ui: dict, plan: dict) -> bool:
+    """Patch a saved workflow's DD:prompt / DD:negative text with a correction plan, in place.
+
+    The text widget is the one the node's own dd_inputs name (``text`` when unnamed).
+    False when the workflow has neither node — there is nothing to patch."""
+    from depthdriver.drivers.review import patch_prompt
+
+    found: dict[str, tuple[dict, int, str]] = {}
+    for node in ui.get("nodes") or []:
+        title = str(node.get("title") or "")
+        if title not in ("DD:prompt", "DD:negative") or title in found:
+            continue
+        targets = (node.get("properties") or {}).get("dd_inputs") or {}
+        widget = str(targets.get(title) or "text")
+        try:
+            names = comfy_workflows.widget_names(node)
+        except comfy_workflows.WorkflowError:
+            continue
+        values = node.get("widgets_values") or []
+        if widget in names and names.index(widget) < len(values):
+            found[title] = (node, names.index(widget), str(values[names.index(widget)]))
+    if not found:
+        return False
+    prompt = found.get("DD:prompt", (None, 0, ""))[2]
+    negative = found.get("DD:negative", (None, 0, ""))[2]
+    new_prompt, new_negative = patch_prompt(prompt, negative, plan.get("adds") or [], plan.get("negatives") or [])
+    for title, text in (("DD:prompt", new_prompt), ("DD:negative", new_negative)):
+        if title in found:
+            node, idx, _old = found[title]
+            node["widgets_values"][idx] = text
+    return True
+
+
 def finish_message(row: dict) -> str:
     lack = ", ".join(row.get("finish_missing") or [])
     return {
@@ -1508,6 +1541,14 @@ class Backend:
             return lambda job: self._mesh(job, subject_id, args)
         if cmd == "proportion":
             return lambda job: self._proportion(job, subject_id, args)
+        if cmd == "review":
+            return lambda job: self._review(job, subject_id, args)
+        if cmd == "correct":
+            return lambda job: self._correct(job, subject_id, args)
+        if cmd == "tune":
+            return lambda job: self._tune(job, subject_id, args)
+        if cmd == "reference":
+            return lambda job: self._reference(job, subject_id, args)
         if cmd == "keyframes":
             return lambda job: self._keyframes(job, subject_id, args)
         if cmd == "rig":
@@ -1895,6 +1936,286 @@ class Backend:
         return {"ok": measure["ok"], "target": self.rel(src), "view": measure["view"], "reason": measure["reason"],
                 "failed": measure["failed"], "head_ratio": measure["head_ratio"], "thigh_ratio": measure["thigh_ratio"],
                 "calf_ratio": measure["calf_ratio"], "aspect_ratio": measure["aspect_ratio"]}
+
+    # ---- picture checks (M4) ---------------------------------------------------
+
+    def _asker(self, job: Job, workflow: str | None = None, key: str = "checks"):
+        """The review driver over this backend's ComfyUI client. The job's cancel flag rides
+        into every wait, so a cancel interrupts the run at the server (as with _picture).
+        `key` is the reply extraction the asker applies: "checks" for checklist replies,
+        "" for a raw reply (the reference describe reads the whole text)."""
+        from depthdriver.drivers import review as vision
+
+        return vision.comfy_asker(self.game, client=self.comfy_client, workflow=workflow or None, key=key,
+                                  cancelled=lambda: job.cancel_requested)
+
+    def _review_views(self, job: Job, image: Path, role: str, type_id: str | None, folder: Path) -> list[Path]:
+        """The prepared views a check sends beside the picture: the role's or recipe's prepare
+        filters, made by the ops chains and saved in the review's folder. A broken prepare
+        list is logged and skipped — it must not sink the check itself."""
+        from PIL import Image
+
+        from depthdriver.ops import chains
+
+        with Image.open(image) as im:
+            picture = im.convert("RGBA")
+            picture.load()
+        try:
+            packed = chains.prepare_for_review(self.game, [picture], role=role, type_id=type_id, step=job.step)
+        except Exception as exc:
+            job.emit("log", f"review: prepare views skipped ({exc})")
+            return []
+        out: list[Path] = []
+        folder.mkdir(parents=True, exist_ok=True)
+        for i, view in enumerate(packed.get("views") or []):
+            dest = folder / f"{image.stem}-{view.name}-{i}.png"
+            view.image.save(dest)
+            out.append(dest)
+        return out
+
+    def _run_review(self, job: Job, src: Path, role: str, workflow: str | None = None,
+                    type_id: str | None = None, folder: Path | None = None) -> dict:
+        """One real review of a picture through the vision driver (prepare views, region crops
+        in the review folder). A server cancel becomes the job system's Cancelled."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import review as vision
+
+        folder = folder or (self.wip() / "review" / f"{src.stem}-views")
+        views = self._review_views(job, src, role, type_id, folder)
+        try:
+            return vision.review_image(self.game.checks, src, role, self._asker(job, workflow),
+                                       views=views, folder=folder,
+                                       log=lambda msg: job.emit("log", msg))
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
+    def _write_review(self, image: str, role: str, doc: dict) -> Path:
+        """The review file the subject page and the job view read, in the practice layout."""
+        dest = self.wip() / "review" / f"{Path(image).stem}-{role}.json"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(json.dumps({**doc, "role": role, "image": image}, indent=2) + "\n", encoding="utf-8")
+        return dest
+
+    def _review(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Check a picture against a checklist role with the vision model. A check makes no picture."""
+        job.emit("stage", "Checking the picture", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to check first")
+        src = self.resolve_file(str(args["image"]))
+        role = str(args.get("role") or "")
+        doc = self._load(subject_id) if subject_id else None
+        reviewed = self._run_review(job, src, role, args.get("workflow") or None,
+                                    type_id=doc["type"] if doc else None)
+        job.check_cancel()  # a cancel asked during the asks keeps the review unwritten
+        path = self._write_review(self.rel(src), role, reviewed)
+        job.emit("log", f"review {src.name}: {reviewed['verdict']} failed={','.join(reviewed['failed']) or 'none'}")
+        return {"ok": reviewed["verdict"] == "pass", "verdict": reviewed["verdict"],
+                "failed": reviewed["failed"], "review": self.rel(path)}
+
+    def _correct(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Turn what a check missed into prompt changes, patched into a copy of the still workflow.
+
+        Reads the review it is given (`from`), or runs one on the still first. Makes no picture:
+        the patched workflow is the result, ready for the next generation to use."""
+        from depthdriver.drivers import review as vision
+
+        job.emit("stage", "Reading the review", 20)
+        reviewed = None
+        if args.get("from"):
+            try:
+                reviewed = json.loads(self.resolve_file(str(args["from"])).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                raise ApiError(400, "that review file cannot be read") from None
+            if not isinstance(reviewed, dict) or not isinstance(reviewed.get("failed"), list):
+                raise ApiError(400, "that file is not a review")
+        role = str(args.get("role") or (reviewed or {}).get("role") or "")
+        if not role:
+            raise ApiError(400, "correct needs a checklist role")
+        if reviewed is None:
+            if not args.get("image"):
+                raise ApiError(400, "correct needs a review or a still")
+            src = self.resolve_file(str(args["image"]))
+            doc = self._load(subject_id) if subject_id else None
+            reviewed = self._run_review(job, src, role, args.get("workflow") or None,
+                                        type_id=doc["type"] if doc else None)
+            self._write_review(self.rel(src), role, reviewed)
+        try:
+            spec = vision.role_spec(self.game.checks, role)
+            plan = vision.correction_plan(self.game.checks, spec, [str(f) for f in reviewed["failed"]],
+                                          clauses=reviewed.get("clauses"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        if plan["action"] != "prompt":
+            job.emit("log", f"correct: {plan['action']} — no prompt change to write")
+            return {"ok": plan["action"] == "pass", "action": plan["action"], "failed": plan["failed"],
+                    **({"unfixed": plan["unfixed"]} if "unfixed" in plan else {})}
+        if not args.get("workflow"):
+            raise ApiError(400, "correct needs the still workflow to patch")
+        job.emit("stage", "Patching the workflow prompt", 70)
+        path = self.resolve_file(str(args["workflow"]))
+        try:
+            ui = comfy_workflows.load(path)
+        except comfy_workflows.WorkflowError as exc:
+            raise ApiError(400, str(exc)) from None
+        if not patch_workflow_prompt(ui, plan):
+            raise ApiError(400, "that workflow has no DD:prompt or DD:negative to patch")
+        out = Path(str(args["out"])) if args.get("out") else self.wip() / "gen" / f"{path.stem}-corrected.json"
+        if not out.is_absolute():
+            out = self.root / out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(ui, indent=2) + "\n", encoding="utf-8")
+        job.emit("log", f"correct: patched {path.name} -> {out.name}")
+        return {"ok": True, "action": "prompt", "failed": plan["failed"], "out": self.rel(out)}
+
+    def _tune_seed(self, subject_id: str | None, args: dict, step: str) -> int | None:
+        """The seed a tune re-runs from: the seed recorded on the still being tuned, else the
+        step's saved seed. None when neither exists (the editor then starts from its own)."""
+        if subject_id and args.get("image"):
+            for s in self.stills(self._load(subject_id)):
+                if s["path"] == args["image"] and isinstance(s.get("seed"), int):
+                    return s["seed"]
+        if subject_id:
+            saved = (self.overrides_for(subject_id, step).get("settings") or {}).get("seed")
+            if saved is not None:
+                return int(saved)
+        return None
+
+    def _tune(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Auto-tune: review a still and edit it until the checklist passes, a fix is unknown,
+        or the turn limit hits. Every turn's picture is kept and registered, and each turn is
+        compared with the starting picture's silhouette (source match)."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import proportion, tune as tune_driver
+
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to tune first")
+        src = self.resolve_file(str(args["image"]))
+        role = str(args.get("role") or "")
+        try:
+            turns = max(1, int(args.get("turns") or tune_driver.DEFAULT_TURNS))
+        except (TypeError, ValueError):
+            raise ApiError(400, "How many tries must be a whole number") from None
+        doc = self._load(subject_id) if subject_id else None
+        step = job.step or ""
+        seed = self._tune_seed(subject_id, args, step)
+        gates = self._measure_gates(subject_id, step) if subject_id else None
+        ask = self._asker(job, args.get("workflow") or None)
+        dest = self.wip() / "tune" / f"{subject_id or 'still'}-{src.stem}-{job.id[:6]}"
+        calls = {"n": 0}
+
+        def review(path: Path) -> dict:
+            reviewed = self._run_review(job, Path(path), role, args.get("workflow") or None,
+                                        type_id=doc["type"] if doc else None, folder=dest / "views")
+            if gates is not None:
+                try:
+                    measure = proportion.measure_image(Path(path), gates,
+                                                       view=proportion.still_view(
+                                                           (self.game.checks.get("roles") or {}).get(role)))
+                    reviewed = proportion.merge_review(reviewed, measure)
+                except (OSError, ValueError):
+                    pass  # an unmeasurable still is judged by the vision pass alone
+            turn = calls["n"]
+            calls["n"] += 1
+            name = f"{subject_id or 'tune'}-{src.stem}-turn{turn}-{role}.json"
+            file = self.wip() / "review" / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(json.dumps({**reviewed, "role": role, "image": self.rel(Path(path))},
+                                       indent=2) + "\n", encoding="utf-8")
+            return reviewed
+
+        editor = tune_driver.comfy_editor(self.game, type_id=doc["type"] if doc else "", step=step,
+                                          subject=subject_id, seed=seed if seed is not None else 1,
+                                          workflow=args.get("workflow") or None, client=self.comfy_client,
+                                          cancelled=lambda: job.cancel_requested)
+        try:
+            report = tune_driver.run_tune(self.game.checks, src, role, dest, review, editor,
+                                          turns=turns, seed=seed, source=src,
+                                          cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        job.check_cancel()
+        made = [dest / step_row["image"] for step_row in report["steps"]
+                if step_row["turn"] > 0 and (dest / step_row["image"]).is_file()]
+        match = [line for step_row in report["steps"] for line in step_row.get("match") or []]
+        job.emit("log", f"tune {src.name}: {report['status']} after {report['turns']} edit(s)")
+        return {"ok": report["status"] == "pass", "verdict": "pass" if report["status"] == "pass" else "fail",
+                "status": report["status"], "turns": report["turns"],
+                "review": self.rel(dest / "report.json"), "match": match,
+                "seed": seed,
+                "added": self.register(subject_id, made, job,
+                                       extras=[{"seed": seed + step_row["turn"]} if seed is not None and "seed" in step_row
+                                               else {} for step_row in report["steps"] if step_row["turn"] > 0])}
+
+    def _reference(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Read the subject's reference picture with the vision model and keep what it shows
+        (description, body notes, traits) on the subject's reference record."""
+        from depthdriver.drivers import review as vision
+
+        doc = self._load(subject_id)
+        ref = (doc.get("studio") or {}).get("reference")
+        if not ref:
+            raise ApiError(400, "Add a reference first.")
+        job.emit("stage", "Reading the reference picture", 30)
+        if ref.get("path"):
+            image = self.root / ref["path"]
+        elif ref.get("url"):
+            image = self._fetch_reference(job, subject_id, str(ref["url"]))
+        else:
+            raise ApiError(400, "a post link cannot be read directly — upload the picture instead")
+        if not image.is_file():
+            raise ApiError(400, "the reference picture is missing")
+        from depthdriver.comfy.client import ComfyCancelled
+
+        try:
+            got = vision.describe(self._asker(job, key=""), image)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        job.check_cancel()
+        ingest = {"image": self.rel(image), "description": got["description"],
+                  "base": got["body"], "traits": got["traits"]}
+        doc = self._load(subject_id)
+        doc.setdefault("studio", {}).setdefault("reference", ref)["ingest"] = ingest
+        self.store.save(doc, propagate=False)
+        job.emit("log", f"reference {image.name}: {got['description']}")
+        return {"ok": True, **ingest, "added": self.register(subject_id, [image], job)}
+
+    def _fetch_reference(self, job: Job, subject_id: str, url: str) -> Path:
+        """Download a direct reference link into the subject's ref folder. The bytes must
+        open as a picture; anything else is refused in plain words."""
+        import urllib.request
+
+        from PIL import Image
+
+        dest_dir = self.wip() / "ref" / subject_id
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        raw = dest_dir / f"fetched-{job.id[:6]}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "DepthDriver"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = resp.read(MAX_UPLOAD + 1)
+        except OSError as exc:
+            raise ApiError(400, f"that link could not be fetched ({exc})") from None
+        if not data or len(data) > MAX_UPLOAD:
+            raise ApiError(400, "that link is empty or over 25 MB")
+        raw.write_bytes(data)
+        try:
+            with Image.open(raw) as im:
+                ext = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}.get(im.format or "")
+                if ext is None:
+                    raise ValueError("not a picture")
+                im.verify()
+        except (OSError, ValueError):
+            raw.unlink(missing_ok=True)
+            raise ApiError(400, "that link is not a picture DepthDriver can open") from None
+        dest = raw.with_suffix(ext)
+        raw.rename(dest)
+        return dest
 
     def _clip_frames(self, subject_id: str, clip: str) -> list[Path]:
         """A clip's rendered frames on disk: <wip>/review/<subject>-<clip>/down-<nn>.png,

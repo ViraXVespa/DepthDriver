@@ -117,10 +117,14 @@ items:
 - id: tune-source-match
   title: Auto-tune matches a source picture
   needs: gpu
+  status: done
   want: >-
     Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's
     silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating
-    a sentence that already missed.
+    a sentence that already missed. Built with the M4 picture-check wiring: `drivers/proportion.source_match`
+    reads the pose of both silhouettes and `drivers/tune.run_tune` (given the starting picture as `source`)
+    records one sentence per drifted reading in the tune report, once per run and never for a reading the
+    checklist already failed that turn. The sentences name the drift only; they drive no edit.
   milestone: M4
   roadmap_only: true
 - id: seed-tracking

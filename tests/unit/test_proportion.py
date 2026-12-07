@@ -40,6 +40,58 @@ def figure(w, h, *, head, chest, thigh, calf, side, gap=10):
     return mask
 
 
+class SourceMatch(unittest.TestCase):
+    """pose readings and the match sentences of drivers/proportion.source_match."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _figure(self, name, head_shift=0, leg_shift=0):
+        from tests.unit.test_studio import figure
+
+        im = Image.new("RGB", (200, 300), (199, 30, 191))
+        px = im.load()
+
+        def box(x0, x1, y0, y1, dx=0):
+            for x in range(x0 + dx, x1 + dx):
+                for y in range(y0, y1):
+                    px[x, y] = (235, 200, 180)
+
+        box(88, 112, 20, 60, head_shift)
+        box(75, 125, 60, 150)
+        box(80, 95, 150, 290, -leg_shift // 2)
+        box(105, 120, 150, 290, leg_shift // 2)
+        path = self.root / name
+        im.save(path)
+        return path
+
+    def test_identical_pictures_match(self):
+        src = self._figure("a.png")
+        self.assertEqual(P.source_match(src, src), [])
+
+    def test_a_leaning_head_names_the_lean(self):
+        src = self._figure("a.png")
+        got = P.source_match(src, self._figure("b.png", head_shift=20))
+        self.assertEqual([m["id"] for m in got], ["lean"])
+        self.assertIn("further right", got[0]["sentence"])
+
+    def test_a_wider_leg_gap_names_the_gap(self):
+        src = self._figure("a.png")
+        got = P.source_match(src, self._figure("b.png", leg_shift=20))
+        self.assertEqual([m["id"] for m in got], ["leg_gap"])
+        self.assertIn("wider", got[0]["sentence"])
+
+    def test_a_blank_picture_matches_nothing(self):
+        src = self._figure("a.png")
+        blank = self.root / "blank.png"
+        Image.new("RGB", (200, 300), (199, 30, 191)).save(blank)
+        self.assertEqual(P.source_match(src, blank), [])
+
+
 def spec():
     return {"measures": [
         {"id": "head", "view": "front", "min": 0.75, "max": 1.20},
