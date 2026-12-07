@@ -450,6 +450,66 @@ class Backend:
                 "notProven": not_proven(VERIFY_NOT_PROVEN),
                 "new_reports": self.feedback_new_count()}
 
+    # ---- smoke ------------------------------------------------------------------
+    def smoke(self) -> dict:
+        """The Smoke page: this machine's live smoke ledger read as coverage —
+        the same record `dd smoke` writes and the MCP smoke_coverage tool
+        reads — with each entry's kept outputs attached, so what a verdict
+        was based on can be looked at from the page. Machine-level, not
+        game-level: the rigging being checked is this PC's, whichever game
+        the studio happens to have open."""
+        from depthdriver.smoke import ledger as smoke_ledger
+
+        try:
+            doc = smoke_ledger.load()
+        except ValueError as exc:
+            raise ApiError(500, f"The smoke ledger is damaged: {exc}") from None
+        return self._smoke_payload(doc)
+
+    def _smoke_payload(self, doc: dict) -> dict:
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import coverage as smoke_coverage
+
+        cov = smoke_coverage.coverage(doc)
+
+        def rows(rs: list[dict]) -> list[dict]:
+            return [{**r, "entry": self._smoke_entry(r.get("entry"))} for r in rs]
+
+        counts = cov["counts"]
+        return {"simulated": self.simulated, "counts": counts,
+                "covered": counts.get("pass", 0),
+                "total": len(cov["workflows"]) + len(cov["actions"]),
+                "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
+                "models": cov["models"], "cases": cov["cases"],
+                "skip_reasons": {c.id: c.skip for c in smoke_cases.derive_cases() if c.skip}}
+
+    def _smoke_entry(self, entry: dict | None) -> dict | None:
+        if not entry:
+            return None
+        out = dict(entry)
+        for key in ("artifacts", "fail_artifacts"):
+            out[key] = [self._smoke_artifact(r) for r in entry.get(key) or []]
+        return out
+
+    def _smoke_artifact(self, ref: dict) -> dict:
+        """One kept-output reference, enriched for the page: where it is
+        served from, and whether the file is still there. A file a person
+        removed by hand is a note on the page, never a broken picture."""
+        from depthdriver.smoke import artifacts as smoke_artifacts
+
+        return {**ref, "exists": smoke_artifacts.locate(ref) is not None,
+                "url": smoke_artifacts.file_url(ref)}
+
+    def resolve_smoke_file(self, key: str, slot: str, name: str) -> Path:
+        """A kept smoke output the page may read, named by its case, slot and
+        file name; anything outside the kept store is refused."""
+        from depthdriver.smoke import artifacts as smoke_artifacts
+
+        try:
+            return smoke_artifacts.resolve(key, slot, name)
+        except ValueError as exc:
+            raise ApiError(404, str(exc)) from None
+
     # ---- feedback ------------------------------------------------------------
     def feedback_dir(self) -> Path:
         """Where reports live: the game content folder in real mode, the practice store in practice mode,

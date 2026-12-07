@@ -12,6 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
 from depthdriver.smoke import fixtures, ledger as ledger_mod
@@ -395,6 +396,123 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("workflow:qwen-bf16")
         self.assertEqual(outcome["results"][0]["verdict"], "skipped")
         self.assertFalse(self.ledger_file.is_file())
+
+    def test_run_keeps_outputs_and_the_entry_references_them(self):
+        """The scratch game is rebuilt by the next sweep, so the run copies
+        what it judged into the kept store beside the ledger, and the entry
+        points at the copies."""
+        outcome = self._run("workflow:qwen-int8")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        refs = row["artifacts"]
+        self.assertEqual(len(refs), 1, refs)
+        self.assertEqual(refs[0]["kind"], "image")
+        kept = self.base / refs[0]["path"]
+        self.assertTrue(kept.is_file(), refs)
+        self.assertEqual(artifacts_mod.locate(refs[0], self.ledger_file), kept)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["artifacts"], refs)
+
+    def test_tile_action_keeps_its_tile(self):
+        outcome = self._run("action:tile")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertTrue(row["artifacts"], row)
+        self.assertTrue((self.base / row["artifacts"][0]["path"]).is_file())
+
+
+class ArtifactTests(unittest.TestCase):
+    """The kept store's retention rule: latest is replaced by every run that
+    made something; a failing run's outputs are kept until a pass supersedes
+    them; a run that made nothing replaces nothing."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.dir = Path(self.td.name)
+        self.ledger_file = self.dir / "smoke.json"
+        self.src = self.dir / "src"
+        self.src.mkdir()
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _made(self, name: str, text: str = "x") -> Path:
+        p = self.src / name
+        p.write_text(text, encoding="utf-8")
+        return p
+
+    def _keep(self, verdict: str, files, prev=None, at: str = "2026-12-07T05:00:00-06:00"):
+        return artifacts_mod.keep("workflow:demo", files, verdict, prev,
+                                  at=at, ledger_file=self.ledger_file)
+
+    def _slot(self, slot: str) -> list[str]:
+        d = self.dir / "smoke-artifacts" / "workflow--demo" / slot
+        return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
+
+    def test_refs_are_relative_and_typed(self):
+        fields = self._keep("pass", [self._made("a.png"), self._made("b.glb"), self._made("c.txt")])
+        by_name = {r["name"]: r for r in fields["artifacts"]}
+        self.assertEqual(by_name["a.png"]["kind"], "image")
+        self.assertEqual(by_name["b.glb"]["kind"], "mesh")
+        self.assertEqual(by_name["c.txt"]["kind"], "text")
+        self.assertEqual(by_name["a.png"]["path"], "smoke-artifacts/workflow--demo/latest/a.png")
+        self.assertEqual(by_name["a.png"]["slot"], "latest")
+        self.assertTrue(artifacts_mod.file_url(by_name["a.png"]).startswith("/api/studio/smoke-file?"))
+        self.assertEqual(fields["fail_artifacts"], [])
+        self.assertIsNone(fields["fail_at"])
+
+    def test_latest_is_replaced_not_accumulated(self):
+        self._keep("pass", [self._made("one.png")])
+        self._keep("pass", [self._made("two.png")])
+        self.assertEqual(self._slot("latest"), ["two.png"])
+
+    def test_failing_run_is_kept_until_a_pass_supersedes_it(self):
+        failed = self._keep("fail", [self._made("bad.png")], at="2026-12-07T05:00:00-06:00")
+        self.assertEqual([r["name"] for r in failed["fail_artifacts"]], ["bad.png"])
+        self.assertEqual(failed["fail_at"], "2026-12-07T05:00:00-06:00")
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+        # An unjudged run does not supersede the failure: it is carried.
+        unjudged = self._keep("unjudged", [self._made("sound.wav")], prev=failed,
+                              at="2026-12-07T06:00:00-06:00")
+        self.assertEqual(unjudged["fail_artifacts"], failed["fail_artifacts"])
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+        # A newer failure replaces the kept one.
+        failed2 = self._keep("fail", [self._made("worse.png")], prev=unjudged,
+                             at="2026-12-07T07:00:00-06:00")
+        self.assertEqual([r["name"] for r in failed2["fail_artifacts"]], ["worse.png"])
+        self.assertEqual(self._slot("failing"), ["worse.png"])
+        # A pass supersedes: the kept failure goes away.
+        passed = self._keep("pass", [self._made("good.png")], prev=failed2,
+                            at="2026-12-07T08:00:00-06:00")
+        self.assertEqual(passed["fail_artifacts"], [])
+        self.assertIsNone(passed["fail_at"])
+        self.assertEqual(self._slot("failing"), [])
+
+    def test_a_run_that_made_nothing_replaces_nothing(self):
+        failed = self._keep("fail", [self._made("bad.png")])
+        crashed = self._keep("fail", [], prev=failed, at="2026-12-07T09:00:00-06:00")
+        self.assertEqual(crashed["artifacts"], [])
+        self.assertEqual(crashed["fail_artifacts"], failed["fail_artifacts"])
+        self.assertEqual(self._slot("latest"), ["bad.png"])
+        self.assertEqual(self._slot("failing"), ["bad.png"])
+
+    def test_missing_kept_file_degrades_to_none(self):
+        fields = self._keep("pass", [self._made("a.png")])
+        ref = fields["artifacts"][0]
+        self.assertIsNotNone(artifacts_mod.locate(ref, self.ledger_file))
+        (self.dir / ref["path"]).unlink()
+        self.assertIsNone(artifacts_mod.locate(ref, self.ledger_file))
+
+    def test_resolve_serves_only_kept_files(self):
+        self._keep("pass", [self._made("a.png")])
+        got = artifacts_mod.resolve("workflow--demo", "latest", "a.png", self.ledger_file)
+        self.assertEqual(got.name, "a.png")
+        for key, slot, name in (("workflow--demo", "sideways", "a.png"),
+                                ("workflow--demo", "latest", "../smoke.json"),
+                                ("workflow--demo", "latest", "missing.png"),
+                                ("..--..", "latest", "a.png")):
+            with self.assertRaises(ValueError, msg=(key, slot, name)):
+                artifacts_mod.resolve(key, slot, name, self.ledger_file)
 
 
 if __name__ == "__main__":

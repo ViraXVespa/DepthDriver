@@ -61,6 +61,8 @@ class PagesDemoTest(unittest.TestCase):
         self.assertTrue(hero["stills"], "hero has no picture in the snapshot")
         self.assertTrue(data["feedback"], "no feedback reports in the snapshot")
         self.assertGreater(data["verify"]["total"], 0, "verify is empty in the snapshot")
+        self.assertGreater(data["smoke"]["total"], 0, "smoke is empty in the snapshot")
+        self.assertEqual(data["smoke"]["covered"], 0, "practice snapshot claims a real smoke run")
 
     def test_file_url_patched(self) -> None:
         api_js = (self.out / "js" / "api.js").read_text(encoding="utf-8")
