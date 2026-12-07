@@ -2,7 +2,7 @@
  "id": "direct3d-v3-1536",
  "revision": 0,
  "last_node_id": 9000,
- "last_link_id": 2,
+ "last_link_id": 4,
  "nodes": [
   {
    "id": 1,
@@ -33,7 +33,9 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "slot_index": 0,
-     "links": []
+     "links": [
+      3
+     ]
     }
    ],
    "properties": {
@@ -52,7 +54,7 @@
   },
   {
    "id": 2,
-   "type": "Direct3DMeshPathClean",
+   "type": "Load3D",
    "pos": [
     380,
     40
@@ -66,38 +68,138 @@
    "mode": 0,
    "inputs": [
     {
-     "name": "absolute_or_input_relative_path",
+     "name": "model_file",
      "type": "STRING",
      "link": null,
      "widget": {
-      "name": "absolute_or_input_relative_path"
+      "name": "model_file"
+     }
+    },
+    {
+     "name": "image",
+     "type": "LOAD_3D",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "width"
+     }
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "height"
      }
     }
    ],
    "outputs": [
     {
-     "name": "coarse_mesh_path",
-     "type": "MESH_PATH",
+     "name": "image",
+     "type": "IMAGE",
      "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "name": "mesh_path",
+     "type": "STRING",
+     "slot_index": 2,
+     "links": []
+    },
+    {
+     "name": "normal",
+     "type": "IMAGE",
+     "slot_index": 3,
+     "links": []
+    },
+    {
+     "name": "camera_info",
+     "type": "LOAD3D_CAMERA",
+     "slot_index": 4,
+     "links": []
+    },
+    {
+     "name": "recording_video",
+     "type": "VIDEO",
+     "slot_index": 5,
+     "links": []
+    },
+    {
+     "name": "model_3d",
+     "type": "FILE_3D",
+     "slot_index": 6,
+     "links": [
+      1
+     ]
+    },
+    {
+     "name": "model_3d_info",
+     "type": "LOAD3D_MODEL_INFO",
+     "slot_index": 7,
      "links": []
     }
    ],
    "properties": {
-    "Node name for S&R": "Direct3DMeshPathClean",
+    "Node name for S&R": "Load3D",
     "dd_widgets": [
-     "absolute_or_input_relative_path"
+     "model_file",
+     "_upload",
+     "_resources",
+     "_clear",
+     "image",
+     "width",
+     "height"
     ]
    },
    "widgets_values": [
-    "dd-input.glb"
+    "dd-input.glb",
+    "upload3dmodel",
+    "uploadExtraResources",
+    "clear",
+    {
+     "image": "dd-input.png",
+     "mask": "dd-input.png",
+     "normal": "dd-input.png",
+     "recording": "",
+     "camera_info": {
+      "position": {
+       "x": 0,
+       "y": 1,
+       "z": 3
+      },
+      "target": {
+       "x": 0,
+       "y": 1,
+       "z": 0
+      },
+      "zoom": 1,
+      "cameraType": "perspective",
+      "fov": 35
+     }
+    },
+    1024,
+    1024
    ],
    "title": "DD:mesh"
   },
   {
    "id": 3,
-   "type": "Direct3DRefineFileClean",
+   "type": "Get3DComponents",
    "pos": [
-    720,
+    740,
     40
    ],
    "size": [
@@ -109,14 +211,52 @@
    "mode": 0,
    "inputs": [
     {
-     "name": "coarse_mesh_path",
-     "type": "MESH_PATH",
+     "name": "model_3d",
+     "type": "FILE_3D_GLB,FILE_3D_GLTF,FILE_3D_OBJ,FILE_3D_STL,FILE_3D",
      "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MESH",
+     "type": "MESH",
+     "slot_index": 0,
+     "links": [
+      2
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "Get3DComponents",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "Components"
+  },
+  {
+   "id": 4,
+   "type": "Direct3DV3Refine",
+   "pos": [
+    1100,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "mesh",
+     "type": "MESH",
+     "link": 2
     },
     {
      "name": "image",
      "type": "IMAGE",
-     "link": 2
+     "link": 3
     },
     {
      "name": "resolution",
@@ -124,6 +264,14 @@
      "link": null,
      "widget": {
       "name": "resolution"
+     }
+    },
+    {
+     "name": "start_from",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "start_from"
      }
     },
     {
@@ -143,22 +291,6 @@
      }
     },
     {
-     "name": "max_tokens",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "max_tokens"
-     }
-    },
-    {
-     "name": "token_fit",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "token_fit"
-     }
-    },
-    {
      "name": "seed",
      "type": "INT",
      "link": null,
@@ -167,43 +299,43 @@
      }
     },
     {
-     "name": "model",
+     "name": "speed",
      "type": "STRING",
      "link": null,
      "widget": {
-      "name": "model"
+      "name": "speed"
      }
     },
     {
-     "name": "dtype",
-     "type": "STRING",
+     "name": "max_tokens",
+     "type": "INT",
      "link": null,
      "widget": {
-      "name": "dtype"
+      "name": "max_tokens"
      }
     },
     {
-     "name": "offline",
+     "name": "fit_large_meshes",
      "type": "BOOLEAN",
      "link": null,
      "widget": {
-      "name": "offline"
+      "name": "fit_large_meshes"
      }
     },
     {
-     "name": "use_alpha",
+     "name": "sharp_edges",
      "type": "BOOLEAN",
      "link": null,
      "widget": {
-      "name": "use_alpha"
+      "name": "sharp_edges"
      }
     },
     {
-     "name": "output_prefix",
-     "type": "STRING",
+     "name": "save_file",
+     "type": "BOOLEAN",
      "link": null,
      "widget": {
-      "name": "output_prefix"
+      "name": "save_file"
      }
     },
     {
@@ -215,96 +347,135 @@
      }
     },
     {
-     "name": "stage_mode",
+     "name": "filename_prefix",
      "type": "STRING",
      "link": null,
      "widget": {
-      "name": "stage_mode"
+      "name": "filename_prefix"
      }
     },
     {
-     "name": "start_resolution",
+     "name": "mask",
+     "type": "MASK",
+     "link": null
+    },
+    {
+     "name": "guidance_method",
      "type": "STRING",
      "link": null,
      "widget": {
-      "name": "start_resolution"
+      "name": "guidance_method"
      }
     },
     {
-     "name": "accel_mode",
-     "type": "STRING",
+     "name": "skip_guidance_last_steps",
+     "type": "INT",
      "link": null,
      "widget": {
-      "name": "accel_mode"
-     }
-    },
-    {
-     "name": "surface_extraction",
-     "type": "STRING",
-     "link": null,
-     "widget": {
-      "name": "surface_extraction"
+      "name": "skip_guidance_last_steps"
      }
     }
    ],
-   "outputs": [],
+   "outputs": [
+    {
+     "name": "mesh",
+     "type": "MESH",
+     "slot_index": 0,
+     "links": [
+      4
+     ]
+    },
+    {
+     "name": "file_path",
+     "type": "STRING",
+     "slot_index": 1,
+     "links": []
+    }
+   ],
    "properties": {
-    "Node name for S&R": "Direct3DRefineFileClean",
+    "Node name for S&R": "Direct3DV3Refine",
     "dd_widgets": [
      "resolution",
+     "start_from",
      "steps",
      "guidance",
-     "max_tokens",
-     "token_fit",
      "seed",
-     "model",
-     "dtype",
-     "offline",
-     "use_alpha",
-     "output_prefix",
+     "speed",
+     "max_tokens",
+     "fit_large_meshes",
+     "sharp_edges",
+     "save_file",
      "file_format",
-     "stage_mode",
-     "attention_backend",
-     "accel_mode",
-     "start_resolution",
-     "guidance_mode",
-     "apg_eta",
-     "apg_norm_threshold",
-     "fdg_high_scale",
-     "cfg_skip_last_steps",
-     "surface_extraction"
+     "filename_prefix",
+     "guidance_method",
+     "skip_guidance_last_steps"
     ],
     "dd_inputs": {
      "DD:seed": "seed",
-     "DD:save": "output_prefix",
      "DD:steps": "steps"
     }
    },
    "widgets_values": [
     1536,
+    "same as resolution",
     8,
     4.0,
-    150000,
-    "shrink_to_fit",
     7,
-    "wushuang98/Direct3D-V3",
-    "fp16",
-    true,
-    true,
-    "dd/direct3d-v3-1536",
-    "glb",
-    "single_stage",
-    "efficient",
     "lossless",
-    "1536",
+    150000,
+    true,
+    false,
+    false,
+    "glb",
+    "Direct3D-V3",
     "cfg",
-    0.0,
-    0.0,
-    6.0,
-    0,
-    "marching_cubes"
+    0
    ],
    "title": "Refine"
+  },
+  {
+   "id": 5,
+   "type": "SaveGLB",
+   "pos": [
+    1460,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "mesh",
+     "type": "MESH",
+     "link": 4
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveGLB",
+    "dd_widgets": [
+     "filename_prefix"
+    ],
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    }
+   },
+   "widgets_values": [
+    "dd/direct3d-v3-1536"
+   ],
+   "title": "DD:save"
   },
   {
    "id": 9000,
@@ -326,7 +497,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Refines a mesh from one picture with Direct3D-V3 at stage 1536. DD:mesh is the mesh path (ComfyUI input folder relative), DD:image the picture."
+    "Refines a mesh from one picture with Direct3D-V3 at stage 1536 (the pack's current Direct3DV3Refine node, fed by Load3D + Get3DComponents and saved with SaveGLB so the result is a normal ComfyUI 3D output). DD:mesh is the mesh file (ComfyUI input folder), DD:image the picture. The pack's local INT8 checkpoints (stage 1536) are what runs."
    ],
    "title": "How this workflow runs"
   }
@@ -335,18 +506,34 @@
   [
    1,
    2,
-   0,
+   6,
    3,
    0,
-   "MESH_PATH"
+   "FILE_3D"
   ],
   [
    2,
-   1,
+   3,
    0,
+   4,
+   0,
+   "MESH"
+  ],
+  [
    3,
    1,
+   0,
+   4,
+   1,
    "IMAGE"
+  ],
+  [
+   4,
+   4,
+   0,
+   5,
+   0,
+   "MESH"
   ]
  ],
  "groups": [],
