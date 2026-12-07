@@ -31,6 +31,25 @@ def _run_wrapped(executor, x, timestep, kwargs):
     return executor(x, timestep, **kwargs)
 
 
+def _rolled(x, timestep, patch_size, call):
+    """Run `call` on the latent rolled by this step's offset; roll the answer back.
+
+    `call` takes the (possibly rolled) latent and returns the model's answer.
+    A latent that is not a plain spatial grid, and a step whose offset is zero,
+    reach `call` untouched.
+    """
+    if x is None or getattr(x, "dim", lambda: 0)() < 4:
+        return call(x)
+    dy, dx = roll_offsets(_timestep_value(timestep), int(x.shape[-2]), int(x.shape[-1]),
+                          int(patch_size))
+    if not dy and not dx:
+        return call(x)
+    out = call(roll_spatial(x, dy, dx))
+    if getattr(out, "shape", None) == x.shape:
+        return roll_spatial(out, -dy, -dx)
+    return out
+
+
 class DDSeamlessTileModel:
     """Patch a model so every sampling step sees the latent rolled by a new offset.
 
@@ -59,17 +78,21 @@ class DDSeamlessTileModel:
     def patch(self, model, patch_size):
         patched = model.clone()
 
-        def wrapper(executor, x, timestep, **kwargs):
-            if x is None or getattr(x, "dim", lambda: 0)() < 4:
-                return _run_wrapped(executor, x, timestep, kwargs)
-            dy, dx = roll_offsets(_timestep_value(timestep), int(x.shape[-2]), int(x.shape[-1]),
-                                  int(patch_size))
-            if not dy and not dx:
-                return _run_wrapped(executor, x, timestep, kwargs)
-            out = _run_wrapped(executor, roll_spatial(x, dy, dx), timestep, kwargs)
-            if getattr(out, "shape", None) == x.shape:
-                return roll_spatial(out, -dy, -dx)
-            return out
+        def wrapper(executor, x=None, timestep=None, **kwargs):
+            # ComfyUI's sampler calls a unet function wrapper in the dict style:
+            # wrapper(apply_model, {"input": x, "timestep": t, "c": {...}}) — two
+            # positional arguments, where the plain call would be
+            # apply_model(input, timestep, **c). Support that first; the executor
+            # style (wrapper(executor, x, timestep, **kwargs)) is the other shape
+            # a ComfyUI can use, so accept both and share the roll.
+            if isinstance(x, dict) and "input" in x:
+                args = x
+                cond = args.get("c") or {}
+                step = args.get("timestep")
+                return _rolled(args.get("input"), step, patch_size,
+                               lambda rolled: executor(rolled, step, **cond))
+            return _rolled(x, timestep, patch_size,
+                           lambda rolled: _run_wrapped(executor, rolled, timestep, kwargs))
 
         patched.set_model_unet_function_wrapper(wrapper)
         return (patched,)

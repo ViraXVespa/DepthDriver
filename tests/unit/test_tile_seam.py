@@ -31,6 +31,46 @@ def _load_math():
 M = _load_math()
 
 
+def _load_nodes():
+    """The pack's ComfyUI shell, loaded as part of its package so its relative
+    import of the maths module resolves. It never imports torch itself — the
+    tensors below are numpy arrays wearing a `.dim()` — so it loads here."""
+    import sys
+    import types
+
+    pkg_name = "dd_seamless_tile_pack"
+    if pkg_name not in sys.modules:
+        pkg = types.ModuleType(pkg_name)
+        pkg.__path__ = [str(PACK)]
+        sys.modules[pkg_name] = pkg
+    spec = importlib.util.spec_from_file_location(f"{pkg_name}.nodes", PACK / "nodes.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[f"{pkg_name}.nodes"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class FakeTensor(np.ndarray):
+    """A numpy array with the one torch-ism the shell reads: `.dim()`."""
+
+    def __new__(cls, data):
+        return np.asarray(data, dtype=np.float32).view(cls)
+
+    def dim(self):
+        return self.ndim
+
+
+class FakeModel:
+    def __init__(self):
+        self.wrapper = None
+
+    def clone(self):
+        return self
+
+    def set_model_unet_function_wrapper(self, wrapper):
+        self.wrapper = wrapper
+
+
 class RollOffsets(unittest.TestCase):
     def test_offsets_are_patch_aligned_and_inside_the_latent(self):
         for t in (0.0, 1.0, 17.5, 250.0, 999.0, 1000.0):
@@ -84,6 +124,77 @@ class RollAndPad(unittest.TestCase):
         py, px = M.crop_amounts((12, 12), (12, 12), 2)
         top, left, h, w = M.centre_crop_hw((12, 12), (12 - 2 * py, 12 - 2 * px))
         self.assertTrue(np.array_equal(decoded[..., top:top + h, left:left + w], a))
+
+
+class WrapperCalls(unittest.TestCase):
+    """The seam model's wrapper, driven the way ComfyUI actually calls it.
+
+    Regression: the wrapper was written for the executor style only, and the
+    sampler's dict-style call — wrapper(apply_model, {"input": ..., "timestep":
+    ..., "c": {...}}) — died with "missing 1 required positional argument:
+    'timestep'" on the first real run, so no tile ever generated.
+    """
+
+    def setUp(self):
+        self.nodes = _load_nodes()
+        self.model = FakeModel()
+        self.nodes.DDSeamlessTileModel().patch(self.model, 2)
+        self.wrapper = self.model.wrapper
+        self.x = FakeTensor(np.arange(2 * 3 * 8 * 8, dtype=np.float32).reshape(2, 3, 8, 8))
+        self.dy, self.dx = M.roll_offsets(100.0, 8, 8, patch=2)
+        self.assertTrue(self.dy or self.dx)  # the test timestep must actually roll
+
+    def _rolled(self, a):
+        return np.roll(np.asarray(a), (self.dy, self.dx), axis=(-2, -1))
+
+    def test_dict_style_rolls_the_input_and_rolls_the_answer_back(self):
+        seen = {}
+
+        def apply_model(input_x, timestep, **c):
+            seen.update(x=input_x, t=timestep, c=c)
+            return input_x * 2
+
+        out = self.wrapper(apply_model, {"input": self.x, "timestep": 100.0,
+                                         "c": {"c_crossattn": "cond"}, "cond_or_uncond": [0]})
+        self.assertTrue(np.array_equal(np.asarray(seen["x"]), self._rolled(self.x)))
+        self.assertEqual(seen["t"], 100.0)
+        self.assertEqual(seen["c"], {"c_crossattn": "cond"})
+        self.assertTrue(np.array_equal(np.asarray(out), np.asarray(self.x) * 2))
+
+    def test_executor_style_rolls_the_same_way(self):
+        seen = {}
+
+        def executor(x, timestep, **kwargs):
+            seen["x"] = x
+            return x
+
+        out = self.wrapper(executor, self.x, 100.0)
+        self.assertTrue(np.array_equal(np.asarray(seen["x"]), self._rolled(self.x)))
+        self.assertTrue(np.array_equal(np.asarray(out), np.asarray(self.x)))
+
+    def test_executor_object_is_called_through_its_execute(self):
+        class Executor:
+            def __init__(self):
+                self.seen = None
+
+            def execute(self, x, timestep, **kwargs):
+                self.seen = x
+                return x
+
+        executor = Executor()
+        self.wrapper(executor, self.x, 100.0)
+        self.assertTrue(np.array_equal(np.asarray(executor.seen), self._rolled(self.x)))
+
+    def test_non_spatial_latent_passes_through_untouched(self):
+        flat = FakeTensor(np.zeros((2, 3), dtype=np.float32))
+        seen = {}
+
+        def apply_model(input_x, timestep, **c):
+            seen["x"] = input_x
+            return input_x
+
+        self.wrapper(apply_model, {"input": flat, "timestep": 100.0, "c": {}})
+        self.assertIs(seen["x"], flat)
 
 
 class WorkflowWiring(unittest.TestCase):
