@@ -268,7 +268,7 @@ picture-check actions make.
 
 **Marks.** An op has no mark of its own. It is marked through the actions that use it: an action in
 `depthdriver/catalog/actions.yaml` may list `ops: [...]`, and the Working / Broken row is the action's
-(`type/step/action`) as for any action. There is no new scope in `status.json`.
+(`type/step/action`) as for any action. There is no new scope in the marks.
 
 **Third-party ops.** Off by default, and in-process: an op is Python code that runs with your permissions, so only
 turn these on for code you trust. Both switches live in the **host file** (this machine's, never committed), so a

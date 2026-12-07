@@ -8,7 +8,7 @@ from unittest import mock
 from depthdriver.config.load import load_game
 from depthdriver.core import buildlist
 from depthdriver.core.status import Status
-from depthdriver.core.store import Layout
+from depthdriver.core.store import Layout, Store
 from depthdriver.studio.server import make_api
 from tests.helpers import MINIGAME, cleanup, fresh_game
 from tests.unit.test_cli import run
@@ -19,7 +19,7 @@ class Marks(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()
         self.game = load_game(self.root)
-        self.status = Status(self.game, Layout.real(self.game).status)
+        self.status = Status(self.game, Store(self.game, Layout.real(self.game)))
 
     def tearDown(self):
         cleanup(self.root)
@@ -85,20 +85,20 @@ class Marks(unittest.TestCase):
 
         self.status.mark("actions", "hero/animation/pixel", state="broken", note="Smears.")
         self.status.mark("kinds", "pixelate", state="working", note="Fine at the end.")
-        moved = migrate_pixel_marks(self.game, self.status.path)
+        moved = migrate_pixel_marks(self.game, self.status.store)
         self.assertEqual(moved, ["moved hero/animation/pixel -> kinds/pixelate (kept kinds/pixelate as working)"])
         doc = self.status.load()
         self.assertNotIn("hero/animation/pixel", doc["actions"])
         self.assertEqual(doc["kinds"]["pixelate"]["state"], "working")
         self.assertEqual([n["text"] for n in doc["kinds"]["pixelate"]["notes"]],
                          ["Fine at the end.", "Smears."])
-        self.assertEqual(migrate_pixel_marks(self.game, self.status.path), [])
+        self.assertEqual(migrate_pixel_marks(self.game, self.status.store), [])
 
     def test_pixel_migration_moves_the_state_when_the_kind_is_unmarked(self):
         from depthdriver.core.status import migrate_pixel_marks
 
         self.status.mark("actions", "hero/animation/pixel", state="working", note="Crisp.")
-        moved = migrate_pixel_marks(self.game, self.status.path)
+        moved = migrate_pixel_marks(self.game, self.status.store)
         self.assertEqual(moved, ["moved hero/animation/pixel -> kinds/pixelate"])
         doc = self.status.load()
         self.assertEqual(doc["kinds"]["pixelate"]["state"], "working")
@@ -298,6 +298,131 @@ class KeptPictures(unittest.TestCase):
         self.assertFalse(kept.exists())
         self.assertEqual(self.w.bad, [])
         self.assertTrue(start)
+
+
+# A realistic pre-unification marks file: every scope, working and broken
+# marks, notes, and a cleared mark (a row whose state was cleared, its notes
+# kept) — the shape a real game's status.json holds.
+LEGACY_MARKS = {
+    "schema": "dd.status/1",
+    "workflows": {
+        "qwen-int8": {"state": "working", "at": "2026-12-06T10:00", "by": "Vira",
+                      "notes": [{"at": "2026-12-06T10:00", "by": "Vira", "text": "Hands look right."}]},
+        "zimage-turbo": {"state": "broken", "at": "2026-12-06T11:00",
+                         "notes": [{"at": "2026-12-06T11:00", "text": "Seams show at the corners."}]},
+    },
+    "actions": {
+        "hero/body/generate": {"state": "working", "at": "2026-12-06T10:05"},
+        "hero/body/review": {"notes": [{"at": "2026-12-06T10:06", "text": "Mark cleared; the note stays."}]},
+    },
+    "steps": {"slime/look": {"notes": [{"at": "2026-12-06T10:07", "text": "Needs a wetter shine."}]}},
+    "kinds": {"pixelate": {"state": "broken", "at": "2026-12-06T10:08"}},
+    "instances": {"hero/body": {"state": "working", "at": "2026-12-06T10:09"}},
+}
+LEGACY_TEXT = json.dumps(LEGACY_MARKS, indent=2, ensure_ascii=False) + "\n"
+LEGACY_ROWS = sum(len(rows) for scope, rows in LEGACY_MARKS.items() if scope != "schema")
+
+
+class MarksMigration(unittest.TestCase):
+    """The pre-unification status.json moves into the store (issue #193)."""
+
+    def game(self, backend: str | None):
+        from tests.unit.test_storage_backends import game_with
+
+        root = game_with(backend)
+        self.addCleanup(cleanup, root)
+        game = load_game(root)
+        (root / "depthdriver" / "status.json").write_text(LEGACY_TEXT, encoding="utf-8")
+        return root, game, Store(game, Layout.real(game))
+
+    def test_sqlite_store_moves_the_marks_in_verified(self):
+        root, game, store = self.game("sqlite")
+        store.create("hero", "Hero", "hero")  # a pre-unification store: subjects in the database already
+        moved = store.migrate_marks()
+        self.assertEqual(len(moved), 1)
+        self.assertIn(f"moved {LEGACY_ROWS} mark row(s)", moved[0])
+        status = Status(game, store)
+        self.assertEqual(status.load(), LEGACY_MARKS, "the store serves the marks exactly as the file held them")
+        legacy = root / "depthdriver" / "status.json"
+        self.assertFalse(legacy.exists())
+        backup = root / "depthdriver" / "status.json.bak"
+        self.assertEqual(backup.read_text(encoding="utf-8"), LEGACY_TEXT, "the original file is kept, byte for byte")
+        # And the marks keep working from the store: a new mark lands there, no file reappears.
+        status.mark("kinds", "generate", state="working")
+        self.assertEqual(status.state("kinds", "generate"), "working")
+        self.assertFalse(legacy.exists())
+
+    def test_the_move_is_idempotent(self):
+        root, game, store = self.game("sqlite")
+        store.migrate_marks()
+        backup = root / "depthdriver" / "status.json.bak"
+        before = backup.read_bytes()
+        self.assertEqual(store.migrate_marks(), [], "a second run finds nothing to do")
+        self.assertEqual(Status(game, store).load(), LEGACY_MARKS)
+        self.assertEqual(backup.read_bytes(), before)
+        self.assertFalse((root / "depthdriver" / "status.json.bak-2").exists(), "no second backup appeared")
+
+    def test_files_store_keeps_the_marks_in_status_json(self):
+        root, game, store = self.game("files")
+        self.assertEqual(store.migrate_marks(), [], "a file store's marks are already home")
+        self.assertEqual(Status(game, store).load(), LEGACY_MARKS)
+        legacy = root / "depthdriver" / "status.json"
+        self.assertEqual(legacy.read_text(encoding="utf-8"), LEGACY_TEXT, "the file is untouched")
+        self.assertFalse((root / "depthdriver" / "status.json.bak").exists())
+
+    def test_an_unconfigured_file_store_is_never_orphaned(self):
+        # Records and marks on disk the old way, then the [storage] block
+        # removed: the store keeps serving both from their files (Vira's
+        # selection rule, now covering the marks too).
+        from tests.unit.test_storage_backends import STORAGE_BLOCK
+
+        root, game, store = self.game("files")
+        store.create("hero", "Hero", "hero")
+        toml = root / "depthdriver.toml"
+        toml.write_text(STORAGE_BLOCK.sub("", toml.read_text(encoding="utf-8")), encoding="utf-8")
+        game = load_game(root)
+        store = Store(game, Layout.real(game))
+        self.assertEqual(store.backend.kind, "files")
+        self.assertEqual(Status(game, store).load(), LEGACY_MARKS)
+        self.assertTrue((root / "depthdriver" / "status.json").exists())
+        self.assertFalse((root / "depthdriver" / "status.json.bak").exists())
+
+    def test_no_marks_migrates_trivially(self):
+        from tests.unit.test_storage_backends import game_with
+
+        root = game_with("sqlite")
+        self.addCleanup(cleanup, root)
+        game = load_game(root)
+        store = Store(game, Layout.real(game))
+        self.assertEqual(store.migrate_marks(), [])
+        self.assertEqual(Status(game, store).load(),
+                         {"schema": "dd.status/1", "workflows": {}, "actions": {},
+                          "steps": {}, "kinds": {}, "instances": {}})
+        self.assertIsNone(store.backend.read_marks(), "no empty document was written")
+
+    def test_a_damaged_file_is_refused_and_left_in_place(self):
+        from tests.unit.test_storage_backends import game_with
+
+        root = game_with("sqlite")
+        self.addCleanup(cleanup, root)
+        game = load_game(root)
+        legacy = root / "depthdriver" / "status.json"
+        legacy.write_text(json.dumps({"schema": "dd.status/1",
+                                      "workflows": {"qwen-int8": {"state": "fine"}}}), encoding="utf-8")
+        store = Store(game, Layout.real(game))
+        with self.assertRaises(ValueError):
+            store.migrate_marks()
+        self.assertTrue(legacy.exists(), "the damaged file was not renamed or removed")
+        self.assertIsNone(store.backend.read_marks(), "nothing was moved into the store")
+
+    def test_dd_migrate_cli_reports_the_move(self):
+        root, game, store = self.game("sqlite")
+        code, out = run("migrate", "--game", str(root))
+        self.assertEqual(code, 0)
+        self.assertIn(f"moved {LEGACY_ROWS} mark row(s)", out)
+        code, out = run("migrate", "--game", str(root))
+        self.assertIn("Nothing to migrate", out)
+        self.assertEqual(Status(game, Store(game, Layout.real(game))).load(), LEGACY_MARKS)
 
 
 if __name__ == "__main__":

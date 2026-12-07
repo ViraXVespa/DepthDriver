@@ -12,7 +12,7 @@ Modules
     cli       ``dd ops``
 
 An op is marked Working or Broken through the actions that use it, the same marks every action has; there is no
-separate scope for ops in status.json.
+separate scope for ops in the marks.
 """
 from __future__ import annotations
 

@@ -233,11 +233,11 @@ stale, failed or never run. It reads the smoke ledger (`depthdriver/smoke/covera
 is machine state, not game state — the game argument only locates the server. It only looks;
 running the cases is the `dd smoke` command, which the server does not offer.
 
-**Status and mark tools.** The same `status.json` the studio reads and `dd status` lists.
+**Status and mark tools.** The same marks the studio reads and `dd status` lists.
 
 | tool | arguments | returns |
 |---|---|---|
-| `status` | `scope?` | `{marks: {workflows: {...}, actions: {...}, steps: {...}}, counts: {working, broken, notes}}` — the marks file as it stands, with counts by state. `scope` narrows it to one of `workflows`, `actions`, `steps`. Anything not marked is simply absent, so unmarked things are not stored and not returned as a list. |
+| `status` | `scope?` | `{marks: {workflows: {...}, actions: {...}, steps: {...}}, counts: {working, broken, notes}}` — the marks as they stand, with counts by state. `scope` narrows it to one of `workflows`, `actions`, `steps`. Anything not marked is simply absent, so unmarked things are not stored and not returned as a list. |
 | `mark` | `scope`, `key`, `state`, `note?`, `by?` | `{scope, key, row}` — marks one workflow, action or step `working` or `broken`, with an optional note. Refused in plain words on an unknown scope or key, or a state that is not `working` or `broken`. Keeps `BUILD.md` in step, like the studio. Leaves out the full marks file: ask `status` for that. |
 | `mark_note_delete` | `scope`, `key`, `index` | `{scope, key, row}` — deletes one note from a mark, by its position in the note list. |
 

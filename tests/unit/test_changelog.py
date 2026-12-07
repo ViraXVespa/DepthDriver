@@ -52,6 +52,19 @@ class ChangeRecord(unittest.TestCase):
         link = changes[-1]
         self.assertIn("linked carries -> gold", link["lines"])
 
+    def test_marks_land_in_the_change_record(self):
+        from depthdriver.core.status import Status
+
+        status = Status(self.game, self.store)
+        status.mark("workflows", "qwen-int8", state="broken", note="Hands melt.", by="Vira")
+        status.mark("workflows", "qwen-int8", state="working", by="Vira")
+        marks = [c for c in self.store.changes() if c["type"] == "marks"]
+        self.assertEqual(len(marks), 2)
+        self.assertIn("workflows/qwen-int8 marked broken", marks[0]["lines"])
+        self.assertIn("note added on workflows/qwen-int8", marks[0]["lines"])
+        self.assertIn("workflows/qwen-int8 marked working (was broken)", marks[1]["lines"])
+        self.assertEqual(marks[0]["by"], "Vira")
+
     def test_the_files_store_refuses_a_change_record(self):
         root = game_with("files")
         try:
@@ -72,6 +85,17 @@ class ChangelogExport(unittest.TestCase):
 
     def tearDown(self):
         cleanup(self.root)
+
+    def test_the_changelog_covers_marks(self):
+        from depthdriver.core.status import Status
+
+        Status(self.game, self.store).mark("kinds", "pixelate", state="broken", by="Vira")
+        result = write_changelog(self.store)
+        folder = self.root / "depthdriver" / "changelog"
+        month = next(iter(result["files"]))
+        text = (folder / month).read_text(encoding="utf-8")
+        self.assertIn("**Marks**", text)
+        self.assertIn("kinds/pixelate marked broken", text)
 
     def test_render_is_deterministic_and_readable(self):
         first = write_changelog(self.store)
