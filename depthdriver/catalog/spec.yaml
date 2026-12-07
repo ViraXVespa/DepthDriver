@@ -81,11 +81,12 @@ items:
 - id: studio-drivers
   title: Studio actions on the drivers
   needs: gpu
-  status: in-progress
+  status: done
   want: >-
     The pipeline steps exist as library calls and `dd run` (depthdriver/drivers/: run, review, tune, proportion,
     mesh and refine, views, animate, rig, finish; export/godot/tileset). Wire each studio action to its
     driver in real mode as its milestone lands; until then real mode answers "Not set up yet".
+    Done 2026-12-07: every studio action is wired in real mode — preview was the last (issue #248).
   milestone: M3
   roadmap_only: true
 - id: reference-tools
@@ -162,7 +163,8 @@ items:
 - id: preview-v1
   title: Preview, first version
   needs: gpu
-  want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR #20).
+  status: done
+  want: An always-reachable Preview with before and after shots on demand and one review queue for everything waiting for an OK. Sits under 'Needs a GPU / ComfyUI' because it needs a real game run on a PC to confirm, not specifically a GPU; a third bucket (for example 'needs a game') is a one-field change if wanted later (PR #20). Done 2026-12-07 (issue #248): the review queue is Home's "Needs your OK"; the Preview action pairs the changed picture with the approved one before it into a captioned before/after sheet, on every type's export step.
   milestone: M8
 - id: preview-v2
   title: Preview, game run
