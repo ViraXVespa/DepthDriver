@@ -360,12 +360,13 @@ workflows:
   kind: frames
   needs: gpu
   label: Redraw a frame over its guide render
-  file: null
+  file: frames/guide-redraw.json
   port: M7
-  family: image
+  models: {plain: Z-Image Turbo int8 + Fun ControlNet Union, files: [z_image_turbo_int8_convrot.safetensors, qwen_3_4b_fp8_mixed.safetensors, ae.safetensors, Z-Image-Turbo-Fun-Controlnet-Union.safetensors]}
+  family: zimage
   vram_mib: null
   inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
-  note: "Declared but not built (docs/design/guide-redraw.md). The redraw half of the guide-render loop for multi-angle-gen and flatanim — DD:image is the deterministic guide render (pose, proportions, camera, shadow), and depth/pose/lineart conditioning derived from it restyles the frame while the geometry comes from the guide. Every result is checked against its guide (dd img guide-check) and redrawn — never warped — on failure. The conditioning graph is authored at a real ComfyUI when the workflow is built; no file is faked here."
+  note: "Built 2026-12-07 (docs/design/guide-redraw.md; decision on the build issue). The redraw half of the guide-render loop for multi-angle-gen and flatanim: DD:image is the deterministic guide render (pose, proportions, camera, shadow) and feeds the Fun ControlNet Union patch directly — no preprocessor in the graph — while DD:strength is the conditioning strength (saved default 1.0) and the latent takes the guide's own size. Conditioning decision, made at a real ComfyUI and scored with dd img guide-check on a clay test guide in a raised-sword pose (pass: 80% silhouette overlap): the guide-as-control graph at strength 1.0 scored 90% overlap (a keep), Canny edges of the guide 81%, a MoGe depth render of the guide 70% at strength 0.9, and no conditioning 17% — so the guide itself is the control signal, and derived depth/lineart graphs were rejected as weaker and heavier. Classic ControlNet was not a candidate: the running ComfyUI lists no ControlNet models. Every result is checked against its guide (dd img guide-check) and redrawn — never warped — on failure."
 - id: wan2.2-ti2v-5b
   kind: video
   needs: gpu
