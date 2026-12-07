@@ -2801,5 +2801,136 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
 
 
+class SmokeNotes(unittest.TestCase):
+    """Comments and flags on smoke results, through the studio API: they
+    live in the notes file beside the ledger (never in the ledger itself),
+    snapshot the run they were made on, and practice mode's notes never
+    reach the real file."""
+
+    CASE = "workflow:klein-base-4b"
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-notes-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.notes_file = Path(self.td) / "smoke-notes.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import ledger as ledger_mod
+
+        self.case = next(c for c in cases_mod.derive_cases() if c.id == self.CASE)
+        entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 33.9,
+                 "vram_mib": 9059, "fingerprint": self.case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": []}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _row(self, data):
+        return next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+
+    def _add(self, api=None, **body):
+        return (api or self.api).handle("POST", "/api/studio/smoke/notes",
+                                        {"case": self.CASE, **body})
+
+    def test_add_flag_edit_delete_through_the_api(self):
+        status, data = self._add(text="The checks passed it, but the sword is bent.",
+                                 flagged=True, by="Vira")
+        self.assertEqual(status, 200, data)
+        note = data["note"]
+        self.assertTrue(note["flagged"])
+        self.assertEqual(note["by"], "Vira")
+        # The note is about the run that was showing: the seeded pass.
+        self.assertEqual(note["run"], {"at": "2026-12-07T05:00:00-06:00",
+                                       "fingerprint": self.case.fingerprint, "verdict": "pass"})
+        # It lives beside the ledger, and the ledger itself holds no notes.
+        from depthdriver.smoke import ledger as ledger_mod
+        from depthdriver.smoke import notes as notes_mod
+
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), self.CASE)[0]["id"],
+                         note["id"])
+        self.assertNotIn("notes", ledger_mod.load(self.ledger_file)["cases"][self.CASE])
+
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = self._row(data)
+        self.assertEqual(row["flagged"], 1)
+        self.assertEqual(row["notes"][0]["text"], "The checks passed it, but the sword is bent.")
+        self.assertEqual(data["flagged"], 1)
+
+        status, data = self.api.handle("POST", f"/api/studio/smoke/notes/{note['id']}/edit",
+                                       {"case": self.CASE, "text": "Bent and doubled.", "flagged": False})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["note"]["text"], "Bent and doubled.")
+        self.assertFalse(data["note"]["flagged"])
+        self.assertIn("edited_at", data["note"])
+        self.assertEqual(data["note"]["run"]["fingerprint"], self.case.fingerprint)
+
+        status, data = self.api.handle("POST", f"/api/studio/smoke/notes/{note['id']}/delete",
+                                       {"case": self.CASE})
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["notes"], [])
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(data["flagged"], 0)
+
+    def test_a_flag_stays_on_its_run_when_the_case_runs_again(self):
+        _, data = self._add(text="Wrong pose.", flagged=True)
+        note = data["note"]
+        from depthdriver.smoke import ledger as ledger_mod
+
+        entry = {"at": "2026-12-07T09:30:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 31.0,
+                 "vram_mib": 9000, "fingerprint": self.case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": []}
+        ledger_mod.record(self.CASE, entry, self.ledger_file)  # a newer run replaces the entry
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        row = self._row(data)
+        self.assertEqual(row["flagged"], 1)  # the new pass does not clear the flag
+        self.assertEqual(row["notes"][0]["run"]["at"], "2026-12-07T05:00:00-06:00")
+        self.assertNotEqual(row["notes"][0]["run"]["at"], row["entry"]["at"])
+
+    def test_mistakes_are_plain_errors(self):
+        status, data = self._add(text="   ")
+        self.assertEqual(status, 400)
+        self.assertIn("write the comment first", data["error"])
+        status, data = self.api.handle("POST", "/api/studio/smoke/notes",
+                                       {"case": "workflow:no-such", "text": "hello"})
+        self.assertEqual(status, 404)
+        _, data = self._add(text="a real note")
+        nid = data["note"]["id"]
+        status, _ = self.api.handle("POST", "/api/studio/smoke/notes/deadbeef/delete",
+                                    {"case": self.CASE})
+        self.assertEqual(status, 404)
+        status, _ = self.api.handle("POST", f"/api/studio/smoke/notes/{nid}/edit",
+                                    {"case": self.CASE, "text": "  "})
+        self.assertEqual(status, 400)
+
+    def test_attribution_uses_the_host_name_only_when_set(self):
+        with mock.patch("depthdriver.studio.backend.who", lambda: None):
+            _, data = self._add(text="no name on this machine")
+            self.assertIsNone(data["note"]["by"])
+        with mock.patch("depthdriver.studio.backend.who", lambda: "Vira"):
+            _, data = self._add(text="a named note")
+            self.assertEqual(data["note"]["by"], "Vira")
+
+    def test_practice_notes_never_reach_the_real_file(self):
+        sim = make_api(load_game(self.root), True)
+        status, data = self._add(api=sim, text="a practice note", flagged=True)
+        self.assertEqual(status, 200, data)
+        self.assertFalse(self.notes_file.exists())
+        _, data = sim.handle("GET", "/api/studio/smoke", {})
+        row = self._row(data)
+        self.assertEqual(row["notes"][0]["text"], "a practice note")
+        self.assertIsNone(row["notes"][0]["run"])  # practice has no runs to be about
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(self._row(data)["notes"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
