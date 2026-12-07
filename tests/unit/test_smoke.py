@@ -286,6 +286,97 @@ class DerivationTests(unittest.TestCase):
                     seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
                 self.assertTrue(plan.api, case.id)
 
+    def test_body_and_smooth_cases_declare_sane_bands(self):
+        """The two cases judged by the body step's proportion gates declare
+        their own ranges, in the form's shape (picked names plus the bands
+        group) — the walk's sample fill pins every band to exactly 1, which
+        no build can measure, so a case that left its gates to the fill
+        would fail every build for a reason that says nothing about the
+        build. Both cases declare the same ranges, and every bound pair in
+        them has room inside it."""
+        from depthdriver.drivers import proportion
+
+        body = self.by_id["action:body"].run["data"]
+        smooth = self.by_id["action:smooth"].run["data"]
+        self.assertEqual(body, smooth)
+        self.assertEqual(body["measures"], ["head", "thigh", "calf"])
+        gates = proportion.gates_for(body)
+        rows = {(m["id"], m["view"]): m for m in gates["measures"]}
+        self.assertEqual((rows[("head", "front")]["min"], rows[("head", "front")]["max"]), (0.5, 1.5))
+        self.assertEqual((rows[("head", "side")]["min"], rows[("head", "side")]["max"]), (0.75, 2.2))
+        self.assertEqual(rows[("thigh", "front")]["max"], 0.8)
+        self.assertEqual(rows[("thigh", "side")]["max"], 1.1)
+        self.assertEqual(rows[("calf", "front")]["max"], 0.6)
+        self.assertEqual(rows[("calf", "side")]["max"], 0.9)
+        for row in gates["measures"]:
+            if "min" in row and "max" in row:
+                self.assertLess(row["min"], row["max"], row)
+
+    def test_the_body_cases_gates_still_bite(self):
+        """The declared gates pass a figure in plain proportions and refuse
+        a wrong shape: the strip fixture — every width the same, and no
+        side view to measure — fails on its front thigh and calf alone."""
+        from depthdriver.drivers import proportion
+        from depthdriver.mesh import glb
+
+        def box_figure(path):
+            """Boxes in the proportion tests' synthetic-figure proportions
+            (head 40, chest 36, thigh 14 on a 320-tall figure), no arm
+            raised: a plainly proportioned standing figure."""
+            import numpy as np
+
+            boxes = [
+                (0.0, 2.75, 0.0, 0.40, 0.58, 0.40),    # head
+                (0.0, 2.39, 0.0, 0.16, 0.30, 0.16),    # neck
+                (0.0, 1.95, 0.0, 0.36, 0.66, 0.36),    # torso
+                (-0.17, 0.95, 0.0, 0.14, 1.50, 0.14),  # leg
+                (0.17, 0.95, 0.0, 0.14, 1.50, 0.14),   # leg
+            ]
+            pts, faces = [], []
+            for cx, cy, cz, sx, sy, sz in boxes:
+                base = len(pts)
+                for dx in (-sx / 2, sx / 2):
+                    for dy in (-sy / 2, sy / 2):
+                        for dz in (-sz / 2, sz / 2):
+                            pts.append((cx + dx, cy + dy, cz + dz))
+                for a, b, c in ((0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5),
+                                (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6),
+                                (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)):
+                    faces.append((base + a, base + b, base + c))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            return glb.write_glb(path, np.array(pts, dtype=np.float32),
+                                 np.array(faces, dtype=np.uint64))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            made = fixtures.build(root / "fx")
+            gates = proportion.gates_for(self.by_id["action:body"].run["data"])
+            self.assertTrue(proportion.check_glb(box_figure(root / "figure.glb"), gates)["ok"])
+            strip = proportion.check_glb(made["mesh"], gates)
+            self.assertFalse(strip["ok"])
+            self.assertIn("thigh_thick", strip["front"]["failed"])
+            self.assertIn("calf_thick", strip["front"]["failed"])
+
+    def test_the_sample_fill_widens_a_collapsed_band_pair(self):
+        """The walk's fill must not pin a range to a point: a group's bound
+        pair that samples to one number (the bands fields carry no
+        defaults, so both ends sample to 1) is widened into a real range.
+        A lone bound, and a pair whose fields carry real defaults, are
+        left exactly as they sampled."""
+        bands = {"kind": "group", "fields": [
+            {"key": "front_head_min", "kind": "number"},
+            {"key": "front_head_max", "kind": "number"},
+            {"key": "front_thigh_max", "kind": "number"}]}
+        filled = runner_mod._sample(bands)
+        self.assertLess(filled["front_head_min"], 1)
+        self.assertGreater(filled["front_head_max"], 1)
+        self.assertEqual(filled["front_thigh_max"], 1)
+        real = {"kind": "group", "fields": [
+            {"key": "front_head_min", "kind": "number", "default": 0.75},
+            {"key": "front_head_max", "kind": "number", "default": 1.2}]}
+        self.assertEqual(runner_mod._sample(real),
+                         {"front_head_min": 0.75, "front_head_max": 1.2})
+
 
 class VerdictTests(unittest.TestCase):
     def setUp(self):
@@ -1140,9 +1231,10 @@ class RunnerFakeTests(unittest.TestCase):
         case no longer dies on "this recipe has no views" — it runs into
         the handler. The measure gates it used to die on next are read
         correctly now (the gates take the form's picked names and bands),
-        so the recorded problem must be neither refusal: what remains is
-        downstream of both — the handler's own checks, judged against the
-        scratch subject's sample-filled data."""
+        and the case declares sane ranges of its own rather than the
+        sample fill's exactly-1 pin, so the recorded problem must be
+        neither refusal: what remains is downstream of both — the
+        handler's own checks."""
         outcome = self._run("action:smooth")
         row = outcome["results"][0]
         text = " ".join(row.get("problems") or [])
@@ -1156,8 +1248,10 @@ class RunnerFakeTests(unittest.TestCase):
         the walk — and the build reads the scratch subject's measures
         instead of refusing them: the recorded problem is neither
         "approve the 3D model first" nor the gates' old refusal. (In this
-        fake the build still keeps no mesh: the walk's sample-filled
-        bands pin every range to exactly 1, so no try passes them.)"""
+        fake the build still keeps no mesh — the fake mesh is a flat
+        strip whose side view has nothing to measure, so the walk's
+        build is refused there. The sample-filled bands it is judged
+        against are real ranges now, not the exactly-1 pin they were.)"""
         outcome = self._run("action:i2v")
         row = outcome["results"][0]
         text = " ".join(row.get("problems") or [])

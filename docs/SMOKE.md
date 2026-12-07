@@ -160,10 +160,11 @@ Cases come from the catalogs, so coverage is automatic:
   back when the run ends. A case whose step sits deep in a type's chain is
   walked there the way a person walks it — earlier steps filled and finished,
   and a step that finishes on an approved mesh gets one built and approved
-  by the walk. One known state rides on that walk: the character chain
-  crosses the body step's measure gates, which fail on the scratch subject's
-  sample-filled measures — the same finding that keeps the body case red,
-  triaged separately; the smooth and i2v cases record it until it is fixed.
+  by the walk. The character chain crosses the body step's measure gates:
+  the cases that are judged by them (body, smooth) declare sane ranges of
+  their own (see their declarations), and a walk that merely crosses the
+  step (i2v) is judged against the sample fill — whose band pairs the
+  sampler widens into real ranges rather than pinning both ends to 1.
 
 ## Verdicts
 
