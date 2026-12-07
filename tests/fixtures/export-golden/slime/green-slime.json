@@ -1,0 +1,36 @@
+{
+  "schema": "dd.export/1",
+  "id": "green-slime",
+  "type": "slime",
+  "name": "Green Slime",
+  "canvas": 64,
+  "draw_scale": 1,
+  "areas": [
+    "big",
+    "details",
+    "look",
+    "small"
+  ],
+  "sections": {
+    "big": {
+      "data": {}
+    },
+    "details": {
+      "data": {}
+    },
+    "look": {
+      "data": {}
+    },
+    "small": {
+      "data": {}
+    }
+  },
+  "frames": {},
+  "sheets": [],
+  "paperdoll": [],
+  "rules": [],
+  "dialog": [],
+  "audio": [],
+  "stats": {},
+  "exported_at": "<stamp>"
+}
