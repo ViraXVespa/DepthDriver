@@ -244,6 +244,37 @@ class Client:
             return None
         return len(running) + len(pending)
 
+    def queue_ids(self) -> tuple[list[str], list[str]] | None:
+        """(running, pending) prompt ids in the queue, or None when the server
+        does not answer with a usable queue. A watcher that must tell its own
+        prompts from everyone else's (the smoke watch) reads this: an id it
+        did not submit is foreign work, and /interrupt is only ever safe
+        while one of its own ids is the running one."""
+        try:
+            body = self._request("/queue", timeout=8)
+        except ComfyError:
+            return None
+        running, pending = body.get("queue_running"), body.get("queue_pending")
+        if not isinstance(running, list) or not isinstance(pending, list):
+            return None
+
+        def ids(rows: list) -> list[str]:
+            return [str(r[1]) for r in rows
+                    if isinstance(r, list) and len(r) > 1 and isinstance(r[1], str)]
+
+        return ids(running), ids(pending)
+
+    def history_ids(self, limit: int = 100) -> set[str] | None:
+        """Prompt ids in recent history, or None when the server does not
+        answer. A foreign job that arrived and finished between two queue
+        polls still shows here, so an idle watcher can see that the quiet
+        it measured was interrupted."""
+        try:
+            body = self._request(f"/history?max_items={int(limit)}", timeout=8)
+        except ComfyError:
+            return None
+        return set(body.keys())
+
     def ollama_models(self) -> list[str]:
         try:
             with self._open(self.ollama + "/api/ps", timeout=8) as resp:

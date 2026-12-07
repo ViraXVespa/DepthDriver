@@ -13,7 +13,9 @@ from . import ledger as ledger_mod
 from . import schedule as schedule_mod
 
 # The default selection: work that is owed. A fresh pass is left alone.
-OWED = ("never", "stale", "fail")
+# An interrupted case proved nothing, so it is owed again, like a failure
+# that was never the case's fault.
+OWED = ("never", "stale", "fail", "interrupted")
 
 
 def select(all_cases: list, doc: dict, *, names=(), all_: bool = False,
@@ -42,6 +44,44 @@ def select(all_cases: list, doc: dict, *, names=(), all_: bool = False,
     return [c for c in all_cases if coverage_mod.case_state(c, doc) in wanted]
 
 
+def _cmd_watch(a) -> int:
+    """`dd smoke --watch`: the resident idle-time mode (watch.py). Runs until
+    SIGINT/SIGTERM; the stop interrupts the case in flight the same way a
+    yield does, and the lock beside the ledger keeps it single-instance."""
+    import signal
+
+    from depthdriver.comfy.client import Client
+    from depthdriver.config.host import load_host
+
+    from . import watch as watch_mod
+
+    lock = watch_mod.WatchLock(watch_mod.lock_path())
+    refusal = lock.acquire()
+    if refusal:
+        print(f"smoke watch: {refusal}")
+        return 2
+    host = load_host()
+    client = Client.from_host(host, None)
+    watcher = watch_mod.Watcher(client, idle_seconds=a.idle_seconds)
+    if client.queue_depth() is None:
+        print("smoke watch: ComfyUI is not answering yet — the watch waits for it "
+              "(the URL comes from the host file, or DD_COMFY_URL)")
+
+    def _stop(signum, frame):  # noqa: ARG001 — the signal shape
+        watcher.stop()
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(sig, _stop)
+        except (ValueError, OSError):
+            pass  # not the main thread, or the platform has no such signal
+    try:
+        watcher.run()
+    finally:
+        lock.release()
+    return 0
+
+
 def cmd_smoke(a) -> int:
     all_cases = cases_mod.derive_cases()
     doc = ledger_mod.load()
@@ -49,6 +89,8 @@ def cmd_smoke(a) -> int:
         skip_reasons = {c.id: c.skip for c in all_cases if c.skip}
         print(coverage_mod.render_text(coverage_mod.coverage(doc), skip_reasons))
         return 0
+    if a.watch:
+        return _cmd_watch(a)
     picked = select(all_cases, doc, names=a.cases, all_=a.all,
                     missing=a.missing, stale=a.stale, force=a.force)
     if picked is None:
@@ -98,4 +140,6 @@ def add_parser(sub) -> None:
     s.add_argument("--coverage", action="store_true", help="print the coverage report and run nothing")
     s.add_argument("--wait", type=float, default=900, help="seconds to wait for a busy ComfyUI queue before skipping a case (default 900)")
     s.add_argument("--no-wait", action="store_true", help="refuse to run while the ComfyUI queue is busy")
+    s.add_argument("--watch", action="store_true", help="stay resident: work through the owed cases whenever ComfyUI is idle, yield to other work, and resume after a quiet window (Ctrl-C stops)")
+    s.add_argument("--idle-seconds", type=float, default=150, help="with --watch: seconds of continuous quiet ComfyUI needs before a case starts or resumes (default 150)")
     s.set_defaults(fn=cmd_smoke)
