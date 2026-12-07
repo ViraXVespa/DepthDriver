@@ -57,6 +57,26 @@ STILL_NEGATIVE = ("extra subject, crowd, collage, scenery, text, letters, "
 EDIT_PROMPT = ("Change the blue circle to a yellow circle. Keep the red square, "
                "the yellow triangle, the purple rectangle and the green background "
                "exactly as they are, and change nothing else.")
+# Four edit workflows are not instruction editors, and an instruction is the
+# one ask they cannot follow. The SD family's edit files are img2img — the
+# card's latent sampled at the edit strength, the prompt read as a
+# description — and Krea's generates a fresh picture from the card as a
+# reference. Neither mechanism can "keep everything else exactly": at
+# denoise 0.75 the rest is repainted by construction, and a reference
+# generation holds nothing pixel-exact. (Vira flagged all four outputs,
+# 2026-12-07: smeared garbage, a melted card, a recomposed card, blobs —
+# the instruction test's doing, not four broken models.) Their case is
+# shaped like their production work instead: the variant action's prompt
+# describes the picture to end up with, so these cases describe the target
+# card — the card with the circle yellow — and the card judge checks the
+# output's regions against it. The workflows are named one by one because
+# the split is a fact about each model's training, not its kind: the other
+# editors (Qwen, Klein, Z-Image) are instruction editors and keep the
+# instruction above.
+REPAINT_EDITS = ("sdxl-edit", "sd15-edit", "sd3-edit", "krea2-turbo-edit")
+REPAINT_PROMPT = ("Flat vector shapes on a green background: a red square, a yellow "
+                  "circle, a yellow triangle and a purple rectangle, bold flat "
+                  "colours, simple geometric shapes, clean edges, no shading, no text.")
 # The inpaint case gets the same card, with the mask over its centre.
 INPAINT_PROMPT = ("Fill the masked centre with the plain green background, matching "
                   "the rest of the picture. Keep the red square, the blue circle, "
@@ -114,16 +134,37 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
 
 # Per-workflow asks, where two workflows of one kind need different words:
 # both frames workflows condition on the guide, but one redraws it as a
-# single drawing and the other draws a strip of frames from it.
+# single drawing and the other draws a strip of frames from it. The
+# repaint edits describe their target instead of instructing (above).
 _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
-                 "frames-2d": FRAMES_STRIP_PROMPT}
+                 "frames-2d": FRAMES_STRIP_PROMPT,
+                 **{wid: REPAINT_PROMPT for wid in REPAINT_EDITS}}
 
 # Per-workflow judges, where a kind's usual judge does not fit what the
 # workflow makes: frames-2d's product is a strip of frames, and a single
 # figure's silhouette check is a bar no correct strip can clear — the
 # strip judge checks the strip as a strip. Guide-keeping proof stays
-# with guide-redraw, whose case keeps the guide judge and its bars.
-_WORKFLOW_JUDGE = {"frames-2d": "strip"}
+# with guide-redraw, whose case keeps the guide judge and its bars. A
+# repaint's product is the card repainted, so the card judge checks its
+# regions against the target card's colours.
+_WORKFLOW_JUDGE = {"frames-2d": "strip",
+                   **{wid: "card" for wid in REPAINT_EDITS}}
+
+
+def _card_fixture(w: dict) -> str:
+    """The test card drawn at the size a repaint works at: an img2img
+    repaint comes back at the size it was fed, and a model fed far under
+    its native pool mangles the card before the repaint question is even
+    asked (SDXL's pool is 1024; the 256 card is a sixteenth of it). The
+    model's native pool decides, capped at 1024; a workflow with no
+    recorded pool gets the 512 card."""
+    native = w.get("native_px")
+    side = min(int(native), 1024) if native else 512
+    if side >= 1024:
+        return "card1024"
+    if side >= 512:
+        return "card512"
+    return "card"
 
 
 @dataclass
@@ -217,6 +258,14 @@ def _workflow_case(w: dict, decl: dict) -> Case:
            "mesh": "figure_mesh" if kind == "refine" else None,
            "prompt": prompt,
            "seconds": 2.0 if kind == "audio" else None}
+    if w["id"] in REPAINT_EDITS:
+        # A repaint case feeds the card at the model's working size and
+        # carries the card judge's expectation: the target card's region
+        # colours, from the fixture the case feeds — so a card change
+        # re-proves the case, the way the review case's words do.
+        run["pictures"] = [_card_fixture(w)]
+        run["expect"] = {"regions": dict(fixtures.CARD_TARGET_COLOURS),
+                         "changed": "circle"}
     if kind == "review":
         # The review judge's expectation: the words a correct answer to
         # REVIEW_ASK names, from the card fixture the case feeds. Part of

@@ -44,6 +44,10 @@ MESH_NOT_PROVEN = [
     "Whether the mesh looks like the subject, or is fit to rig and use — the smoke proves a parseable body came back, not a good one.",
     "Whether the one-body judge passing or failing on a synthetic input says anything about real subjects.",
 ]
+CARD_NOT_PROVEN = [
+    "Whether the repaint kept the card's edges, shading and fine detail — the check reads the colour at each shape's centre, not the drawing's quality.",
+    "Whether the model repaints a real subject this faithfully — the smoke proves it on the test card, whose layout is fixed and known.",
+]
 REVIEW_NOT_PROVEN = [
     "Whether the answer pairs each colour with the right shape — the check reads the words the answer names, not the pairing.",
     "Whether the model sees this well in a real picture — the smoke proves it reads the test card, whose answer is known.",
@@ -97,6 +101,81 @@ def judge_picture(path: Path, *, expect_size: tuple[int, int] | None = None, col
         problems.append(f"the picture is grayscale (mean saturation {stats['saturation']:.3f}, under the {SATURATION_FLOOR} floor) "
                         "— colour was expected, so something in the path dropped the colour channels")
     return _out("fail" if problems else "pass", stats, problems, declared)
+
+
+def _colour_name(rgb) -> str:
+    """A plain colour word for one RGB colour, by hue — the words the card
+    judge reports and compares (the card's own colours sit well inside
+    their bands). A colour with little saturation has no hue to name."""
+    from depthdriver.imaging.color import hsv
+
+    _h, sat, _v = hsv(np.asarray([[rgb]], dtype=np.uint8))
+    h, s = float(_h[0, 0]), float(sat[0, 0])  # hue in degrees, saturation 0-1
+    if s < 0.2:
+        return "grey"
+    if h < 12 or h >= 343:
+        return "red"
+    if h < 32:
+        return "orange"
+    if h < 68:
+        return "yellow"
+    if h < 168:
+        return "green"
+    if h < 192:
+        return "cyan"
+    if h < 258:
+        return "blue"
+    if h < 310:
+        return "purple"
+    return "pink"
+
+
+def judge_card(path: Path, *, expect: dict | None = None) -> dict:
+    """A repaint of the test card (an img2img or reference-guided edit):
+    the picture checks, then the card's own regions — each shape's centre
+    and the ground must read as the target card's colours (the card with
+    the one named change made). A repaint promises the layout and colours
+    follow the input and the description; it never promised pixel-exact
+    keeping, so the centres are what is checked, not the edges. The case
+    carries the expectation (fixtures.CARD_TARGET_COLOURS and which
+    region is the change), the way the review case carries its words."""
+    result = judge_picture(path, declared=CARD_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    regions = (expect or {}).get("regions") or {}
+    if not regions:
+        return result
+    from depthdriver.smoke.fixtures import CARD_REGIONS
+
+    with Image.open(path) as im:
+        rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+    height, width = rgb.shape[:2]
+    radius = max(2, round(width * 0.03))
+    changed = (expect or {}).get("changed")
+    for name, want in regions.items():
+        found = []
+        for fx, fy in CARD_REGIONS[name]:
+            cx, cy = round(fx * (width - 1)), round(fy * (height - 1))
+            patch = rgb[max(0, cy - radius):cy + radius + 1, max(0, cx - radius):cx + radius + 1]
+            found.append(_colour_name(patch.reshape(-1, 3).mean(axis=0)))
+        result["measurements"][f"region_{name}"] = ", ".join(found)
+        if any(got != want for got in found):
+            got = next(g for g in found if g != want)
+            if name == changed:
+                result["problems"].append(
+                    f"the {name} should be {want} — that is the change the ask names — "
+                    f"but it reads {got}: the repaint did not make the change")
+            elif name == "background":
+                result["problems"].append(
+                    f"the background should stay {want}, but it reads {got}: "
+                    "the repaint did not keep the card's ground")
+            else:
+                result["problems"].append(
+                    f"the {name} should stay {want}, but it reads {got}: "
+                    "the repaint did not keep the card's layout")
+    if result["problems"]:
+        result["verdict"] = "fail"
+    return result
 
 
 def judge_tile(path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
@@ -243,5 +322,5 @@ def judge_audio(path: Path) -> dict:
 
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
           "strip": judge_strip, "mesh": judge_mesh, "review": judge_review,
-          "audio": judge_audio}
+          "audio": judge_audio, "card": judge_card}
 GENERIC_NOT_PROVEN = [GENERIC]

@@ -5,7 +5,9 @@ sweep, generic, and chosen so the verdicts have something to measure.
   denoise runs get a picture whose colourfulness is known, so a grayscale
   output is a finding, not an opinion. Its content is known exactly
   (CARD_SHAPES, CARD_COLOURS), so the review case's answer can be checked
-  against it.
+  against it. `card512` / `card1024` are the same card drawn at those
+  sizes, for the repaints that come back at the size they were fed and
+  work far under it if fed the small card.
 - `silhouette` — one solid figure on a flat magenta ground, the shape the
   recipes ask a generator for. Mesh runs build from it.
 - `view_front` / `view_left` / `view_back` / `view_right` — the same figure
@@ -42,14 +44,35 @@ FIGURE = (235, 220, 200)
 CARD_SHAPES = ("square", "circle", "triangle", "rectangle")
 CARD_COLOURS = ("red", "blue", "yellow", "purple", "green")
 
+# Where each thing on the card sits, as fractions of the side (the centre
+# of each shape, points on the ground) — the spots the card judge reads a
+# repaint's colours from, at whatever size the repaint comes back.
+CARD_REGIONS = {
+    "square": [(0.246, 0.246)],
+    "circle": [(0.732, 0.303)],
+    "triangle": [(0.508, 0.807)],
+    "rectangle": [(0.762, 0.791)],
+    "background": [(0.5, 0.5), (0.06, 0.94), (0.96, 0.06)],
+}
+# The colour each region shows on the card as drawn, and the target a
+# repaint is judged against: the same card with the circle changed to
+# yellow — the one change the edit asks name.
+CARD_REGION_COLOURS = {"square": "red", "circle": "blue", "triangle": "yellow",
+                       "rectangle": "purple", "background": "green"}
+CARD_TARGET_COLOURS = {**CARD_REGION_COLOURS, "circle": "yellow"}
 
-def card(path: Path) -> Path:
-    im = Image.new("RGB", (SIZE, SIZE), (24, 120, 60))
+
+def card(path: Path, size: int = SIZE) -> Path:
+    """The test card, drawn at `size`: the same shapes in the same places
+    at any size, so a case can feed it at the size its model works at
+    (an img2img repaint comes back at the size it was fed)."""
+    s = size / SIZE
+    im = Image.new("RGB", (size, size), (24, 120, 60))
     d = ImageDraw.Draw(im)
-    d.rectangle([16, 16, 110, 110], fill=(230, 40, 30))
-    d.ellipse([140, 30, 235, 125], fill=(30, 80, 235))
-    d.polygon([(60, 240), (130, 140), (200, 240)], fill=(245, 200, 25))
-    d.rectangle([150, 160, 240, 245], fill=(150, 40, 200))
+    d.rectangle([16 * s, 16 * s, 110 * s, 110 * s], fill=(230, 40, 30))
+    d.ellipse([140 * s, 30 * s, 235 * s, 125 * s], fill=(30, 80, 235))
+    d.polygon([(60 * s, 240 * s), (130 * s, 140 * s), (200 * s, 240 * s)], fill=(245, 200, 25))
+    d.rectangle([150 * s, 160 * s, 240 * s, 245 * s], fill=(150, 40, 200))
     path.parent.mkdir(parents=True, exist_ok=True)
     im.save(path)
     return path
@@ -242,7 +265,10 @@ def figure_mesh(path: Path) -> Path:
 
 def build(folder: Path) -> dict[str, Path]:
     """Every fixture, written under `folder`; returns them by name."""
-    return {"card": card(folder / "card.png"), "silhouette": silhouette(folder / "silhouette.png"),
+    return {"card": card(folder / "card.png"),
+            "card512": card(folder / "card-512.png", 512),
+            "card1024": card(folder / "card-1024.png", 1024),
+            "silhouette": silhouette(folder / "silhouette.png"),
             "view_front": view_front(folder / "view-front.png"),
             "view_left": view_left(folder / "view-left.png"),
             "view_back": view_back(folder / "view-back.png"),
