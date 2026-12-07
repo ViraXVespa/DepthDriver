@@ -1,4 +1,5 @@
-"""Subject store: records, an index, dirty flags, links, export, the GPU lock.
+"""Subject store: records, an index, dirty flags, links, export, the GPU lock,
+and the game's Working / Broken marks document (behind the same backend).
 
 Persistence lives behind a backend (depthdriver/core/backends.py): the files
 backend keeps one JSON record per subject in <content>/subjects (committed),
@@ -19,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from depthdriver.config.load import Game
-from depthdriver.core.backends import INDEX_SCHEMA, _read, _write, make_backend
+from depthdriver.core.backends import INDEX_SCHEMA, _marks_rows, _read, _write, make_backend
 
 SCHEMA = "dd.subject/1"
 EXPORT_SCHEMA = "dd.export/1"
@@ -33,7 +34,8 @@ class Layout:
     wip: Path
     export: Path
     lock: Path
-    status: Path        # Working / Broken marks and notes (committed in real mode)
+    status: Path        # the marks document's file home: the files backend's status.json,
+                        # and the place a pre-unification game's marks are moved in from
     build: Path         # the generated Build list
 
     @classmethod
@@ -98,6 +100,59 @@ class Store:
         """The store's change record (SQLite backend only; the files backend
         refuses in plain words — its record files' git history is its record)."""
         return self.backend.changes()
+
+    # ---- marks ---------------------------------------------------------------------
+    def load_marks(self) -> dict | None:
+        """The game's marks document (dd.status/1 shape) as stored, or None when
+        the game holds no marks document yet. A store whose marks still live in
+        a pre-unification status.json has them moved in first (migrate_marks),
+        so no reader has to know the move exists."""
+        self._ensure_marks()
+        return self.backend.read_marks()
+
+    def save_marks(self, doc: dict) -> None:
+        self.backend.write_marks(doc)
+
+    def migrate_marks(self) -> list[str]:
+        """Move a pre-unification `status.json`'s marks into the store.
+
+        Marks used to be their own file beside the store. For a files store
+        that file IS the marks home, so there is nothing to move; for a
+        SQLite store the document is copied in, read back and compared
+        before the original is renamed to a backup (`status.json.bak`) —
+        preserved, never deleted. Runs once: afterwards the store holds the
+        marks and the move finds nothing to do. Returns what moved, in
+        plain words (empty when there was nothing to move).
+        """
+        return self._ensure_marks()
+
+    def _ensure_marks(self) -> list[str]:
+        if self.backend.kind == "files" or self.backend.read_marks() is not None:
+            return []
+        legacy = self.lay.status
+        if not legacy.is_file():
+            return []
+        from depthdriver.config.schema import validate
+
+        doc = _read(legacy)
+        problems = validate(doc, "status")
+        if problems:  # a damaged file is reported, never moved or renamed
+            raise ValueError("status.json: " + "; ".join(problems[:3]))
+        self.backend.write_marks(doc)
+        if self.backend.read_marks() != doc:
+            raise ValueError("the marks did not survive the move into the store; "
+                             "status.json is untouched")
+        backup = legacy.with_name(legacy.name + ".bak")
+        n = 2
+        while backup.exists():
+            backup = legacy.with_name(f"{legacy.name}.bak-{n}")
+            n += 1
+        try:
+            legacy.replace(backup)
+        except FileNotFoundError:
+            pass  # another opener moved it first; the stored copy is verified identical
+        return [f"moved {_marks_rows(doc)} mark row(s) and their notes from status.json "
+                f"into the {self.backend.kind} store; the old file is kept at {backup.name}"]
 
     # ---- records ------------------------------------------------------------------
     def blank(self, type_name: str, subject_id: str, name: str) -> dict:

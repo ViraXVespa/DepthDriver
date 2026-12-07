@@ -1,4 +1,15 @@
-"""Working / Broken marks and notes: <game>/depthdriver/status.json (practice mode: <wip>/_sim/status.json).
+"""Working / Broken marks and notes, held in the game's store.
+
+The marks document (schema `dd.status/1`) lives behind the same Store seam
+as subject records: in a files store it is the readable `status.json` beside
+the subjects folder (practice mode: `<wip>/_sim/status.json`); in a SQLite
+store it is a document in the database, and every change lands in the
+store's change record, so `dd data changelog` covers marks too. Marks were
+their own file store until 2026-12-07, when Vira folded them into the one
+storage system (issue #193); a game whose marks still sit in a
+pre-unification `status.json` beside a SQLite store has them moved in —
+verified, the old file kept as a backup — the first time the store opens
+(`Store.migrate_marks`).
 
 Five kinds of row, all keyed by plain ids:
   workflows  a saved workflow id from workflows/catalog.yaml (each model choice is its own row)
@@ -12,11 +23,9 @@ ledger. Things with no mark stay runnable; the studio asks "Did that work?" afte
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate
+from depthdriver.core.store import Store
 
 from . import catalog, chain, flow
 
@@ -32,29 +41,29 @@ def now_minute() -> str:
 
 
 class Status:
-    def __init__(self, game: Game, path: Path) -> None:
+    def __init__(self, game: Game, store: Store) -> None:
         self.game = game
-        self.path = path
+        self.store = store
+        # The marks document's file home: where the files backend keeps it,
+        # and where a pre-unification game's marks are moved in from.
+        self.path = store.lay.status
 
-    # ---- file ----------------------------------------------------------------------
+    # ---- the document ---------------------------------------------------------------
     def load(self) -> dict:
-        if not self.path.is_file():
+        doc = self.store.load_marks()
+        if doc is None:
             return {"schema": SCHEMA, **{s: {} for s in SCOPES}}
-        doc = json.loads(self.path.read_text(encoding="utf-8"))
         problems = validate(doc, "status")
         if problems:
-            raise ValueError(f"{self.path.name}: " + "; ".join(problems[:3]))
+            raise ValueError("the marks in the store are damaged: " + "; ".join(problems[:3]))
         for scope in SCOPES:
             doc.setdefault(scope, {})
         return doc
 
     def save(self, doc: dict) -> None:
-        for scope in SCOPES:  # drop empty rows so the file only holds real marks and notes
+        for scope in SCOPES:  # drop empty rows so the document only holds real marks and notes
             doc[scope] = {k: v for k, v in sorted(doc.get(scope, {}).items()) if v.get("state") or v.get("notes")}
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        tmp.replace(self.path)
+        self.store.save_marks(doc)
 
     # ---- keys ----------------------------------------------------------------------
     def check_key(self, scope: str, key: str) -> None:
@@ -132,12 +141,12 @@ class Status:
         return row
 
 
-def migrate_pixel_marks(game: Game, path: Path) -> list[str]:
+def migrate_pixel_marks(game: Game, store: Store) -> list[str]:
     """Move old ``type/step/pixel`` action marks to the ``pixelate`` kind mark (S3): pixelate
     sits at the end of Finish, and the old marks counted as kind marks too. A kind mark that
     already has a state keeps it; the old row's notes are appended either way. Returns what
     moved, in plain words (empty when there is nothing to move)."""
-    status = Status(game, path)
+    status = Status(game, store)
     doc = status.load()
     moved: list[str] = []
     for key in sorted(list(doc.get("actions", {}))):

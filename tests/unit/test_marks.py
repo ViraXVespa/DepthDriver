@@ -8,7 +8,7 @@ from unittest import mock
 from depthdriver.config.load import load_game
 from depthdriver.core import buildlist
 from depthdriver.core.status import Status
-from depthdriver.core.store import Layout
+from depthdriver.core.store import Layout, Store
 from depthdriver.studio.server import make_api
 from tests.helpers import MINIGAME, cleanup, fresh_game
 from tests.unit.test_cli import run
@@ -19,7 +19,7 @@ class Marks(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()
         self.game = load_game(self.root)
-        self.status = Status(self.game, Layout.real(self.game).status)
+        self.status = Status(self.game, Store(self.game, Layout.real(self.game)))
 
     def tearDown(self):
         cleanup(self.root)
@@ -85,20 +85,20 @@ class Marks(unittest.TestCase):
 
         self.status.mark("actions", "hero/animation/pixel", state="broken", note="Smears.")
         self.status.mark("kinds", "pixelate", state="working", note="Fine at the end.")
-        moved = migrate_pixel_marks(self.game, self.status.path)
+        moved = migrate_pixel_marks(self.game, self.status.store)
         self.assertEqual(moved, ["moved hero/animation/pixel -> kinds/pixelate (kept kinds/pixelate as working)"])
         doc = self.status.load()
         self.assertNotIn("hero/animation/pixel", doc["actions"])
         self.assertEqual(doc["kinds"]["pixelate"]["state"], "working")
         self.assertEqual([n["text"] for n in doc["kinds"]["pixelate"]["notes"]],
                          ["Fine at the end.", "Smears."])
-        self.assertEqual(migrate_pixel_marks(self.game, self.status.path), [])
+        self.assertEqual(migrate_pixel_marks(self.game, self.status.store), [])
 
     def test_pixel_migration_moves_the_state_when_the_kind_is_unmarked(self):
         from depthdriver.core.status import migrate_pixel_marks
 
         self.status.mark("actions", "hero/animation/pixel", state="working", note="Crisp.")
-        moved = migrate_pixel_marks(self.game, self.status.path)
+        moved = migrate_pixel_marks(self.game, self.status.store)
         self.assertEqual(moved, ["moved hero/animation/pixel -> kinds/pixelate"])
         doc = self.status.load()
         self.assertEqual(doc["kinds"]["pixelate"]["state"], "working")
