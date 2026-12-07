@@ -356,7 +356,10 @@ clear of generation errors and evidence of model failure? A No needs
 an explanation. The review workflow takes one picture per ask, so a
 run's results and references are composed into one numbered contact
 sheet — the prompt's attachment numbers are the sheet's panels,
-results first.
+results first, and a caption band under each panel says what it is
+(RESULT, or REFERENCE and what of): without the captions a reviewing
+model can mistake the reference for the result and judge the wrong
+picture, which is exactly what the first live proof did.
 
 The review is a layer over the verdict, never a replacement: the entry
 keeps the checkers' verdict and gains a `review` record — the three
@@ -382,5 +385,7 @@ run only when no generation is owed, under the same idle gate and
 yield. A manual `dd smoke` reviews what it just generated;
 `--no-review` skips that (the reviews stay owed), and `dd smoke
 --review` runs only the review step, over everything owed one or the
-named cases. A flagged review makes the command exit 1, like a failed
+named cases; `--review --force` re-reviews results that already carry
+a review — the re-ask after the review step's own sheet or words
+change. A flagged review makes the command exit 1, like a failed
 case.
