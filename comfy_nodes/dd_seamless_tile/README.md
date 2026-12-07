@@ -25,6 +25,11 @@ pip-install: the nodes use only torch, which ComfyUI already has.
 - The rolling wrapper only touches latents that are plain spatial grids (4 or
   more dimensions, rolled on the last two axes). Anything else passes through
   untouched, so the node is safe to leave in a graph while experimenting.
+- Mind the two layouts: a latent is [batch, channels, height, width], but a
+  decoded ComfyUI picture is [batch, height, width, channels]. The decode
+  node's crop works in the picture's layout — reading the picture's axes in
+  the latent's order once left the padded height in the tile and wrecked the
+  vertical wrap while the horizontal measured fine (issue #128).
 - Whether a given model's latent reaches the wrapper in that shape, and how much
   the seam improves, is exactly what a real run checks: generate a tile with the
   `tile-seamless` workflow, then run `dd img seams` on the result and compare the
