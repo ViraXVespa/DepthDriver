@@ -280,9 +280,25 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIn("Covered:", text)
 
     def test_missing_workflows_have_no_case(self):
-        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        # Every shipped workflow is saved now, so the missing state is exercised with
+        # a copied workflows tree that lacks frames-2d's file: no file, no case, and
+        # coverage reports the workflow as missing.
+        import shutil
+        from unittest import mock
+
+        from depthdriver import shared
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "workflows"
+            shutil.copytree(shared("workflows"), tree)
+            (tree / "frames" / "frames-2d.json").unlink()
+            real = cases_mod.shared
+            with mock.patch.object(cases_mod, "shared",
+                                   lambda name: tree if name == "workflows" else real(name)):
+                cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         row = next(r for r in cov["workflows"] if r["id"] == "frames-2d")
         self.assertEqual(row["state"], "missing")
+        self.assertIsNone(row["case"])
 
 
 def _fake_case(cid: str, base: str | None, models: tuple[str, ...]) -> cases_mod.Case:

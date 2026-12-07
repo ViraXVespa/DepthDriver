@@ -110,8 +110,15 @@ class Plan(Base):
         self.assertNotIn("{tags", p.composed["prompt"])
 
     def test_missing_workflow_is_not_set_up_yet(self):
-        with self.assertRaisesRegex(R.RunError, "not set up yet"):
-            R.plan(self.game, "video", type_id="coin", step="art")
+        # Every shipped workflow is saved now, so the not-saved refusal is exercised
+        # with the shared workflows folder pointed at an empty one: a workflow whose
+        # file is not on disk is not set up yet, and the plan refuses before queueing.
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(R, "shared", lambda name: Path(tmp)):
+                with self.assertRaisesRegex(R.RunError, "not set up yet"):
+                    R.plan(self.game, "video", type_id="coin", step="art")
 
     def test_explicit_workflow_and_mesh(self):
         p = R.plan(self.game, "refine", type_id="coin", step="art", images=[Path("s.png")], mesh=Path("m.glb"),
