@@ -18,6 +18,7 @@ dd smoke                # run every case that is missing or stale
 dd smoke --all          # run every case, fresh passes included
 dd smoke klein-base-4b tile   # named cases only (a workflow id, or an action name)
 dd smoke --coverage     # print the coverage report; run nothing
+dd smoke --vram         # print the catalog's peaks next to this machine's measured peaks; run nothing
 ```
 
 `dd smoke` is a local tool, not a CI job: run it when the studio and the card
@@ -143,6 +144,12 @@ changed since its last pass. `dd smoke --coverage` (and the MCP
 `smoke_coverage` tool) report, per workflow, per action and per model:
 covered, failed, unjudged, stale, never run, or no case — so implementing a
 new model and seeing exactly what is untested is the same screen.
+
+The ledger's peaks have a landing step, too: `dd smoke --vram` prints, per
+workflow, what the catalog says (`vram_mib`, or the estimate while nothing is
+measured) next to what this machine's smoke runs measured, and flags where
+they differ. The catalog is the one place a peak lives, so a difference is a
+candidate one-line edit there — the report itself never writes it.
 
 ## Kept outputs
 

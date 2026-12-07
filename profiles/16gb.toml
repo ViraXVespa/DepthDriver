@@ -1,4 +1,4 @@
-# The official baseline and reference profile. Peaks are the measured numbers in docs/VRAM.md (an RTX-class 16 GB card,
+# The official baseline and reference profile. Peaks are the measured numbers in the catalog (docs/VRAM.md explains them; an RTX-class 16 GB card,
 # 32 GB system RAM). Setups without a measured peak use the catalog estimate and say so.
 schema = "dd.profile/1"
 id = "16gb"
@@ -21,12 +21,12 @@ audio = "stable-audio-3"
 [why]
 still = "Flux 2 Klein base 4B fp8, the starter default since Vira's 2026-12-07 pick from the model comparison: measured peak 8.73 GB at 512x512 and about 17 s a picture here."
 edit = "Same model as still."
-multi-ref-still = "The only multi-reference setup. Estimated 6-8 GB; more reference pictures use more."
-review = "Measured 12,502 MiB: fits, tight. Free it after a review batch."
-mesh = "Measured 7,494 MiB from one front picture."
-refine = "Measured 11,267 MiB for the 512-1024-1536 chain. Direct3D-V3 (8,889 MiB, int8 route) also fits."
-video = "Estimated 10-14 GB at low resolution, short clips, encoder on the CPU. Wan 14B does not fit."
-audio = "Measured 1,830 MiB."
+multi-ref-still = "The only multi-reference setup. Klein 4B measured 8,940 MiB; more reference pictures use more."
+review = "Qwen3-VL measured 12,502 MiB: fits, tight. Free it after a review batch."
+mesh = "Hunyuan3D 2.1 measured 7,494 MiB from one front picture."
+refine = "Hi3D measured 11,267 MiB for the 512-1024-1536 chain. Direct3D-V3 (8,889 MiB, int8 route) also fits."
+video = "Wan 2.2 5B measured 13,809 MiB at 512x512, 49 frames, encoder on the CPU. Wan 14B does not fit."
+audio = "Stable Audio measured 1,830 MiB."
 
 [offload]
 text_encoder = "cpu"
