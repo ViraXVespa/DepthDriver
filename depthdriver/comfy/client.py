@@ -215,6 +215,35 @@ class Client:
                 return weights_of(graph)
         return "?"
 
+    def device_vram(self) -> tuple[int, int] | None:
+        """(total, free) VRAM in bytes from /system_stats, or None when the
+        server does not answer with usable numbers. For run monitors (the
+        smoke runner's peak poll); `loaded` keeps its own stricter read."""
+        try:
+            stats = self._request("/system_stats", timeout=8)
+        except ComfyError:
+            return None
+        devices = stats.get("devices")
+        if not isinstance(devices, list) or not devices or not isinstance(devices[0], dict):
+            return None
+        total, free = devices[0].get("vram_total"), devices[0].get("vram_free")
+        if not isinstance(total, int) or not isinstance(free, int):
+            return None
+        return total, free
+
+    def queue_depth(self) -> int | None:
+        """How many prompts are running or waiting, or None when the server
+        does not answer. A caller that must not disturb a busy server (the
+        smoke runner) polls this before queueing its own work."""
+        try:
+            body = self._request("/queue", timeout=8)
+        except ComfyError:
+            return None
+        running, pending = body.get("queue_running"), body.get("queue_pending")
+        if not isinstance(running, list) or not isinstance(pending, list):
+            return None
+        return len(running) + len(pending)
+
     def ollama_models(self) -> list[str]:
         try:
             with self._open(self.ollama + "/api/ps", timeout=8) as resp:

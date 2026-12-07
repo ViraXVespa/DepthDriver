@@ -27,6 +27,15 @@ result to the ledger as it finishes — stop it halfway and the finished cases
 still count. A case that passed is not re-run while it is fresh; `--force`
 re-runs anyway.
 
+Before running, the sweep orders its cases by model footprint: cases that
+share a base model run together (and, inside a group, cases that share their
+auxiliary models — VAE, encoders, ControlNet patches), so the card is not
+unloading and reloading weights case by case. The order depends only on each
+case's own footprint, so filtering to the missing or stale cases keeps their
+relative order — an interrupted sweep resumes where the ordering left off,
+never re-scrambled. The run summary reports how many base-model swaps the
+ordering actually caused, against what the selection order would have cost.
+
 Runs happen in a scratch game DepthDriver builds for itself from the starter
 template, so a smoke run never touches a real game's subjects. The pictures it
 feeds in (a colour test card, a mask, a guide silhouette, a small mesh) are

@@ -531,6 +531,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_mcp_parser(sub)
     from depthdriver.cli.scenarios import add_parser as add_scenarios_parser
     add_scenarios_parser(sub)
+    from depthdriver.smoke.cli import add_parser as add_smoke_parser
+    add_smoke_parser(sub)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p
