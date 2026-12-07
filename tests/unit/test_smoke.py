@@ -121,6 +121,41 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(self.by_id["workflow:tile-seamless"].run["size"], (256, 256))
         self.assertTrue(self.by_id["workflow:qwen-bf16"].skip)
 
+    def test_picture_cases_carry_concrete_prompts(self):
+        """The still, edit, inpaint and wang workflow cases carry the case
+        layer's concrete ask for their kind — one canonical still across
+        models, an instruction tied to the fixture the other kinds receive.
+        Kinds whose workflows have no prompt input (mesh, refine, denoise)
+        carry none, the review case keeps its question, and the tile,
+        frames, video and audio kinds carry none yet (reworked separately)."""
+        expect = {"still": cases_mod.STILL_PROMPT, "multi-ref-still": cases_mod.STILL_PROMPT,
+                  "edit": cases_mod.EDIT_PROMPT, "inpaint": cases_mod.INPAINT_PROMPT,
+                  "wang-tile": cases_mod.WANG_PROMPT, "review": cases_mod.REVIEW_ASK,
+                  # No ask of their own in this pass: mesh/refine/denoise take
+                  # no prompt input; tile/frames/video/audio are reworked
+                  # separately, with the fixtures and judges they pair with.
+                  "tile": None, "frames": None, "video": None, "audio": None,
+                  "mesh": None, "refine": None, "denoise": None}
+        seen = set()
+        for case in self.cases:
+            if case.kind != "workflow":
+                continue
+            kind = case.run["driver_kind"]
+            seen.add(kind)
+            self.assertEqual(case.run["prompt"], expect[kind], case.id)
+        self.assertEqual(seen, set(expect))  # every kind is exercised by some case
+        # The still's negative must not fight its white background.
+        still = self.by_id["workflow:sdxl"]
+        self.assertEqual(still.run["negative"], cases_mod.STILL_NEGATIVE)
+        self.assertNotIn("white background", still.run["negative"])
+
+    def test_picture_actions_name_the_canonical_object(self):
+        """The generate/icon subjects' Look names the same bottle as the
+        still cases, through the declarations — not the field filler."""
+        for action in ("generate", "icon"):
+            look = self.by_id[f"action:{action}"].run["data"]["look"]
+            self.assertIn("red glass potion bottle", look, action)
+
     def test_native_pool_size(self):
         self.assertEqual(self.by_id["workflow:sdxl"].run["size"], (1024, 1024))
 
@@ -253,6 +288,18 @@ class LedgerCoverageTests(unittest.TestCase):
                 "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
                             "size": [512, 512], "workflow": "klein-base-4b",
                             "models": [], "settings": {}}}
+
+    def test_a_result_recorded_under_an_old_ask_reads_stale(self):
+        """The prompt is part of a case's fingerprint, so a pass recorded
+        before the asks changed (its fingerprint no longer matches the
+        case's) reads stale — the re-prompted case is owed a re-run — while
+        the same entry under the current fingerprint reads as a pass."""
+        doc = {"cases": {self.case.id: self._entry(self.case)}}
+        self.assertEqual(coverage_mod.case_state(self.case, doc), "pass")
+        old = self._entry(self.case)
+        old["fingerprint"] = "the-pre-change-ask"
+        doc = {"cases": {self.case.id: old}}
+        self.assertEqual(coverage_mod.case_state(self.case, doc), "stale")
 
     def test_record_and_load_roundtrip(self):
         ledger_mod.record(self.case.id, self._entry(self.case), self.file)
@@ -681,7 +728,10 @@ class RunnerFakeTests(unittest.TestCase):
         req = doc["cases"]["action:generate"]["request"]
         self.assertEqual(req["action"], "generate")
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
-        self.assertIn("Look sample", req["prompt"])  # the filled field, composed in
+        # The case declaration names the canonical object in the subject's
+        # Look, and that — not the step fill's "Look sample" — is composed in.
+        self.assertIn("red glass potion bottle", req["prompt"])
+        self.assertNotIn("Look sample", req["prompt"])
 
     def test_wang_action_records_its_setup_requests(self):
         """A case with setup jobs records those requests too: the body's

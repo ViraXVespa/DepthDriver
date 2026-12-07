@@ -203,7 +203,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
                       mask=fixture_paths[spec["mask"]] if spec["mask"] else None,
                       mesh=fixture_paths[spec["mesh"]] if spec["mesh"] else None,
                       seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
-                      cancelled=cancelled)
+                      negative=spec.get("negative"), cancelled=cancelled)
     out = plan.dest
     request = _request_from_plan(case, plan)
 
