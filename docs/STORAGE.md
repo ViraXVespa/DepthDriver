@@ -1,0 +1,118 @@
+# Storage: where subject records live
+
+Every subject record — its facets, tags, typed links, step sections and
+"Might need a look" flags — lives in a **store**. DepthDriver has two stores
+(backends) and a game picks one in `depthdriver.toml`:
+
+```toml
+[storage]
+backend = "sqlite"   # or "files"
+# file = "subjects.sqlite"   # optional: the SQLite file's name
+```
+
+Everything that reads or writes game data — `dd data`, the phone studio, the
+MCP server, `dd check` — goes through the one data layer and the one `Store`
+seam, so the choice changes nothing above it: the same commands, the same
+record shapes, the same answers. (This revises the earlier decision that
+files would be the only store with at most a derived index beside them;
+Vira reopened it on 2026-12-07 and chose a first-class SQLite store.)
+
+## The two backends
+
+| | files | sqlite |
+|---|---|---|
+| Shape | one JSON file per subject under `depthdriver/subjects/<type>/<id>.json`, plus `subjects/index.json` | one database file, `depthdriver/subjects.sqlite` (name it with `[storage] file`) |
+| Reading by hand | open the file | `dd data get` / `dd data find`, or any SQLite browser |
+| Git | every record diffs line by line | the database is one binary file; diffs say "the store changed", not what |
+| Writes | each save rewrites the record file and the index | each save is one transaction: record and index can never disagree |
+| Finding things | a find reads every record | a find still reads every record today (records are whole JSON documents in the table); listings and single-record reads come from the table directly |
+| Needs | nothing | nothing extra — Python's standard `sqlite3` |
+
+Pick **sqlite** (the default) when the store is getting big enough that
+hundreds of little files are a nuisance, or when the studio and agents write
+at the same time and you want each write to land whole or not at all. Pick
+**files** when you want to read, diff and hand-edit records in git.
+
+## Which backend a game uses
+
+- `[storage] backend` set: that backend, always.
+- Not set, and the game already has subject records as files: **the files** —
+  an existing store is never silently cut off from its data by a default.
+- Not set, and the game already has a SQLite store: that store.
+- Not set, and the store is empty (a new game): **SQLite**. `dd init` writes
+  `backend = "sqlite"` into a new game's config so the choice is on paper.
+
+An unknown backend name is refused in plain words; DepthDriver never falls
+back to a different store than the one a game picked.
+
+## Moving a store: `dd data migrate-store`
+
+```
+dd data migrate-store --to sqlite    # files -> SQLite
+dd data migrate-store --to files     # SQLite -> files
+```
+
+The copy is lossless — every record moves as the exact document it was — and
+deliberately conservative:
+
+- the source store is only read, never changed;
+- the target must be **empty**: a copy into a store that already holds
+  subjects is refused, so two stores are never silently merged;
+- afterwards, set `[storage] backend` to the target so the game uses it
+  (the command prints the line to add). Until then, the rule above keeps the
+  game on the store that already holds its records.
+
+## The readable changelog (SQLite)
+
+The files store's change history is free: every record is a file, and git
+diffs it. A database diffs as "the store changed" — so the SQLite backend
+keeps an **append-only change record** of its own: every save lands with a
+plain-words summary of what changed (facet fields, links, flags, steps), when,
+and by whom where the writer was named (`--by`, the host file's `[me]`, the
+MCP server's name). Nothing rewrites or deletes a record row.
+
+`dd data changelog` renders that record as markdown in
+`depthdriver/changelog/` — one file per month (`2026-12.md`), deterministic:
+the same record always renders the same bytes, with no generated-at
+timestamp, so committing a regenerated file diffs only when something really
+changed. A team that wants the readable history in git commits those files
+next to the database.
+
+Two companions keep that tidy:
+
+- **Roll-up.** `dd data changelog --roll-up` folds every year that ended at
+  least `[storage] changelog_keep_months` (default 12) ago into a single
+  `archive-<year>.md` and removes its monthly files, so a long-lived game
+  holds a year or so of monthly files plus one archive per year — not
+  hundreds of files. The change record itself is never rolled up; only the
+  rendering is.
+- **The opt-in hook.** `dd data install-changelog-hook` installs a git
+  pre-commit hook (only when you ask — nothing installs it for you) that
+  regenerates the changelog whenever a commit stages the database, and
+  stages the result. Delete its marked block in `.git/hooks/pre-commit` to
+  stop.
+
+The files backend refuses `dd data changelog` in plain words: its history is
+already readable, in git.
+
+## What is not in the store
+
+Whichever backend a game picks, these stay plain files, because they are
+assets and generated artifacts, not records:
+
+- approved asset files, under `subjects/<type>/<id>/`, and an uploaded
+  lore file's source, at `subjects/lore/<id>.md`;
+- the Working / Broken marks and notes (`depthdriver/status.json`, its own
+  small store with its own history);
+- the export files (`dd data export` and the art export), the generated
+  Build list, and the GPU lock.
+
+## Checking the speed yourself
+
+The backend test suite runs one shared set of operations against both
+stores and demands identical answers. It can also report timings side by
+side — reported, never asserted, so nothing flakes:
+
+```
+DD_BENCH_BACKENDS=1 python -m unittest tests.unit.test_storage_backends.BackendTiming
+```

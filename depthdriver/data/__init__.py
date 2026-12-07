@@ -455,7 +455,11 @@ def upload_lore(store: Store, filename: str, text: str, name: str | None = None,
         raise ValueError("this game has no lore type")
     doc = store.create("lore", _lore_name(filename, text, name))
     set_field(store, "lore", doc["id"], "lore.lore", text, by=by)
-    (store.lay.subjects / "lore" / f"{doc['id']}.md").write_text(text, encoding="utf-8")
+    # The source file stays a file in both storage backends (only records
+    # move); a SQLite store may not have created the subjects folder yet.
+    source = store.lay.subjects / "lore" / f"{doc['id']}.md"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text(text, encoding="utf-8")
     return store.load(doc["id"])
 
 

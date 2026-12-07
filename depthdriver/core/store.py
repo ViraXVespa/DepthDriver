@@ -1,8 +1,14 @@
-"""Subject store: one JSON record per subject, an index, dirty flags, links, export, the GPU lock.
+"""Subject store: records, an index, dirty flags, links, export, the GPU lock.
 
-Records live in <content>/subjects (committed). Scratch (generated pictures, reviews, job state)
-lives under the wip folder (gitignored). Simulate mode uses a separate Layout under wip/_sim so
-nothing simulated reaches the real records or the game's export folder.
+Persistence lives behind a backend (depthdriver/core/backends.py): the files
+backend keeps one JSON record per subject in <content>/subjects (committed),
+the SQLite backend keeps them in one database file beside it. A game picks
+with `[storage]` in depthdriver.toml; a new store starts on SQLite, and an
+existing file store keeps being served from its files until the game opts in
+or migrates (`dd data migrate-store`). Scratch (generated pictures, reviews,
+job state) lives under the wip folder (gitignored). Simulate mode uses a
+separate Layout under wip/_sim so nothing simulated reaches the real records
+or the game's export folder.
 """
 from __future__ import annotations
 
@@ -13,10 +19,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from depthdriver.config.load import Game
+from depthdriver.core.backends import INDEX_SCHEMA, _read, _write, make_backend
 
 SCHEMA = "dd.subject/1"
 EXPORT_SCHEMA = "dd.export/1"
-INDEX_SCHEMA = "dd.subjects.index/1"
 EXPORT_INDEX_SCHEMA = "dd.export.index/1"
 _ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
@@ -53,17 +59,6 @@ def slug(name: str) -> str:
     return text[:64]
 
 
-def _read(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _write(path: Path, doc: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
-
-
 def _dig(doc: dict, dotted: str) -> object:
     node: object = doc
     for part in dotted.split("."):
@@ -74,47 +69,27 @@ def _dig(doc: dict, dotted: str) -> object:
 
 
 class Store:
-    def __init__(self, game: Game, layout: Layout) -> None:
+    def __init__(self, game: Game, layout: Layout, backend=None) -> None:
         self.game = game
         self.lay = layout
+        # The persistence backend: chosen from the game's [storage] config
+        # unless a caller (a migration, a test) hands one in directly.
+        self.backend = backend if backend is not None else make_backend(game, layout)
 
     # ---- index -------------------------------------------------------------------
-    def _index_path(self) -> Path:
-        return self.lay.subjects / "index.json"
-
     def load_index(self) -> dict:
-        path = self._index_path()
-        if not path.is_file():
-            return {"schema": INDEX_SCHEMA, "subjects": []}
-        doc = _read(path)
-        if doc.get("schema") != INDEX_SCHEMA or not isinstance(doc.get("subjects"), list):
-            raise ValueError(f"invalid subject index: {path}")
-        return doc
+        return {"schema": INDEX_SCHEMA, "subjects": self.backend.rows()}
 
     def list_subjects(self) -> list[dict]:
         return list(self.load_index()["subjects"])
 
-    def _path(self, type_name: str, subject_id: str) -> Path:
-        return self.lay.subjects / type_name / f"{subject_id}.json"
-
-    def _find(self, subject_id: str) -> Path | None:
-        for row in self.load_index()["subjects"]:
-            if row["id"] == subject_id:
-                path = self._path(row["type"], subject_id)
-                if path.is_file():
-                    return path
-        return None
-
     def exists(self, subject_id: str) -> bool:
-        return self._find(subject_id) is not None
+        return self.backend.read(subject_id) is not None
 
-    def _upsert_index(self, doc: dict) -> None:
-        index = self.load_index()
-        rows = [r for r in index["subjects"] if r["id"] != doc["id"]]
-        rows.append({"id": doc["id"], "type": doc["type"], "name": doc["name"], "updated": doc["updated"]})
-        rows.sort(key=lambda r: r["id"])
-        index["subjects"] = rows
-        _write(self._index_path(), index)
+    def changes(self) -> list[dict]:
+        """The store's change record (SQLite backend only; the files backend
+        refuses in plain words — its record files' git history is its record)."""
+        return self.backend.changes()
 
     # ---- records ------------------------------------------------------------------
     def blank(self, type_name: str, subject_id: str, name: str) -> dict:
@@ -191,20 +166,19 @@ class Store:
                 raise ValueError(f"facet {fid} must be an object")
 
     def load(self, subject_id: str) -> dict:
-        path = self._find(subject_id)
-        if path is None:
+        doc = self.backend.read(subject_id)
+        if doc is None:
             raise ValueError(f"no subject {subject_id}")
-        doc = _read(path)
         self.validate(doc)
         return doc
 
     def load_raw(self, subject_id: str) -> dict:
         """One record as written, without validation — for sweeps that report on
         records too broken to load (dd check names their problems itself)."""
-        path = self._find(subject_id)
-        if path is None:
+        doc = self.backend.read(subject_id)
+        if doc is None:
             raise ValueError(f"no subject {subject_id}")
-        return _read(path)
+        return doc
 
     def _soft(self, doc: dict, reason: str, source: str) -> bool:
         for old in doc["dirty"]["soft"]:
@@ -222,16 +196,16 @@ class Store:
         subject that links to itself names itself.
         """
         out: set[str] = set()
-        path = self._find(subject_id)
-        if path is not None:
-            out.update(link["id"] for link in _read(path)["links"])
+        doc = self.backend.read(subject_id)
+        if doc is not None:
+            out.update(link["id"] for link in doc["links"])
         for row in self.load_index()["subjects"]:
             if row["id"] == subject_id:
                 continue
-            other_path = self._path(row["type"], row["id"])
-            if not other_path.is_file():
+            other = self.backend.read(row["id"])
+            if other is None:
                 continue
-            if any(link.get("id") == subject_id for link in _read(other_path)["links"]):
+            if any(link.get("id") == subject_id for link in other["links"]):
                 out.add(row["id"])
         return out
 
@@ -243,10 +217,9 @@ class Store:
         removes them). Returns the ids a new flag was added to."""
         flagged: list[str] = []
         for other_id in sorted(self.linked_ids(doc["id"]) - {doc["id"]}):
-            other_path = self._find(other_id)
-            if other_path is None:
+            other = self.backend.read(other_id)
+            if other is None:
                 continue
-            other = _read(other_path)
             if self._soft(other, f"linked {doc['id']} changed", doc["id"]):
                 flagged.append(other_id)
             self.save(other, propagate=False)
@@ -263,8 +236,7 @@ class Store:
         self.validate(doc)
         doc["name"] = doc["name"].strip()
         doc["updated"] = now()
-        _write(self._path(doc["type"], doc["id"]), doc)
-        self._upsert_index(doc)
+        self.backend.write(doc)
         if propagate:
             self._flag_linked(doc)
         return doc
@@ -277,7 +249,7 @@ class Store:
         subject_id = subject_id or slug(name)
         if subject_id in self.game.reserved:
             raise ValueError(f"{subject_id} is reserved in this game. Pick another name.")
-        if self._find(subject_id) is not None:
+        if self.backend.read(subject_id) is not None:
             raise ValueError(f"subject {subject_id} already exists")
         if template:
             base = self.load(template)
@@ -294,7 +266,7 @@ class Store:
         if not rel.strip():
             raise ValueError("rel is required")
         doc = self.load(subject_id)
-        if self._find(other_id) is None:
+        if self.backend.read(other_id) is None:
             raise ValueError(f"no subject {other_id}")
         link = {"rel": rel.strip(), "id": other_id}
         if link not in doc["links"]:
