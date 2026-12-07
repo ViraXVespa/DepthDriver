@@ -21,6 +21,7 @@ from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.config.host import load_host, who
 from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, chain, flow, profiles
+from depthdriver.core.notproven import REVIEW_NOT_PROVEN, VERIFY_NOT_PROVEN, not_proven
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
@@ -35,7 +36,8 @@ STILL_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 MESH_EXT = {".glb"}
 SOUND_EXT = {".wav", ".ogg", ".flac"}
 MAX_UPLOAD = 25 * 1024 * 1024
-SETTING_KEYS = ("seed", "strength", "steps", "width", "height")
+SETTING_KEYS = catalog.setting_keys()
+FLOAT_SETTING_KEYS = frozenset(f["name"] for f in catalog.adjust_fields() if f.get("float"))
 # In-studio gap/feedback reports: one JSON file per report, never a mark and never sent anywhere.
 FEEDBACK_SCHEMA = "dd.feedback/1"
 FEEDBACK_KINDS = {"gap": "Gap", "bug": "Bug", "feedback": "Feedback", "checker-miss": "Checker miss"}
@@ -44,11 +46,14 @@ FEEDBACK_WORDS_MAX = 2000
 CHECKER_MISS_UNLISTED = "not listed"
 CHECKER_MISS_TRAIT_MAX = 200
 CHECKER_MISS_SAID_MAX = 500
-# What one workflow kind makes, in the words the Verify screen uses.
-KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
-              "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
-              "tile": "Tiles", "wang-tile": "Tile edges", "frames": "Flat frames", "video": "Video", "audio": "Sound",
-              "denoise": "Cleaning pictures"}
+# A checker-miss report is a findings log: the symptom is the report's own words,
+# and these three optional fields carry the rest of the log's shape — the owning
+# layer (where the fix belongs), the fix, and whether it was checked again after.
+CHECKER_MISS_LAYER_MAX = 200
+CHECKER_MISS_FIX_MAX = 500
+# What one workflow kind makes, in the words the Verify screen uses (the one
+# map lives with the catalog; the studio borrows it from there).
+KIND_WORDS = catalog.KIND_WORDS
 POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
@@ -199,6 +204,7 @@ class Backend:
             "action_labels": flow.action_labels(),
             "registry": self.registry(),
             "setting_keys": list(SETTING_KEYS),
+            "adjust_fields": catalog.adjust_fields(),
             "roles": sorted((self.game.checks.get("roles") or {})),
             "role_about": {r: str(role.get("about") or "") for r, role in
                            (self.game.checks.get("roles") or {}).items() if isinstance(role, dict)},
@@ -351,7 +357,8 @@ class Backend:
                 continue
             pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
                             "group": KIND_WORDS.get(w["kind"], w["kind"]),
-                            "about": (w.get("models") or {}).get("plain") or KIND_WORDS.get(w["kind"], w["kind"]),
+                            "about": "",
+                            "specs": (w.get("models") or {}).get("plain") or "",
                             "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."
                             + (" It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries."
                                if "DD:lora" in (w.get("inputs") or []) else "")})
@@ -377,24 +384,32 @@ class Backend:
                                     "title": f"{spec.get('label', a)} on {where}",
                                     "about": spec.get("about", ""), "how": how})
         kind_marks = marks.get("kinds", {})
-        used = {}
+        all_kinds = chain.kinds()
+        used, places = {}, {}
         for t in self.game.type_ids():
             for st in flow.plan(self.game, t):
+                where = f"{self.game.types[t]['label']} > {st['label']}"
                 for a in st["actions"]:
-                    used.setdefault(chain.kind_of(a), chain.kinds()[chain.kind_of(a)])
+                    kind = chain.kind_of(a)
+                    used.setdefault(kind, all_kinds[kind])
+                    if where not in places.setdefault(kind, []):
+                        places[kind].append(where)
         for kind, spec in sorted(used.items()):
             state = (kind_marks.get(kind) or {}).get("state")
             if state in ("working", "broken"):
                 checked += 1
                 continue
+            named = places.get(kind, [])
+            about = "Used on " + ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
             pending.append({"scope": "kinds", "key": kind, "kind": "kind", "group": "Step kinds",
-                            "title": f"{spec['label']} (kind)",
-                            "about": "A step kind, used by: " + ", ".join(spec["actions"]),
+                            "title": spec["label"],
+                            "about": about,
                             "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
         return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
+                "notProven": not_proven(VERIFY_NOT_PROVEN),
                 "new_reports": self.feedback_new_count()}
 
     # ---- feedback ------------------------------------------------------------
@@ -483,6 +498,9 @@ class Backend:
         # checker said about that trait rides along when the sheet knows it.
         trait = str(body.get("trait") or "").strip()
         checker_said = str(body.get("checker_said") or "").strip()
+        layer = str(body.get("layer") or "").strip()
+        fix = str(body.get("fix") or "").strip()
+        reverified = body.get("reverified")
         if kind == "checker-miss":
             if not trait:
                 raise ApiError(400, "say which trait the checker got wrong first")
@@ -490,9 +508,18 @@ class Backend:
                 raise ApiError(400, f"keep the trait under {CHECKER_MISS_TRAIT_MAX} characters")
             if len(checker_said) > CHECKER_MISS_SAID_MAX:
                 raise ApiError(400, f"keep what the checker said under {CHECKER_MISS_SAID_MAX} characters")
+            if len(layer) > CHECKER_MISS_LAYER_MAX:
+                raise ApiError(400, f"keep the owning layer under {CHECKER_MISS_LAYER_MAX} characters")
+            if len(fix) > CHECKER_MISS_FIX_MAX:
+                raise ApiError(400, f"keep the fix under {CHECKER_MISS_FIX_MAX} characters")
+            if reverified not in (None, True, False):
+                raise ApiError(400, "reverified is yes or no")
         else:
             trait = ""
             checker_said = ""
+            layer = ""
+            fix = ""
+            reverified = None
         location = body.get("location") or {}
         if not isinstance(location, dict):
             raise ApiError(400, "location must be an object")
@@ -520,6 +547,7 @@ class Backend:
             raise ApiError(500, "could not pick a report id")
         record = {"schema": FEEDBACK_SCHEMA, "id": rid, "kind": kind, "words": words,
                   "trait": trait or None, "checker_said": checker_said or None,
+                  "layer": layer or None, "fix": fix or None, "reverified": reverified,
                   "where": self._feedback_where(loc), "location": loc,
                   "simulated": bool(self.simulated), "game": self.game.name,
                   "by": str(body.get("by") or who() or "") or None, "at": now_minute(), "state": "new",
@@ -771,9 +799,15 @@ class Backend:
             "marked": [r["id"] for r in steps if f"{doc['type']}/{r['id']}" in inst_marks],
             "preview": bool((doc.get(UI_KEY) or {}).get("preview")),
         }
+        scenario_label = ""
+        if doc.get("scenario"):
+            from depthdriver.catalog import scenarios as scenarios_mod
+            scenario = scenarios_mod.get_scenario(self.game.root, str(doc["scenario"]).rpartition("@")[0])
+            scenario_label = (scenario or {}).get("label") or ""
         return {"subject": doc, "links": links, "stills": stills, "reviews": self.reviews(doc),
                 "gates": self.gates(doc, stills), "steps": steps,
                 "facets": facets, "relations": relations, "chain_info": chain_info,
+                "scenario_label": scenario_label,
                 "source_file": self.rel(source) if source.is_file() else None,
                 "overrides": (doc.get(UI_KEY) or {}).get("overrides") or {}}
 
@@ -930,7 +964,7 @@ class Backend:
                 if value in (None, ""):
                     continue
                 try:
-                    clean[key] = float(value) if key == "strength" else int(value)
+                    clean[key] = float(value) if key in FLOAT_SETTING_KEYS else int(value)
                 except (TypeError, ValueError):
                     raise ApiError(400, f"{key} must be a number") from None
             if clean:
@@ -1192,6 +1226,15 @@ class Backend:
             row["step"] = appr.get("step") or row.get("step") or self.auto_step(doc["type"], rel, row["kind"], row["view"])
             row["simulated"] = bool(row.get("simulated"))
             out.append(row)
+        by_path = {r["path"]: r for r in out}
+        for row in out:
+            if not row["view"] and row.get("cmd") == "normal-map":
+                # A normal map is made from one picture and belongs to that
+                # picture's view — its own file name carries no view, so
+                # without this the picture page demands a label it has already.
+                source = by_path.get((row.get("args") or {}).get("image"))
+                if source is not None and source.get("view"):
+                    row["view"] = source["view"]
         out.sort(key=lambda r: -r["mtime"])
         return out
 
@@ -1233,6 +1276,9 @@ class Backend:
                     out.append({"path": self.rel(p), "mtime": p.stat().st_mtime, "verdict": data.get("verdict"),
                                 "role": data.get("role") or p.stem.split("-", 1)[-1], "checks": labeled,
                                 "clauses": data.get("clauses") or {},
+                                # Reviews written before notProven existed still say what
+                                # the review did not prove, from the review checker's list.
+                                "notProven": data.get("notProven") or not_proven(REVIEW_NOT_PROVEN),
                                 "image": data.get("image"), "simulated": bool(data.get("simulated"))})
         return out
 
@@ -1268,6 +1314,7 @@ class Backend:
                 mtime = 0
             out.append({"path": path, "mtime": mtime,
                         "checks": review.get("checks") or [],
+                        "notProven": review.get("notProven") or [],
                         "clauses": review.get("clauses") or {}})
         return out
 
@@ -1443,6 +1490,16 @@ class Backend:
             return lambda job: self._palette_snap(job, subject_id, args)
         if cmd == "normal-map":
             return lambda job: self._normal_map(job, subject_id, args)
+        if cmd == "unfake":
+            return lambda job: self._unfake(job, subject_id, args)
+        if cmd == "majority-vote":
+            return lambda job: self._majority_vote(job, subject_id, args)
+        if cmd == "lone-cleanup":
+            return lambda job: self._lone_cleanup(job, subject_id, args)
+        if cmd == "outline":
+            return lambda job: self._outline(job, subject_id, args)
+        if cmd == "shade-steps":
+            return lambda job: self._shade_steps(job, subject_id, args)
         if cmd == "frame":
             return lambda job: self._frame(job, subject_id, args)
         if cmd in ("generate", "variant", "icon"):
@@ -1632,6 +1689,130 @@ class Backend:
         job.emit("log", f"normal map {out.width}x{out.height} from {src.name}")
         job.check_cancel()  # a cancel asked during the work keeps the result unregistered
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
+
+    def _unfake(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Recover the real pixel grid of a fake pixel-art picture and rebuild it at its native size."""
+        from PIL import Image
+
+        from depthdriver.imaging import gridfix
+
+        job.emit("stage", "Recovering the real pixel grid", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to recover the pixel grid of first")
+        src = self.resolve_file(str(args.get("image")))
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        try:
+            out, info = gridfix.recover(picture)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        name = Path(str(args.get("out") or "")).name or f"{subject_id or 'unfake'}-unfake-{job.id[:6]}.png"
+        if not name.lower().endswith(".png"):
+            name += ".png"
+        dest = self.wip() / "gen" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        job.emit("log", f"recovered a {info['cols']}x{info['rows']} grid from {src.name} "
+                        f"({info['decided']}; confidence {info['confidence']})")
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job),
+                "grid": {k: info[k] for k in ("cols", "rows", "step_x", "step_y", "decided", "confidence")}}
+
+    def _finish_picture(self, job: Job, subject_id: str, args: dict, stage: str, suffix: str, transform) -> tuple[dict, object]:
+        """Shared shape of the flat-finish steps: load the picked picture, transform it
+        deterministically, save and register the result. `transform` returns
+        (picture, facts dict); the facts ride along in the job result."""
+        from PIL import Image
+
+        job.emit("stage", stage, 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture first")
+        src = self.resolve_file(str(args.get("image")))
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        try:
+            out, facts = transform(picture, args)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        name = Path(str(args.get("out") or "")).name or f"{subject_id or suffix}-{suffix}-{job.id[:6]}.png"
+        if not name.lower().endswith(".png"):
+            name += ".png"
+        dest = self.wip() / "gen" / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dest)
+        return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}, facts
+
+    def _majority_vote(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Shrink flat art by majority vote: no blended colours, ever."""
+        from depthdriver.imaging import flatfinish
+
+        def go(picture, a):
+            to = a.get("to")
+            try:
+                to = int(to) if to not in (None, "") else None
+            except (TypeError, ValueError):
+                raise ApiError(400, "Cells across must be a whole number") from None
+            block = a.get("block") or flatfinish.DEFAULT_BLOCK
+            try:
+                block = int(block)
+            except (TypeError, ValueError):
+                raise ApiError(400, "Block must be a whole number") from None
+            out = flatfinish.majority_downscale(picture, to=to, block=block)
+            return out, {"size": list(out.size)}
+
+        result, facts = self._finish_picture(job, subject_id, args, "Downscaling by majority vote", "majority", go)
+        job.emit("log", f"majority vote: {facts['size'][0]}x{facts['size'][1]} cells")
+        return {**result, **facts}
+
+    def _lone_cleanup(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Repaint lone pixels, sparing the high-contrast ones."""
+        from depthdriver.imaging import flatfinish
+
+        def go(picture, a):
+            try:
+                spare = float(a.get("spare_contrast") or 90.0)
+            except (TypeError, ValueError):
+                raise ApiError(400, "Spare contrast must be a number") from None
+            out, n = flatfinish.clean_lone_pixels(picture, spare_contrast=spare)
+            return out, {"cleaned": n}
+
+        result, facts = self._finish_picture(job, subject_id, args, "Cleaning lone pixels", "lone", go)
+        job.emit("log", f"cleaned {facts['cleaned']} lone pixel(s)")
+        return {**result, **facts}
+
+    def _outline(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Repaint the silhouette edge with the picture's own derived outline colour."""
+        from depthdriver.imaging import flatfinish
+
+        def go(picture, a):
+            return flatfinish.apply_outline(picture)
+
+        result, facts = self._finish_picture(job, subject_id, args, "Adding the derived outline", "outline", go)
+        job.emit("log", f"outline {facts['outline']} on {facts['pixels']} pixel(s)")
+        return {**result, **facts}
+
+    def _shade_steps(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Emit the per-colour darker/lighter shade steps and the lighter (hit-flash) picture."""
+        from depthdriver.imaging import flatfinish
+
+        def go(picture, a):
+            try:
+                amount = float(a.get("amount") or 0.25)
+            except (TypeError, ValueError):
+                raise ApiError(400, "Amount must be a number") from None
+            steps = flatfinish.shade_steps(picture, amount=amount)
+            return flatfinish.shade_picture(picture, amount=amount, which="lighter"), {"shades": steps}
+
+        result, facts = self._finish_picture(job, subject_id, args, "Making the shade steps", "shades", go)
+        job.emit("log", f"shade steps for {len(facts['shades'])} colour(s)")
+        return {**result, **facts}
 
     def _measure_gates(self, subject_id: str | None, step: str) -> dict | None:
         """The subject's proportion measures, as `drivers/proportion.gates_for` reads them.

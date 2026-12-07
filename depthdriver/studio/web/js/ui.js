@@ -21,8 +21,19 @@ export function toast(msg, ms = 2200) {
   const t = document.getElementById("toast");
   t.textContent = msg;
   t.classList.add("show");
+  // The toast floats over the top of the page. While it is up, the page makes
+  // room for it, so it never sits on the subject's header or over a picture
+  // or model viewer's controls; the room goes away with the toast.
+  const view = document.getElementById("view");
+  if (view) {
+    const need = t.getBoundingClientRect().bottom - view.getBoundingClientRect().top + 12;
+    if (need > 0) view.style.paddingTop = `${Math.ceil(need)}px`;
+  }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+  toastTimer = setTimeout(() => {
+    t.classList.remove("show");
+    if (view) view.style.paddingTop = "";
+  }, ms);
 }
 
 export function haptic(ms = 12) { if (navigator.vibrate) navigator.vibrate(ms); }
