@@ -70,7 +70,10 @@ change an ask and that case's earlier results read stale and re-run. Cases
 whose workflows take no text prompt at all (mesh, refine, SCUNet denoise)
 have no ask to give; their inputs carry the same discipline instead (a
 multi-view build gets four genuinely different views, a refine gets a
-picture and a mesh of the same figure).
+picture and a mesh of the same figure, and the denoise case feeds a
+deliberately noised card — noise added at a known level — never the clean
+card: denoising a clean picture proves almost nothing, so its judge
+measures the flat areas' noise before and after).
 
 ## The watch: smoke in the background (`dd smoke --watch`)
 
@@ -141,7 +144,20 @@ Cases come from the catalogs, so coverage is automatic:
   The same file holds per-workflow overrides (a size, a skip with its reason).
   Two cases cover handlers no workflow case reaches: flatanim (its strip ask
   is the handler's own composition, not the frames workflow's) and i2v (the
-  video-seed preparation). A case whose step sits deep in a type's chain is
+  video-seed preparation).
+- **The programmatic picture operations get cases of their own** — pixel,
+  frame, majority-vote, palette-snap, unfake, lone-cleanup, outline,
+  shade-steps, normal-map, correct and proportion. Each feeds a picture
+  whose properties are known (a fixture defined with the case: a card with
+  lone pixels planted in it, a blown-up fake pixel picture, a ramp of
+  tones, a seeded review file) and is judged on the operation's own
+  effect — the recovered grid, the palette adherence, the exact cleaned
+  count, the patched workflow's new prompt text. A declaration may name
+  `inputs` (a fixture, or a saved workflow file, fed to a job argument),
+  `offer: true` (the action is lent to the case's step for the run — the
+  starter template offers most finish actions on no step) and `palette`
+  (the type's style-lock palette for the run); the runner puts all three
+  back when the run ends. A case whose step sits deep in a type's chain is
   walked there the way a person walks it — earlier steps filled and finished,
   and a step that finishes on an approved mesh gets one built and approved
   by the walk. One known state rides on that walk: the character chain
@@ -175,6 +191,13 @@ The review case's answer is checked against the test card's known content:
 a reply that never names the card's shapes and colours has not seen the
 card, however fluent it reads (the check reads the words named, not whether
 each colour is paired with the right shape — that stays in its `notProven`).
+The picture-operation cases are checked against their inputs the same way:
+a majority downscale may not invent a colour or keep one that is in no
+block's majority, a palette snap may only use the palette's colours, a
+shade-step repaint may only use colours already in the picture, and a
+normal map must carry the flat normal over its flat areas with the alpha
+untouched. Where only a weak check exists, the case still runs and its
+`notProven` says plainly what it does not prove.
 Every verdict carries its `notProven` list: a passing smoke proves the
 rigging works, never that a picture looks right.
 
@@ -352,7 +375,9 @@ Reviews cost card time, so they are the lowest-priority owed work: a
 case is owed a review when its freshest run is fresh, judged, has its
 prompt on record and kept at least one picture — and carries no review
 of that run. Cases with no picture output (audio, meshes, the review
-case's own text answer) are skipped, plainly. In the watch, reviews
+case's own text answer) are skipped, plainly — and so are the
+programmatic picture operations, which are not generation results:
+their checkers judge exactly, against exact expectations. In the watch, reviews
 run only when no generation is owed, under the same idle gate and
 yield. A manual `dd smoke` reviews what it just generated;
 `--no-review` skips that (the reviews stay owed), and `dd smoke

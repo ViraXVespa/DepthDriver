@@ -8573,13 +8573,13 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:correct",
         "entry": null,
         "flagged": 0,
         "id": "correct",
         "label": "Correct",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8613,13 +8613,13 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:frame",
         "entry": null,
         "flagged": 0,
         "id": "frame",
         "label": "Center and trim a picture",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8673,23 +8673,23 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:lone-cleanup",
         "entry": null,
         "flagged": 0,
         "id": "lone-cleanup",
         "label": "Clean lone pixels",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:majority-vote",
         "entry": null,
         "flagged": 0,
         "id": "majority-vote",
         "label": "Downscale by majority vote",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8703,23 +8703,23 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:normal-map",
         "entry": null,
         "flagged": 0,
         "id": "normal-map",
         "label": "Make a normal map",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:outline",
         "entry": null,
         "flagged": 0,
         "id": "outline",
         "label": "Add a derived outline",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8733,23 +8733,23 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:palette-snap",
         "entry": null,
         "flagged": 0,
         "id": "palette-snap",
         "label": "Snap to a palette",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:pixel",
         "entry": null,
         "flagged": 0,
         "id": "pixel",
         "label": "Turn into pixel art",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8763,13 +8763,13 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:proportion",
         "entry": null,
         "flagged": 0,
         "id": "proportion",
         "label": "Measure proportions",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8803,13 +8803,13 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:shade-steps",
         "entry": null,
         "flagged": 0,
         "id": "shade-steps",
         "label": "Shade steps",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8863,13 +8863,13 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:unfake",
         "entry": null,
         "flagged": 0,
         "id": "unfake",
         "label": "Recover the real pixel grid",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -8894,12 +8894,23 @@
     ],
     "cases": {
       "action:body": "never",
+      "action:correct": "never",
       "action:flatanim": "never",
+      "action:frame": "never",
       "action:generate": "never",
       "action:i2v": "never",
       "action:icon": "never",
+      "action:lone-cleanup": "never",
+      "action:majority-vote": "never",
+      "action:normal-map": "never",
+      "action:outline": "never",
+      "action:palette-snap": "never",
+      "action:pixel": "never",
+      "action:proportion": "never",
+      "action:shade-steps": "never",
       "action:smooth": "never",
       "action:tile": "never",
+      "action:unfake": "never",
       "action:wang": "never",
       "workflow:direct3d-v3-1536": "never",
       "workflow:frames-2d": "never",
@@ -8935,10 +8946,10 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 38,
+      "never": 49,
       "not-wired": 2,
       "skipped": 2,
-      "uncovered": 24
+      "uncovered": 13
     },
     "covered": 0,
     "flagged": 0,
@@ -9732,7 +9743,7 @@
           "mesh": null,
           "negative": null,
           "pictures": [
-            "card"
+            "noised_card"
           ],
           "prompt": null
         },
