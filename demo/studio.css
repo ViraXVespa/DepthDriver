@@ -287,6 +287,8 @@ button.chip, a.chip { min-height: 40px; padding: 6px 12px; font-size: 13px; }
 .note-input { width: 100%; min-height: 72px; resize: vertical; }
 ul.notes { list-style: none; padding: 0; margin: 6px 0; }
 ul.notes li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line, #2f2a3b); }
+ul.notes li.resolved { opacity: 0.62; }
+.note-resolution { color: var(--good); }
 .ask-card h2 { margin-top: 0; }
 .build-sec h3 { margin-bottom: 4px; }
 .build-group h4 { margin: 10px 0 4px; font-size: 0.85em; color: var(--muted); }
