@@ -4,6 +4,7 @@
 // live: coverage at a glance, every case's last run, and the kept outputs each verdict was
 // based on, so anything can be eyeballed from here instead of trusting the numbers.
 import { get, post } from "./api.js";
+import * as live from "./live.js";
 import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { viewer } from "./glb.js";
@@ -312,8 +313,17 @@ export async function smoke() {
     const res = await get("/smoke");
     holder.replaceChildren(res.ok ? smokePage(res.data, refresh) : errorBox(res.data));
   };
+  // The live beat: the watcher writes results from another process, so the
+  // page re-reads them while it sits open. A failed read keeps the page as
+  // it is (the next beat tries again), and the redraw carries the reader's
+  // place — open folds and the scroll stay put (live.js).
+  const liveRefresh = async () => {
+    const res = await get("/smoke");
+    if (!res.ok) return;
+    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, refresh)));
+  };
   const res = await get("/smoke");
   if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
   holder.append(smokePage(res.data, refresh));
-  return { title: "Smoke", node: holder, tab: "smoke", back: "#/" };
+  return { title: "Smoke", node: holder, tab: "smoke", back: "#/", refresh: liveRefresh, refreshSeconds: 4 };
 }
