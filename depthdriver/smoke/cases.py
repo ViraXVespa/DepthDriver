@@ -135,6 +135,13 @@ VIDEO_PROMPT = ("A short video clip of a standing figure walking in place, "
 # magenta background") pulled away from the guide on all three at once.
 GUIDE_REDRAW_PROMPT = ("A standing figure facing the camera, full body, one arm "
                        "raised and one arm lowered, plain light grey background.")
+# The Z-Image still's reference is a composition control, not content:
+# the Fun ControlNet reads the silhouette fixture's pose and placement
+# and holds the generation to them, so — the Batch 5 pattern again —
+# the ask describes that figure, and the still-life ask (a potion
+# bottle, centred) would fight the control image on every axis at once.
+ZIMAGE_CONTROL_PROMPT = ("A standing figure facing the camera, full body, one arm "
+                         "raised and one arm lowered, plain light grey background.")
 # The frames-2d case asks the way the flatanim handler asks: the subject
 # named first, then the strip words — one horizontal strip of frames of
 # the same subject. The count here, the run's `frames` and the declared
@@ -196,6 +203,7 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
 _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
                  "frames-2d": FRAMES_STRIP_PROMPT,
                  "krea2-turbo-edit": KREA_REF_PROMPT,
+                 "zimage-turbo": ZIMAGE_CONTROL_PROMPT,
                  **{wid: REPAINT_PROMPT for wid in REPAINT_EDITS}}
 
 # Per-workflow judges, where a kind's usual judge does not fit what the
@@ -305,6 +313,12 @@ _WORKFLOW_SCENARIO = {
                      "and the description below. A successful result is a finished drawing "
                      "of that figure in that pose, facing the camera, full body, keeping "
                      "the guide's outline and proportions."),
+    "zimage-turbo": ("A composition-control test: the setup was given the attached "
+                     "silhouette — a flat figure, one arm raised and one arm lowered — "
+                     "as a control picture, and the description below. The control "
+                     "holds the generation to the silhouette's pose and placement. A "
+                     "successful result is a finished drawing of that figure in that "
+                     "pose, facing the camera, full body, on a plain background."),
     "frames-2d": ("An animation-strip test: the setup was given the attached guide — a flat "
                   "silhouette of a standing figure — and asked for one horizontal strip of "
                   "4 frames of the same figure, as the prompt below says. A successful result "
@@ -463,6 +477,11 @@ def _workflow_case(w: dict, decl: dict) -> Case:
         # A reference generation: its reference is a subject picture —
         # the silhouette — the input its production work starts from,
         # not the flat card its mechanism cannot hold.
+        run["pictures"] = ["silhouette"]
+    if w["id"] == "zimage-turbo":
+        # A composition control: its reference is the silhouette — the
+        # pose and placement the Fun ControlNet holds the generation
+        # to — so the case feeds it even though the kind is still.
         run["pictures"] = ["silhouette"]
     if kind == "review":
         # The review judge's expectation: the words a correct answer to
