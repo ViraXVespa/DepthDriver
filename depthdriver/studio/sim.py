@@ -462,6 +462,22 @@ class SimBackend(Backend):
         self._step(job, "Recover the real pixel grid", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-unfake")], job), "simulated": True}
 
+    def _sim_majority_vote(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Downscale by majority vote", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-majority")], job), "simulated": True}
+
+    def _sim_lone_cleanup(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Clean lone pixels", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-lone")], job), "simulated": True}
+
+    def _sim_outline(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Add the derived outline", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-outline")], job), "simulated": True}
+
+    def _sim_shade_steps(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Make the shade steps", 50)
+        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-shades")], job), "simulated": True}
+
     def _sim_sheet(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("canvas_px") or 128)
         self._step(job, "Packing approved clips", 50)

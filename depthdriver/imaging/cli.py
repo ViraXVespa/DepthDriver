@@ -410,6 +410,35 @@ def t_unfake(a):
     return {**info, "size": list(out.size), "outputs": [_save(out, _out(a, a.image, "unfake"))]}
 
 
+def t_majority_vote(a):
+    from . import flatfinish
+    im = imgio.load(a.image)
+    out = flatfinish.majority_downscale(im, to=a.to, block=a.block)
+    return {"size": list(out.size), "outputs": [_save(out, _out(a, a.image, "majority"))]}
+
+
+def t_clean_lone(a):
+    from . import flatfinish
+    im = imgio.load(a.image)
+    out, n = flatfinish.clean_lone_pixels(im, spare_contrast=a.spare_contrast)
+    return {"cleaned": n, "outputs": [_save(out, _out(a, a.image, "clean-lone"))]}
+
+
+def t_outline(a):
+    from . import flatfinish
+    im = imgio.load(a.image)
+    out, info = flatfinish.apply_outline(im)
+    return {**info, "outputs": [_save(out, _out(a, a.image, "outline"))]}
+
+
+def t_shade_steps(a):
+    from . import flatfinish
+    im = imgio.load(a.image)
+    steps = flatfinish.shade_steps(im, amount=a.amount)
+    out = flatfinish.shade_picture(im, amount=a.amount, which=a.which)
+    return {"shades": steps, "colors": len(steps), "outputs": [_save(out, _out(a, a.image, f"shade-{a.which}"))]}
+
+
 # ------------------------------------------------------------------ compare
 
 def _pair(a):
@@ -854,6 +883,24 @@ def _setup_colour_lock(p):
     _a(p, "--out-dir", help=f"folder for the frames (default ./{OUT_DIR}/sequence)")
 
 
+def _setup_majority_vote(p):
+    _image(p); _a(p, "--to", type=int, help="output width in cells (the height follows the picture's shape)")
+    _a(p, "--block", type=int, default=8, help="source pixels per cell when --to is not given (default 8, the flat finish supersample)"); _out_flag(p)
+
+
+def _setup_clean_lone(p):
+    _image(p); _a(p, "--spare-contrast", type=float, default=90.0, help="weighted-RGB distance at or over which a lone pixel is spared as detail (default 90)"); _out_flag(p)
+
+
+def _setup_outline(p):
+    _image(p); _out_flag(p)
+
+
+def _setup_shade_steps(p):
+    _image(p); _a(p, "--amount", type=float, default=0.25, help="how far each step moves toward black or white (default 0.25)")
+    _a(p, "--which", choices=["darker", "lighter"], default="lighter", help="which step picture to write (default lighter, the hit-flash version)"); _out_flag(p)
+
+
 def _setup_normal_map(p):
     _image(p); _a(p, "--strength", type=float, default=2.0, help="how steep the slopes read (0 makes a flat map)")
     _a(p, "--pillow", type=float, default=1.0, help="how much the silhouette's rounded pillow counts (0 = none)")
@@ -985,6 +1032,10 @@ tool("Colour", "normal-map", "make a normal map from the picture itself (silhoue
 tool("Colour", "snap-seq", "quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker", t_snap_seq, _setup_snap_seq)
 tool("Colour", "colour-lock", "remove only the chroma drift between frames, banded by body height; lightness never changes", t_colour_lock, _setup_colour_lock)
 tool("Key and tiles", "unfake", "recover the real pixel grid of fake pixel art and rebuild it at its true native size", t_unfake, _setup_unfake)
+tool("Colour", "majority-vote", "shrink flat art by majority vote: each output cell takes the majority colour of its source block, never a blend. Not for resizing in general, use scale", t_majority_vote, _setup_majority_vote)
+tool("Colour", "clean-lone", "repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels. Not for removing specks on clear ground, use despeckle", t_clean_lone, _setup_clean_lone)
+tool("Colour", "outline", "draw the outline ring in a colour derived from the picture's dominant saturated hue, made very dark. Not for edge maps for a review, use filter", t_outline, _setup_outline)
+tool("Colour", "shade-steps", "one darker and one lighter step per colour used, for lighting and hit-flash versions of map art", t_shade_steps, _setup_shade_steps)
 tool("Compare", "diff", "count and locate changed pixels between two pictures, or pair two folders by file name. Not for a heat map picture, use heatmap", t_diff, _setup_diff)
 tool("Compare", "heatmap", "a heat map of what changed between two pictures. Not for counts only, use diff", t_heatmap, _setup_heatmap)
 tool("Compare", "overlay", "lay a source picture over a target at a scale and anchor point", t_overlay, _setup_overlay)

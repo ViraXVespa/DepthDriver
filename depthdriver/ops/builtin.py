@@ -155,6 +155,36 @@ def _unfake(ctx, im, colors):
     return out, {k: info[k] for k in ("cols", "rows", "step_x", "step_y", "decided", "confidence")}
 
 
+@op("majority-vote", "Downscale by majority vote", "Shrink flat art by majority vote: each output cell takes the majority colour of its supersampled source block, never a blend or an average, so every output colour is a colour the source already used. No model is used.", G, [
+    P("to", "int", None, "output width in cells (the height follows the picture's shape)"),
+    P("block", "int", 8, "or: source pixels per cell (the flat finish supersamples 8 by 8)")], cli="dd img majority-vote")
+def _majority_vote(ctx, im, to, block):
+    from depthdriver.imaging import flatfinish
+    return flatfinish.majority_downscale(im, to=to, block=block)
+
+
+@op("clean-lone", "Clean lone pixels", "Repaint lone pixels (surrounded by one other colour) with that colour, sparing high-contrast pixels, which are detail. No model is used.", G, [
+    P("spare_contrast", "float", 90.0, "weighted-RGB distance at or over which a lone pixel is spared as detail")], cli="dd img clean-lone")
+def _clean_lone(ctx, im, spare_contrast):
+    from depthdriver.imaging import flatfinish
+    out, n = flatfinish.clean_lone_pixels(im, spare_contrast=spare_contrast)
+    return out, {"cleaned": n}
+
+
+@op("derived-outline", "Add a derived outline", "Draw the outline ring in a colour derived from the picture itself (its dominant saturated hue, made very dark), never a fixed black. No model is used.", G, [], cli="dd img outline")
+def _outline(ctx, im):
+    from depthdriver.imaging import flatfinish
+    return flatfinish.apply_outline(im)
+
+
+@op("shade-steps", "Shade steps", "Emit one darker and one lighter step per colour the picture uses (for lighting and hit-flash versions of map art), and pass on the lighter-step picture. No model is used.", G, [
+    P("amount", "float", 0.25, "how far each step moves toward black or white (0 to 1)")], cli="dd img shade-steps")
+def _shade_steps(ctx, im, amount):
+    from depthdriver.imaging import flatfinish
+    steps = flatfinish.shade_steps(im, amount=amount)
+    return flatfinish.shade_picture(im, amount=amount, which="lighter"), {"shades": steps, "colors": len(steps)}
+
+
 @op("palette", "Palette facts", "Dominant colours and how many colours are used.", G, [P("colors", "int", 6, "how many dominant colours to list")], makes="data")
 def _palette(ctx, im, colors):
     from depthdriver.imaging import palette as pal

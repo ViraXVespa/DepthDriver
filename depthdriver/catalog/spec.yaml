@@ -375,6 +375,43 @@ items:
     2026-12-06 (this PR).
   milestone: M10
   roadmap_only: true
+- id: hibit-finish
+  title: Hibit-style flat finish as a style pack
+  needs: none
+  area: art
+  priority: medium
+  status: done
+  want: >-
+    The style-pack system (PR #62) holds finish chains, and the
+    thank-you-repos audit 2026-12-06 §1 technique 3 describes a proven one
+    (agent-sprite-forge, MIT — Copyright (c) 2026 0x0funky; its forge_hibit.py
+    algorithms are adapted with the notice kept in imaging/flatfinish.py):
+    prompt for flat lineless art (at most three tones per material — never
+    for pixel art), then finish deterministically. One palette per subject,
+    held by the style lock, is snapped first (frame sequences use snap-seq
+    with that same palette, whose hysteresis keeps colours steady over
+    time); each output cell then takes the majority colour of its 8x8
+    supersampled source block, never a blend, with a cell under 45%
+    coverage going transparent; lone pixels are cleaned only when their
+    weighted-RGB distance to their neighbours' majority is under the
+    keep-contrast, so eyes and glints survive; the outline colour is
+    derived from the picture's dominant saturated hue in OKLab, made very
+    dark; and for maps, each colour's darker/lighter step is another colour
+    already in the picture, so lighting and hit-flash invent nothing.
+    Done 2026-12-06 (this PR): the shipped flat-finish pack
+    (styles/flat-finish/style.yaml, dd.style/1, selectable like pixel-art),
+    imaging/flatfinish.py, wired as the majority-vote, lone-cleanup,
+    outline and shade-steps actions (each takes a picture, makes a still,
+    finish work) with the majority-vote, clean-lone, derived-outline and
+    shade-steps ops, the matching dd img tools, the real studio runners
+    and the practice-mode fakes. Judgment calls, flagged in the PR: the
+    per-subject palette is the style lock's palette (the pack's, or the
+    game's [style] palette) rather than a new per-subject palette record —
+    the style system already holds and reuses it for every picture of a
+    subject; and the shade-steps step makes the lighter (hit-flash)
+    picture while its job result and op carry the full per-colour table.
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none
