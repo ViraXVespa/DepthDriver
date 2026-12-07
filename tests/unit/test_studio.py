@@ -101,6 +101,25 @@ class MeshFakeComfy(FakeComfy):
         return super().save_all(item, folder, keys)
 
 
+class GuideComfy(FakeComfy):
+    """Answers guide-redraw runs with drawings of the guide checker's test figure:
+    `failures` displaced-limb drawings first (the checker refuses those), then the
+    figure itself, which keeps its guide."""
+
+    def __init__(self, failures=0):
+        super().__init__()
+        self.failures = failures
+
+    def save_all(self, item, folder, keys=("images",)):
+        from tests.unit.test_guidecheck import _figure
+
+        folder.mkdir(parents=True, exist_ok=True)
+        self.runs += 1
+        path = folder / f"fake-{self.runs}.png"
+        _figure(128, limb_dy=40 if self.runs <= self.failures else 0).save(path)
+        return [path]
+
+
 class SlowComfy(FakeComfy):
     """A run that never finishes on its own: its wait polls the cancelled callback, like
     Client.wait does, and raises ComfyCancelled (after noting the interrupt) when it turns true."""
@@ -428,6 +447,7 @@ class Guards(unittest.TestCase):
         self.assertNotIn("export", unwired)
         self.assertNotIn("tile", unwired)
         self.assertNotIn("wang", unwired)
+        self.assertNotIn("guide-redraw", unwired)
         self.assertIn("sound", unwired)
         # Export is real in M1: with every step approved it writes the game contract.
         w.finish("gold", "start")
@@ -1258,6 +1278,80 @@ class Tiles(unittest.TestCase):
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(job["result"]["tiles"], 1, job)
         self.assertEqual(len(fake.queued), runs_before, "a seamless set paints no masked tiles")
+
+
+class GuideRedraw(unittest.TestCase):
+    """The guide loop in real mode: the action runs the guide-redraw workflow over the
+    guide, checks the drawing with the real guide checker, and redraws on failure — a new
+    seed each time, the better drawing kept, the worse one discarded, never warped.
+    Driven through body_for with a real Job (the practice loop's pattern), because the
+    fixture's steps do not list the action."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _run(self, failures):
+        from depthdriver.core.jobs import Job
+
+        api = make_api(self.game, False)
+        backend = api.b
+        fake = GuideComfy(failures=failures)
+        backend.comfy_client = fake
+        backend.create({"type": "hero", "name": "Hero"})
+        doc = backend.store.load("hero")
+        doc.setdefault("studio", {}).setdefault("overrides", {})["animation"] = \
+            {"prompt": "a knight in crimson armor"}
+        backend.store.save(doc, propagate=False)
+        from tests.unit.test_guidecheck import _figure
+
+        gen = backend.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        guide_path = gen / "hero-guide.png"
+        _figure(128).save(guide_path)
+        args = {"image": backend.rel(guide_path), "facing": "down"}
+        job = Job("guide-redraw", "hero", args, gpu=True, simulated=False)
+        job.step = "animation"
+        res = backend.body_for("guide-redraw", "hero", args)(job)
+        return backend, fake, res
+
+    def test_redraw_keeps_the_drawing_that_keeps_its_guide(self):
+        backend, fake, res = self._run(failures=1)
+        self.assertTrue(res["ok"], res)
+        # The first drawing moved its arm, so it was redrawn; the second kept the guide.
+        self.assertEqual(res["attempts"], 2, res)
+        self.assertTrue(res["verify"]["ok"], res)
+        self.assertEqual(res["next"], "keep")
+        self.assertEqual(len(fake.queued), 2)
+        classes = {n.get("class_type") for n in fake.queued[0].values()}
+        self.assertIn("ZImageFunControlnet", classes)
+        self.assertIn("ModelPatchLoader", classes)
+        seeds = [next(n["inputs"]["seed"] for n in g.values() if n.get("class_type") == "KSampler")
+                 for g in fake.queued]
+        self.assertNotEqual(seeds[0], seeds[1], "a redraw is a new seed on the same guide")
+        # Only the kept drawing is registered; the refused one was discarded.
+        doc = backend.store.load("hero")
+        stills = [s for s in doc["studio"]["stills"] if s.get("cmd") == "guide-redraw"]
+        self.assertEqual([s["path"] for s in stills], [res["added"][0]["path"]])
+        self.assertEqual(len(res["added"]), 1)
+
+    def test_a_drawing_that_keeps_its_guide_is_kept_at_once(self):
+        _backend, fake, res = self._run(failures=0)
+        self.assertEqual(res["attempts"], 1, res)
+        self.assertTrue(res["verify"]["ok"], res)
+        self.assertEqual(res["next"], "keep")
+        self.assertEqual(len(fake.queued), 1)
+
+    def test_when_no_drawing_keeps_the_guide_the_best_is_kept_and_marked_redraw(self):
+        _backend, fake, res = self._run(failures=99)
+        self.assertEqual(res["attempts"], 3, res)
+        self.assertTrue(res["verify"]["fail"], res)
+        self.assertEqual(res["next"], "redraw")
+        self.assertEqual(len(res["added"]), 1, res)
+        self.assertEqual(len(fake.queued), 3)
 
 
 class CompileChain(unittest.TestCase):
