@@ -80,6 +80,12 @@ on its own while the machine would otherwise sit idle.
 - **Clean stops.** Ctrl-C (SIGINT) or SIGTERM stops the watch: the case
   in flight is interrupted the same way a yield interrupts it, every
   finished case is already in the ledger, and the lock is released.
+- **No spinning on a failure.** A case that records a fresh `fail` is set
+  aside for the rest of that watch session: the ledger still shows it
+  owed, and the watch moves on to the next case instead of retrying the
+  failure at full speed. The set-aside lifts on its own when the case's
+  fingerprint changes (a fix changes its inputs, so it reads `stale`)
+  or when the watch restarts.
 
 To run it in the background, start it detached with its output going to a
 log file — on Windows, a scheduled task running

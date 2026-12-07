@@ -2757,12 +2757,30 @@ class SmokePage(unittest.TestCase):
         _, info = api.handle("GET", "/api/studio/info", {})
         return info["registry"]["setups"]
 
+    def _no_case_for(self, workflow_id):
+        """Withhold one workflow's smoke case, as if its file were not saved.
+
+        Case derivation skips a workflow with no saved file, so dropping its
+        case here produces exactly the state an unsaved workflow is in:
+        coverage reads the setup as "missing" (no case exists). The picker
+        tests create the state this way instead of relying on a real
+        workflow staying unsaved — frames-2d was the unsaved example until
+        the animation batch saved its file, which is what broke them."""
+        from depthdriver.smoke import cases as cases_mod
+
+        real = cases_mod.derive_cases
+        return mock.patch.object(
+            cases_mod, "derive_cases",
+            lambda: [c for c in real()
+                     if not (c.kind == "workflow" and c.workflows == (workflow_id,))])
+
     def test_build_picker_reads_smoke_state_from_the_ledger(self):
         """The model picker's setups annotate themselves from the ledger:
         the seeded pass shows as passed with its time, an unrun setup as
-        never run, and a setup with no workflow file as having no case.
+        never run, and a setup with no smoke case as missing.
         Nothing is stored on the setup itself — the ledger is the record."""
-        setups = self._setup_smoke(self.api)
+        with self._no_case_for("frames-2d"):
+            setups = self._setup_smoke(self.api)
         self.assertEqual(setups["klein-base-4b"]["smoke"],
                          {"state": "pass", "at": "2026-12-07T05:00:00-06:00", "verdict": "pass"})
         self.assertEqual(setups["sdxl"]["smoke"]["state"], "never")
@@ -2777,7 +2795,8 @@ class SmokePage(unittest.TestCase):
 
     def test_practice_picker_shows_nothing_run(self):
         sim = make_api(load_game(self.root), True)
-        setups = self._setup_smoke(sim)
+        with self._no_case_for("frames-2d"):
+            setups = self._setup_smoke(sim)
         self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "never")
         self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
 
