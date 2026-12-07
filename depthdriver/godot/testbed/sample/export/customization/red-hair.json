@@ -1,0 +1,26 @@
+{
+ "areas": [
+  "details"
+ ],
+ "audio": [],
+ "canvas": 128,
+ "dialog": [],
+ "draw_scale": 1,
+ "exported_at": "2026-12-07T00:00:00+00:00",
+ "frames": {},
+ "id": "red-hair",
+ "name": "Red Hair",
+ "paperdoll": [],
+ "rules": [],
+ "schema": "dd.export/1",
+ "sections": {
+  "details": {
+   "data": {
+    "kind": "hair"
+   }
+  }
+ },
+ "sheets": [],
+ "stats": {},
+ "type": "customization"
+}
