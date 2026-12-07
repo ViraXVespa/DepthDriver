@@ -16,6 +16,24 @@ from tests.helpers import REPO, cleanup, fresh_game
 from tests.walk import Walk
 
 
+def _tower_glb(path):
+    """A one-body strip mesh that passes the mesh checks (the _strip_glb shape)."""
+    import numpy as np
+
+    from depthdriver.mesh import glb
+
+    pts = []
+    for i in range(10):
+        pts.append((0.0, (i + 0.5) / 10, 0.0))
+        pts.append((0.1, (i + 0.5) / 10, 0.0))
+    faces = []
+    for i in range(9):
+        a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+        faces.append((a, b, c))
+        faces.append((b, d, c))
+    glb.write_glb(path, np.array(pts, dtype=np.float32), np.array(faces, dtype=np.uint64))
+
+
 class FakeComfy:
     """A ComfyUI server that answers at once and writes one small PNG per run."""
 
@@ -43,6 +61,44 @@ class FakeComfy:
         path = folder / f"fake-{self.runs}.png"
         Image.new("RGBA", (64, 64), (40, 160, 200, 255)).save(path)
         return [path]
+
+
+class MeshFakeComfy(FakeComfy):
+    """FakeComfy plus the mesh runs: a mesh or refine save writes a real one-body .glb,
+    and a review run answers with a passing checklist, so body, edit and smooth can run
+    end to end without a GPU."""
+
+    def queue(self, graph):
+        self.graph = graph
+        return super().queue(graph)
+
+    def wait(self, prompt_id, timeout=1200, poll=5, cancelled=None):
+        graph = getattr(self, "graph", {}) or {}
+        # Queued graphs arrive with their titles stripped; the review save node is the
+        # SaveText fed from the generator's first (reply) output, not its thinking output.
+        save = next((nid for nid, n in graph.items()
+                     if n.get("class_type") == "SaveText"
+                     and isinstance((n.get("inputs") or {}).get("text"), list)
+                     and (n["inputs"]["text"] or [None, 1])[1] == 0), None)
+        if save is not None:
+            import re
+
+            prompt = next((str((n.get("inputs") or {}).get("prompt") or "")
+                           for n in graph.values() if n.get("class_type") == "TextGenerateV2"), "")
+            asked = re.findall(r"(?m)^- ([a-z0-9_-]+):", prompt)
+            checks = [{"id": c, "pass": True} for c in asked or
+                      ("one_thing", "magenta", "no_text", "no_border", "facing", "scale", "attachment")]
+            return {"prompt_id": prompt_id, "outputs": {save: {"text": [json.dumps({"checks": checks})]}}}
+        return {"prompt_id": prompt_id, "outputs": {}}
+
+    def save_all(self, item, folder, keys=("images",)):
+        if "3d" in keys:
+            folder.mkdir(parents=True, exist_ok=True)
+            self.runs += 1
+            path = folder / f"fake-{self.runs}.glb"
+            _tower_glb(path)
+            return [path]
+        return super().save_all(item, folder, keys)
 
 
 class SlowComfy(FakeComfy):
@@ -583,6 +639,101 @@ class Guards(unittest.TestCase):
         self.assertEqual(job["status"], "done", job)
         self.assertEqual(w.bad, [])
         self.assertTrue(job["result"]["ok"], job)
+
+    def _approved_picture(self, api, w, name):
+        rel = self._silhouette_picture(api, name)
+        self.assertEqual(w.judge("hero", rel, "approved"), 200)
+        return rel
+
+    def test_body_builds_a_mesh_from_the_approved_front_picture(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._approved_picture(api, w, "hero-front.png")
+        self.assertNotIn("body", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("body", w.row("hero", "body")["not_ready"])
+        job = w.run("hero", "body", "body", {"mesh": "hunyuan"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body.glb"), job)
+        self.assertIn("mesh", {s["kind"] for s in w.pics("hero", "body")})
+
+    def test_body_refuses_without_an_approved_front_picture(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        code, out = w.call("POST", "/jobs", {"cmd": "body", "subject": "hero", "step": "body",
+                                             "args": {"mesh": "hunyuan"}})
+        self.assertEqual(code, 409, out)
+        self.assertIn("front picture", out["error"])
+
+    def test_body_multi_view_uses_the_four_pictures_it_is_given(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        args = {"mesh": "hunyuan-mv"}
+        for view in ("front", "left", "back", "right"):
+            args[view] = self._silhouette_picture(api, f"hero-{view}.png")
+        job = w.run("hero", "body", "body", args)
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body.glb"), job)
+
+    def test_edit_draws_the_change_and_refines_the_mesh(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._approved_picture(api, w, "hero-front.png")
+        rel = self._strip_glb(api, "hero-body.glb")
+        self.assertEqual(w.judge("hero", rel, "approved"), 200)
+        self.assertNotIn("edit", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        job = w.run("hero", "edit", "body", {"text": "A red hat."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertTrue(job["result"]["still"].endswith(".png"), job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body-next.glb"), job)
+
+    def test_edit_can_refine_with_direct3d(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self._approved_picture(api, w, "hero-front.png")
+        rel = self._strip_glb(api, "hero-body.glb")
+        self.assertEqual(w.judge("hero", rel, "approved"), 200)
+        job = w.run("hero", "edit", "body", {"text": "A red hat.", "refiner": "direct3d"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body-next.glb"), job)
+
+    def test_smooth_makes_and_tunes_the_four_views_then_builds(self):
+        recipe = self.root / "depthdriver" / "recipes" / "hero"
+        recipe.mkdir(parents=True, exist_ok=True)
+        (recipe / "body.yaml").write_text(
+            "schema: dd.recipe/1\nrole: isolated\nprompt: A hero in a plain stance.\nnegative: extra people\n"
+            "views:\n"
+            "  front: {prompt: 'Facing the camera.', role: isolated}\n"
+            "  left: {prompt: 'The left side.', role: isolated}\n"
+            "  right: {prompt: 'The right side.', role: isolated}\n"
+            "  back: {prompt: 'Back to the camera.', role: isolated}\n", encoding="utf-8")
+        api = make_api(load_game(self.root), False)
+        api.b.comfy_client = MeshFakeComfy()
+        w = Walk(api, "real")
+        self._hero_body_open(api, w)
+        self.assertNotIn("smooth", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        job = w.run("hero", "smooth", "body", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertTrue(job["result"]["ok"], job)
+        self.assertEqual(job["result"]["tuned"],
+                         {"front": "pass", "left": "pass", "right": "pass", "back": "pass"}, job)
+        self.assertTrue(job["result"]["glb"].endswith("hero-body.glb"), job)
 
     def _clip_frames(self, api, clip, count=4):
         from PIL import Image
