@@ -1,0 +1,588 @@
+{
+    "id": "sdxl",
+    "revision": 0,
+    "last_node_id": 9000,
+    "last_link_id": 9,
+    "nodes": [
+        {
+            "id": 1,
+            "type": "CheckpointLoaderSimple",
+            "pos": [
+                40,
+                40
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "ckpt_name",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "ckpt_name"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "MODEL",
+                    "type": "MODEL",
+                    "slot_index": 0,
+                    "links": [
+                        3
+                    ]
+                },
+                {
+                    "name": "CLIP",
+                    "type": "CLIP",
+                    "slot_index": 0,
+                    "links": [
+                        1,
+                        2
+                    ]
+                },
+                {
+                    "name": "VAE",
+                    "type": "VAE",
+                    "slot_index": 0,
+                    "links": []
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "CheckpointLoaderSimple",
+                "dd_widgets": [
+                    "ckpt_name"
+                ]
+            },
+            "widgets_values": [
+                "sd_xl_base_1.0.safetensors"
+            ],
+            "title": "CheckpointLoaderSimple"
+        },
+        {
+            "id": 2,
+            "type": "VAELoader",
+            "pos": [
+                380,
+                40
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "vae_name",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "vae_name"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "VAE",
+                    "type": "VAE",
+                    "slot_index": 0,
+                    "links": [
+                        8
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "VAELoader",
+                "dd_widgets": [
+                    "vae_name"
+                ]
+            },
+            "widgets_values": [
+                "sdxl-vae-fp16-fix.safetensors"
+            ],
+            "title": "VAELoader"
+        },
+        {
+            "id": 5,
+            "type": "EmptyLatentImage",
+            "pos": [
+                40,
+                320
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "width",
+                    "type": "INT",
+                    "link": null,
+                    "widget": {
+                        "name": "width"
+                    }
+                },
+                {
+                    "name": "height",
+                    "type": "INT",
+                    "link": null,
+                    "widget": {
+                        "name": "height"
+                    }
+                },
+                {
+                    "name": "batch_size",
+                    "type": "INT",
+                    "link": null,
+                    "widget": {
+                        "name": "batch_size"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "LATENT",
+                    "type": "LATENT",
+                    "slot_index": 0,
+                    "links": [
+                        6
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "EmptyLatentImage",
+                "dd_widgets": [
+                    "width",
+                    "height",
+                    "batch_size"
+                ],
+                "dd_inputs": {
+                    "DD:width": "width",
+                    "DD:height": "height"
+                }
+            },
+            "widgets_values": [
+                1024,
+                1024,
+                1
+            ],
+            "title": "EmptyLatentImage"
+        },
+        {
+            "id": 6,
+            "type": "CLIPTextEncode",
+            "pos": [
+                380,
+                180
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 3,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "text",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "text"
+                    }
+                },
+                {
+                    "name": "clip",
+                    "type": "CLIP",
+                    "link": 1
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "CONDITIONING",
+                    "type": "CONDITIONING",
+                    "slot_index": 0,
+                    "links": [
+                        4
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "CLIPTextEncode",
+                "dd_widgets": [
+                    "text"
+                ],
+                "dd_inputs": {
+                    "DD:prompt": "text"
+                }
+            },
+            "widgets_values": [
+                ""
+            ],
+            "title": "CLIPTextEncode"
+        },
+        {
+            "id": 7,
+            "type": "CLIPTextEncode",
+            "pos": [
+                720,
+                180
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "text",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "text"
+                    }
+                },
+                {
+                    "name": "clip",
+                    "type": "CLIP",
+                    "link": 2
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "CONDITIONING",
+                    "type": "CONDITIONING",
+                    "slot_index": 0,
+                    "links": [
+                        5
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "CLIPTextEncode",
+                "dd_widgets": [
+                    "text"
+                ],
+                "dd_inputs": {
+                    "DD:negative": "text"
+                }
+            },
+            "widgets_values": [
+                ""
+            ],
+            "title": "CLIPTextEncode"
+        },
+        {
+            "id": 8,
+            "type": "KSampler",
+            "pos": [
+                1060,
+                180
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 5,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "model",
+                    "type": "MODEL",
+                    "link": 3
+                },
+                {
+                    "name": "seed",
+                    "type": "INT",
+                    "link": null,
+                    "widget": {
+                        "name": "seed"
+                    }
+                },
+                {
+                    "name": "steps",
+                    "type": "INT",
+                    "link": null,
+                    "widget": {
+                        "name": "steps"
+                    }
+                },
+                {
+                    "name": "cfg",
+                    "type": "FLOAT",
+                    "link": null,
+                    "widget": {
+                        "name": "cfg"
+                    }
+                },
+                {
+                    "name": "sampler_name",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "sampler_name"
+                    }
+                },
+                {
+                    "name": "scheduler",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "scheduler"
+                    }
+                },
+                {
+                    "name": "positive",
+                    "type": "CONDITIONING",
+                    "link": 4
+                },
+                {
+                    "name": "negative",
+                    "type": "CONDITIONING",
+                    "link": 5
+                },
+                {
+                    "name": "latent_image",
+                    "type": "LATENT",
+                    "link": 6
+                },
+                {
+                    "name": "denoise",
+                    "type": "FLOAT",
+                    "link": null,
+                    "widget": {
+                        "name": "denoise"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "LATENT",
+                    "type": "LATENT",
+                    "slot_index": 0,
+                    "links": [
+                        7
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "KSampler",
+                "dd_widgets": [
+                    "seed",
+                    "_control",
+                    "steps",
+                    "cfg",
+                    "sampler_name",
+                    "scheduler",
+                    "denoise"
+                ],
+                "dd_inputs": {
+                    "DD:steps": "steps"
+                }
+            },
+            "widgets_values": [
+                1,
+                "fixed",
+                25,
+                7.0,
+                "euler",
+                "normal",
+                1.0
+            ],
+            "title": "DD:seed"
+        },
+        {
+            "id": 9,
+            "type": "VAEDecode",
+            "pos": [
+                380,
+                320
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 6,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "samples",
+                    "type": "LATENT",
+                    "link": 7
+                },
+                {
+                    "name": "vae",
+                    "type": "VAE",
+                    "link": 8
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "IMAGE",
+                    "type": "IMAGE",
+                    "slot_index": 0,
+                    "links": [
+                        9
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "VAEDecode",
+                "dd_widgets": []
+            },
+            "widgets_values": [],
+            "title": "VAEDecode"
+        },
+        {
+            "id": 10,
+            "type": "SaveImage",
+            "pos": [
+                720,
+                320
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 7,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "images",
+                    "type": "IMAGE",
+                    "link": 9
+                }
+            ],
+            "outputs": [],
+            "properties": {
+                "Node name for S&R": "SaveImage",
+                "dd_widgets": [
+                    "filename_prefix"
+                ]
+            },
+            "widgets_values": [
+                "dd/sdxl"
+            ],
+            "title": "DD:save"
+        },
+        {
+            "id": 9000,
+            "type": "MarkdownNote",
+            "pos": [
+                40,
+                620
+            ],
+            "size": [
+                640,
+                180
+            ],
+            "flags": {},
+            "order": 8,
+            "mode": 0,
+            "inputs": [],
+            "outputs": [],
+            "properties": {
+                "Node name for S&R": "MarkdownNote"
+            },
+            "widgets_values": [
+                "Authored for DepthDriver's Stable Diffusion setup; not run yet (Untested). Open it in ComfyUI, run it once, then mark it Working or Broken. No reference pictures. The separate VAE loader carries the fixed SDXL VAE."
+            ],
+            "title": "How this workflow runs"
+        }
+    ],
+    "links": [
+        [
+            1,
+            1,
+            1,
+            6,
+            1,
+            "CLIP"
+        ],
+        [
+            2,
+            1,
+            1,
+            7,
+            1,
+            "CLIP"
+        ],
+        [
+            3,
+            1,
+            0,
+            8,
+            0,
+            "MODEL"
+        ],
+        [
+            4,
+            6,
+            0,
+            8,
+            6,
+            "CONDITIONING"
+        ],
+        [
+            5,
+            7,
+            0,
+            8,
+            7,
+            "CONDITIONING"
+        ],
+        [
+            6,
+            5,
+            0,
+            8,
+            8,
+            "LATENT"
+        ],
+        [
+            7,
+            8,
+            0,
+            9,
+            0,
+            "LATENT"
+        ],
+        [
+            8,
+            2,
+            0,
+            9,
+            1,
+            "VAE"
+        ],
+        [
+            9,
+            9,
+            0,
+            10,
+            0,
+            "IMAGE"
+        ]
+    ],
+    "groups": [],
+    "config": {},
+    "extra": {
+        "dd_workflow": "sdxl"
+    },
+    "version": 0.4
+}

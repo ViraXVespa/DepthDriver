@@ -145,6 +145,77 @@ workflows:
   vram_mib: null
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:lora, DD:lora_strength, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
   note: This file takes no reference pictures (text only). CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one.
+- id: sdxl
+  kind: still
+  needs: gpu
+  label: Picture from a description (Stable Diffusion XL)
+  file: still/sdxl.json
+  port: M3
+  models: {plain: "Stable Diffusion XL base 1.0, with the fixed SDXL VAE", files: [sd_xl_base_1.0.safetensors, sdxl-vae-fp16-fix.safetensors]}
+  family: sdxl
+  vram_mib: 7942   # measured 2026-12-06 on the 16 GB card at 1024x1024 (still 7,942 MiB, edit 7,920 MiB; the bigger of the two is listed)
+  vram_est_mib: null
+  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: The default Stable Diffusion version. The SD setups are listed with this one first, so it is the one a picker shows first and the one to pick when a game wants Stable Diffusion without naming a version (that makes it the default among the three SD versions only, not the starter default). The fixed VAE loads beside the checkpoint.
+- id: sdxl-edit
+  kind: edit
+  needs: gpu
+  label: Change a picture (Stable Diffusion XL)
+  file: edit/sdxl-edit.json
+  port: M3
+  models: {plain: "Stable Diffusion XL base 1.0, with the fixed SDXL VAE", files: [sd_xl_base_1.0.safetensors, sdxl-vae-fp16-fix.safetensors]}
+  family: sdxl
+  vram_mib: 7942   # measured 2026-12-06 on the 16 GB card at 1024x1024 (still 7,942 MiB, edit 7,920 MiB; the bigger of the two is listed)
+  vram_est_mib: null
+  inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: The default Stable Diffusion version, for changing a picture. The fixed VAE loads beside the checkpoint.
+- id: sd15
+  kind: still
+  needs: gpu
+  label: Picture from a description (Stable Diffusion 1.5)
+  file: still/sd15.json
+  port: M3
+  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors]}
+  family: sd15
+  vram_mib: null
+  vram_est_mib: 4096   # upper end of the docs/VRAM.md estimate, not measured
+  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: The smallest picture setup in the catalog. Its home size is 512 by 512; bigger sizes still run, just softer.
+- id: sd15-edit
+  kind: edit
+  needs: gpu
+  label: Change a picture (Stable Diffusion 1.5)
+  file: edit/sd15-edit.json
+  port: M3
+  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors]}
+  family: sd15
+  vram_mib: null
+  vram_est_mib: 4096   # upper end of the docs/VRAM.md estimate, not measured
+  inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+- id: sd3
+  kind: still
+  needs: gpu
+  label: Picture from a description (Stable Diffusion 3.5)
+  file: still/sd3.json
+  port: M3
+  models: {plain: "Stable Diffusion 3.5 Medium (one checkpoint file; its text encoders are built in)", files: [sd3.5_medium.safetensors]}
+  family: sd3
+  vram_mib: null
+  vram_est_mib: 12288   # upper end of the docs/VRAM.md estimate, not measured
+  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: The all-in-one checkpoint build. The split build (separate diffusion model plus clip_l, clip_g and t5xxl encoder files in the text_encoders folder) is not saved; this one file is the setup.
+- id: sd3-edit
+  kind: edit
+  needs: gpu
+  label: Change a picture (Stable Diffusion 3.5)
+  file: edit/sd3-edit.json
+  port: M3
+  models: {plain: "Stable Diffusion 3.5 Medium (one checkpoint file; its text encoders are built in)", files: [sd3.5_medium.safetensors]}
+  family: sd3
+  vram_mib: null
+  vram_est_mib: 12288   # upper end of the docs/VRAM.md estimate, not measured
+  inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: The all-in-one checkpoint build. The split build (separate diffusion model plus clip_l, clip_g and t5xxl encoder files in the text_encoders folder) is not saved; this one file is the setup.
 - id: proportion-fix
   kind: inpaint
   needs: gpu
