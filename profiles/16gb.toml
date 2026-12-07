@@ -26,7 +26,7 @@ review = "Qwen3-VL measured 12,502 MiB: fits, tight. Free it after a review batc
 mesh = "Hunyuan3D 2.1 measured 7,494 MiB from one front picture."
 refine = "Hi3D measured 11,267 MiB for the 512-1024-1536 chain. Direct3D-V3 (8,889 MiB, int8 route) also fits."
 video = "Wan 2.2 5B measured 13,809 MiB at 512x512, 49 frames, encoder on the CPU. Wan 14B does not fit."
-audio = "Stable Audio measured 1,830 MiB."
+audio = "Stable Audio measured 2,492 MiB."
 
 [offload]
 text_encoder = "cpu"

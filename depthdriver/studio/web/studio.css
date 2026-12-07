@@ -310,6 +310,10 @@ ul.notes li { display: flex; align-items: center; gap: 8px; padding: 6px 0; bord
 .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
 .smoke-artifacts { margin-top: 8px; }
 .smoke-img { max-width: 100%; max-height: 320px; border-radius: 10px; background: #0f0d13; }
+.smoke-input-row { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.smoke-input { max-width: 240px; }
+.smoke-input p { margin: 0 0 4px; }
+.smoke-input .smoke-img { max-height: 240px; }
 /* Comparison groups: one shared ask, the members' outputs side by side. */
 .smoke-group { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 10px 0; }
 .smoke-group > summary { font-weight: 600; color: var(--text); }
