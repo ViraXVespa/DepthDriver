@@ -114,5 +114,99 @@ class Tune(unittest.TestCase):
         self.assertIn("0.60", self.edits[0][0])
 
 
+class Cancel(unittest.TestCase):
+    """The cancel seam: run_tune checks the callback between turns, and a ComfyCancelled out of
+    an edit propagates as a cancel — never as an 'error' report, and no report is written."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.pic = self.root / "still.png"
+        Image.new("RGB", (8, 8), (255, 0, 255)).save(self.pic)
+        self.edits = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def edit(self, prompt, negatives, turn, current, target):
+        self.edits.append(turn)
+        Image.new("RGB", (8, 8), (turn, 0, 0)).save(target)
+        return target
+
+    def test_cancelled_before_the_first_turn(self):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        reviews = []
+        with self.assertRaises(ComfyCancelled):
+            T.run_tune(DOC, self.pic, "side", self.root / "t",
+                       lambda p: reviews.append(p) or fake(["no_nose"]), self.edit,
+                       cancelled=lambda: True)
+        self.assertEqual(reviews, [], "a cancelled tune still ran a review")
+        self.assertEqual(self.edits, [])
+        self.assertFalse((self.root / "t" / "report.json").exists(), "a cancelled tune wrote a report")
+
+    def test_cancelled_between_turns(self):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        checks = {"n": 0}
+
+        def cancelled():
+            checks["n"] += 1
+            return checks["n"] > 1  # the first turn runs; the cancel lands before the second
+
+        with self.assertRaises(ComfyCancelled):
+            T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: fake(["no_nose"]), self.edit,
+                       turns=4, cancelled=cancelled)
+        self.assertEqual(self.edits, [1], "the tune kept editing after the cancel")
+        self.assertFalse((self.root / "t" / "report.json").exists(), "a cancelled tune wrote a report")
+
+    def test_an_edits_cancel_is_not_an_error_report(self):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        def edit(prompt, negatives, turn, current, target):
+            raise ComfyCancelled("Cancelled")
+
+        with self.assertRaises(ComfyCancelled):
+            T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: fake(["no_nose"]), edit)
+        self.assertFalse((self.root / "t" / "report.json").exists(), "a cancelled tune wrote a report")
+
+    def test_editor_forwards_the_callback_to_the_run(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from tests.helpers import cleanup, fresh_game
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.config.load import load_game
+
+        root = fresh_game()
+        try:
+            game = load_game(root)
+            seen = []
+
+            def fake_run(_game, _kind, **kw):
+                seen.append(kw.get("cancelled"))
+                if kw.get("cancelled") and kw["cancelled"]():
+                    raise ComfyCancelled("Cancelled")
+                dest = Path(kw["dest"])
+                dest.mkdir(parents=True, exist_ok=True)
+                out = dest / "edit-out.png"
+                Image.new("RGB", (8, 8), (1, 0, 0)).save(out)
+                return SimpleNamespace(dest=out)
+
+            with mock.patch("depthdriver.drivers.run.run", side_effect=fake_run):
+                edit = T.comfy_editor(game, type_id="coin", step="art", seed=100, cancelled=lambda: True)
+                with self.assertRaises(ComfyCancelled):
+                    edit("fix it", [], 1, self.pic, self.root / "turn-1.png")
+                edit = T.comfy_editor(game, type_id="coin", step="art", seed=100, cancelled=lambda: False)
+                out = edit("fix it", [], 1, self.pic, self.root / "turn-1.png")
+                self.assertTrue(Path(out).is_file())
+            self.assertEqual(len(seen), 2)
+            self.assertTrue(all(c is not None for c in seen), "the editor never passed its callback to the run")
+        finally:
+            cleanup(root)
+
+
+
 if __name__ == "__main__":
     unittest.main()

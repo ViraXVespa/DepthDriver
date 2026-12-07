@@ -742,6 +742,42 @@ class Guards(unittest.TestCase):
         self.assertEqual(w.pics("gold", "art"), [], "a cancelled run registered a picture")
         self.assertEqual(w.bad, [])
 
+    def test_cancel_during_pixel_keeps_the_result_unregistered(self):
+        """A local job (no ComfyUI wait to interrupt) still honours a cancel asked while it
+        works: the body checks the flag before registering, so the job ends cancelled and
+        the finished picture is never adopted."""
+        from PIL import Image
+
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        rel = self._pixel_picture(api, "gold-128.png", 128)
+        started, release = threading.Event(), threading.Event()
+
+        def slow_pixel(im, size, palette=None):
+            started.set()
+            release.wait(30)
+            return Image.new("RGBA", (8, 8), (10, 20, 30, 255))
+
+        with mock.patch("depthdriver.drivers.finish.pixel", side_effect=slow_pixel):
+            code, job = w.call("POST", "/jobs", {"cmd": "pixel", "subject": "gold", "step": "art",
+                                                 "args": {"image": rel}})
+            self.assertEqual(code, 200, job)
+            self.assertTrue(started.wait(10), "the pixel work never started")
+            code, out = w.call("POST", f"/jobs/{job['id']}/cancel", {})
+            self.assertEqual(code, 200, out)
+            release.set()
+            end = time.time() + 30
+            while time.time() < end:
+                job = w.call("GET", f"/jobs/{job['id']}")[1]
+                if job.get("status") not in ("queued", "running"):
+                    break
+                time.sleep(0.02)
+        self.assertEqual(job["status"], "cancelled", job)
+        self.assertEqual(w.pics("gold", "art"), [], "a cancelled pixel job registered its picture")
+        self.assertEqual(w.bad, [])
+
     def test_generate_uses_adjusted_settings(self):
         api, fake = self._fake_api()
         w = Walk(api, "real")

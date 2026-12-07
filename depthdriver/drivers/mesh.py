@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.drivers import proportion
 from depthdriver.imaging import _mask, crop
 from depthdriver.mesh import glb
@@ -115,6 +116,8 @@ def _tries(game, kind: str, dest: Path, stages, run_one, *, subject: str, step: 
                 steps.append(row)
                 break
             row["error"] = row["reason"]
+        except ComfyCancelled:
+            raise  # a cancel is not a failed try: the wait already interrupted the run
         except ValueError as exc:
             row["error"] = str(exc)
             if fits_failure(row["error"]) and index + 1 < len(stages):
@@ -128,8 +131,12 @@ def _tries(game, kind: str, dest: Path, stages, run_one, *, subject: str, step: 
 
 
 def run_mesh(game, *, subject: str, image: Path, type_id: str, step: str, gates: dict | None = None,
-             stages=None, seed: int = 3, workflow: str | None = None, client=None, dest: Path | None = None) -> dict:
-    """Picture to mesh through the stages until one passes; see the module docstring."""
+             stages=None, seed: int = 3, workflow: str | None = None, client=None, dest: Path | None = None,
+             cancelled=None) -> dict:
+    """Picture to mesh through the stages until one passes; see the module docstring.
+
+    `cancelled` is a no-arg callable the run's wait polls: when it turns true the wait
+    interrupts the run and raises `ComfyCancelled`, so a cancelled try keeps nothing."""
     from depthdriver.drivers import run as runner
 
     dest = Path(dest or Path(game.wip) / "review" / f"{subject}-{step}")
@@ -140,7 +147,8 @@ def run_mesh(game, *, subject: str, image: Path, type_id: str, step: str, gates:
 
     def one(index, widgets):
         p = runner.run(game, "mesh", client=client, dest=dest / f"turn-{index}-out", type_id=type_id, step=step,
-                       subject=subject, images=[Path(image)], seed=seed + index, workflow=workflow, set_widgets=widgets)
+                       subject=subject, images=[Path(image)], seed=seed + index, workflow=workflow, set_widgets=widgets,
+                       cancelled=cancelled)
         return p.dest
 
     return _tries(game, "mesh", dest, stages, one, subject=subject, step=step, gates=gates)
@@ -148,8 +156,10 @@ def run_mesh(game, *, subject: str, image: Path, type_id: str, step: str, gates:
 
 def run_refine(game, *, subject: str, mesh: Path, image: Path, type_id: str, step: str, gates: dict | None = None,
                passes: tuple[str, ...] | None = None, seed: int = 1, workflow: str | None = None, client=None,
-               dest: Path | None = None) -> dict:
-    """Mesh + picture to a refined mesh; Hi3D can keep fewer passes (e.g. ("512", "1024"))."""
+               dest: Path | None = None, cancelled=None) -> dict:
+    """Mesh + picture to a refined mesh; Hi3D can keep fewer passes (e.g. ("512", "1024")).
+
+    `cancelled` rides into the run's wait like in `run_mesh`."""
     from depthdriver.drivers import run as runner
 
     dest = Path(dest or Path(game.wip) / "review" / f"{subject}-{step}")
@@ -158,7 +168,7 @@ def run_refine(game, *, subject: str, mesh: Path, image: Path, type_id: str, ste
     def one(index, widgets):
         p = runner.run(game, "refine", client=client, dest=dest / f"turn-{index}-out", type_id=type_id, step=step,
                        subject=subject, images=[Path(image)], mesh=Path(mesh), seed=seed + index, workflow=workflow,
-                       passes=passes, set_widgets=widgets)
+                       passes=passes, set_widgets=widgets, cancelled=cancelled)
         return p.dest
 
     return _tries(game, "refine", dest, [{}], one, subject=subject, step=step, gates=gates)

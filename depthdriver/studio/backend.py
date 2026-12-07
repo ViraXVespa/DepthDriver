@@ -1599,6 +1599,7 @@ class Backend:
         dest.parent.mkdir(parents=True, exist_ok=True)
         out.save(dest)
         job.emit("log", f"framed {out.width}x{out.height} from {src.name}")
+        job.check_cancel()  # a cancel asked during the work keeps the result unregistered
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _pixel(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -1617,6 +1618,7 @@ class Backend:
         dest.parent.mkdir(parents=True, exist_ok=True)
         out.save(dest)
         job.emit("log", f"pixel art {out.width}x{out.height} from {src.name}")
+        job.check_cancel()  # a cancel asked during the work keeps the result unregistered
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _palette_snap(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -1651,6 +1653,7 @@ class Backend:
         dest.parent.mkdir(parents=True, exist_ok=True)
         out.save(dest)
         job.emit("log", f"snapped to {len(cols)} colours from {src.name}")
+        job.check_cancel()  # a cancel asked during the work keeps the result unregistered
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _normal_map(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -1684,6 +1687,7 @@ class Backend:
         dest.parent.mkdir(parents=True, exist_ok=True)
         out.save(dest)
         job.emit("log", f"normal map {out.width}x{out.height} from {src.name}")
+        job.check_cancel()  # a cancel asked during the work keeps the result unregistered
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
 
     def _unfake(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -1855,6 +1859,7 @@ class Backend:
         except (OSError, ValueError) as exc:
             raise ApiError(400, str(exc)) from None
         job.emit("log", f"mesh {src.name}: {'one clean piece' if report['ok'] else report.get('reason', 'failed')}")
+        job.check_cancel()  # a check adopts nothing, but a cancel asked during it still ends the job cancelled
         return {"ok": report["ok"], "glb": self.rel(src), "verts": report.get("verts"), "share": report.get("share"),
                 "pieces": report.get("pieces"), "reason": report.get("reason", ""),
                 "proportion": report.get("proportion", "")}
@@ -1877,6 +1882,7 @@ class Backend:
             if args.get("glb"):
                 src = self.resolve_file(str(args["glb"]))
                 measure = proportion.check_glb(src, gates)
+                job.check_cancel()  # a check adopts nothing, but a cancel still ends the job cancelled
                 return {"ok": measure["ok"], "target": self.rel(src), "reason": measure["reason"],
                         "failed": measure["failed"]}
             src = self.resolve_file(str(args["image"]))
@@ -1885,6 +1891,7 @@ class Backend:
         except (OSError, ValueError) as exc:
             raise ApiError(400, str(exc)) from None
         job.emit("log", f"proportions {src.name}: {measure['reason']}")
+        job.check_cancel()  # a check adopts nothing, but a cancel still ends the job cancelled
         return {"ok": measure["ok"], "target": self.rel(src), "view": measure["view"], "reason": measure["reason"],
                 "failed": measure["failed"], "head_ratio": measure["head_ratio"], "thigh_ratio": measure["thigh_ratio"],
                 "calf_ratio": measure["calf_ratio"], "aspect_ratio": measure["aspect_ratio"]}
@@ -1924,6 +1931,7 @@ class Backend:
             images[index].save(dest)
             made.append(dest)
         job.emit("log", f"keyframes for {clip}: frames {', '.join(str(i + 1) for i in picked)} of {len(frames)}")
+        job.check_cancel()  # a cancel asked during the work keeps the picks unregistered
         return {"ok": True, "clip": clip, "picked": picked, "added": self.register(subject_id, made, job)}
 
     def _rig(self, job: Job, subject_id: str | None, args: dict) -> dict:
@@ -1934,6 +1942,7 @@ class Backend:
         job.emit("stage", "Looking for the riggers", 30)
         report = rig_driver.probe_host(self.host)
         job.emit("log", f"rigger: {report['reason']}")
+        job.check_cancel()  # a probe adopts nothing, but a cancel still ends the job cancelled
         return {"ok": True, "status": report["status"], "reason": report["reason"], "mia": report["mia"],
                 "skin": report["skin"], "bones": report["bones"]}
 
@@ -1972,6 +1981,7 @@ class Backend:
         if skipped:
             job.emit("log", "skipped clips with no frames: " + ", ".join(skipped))
         job.emit("log", f"packed {len(made)} sheet(s): " + ", ".join(sorted(sheets)))
+        job.check_cancel()  # a cancel asked during the work keeps the sheets unregistered
         return {"ok": True, "sheets": sheets, "frames": frames_meta, "added": self.register(subject_id, made, job)}
 
     def _export(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -1983,6 +1993,7 @@ class Backend:
             doc = self.store.export(subject_id, areas, bypass_hard=bool(args.get("bypass")))
         except ValueError as exc:
             raise ApiError(400, str(exc)) from None
+        job.check_cancel()  # a cancel asked during the write keeps the subject unmarked as exported
         job.emit("log", f"exported {doc['type']} {doc['id']} areas={len(doc['areas'])}")
         self.mark_exported(subject_id)
         return {"ok": True, "export": self.rel(self.store.export_path(doc)), "areas": doc["areas"],
