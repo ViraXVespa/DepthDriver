@@ -454,6 +454,38 @@ class McpCase(unittest.TestCase):
         self.assertTrue(self.call("feedback_report", {"kind": "Checker miss", "words": "x"},
                                   write=True).get("isError"))
 
+    def test_smoke_coverage_carries_a_persons_flags(self):
+        """The flags Vira leaves on smoke results are triage input: the
+        read-only smoke_coverage tool carries each row's notes and the
+        flagged total, read from the notes file beside the ledger."""
+        import os
+        import tempfile
+
+        from depthdriver.smoke import cases as cases_mod
+        from depthdriver.smoke import ledger as ledger_mod
+        from depthdriver.smoke import notes as notes_mod
+
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:klein-base-4b")
+        entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 33.9,
+                 "vram_mib": 9059, "fingerprint": case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": []}
+        with tempfile.TemporaryDirectory() as td:
+            ledger_file = Path(td) / "smoke.json"
+            ledger_mod.record(case.id, entry, ledger_file)
+            doc = notes_mod.load(Path(td) / "smoke-notes.json")
+            notes_mod.add(doc, case.id, "Passed, but the pose is wrong.",
+                          flagged=True, by="Vira", entry=entry)
+            notes_mod.save(doc, Path(td) / "smoke-notes.json")
+            with mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(ledger_file)}):
+                out = self.call("smoke_coverage", {})
+        row = next(r for r in out["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        self.assertEqual(row["flagged"], 1)
+        self.assertEqual(row["notes"][0]["text"], "Passed, but the pose is wrong.")
+        self.assertEqual(row["notes"][0]["run"]["verdict"], "pass")
+        self.assertEqual(out["flagged"], 1)
+
     # ---- the real command ----------------------------------------------------
 
     def test_dd_mcp_starts_and_answers(self):

@@ -199,3 +199,26 @@ workflow is not saved yet). The badge is read from the ledger every time
 the picker loads; nothing about testing is stored on the setup or in the
 catalog, so the ledger stays the one record and the picker is never out
 of date with it.
+
+## Notes and flags: what a person saw
+
+The checkers judge what they know how to measure. A person looking at a
+kept output can see a result is wrong that every checker passed — so each
+case on the Smoke page takes notes: free-text comments, and a flag,
+"flagged for a look", for a result that needs human attention. Flagged
+cases carry a badge on their row, and the page's header counts the flags.
+
+Notes are human judgment, so they never go in the ledger (the ledger is
+machine proof, and stays machine-written). They live in their own file
+beside it — `smoke-notes.json` next to `smoke.json`, one document in the
+ledger's own style. Each note records the run it was made on (its time,
+fingerprint and verdict), so a flag stays attached to that run when the
+case runs again: a later pass does not quietly clear an objection. A note
+leaves only when its author edits or removes it. Notes are signed with
+the host file's `[me]` name when one is set, and unsigned when it is not.
+
+Agents read the flags where they already read coverage: `dd smoke
+--coverage` marks flagged rows and counts them, and the MCP
+`smoke_coverage` tool carries each row's notes and flagged count — read
+only; notes are written from the page. Practice mode's notes are kept in
+memory only and never reach the real file.

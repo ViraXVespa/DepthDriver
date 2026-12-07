@@ -302,6 +302,118 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIsNone(row["case"])
 
 
+class NotesTests(unittest.TestCase):
+    """Smoke notes: a person's comments and flags on smoke results. Their
+    own store beside the ledger — the ledger is machine proof and is never
+    written by a note; a note snapshots the run it was made on, so a flag
+    stays attached to that run when the case runs again."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.file = Path(self.td.name) / "smoke-notes.json"
+        self.cases = cases_mod.derive_cases()
+        self.case = next(c for c in self.cases if c.id == "workflow:klein-base-4b")
+        self.entry = {"at": "2026-12-07T00:00:00-06:00", "verdict": "pass",
+                      "fingerprint": self.case.fingerprint}
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def test_notes_live_beside_the_ledger(self):
+        import os
+        from unittest import mock
+
+        from depthdriver.smoke import notes as notes_mod
+
+        ledger_file = Path(self.td.name) / "deep" / "smoke.json"
+        with mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(ledger_file)}):
+            self.assertEqual(notes_mod.notes_path(), ledger_file.parent / "smoke-notes.json")
+
+    def test_add_edit_remove_roundtrip(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        self.assertEqual(doc["cases"], {})
+        note = notes_mod.add(doc, self.case.id, "The knight's sword is bent.",
+                             flagged=True, by="Vira", entry=self.entry)
+        self.assertEqual(note["run"], {"at": self.entry["at"],
+                                       "fingerprint": self.case.fingerprint, "verdict": "pass"})
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        (saved,) = notes_mod.for_case(doc, self.case.id)
+        self.assertEqual(saved["text"], "The knight's sword is bent.")
+        self.assertTrue(saved["flagged"])
+        self.assertEqual(saved["by"], "Vira")
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="Bent and doubled.",
+                                flagged=False)
+        self.assertEqual(edited["text"], "Bent and doubled.")
+        self.assertFalse(edited["flagged"])
+        self.assertIn("edited_at", edited)
+        self.assertEqual(edited["run"]["fingerprint"], self.case.fingerprint)  # the run never moves
+        self.assertEqual(notes_mod.flagged_count(doc), 0)
+
+        notes_mod.remove(doc, self.case.id, note["id"])
+        self.assertEqual(notes_mod.for_case(doc, self.case.id), [])
+        notes_mod.save(doc, self.file)
+        self.assertEqual(notes_mod.load(self.file)["cases"], {})  # empty cases are dropped
+
+    def test_note_without_a_run_snapshots_nothing(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        note = notes_mod.add(doc, self.case.id, "Run this one next.", entry=None)
+        self.assertIsNone(note["run"])
+        self.assertIsNone(note["by"])
+
+    def test_words_are_required_and_bounded(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        with self.assertRaises(ValueError):
+            notes_mod.add(doc, self.case.id, "   ")
+        with self.assertRaises(ValueError):
+            notes_mod.add(doc, self.case.id, "x" * (notes_mod.MAX_TEXT + 1))
+        note = notes_mod.add(doc, self.case.id, "fine")
+        with self.assertRaises(ValueError):
+            notes_mod.edit(doc, self.case.id, "no-such-id", text="x")
+        with self.assertRaises(ValueError):
+            notes_mod.remove(doc, self.case.id, "no-such-id")
+        self.assertEqual(notes_mod.for_case(doc, self.case.id)[0]["id"], note["id"])
+
+    def test_damaged_notes_file_is_a_plain_error(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        self.file.write_text('{"schema": "dd.smoke-notes/1", "cases": []}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            notes_mod.load(self.file)
+
+    def test_coverage_carries_notes_and_the_flagged_total(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                        "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": [], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        notes_mod.add(notes_doc, self.case.id, "Passed, but the pose is wrong.",
+                      flagged=True, entry=self.entry)
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        self.assertEqual(row["flagged"], 1)
+        self.assertEqual(row["notes"][0]["text"], "Passed, but the pose is wrong.")
+        self.assertEqual(cov["flagged"], 1)
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("flagged for a look", text)
+        # Without a notes document the rows carry no judgment at all.
+        plain = coverage_mod.coverage(doc)
+        self.assertEqual(plain["flagged"], 0)
+        self.assertEqual(next(r for r in plain["workflows"]
+                              if r["id"] == "klein-base-4b")["notes"], [])
+
+
 def _fake_case(cid: str, base: str | None, models: tuple[str, ...]) -> cases_mod.Case:
     return cases_mod.Case(id=cid, kind="workflow", label=cid, workflows=(), models=models,
                           base=base, judge="picture")
