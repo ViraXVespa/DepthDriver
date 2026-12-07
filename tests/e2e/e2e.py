@@ -1337,7 +1337,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             if not group.evaluate("d => d.open"):
                 group.locator("summary").first.click()
             row = pg.locator('.smoke-row[data-case="workflow:klein-base-4b"]')
-            assert "VL review: needs a look" in row.inner_text(), "the row wears no VL review badge"
+            # Badges render in capitals (the badge style uppercases them),
+            # so the rendered text is matched case-insensitively.
+            assert "vl review: needs a look" in row.inner_text().lower(), \
+                "the row wears no VL review badge"
             fold = row.locator("details", has_text="VL review — flagged for a recheck")
             fold.locator("summary").click()
             text = row.inner_text()
@@ -1345,6 +1348,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert "The bottle is completely black, not red glass." in text, \
                 "the review's explanation is not readable on the row"
             pg.screenshot(path=str(shots / "56-smoke-vl-review.png"), full_page=True)
+            # Leave the page where the earlier steps left it (home): the
+            # next step's goto to /#/smoke must be a real navigation, not a
+            # same-address no-op that would leave it reading this ledger's
+            # render.
+            pg.goto(base + "/")
+            pg.wait_for_selector(".tile")
         finally:
             os.environ.pop("DD_SMOKE_FILE", None)
             shutil.rmtree(td, ignore_errors=True)

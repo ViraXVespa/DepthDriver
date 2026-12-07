@@ -317,10 +317,10 @@ function caseRow(row, skipReasons, onNotes, inGroup = false) {
     else kids.push(artifactBlock("What it made", e.artifacts));
     const reqBlock = requestBlock("What was asked", e.request);
     if (reqBlock) kids.push(reqBlock);
-    const revBlock = reviewBlock(e);
-    if (revBlock) kids.push(revBlock);
     else kids.push(h("p", { class: "small muted" },
       "The prompt wasn't recorded for this run — only runs since prompts started being kept carry one."));
+    const revBlock = reviewBlock(e);
+    if (revBlock) kids.push(revBlock);
     if ((e.fail_artifacts || []).length && e.fail_at && e.fail_at !== e.at) {
       kids.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
       const failReqBlock = requestBlock("What was asked (the failing run)", e.fail_request);
