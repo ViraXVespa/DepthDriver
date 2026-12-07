@@ -307,8 +307,17 @@ case runs again: a later pass does not quietly clear an objection. A note
 leaves only when its author edits or removes it. Notes are signed with
 the host file's `[me]` name when one is set, and unsigned when it is not.
 
+A note is closed out deliberately, by resolving it: whoever addressed
+what it pointed at marks it done and records a resolution — who, when,
+and a short account of what was done (the fix, or the verdict that it is
+answered and why). The account is required; a note cannot be marked done
+without one. A resolved note stops counting as flagged everywhere and
+stays on its entry as history, resolution showing; nothing is deleted,
+and no later run can un-resolve it.
+
 Agents read the flags where they already read coverage: `dd smoke
 --coverage` marks flagged rows and counts them, and the MCP
-`smoke_coverage` tool carries each row's notes and flagged count — read
-only; notes are written from the page. Practice mode's notes are kept in
-memory only and never reach the real file.
+`smoke_coverage` tool carries each row's notes and flagged count.
+Resolving is the one write: agents use the MCP `smoke_note_resolve`
+tool (it needs `--write`), and a person resolves from the page. Practice
+mode's notes are kept in memory only and never reach the real file.

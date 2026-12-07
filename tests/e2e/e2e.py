@@ -833,6 +833,43 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("53-build-setups-smoke", full=True)
     r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
+    def smoke_resolve():
+        # A flagged note is closed out from the page: mark it done with an
+        # account of what was done, and it leaves the outstanding count
+        # while staying on the entry with its resolution showing. (The note
+        # resolved here is the one the smoke page step just left.)
+        go("/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        pg.wait_for_selector("text=1 flagged for a look")
+        block = pg.locator(".smoke-notes").first
+        done = block.get_by_role("button", name="Mark done")
+        done.scroll_into_view_if_needed()
+        last_y = None
+        for _ in range(40):
+            y = pg.evaluate("window.scrollY")
+            if y == last_y:
+                break
+            last_y = y
+            pg.wait_for_timeout(100)
+        done.click()
+        box = block.locator("textarea").first
+        box.fill("Looked again at game size: the pose reads fine — answered, not a fault.")
+        block.get_by_role("button", name="Mark it done").click()
+        pg.wait_for_selector("text=Addressed: Looked again at game size")
+        data = r.api("/smoke")[1]
+        assert data["flagged"] == 0, "the resolved flag still counts as outstanding"
+        # The header catches up on the page's own live beat.
+        for _ in range(40):
+            if "flagged for a look" not in pg.inner_text("#view").lower():
+                break
+            pg.wait_for_timeout(500)
+        assert "flagged for a look" not in pg.inner_text("#view").lower(), \
+            "the page still counts the resolved flag"
+        assert "the checks passed this, but the pose is wrong." in pg.inner_text("#view").lower(), \
+            "the resolved note vanished instead of staying as history"
+        shot("52c-smoke-resolved", full=True)
+    r.step("smoke resolve: a flag marked done leaves the count and keeps its resolution", smoke_resolve)
+
     def live_updates():
         # The pages keep themselves up to date while open (live.js): a change
         # made somewhere else — here, through the API, standing in for the
