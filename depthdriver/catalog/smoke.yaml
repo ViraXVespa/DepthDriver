@@ -113,6 +113,16 @@ actions:
     args: {cue: door, text: "A short wooden door creak, then a soft thud."}
     data:
       look: A heavy wooden door on iron hinges.
+  # The preview action's own case: it runs on the export step, the step
+  # every type carries the action on. The walk to that step makes the
+  # item's pictures on its art step (the generate default, two) and
+  # approves them both, so the preview pairs the newer approved picture
+  # against the one before it; the judge checks the sheet is exactly
+  # that pair's two-panel montage, captions over both panels.
+  - action: preview
+    type: item
+    step: export
+    args: {}
   # Smooth tunes its view pictures against the subject's gates and then
   # builds through them, on this same step — so it declares the body
   # case's ranges too, instead of the sample-filled bands that pin every

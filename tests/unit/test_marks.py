@@ -158,7 +158,7 @@ class Marks(unittest.TestCase):
         self.assertIn("### Needs a GPU / ComfyUI (32)", untested)
         self.assertNotIn("### No hardware needed", untested)
         spec_sec = text[text.index("## Open spec items"):]
-        self.assertLess(spec_sec.index("### Needs a GPU / ComfyUI"), spec_sec.index("`preview-v1`"))
+        self.assertLess(spec_sec.index("### Needs a GPU / ComfyUI"), spec_sec.index("`preview-v2`"))
 
     def test_cli_build_list_check(self):
         self.assertEqual(run("build-list", "--game", str(self.root), "--check")[0], 0, "fixture BUILD.md is current")
