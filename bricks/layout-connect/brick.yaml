@@ -1,0 +1,26 @@
+schema: dd.bricks/1
+id: layout-connect
+version: 1.0.0
+label: Connect a tile layout
+about: Join separate filled components of a binary tile layout across one-cell gaps, straight and diagonal, under the rules' rotations.
+params:
+  seed:
+    kind: number
+    default: 1
+style_lock: none
+rules: rules.yaml
+requires:
+  workflow_kinds: []
+  ops:
+  - layout-rules
+  - marching-squares
+  nodes: []
+  actions: []
+steps:
+- id: cleanup
+  label: Connect
+  stage: finish
+  fields:
+  - key: seed
+    label: Seed
+    kind: number

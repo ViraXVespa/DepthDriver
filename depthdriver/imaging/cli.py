@@ -206,6 +206,126 @@ def t_wang(a):
     return res
 
 
+def _fixed_masks(text):
+    """'x,y:mask;...' -> {(x, y): mask} for --fixed."""
+    fixed = {}
+    for item in (text or "").split(";"):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            xy, mask = item.split(":")
+            x, y = xy.split(",")
+            fixed[(int(x), int(y))] = int(mask)
+        except ValueError:
+            raise ValueError("--fixed is X,Y:MASK;X,Y:MASK (for example 0,0:15;3,2:0)") from None
+    return fixed
+
+
+def _fixed_colors(text):
+    """'x,y:#rrggbb;...' -> {(x, y): (r, g, b, 255)} for --fixed."""
+    fixed = {}
+    for item in (text or "").split(";"):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            xy, color = item.split(":", 1)
+            x, y = xy.split(",")
+            fixed[(int(x), int(y))] = tuple(parse_color(color)) + (255,)
+        except ValueError:
+            raise ValueError("--fixed is X,Y:#rrggbb;X,Y:#rrggbb (for example 0,0:#ff0000)") from None
+    return fixed
+
+
+def t_wfc(a):
+    import json
+
+    from . import wang, wfc
+    kind = wang.check_kind(a.kind)
+    out_dir = Path(a.out_dir or OUT_DIR) / f"wfc-{kind}"
+    layout = wfc.layout_wang(kind, a.width, a.height, seed=a.seed, fixed=_fixed_masks(a.fixed),
+                             periodic=a.periodic, retries=a.retries)
+    first, second = _material(a.first) or (90, 120, 80), _material(a.second) or (140, 105, 60)
+    outs = [_save(wfc.render_layout(kind, layout["grid"], a.size, first, second, a.feather), out_dir / "layout.png")]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    layout_path = out_dir / "layout.json"
+    layout_path.write_text(json.dumps(layout, indent=2), encoding="utf-8")
+    outs.append(str(layout_path))
+    res = {**layout, "check": wfc.check_layout(kind, layout["grid"])}
+    if a.tileset:
+        atlas, _rows = wang.sheet(a.size, kind, first, second, a.feather)
+        outs.append(_save(atlas, out_dir / "sheet.png"))
+        tres = out_dir / "tileset.tres"
+        tres.write_text(wang.terrain_tileset(kind, a.tileset, a.size, a.name_first, a.name_second), encoding="utf-8")
+        outs.append(str(tres))
+    res["outputs"] = outs
+    return res
+
+
+def t_wfc_sample(a):
+    from . import wfc
+    im = imgio.load(a.image)
+    out, info = wfc.synthesize(im, a.width, a.height, n=a.pattern, seed=a.seed,
+                               periodic=not a.not_periodic, retries=a.retries, fixed=_fixed_colors(a.fixed))
+    return {**info, "outputs": [_save(out, _out(a, a.image, "wfc-sample"))]}
+
+
+def t_rewrite(a):
+    from . import rewrite
+    im = imgio.load(a.image)
+    try:
+        grid, report = rewrite.apply_brick(rewrite.grid_from_picture(im), a.brick, seed=a.seed)
+    except ValueError as exc:
+        raise Fail(str(exc)) from None
+    out = rewrite.grid_to_picture(grid, cell=a.cell)
+    return {**report, "grid": grid, "outputs": [_save(out, _out(a, a.image, "rewrite"))]}
+
+
+def t_marching(a):
+    from . import marching, rewrite
+    im = imgio.load(a.image)
+    points = rewrite.grid_from_picture(im)
+    try:
+        grid = marching.dress(points)
+    except ValueError as exc:
+        raise Fail(str(exc)) from None
+    first, second = _material(a.first) or (90, 120, 80), _material(a.second) or (140, 105, 60)
+    from . import wfc
+    outs = [_save(wfc.render_layout("wang-corner-16", grid, a.size, first, second, a.feather),
+                  _out(a, a.image, "marching"))]
+    res = {"kind": "wang-corner-16", "grid": grid, "check": wfc.check_layout("wang-corner-16", grid)}
+    if a.tileset:
+        out_dir = Path(a.out or _out(a, a.image, "marching")).parent
+        tres = out_dir / "tileset.tres"
+        tres.write_text(marching.tileset_for(grid, a.tileset, a.size, a.name_first, a.name_second), encoding="utf-8")
+        outs.append(str(tres))
+    res["outputs"] = outs
+    return res
+
+
+def t_seam_proof(a):
+    from . import seamproof, wang
+    kind = wang.check_kind(a.kind)
+    first, second = _material(a.first) or (90, 120, 80), _material(a.second) or (140, 105, 60)
+    res = seamproof.prove_sheet(imgio.load(a.image), kind, a.size, first, second, a.cols)
+    if not res["ok"]:
+        res["fail"] = True
+    return res
+
+
+def t_guide_check(a):
+    from . import guidecheck
+    if not a.guide:
+        raise ValueError("give --guide (the guide render the picture was drawn over)")
+    return guidecheck.check_guide(imgio.load(a.guide), imgio.load(a.image))
+
+
+def _setup_guide_check(p):
+    _image(p, "image")
+    _a(p, "--guide", help="the guide render the picture was drawn over")
+
+
 def t_filter(a):
     from . import filters
     if a.list:
@@ -292,11 +412,76 @@ def t_snap(a):
     return {"palette_size": used, "outputs": [_save(out, _out(a, a.image, "snap"))]}
 
 
+def _seq_outs(a, frames_in, out):
+    d = Path(a.out_dir) if a.out_dir else Path(OUT_DIR) / "sequence"
+    return [_save(f, d / Path(p).name) for f, p in zip(out, frames_in)]
+
+
+def t_snap_seq(a):
+    from . import palette, sequence
+    frames = [imgio.load(p) for p in a.frames]
+    if a.colors:
+        cols = sequence.build_shared_palette(frames, a.colors)
+    else:
+        spec = a.palette or a.palette_file
+        if not spec:
+            raise ValueError("give --palette '#rrggbb,...', --palette-file FILE or --colors N")
+        cols = palette.load_palette(spec)
+    out, stats = sequence.snap_sequence(frames, cols, margin=a.margin, mode=a.mode, alpha_min=a.alpha_min)
+    return {**stats, "palette": palette.hexes(cols), "outputs": _seq_outs(a, a.frames, out)}
+
+
+def t_colour_lock(a):
+    from . import sequence
+    frames = [imgio.load(p) for p in a.frames]
+    master = imgio.load(a.master) if a.master else None
+    out, stats = sequence.colour_lock(frames, master, strength=a.strength, per_band=a.colors)
+    return {**stats, "outputs": _seq_outs(a, a.frames, out)}
+
+
 def t_normal_map(a):
     from . import normal
     im = imgio.load(a.image)
     out = normal.normal_map(im, a.strength, a.pillow, a.relief)
     return {"size": list(out.size), "outputs": [_save(out, _out(a, a.image, "normal"))]}
+
+
+def t_unfake(a):
+    from . import gridfix
+    im = imgio.load(a.image)
+    if a.detect_only:
+        return gridfix.detect(im)
+    out, info = gridfix.recover(im, a.colors)
+    return {**info, "size": list(out.size), "outputs": [_save(out, _out(a, a.image, "unfake"))]}
+
+
+def t_majority_vote(a):
+    from . import flatfinish
+    im = imgio.load(a.image)
+    out = flatfinish.majority_downscale(im, to=a.to, block=a.block)
+    return {"size": list(out.size), "outputs": [_save(out, _out(a, a.image, "majority"))]}
+
+
+def t_clean_lone(a):
+    from . import flatfinish
+    im = imgio.load(a.image)
+    out, n = flatfinish.clean_lone_pixels(im, spare_contrast=a.spare_contrast)
+    return {"cleaned": n, "outputs": [_save(out, _out(a, a.image, "clean-lone"))]}
+
+
+def t_outline(a):
+    from . import flatfinish
+    im = imgio.load(a.image)
+    out, info = flatfinish.apply_outline(im)
+    return {**info, "outputs": [_save(out, _out(a, a.image, "outline"))]}
+
+
+def t_shade_steps(a):
+    from . import flatfinish
+    im = imgio.load(a.image)
+    steps = flatfinish.shade_steps(im, amount=a.amount)
+    out = flatfinish.shade_picture(im, amount=a.amount, which=a.which)
+    return {"shades": steps, "colors": len(steps), "outputs": [_save(out, _out(a, a.image, f"shade-{a.which}"))]}
 
 
 # ------------------------------------------------------------------ compare
@@ -642,6 +827,65 @@ def _setup_wang(p):
     _a(p, "--out-dir", help=f"folder for the results (default ./{OUT_DIR}/wang-KIND)")
 
 
+def _setup_wfc(p):
+    _a(p, "--kind", default="wang-corner-16", choices=["seamless", "wang-corner-16", "wang-edge-16", "blob-47"], help="the set (default wang-corner-16)")
+    _a(p, "--width", type=int, default=12, help="layout width in tiles (default 12)")
+    _a(p, "--height", type=int, default=9, help="layout height in tiles (default 9)")
+    _a(p, "--seed", type=int, default=1, help="the recorded seed the layout is collapsed from (default 1)")
+    _a(p, "--retries", type=int, default=5, help="how many recorded seeds to try before reporting no completion (default 5)")
+    _a(p, "--fixed", help="cells fixed before collapsing: X,Y:MASK;X,Y:MASK")
+    _a(p, "--periodic", action="store_true", help="the layout wraps at its edges")
+    _a(p, "--size", type=int, default=32, help="tile size in px for the layout picture (default 32)")
+    _a(p, "--from", dest="first", help="the first material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--to", dest="second", help="the second material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--feather", type=float, default=0.0, help="blur the border between the materials by this many px (default 0, hard edge)")
+    _a(p, "--tileset", metavar="RES_PATH", help="also write the set's sheet and a Godot 4 TileSet for it; RES_PATH is where the sheet will be in the project (res://...)")
+    _a(p, "--name-first", default="first", help="terrain name of the first material in the TileSet")
+    _a(p, "--name-second", default="second", help="terrain name of the second material in the TileSet")
+    _a(p, "--out-dir", help=f"folder for the results (default ./{OUT_DIR}/wfc-KIND)")
+
+
+def _setup_wfc_sample(p):
+    _image(p)
+    _a(p, "--width", type=int, default=24, help="output width in cells (default 24)")
+    _a(p, "--height", type=int, default=24, help="output height in cells (default 24)")
+    _a(p, "--pattern", type=int, default=3, help="pattern size: every pattern-by-pattern neighbourhood of the output occurs in the sample (default 3)")
+    _a(p, "--seed", type=int, default=1, help="the recorded seed the field is collapsed from (default 1)")
+    _a(p, "--retries", type=int, default=5, help="how many recorded seeds to try before reporting no completion (default 5)")
+    _a(p, "--fixed", help="cells fixed before collapsing: X,Y:#rrggbb;X,Y:#rrggbb")
+    _a(p, "--not-periodic", action="store_true", help="do not wrap the output's edges (periodic output tiles by construction)")
+    _out_flag(p)
+
+
+def _setup_rewrite(p):
+    _image(p)
+    _a(p, "--brick", default="layout-cleanup", choices=["layout-grow", "layout-retract", "layout-connect", "layout-smooth", "layout-sprinkle", "layout-cleanup"], help="the cleanup brick to run (default layout-cleanup, the whole recipe)")
+    _a(p, "--seed", type=int, default=1, help="the recorded seed the pass is run from (default 1)")
+    _a(p, "--cell", type=int, default=16, help="cell size, px, for the cleaned map picture (default 16)")
+    _out_flag(p)
+
+
+def _setup_marching(p):
+    _image(p)
+    _a(p, "--size", type=int, default=32, help="tile size in px for the dressed layout picture (default 32)")
+    _a(p, "--from", dest="first", help="the first material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--to", dest="second", help="the second material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--feather", type=float, default=0.0, help="blur the border between materials by this many px (default 0, hard edge)")
+    _a(p, "--tileset", metavar="RES_PATH", help="also write a Godot 4 TileSet for the dressed tiles; RES_PATH is where the sheet will be in the project (res://...)")
+    _a(p, "--name-first", default="first", help="terrain name of the first material in the TileSet")
+    _a(p, "--name-second", default="second", help="terrain name of the second material in the TileSet")
+    _out_flag(p)
+
+
+def _setup_seam_proof(p):
+    _image(p, "image")
+    _a(p, "--kind", default="wang-corner-16", choices=["seamless", "wang-corner-16", "wang-edge-16", "blob-47"], help="the set in the atlas (default wang-corner-16)")
+    _a(p, "--size", type=int, default=64, help="tile size in px in the atlas (default 64)")
+    _a(p, "--cols", type=int, help="tiles per row in the atlas (default: the set's usual sheet layout)")
+    _a(p, "--from", dest="first", help="the first material: a picture or a colour (default a placeholder colour)")
+    _a(p, "--to", dest="second", help="the second material: a picture or a colour (default a placeholder colour)")
+
+
 def _setup_filter(p):
     p.add_argument("name", nargs="?", help="the filter (see --list): canny, sobel, scharr, prewitt, laplacian, dog, threshold, blur, ...")
     p.add_argument("image", nargs="?", help="a picture file")
@@ -679,6 +923,47 @@ def _setup_snap(p):
     _image(p); _a(p, "--palette", metavar="COLORS", help="'#1a1c2c,#5d275d,...'"); _a(p, "--palette-file", metavar="FILE", help="a .hex or .txt file, one colour per line")
     _a(p, "--quantize", type=int, metavar="N", help="instead: reduce to N colours chosen from the picture")
     _a(p, "--space", choices=["lab", "rgb"], default="lab", help="how closeness is measured"); _out_flag(p)
+
+
+def _setup_unfake(p):
+    _image(p); _a(p, "--colors", type=int, default=0, help="structure colours for the rebuild (0 = pick from the picture; clamped to 16-48)")
+    _a(p, "--detect-only", action="store_true", help="only report the grid that would be recovered"); _out_flag(p)
+
+
+def _setup_snap_seq(p):
+    p.add_argument("frames", nargs="+", help="the frames, in order, all the same size")
+    _a(p, "--palette", metavar="COLORS", help="'#1a1c2c,#5d275d,...'"); _a(p, "--palette-file", metavar="FILE", help="a .hex or .txt file, one colour per line")
+    _a(p, "--colors", type=int, default=0, help="instead: learn a shared palette of this many colours from the frames")
+    _a(p, "--margin", type=float, default=0.02, help="OKLab margin: keep the previous frame's colour while it is this close to the best match (default 0.02)")
+    _a(p, "--mode", choices=["loop", "once", "pingpong"], default="loop", help="loop seeds the first frame from the last (default loop)")
+    _a(p, "--alpha-min", type=int, default=128, help="alpha that counts as opaque (default 128)")
+    _a(p, "--out-dir", help=f"folder for the frames (default ./{OUT_DIR}/sequence)")
+
+
+def _setup_colour_lock(p):
+    p.add_argument("frames", nargs="+", help="the frames, in order, all the same size")
+    _a(p, "--master", help="the reference picture (default: the first frame)")
+    _a(p, "--strength", type=float, default=1.0, help="how much of the chroma drift to remove, 0 to 1 (default 1)")
+    _a(p, "--colors", type=int, default=12, help="reference colours learned per height band (default 12)")
+    _a(p, "--out-dir", help=f"folder for the frames (default ./{OUT_DIR}/sequence)")
+
+
+def _setup_majority_vote(p):
+    _image(p); _a(p, "--to", type=int, help="output width in cells (the height follows the picture's shape)")
+    _a(p, "--block", type=int, default=8, help="source pixels per cell when --to is not given (default 8, the flat finish supersample)"); _out_flag(p)
+
+
+def _setup_clean_lone(p):
+    _image(p); _a(p, "--spare-contrast", type=float, default=90.0, help="weighted-RGB distance at or over which a lone pixel is spared as detail (default 90)"); _out_flag(p)
+
+
+def _setup_outline(p):
+    _image(p); _out_flag(p)
+
+
+def _setup_shade_steps(p):
+    _image(p); _a(p, "--amount", type=float, default=0.25, help="how far each step moves toward black or white (default 0.25)")
+    _a(p, "--which", choices=["darker", "lighter"], default="lighter", help="which step picture to write (default lighter, the hit-flash version)"); _out_flag(p)
 
 
 def _setup_normal_map(p):
@@ -788,44 +1073,57 @@ def _setup_rim(p):
     _a(p, "--hue-tol", type=float, default=40.0)
 
 
-tool("Look at a picture", "info", "size, content box, margins, dominant colours", t_info, _setup_info)
-tool("Look at a picture", "probe", "the colour at given pixels", t_probe, _setup_probe)
-tool("Look at a picture", "count", "count pixels near a colour or darker than a limit", t_count, _setup_count)
+tool("Look at a picture", "info", "size, content box, margins, dominant colours. Not for colours alone, use palette", t_info, _setup_info)
+tool("Look at a picture", "probe", "the colour of a pixel at given coordinates", t_probe, _setup_probe)
+tool("Look at a picture", "count", "count pixels near a colour or darker than a limit. Not for the colour at one pixel, use probe", t_count, _setup_count)
 tool("Look at a picture", "spans", "the subject row by row: runs of pixels and their colours", t_spans, _setup_spans)
 tool("Look at a picture", "regions", "find the elements on a screen and check layout (edges, overlaps, gaps)", t_regions, _setup_regions)
 tool("Look at a picture", "contrast", "text contrast ratio in a box (WCAG)", t_contrast, _setup_contrast)
 tool("Look at a picture", "ocr", "read the text in a picture and rate how readable it is (needs Tesseract)", t_ocr, _setup_ocr)
 tool("Look at a picture", "filter", "edge maps, outlines and other filtered views, for preparing a picture before a vision-model review", t_filter, _setup_filter)
-tool("Look at a picture", "gridlines", "draw a labeled coordinate grid over a picture", t_gridlines, _setup_grid)
+tool("Look at a picture", "gridlines", "draw a labeled coordinate grid over a picture. Not for reading the colour at a pixel, use probe", t_gridlines, _setup_grid)
 tool("Cut and fit", "crop", "cut out a box, optionally enlarged", t_crop, _setup_crop)
 tool("Cut and fit", "trim", "cut away empty margins", t_trim, _setup_trim)
 tool("Cut and fit", "pad", "add margins or place a picture on a bigger canvas", t_pad, _setup_pad)
-tool("Cut and fit", "fit", "scale the subject to fit a canvas, centred or standing on the bottom edge", t_fit, _setup_fit)
-tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a reference picture (size, body size, position)", t_fit_like, _setup_fit_like)
+tool("Cut and fit", "fit", "scale the subject to fit a canvas, centred or standing on the bottom edge. Not for matching a reference picture, use fit-like", t_fit, _setup_fit)
+tool("Cut and fit", "fit-like", "place a cut-out on a canvas exactly like a reference picture (size, body size, position). Not for cutting out a box, use crop; not for resizing, use scale", t_fit_like, _setup_fit_like)
 tool("Cut and fit", "despeckle", "keep only the main mass of a cut-out, or clear small specks", t_despeckle, _setup_despeckle)
 tool("Cut and fit", "flip", "mirror a picture", t_flip, _setup_flip)
 tool("Cut and fit", "scale", "resize with a named method (smooth, exact pixels, thin-line safe)", t_scale, _setup_scale)
 tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transparency", t_alpha, _setup_alpha)
-tool("Colour", "palette", "dominant colours and how many colours are used", t_palette, _setup_palette)
-tool("Colour", "snap", "repaint to a palette, or reduce to N colours", t_snap, _setup_snap)
+tool("Colour", "palette", "dominant colours and how many colours are used. Not for repainting to a palette, use snap", t_palette, _setup_palette)
+tool("Colour", "snap", "repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq", t_snap, _setup_snap)
 tool("Colour", "normal-map", "make a normal map from the picture itself (silhouette pillow plus shading relief)", t_normal_map, _setup_normal_map)
-tool("Compare", "diff", "count and locate changed pixels between two pictures, or pair two folders by file name", t_diff, _setup_diff)
-tool("Compare", "heatmap", "a heat map of what changed between two pictures", t_heatmap, _setup_heatmap)
+tool("Colour", "snap-seq", "quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker", t_snap_seq, _setup_snap_seq)
+tool("Colour", "colour-lock", "remove only the chroma drift between frames, banded by body height; lightness never changes", t_colour_lock, _setup_colour_lock)
+tool("Key and tiles", "unfake", "recover the real pixel grid of fake pixel art and rebuild it at its true native size", t_unfake, _setup_unfake)
+tool("Colour", "majority-vote", "shrink flat art by majority vote: each output cell takes the majority colour of its source block, never a blend. Not for resizing in general, use scale", t_majority_vote, _setup_majority_vote)
+tool("Colour", "clean-lone", "repaint lone pixels with the colour that surrounds them, sparing high-contrast pixels. Not for removing specks on clear ground, use despeckle", t_clean_lone, _setup_clean_lone)
+tool("Colour", "outline", "draw the outline ring in a colour derived from the picture's dominant saturated hue, made very dark. Not for edge maps for a review, use filter", t_outline, _setup_outline)
+tool("Colour", "shade-steps", "one darker and one lighter step per colour used, for lighting and hit-flash versions of map art", t_shade_steps, _setup_shade_steps)
+tool("Compare", "diff", "count and locate changed pixels between two pictures, or pair two folders by file name. Not for a heat map picture, use heatmap", t_diff, _setup_diff)
+tool("Compare", "heatmap", "a heat map of what changed between two pictures. Not for counts only, use diff", t_heatmap, _setup_heatmap)
 tool("Compare", "overlay", "lay a source picture over a target at a scale and anchor point", t_overlay, _setup_overlay)
 tool("Compare", "overlap", "compare two silhouettes: shape overlap score and a red/green/yellow picture", t_overlap, _setup_overlap)
 tool("Compare", "onion", "blend two same-size pictures (onion skin)", t_onion, _setup_onion)
-tool("Compare", "group", "one review sheet for a group of pictures, fitted to one cell size", t_group, _setup_group)
-tool("Compare", "montage", "pictures side by side with captions", t_montage, _setup_montage)
+tool("Compare", "group", "one review sheet for a group of pictures, fitted to one cell size. Not for pictures side by side with captions, use montage", t_group, _setup_group)
+tool("Compare", "montage", "pictures side by side with captions. Not for fitting a group to one cell size, use group", t_montage, _setup_montage)
 tool("Compare", "motion", "how much changes from frame to frame", t_motion, _setup_motion)
 tool("Stack and frames", "stack", "stack layers into one picture", t_stack, _setup_stack)
-tool("Stack and frames", "sheet", "pack frames into a sheet", t_sheet, _setup_sheet)
-tool("Stack and frames", "split", "cut a sheet into frames", t_split, _setup_split)
+tool("Stack and frames", "sheet", "pack frames into a sheet. Not for cutting a sheet into frames, use split", t_sheet, _setup_sheet)
+tool("Stack and frames", "split", "cut a sheet into frames. Not for packing frames into a sheet, use sheet", t_split, _setup_split)
 tool("Stack and frames", "align", "line frames up on a baseline or centre so a loop does not wobble", t_align, _setup_align)
 tool("Key and tiles", "key", "remove a flat coloured background (chroma key, any colour)", t_key, _setup_key)
-tool("Key and tiles", "plate", "repaint a flat background as one exact colour", t_plate, _setup_plate)
-tool("Key and tiles", "wang", "the tiles, masks and sheet of a Wang or blob tile set for two materials", t_wang, _setup_wang)
-tool("Key and tiles", "seamless", "make a picture tile without a seam", t_seamless, _setup_seamless)
-tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats", t_seams, lambda p: _image(p))
+tool("Key and tiles", "plate", "repaint a flat background as one exact colour. Not for listing a picture's colours, use palette", t_plate, _setup_plate)
+tool("Key and tiles", "wang", "the tiles, masks and sheet of a Wang or blob tile set for two materials. Not for generating a layout of tiles, use wfc", t_wang, _setup_wang)
+tool("Key and tiles", "wfc", "collapse a seed-driven layout of Wang or blob tiles that all fit, from their peering bits. Not for making the tile set itself, use wang", t_wfc, _setup_wfc)
+tool("Key and tiles", "wfc-sample", "grow a larger field from one sample picture, where every small neighbourhood occurs in the sample", t_wfc_sample, _setup_wfc_sample)
+tool("Key and tiles", "rewrite", "clean up a painted region map with a rewrite-rule brick (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe), reproducible from its recorded seed. Not for laying tiles out, use wfc; not for dressing a map into tiles, use marching", t_rewrite, _setup_rewrite)
+tool("Key and tiles", "marching", "dress a painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export. Not for cleaning a layout up first, use rewrite; not for making the tile set itself, use wang", t_marching, _setup_marching)
+tool("Compare", "guide-check", "fit a generated frame back onto its guide render and score the agreement (silhouette, box, centre, worst region); a failure asks for a redraw, never a warp. Not for checking a tile seam, use seams; not for proving a tile set, use seam-proof", t_guide_check, _setup_guide_check)
+tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
+tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
+tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))
 tool("Key and tiles", "pixelgrid", "find the cell grid of art made of cells; read or clean it", t_pixelgrid, _setup_pixelgrid)
 tool("OpenCV checks (optional extra)", "find", "find where a small picture appears in a bigger one", t_find, _setup_find)
 tool("OpenCV checks (optional extra)", "edges", "edge density", t_edges, lambda p: _image(p))

@@ -35,7 +35,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pill { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--info); color: #0b1420; font-weight: 700; font-size: 13px; }
 .pill.spin::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid #0b1420; border-right-color: transparent; animation: spin .8s linear infinite; vertical-align: -1px; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.view { padding: 12px; max-width: 760px; margin: 0 auto; }
+.view { padding: 12px; max-width: 760px; margin: 0 auto; transition: padding-top var(--dur-2) var(--ease-out); }
 .view.enter { animation: view-in var(--dur-2) var(--ease-out); }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
 .pad { padding: 12px; }
@@ -109,6 +109,7 @@ input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; }
 .row-face { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; background: #0f0d13; flex: none; box-shadow: var(--sh1); }
 .thumb .tag { position: absolute; left: 4px; bottom: 4px; }
 .thumb .glbmark { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: var(--info); font-size: 20px; }
+.glbmark.step-thumb { display: grid; place-items: center; font-weight: 800; color: var(--info); font-size: 15px; }
 .thumb.approved { border-color: var(--good); }
 .thumb.rejected { border-color: var(--bad); opacity: .6; }
 .thumb.pending { border-color: var(--accent); }
@@ -143,8 +144,9 @@ table.checks td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-
 .sheet h2 { margin-top: 0; }
 @keyframes sheet-in { from { transform: translateY(26px); opacity: .3; } }
 @keyframes fade-in { from { opacity: 0; } }
-/* Toasts live at the top, under the header, so one never covers the buttons it
-   confirms (the Approve/Reject row sits low on the picture screen). */
+/* Toasts live at the top, under the header, and the page slides down to make
+   room while one is up (ui.js sets the view's top padding), so a toast covers
+   neither the subject's header nor a picture or model viewer's controls. */
 .toast { position: fixed; left: 50%; top: 74px; transform: translateX(-50%) translateY(-8px); opacity: 0; z-index: 50; background: #000c; color: #fff;
   padding: 10px 16px; border-radius: 10px; transition: all var(--dur-2) var(--ease-out); pointer-events: none; max-width: 90vw; text-align: center; box-shadow: var(--sh2); }
 body.has-sim .toast { top: 104px; }

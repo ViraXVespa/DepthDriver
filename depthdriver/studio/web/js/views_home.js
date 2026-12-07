@@ -7,6 +7,14 @@ import { faceOf, firstOpenStep, human, openEditSheet } from "./subject_ui.js";
 
 const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
 
+// A hold on a subject row or card offers Edit for the first step still open.
+function holdEdit(s) {
+  return async () => {
+    const target = await firstOpenStep(s.id);
+    openEditSheet(s.name, target.label ? `${human(s.type)} - ${target.label}` : human(s.type), target.href);
+  };
+}
+
 function subjectRow(s, face) {
   const row = h("a", { class: "item", href: `#/s/${s.id}` },
     face ? h("img", { class: "row-face", src: fileUrl(face.path, face.mtime), alt: "", loading: "lazy" }) : null,
@@ -14,10 +22,7 @@ function subjectRow(s, face) {
     s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
     s.pending ? h("span", { class: "badge pending" }, `${s.pending} to OK`) : null);
   // A long press offers Edit to the first step still open; a normal tap still opens the subject.
-  return holdable(row, async () => {
-    const target = await firstOpenStep(s.id);
-    openEditSheet(s.name, target.label ? `${human(s.type)} - ${target.label}` : human(s.type), target.href);
-  });
+  return holdable(row, holdEdit(s));
 }
 
 // Everything waiting on you, across subjects: pictures to OK and steps ready to approve.
@@ -38,7 +43,8 @@ async function needsYou(list) {
       const picHref = first ? `#/s/${doc.id}/step/${st.id}/pic?path=${encodeURIComponent(first.path)}` : `#/s/${doc.id}/step/${st.id}`;
       const stepHref = `#/s/${doc.id}/step/${st.id}`;
       rows.push(holdable(h("a", { class: "item", href: picHref },
-        first ? h("img", { class: "step-thumb", src: fileUrl(first.path, first.mtime), alt: "", loading: "lazy" }) : null,
+        first ? first.kind === "mesh" ? h("div", { class: "glbmark step-thumb" }, "3D")
+          : h("img", { class: "step-thumb", src: fileUrl(first.path, first.mtime), alt: "", loading: "lazy" }) : null,
         h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${st.label}: ${st.pending} waiting for your OK`)), h("span", { class: "chip st-needs_ok" }, "Needs your OK")),
         () => openEditSheet(doc.name, st.label, stepHref)));
     }
@@ -64,7 +70,7 @@ function galleryCard(s, data) {
   const face = data ? faceOf(data) : null;
   const steps = data ? data.steps || [] : [];
   const done = steps.filter((x) => x.status === "done").length;
-  return h("a", { class: "subject-card", href: `#/s/${s.id}` },
+  const card = h("a", { class: "subject-card", href: `#/s/${s.id}` },
     face ? h("img", { class: "face", src: fileUrl(face.path, face.mtime), alt: "", loading: "lazy" })
       : h("div", { class: "face-none" }, "No picture yet"),
     h("b", {}, s.name),
@@ -74,6 +80,8 @@ function galleryCard(s, data) {
       steps.length ? h("span", { class: "meta" }, done === steps.length ? "Done" : `${done} of ${steps.length} steps done`) : null,
       s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
       s.pending ? h("span", { class: "badge pending" }, `${s.pending} to OK`) : null));
+  // Gallery cards take the same hold as the list rows: hold to jump to editing.
+  return holdable(card, holdEdit(s));
 }
 
 export async function home() {
@@ -88,6 +96,14 @@ export async function home() {
   const gallery = byRecent.filter((s) => !covered.has(s.id)).slice(0, 12);
   const newestOfType = app.info.types.map((t) => byRecent.find((s) => s.type === t)).filter(Boolean);
   const docs = await docsFor([...new Map([...gallery, ...newestOfType].map((s) => [s.id, s])).values()].slice(0, 20));
+  const anyFace = [...docs.values()].some((d) => faceOf(d));
+  // The welcome card's first-move line shows not just on an empty studio but
+  // whenever nothing has a picture yet — until then the gallery is black cards
+  // and the way in is the line that says how a first picture gets made.
+  const welcomeCard = (empty) => h("div", { class: "card welcome-card" },
+    h("h2", {}, empty ? "Nothing here yet" : "No pictures yet"),
+    h("p", { class: "muted" }, `Make your first ${human(app.info.types[0] || "character").toLowerCase()} — pick one of the kinds of thing below, give it a name, and the studio walks you through making its pictures, step by step.`),
+    h("a", { class: "btn primary full", href: `#/new/${app.info.types[0] || "character"}` }, `New ${human(app.info.types[0] || "character").toLowerCase()}`));
   const tile = (t) => {
     const top = newestOfType.find((s) => s.type === t);
     const face = top && docs.get(top.id) ? faceOf(docs.get(top.id)) : null;
@@ -97,15 +113,15 @@ export async function home() {
   };
   const node = h("div", {},
     queue.length ? h("div", { class: "card queue-card" }, h("h2", {}, "Needs your OK"), h("div", { class: "list" }, queue)) : null,
-    !list.length ? h("div", { class: "card welcome-card" },
-      h("h2", {}, "Nothing here yet"),
-      h("p", { class: "muted" }, `Make your first ${human(app.info.types[0] || "character").toLowerCase()} — pick one of the kinds of thing below, give it a name, and the studio walks you through making its pictures, step by step.`),
-      h("a", { class: "btn primary full", href: `#/new/${app.info.types[0] || "character"}` }, `New ${human(app.info.types[0] || "character").toLowerCase()}`)) : null,
-    gallery.length ? [h("h2", {}, "Your work"), h("div", { class: "gallery" }, gallery.map((s) => galleryCard(s, docs.get(s.id))))] : null,
+    !list.length ? welcomeCard(true) : !anyFace ? welcomeCard(false) : null,
+    gallery.length ? [h("h2", {}, "Your work"),
+      h("p", { class: "small muted" }, "Tap a card to open it. Hold a card to jump straight to editing."),
+      h("div", { class: "gallery" }, gallery.map((s) => galleryCard(s, docs.get(s.id))))] : null,
     h("h2", {}, "Start something new"),
-    h("div", { class: "grid" }, app.info.types.map(tile)),
+    h("div", { class: "grid" }, [...app.info.types.map(tile),
+      h("a", { class: "tile", href: "#/scenarios" }, h("b", {}, "Start from a scenario"),
+        h("span", { class: "meta" }, "A tested route that makes several things together"))]),
     h("div", { class: "btn-row", style: { marginTop: "12px" } },
-      h("a", { class: "btn primary", href: "#/scenarios" }, "Start from a scenario"),
       h("a", { class: "btn", href: "#/new/character?ref=1" }, "Start from a reference"),
       h("a", { class: "btn", href: "#/jobs" }, "Work on the PC")),
     cov.ok ? h("p", { class: "small muted" }, `${cov.data.open} game slots are open. `, h("a", { href: "#/coverage" }, "See Coverage.")) : null);
@@ -122,6 +138,8 @@ export async function typeList({ params }) {
     h("div", { class: "btn-row" },
       h("a", { class: "btn primary", href: `#/new/${type}` }, `New ${human(type).toLowerCase()}`),
       h("a", { class: "btn", href: `#/new/${type}?ref=1` }, "From a reference")),
+    ((app.info.type_meta || {})[type] || {}).flag_linked
+      ? h("p", { class: "small muted" }, "Subjects of this kind flag what they link to when their words change.") : null,
     type === "lore" ? uploadCard() : null,
     rows.length ? h("div", { class: "list" }, rows.map((s) => subjectRow(s, docs.get(s.id) ? faceOf(docs.get(s.id)) : null))) : h("p", { class: "muted" }, "None yet."));
   return { title: human(type), node, tab: "home", back: "#/" };
@@ -374,9 +392,9 @@ function packCard(onChange) {
     found.packs.map((p) => h("option", { value: `${p.id}@${p.version}` }, `${p.label} (${p.id} ${p.version})`)));
   select.value = active ? `${active.id}@${active.version}` : "";
   const chain = active ? Object.entries(active.chain || {}).map(([stage, steps]) =>
-    `${stage}: ${steps.map((s) => s.step).join(", ")}`).join(" · ") : "";
+    `${human(stage)}: ${steps.map((s) => human(s.step)).join(", ")}`).join(" · ") : "";
   const suggests = active ? Object.entries(active.suggests || {}).map(([kind, wids]) =>
-    `${kind}: ${wids.map((w) => (reg.setups[w] || {}).label || w).join(", ")}`).join(" · ") : "";
+    `${SETUP_KIND[kind] || human(kind)}: ${wids.map((w) => (reg.setups[w] || {}).label || w).join(", ")}`).join(" · ") : "";
   return h("div", { class: "card" },
     h("b", {}, "Style pack"),
     h("p", { class: "small muted" }, "A preset the style lock builds on: words, a default chain, sizes, how previews are drawn. " +
@@ -457,16 +475,30 @@ function buildRow(r, onChange) {
     return h("details", { class: "item block" }, h("summary", {}, h("b", {}, r.label), h("small", { class: "muted" }, ` - ${r.where.length} step${r.where.length === 1 ? "" : "s"}${r.port ? ", comes later" : ""}`)),
       h("p", { class: "small" }, r.where.join(", ")));
   }
+  if (r.kind === "item") {
+    // An open spec item: the row carries its title and first sentence only —
+    // the spec's own prose is internal, and the rest waits in the fold.
+    const full = r.text || "";
+    const cut = full.indexOf(". ");
+    const lead = cut > 0 ? full.slice(0, cut + 1) : full;
+    return h("div", { class: "item block" }, h("div", { class: "grow" }, h("b", {}, human(r.label)),
+      full ? h("small", {}, lead) : null,
+      full && lead !== full ? h("details", { class: "details" }, h("summary", {}, "Details"), h("p", { class: "small" }, full)) : null,
+      r.port ? h("small", { class: "muted" }, "Comes later") : null));
+  }
   return h("div", { class: "item block" }, h("div", { class: "grow" }, h("b", {}, human(r.label)), r.text ? h("small", {}, r.text) : null, r.port ? h("small", { class: "muted" }, "Comes later") : null));
 }
 
 // One section's rows under their hardware subgroups — the same split as BUILD.md
 // and the roadmap ("No hardware needed" first, then "Needs a GPU / ComfyUI").
+// The subgroup headings only render when a section actually mixes both kinds:
+// in a one-kind section the heading would just repeat over every group.
 // Older data without groups falls back to one untitled list.
 function buildGroups(sec, onChange) {
   const groups = sec.groups && sec.groups.length ? sec.groups : [{ title: null, rows: sec.rows }];
+  const split = groups.length > 1;
   return h("div", {}, groups.map((g) => h("div", { class: "build-group", "data-needs": g.needs || "" },
-    g.title ? h("h4", {}, `${g.title} (${g.rows.length})`) : null,
+    split && g.title ? h("h4", {}, `${g.title} (${g.rows.length})`) : null,
     h("div", { class: "list" }, g.rows.map((r) => buildRow(r, onChange))))));
 }
 

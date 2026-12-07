@@ -230,12 +230,13 @@ class Catalogs(unittest.TestCase):
                          ["i2v", "preview", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "gpu"),
-                         ["animate", "body", "correct", "edit", "flatanim", "generate", "i2v", "icon",
+                         ["animate", "body", "correct", "edit", "flatanim", "generate", "guide-redraw", "i2v", "icon",
                           "overlay", "preview", "reference", "review", "smooth", "sound", "tile", "tune",
                           "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "none"),
-                         ["export", "frame", "keyframes", "mesh", "normal-map", "palette-snap", "pixel", "proportion", "rig", "sheet"])
+                         ["export", "frame", "keyframes", "lone-cleanup", "majority-vote", "mesh", "normal-map", "outline",
+                          "palette-snap", "pixel", "proportion", "rig", "shade-steps", "sheet", "unfake"])
         # Every spec item carries needs; a missing value fails the schema, so new items cannot
         # sneak in unlabelled.
         items = {i["id"]: i for i in buildlist.spec()["items"]}
@@ -285,86 +286,98 @@ class Catalogs(unittest.TestCase):
         next(i for i in bad["items"] if i["id"] == "style-packs")["area"] = "misc"
         self.assertTrue(any("misc" in p for p in validate(bad, "spec")), validate(bad, "spec"))
 
-    def test_roadmap_splits_by_hardware_need(self):
+    def test_roadmap_remaining_is_one_ordered_list(self):
+        import re
+
         from depthdriver.core import buildlist
-        from depthdriver.core.buildlist import NEEDS_WORDS
 
         road = buildlist.roadmap_markdown()
-        wf = road.split("## Workflows not saved yet")[1].split("## Actions not wired yet")[0]
-        acts = road.split("## Actions not wired yet")[1].split("## Open spec items")[0]
-        items = road.split("## Open spec items")[1]
-
-        def assert_groups(section, entries):
-            # Group sizes are emergent from the catalog, not decisions: derive them
-            # from the same entries the roadmap groups, and check the roadmap
-            # renders them. A new catalog entry must not break this test.
-            counts = {}
-            for milestone, needs, _row in entries:
-                counts.setdefault(milestone or "Not scheduled", {}).setdefault(needs, 0)
-                counts[milestone or "Not scheduled"][needs] += 1
-            for milestone, by_needs in counts.items():
-                self.assertIn(f"### {milestone} ({sum(by_needs.values())})", section, milestone)
-                for need, count in by_needs.items():
-                    self.assertIn(f"#### {NEEDS_WORDS[need]} ({count})", section, milestone)
-
-        wf_missing = [(w.get("port"), buildlist.needs_of(w, "workflow", w["id"]), w["id"])
+        rest = road.split("## What remains")[1].split("## What's done")[0]
+        rows = [ln for ln in rest.splitlines() if re.match(r"\d+\. \*\*", ln)]
+        # The remaining work is one numbered list: spec items not done, workflows
+        # not saved, actions not wired. Counts and groups are emergent from the
+        # catalogs, not decisions: derive them from the same entries the roadmap
+        # lists, so a new catalog entry must not break this test.
+        entries = ([(i.get("milestone"), buildlist.needs_of(i, "spec item", i["id"]), i["id"])
+                    for i in buildlist.open_items(roadmap=True)]
+                   + [(w.get("port"), buildlist.needs_of(w, "workflow", w["id"]), w["id"])
                       for w in catalog.workflows() if catalog.workflow_state(w) == "missing"]
-        assert_groups(wf, wf_missing)
-        unwired = [(s.get("port"), buildlist.needs_of(s, "action", a), a)
-                   for a, s in sorted(catalog.actions().items()) if not s.get("wired")]
-        assert_groups(acts, unwired)
-        assert_groups(items, [(i.get("milestone"), buildlist.needs_of(i, "spec item", i["id"]), i["id"])
-                              for i in buildlist.open_items(roadmap=True)])
-        # Workflows group by milestone first, then by need.
-        self.assertIn("(`scunet-denoise`, denoise, M3)", wf)
-        self.assertLess(wf.index("### M3"), wf.index("### M5"))
-        self.assertLess(wf.index("### M5"), wf.index("### M6"))
-        self.assertLess(wf.index("### M6"), wf.index("### M7"))
-        # Unwired actions are all GPU work now: mesh, proportion, keyframes, rig and sheet
-        # are wired, so no unwired action needs no card at all. That follows from the
-        # gpu/none lists in test_every_catalog_entry_carries_a_hardware_need (every
-        # no-hardware action is wired), so it is not re-pinned here.
-        self.assertLess(acts.index("### M6"), acts.index("(`wang`"))
-        self.assertLess(acts.index("(`wang`"), acts.index("### M7"))
-        # Open spec items group by milestone (M3, M4, M5, M8) then Not scheduled, and keep the
-        # needs split inside each group. M10 has no open items left (normal-maps, its last one,
-        # is done), so the first group is M3, which holds the GPU picture work and the VRAM
-        # measurement; its first item in catalog order is starter-model, which takes the pin
-        # normal-maps held. Not scheduled keeps only the one deliberate
-        # leftover (interaction-history is deferred; mcp-job-control was pending
-        # verification and is now done, so it leaves the open list entirely).
-        self.assertNotIn("### M10", items)
-        self.assertLess(items.index("### M3"), items.index("### Not scheduled"))
-        self.assertLess(items.index("### M3"), items.index("(`starter-model`"))
-        self.assertLess(items.index("(`starter-model`"), items.index("### M4"))
-        self.assertLess(items.index("### M3"), items.index("(`measure-estimates`"))
-        self.assertNotIn("(`mcp-job-control`", items)
-        self.assertLess(items.index("### Not scheduled"), items.index("(`interaction-history`"))
+                   + [(s.get("port"), buildlist.needs_of(s, "action", a), a)
+                      for a, s in sorted(catalog.actions().items()) if not s.get("wired")])
+        self.assertEqual(len(rows), len(entries))
+        self.assertEqual([int(ln.split(".", 1)[0]) for ln in rows], list(range(1, len(rows) + 1)))
+        counts = {}
+        for milestone, needs, entry_id in entries:
+            counts[milestone or "Not scheduled"] = counts.get(milestone or "Not scheduled", 0) + 1
+            row = next(ln for ln in rows if f"(`{entry_id}`" in ln or f"(`{entry_id}," in ln)
+            self.assertIn("needs a GPU / ComfyUI" if needs == "gpu" else "no hardware needed", row, entry_id)
+        for milestone, count in counts.items():
+            self.assertIn(f"### {milestone} ({count})", rest, milestone)
+        # Groups run in plan order (milestones as listed in the spec, Not scheduled last).
+        heads = [ln[4:].rsplit(" (", 1)[0] for ln in rest.splitlines() if ln.startswith("### ")]
+        plan = [m for m in buildlist.spec()["milestones"] if m in heads]
+        self.assertEqual(heads, plan + (["Not scheduled"] if "Not scheduled" in heads else []))
+        # M10 has no work left (normal-maps, its last open item, is done), so it gets
+        # no group. M3 leads the list; inside it the spec items come before the one
+        # missing workflow, and starter-model is the first entry of the whole list.
+        self.assertNotIn("### M10", rest)
+        self.assertTrue(rows[0].startswith("1. **Commercially usable starter model**"), rows[0])
+        self.assertLess(rest.index("(`starter-model`"), rest.index("(`scunet-denoise`, denoise)"))
+        self.assertLess(rest.index("(`scunet-denoise`, denoise)"), rest.index("### M4"))
 
     def test_roadmap_orders_unscheduled_items_high_first(self):
+        import re
+
         from depthdriver.core import buildlist
 
         road = buildlist.roadmap_markdown()
-        rest = road.split("### Not scheduled")[1]
-        # Within each hardware subgroup of Not scheduled, high comes before medium before low.
+        rest = road.split("## What remains")[1].split("## What's done")[0].split("### Not scheduled")[1]
+        rows = [ln for ln in rest.splitlines() if re.match(r"\d+\. \*\*", ln)]
+        self.assertTrue(rows)
+        # No-hardware rows come before GPU rows; inside each, high priority
+        # comes before medium before low.
         rank = {"high": 0, "medium": 1, "low": 2}
-        for group in rest.split("#### ")[1:]:
-            rows = [ln for ln in group.splitlines() if ln.startswith("- **")]
-            self.assertTrue(rows, group[:40])
-            prios = [next(p for p in rank if f"{p} priority" in ln) for ln in rows]
+        clauses = ["gpu" if "needs a GPU / ComfyUI" in ln else "none" for ln in rows]
+        self.assertEqual(clauses, sorted(clauses, key=lambda c: c != "none"))
+        for clause in ("none", "gpu"):
+            prios = [next(p for p in rank if f"{p} priority" in ln)
+                     for ln, c in zip(rows, clauses) if c == clause]
             self.assertEqual(prios, sorted(prios, key=rank.get), prios)
-            self.assertIn("area: ", rows[0])
-        # The first checks an agent meets are the high-priority ones, then the
-        # mediums in roadmap order. The expected order is derived from the spec
-        # data, not pinned: unscheduled items sorted high-first (catalog order
-        # inside a priority), no-hardware before GPU, as the roadmap groups them.
+        self.assertIn("area: ", rows[0])
+        # The expected order is derived from the spec data, not pinned: unscheduled
+        # items sorted high-first (catalog order inside a priority), no-hardware
+        # before GPU, as the roadmap lists them.
         items = buildlist.open_items(roadmap=True)
         nulls = sorted([i for i in items if i.get("milestone") is None],
                        key=lambda i: buildlist.PRIORITY_ORDER.get(i.get("priority"), 1))
         expected = ([i["id"] for i in nulls if buildlist.needs_of(i, "spec item", i["id"]) == "none"]
                     + [i["id"] for i in nulls if buildlist.needs_of(i, "spec item", i["id"]) == "gpu"])
-        got = [ln.split("(`")[1].split("`")[0] for ln in rest.splitlines() if ln.startswith("- **")]
+        got = [ln.split("(`")[1].split("`")[0] for ln in rows]
         self.assertEqual(got, expected)
+
+    def test_roadmap_progress_and_done_match_the_catalogs(self):
+        from depthdriver.core import buildlist
+
+        road = buildlist.roadmap_markdown()
+        items = buildlist.spec()["items"]
+        spec_done = sum(1 for i in items if i.get("status", "open") == "done")
+        wf_saved = sum(1 for w in catalog.workflows() if catalog.workflow_state(w) != "missing")
+        act_wired = sum(1 for s in catalog.actions().values() if s.get("wired"))
+        done = spec_done + wf_saved + act_wired
+        total = len(items) + len(catalog.workflows()) + len(catalog.actions())
+        self.assertIn(f"**{done} of {total} pieces of work are done", road)
+        self.assertIn(f"- Spec items: {spec_done} of {len(items)} done", road)
+        self.assertIn(f"- Workflows: {wf_saved} of {len(catalog.workflows())} saved.", road)
+        self.assertIn(f"- Actions: {act_wired} of {len(catalog.actions())} wired.", road)
+        done_sec = road.split("## What's done")[1]
+        self.assertTrue(done_sec.startswith(f" ({done})"), done_sec[:30])
+        checked = [ln for ln in done_sec.splitlines() if ln.startswith("- [x]")]
+        self.assertEqual(len(checked), done)
+        for i in items:
+            if i.get("status", "open") == "done":
+                self.assertIn(f"(`{i['id']}`", done_sec, i["id"])
+            else:
+                self.assertNotIn(f"**{i['title']}**", done_sec, i["id"])
 
     def test_milestone_states_are_pinned(self):
         from depthdriver.core import buildlist
@@ -390,10 +403,12 @@ class Catalogs(unittest.TestCase):
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
         # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
-        # M1: export; M5: mesh, proportion; M7: keyframes, rig; M8: sheet; M10: palette-snap, normal-map).
+        # M1: export; M5: mesh, proportion; M7: keyframes, rig; M8: sheet; M10: palette-snap, normal-map, unfake,
+        # majority-vote, lone-cleanup, outline, shade-steps).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
-                         ["export", "frame", "generate", "icon", "keyframes", "mesh", "normal-map", "palette-snap", "pixel",
-                          "proportion", "rig", "sheet", "variant"])
+                         ["export", "frame", "generate", "icon", "keyframes", "lone-cleanup", "majority-vote", "mesh",
+                          "normal-map", "outline", "palette-snap", "pixel", "proportion", "rig", "shade-steps", "sheet",
+                          "unfake", "variant"])
 
     def test_every_action_kind_has_a_workflow(self):
         kinds = {w["kind"] for w in catalog.workflows()}
