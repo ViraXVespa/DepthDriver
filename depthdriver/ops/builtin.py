@@ -155,6 +155,45 @@ def _unfake(ctx, im, colors):
     return out, {k: info[k] for k in ("cols", "rows", "step_x", "step_y", "decided", "confidence")}
 
 
+@op("guide-check", "Check a drawing against its guide", "Fit a generated frame back onto its guide render and score the agreement (silhouette overlap, box and centre agreement, where the disagreement is). A failure asks for a redraw — the drawing is never warped to fit. No model is used.", G, [
+    P("guide", "path", None, "the guide render the picture was drawn over")], makes="data", cli="dd img guide-check")
+def _guide_check(ctx, im, guide):
+    from depthdriver.imaging import guidecheck
+    if not guide:
+        raise OpError("guide-check: give guide (the guide render picture)")
+    return guidecheck.check_guide(_load(guide), im)
+
+
+@op("majority-vote", "Downscale by majority vote", "Shrink flat art by majority vote: each output cell takes the majority colour of its supersampled source block, never a blend or an average, so every output colour is a colour the source already used. No model is used.", G, [
+    P("to", "int", None, "output width in cells (the height follows the picture's shape)"),
+    P("block", "int", 8, "or: source pixels per cell (the flat finish supersamples 8 by 8)")], cli="dd img majority-vote")
+def _majority_vote(ctx, im, to, block):
+    from depthdriver.imaging import flatfinish
+    return flatfinish.majority_downscale(im, to=to, block=block)
+
+
+@op("clean-lone", "Clean lone pixels", "Repaint lone pixels (surrounded by one other colour) with that colour, sparing high-contrast pixels, which are detail. No model is used.", G, [
+    P("spare_contrast", "float", 90.0, "weighted-RGB distance at or over which a lone pixel is spared as detail")], cli="dd img clean-lone")
+def _clean_lone(ctx, im, spare_contrast):
+    from depthdriver.imaging import flatfinish
+    out, n = flatfinish.clean_lone_pixels(im, spare_contrast=spare_contrast)
+    return out, {"cleaned": n}
+
+
+@op("derived-outline", "Add a derived outline", "Draw the outline ring in a colour derived from the picture itself (its dominant saturated hue, made very dark), never a fixed black. No model is used.", G, [], cli="dd img outline")
+def _outline(ctx, im):
+    from depthdriver.imaging import flatfinish
+    return flatfinish.apply_outline(im)
+
+
+@op("shade-steps", "Shade steps", "Emit one darker and one lighter step per colour the picture uses (for lighting and hit-flash versions of map art), and pass on the lighter-step picture. No model is used.", G, [
+    P("amount", "float", 0.25, "how far each step moves toward black or white (0 to 1)")], cli="dd img shade-steps")
+def _shade_steps(ctx, im, amount):
+    from depthdriver.imaging import flatfinish
+    steps = flatfinish.shade_steps(im, amount=amount)
+    return flatfinish.shade_picture(im, amount=amount, which="lighter"), {"shades": steps, "colors": len(steps)}
+
+
 @op("palette", "Palette facts", "Dominant colours and how many colours are used.", G, [P("colors", "int", 6, "how many dominant colours to list")], makes="data")
 def _palette(ctx, im, colors):
     from depthdriver.imaging import palette as pal
@@ -234,6 +273,35 @@ def _wfc_layout(ctx, im, kind, second, second_color, width, height, seed, size, 
         raise OpError(str(exc)) from None
     out = wfc.render_layout(kind, layout["grid"], size, im, _load(second) if second else second_color, feather)
     return out, {"kind": kind, "seed": layout["seed"], "attempts": layout["attempts"], "grid": layout["grid"]}
+
+
+@op("layout-rules", "Clean up a layout with rewrite rules", "Run one of the layout cleanup bricks (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe) over this painted region map: white cells are filled, everything else is empty, one pixel is one cell. The rules are the brick's authored data, expanded under their declared symmetry, and the result is reproducible from its recorded seed.", G, [
+    P("brick", "choice", "layout-cleanup", "the cleanup brick to run", ("layout-grow", "layout-retract", "layout-connect", "layout-smooth", "layout-sprinkle", "layout-cleanup")),
+    P("seed", "int", 1, "the recorded seed the pass is run from"),
+    P("cell", "int", 16, "cell size, px, for the cleaned map picture")], cli="dd img rewrite")
+def _layout_rules(ctx, im, brick, seed, cell):
+    from depthdriver.imaging import rewrite
+    try:
+        grid, report = rewrite.apply_brick(rewrite.grid_from_picture(im), brick, seed=seed)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return rewrite.grid_to_picture(grid, cell=cell), {**report, "grid": grid}
+
+
+@op("marching-squares", "Dress a region map into tiles", "Dress this painted region map (white = second material, one pixel per tile corner) into wang-corner tiles by the marching-squares table: each 2x2 neighbourhood of corners becomes the tile of exactly those corners, and the dressed layout feeds the wang TileSet export. The picture is the first material.", G, [
+    P("second", "path", None, "the second material: a picture file (or give second_color)"), P("second_color", "color", None, "the second material as a flat colour"),
+    P("size", "int", 32, "tile size, px"), P("feather", "float", 0.0, "blur the border between materials by this many px")], cli="dd img marching")
+def _marching_squares(ctx, im, second, second_color, size, feather):
+    from depthdriver.imaging import marching, rewrite, wfc
+    if not second and not second_color:
+        raise OpError("marching-squares: give second (a picture) or second_color")
+    points = rewrite.grid_from_picture(im)
+    try:
+        grid = marching.dress(points)
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    out = wfc.render_layout("wang-corner-16", grid, size, im, _load(second) if second else second_color, feather)
+    return out, {"kind": "wang-corner-16", "grid": grid}
 
 
 @op("wfc-sample", "Grow a field from a sample", "Grow a larger field from this sample picture: every pattern-sized neighbourhood of the result occurs in the sample, and periodic output tiles by construction. Reproducible from its recorded seed; a sample with no completion is refused in plain words.", G, [

@@ -1,0 +1,20 @@
+# The sprinkle pass: extra filled cells appear with a probability, from
+# the recorded seed — beside existing filled cells (new loops and spurs
+# for the later passes to shape) and, rarely, anywhere empty. See
+# layout-grow/rules.yaml for the pattern notation and attribution.
+schema: dd.rewrite-rules/1
+id: layout-sprinkle
+symbols: {".": 0, "#": 1}
+passes:
+- mode: all
+  repeats: 1
+  symmetry: rotations
+  rules:
+  # an empty cell beside a filled one fills, one time in four
+  - in:  ["?#?", "?.?", "???"]
+    out: ["???", "?#?", "???"]
+    probability: 0.25
+  # any empty cell fills, rarely
+  - in:  ["."]
+    out: ["#"]
+    probability: 0.02

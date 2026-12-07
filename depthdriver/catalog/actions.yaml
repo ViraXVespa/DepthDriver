@@ -9,6 +9,12 @@
 # set outright: i2v prepares for a video run, wang makes its tileset through a model, preview needs a
 # real game run — all three need real hardware to run or confirm, so needs: gpu despite gpu: false.
 schema: dd.actions/1
+# Field hints the studio's form builder reads (all optional, all generic — no per-action
+# studio code): ask: the question the form shows instead of the label; widget: textarea
+# for a text field asked over a few lines; placeholder: the empty text field's hint;
+# advanced: true puts the field under Details; fill: recipe means the step's recipe
+# fills it, so the form does not ask; an action's prefill_from: names a step-data
+# table whose first row pre-fills the action's fields by name.
 actions:
   reference:
     label: Read the reference picture
@@ -67,13 +73,16 @@ actions:
     - name: role
       kind: role
       label: Checklist role
+      ask: What to check it against
       required: true
     - name: workflow
       kind: path
       label: Still workflow (optional). A step recipe is used when this is empty.
+      fill: recipe
     - name: turns
       kind: int
       label: Turns
+      ask: How many tries
       default: 4
   review:
     label: Check a picture
@@ -98,10 +107,12 @@ actions:
     - name: role
       kind: role
       label: Checklist role
+      ask: What to check it against
       required: true
     - name: workflow
       kind: path
       label: Still workflow (optional)
+      fill: recipe
   frame:
     label: Center and trim a picture
     about: Centers the picture and trims the empty edges.
@@ -126,6 +137,8 @@ actions:
       kind: path
       label: Framed still out
       required: true
+      advanced: true
+      default: "{wip}/gen/{subject}-framed-{stamp}.png"
   proportion:
     label: Measure proportions
     about: Measures a picture or 3D model against this subject's allowed ranges.
@@ -151,6 +164,7 @@ actions:
     - name: role
       kind: role
       label: View role (optional)
+      ask: What to check it against
   smooth:
     label: Make the four body pictures
     about: Makes the four body pictures (front, left, back, right), then the 3D body from the front.
@@ -169,6 +183,7 @@ actions:
     - name: turns
       kind: int
       label: Turns per still
+      ask: How many tries
       default: 4
   body:
     label: Build the 3D body
@@ -202,15 +217,19 @@ actions:
     - name: front
       kind: still
       label: Front plate
+      advanced: true
     - name: left
       kind: still
       label: Left plate
+      advanced: true
     - name: back
       kind: still
       label: Back plate
+      advanced: true
     - name: right
       kind: still
       label: Right plate
+      advanced: true
   mesh:
     label: Check the 3D model
     about: Checks the 3D model is one clean piece of the right height. Not a look approval.
@@ -249,6 +268,9 @@ actions:
     - name: text
       kind: text
       label: Change
+      ask: What should change?
+      widget: textarea
+      placeholder: Say what should change
       required: true
     - name: glb
       kind: glb
@@ -270,6 +292,7 @@ actions:
       kind: str
       label: Hi3D passes
       default: 512,1024,1536
+      advanced: true
   variant:
     label: Make a variant
     about: Makes a changed copy of a picture you approved.
@@ -292,6 +315,9 @@ actions:
     - name: text
       kind: text
       label: What should differ
+      ask: What should change?
+      widget: textarea
+      placeholder: Say what should change
       required: true
   icon:
     label: Make the inventory icon
@@ -361,6 +387,7 @@ actions:
       - path
       - roof
   wang:
+    prefill_from: wang
     label: Make Wang tileset
     about: Makes a tileset that blends where two materials meet.
     makes: still
@@ -440,6 +467,7 @@ actions:
     - name: clip
       kind: clip
       label: Clip
+      ask: Which animation
       required: true
   animate:
     label: Make the animation
@@ -459,6 +487,7 @@ actions:
     - name: clip
       kind: clip
       label: Clip
+      ask: Which animation
       required: true
   rig:
     label: Probe the rigger
@@ -546,6 +575,38 @@ actions:
       kind: int
       label: Frames
       default: 6
+  guide-redraw:
+    label: Redraw over a guide render
+    about: Redraws one facing or frame over its deterministic guide render, then checks the drawing against the guide; a drawing that does not keep its guide is redrawn, never warped.
+    makes: still
+    takes: picture
+    gpu: true
+    subject: required
+    recipe: false
+    prompt: true
+    workflow_kind: frames
+    family: image
+    wired: false
+    port: M7
+    inputs: a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. The workflow file is not built yet; practice mode runs the whole loop with the real guide checker
+    fields:
+    - name: image
+      kind: still
+      label: Guide render
+      required: true
+    - name: facing
+      kind: choice
+      label: Facing
+      default: down
+      options:
+      - down
+      - down_left
+      - left
+      - up_left
+      - up
+      - up_right
+      - right
+      - down_right
   pixel:
     label: Turn into pixel art
     about: Shrinks the picture to game size and keeps its colours clean.
@@ -620,6 +681,86 @@ actions:
     wired: true
     port: M10
     ops: [unfake]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
+  majority-vote:
+    label: Downscale by majority vote
+    about: Shrinks flat art by majority vote, so each output cell takes the majority colour of its supersampled source block and no blended colours appear. No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [majority-vote]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
+  lone-cleanup:
+    label: Clean lone pixels
+    about: Repaints lone pixels with the colour that surrounds them, sparing high-contrast pixels, which are detail. No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [clean-lone]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
+  outline:
+    label: Add a derived outline
+    about: Draws the outline ring in a colour derived from the picture itself (its dominant saturated hue, made very dark). No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [derived-outline]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
+  shade-steps:
+    label: Shade steps
+    about: Emits one darker and one lighter step per colour the picture uses (for lighting and hit-flash versions of map art), and makes the lighter-step picture. No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [shade-steps]
     inputs: picture
     fields:
     - name: image
@@ -725,11 +866,14 @@ actions:
     - name: role
       kind: role
       label: Checklist role
+      ask: What to check it against
       required: true
     - name: workflow
       kind: path
       label: Still workflow
       required: true
+      advanced: true
     - name: out
       kind: path
       label: Patched workflow out
+      advanced: true

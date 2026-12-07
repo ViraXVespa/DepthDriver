@@ -110,6 +110,11 @@ export async function checkerMissSheet({ sid, stepId, image, checks, clauses }) 
   let said = "";
   const box = h("textarea", { class: "note-input", rows: "4", maxlength: "2000",
     placeholder: "What did the checker get wrong?" });
+  // The findings log's other rows, all optional: where the fix belongs (the owning
+  // layer), what the fix is, and whether it was checked again afterwards.
+  const layerBox = h("input", { class: "note-input", maxlength: "200", placeholder: "For example: the picture itself, the checklist, the prompt" });
+  const fixBox = h("input", { class: "note-input", maxlength: "500", placeholder: "What fixes it, if you know" });
+  const reverifiedBox = h("input", { type: "checkbox" });
   const seen = new Set();
   const traitOf = (c) => checkTrait(c, clauses);
   const pick = (btn, value, saidText) => {
@@ -138,6 +143,8 @@ export async function checkerMissSheet({ sid, stepId, image, checks, clauses }) 
     if (stepId) loc.step_id = stepId;
     if (image) loc.image = image;
     const res = await post("/feedback", { kind: "checker-miss", trait, checker_said: said || undefined,
+      layer: layerBox.value.trim() || undefined, fix: fixBox.value.trim() || undefined,
+      reverified: reverifiedBox.checked ? true : undefined,
       words, location: loc, by: app.info.me || undefined });
     if (!res.ok) { showError(res); ev.currentTarget.disabled = false; return; }
     toast("Thanks — the miss is counted");
@@ -152,6 +159,9 @@ export async function checkerMissSheet({ sid, stepId, image, checks, clauses }) 
     h("p", { class: "small muted" }, "Which trait did the checker get wrong?"),
     h("div", { class: "list" }, traitBtns),
     h("label", { class: "field" }, h("span", {}, "What did the checker get wrong?"), box),
+    h("label", { class: "field" }, h("span", {}, "Where does the fix belong? (optional)"), layerBox),
+    h("label", { class: "field" }, h("span", {}, "What fixes it? (optional)"), fixBox),
+    h("label", { class: "check" }, reverifiedBox, h("span", {}, "Checked again after the fix")),
     h("button", { class: "btn primary full", onclick: send }, "Flag the miss"),
     h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Not now"));
 }
@@ -168,6 +178,12 @@ function reportRow(r, onChange) {
     r.kind === "checker-miss" && r.checker_said
       ? h("p", { class: "small muted" }, `Checker said: ${r.checker_said}`) : null,
     h("p", {}, r.words),
+    r.kind === "checker-miss" && r.layer
+      ? h("p", { class: "small" }, `Fix belongs in: ${r.layer}`) : null,
+    r.kind === "checker-miss" && r.fix
+      ? h("p", { class: "small" }, `Fix: ${r.fix}`) : null,
+    r.kind === "checker-miss" && r.reverified != null
+      ? h("p", { class: "small muted" }, r.reverified ? "Checked again after the fix: yes" : "Checked again after the fix: not yet") : null,
     seen
       ? h("p", { class: "small muted" }, `Seen by ${r.seen_by || "someone"}${r.seen_at ? " · " + when(r.seen_at) : ""}`)
       : h("button", { class: "btn full", onclick: async (ev) => {

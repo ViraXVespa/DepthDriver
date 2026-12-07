@@ -6,19 +6,14 @@ import { app, command, go } from "./state.js";
 import { choose, errorBox, h, haptic, showError, toast, when } from "./ui.js";
 import { checkCard } from "./views_subject.js";
 import { checkerMissSheet } from "./views_feedback.js";
+import { adjustControl, buildForm } from "./form.js";
+import { missingMessage } from "./form_plan.js";
 import {
   actionLabel, details, gateText, guarded, human, loadSubject, notReady, PICTURE_STATE, pictureName, techRows, VIEW_WORD,
 } from "./subject_ui.js";
 
 const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
 const picHref = (sid, step, path) => (step ? `#/s/${sid}/step/${step}/pic?path=${encodeURIComponent(path)}` : `#/s/${sid}/pic?path=${encodeURIComponent(path)}`);
-const SETTINGS = [
-  ["seed", "Variation number", "The same number gives the same picture again."],
-  ["strength", "How much it may change", "0 keeps it, 1 redraws it."],
-  ["steps", "Detail passes", "More is slower and more detailed."],
-  ["width", "Width", "Pixels."],
-  ["height", "Height", "Pixels."],
-];
 
 // ---- big picture -------------------------------------------------------------------
 export async function picture({ params, query }) {
@@ -148,36 +143,34 @@ export async function adjust({ params, query }) {
   };
   const mine = overrides[stepId] || {};
   const open = s.available && s.status !== "done";
-  const prompt = h("textarea", { rows: 4, disabled: !open }); prompt.value = mine.prompt ?? std.prompt;
-  const negative = h("textarea", { rows: 2, disabled: !open, placeholder: "Nothing" }); negative.value = mine.negative ?? std.negative;
-  const ins = Object.fromEntries(SETTINGS.map(([k]) => {
-    const el = h("input", { type: "number", step: "any", placeholder: "Automatic", disabled: !open });
-    if ((mine.settings || {})[k] !== undefined) el.value = mine.settings[k];
-    return [k, el];
-  }));
+  // The panel is built from the catalog's DD input declarations (app.info.adjust_fields):
+  // text fields are the step's prompt and negative, number fields its settings.
+  const fields = app.info.adjust_fields || [];
+  const texts = {}, numbers = {};
+  for (const f of fields) {
+    const c = adjustControl(f, { value: f.in === "settings" ? (mine.settings || {})[f.name] ?? "" : mine[f.name] ?? std[f.name] ?? "", disabled: !open, onInput: () => drawChanges() });
+    (f.in === "settings" ? numbers : texts)[f.name] = { f, ...c };
+  }
   // Regenerating a picture offers its recorded seed here, so the same number can be reused by hand.
   const fromPic = query.from ? (stills || []).find((x) => x.path === query.from) : null;
-  if (fromPic && fromPic.seed != null && (mine.settings || {}).seed === undefined) ins.seed.value = fromPic.seed;
+  if (fromPic && fromPic.seed != null && (mine.settings || {}).seed === undefined && numbers.seed) numbers.seed.input.value = fromPic.seed;
   const changes = h("div");
   let saveBtn = null;
   const collect = () => {
     const out = { step: stepId, settings: {} };
-    if (prompt.value.trim() !== std.prompt.trim()) out.prompt = prompt.value.trim();
-    if (negative.value.trim() !== std.negative.trim()) out.negative = negative.value.trim();
-    for (const [k, el] of Object.entries(ins)) if (el.value !== "") out.settings[k] = Number(el.value);
+    for (const [k, c] of Object.entries(texts)) if (c.get().trim() !== (std[k] || "").trim()) out[k] = c.get().trim();
+    for (const [k, c] of Object.entries(numbers)) if (c.get() !== "") out.settings[k] = Number(c.get());
     return out;
   };
   const drawChanges = () => {
     const c = collect();
     const rows = [];
-    if (c.prompt !== undefined) rows.push(["Description", "changed"]);
-    if (c.negative !== undefined) rows.push(["What to avoid", c.negative || "cleared"]);
-    for (const [k, label] of SETTINGS) if (c.settings[k] !== undefined) rows.push([label, String(c.settings[k])]);
+    for (const [k, t] of Object.entries(texts)) if (c[k] !== undefined) rows.push([k === "prompt" ? "Description" : t.f.label, k === "prompt" ? "changed" : c[k] || "cleared"]);
+    for (const [k, n] of Object.entries(numbers)) if (c.settings[k] !== undefined) rows.push([n.f.label, String(c.settings[k])]);
     changes.replaceChildren(rows.length ? h("ul", { class: "small" }, rows.map(([a, b]) => h("li", {}, h("b", {}, a + ": "), b))) : h("p", { class: "small muted" }, "Nothing changed. The standard settings are used."));
     // Save only lights up once something actually changed.
     if (saveBtn) saveBtn.disabled = !rows.length;
   };
-  for (const el of [prompt, negative, ...Object.values(ins)]) el.addEventListener("input", drawChanges);
   drawChanges();
   const tags = pool && pool.ok ? (pool.data.tags || []) : [];
   const lockLoras = ((p.loras || {})[doc.type] || []);
@@ -186,11 +179,12 @@ export async function adjust({ params, query }) {
       ? [h("p", { class: "small muted" }, "These reach a run when the model setup it uses takes a LoRA."),
         h("ul", { class: "small" }, lockLoras.map((l) => h("li", {}, `${l.name} at ${l.strength}`)))]
       : h("p", { class: "small muted" }, "No LoRAs in the style lock. Add one near the model picker on the Build page."));
-  const tagChips = tags.length ? h("div", { class: "card" }, h("b", {}, "Tags to use"),
+  const promptInput = (texts.prompt || {}).input;
+  const tagChips = tags.length && promptInput ? h("div", { class: "card" }, h("b", {}, "Tags to use"),
     h("p", { class: "small muted" }, "From this subject and what it links to. Tap one to add it to the description."),
     h("div", { class: "row" }, tags.map((t) => h("button", { class: "chip", title: `from ${t.name}`, onclick: () => {
-      if (prompt.disabled) return;
-      if (!prompt.value.includes(t.tag)) prompt.value = (prompt.value.trim() + " " + t.tag).trim();
+      if (promptInput.disabled) return;
+      if (!promptInput.value.includes(t.tag)) promptInput.value = (promptInput.value.trim() + " " + t.tag).trim();
       drawChanges();
     } }, t.tag)))) : null;
   const err = h("div");
@@ -210,12 +204,10 @@ export async function adjust({ params, query }) {
   }
   const node = h("div", {},
     h("p", { class: "small muted" }, `These settings apply to new pictures on ${s.label} for ${doc.name} only.`),
-    h("label", { class: "field" }, h("span", {}, "Describe what to make"), prompt),
-    tagChips,
-    h("label", { class: "field" }, h("span", {}, "What to avoid"), negative),
-    loraCard,
+    fields.filter((f) => f.in !== "settings").flatMap((f) => [texts[f.name].el,
+      f.name === "prompt" ? tagChips : null, f.name === "negative" ? loraCard : null]),
     h("details", { class: "card" }, h("summary", {}, "More settings"),
-      SETTINGS.map(([k, label, hint]) => h("label", { class: "field" }, h("span", {}, label), ins[k], h("small", { class: "muted" }, hint)))),
+      fields.filter((f) => f.in === "settings").map((f) => numbers[f.name].el)),
     h("div", { class: "card" }, h("b", {}, "What changed"), changes),
     err,
     open ? [
@@ -258,64 +250,21 @@ export async function action({ params, query }) {
   const from = data.stills.find((x) => x.path === query.from);
   const stepData = ((doc.sections || {})[stepId] || {}).data || {};
   const clips = stepData.clips || [];
-  // Make Wang tileset starts from the first row of the step's Wang tilesets table.
-  const prefill = (cmd === "wang" && (stepData.wang || [])[0]) || {};
-  const start = (f) => prefill[f.name] ?? f.default ?? "";
-  const visible = [], advanced = [], read = {};
-  for (const f of spec.fields) {
-    if (f.kind === "still" || f.kind === "glb") {
-      const opts = pool(f.kind);
-      let chosen = from && (from.kind === "mesh") === (f.kind === "glb") && f.required ? from.path : "";
-      const grid = h("div", { class: "thumbs pick" });
-      const draw = () => grid.replaceChildren(...(opts.length ? opts.map((x) => h("button", { class: "thumb " + (x.path === chosen ? "chosen" : ""), onclick: () => { chosen = chosen === x.path ? "" : x.path; draw(); } },
-        x.kind === "mesh" ? h("div", { class: "glbmark" }, "3D") : h("img", { src: fileUrl(x.path, x.mtime), alt: "picture" }),
-        x.view ? h("span", { class: "view-tag" }, VIEW_WORD[x.view]) : null,
-        x.mtime ? h("span", { class: "view-tag", style: { left: "4px", right: "auto", top: "auto", bottom: "4px" } }, when(x.mtime)) : null)) : [h("p", { class: "muted small" }, "Nothing to pick yet.")]));
-      draw();
-      read[f.name] = () => chosen;
-      const label = f.kind === "glb" ? "Which 3D model" : f.required ? "Which picture" : `${human(f.name)} picture (optional)`;
-      (f.required || cmd !== "body" ? visible : advanced).push(h("div", { class: "field" }, h("span", {}, label), grid));
-    } else if (f.kind === "role") {
-      const sel = h("select", {}, h("option", { value: "" }, f.required ? "Pick one" : "Automatic"), (app.info.roles || []).map((r) => h("option", { value: r }, human(r))));
-      if (from && from.view && ["front", "side", "back"].includes(from.view)) {
-        const guess = (app.info.roles || []).find((r) => r.endsWith(`-${from.view}`));
-        if (guess) sel.value = guess;
-      }
-      // Each checklist role says what it wants in plain words; show that line
-      // under the picker instead of leaving the bare role name to speak for itself.
-      const about = h("small", { class: "help" });
-      const drawAbout = () => { about.textContent = (app.info.role_about || {})[sel.value] || ""; };
-      sel.addEventListener("change", drawAbout);
-      drawAbout();
-      read[f.name] = () => sel.value;
-      visible.push(h("label", { class: "field" }, h("span", {}, "What to check it against"), sel, about));
-    } else if (f.kind === "int") {
-      const el = h("input", { type: "number", value: f.default ?? "" });
-      read[f.name] = () => (el.value ? Number(el.value) : null);
-      visible.push(h("label", { class: "field" }, h("span", {}, f.name === "turns" ? "How many tries" : f.label), el));
-    } else if (f.kind === "text") {
-      const change = ["edit", "variant"].includes(cmd);
-      const el = h(change ? "textarea" : "input", { type: "text", placeholder: change ? "Say what should change" : "", value: start(f) });
-      read[f.name] = () => el.value.trim();
-      visible.push(h("label", { class: "field" }, h("span", {}, change ? "What should change?" : f.label + (f.required ? "" : " (optional)")), el));
-    } else if (f.kind === "choice" || f.kind === "clip") {
-      const opts = f.kind === "clip" ? clips : f.options || [];
-      const sel = h("select", {}, h("option", { value: "" }, "Pick one"), opts.map((o) => h("option", { value: o }, (f.labels || {})[o] || human(o))));
-      if (f.kind === "choice" && opts.includes(String(start(f)))) sel.value = String(start(f));
-      const firstMissing = f.kind === "clip" ? opts.find((c) => !data.stills.some((x) => x.step === stepId && x.clip === c && x.state === "approved")) : null;
-      if (firstMissing) sel.value = firstMissing;
-      read[f.name] = () => sel.value;
-      visible.push(h("label", { class: "field" }, h("span", {}, f.kind === "clip" ? "Which animation" : f.label), opts.length ? sel : h("p", { class: "muted small" }, "List the clips on this step first.")));
-    } else if (f.name === "workflow" && cmd !== "correct") {
-      // The step's default recipe fills this in; nothing to ask.
-    } else if (f.kind === "path" || f.kind === "str") {
-      const dflt = f.name === "out" && cmd === "frame" ? `${app.info.wip_root}/gen/${sid}-framed-${Date.now().toString(36)}.png` : f.default || "";
-      const el = h("input", { type: "text", value: dflt });
-      read[f.name] = () => el.value.trim();
-      advanced.push(h("label", { class: "field" }, h("span", {}, f.label + (f.required ? " (needed)" : "")), el));
-    }
-  }
-  const needsAdvanced = spec.fields.some((f) => (f.kind === "path" || f.kind === "str") && f.required && !(f.name === "out" && cmd === "frame") && !(f.name === "workflow" && cmd !== "correct"));
+  // The whole form comes from the action's catalog fields: one generic builder
+  // (form.js) renders each declared field; the catalog says what is asked, in
+  // which group, and with what starting value (prefill_from names the step-data
+  // table whose first row pre-fills the fields, e.g. a Wang tilesets table).
+  const { plan, visible, advanced, read } = buildForm(spec.fields, {
+    prefill: (spec.prefill_from && (stepData[spec.prefill_from] || [])[0]) || {},
+    from: from ? { path: from.path, kind: from.kind === "mesh" ? "mesh" : "still" } : null,
+    fromView: from && from.view && ["front", "side", "back"].includes(from.view) ? from.view : "",
+    roles: app.info.roles || [],
+    clips,
+    firstMissingClip: clips.find((c) => !data.stills.some((x) => x.step === stepId && x.clip === c && x.state === "approved")) || "",
+    pools: { still: pool("still"), mesh: pool("glb") },
+    wip: app.info.wip_root, subject: sid, stamp: Date.now().toString(36),
+  });
+  const needsAdvanced = plan.some((p) => p.group === "advanced" && p.required && !p.value);
   const gate = (cmd === "body" || cmd === "mesh") ? data.gates[cmd] : null;
   const blocked = gate && !gate.ok;
   const adjusted = Object.keys((data.overrides || {})[stepId] || {}).length > 1;
@@ -324,9 +273,8 @@ export async function action({ params, query }) {
   run.onclick = async () => {
     const args = {};
     for (const [k, r] of Object.entries(read)) { const v = r(); if (v !== "" && v !== null && v !== false) args[k] = v; }
-    const missing = spec.fields.filter((f) => f.required && !args[f.name] && !(f.name === "workflow" && cmd !== "correct"));
-    if (missing.length) return err.replaceChildren(errorBox({ error: missing.some((f) => ["still", "glb", "choice", "clip"].includes(f.kind)) ? "Pick one first." : missing.some((f) => f.kind === "role") ? "Pick what to check it against."
-      : missing.some((f) => f.kind === "text") ? `Fill in ${missing.filter((f) => f.kind === "text").map((f) => f.label.toLowerCase()).join(" and ")}.` : "Something is missing. Open Details." }));
+    const missing = missingMessage(spec.fields, args);
+    if (missing) return err.replaceChildren(errorBox({ error: missing }));
     run.disabled = true;
     const job = await jobs.start(cmd, sid, args, { step: stepId });
     run.disabled = false;

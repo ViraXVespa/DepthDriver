@@ -82,8 +82,10 @@ class TestBrickRegistry(unittest.TestCase):
                          "label": "Layered paper-doll", "about": "Pieces on one pose.",
                          "steps": [{"id": "pieces"}, {"id": "offsets"}]})
             found = bricks.list_bricks(tmp)
-            self.assertEqual([b["id"] for b in found["bricks"]], ["paperdoll"])
-            row = found["bricks"][0]
+            game = [b for b in found["bricks"] if b["source"] == "game"]
+            self.assertEqual([b["id"] for b in game], ["paperdoll"])
+            self.assertEqual(found["bricks"][0]["id"], "paperdoll")  # game bricks are found first
+            row = game[0]
             self.assertEqual(row["source"], "game")
             self.assertEqual(row["path"], "depthdriver/bricks/paperdoll/brick.yaml")
             self.assertEqual(row["version"], "1.2.0")
@@ -96,14 +98,20 @@ class TestBrickRegistry(unittest.TestCase):
             self._brick(tmp, "depthdriver/bricks/good/brick.yaml",
                         {"schema": NEW_SCHEMA, "id": "good", "label": "Good"})
             found = bricks.list_bricks(tmp)
-            self.assertEqual([b["id"] for b in found["bricks"]], ["good"])
+            game = [b for b in found["bricks"] if b["source"] == "game"]
+            self.assertEqual([b["id"] for b in game], ["good"])
             self.assertEqual(len(found["broken"]), 1)
             self.assertEqual(found["broken"][0]["path"], "depthdriver/bricks/broken/brick.yaml")
             self.assertIn("unknown brick schema", found["broken"][0]["problem"])
 
-    def test_no_bricks_dir_is_an_empty_list(self):
+    def test_no_bricks_dir_lists_only_the_builtin_bricks(self):
+        # the shipped layout cleanup bricks (the first real bricks) are
+        # always listed; a game with no bricks of its own adds none
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual(bricks.list_bricks(tmp), {"bricks": [], "broken": []})
+            found = bricks.list_bricks(tmp)
+            self.assertTrue(found["bricks"])
+            self.assertTrue(all(b["source"] == "builtin" for b in found["bricks"]))
+            self.assertEqual(found["broken"], [])
 
     def test_old_spelling_lists_in_the_new_name(self):
         with tempfile.TemporaryDirectory() as tmp:
