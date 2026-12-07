@@ -354,11 +354,21 @@ class Watcher:
             self.progress(f"smoke watch: running {case.id} — {case.label} "
                           f"({len(owed)} owed)")
             self.guard.begin_case()
-            outcome = runner_mod.run_cases([case], client=self.tracked,
-                                           ledger_file=self.ledger_file, wait_s=0,
-                                           progress=self.progress,
-                                           scratch_base=self.scratch_base,
-                                           cancelled=self.guard.cancelled)
+            try:
+                outcome = runner_mod.run_cases([case], client=self.tracked,
+                                               ledger_file=self.ledger_file, wait_s=0,
+                                               progress=self.progress,
+                                               scratch_base=self.scratch_base,
+                                               cancelled=self.guard.cancelled)
+            except Exception as exc:
+                # A case whose setup itself failed (a scratch game that
+                # would not build, a store that would not open) must not
+                # kill the watch: report it, re-gate, and move on. The
+                # case recorded nothing, so it stays owed.
+                self.progress(f"smoke watch: {case.id} could not run "
+                              f"({type(exc).__name__}: {exc}); the watch goes on")
+                need_gate = True
+                continue
             ran += 1
             rows = outcome["results"]
             row = rows[0] if rows else {}
