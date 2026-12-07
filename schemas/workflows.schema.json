@@ -11,6 +11,58 @@
     "schema": {
       "const": "dd.workflows/1"
     },
+    "inputs": {
+      "type": "object",
+      "description": "Every DD:<input> a workflow can take, declared once. adjust: true puts it on the studio's adjust panel, in this order; the studio builds that form from these declarations.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "kind",
+          "label"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "long",
+              "text",
+              "number",
+              "picture",
+              "mesh",
+              "save"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "help": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number"
+          },
+          "float": {
+            "type": "boolean"
+          },
+          "adjust": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
     "workflows": {
       "type": "array",
       "items": {
