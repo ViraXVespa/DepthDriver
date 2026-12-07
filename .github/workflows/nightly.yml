@@ -27,21 +27,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
       - run: pip install -r requirements.txt
       - name: OpenCV extra (the image tools that need it; a test also covers it missing)
         run: pip install "opencv-python-headless>=4.8"
-      - name: ffmpeg and Tesseract (optional programs; their tests skip without them, and other tests cover them missing)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg tesseract-ocr
+      - name: ffmpeg and Tesseract (cached system packages)
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: ffmpeg tesseract-ocr
+          version: 1.0
       - name: Full checks
         run: python tools/check_pr.py --full
 
-  e2e:
+  # The two e2e suites run as separate jobs, side by side (as in ci.yml).
+  e2e-minigame:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Cache pip downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-3.13-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-3.13-
       - run: pip install -r requirements.txt playwright
       - name: Cache Playwright Chromium
         uses: actions/cache@v4
@@ -53,6 +67,34 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Phone e2e, practice mode, fake game
         run: python tests/e2e/e2e.py --shots e2e-shots/minigame
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-shots-minigame
+          path: e2e-shots/minigame
+
+  e2e-starter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Cache pip downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-3.13-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: pip-${{ runner.os }}-3.13-
+      - run: pip install -r requirements.txt playwright
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements.txt') }}
+          restore-keys: playwright-${{ runner.os }}-
+      - name: Install Chromium (a cache hit makes the download a no-op)
+        run: python -m playwright install --with-deps chromium
       - name: Phone e2e, practice mode, starter types from dd init
         run: |
           DD_HOST_FILE="$RUNNER_TEMP/host.toml" python dd.py init "$RUNNER_TEMP/starter" --name "Starter"
@@ -60,12 +102,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-shots
-          path: e2e-shots/
+          name: e2e-shots-starter
+          path: e2e-shots/starter
 
   report:
-    needs: [test, e2e]
-    if: always() && (needs.test.result != 'success' || needs.e2e.result != 'success')
+    needs: [test, e2e-minigame, e2e-starter]
+    if: always() && (needs.test.result != 'success' || needs.e2e-minigame.result != 'success' || needs.e2e-starter.result != 'success')
     runs-on: ubuntu-latest
     permissions:
       issues: write
