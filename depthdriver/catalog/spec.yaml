@@ -489,6 +489,38 @@ items:
     unrendered, now renders as the checkbox its declaration describes.
   milestone: M10
   roadmap_only: true
+- id: workflow-variants
+  title: "Generated API-format workflow variants + DD: input builder test"
+  needs: none
+  area: foundations
+  priority: medium
+  status: done
+  want: >-
+    The thank-you-repos audit 2026-12-06 §8 lists the SpriteKiln leftover:
+    workflows generated from code, scoped to generating the API-format
+    workflow variants, plus a builder test ("every DD: input in the catalog
+    reaches a node") as a dd check guard. SpriteKiln is GPL v3.0 — the idea
+    only; everything here is DepthDriver's own code. Done 2026-12-06 (this
+    PR): depthdriver.comfy.variants builds each catalog workflow's
+    API-format variant deterministically from its saved UI-format file
+    (the same to_api conversion the runner already performs at submit
+    time, with unfilled picture slots kept so every input stays in the
+    graph), writes the checked variants to workflows/api/<id>.json as a
+    cache, and dd check fails in plain words naming the workflow and the
+    input when a declared DD: input does not reach a node in the
+    generated graph (no node takes it, it is dropped in conversion, its
+    setting is missing, or its node is left dangling), or when a variant
+    file is missing or stale. No runtime path changed: the runner still
+    converts at submit time; the variants are the guard and the cache.
+    The guard caught one real dangling input on its first run:
+    tile-seamless's DD:width/DD:height reach its Scale node, but the
+    saved file's SaveImage node pointed at the decode link instead of
+    the scale link, so the scaled picture was never saved and the
+    scale was bypassed at submit time too; the saved file's link is
+    fixed in this PR (the one input/link mismatch in the shipped
+    workflows).
+  milestone: M10
+  roadmap_only: true
 - id: hold-to-edit
   title: Hold to edit
   needs: none
