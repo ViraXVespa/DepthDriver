@@ -608,14 +608,30 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(stills[0]["ask"]["pictures"], [])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
-        self.assertTrue(all(r["ask"] == edits[0]["ask"] for r in edits))
-        self.assertEqual(edits[0]["ask"]["prompt"], cases_mod.EDIT_PROMPT)
-        self.assertEqual(edits[0]["ask"]["pictures"], ["card"])
-        self.assertNotEqual(stills[0]["ask"], edits[0]["ask"])
+        # The edit kind carries three asks, one per mechanism: the
+        # instruction editors share theirs, the SD repaints share theirs
+        # (identical rows where the working size matches), and Krea's
+        # reference generation stands alone — the page groups by the
+        # ask itself, so each mechanism's rows group together.
+        instruction = rows["qwen-int8-edit"]["ask"]
+        self.assertEqual(instruction["prompt"], cases_mod.EDIT_PROMPT)
+        self.assertEqual(instruction["pictures"], ["card"])
+        self.assertEqual(rows["klein-base-4b-edit"]["ask"], instruction)
+        self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
+        repaint = rows["sdxl-edit"]["ask"]
+        self.assertEqual(repaint["prompt"], cases_mod.REPAINT_PROMPT)
+        self.assertEqual(rows["sd3-edit"]["ask"], repaint)
+        self.assertEqual(rows["sd15-edit"]["ask"]["prompt"], cases_mod.REPAINT_PROMPT)
+        krea = rows["krea2-turbo-edit"]["ask"]
+        self.assertEqual(krea["prompt"], cases_mod.KREA_REF_PROMPT)
+        self.assertEqual(krea["pictures"], ["silhouette"])
+        self.assertNotEqual(stills[0]["ask"], instruction)
+        self.assertNotEqual(repaint, instruction)
+        self.assertNotEqual(krea, instruction)
         # Unique in its kind: the inpaint ask stands alone.
         inpaint = rows["proportion-fix"]["ask"]
         self.assertEqual(inpaint["mask"], "mask")
-        self.assertNotEqual(inpaint, edits[0]["ask"])
+        self.assertNotEqual(inpaint, instruction)
         self.assertTrue(all(r["ask"] is None for r in cov["actions"]))
 
     def test_missing_workflows_have_no_case(self):
