@@ -250,6 +250,12 @@ export async function action({ params, query }) {
   const from = data.stills.find((x) => x.path === query.from);
   const stepData = ((doc.sections || {})[stepId] || {}).data || {};
   const clips = stepData.clips || [];
+  // A panels step (needs: panels) names its panels in the step's table; the
+  // generate form's panel picker offers them, starting from the first panel
+  // with no approved picture yet — the same shape as the clip picker.
+  const panelRows = s.needs.includes("panels") ? (stepData.panels || []).filter((r) => r && r.id) : [];
+  const panels = panelRows.map((r) => ({ value: String(r.id), label: `${r.id} — ${String(r.description || "").slice(0, 48)}` }));
+  const firstMissingPanel = (panels.find((p) => !data.stills.some((x) => x.step === stepId && x.panel === p.value && x.state === "approved")) || {}).value || "";
   // The whole form comes from the action's catalog fields: one generic builder
   // (form.js) renders each declared field; the catalog says what is asked, in
   // which group, and with what starting value (prefill_from names the step-data
@@ -261,6 +267,8 @@ export async function action({ params, query }) {
     roles: app.info.roles || [],
     clips,
     firstMissingClip: clips.find((c) => !data.stills.some((x) => x.step === stepId && x.clip === c && x.state === "approved")) || "",
+    panels,
+    firstMissingPanel,
     pools: { still: pool("still"), mesh: pool("glb") },
     wip: app.info.wip_root, subject: sid, stamp: Date.now().toString(36),
   });

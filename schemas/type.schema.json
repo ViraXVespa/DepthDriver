@@ -216,7 +216,8 @@
                   "enum": [
                     "pictures",
                     "mesh",
-                    "clips"
+                    "clips",
+                    "panels"
                   ]
                 }
               },

@@ -88,6 +88,20 @@ def wanted_clips(row: dict, data: dict) -> list[str]:
     return [str(c) for c in ((data or {}).get("clips") or [])]
 
 
+def wanted_panels(row: dict, data: dict) -> list[str]:
+    """The panel ids a panels step's table names, in row order: each row is one
+    picture the step must hold approved before it can finish (story scenes,
+    docs/design/story-scenes.md). Rows without an id name nothing."""
+    if not any(fd["key"] == "panels" for fd in row["fields"]):
+        return []
+    out: list[str] = []
+    for r in (data or {}).get("panels") or []:
+        pid = r.get("id") if isinstance(r, dict) else None
+        if pid and str(pid) not in out:
+            out.append(str(pid))
+    return out
+
+
 def _has_facet_text(facets: dict | None) -> bool:
     """Written content in a facet (lore text, a tag) counts as a step's content too:
     a writing-only subject's step is not empty when its facets hold words."""
@@ -126,6 +140,11 @@ def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None
         lack = [c for c in wanted_clips(row, data) if c not in have]
         if lack:
             return "no_clips", lack
+    if "panels" in row["needs"]:
+        have = {s.get("panel") for s in approved if s.get("kind") == "still"}
+        lack = [p for p in wanted_panels(row, data) if p not in have]
+        if lack:
+            return "no_panels", lack
     return None, []
 
 

@@ -1737,6 +1737,15 @@
             "name": "count",
             "options": null,
             "required": false
+          },
+          {
+            "ask": "Which panel",
+            "default": null,
+            "kind": "panel",
+            "label": "Panel",
+            "name": "panel",
+            "options": null,
+            "required": false
           }
         ],
         "gpu": true,
