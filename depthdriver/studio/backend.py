@@ -460,6 +460,85 @@ class Backend:
 
         return smoke_ledger.load()
 
+    # ---- smoke notes: a person's comments and flags on smoke results ---------
+    def _smoke_notes_doc(self) -> dict:
+        """The smoke notes document: comments and flags a person left on
+        smoke results. A store of its own beside the ledger — the ledger is
+        machine proof and stays machine-written; this is human judgment in
+        its own words (see depthdriver/smoke/notes.py)."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        try:
+            return smoke_notes.load()
+        except ValueError as exc:
+            raise ApiError(500, f"The smoke notes file is damaged: {exc}") from None
+
+    def _save_smoke_notes_doc(self, doc: dict) -> dict:
+        from depthdriver.smoke import notes as smoke_notes
+
+        return smoke_notes.save(doc)
+
+    def _smoke_case(self, case_id: str) -> None:
+        from depthdriver.smoke import cases as smoke_cases
+
+        if not any(c.id == case_id for c in smoke_cases.derive_cases()):
+            raise ApiError(404, f"no smoke case called {case_id}")
+
+    def _smoke_note(self, doc: dict, case_id: str, note_id: str) -> dict:
+        from depthdriver.smoke import notes as smoke_notes
+
+        note = next((n for n in smoke_notes.for_case(doc, case_id)
+                     if n.get("id") == note_id), None)
+        if note is None:
+            raise ApiError(404, "no such note on this case")
+        return note
+
+    def smoke_note_add(self, case_id: str, body: dict) -> dict:
+        """Leave a comment on one case's current result, optionally flagged
+        ("this needs a look"). The note snapshots the run it was made on,
+        so it stays about that run when the case runs again."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        entry = (self._smoke_doc().get("cases") or {}).get(case_id)
+        try:
+            note = smoke_notes.add(doc, case_id, str(body.get("text") or ""),
+                                   flagged=bool(body.get("flagged")),
+                                   by=str(body.get("by") or who() or "") or None,
+                                   entry=entry)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+
+    def smoke_note_edit(self, case_id: str, note_id: str, body: dict) -> dict:
+        """Change a note's words or lift/set its flag. What run it was made
+        on, and when, never change."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        self._smoke_note(doc, case_id, note_id)
+        try:
+            note = smoke_notes.edit(doc, case_id, note_id,
+                                    text=(str(body["text"]) if body.get("text") is not None else None),
+                                    flagged=(bool(body["flagged"]) if body.get("flagged") is not None else None))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"note": note, "notes": smoke_notes.for_case(doc, case_id)}
+
+    def smoke_note_delete(self, case_id: str, note_id: str) -> dict:
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        self._smoke_note(doc, case_id, note_id)
+        smoke_notes.remove(doc, case_id, note_id)
+        self._save_smoke_notes_doc(doc)
+        return {"notes": smoke_notes.for_case(doc, case_id)}
+
     def smoke(self) -> dict:
         """The Smoke page: this machine's live smoke ledger read as coverage —
         the same record `dd smoke` writes and the MCP smoke_coverage tool
@@ -496,13 +575,13 @@ class Backend:
         from depthdriver.smoke import cases as smoke_cases
         from depthdriver.smoke import coverage as smoke_coverage
 
-        cov = smoke_coverage.coverage(doc)
+        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc())
 
         def rows(rs: list[dict]) -> list[dict]:
             return [{**r, "entry": self._smoke_entry(r.get("entry"))} for r in rs]
 
         counts = cov["counts"]
-        return {"simulated": self.simulated, "counts": counts,
+        return {"simulated": self.simulated, "counts": counts, "flagged": cov["flagged"],
                 "covered": counts.get("pass", 0),
                 "total": len(cov["workflows"]) + len(cov["actions"]),
                 "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
@@ -1717,14 +1796,24 @@ class Backend:
                 new.append(plan.dest)
             for p in new:
                 made.append(p)
-                used.append({"path": self.rel(p), "seed": plan.used.get("seed"),
-                             "settings": {k: v for k, v in plan.used.items() if k != "seed"}})
+                used.append(self._used_entry(plan, p))
         job.check_cancel()
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(subject_id, made, job,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used}
+
+    def _used_entry(self, plan, path: Path) -> dict:
+        """One made thing's record in a job result: where it is, the seed and
+        settings that actually reached the workflow — and the prompt that was
+        composed and sent, verbatim, with the workflow that ran. The smoke
+        runner keeps this as the run's request, so a kept result can be
+        judged against what was actually asked, not what the recipe says."""
+        return {"path": self.rel(path), "seed": plan.used.get("seed"),
+                "settings": {k: v for k, v in plan.used.items() if k != "seed"},
+                "prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
+                "workflow": plan.workflow.get("id")}
 
     # ---- tiles (M6) -----------------------------------------------------------------
 
@@ -1779,8 +1868,7 @@ class Backend:
         piece = str(args.get("kind") or "")
         material = next((str(r["name"]) for r in fields.get("tiles") or []
                          if isinstance(r, dict) and str(r.get("piece") or "") == piece and r.get("name")), None)
-        used = [{"path": self.rel(p), "seed": plan.used.get("seed"),
-                 "settings": {k: v for k, v in plan.used.items() if k != "seed"}} for p in new]
+        used = [self._used_entry(plan, p) for p in new]
         return {"ok": True, "outs": [self.rel(p) for p in new], "seam": seam,
                 "added": self.register(subject_id, new, job, extra={"material": material} if material else None,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
@@ -1977,8 +2065,17 @@ class Backend:
         preview_path = folder / f"{tag}-preview.png"
         wang.preview_tiles(kind, tiles).save(preview_path)
         job.emit("log", f"wang {kind}: {len(tiles)} tile(s) at {size}px from {first_name} and {second_name} (seed {seed})")
+        # Every painted tile was sent the same composed request (one seed, one
+        # adjust text), so the last tile's plan stands for all of them. The
+        # seamless kind sends nothing — Python scales the material itself —
+        # so it has no request to record.
+        used = []
+        if kind != "seamless":
+            used = [{"seed": seed, "settings": {"size": size},
+                     "prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
+                     "workflow": plan.workflow.get("id")}]
         out: dict = {"ok": True, "kind": kind, "tiles": len(tiles), "columns": tileset.LAYOUT[kind][1],
-                     "size": size, "layout": layout, "seed": seed,
+                     "size": size, "layout": layout, "seed": seed, "used": used,
                      "added": self.register(subject_id, [sheet_path, preview_path], job)}
         if layout in ("terrain", "both"):
             tres_path = folder / f"{tag}.tres"
@@ -2758,6 +2855,7 @@ class Backend:
         roles = (self.game.checks.get("roles") or {}) if isinstance(self.game.checks, dict) else {}
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         made: list[Path] = []
+        used: list[dict] = []
         tuned: dict[str, str] = {}
         front: Path | None = None
         for i, row in enumerate(rows):
@@ -2798,6 +2896,7 @@ class Backend:
                 tuned[row["slot"]] = report["status"]
                 final = self.wip() / "review" / f"{subject_id}-{step}-{row['slot']}" / report["image"]
             made.append(final)
+            used.append(self._used_entry(plan, final))
             if row["slot"] == "front":
                 front = final
             job.emit("log", f"smooth {row['slot']}: {final.name} ({tuned.get(row['slot'], 'no checklist role')})")
@@ -2809,7 +2908,7 @@ class Backend:
         paths = made + ([kept] if kept else [])
         return {"ok": kept is not None, "glb": self.rel(kept) if kept else None, "turns": report.get("turns"),
                 "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
-                "tuned": tuned, "added": self.register(subject_id, paths, job)}
+                "tuned": tuned, "used": used, "added": self.register(subject_id, paths, job)}
 
     def _clip_frames(self, subject_id: str, clip: str) -> list[Path]:
         """A clip's rendered frames on disk: <wip>/review/<subject>-<clip>/down-<nn>.png,

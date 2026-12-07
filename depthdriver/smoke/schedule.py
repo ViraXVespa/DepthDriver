@@ -8,12 +8,19 @@ models (VAE, encoders, ControlNet patches), so cases that share everything
 sit next to each other.
 
 The ordering is a pure per-case sort key — a case's place depends only on
-its own footprint and id, never on which other cases are in the batch. That
+its own footprint, its own coverage state and its id, never on which other
+cases are in the batch. That
 is what makes it compose with everything else: any filter (all, missing,
 stale, named) selects a subset, and scheduling the subset gives exactly the
 full order with the other cases removed. An interrupted sweep therefore
 resumes without re-scrambling what is left: the cases still owed come out
 in the same relative order they would have run in originally.
+
+When the caller supplies coverage states, owed-ness comes before model
+grouping: never-run and interrupted cases first (nothing about them is
+proven yet), then failed and stale cases, and only then prompt-redo
+cases — a case whose last run proved the rigging but did not record what
+was asked. A redo never jumps ahead of untested work.
 """
 from __future__ import annotations
 
@@ -25,15 +32,26 @@ def footprint(case) -> tuple[str | None, frozenset]:
     return (case.base, frozenset(m for m in case.models if m != case.base))
 
 
-def _key(case) -> tuple:
+# Owed-ness ranks, when coverage states are supplied: untested work first,
+# work whose last run proved the rigging but recorded no prompt last.
+_STATE_RANK = {"never": 0, "interrupted": 0, "fail": 1, "stale": 2,
+               "no-prompt": 3, "unjudged": 4, "pass": 5, "skipped": 6,
+               "missing": 6, "not-wired": 6, "workflow-only": 6, "uncovered": 6}
+
+
+def _key(case, states: dict | None = None) -> tuple:
     base, aux = footprint(case)
-    return (base or "", tuple(sorted(aux)), case.id)
+    rank = _STATE_RANK.get((states or {}).get(case.id), 0) if states else 0
+    return (rank, base or "", tuple(sorted(aux)), case.id)
 
 
-def schedule(cases: list) -> list:
-    """The cases in run order: grouped by base model, then by auxiliaries,
-    then by id. Deterministic, and stable under taking subsets (see above)."""
-    return sorted(cases, key=_key)
+def schedule(cases: list, states: dict | None = None) -> list:
+    """The cases in run order. Without states: grouped by base model, then
+    by auxiliaries, then by id. With a {case id: coverage state} map, owed
+    states rank first (never-run ahead of prompt-redos — see the module
+    note) and the footprint grouping orders cases inside each rank.
+    Deterministic, and stable under taking subsets (see above)."""
+    return sorted(cases, key=lambda c: _key(c, states))
 
 
 def count_changes(ordered: list) -> dict:
