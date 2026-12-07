@@ -3099,7 +3099,10 @@ class SmokeInputsPage(unittest.TestCase):
         # the absence itself is the record the page words.
         self.assertTrue(row["expects_inputs"])
         self.assertNotIn("inputs", row["entry"])
-        still = next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+        # The contrast row is a plain still, fed nothing. (klein-base-4b
+        # itself no longer serves: its case became multi-reference in the
+        # smoke multi-ref work, so it IS fed pictures now.)
+        still = next(r for r in data["workflows"] if r["id"] == "qwen-int8")
         self.assertFalse(still["expects_inputs"])
 
 
