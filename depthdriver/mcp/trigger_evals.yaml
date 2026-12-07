@@ -1,0 +1,158 @@
+# Trigger evals for the MCP tool descriptions (depthdriver/mcp/evals.py).
+# Format adapted from awesome-gamedev-agent-skills' evals/ (Apache-2.0, the
+# same licence as DepthDriver): typed prompts scored on description-only
+# selection. Types: should (clearly one tool), near-miss (shares keywords
+# with a neighbour but belongs to another), combo (needs two tools),
+# none (no tool fits; expect is empty). Every prompt is a generic pipeline
+# request — no real game's names, art or content.
+schema: dd.trigger-evals/1
+prompts:
+# ---- should: game data -------------------------------------------------
+- {prompt: "Show me the whole record for one subject, every facet of it", type: should, expect: [get]}
+- {prompt: "Fetch several subject records together in a single call, keeping the order I listed them in", type: should, expect: [get_many]}
+- {prompt: "List the summary rows of subjects filtered by type, tag or name", type: should, expect: [find]}
+- {prompt: "Change one facet field on a single subject, like its lore description", type: should, expect: [set]}
+- {prompt: "Apply the same field change to everything a search matches, stopping at the first refusal", type: should, expect: [set_many]}
+- {prompt: "Connect one subject to another subject with a named relation, like drops", type: should, expect: [link]}
+- {prompt: "Show one subject together with all of its neighbours", type: should, expect: [graph]}
+- {prompt: "Turn a markdown file into a lore subject, taking its name from the file's first heading", type: should, expect: [upload_lore]}
+- {prompt: "Have the local model propose tags for one subject that a person can accept, saving nothing yet", type: should, expect: [suggest_tags]}
+- {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
+- {prompt: "Regenerate the data export file holding all subjects, facets and links", type: should, expect: [export_data]}
+# ---- should: catalogs --------------------------------------------------
+- {prompt: "List the actions a step can offer, with their labels and whether each one is wired", type: should, expect: [catalog_actions]}
+- {prompt: "List the saved ComfyUI workflows with their kind, state and how they fit this machine", type: should, expect: [catalog_workflows]}
+- {prompt: "List the game's subject types with their steps and facets", type: should, expect: [catalog_types]}
+- {prompt: "Load a single brick file and show it in the new spelling", type: should, expect: [brick]}
+- {prompt: "List all the bricks available, the game's own first and then the built-in ones", type: should, expect: [bricks]}
+- {prompt: "Show one art style pack given its reference, like pixel-art at version 1", type: should, expect: [pack]}
+- {prompt: "List all the art style packs available, the game's own first and then the shipped ones", type: should, expect: [packs]}
+- {prompt: "Set the game's active style pack, or clear it entirely", type: should, expect: [set_pack]}
+- {prompt: "List every scenario available, including any broken files", type: should, expect: [scenarios]}
+- {prompt: "Show one scenario by its id, together with its resolve report for this game", type: should, expect: [scenario]}
+- {prompt: "Find up to three scenarios matching these words, each with its resolve report", type: should, expect: [find_scenarios]}
+- {prompt: "Apply a scenario: create its subjects and stamp each one with its provenance", type: should, expect: [apply_scenario]}
+# ---- should: build, roadmap, check -------------------------------------
+- {prompt: "Show the Build list as counts and per-section sizes only", type: should, expect: [build]}
+- {prompt: "Show the actual rows inside one section of the Build list", type: should, expect: [build_section]}
+- {prompt: "List the open spec items with their milestone, area, priority and needs", type: should, expect: [roadmap]}
+- {prompt: "Show one spec item in full, exactly as written in the spec file", type: should, expect: [roadmap_item]}
+- {prompt: "Validate the whole game and its catalogs and report the problems, notes and whether it is ok", type: should, expect: [check]}
+# ---- should: jobs -------------------------------------------------------
+- {prompt: "Start a run of one action on one subject, the same way the studio page starts it", type: should, expect: [job_start]}
+- {prompt: "Watch a single run and show its status, stage, progress and new events since a sequence number", type: should, expect: [job]}
+- {prompt: "List all the runs there have been, newest first", type: should, expect: [jobs]}
+- {prompt: "Ask a running job to stop", type: should, expect: [job_cancel]}
+# ---- should: status, marks, verify, feedback ----------------------------
+- {prompt: "Show the Working and Broken marks and their notes, with counts by state", type: should, expect: [status]}
+- {prompt: "Mark a workflow, action or step as working or broken and leave a note with the mark", type: should, expect: [mark]}
+- {prompt: "Delete one note from a mark, by its position in the note list", type: should, expect: [mark_note_delete]}
+- {prompt: "Show the pending Verify checks that nobody has marked Working or Broken yet", type: should, expect: [verify]}
+- {prompt: "List the feedback reports, newest first", type: should, expect: [feedback]}
+- {prompt: "File a new feedback report saying what is wrong and where it happened", type: should, expect: [feedback_report]}
+- {prompt: "Mark a single feedback report as seen", type: should, expect: [feedback_seen]}
+# ---- should: picture tools ----------------------------------------------
+- {prompt: "Tell me a picture's size, its content box, margins and dominant colours", type: should, expect: [img_info]}
+- {prompt: "What colour is the pixel at these coordinates in a picture?", type: should, expect: [img_probe]}
+- {prompt: "Count how many pixels are near a given colour or darker than a limit", type: should, expect: [img_count]}
+- {prompt: "Describe the subject row by row as runs of pixels and their colours", type: should, expect: [img_spans]}
+- {prompt: "Find the elements on a screen picture and check their layout for edges, overlaps and gaps", type: should, expect: [img_regions]}
+- {prompt: "Measure the text contrast ratio inside a box, the WCAG way", type: should, expect: [img_contrast]}
+- {prompt: "Read the text inside a picture and rate how readable it is", type: should, expect: [img_ocr]}
+- {prompt: "Make an edge map or outline view of a picture to prepare it for a vision-model review", type: should, expect: [img_filter]}
+- {prompt: "Draw a labelled coordinate grid over a picture", type: should, expect: [img_gridlines]}
+- {prompt: "Cut out a rectangular box from a picture, optionally enlarged", type: should, expect: [img_crop]}
+- {prompt: "Cut away the empty margins around a picture", type: should, expect: [img_trim]}
+- {prompt: "Add margins around a picture, or place it on a bigger canvas", type: should, expect: [img_pad]}
+- {prompt: "Scale a picture's subject to fit a canvas, centred or standing on the bottom edge", type: should, expect: [img_fit]}
+- {prompt: "Place a cut-out on a canvas exactly like a reference picture, matching its size, body size and position", type: should, expect: ["img_fit-like"]}
+- {prompt: "Keep only the main mass of a cut-out and clear away the small specks", type: should, expect: [img_despeckle]}
+- {prompt: "Mirror a picture from left to right", type: should, expect: [img_flip]}
+- {prompt: "Resize a picture using a named method that is safe for thin lines and exact pixels", type: should, expect: [img_scale]}
+- {prompt: "Apply a soft, crisp or hard edge rule to a picture's transparency", type: should, expect: [img_alpha]}
+- {prompt: "List a picture's dominant colours and how many colours it uses in total", type: should, expect: [img_palette]}
+- {prompt: "Repaint a picture so it only uses colours from a palette, or reduce it to a fixed number of colours", type: should, expect: [img_snap]}
+- {prompt: "Make a normal map from a picture itself, from its silhouette pillow and shading relief", type: should, expect: ["img_normal-map"]}
+- {prompt: "Quantize a sequence of animation frames to one shared palette without flicker, holding each pixel's previous colour within a margin", type: should, expect: ["img_snap-seq"]}
+- {prompt: "Remove only the chroma drift between frames, banded by body height, and never change the lightness", type: should, expect: ["img_colour-lock"]}
+- {prompt: "Recover the real pixel grid of fake pixel art and rebuild it at its true native size", type: should, expect: [img_unfake]}
+- {prompt: "Count and locate the changed pixels between two pictures", type: should, expect: [img_diff]}
+- {prompt: "Make a heat map picture showing what changed between two pictures", type: should, expect: [img_heatmap]}
+- {prompt: "Lay one picture over another at a chosen scale and anchor point", type: should, expect: [img_overlay]}
+- {prompt: "Compare two silhouettes and give a shape overlap score with a red, green and yellow picture", type: should, expect: [img_overlap]}
+- {prompt: "Blend two same-size pictures together as an onion skin", type: should, expect: [img_onion]}
+- {prompt: "Make one review sheet for a group of pictures, all fitted to one cell size", type: should, expect: [img_group]}
+- {prompt: "Put several pictures side by side with captions under each", type: should, expect: [img_montage]}
+- {prompt: "How much changes from frame to frame in this sequence?", type: should, expect: [img_motion]}
+- {prompt: "Stack these picture layers into a single picture", type: should, expect: [img_stack]}
+- {prompt: "Pack these separate frames into one sheet", type: should, expect: [img_sheet]}
+- {prompt: "Cut this sheet back into its separate frames", type: should, expect: [img_split]}
+- {prompt: "Line these frames up on a baseline so a looping animation does not wobble", type: should, expect: [img_align]}
+- {prompt: "Remove a flat coloured background from a picture, chroma key style", type: should, expect: [img_key]}
+- {prompt: "Repaint a flat background as one exact colour", type: should, expect: [img_plate]}
+- {prompt: "Build the tiles, masks and sheet of a Wang tile set for two materials", type: should, expect: [img_wang]}
+- {prompt: "Collapse a seed-driven layout of Wang tiles that all fit together, derived from their peering bits", type: should, expect: [img_wfc]}
+- {prompt: "Grow a larger field from one small sample picture, where every small neighbourhood occurs in the sample", type: should, expect: ["img_wfc-sample"]}
+- {prompt: "Make this picture tile without a seam", type: should, expect: [img_seamless]}
+- {prompt: "Check how visible the seam is when this picture repeats", type: should, expect: [img_seams]}
+- {prompt: "Find the cell grid of art made of cells, and read or clean that grid", type: should, expect: [img_pixelgrid]}
+- {prompt: "Find where a small picture appears inside a bigger picture", type: should, expect: [img_find]}
+- {prompt: "Measure the edge density of a picture", type: should, expect: [img_edges]}
+- {prompt: "How sharp is this picture?", type: should, expect: [img_sharpness]}
+- {prompt: "Check a cut-out for a leftover coloured fringe around its edge", type: should, expect: [img_rim]}
+# ---- near-miss -----------------------------------------------------------
+- {prompt: "Show the summary rows of every subject carrying this tag", type: near-miss, expect: [find]}
+- {prompt: "Give me the complete record of exactly one subject, the whole thing", type: near-miss, expect: [get]}
+- {prompt: "Read these five named subjects in one call, in the order I gave them", type: near-miss, expect: [get_many]}
+- {prompt: "Apply this facet field change to every subject matching this tag, all of them at once", type: near-miss, expect: [set_many]}
+- {prompt: "Set this one facet field on this one subject", type: near-miss, expect: [set]}
+- {prompt: "Show this subject's neighbours: which subjects does it link to, and which link back to it?", type: near-miss, expect: [graph]}
+- {prompt: "Propose some tags for this subject, saving nothing yet", type: near-miss, expect: [suggest_tags]}
+- {prompt: "What tags does this subject already have, plus the tags of its linked neighbours?", type: near-miss, expect: [tag_pool]}
+- {prompt: "List every scenario there is, with any broken files", type: near-miss, expect: [scenarios]}
+- {prompt: "Which scenarios match the words forest village? Show me how each would resolve", type: near-miss, expect: [find_scenarios]}
+- {prompt: "Show me the single scenario with this exact id and whether it fits this game", type: near-miss, expect: [scenario]}
+- {prompt: "Go ahead and create the subjects this scenario describes, stamping where they came from", type: near-miss, expect: [apply_scenario]}
+- {prompt: "List all the style packs there are", type: near-miss, expect: [packs]}
+- {prompt: "Show me the contents of the one style pack this reference names", type: near-miss, expect: [pack]}
+- {prompt: "List all the bricks there are", type: near-miss, expect: [bricks]}
+- {prompt: "Just the Build list counts please, per section", type: near-miss, expect: [build]}
+- {prompt: "Open the missing section of the Build list and show me its rows", type: near-miss, expect: [build_section]}
+- {prompt: "Show me the whole text of this one spec item", type: near-miss, expect: [roadmap_item]}
+- {prompt: "Which spec items are still open in milestone M3?", type: near-miss, expect: [roadmap]}
+- {prompt: "Stop that run that is currently going", type: near-miss, expect: [job_cancel]}
+- {prompt: "Show me the runs, newest first, so I can pick out an earlier one", type: near-miss, expect: [jobs]}
+- {prompt: "Which checks are still pending, with nobody having marked them yet?", type: near-miss, expect: [verify]}
+- {prompt: "Show me the marks that already exist, the working and broken ones", type: near-miss, expect: [status]}
+- {prompt: "Validate the game and its catalogs for me, the full check over everything", type: near-miss, expect: [check]}
+- {prompt: "File a report about this bug, saying what is wrong and where", type: near-miss, expect: [feedback_report]}
+- {prompt: "That report has been looked at, mark it seen", type: near-miss, expect: [feedback_seen]}
+- {prompt: "Remove the second note I left on that mark", type: near-miss, expect: [mark_note_delete]}
+- {prompt: "Count the pixels that changed between these two pictures and where they are", type: near-miss, expect: [img_diff]}
+- {prompt: "Show me a heat map of the difference between these two pictures", type: near-miss, expect: [img_heatmap]}
+- {prompt: "Repaint this picture using only the colours in this palette", type: near-miss, expect: [img_snap]}
+- {prompt: "Tell me the dominant colours of this picture and how many colours it uses", type: near-miss, expect: [img_palette]}
+- {prompt: "Fix this texture so it tiles seamlessly", type: near-miss, expect: [img_seamless]}
+- {prompt: "How bad is the seam when this texture repeats? Check it for me", type: near-miss, expect: [img_seams]}
+- {prompt: "Quantize these animation frames together so the colours stop flickering between frames", type: near-miss, expect: ["img_snap-seq"]}
+- {prompt: "Cut this sprite sheet into its individual frames", type: near-miss, expect: [img_split]}
+- {prompt: "Arrange these pictures side by side with captions for a review", type: near-miss, expect: [img_montage]}
+- {prompt: "Generate a tile layout that fills this grid with Wang tiles that fit each other", type: near-miss, expect: [img_wfc]}
+- {prompt: "Make the Wang tile set itself: its tiles, masks and sheet", type: near-miss, expect: [img_wang]}
+- {prompt: "Scale this subject to fit the canvas exactly the way the reference picture sits in its canvas", type: near-miss, expect: ["img_fit-like"]}
+# ---- combo ----------------------------------------------------------------
+- {prompt: "Find a scenario matching these words, then apply the best match and create its subjects", type: combo, expect: [find_scenarios, apply_scenario]}
+- {prompt: "Propose tags for this subject, then set the ones I pick on its tags facet", type: combo, expect: [suggest_tags, set]}
+- {prompt: "Upload this markdown file as lore, then link the new lore subject to the hero subject", type: combo, expect: [upload_lore, link]}
+- {prompt: "Start a run of this action on this subject, then watch that run's status and progress until it finishes", type: combo, expect: [job_start, job]}
+- {prompt: "Read this subject's whole record, then show me its neighbours and links", type: combo, expect: [get, graph]}
+- {prompt: "Cut out this box from the picture, then scale the result down to half size", type: combo, expect: [img_crop, img_scale]}
+- {prompt: "List the open spec items, then show me the first one whole, as written", type: combo, expect: [roadmap, roadmap_item]}
+- {prompt: "Check how visible this picture's seam is, then fix it so it tiles without one", type: combo, expect: [img_seams, img_seamless]}
+# ---- none -----------------------------------------------------------------
+- {prompt: "Book a flight to Paris for next Tuesday", type: none, expect: []}
+- {prompt: "What is the weather forecast for tomorrow afternoon?", type: none, expect: []}
+- {prompt: "Send an email to the whole team about tomorrow's lunch order", type: none, expect: []}
+- {prompt: "Translate this paragraph of prose into French", type: none, expect: []}
+- {prompt: "Calculate the monthly mortgage payment on a thirty year house loan", type: none, expect: []}
+- {prompt: "Put on a jazz playlist in the kitchen", type: none, expect: []}
