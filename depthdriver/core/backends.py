@@ -148,6 +148,10 @@ class FilesBackend:
     def __init__(self, subjects: Path) -> None:
         self.subjects = Path(subjects)
 
+    def close(self) -> None:
+        """Nothing is held open; present so a caller can close either backend
+        the same way (the smoke runner closing a scratch game's store)."""
+
     def _index_path(self) -> Path:
         return self.subjects / "index.json"
 
@@ -210,6 +214,16 @@ class SqliteBackend:
         self.db_path = Path(db_path)
         self._con: sqlite3.Connection | None = None
         self._lock = threading.Lock()
+
+    def close(self) -> None:
+        """Close the connection (idempotent). A caller that rebuilds or
+        deletes the store's folder — the smoke runner's scratch game — needs
+        the file let go: Windows refuses to delete a file a process holds
+        open. The next read reconnects."""
+        with self._lock:
+            if self._con is not None:
+                self._con.close()
+                self._con = None
 
     def _connect(self) -> sqlite3.Connection:
         if self._con is None:
