@@ -59,11 +59,16 @@ VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
 # How the 3D body is built: which approved pictures each layout needs.
 MESH_LAYOUTS = {
-    "hunyuan": {"label": "Hunyuan3D 2.1, front", "views": ("front",)},
-    "hunyuan-mv": {"label": "Hunyuan3D 2.0 multi-view", "views": ("front", "left", "back", "right")},
-    "hunyuan-mv-turbo": {"label": "Hunyuan3D 2.0 multi-view turbo", "views": ("front", "left", "back", "right")},
-    "pixal": {"label": "Pixal3D multiview", "views": ("front", "left", "back", "right")},
+    "hunyuan": {"label": "Hunyuan3D 2.1, front", "views": ("front",), "workflow": "hunyuan-2.1"},
+    "hunyuan-mv": {"label": "Hunyuan3D 2.0 multi-view", "views": ("front", "left", "back", "right"),
+                   "workflow": "hunyuan-2.0-mv"},
+    "hunyuan-mv-turbo": {"label": "Hunyuan3D 2.0 multi-view turbo", "views": ("front", "left", "back", "right"),
+                         "workflow": "hunyuan-2.0-mv-turbo"},
+    "pixal": {"label": "Pixal3D multiview", "views": ("front", "left", "back", "right"),
+              "workflow": "pixal3d-mv"},
 }
+# The refine routes the edit action picks from: the form's short name to the catalog workflow.
+REFINERS = {"hi3d": "hi3d-int8", "direct3d": "direct3d-v3-1536"}
 # Where a file with no step goes: by filename token, then by view. None leaves it for the user to place.
 PLACE_TOKENS = (
     (("tpose", "body"), ("body", "model")),
@@ -1553,6 +1558,12 @@ class Backend:
             return lambda job: self._tile(job, subject_id, args)
         if cmd == "wang":
             return lambda job: self._wang(job, subject_id, args)
+        if cmd == "body":
+            return lambda job: self._body(job, subject_id, args)
+        if cmd == "edit":
+            return lambda job: self._edit(job, subject_id, args)
+        if cmd == "smooth":
+            return lambda job: self._smooth(job, subject_id, args)
         if cmd == "keyframes":
             return lambda job: self._keyframes(job, subject_id, args)
         if cmd == "rig":
@@ -2394,6 +2405,226 @@ class Backend:
         dest = raw.with_suffix(ext)
         raw.rename(dest)
         return dest
+
+    def _approved_row(self, doc: dict, kind: str, view: str | None = None) -> dict | None:
+        """The subject's newest approved file of one kind (still, mesh, clip), optionally of one view."""
+        rows = [s for s in self.stills(doc) if s.get("kind") == kind and s.get("state") == "approved"
+                and (view is None or self._still_view(s) == view)]
+        return rows[-1] if rows else None
+
+    def _run_body(self, job: Job, subject_id: str, step: str, pictures: list[Path], workflow: str,
+                  gates: dict | None) -> tuple[dict, Path | None]:
+        """Plate the pictures and build the body through the mesh driver, until one try passes.
+
+        Returns (report, kept mesh or None). The job's cancel flag rides into the driver's
+        wait, so a cancel interrupts the run and keeps nothing."""
+        from PIL import Image
+
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import mesh as mesh_driver
+
+        folder = self.wip() / "review" / f"{subject_id}-{step}"
+        plates: list[Path] = []
+        for i, pic in enumerate(pictures):
+            try:
+                with Image.open(pic) as im:
+                    plated, _height = mesh_driver.plate(im.convert("RGBA"))
+            except (OSError, ValueError) as exc:
+                raise ApiError(400, str(exc)) from None
+            dest = folder / "plates" / f"plate-{i}.png"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            plated.save(dest)
+            plates.append(dest)
+        try:
+            report = mesh_driver.run_mesh(self.game, subject=subject_id, type_id=self._load(subject_id)["type"],
+                                          step=step, gates=gates, workflow=workflow, images=plates,
+                                          client=self.comfy_client, dest=folder,
+                                          cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        kept = Path(report["glb"]) if report.get("glb") else None
+        return report, kept
+
+    def _body_result(self, job: Job, subject_id: str, report: dict, kept: Path | None) -> dict:
+        last = (report.get("steps") or [{}])[-1]
+        reason = "" if kept else str(last.get("reason") or last.get("error") or "")
+        return {"ok": kept is not None, "glb": self.rel(kept) if kept else None, "turns": report.get("turns"),
+                "reason": reason, "added": self.register(subject_id, [kept], job) if kept else []}
+
+    def _body(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Build the 3D body from approved pictures: the front alone, or the four views for
+        the multi-view layouts. The mesh driver judges each try (one body, then the
+        subject's proportion measures when it lists any) and keeps the first that passes."""
+        try:
+            spec = mesh_layout(args.get("mesh"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        doc = self._load(subject_id)
+        step = job.step or ""
+        if spec["views"] == ("front",):
+            row = self._approved_row(doc, "still", "front")
+            if row is None:
+                raise ApiError(409, "Approve a front picture first.", gate="approvals",
+                               needed=["front"], missing=["front"], cmd="body")
+            pictures = [self.resolve_file(row["path"])]
+        else:
+            missing = [v for v in spec["views"] if not str(args.get(v) or "").strip()]
+            if missing:
+                raise ApiError(409, f"{spec['label']} needs {', '.join(missing)}.", gate="views",
+                               needed=list(spec["views"]), missing=missing, cmd="body")
+            pictures = [self.resolve_file(str(args[v])) for v in spec["views"]]
+        job.emit("stage", f"Building the 3D body ({spec['label']})", 40)
+        gates = self._measure_gates(subject_id, step)
+        report, kept = self._run_body(job, subject_id, step, pictures, spec["workflow"], gates)
+        job.emit("log", f"body: {'kept ' + report['glb'] if kept else 'no try passed'}")
+        return self._body_result(job, subject_id, report, kept)
+
+    def _edit(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Draw the change on a whole-body picture, then refine a copy of the kept 3D model
+        to match. The refine driver judges the copy the same way the body build is judged;
+        the source mesh is never touched."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import mesh as mesh_driver
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        text = str(args.get("text") or "").strip()
+        if args.get("glb"):
+            source = self.resolve_file(str(args["glb"]))
+        else:
+            row = self._approved_row(doc, "mesh")
+            if row is None:
+                raise ApiError(400, "no 3D model to change yet — build the body first")
+            source = self.resolve_file(row["path"])
+        if args.get("image"):
+            picture = self.resolve_file(str(args["image"]))
+        else:
+            row = self._approved_row(doc, "still", "front")
+            if row is None:
+                raise ApiError(400, "no whole-body picture to draw the change on — approve a front picture first")
+            picture = self.resolve_file(row["path"])
+        refiner = str(args.get("refiner") or "hi3d")
+        if refiner not in REFINERS:
+            raise ApiError(400, f"unknown refiner {refiner}")
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        job.emit("stage", "Drawing the change on a whole-body picture", 25)
+        try:
+            plan = runner.run(self.game, "edit", client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                              images=[picture], adjust=text, prompt=over.get("prompt") or None,
+                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              store=self.store, cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        edited = Path(plan.dest)
+        passes = None
+        if refiner == "hi3d":
+            passes = tuple(p.strip() for p in str(args.get("passes") or "512,1024,1536").split(",") if p.strip())
+        job.emit("stage", "Updating a copy of the 3D model to match", 60)
+        gates = self._measure_gates(subject_id, step)
+        try:
+            report = mesh_driver.run_refine(self.game, subject=subject_id, mesh=source, image=edited,
+                                            type_id=doc["type"], step=step, gates=gates, passes=passes,
+                                            workflow=REFINERS[refiner], client=self.comfy_client,
+                                            cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        kept = Path(report["glb"]) if report.get("glb") else None
+        last = (report.get("steps") or [{}])[-1]
+        made = [edited] + ([kept] if kept else [])
+        job.emit("log", f"edit: drew {edited.name}; refine {'kept ' + report['glb'] if kept else 'did not pass'}")
+        return {"ok": kept is not None, "still": self.rel(edited), "glb": self.rel(kept) if kept else None,
+                "text": text, "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
+                "added": self.register(subject_id, made, job)}
+
+    def _smooth(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make the four body pictures from the recipe's views, tune each against its
+        checklist role (the subject's measures ride along as proportion gates), then build
+        the 3D body from the front picture."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import review as vision
+        from depthdriver.drivers import run as runner
+        from depthdriver.drivers import tune as tune_driver
+        from depthdriver.drivers import views
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        recipe = self.game.recipe(doc["type"], step) or {}
+        try:
+            rows = views.view_rows(recipe)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        try:
+            turns = max(1, int(args.get("turns") or 4))
+        except (TypeError, ValueError):
+            raise ApiError(400, "Turns per still must be a whole number") from None
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        over = self.overrides_for(subject_id, step)
+        gates = self._measure_gates(subject_id, step)
+        roles = (self.game.checks.get("roles") or {}) if isinstance(self.game.checks, dict) else {}
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        made: list[Path] = []
+        tuned: dict[str, str] = {}
+        front: Path | None = None
+        for i, row in enumerate(rows):
+            job.check_cancel()
+            job.emit("stage", f"{row['slot']} picture: make and tune", 5 + i * 18)
+            try:
+                plan = runner.run(self.game, "still", client=self.comfy_client, dest=folder,
+                                  type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                                  prompt=row["prompt"], negative=row["negative"], seed=row["seed"],
+                                  settings=over.get("settings"), store=self.store,
+                                  cancelled=lambda: job.cancel_requested)
+            except ComfyCancelled:
+                raise Cancelled() from None
+            except ValueError as exc:
+                raise ApiError(400, str(exc)) from None
+            start = Path(plan.dest)
+            final = start
+            role = row.get("role")
+            if role and role in roles:
+                ask = vision.comfy_asker(self.game, client=self.comfy_client,
+                                         cancelled=lambda: job.cancel_requested)
+
+                def review(path: Path, _role: str = role, _ask=ask) -> dict:
+                    return vision.review_image(self.game.checks, path, _role, _ask, log=lambda _m: None)
+
+                editor = tune_driver.comfy_editor(self.game, type_id=doc["type"], step=step, subject=subject_id,
+                                                  seed=row["seed"], client=self.comfy_client,
+                                                  cancelled=lambda: job.cancel_requested)
+                try:
+                    report = tune_driver.run_tune(self.game.checks, start, role,
+                                                  self.wip() / "review" / f"{subject_id}-{step}-{row['slot']}",
+                                                  review, editor, turns=turns, gates=gates, seed=row["seed"],
+                                                  cancelled=lambda: job.cancel_requested)
+                except ComfyCancelled:
+                    raise Cancelled() from None
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from None
+                tuned[row["slot"]] = report["status"]
+                final = self.wip() / "review" / f"{subject_id}-{step}-{row['slot']}" / report["image"]
+            made.append(final)
+            if row["slot"] == "front":
+                front = final
+            job.emit("log", f"smooth {row['slot']}: {final.name} ({tuned.get(row['slot'], 'no checklist role')})")
+        if front is None:
+            raise ApiError(400, "the recipe's views name no front picture to build the body from")
+        job.emit("stage", "3D body from the front", 80)
+        report, kept = self._run_body(job, subject_id, step, [front], "hunyuan-2.1", gates)
+        last = (report.get("steps") or [{}])[-1]
+        paths = made + ([kept] if kept else [])
+        return {"ok": kept is not None, "glb": self.rel(kept) if kept else None, "turns": report.get("turns"),
+                "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
+                "tuned": tuned, "added": self.register(subject_id, paths, job)}
 
     def _clip_frames(self, subject_id: str, clip: str) -> list[Path]:
         """A clip's rendered frames on disk: <wip>/review/<subject>-<clip>/down-<nn>.png,

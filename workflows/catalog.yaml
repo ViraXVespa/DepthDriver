@@ -229,11 +229,13 @@ workflows:
   kind: inpaint
   needs: gpu
   label: Fix proportions with a masked change
-  file: null
+  file: inpaint/proportion-fix.json
   port: M5
+  models: {plain: Qwen Image 2.1 int8 inpaint, files: [qwen_image_2.1_int8_convrot.safetensors, qwen3vl_8b_int8_convrot.safetensors, qwen_image_2.1_vae_bf16.safetensors]}
   family: qwen
   vram_mib: null
-  note: Replaces the old Python sculpt warps. A masked edit over the part that is out of range.
+  inputs: [DD:image, DD:mask, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: Replaces the old Python sculpt warps. A masked edit over the part that is out of range — the Qwen edit graph with a latent noise mask, so only the masked part is repainted. The mask (DD:mask) is required.
 # ---- checking ---------------------------------------------------------------------------------
 - id: qwen3-vl-int8
   kind: review
