@@ -1,0 +1,378 @@
+"""The smoke runner: build a scratch game, run the selected cases one at a
+time against the configured ComfyUI, judge the outputs, and write each result
+to the ledger before moving on — a sweep stopped halfway keeps every finished
+case, and a later sweep picks up only what is missing or stale.
+
+Politeness is part of the design: before every case the runner checks the
+ComfyUI queue and waits while someone else's work is in it. It never
+interrupts, never frees the card, and never queues over a studio session.
+"""
+from __future__ import annotations
+
+import shutil
+import threading
+import time
+from pathlib import Path
+
+from depthdriver import PKG_DIR
+from depthdriver.config.load import load_game
+
+from . import cases as cases_mod
+from . import fixtures, ledger as ledger_mod, schedule as schedule_mod, verdicts
+
+JOB_TIMEOUT = 1800
+
+
+class SmokeError(ValueError):
+    """A smoke setup problem, in plain words (a case run failing is a verdict,
+    not this — this is for the sweep itself being unable to proceed)."""
+
+
+# ---- scratch game -------------------------------------------------------------------
+
+def scratch_game(base: Path):
+    """A fresh game built from the shipped starter template, so a smoke run
+    never touches a real game's subjects. Rebuilt every sweep."""
+    dest = base / "game"
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(PKG_DIR / "templates" / "game", dest)
+    cfg = dest / "depthdriver.toml"
+    cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Smoke test"), encoding="utf-8")
+    game = load_game(dest)
+    if game.problems:
+        raise SmokeError("the starter template does not load: " + "; ".join(game.problems))
+    return game
+
+
+# ---- politeness and measurement ------------------------------------------------------
+
+class _VramPoll:
+    """Peak VRAM used while one case runs, polled from /system_stats. A poll
+    that never answers leaves the peak unknown (None), never a guessed number."""
+
+    def __init__(self, client) -> None:
+        self._client = client
+        self._peak: int | None = None
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        fn = getattr(self._client, "device_vram", None)
+        if fn is None:
+            return
+
+        def loop() -> None:
+            while True:
+                got = fn()
+                if got:
+                    used = got[0] - got[1]
+                    self._peak = used if self._peak is None else max(self._peak, used)
+                if self._stop.wait(2.0):
+                    return
+
+        self._thread = threading.Thread(target=loop, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=3)
+
+    def peak_mib(self) -> int | None:
+        return None if self._peak is None else round(self._peak / (1024 * 1024))
+
+
+def wait_for_idle(client, wait_s: float, progress) -> bool:
+    """True when the ComfyUI queue is empty (or cannot be read — the case run
+    itself will surface a dead server). False when it stayed busy past wait_s."""
+    fn = getattr(client, "queue_depth", None)
+    if fn is None:
+        return True
+    deadline = time.time() + wait_s
+    announced = False
+    while True:
+        depth = fn()
+        if depth is None or depth == 0:
+            return True
+        if time.time() >= deadline:
+            return False
+        if not announced:
+            progress(f"  ComfyUI is busy ({depth} in the queue) — waiting for it to clear…")
+            announced = True
+        time.sleep(15)
+
+
+# ---- workflow cases -------------------------------------------------------------------
+
+def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path) -> dict:
+    from depthdriver.drivers import run as runner
+
+    spec = case.run
+    folder = out_root / case.workflows[0]
+    images = [fixture_paths[n] for n in spec["pictures"]]
+    if spec["driver_kind"] == "review":
+        from depthdriver.drivers.review import comfy_asker
+
+        ask = comfy_asker(game, client=client, workflow=spec["workflow"], key="")
+        return verdicts.judge_review(ask(images[0], spec["prompt"]))
+    plan = runner.run(game, spec["driver_kind"], client=client, dest=folder,
+                      workflow=spec["workflow"], type_id="item", step="art",
+                      seed=cases_mod.SEED, images=images or None,
+                      mask=fixture_paths[spec["mask"]] if spec["mask"] else None,
+                      mesh=fixture_paths[spec["mesh"]] if spec["mesh"] else None,
+                      seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
+    out = plan.dest
+    if case.judge == "tile":
+        return verdicts.judge_tile(out, expect_size=spec["size"])
+    if case.judge == "guide":
+        return verdicts.judge_guide(fixture_paths["guide"], out)
+    if case.judge == "mesh":
+        return verdicts.judge_mesh(out)
+    if case.judge == "audio":
+        return verdicts.judge_audio(out)
+    if case.judge == "video":
+        made = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
+        if made:
+            return {"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
+                    "problems": [], "notProven": ["Whether the video plays or looks right — no automatic check judges video yet."]}
+        return {"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
+                "notProven": []}
+    return verdicts.judge_picture(out, expect_size=spec["size"])
+
+
+# ---- action cases (through the studio API, the way a person drives it) ---------------
+
+def _sample(fd: dict):
+    """A value that satisfies one step field (the test suites' walk, in shipped form)."""
+    kind, opts = fd.get("kind"), fd.get("options") or []
+    if kind in ("text", "long"):
+        return f"{fd.get('label', 'Field')} sample"
+    if kind == "number":
+        for k in ("default", "min"):
+            if fd.get(k) is not None:
+                return fd[k]
+        return 1
+    if kind == "choice":
+        return fd.get("default") or (opts[0] if opts else "x")
+    if kind == "multi":
+        return sorted(set(fd.get("default") or opts[:1]) | set(fd.get("must") or []))
+    if kind == "bool":
+        return True
+    if kind == "color":
+        return "#a0b0c0"
+    if kind == "list":
+        return ["one"]
+    if kind == "table":
+        return [{c["key"]: _sample(c) for c in fd.get("columns") or []}]
+    if kind == "group":
+        return {c["key"]: _sample(c) for c in fd.get("fields") or []}
+    return "x"
+
+
+class _Studio:
+    """The studio API in process (no socket): the same routes the phone uses."""
+
+    def __init__(self, game, client) -> None:
+        from depthdriver.studio.server import make_api
+
+        self.api = make_api(game, False)
+        self.api.b.comfy_client = client
+        self.game = game
+
+    def call(self, method: str, path: str, body: dict | None = None) -> dict:
+        code, out = self.api.handle(method, "/api/studio" + path, body or {})
+        if code != 200:
+            raise SmokeError(f"{method} {path} gave {code}: {out.get('error') or out}")
+        return out
+
+    def subject(self, sid: str) -> dict:
+        return self.call("GET", f"/subjects/{sid}")
+
+    def fill(self, sid: str, row: dict) -> None:
+        data = {fd["key"]: _sample(fd) for fd in row.get("fields") or [] if fd.get("key")}
+        if data:
+            self.call("POST", f"/subjects/{sid}/sections/{row['id']}", {"data": data})
+
+    def finish(self, sid: str, step: str) -> None:
+        self.call("POST", f"/subjects/{sid}/steps/{step}", {"action": "finish"})
+
+    def open_through(self, sid: str, target: str) -> None:
+        """Fill and finish every step before `target`, then fill `target` itself.
+        A step that will not finish without a picture (an overview that wants an
+        approved still) gets one the way a person would make it: run its first
+        picture action and approve what comes back."""
+        rows = self.subject(sid)["steps"]
+        ids = [r["id"] for r in rows]
+        if target not in ids:
+            raise SmokeError(f"the subject has no step called {target}")
+        for row in rows[:ids.index(target)]:
+            if row.get("status") == "done":
+                continue
+            self.fill(sid, row)
+            try:
+                self.finish(sid, row["id"])
+            except SmokeError:
+                self._make_picture(sid, row)
+                self.finish(sid, row["id"])
+        self.fill(sid, rows[ids.index(target)])
+
+    def _make_picture(self, sid: str, row: dict) -> None:
+        for action in ("generate", "icon", "tile"):
+            if action not in (row.get("actions") or []):
+                continue
+            self.run_job(sid, action, row["id"], {})
+            pending = [s for s in self.subject(sid).get("stills") or []
+                       if s.get("step") == row["id"] and s.get("state") == "pending"]
+            if pending:
+                for still in pending:
+                    self.approve(sid, still["path"])
+                return
+        raise SmokeError(f"step {row['id']} would not finish and none of its actions made a picture")
+
+    def run_job(self, sid: str, cmd: str, step: str, args: dict, timeout: float = JOB_TIMEOUT) -> dict:
+        job = self.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                          "args": args, "ack_soft": True})
+        deadline = time.time() + timeout
+        while job.get("status") in ("queued", "running"):
+            if time.time() >= deadline:
+                raise SmokeError(f"the {cmd} job did not finish in {int(timeout)} s")
+            time.sleep(0.5)
+            job = self.call("GET", f"/jobs/{job['id']}")
+        if job.get("status") != "done":
+            raise SmokeError(f"the {cmd} job ended {job.get('status')}: {job.get('error') or 'no reason given'}")
+        return job
+
+    def approve(self, sid: str, path: str, view: str | None = None) -> None:
+        body = {"path": path, "state": "approved"}
+        if view:
+            body["view"] = view
+        self.call("POST", f"/subjects/{sid}/stills", body)
+
+
+def _action_verdict(case, studio: _Studio, result: dict) -> dict:
+    root = studio.game.root
+    action = case.run["action"]
+    if not result.get("ok"):
+        return {"verdict": "fail", "measurements": {},
+                "problems": [f"the action reported not-ok: {result.get('reason') or 'no reason given'}"],
+                "notProven": []}
+    if case.judge == "mesh":
+        glb = result.get("glb")
+        if not glb:
+            return {"verdict": "fail", "measurements": {}, "problems": ["the action kept no mesh"], "notProven": []}
+        return verdicts.judge_mesh(root / glb)
+    outs = result.get("outs") or [a["path"] for a in result.get("added") or [] if a.get("path")]
+    if not outs:
+        return {"verdict": "fail", "measurements": {}, "problems": ["the action saved no picture"], "notProven": []}
+    first = root / outs[0]
+    if case.judge == "tile":
+        judged = verdicts.judge_tile(first)
+        seam = result.get("seam") or {}
+        judged["measurements"].update({f"action_seam_{k}": v for k, v in seam.items()})
+        if seam.get("verdict") == "seam" and judged["verdict"] != "fail":
+            judged["verdict"] = "fail"
+            judged["problems"].append("the action's own seam check reports a visible seam")
+        return judged
+    if case.judge == "wang":
+        judged = verdicts.judge_picture(first)
+        judged["measurements"].update({"tiles": result.get("tiles"), "columns": result.get("columns")})
+        layout = str(case.run["args"].get("layout") or "sheet")
+        if layout in ("terrain", "both"):
+            tres = result.get("tileset")
+            if not tres or not (root / tres).is_file():
+                judged["verdict"] = "fail"
+                judged["problems"].append("the Wang run wrote no Godot tileset file")
+        return judged
+    return verdicts.judge_picture(first)
+
+
+def _run_action_case(case, studio: _Studio) -> dict:
+    spec = case.run
+    name = f"Smoke {spec['action']}"
+    doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]
+    sid = doc["id"]
+    studio.open_through(sid, spec["step"])
+    if spec["data"]:
+        stored = studio.api.b.store.load(sid)
+        section = stored.setdefault("sections", {}).setdefault(spec["step"], {}).setdefault("data", {})
+        section.update(spec["data"])
+        studio.api.b.store.save(stored, propagate=False)
+    for setup in spec["setup"]:
+        job = studio.run_job(sid, setup["run"], spec["step"], dict(setup.get("args") or {}))
+        result = job.get("result") or {}
+        if not result.get("ok"):
+            raise SmokeError(f"setup {setup['run']} reported not-ok: {result.get('reason') or 'no reason given'}")
+        if setup.get("approve"):
+            added = result.get("added") or []
+            if not added:
+                raise SmokeError(f"setup {setup['run']} registered nothing to approve")
+            view = setup["approve"] if isinstance(setup["approve"], str) else None
+            studio.approve(sid, added[0]["path"], view=view)
+    job = studio.run_job(sid, spec["action"], spec["step"], dict(spec["args"]))
+    return _action_verdict(case, studio, job.get("result") or {})
+
+
+# ---- the sweep -------------------------------------------------------------------------
+
+def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
+              wait_s: float = 900, progress=print, scratch_base: Path | None = None) -> dict:
+    """Run the selected cases; each result is written to the ledger before the
+    next case starts. The runnable cases are scheduled by model footprint
+    first (schedule.py), so a sweep loads each base model as few times as
+    possible; skipped cases are reported, never scheduled or recorded.
+    Returns {"results": [...], "changes": {...}, "changes_unscheduled": {...}} —
+    the change counts say what the ordering cost versus selection order."""
+    from depthdriver.comfy.client import Client
+    from depthdriver.config.host import load_host
+
+    host = load_host()
+    base = scratch_base or (ledger_mod.ledger_path().parent / "smoke-run")
+    game = scratch_game(base)
+    fixture_paths = fixtures.build(base / "fixtures")
+    if client is None:
+        client = Client.from_host(host, game.wip)
+    machine = ledger_mod.machine_label(host)
+    studio: _Studio | None = None
+    results: list[dict] = []
+    runnable = []
+    for case in selected:
+        if case.skip:
+            results.append({"case": case.id, "verdict": "skipped", "problems": [case.skip]})
+            progress(f"skip {case.id} — {case.skip}")
+        else:
+            runnable.append(case)
+    unscheduled = schedule_mod.count_changes(runnable)
+    ordered = schedule_mod.schedule(runnable)
+    changes = schedule_mod.count_changes(ordered)
+    for case in ordered:
+        if not wait_for_idle(client, wait_s, progress):
+            results.append({"case": case.id, "verdict": "blocked",
+                            "problems": ["ComfyUI stayed busy; the case was not run"]})
+            progress(f"wait {case.id} — ComfyUI stayed busy; not run")
+            continue
+        progress(f"run  {case.id} — {case.label}")
+        poll = _VramPoll(client)
+        poll.start()
+        started = time.time()
+        try:
+            if case.kind == "action":
+                if studio is None:
+                    studio = _Studio(game, client)
+                verdict = _run_action_case(case, studio)
+            else:
+                verdict = _run_workflow_case(case, game, client, fixture_paths, game.wip / "gen")
+        except Exception as exc:  # a broken case is a finding; it must not sink the sweep
+            verdict = {"verdict": "fail", "measurements": {}, "notProven": [],
+                       "problems": [f"{type(exc).__name__}: {exc}"]}
+        poll.stop()
+        entry = {"at": ledger_mod.now_iso(), **machine, "verdict": verdict["verdict"],
+                 "seconds": round(time.time() - started, 1), "vram_mib": poll.peak_mib(),
+                 "fingerprint": case.fingerprint, "measurements": verdict.get("measurements") or {},
+                 "problems": verdict.get("problems") or [], "notProven": verdict.get("notProven") or []}
+        ledger_mod.record(case.id, entry, ledger_file)
+        results.append({"case": case.id, **entry})
+        words = {"pass": "PASS", "fail": "FAIL", "unjudged": "RAN (unjudged)"}.get(entry["verdict"], entry["verdict"])
+        detail = f" — {entry['problems'][0]}" if entry["problems"] else ""
+        progress(f"{words} {case.id} ({entry['seconds']} s){detail}")
+    return {"results": results, "changes": changes, "changes_unscheduled": unscheduled}

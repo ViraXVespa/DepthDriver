@@ -1,0 +1,53 @@
+# Hand-declared smoke cases and overrides for `dd smoke` (docs/SMOKE.md).
+#
+# A case for every saved workflow is derived from workflows/catalog.yaml — this file carries only
+# what derivation cannot know:
+#   workflows: <id>: {size: [w, h]} overrides the derived run size; {skip: "reason"} declares the
+#     workflow deliberately untested, with the reason coverage shows.
+#   actions: the action cases. An action's own wiring (registration, seam measurement, the tileset
+#     a Wang run writes, the mesh keep rules) is never exercised by a workflow case, so these are
+#     declared by hand: the studio type and step to run on, the job args, any step data to set
+#     first, and any setup jobs (with `approve` for the picture a later job needs approved).
+schema: dd.smoke/1
+workflows:
+  tile-seamless: {size: [256, 256]}
+  qwen-bf16: {skip: "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 case covers the Qwen rigging on the card."}
+  qwen-bf16-edit: {skip: "Its weights are larger than the reference card and it only runs by offloading, slowly; the int8 edit case covers the Qwen rigging on the card."}
+actions:
+  - action: generate
+    type: item
+    step: art
+    args: {count: 1}
+  - action: icon
+    type: item
+    step: art
+    args: {}
+  - action: tile
+    type: area
+    step: art
+    args: {kind: floor}
+    data:
+      tiles:
+        - {piece: floor, name: smoke grass, seamless: true}
+        - {piece: path, name: smoke stone, seamless: true}
+  - action: wang
+    type: area
+    step: art
+    args: {kind: wang-corner-16, from: smoke grass, to: smoke stone, size: "64", layout: both}
+    data:
+      tiles:
+        - {piece: floor, name: smoke grass, seamless: true}
+        - {piece: path, name: smoke stone, seamless: true}
+    setup:
+      - {run: tile, args: {kind: floor}, approve: true}
+      - {run: tile, args: {kind: path}, approve: true}
+  - action: body
+    type: character
+    step: body
+    args: {mesh: hunyuan}
+    setup:
+      - {run: generate, args: {count: 1}, approve: front}
+  - action: smooth
+    type: character
+    step: body
+    args: {}
