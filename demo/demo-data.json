@@ -8597,13 +8597,13 @@
         "state": "uncovered"
       },
       {
-        "case": null,
+        "case": "action:flatanim",
         "entry": null,
         "flagged": 0,
         "id": "flatanim",
         "label": "Make flat frames",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "case": null,
@@ -8633,13 +8633,13 @@
         "state": "uncovered"
       },
       {
-        "case": null,
+        "case": "action:i2v",
         "entry": null,
         "flagged": 0,
         "id": "i2v",
         "label": "Prepare a video seed",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "case": "action:icon",
@@ -8860,7 +8860,9 @@
     ],
     "cases": {
       "action:body": "never",
+      "action:flatanim": "never",
       "action:generate": "never",
+      "action:i2v": "never",
       "action:icon": "never",
       "action:smooth": "never",
       "action:tile": "never",
@@ -8899,10 +8901,10 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 36,
+      "never": 38,
       "not-wired": 2,
       "skipped": 2,
-      "uncovered": 26
+      "uncovered": 24
     },
     "covered": 0,
     "flagged": 0,

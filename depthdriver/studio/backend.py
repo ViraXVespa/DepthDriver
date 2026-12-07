@@ -1825,7 +1825,12 @@ class Backend:
         The workflow carries the seam pass (the dd_seamless_tile nodes); the check here only
         measures what came back — it reports the seam verdict in the log and the result and
         never remakes or alters the picture. The tile is registered with the material name
-        the step's tiles table gives its piece, so a Wang run can find the material by name."""
+        the step's tiles table gives its piece, so a Wang run can find the material by name.
+
+        The ask names that material too: the composed prompt carries "the material is
+        <name>" as its adjust words, so two materials of one subject are made from
+        different asks — a floor and a path generated from one nameless ask could come
+        out indistinguishable, and nothing downstream could tell them apart."""
         from PIL import Image
 
         from depthdriver.comfy.client import ComfyCancelled
@@ -1839,10 +1844,14 @@ class Backend:
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", f"Making the {args.get('kind') or 'seamless'} tile", 20)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
+        piece = str(args.get("kind") or "")
+        material = next((str(r["name"]) for r in fields.get("tiles") or []
+                         if isinstance(r, dict) and str(r.get("piece") or "") == piece and r.get("name")), None)
         try:
             plan = runner.run(self.game, "tile", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                               prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                              adjust=f"The material is {material}." if material else "",
                               settings=over.get("settings"), store=self.store,
                               cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
@@ -1867,9 +1876,6 @@ class Backend:
                  "seam": "a visible seam shows when it repeats"}
         job.emit("log", f"tile: saved {made.name}; seam check: {words.get(seam['verdict'], seam['verdict'])} "
                         f"(edge step {seam['worst']}x the usual step inside the picture)")
-        piece = str(args.get("kind") or "")
-        material = next((str(r["name"]) for r in fields.get("tiles") or []
-                         if isinstance(r, dict) and str(r.get("piece") or "") == piece and r.get("name")), None)
         used = [self._used_entry(plan, p) for p in new]
         return {"ok": True, "outs": [self.rel(p) for p in new], "seam": seam,
                 "added": self.register(subject_id, new, job, extra={"material": material} if material else None,
@@ -3151,8 +3157,7 @@ class Backend:
         sheet.save(sheet_path)
         job.emit("log", f"flatanim: {clip} — {count} frames of {cell}x{strip.height} from {strip_path.name}")
         job.check_cancel()
-        used = {"path": self.rel(strip_path), "seed": plan.used.get("seed"),
-                "settings": {k: v for k, v in plan.used.items() if k != "seed"}}
+        used = self._used_entry(plan, strip_path)
         return {"ok": True, "clip": clip, "frames": count,
                 "added": self.register(subject_id, [sheet_path], job, {"clip": clip},
                                        extras=[{"seed": used["seed"], "settings": used["settings"]}]),
