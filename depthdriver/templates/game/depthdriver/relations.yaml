@@ -2,5 +2,5 @@
 # Lore describes the things it is about, and relates to other lore. Edit freely; `dd check` validates this file.
 schema: dd.relations/1
 relations:
-- {id: describes, from: [lore], to: [character, npc, enemy, boss, equipment, item, projectile, decoration, resource, area, building, ui, vfx], inverse: described_by}
+- {id: describes, from: [lore], to: [character, customization, npc, enemy, sub-boss, boss, equipment, item, projectile, decoration, resource, area, biome, building, ui, vfx], inverse: described_by}
 - {id: related, from: [lore], to: [lore], inverse: related}
