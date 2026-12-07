@@ -22,7 +22,7 @@ The studio never runs two GPU jobs at once. Numbers are measured peaks unless ma
 | Direct3D-V3 stage 1536 | 12,233 MiB | Yes, tight | |
 | Stable Diffusion XL still/edit | 7,942 MiB | Yes | Measured 2026-12-06 on the 16 GB card at 1024×1024 (still 7,942 MiB, edit 7,920 MiB). The default SD version. Fixed SDXL VAE loaded beside the checkpoint. |
 | Stable Diffusion 1.5 still/edit | 3,236 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 512×512. The smallest picture setup; its home size is 512 by 512. |
-| Stable Diffusion 3.5 Medium still/edit | *est. up to 12 GB* | Yes, tight | One checkpoint file; its text encoders are built in. |
+| Stable Diffusion 3.5 Medium still/edit | 12,354 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 1024×1024. Split build: the checkpoint carries the diffusion model and the VAE; clip_l, clip_g and t5xxl fp8 load separately from the text_encoders folder. |
 | Stable Audio 3 | 1,830 MiB | Yes | |
 | Wan 2.2 TI2V 5B | *est. 10-14 GB at low res* | Tight | Encoder on CPU, short clips. 14B does not fit. |
 | Blender EEVEE render | *est. 1-2 GB* | Yes | Still runs alone (lock family `blender`). |
