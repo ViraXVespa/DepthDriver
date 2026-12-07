@@ -241,5 +241,74 @@ class WorkflowWiring(unittest.TestCase):
                 self.assertNotIn("SK_", path.read_text(encoding="utf-8"), path.name)
 
 
+class FakeDecoded(FakeTensor):
+    """A decoded picture the way ComfyUI returns one: channels-last (BHWC)."""
+
+    def contiguous(self):
+        return self
+
+
+class FakeVAE:
+    """Stands in for ComfyUI's VAE: decode a latent to a channels-last picture
+    at a fixed scale, each channel a distinct, position-coded pattern so a
+    test can tell the channels apart and see where a crop landed."""
+
+    def __init__(self, scale: int, channels: int):
+        self.scale = scale
+        self.channels = channels
+        self.seen = None
+
+    def decode(self, latent):
+        self.seen = latent
+        h, w = int(latent.shape[-2]) * self.scale, int(latent.shape[-1]) * self.scale
+        yy, xx = np.mgrid[0:h, 0:w]
+        img = np.stack([c * 100000 + yy * 100 + xx for c in range(self.channels)], axis=-1)
+        return FakeDecoded(img[None])
+
+
+class SeamlessDecodeCrop(unittest.TestCase):
+    """The decode node's crop, driven the way ComfyUI drives it.
+
+    Regression (issue #147): the crop read the decoded picture's last two axes
+    as (height, width), but ComfyUI pictures are channels-last — so the crop
+    sliced the width and the CHANNEL axis. On the Qwen 2.1 VAE (16x, RGBA)
+    with the tile workflow's 8x8 latent and pad 4, the channels were cut from
+    four to two and the saved tile rendered grayscale; the height axis was
+    never cropped at all, on any VAE.
+    """
+
+    def setUp(self):
+        self.nodes = _load_nodes()
+        self.node = self.nodes.DDSeamlessVAEDecode()
+
+    def test_qwen_rgba_decode_keeps_all_channels_and_crops_both_axes(self):
+        vae = FakeVAE(scale=16, channels=4)
+        latent = FakeTensor(np.zeros((1, 64, 8, 8), dtype=np.float32))
+        (out,) = self.node.decode({"samples": latent}, vae, 4)
+        # The padded latent (16x16) was decoded, then cropped back to the
+        # unpadded picture: 128x128, all four channels still there.
+        self.assertEqual(tuple(out.shape), (1, 128, 128, 4))
+        self.assertEqual(tuple(vae.seen.shape), (1, 64, 16, 16))
+        # Channel 0 and channel 3 carry their own values (not a cut-down set),
+        # and the kept window is the centre of the padded decode.
+        self.assertEqual(float(out[0, 0, 0, 0]), 64 * 100 + 64)
+        self.assertEqual(float(out[0, 0, 0, 3]), 3 * 100000 + 64 * 100 + 64)
+        self.assertEqual(float(out[0, -1, -1, 1]), 100000 + 191 * 100 + 191)
+
+    def test_three_channel_decode_crops_height_as_well_as_width(self):
+        vae = FakeVAE(scale=8, channels=3)
+        latent = FakeTensor(np.zeros((1, 16, 10, 12), dtype=np.float32))
+        (out,) = self.node.decode({"samples": latent}, vae, 2)
+        self.assertEqual(tuple(out.shape), (1, 80, 96, 3))
+        self.assertEqual(float(out[0, 0, 0, 0]), 16 * 100 + 16)
+
+    def test_pad_zero_decodes_the_latent_itself_untouched(self):
+        vae = FakeVAE(scale=16, channels=4)
+        latent = FakeTensor(np.zeros((1, 64, 8, 8), dtype=np.float32))
+        (out,) = self.node.decode({"samples": latent}, vae, 0)
+        self.assertIs(vae.seen, latent)
+        self.assertEqual(tuple(out.shape), (1, 128, 128, 4))
+
+
 if __name__ == "__main__":
     unittest.main()

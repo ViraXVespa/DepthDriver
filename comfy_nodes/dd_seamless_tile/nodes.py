@@ -128,13 +128,19 @@ class DDSeamlessVAEDecode:
             return (vae.decode(latent),)
         padded = wrap_pad(latent, int(pad))
         image = vae.decode(padded)
+        # ComfyUI hands images back channels-last (BHWC): height and width are
+        # the two middle axes and the last axis is colour (three or four
+        # channels). Crop the spatial axes only — reading the last two axes as
+        # (height, width) instead slices the width and the channel axis, which
+        # cut the Qwen VAE's RGBA output down to two channels (the saved tile
+        # rendered grayscale) and never cropped the height at all.
+        ih, iw = int(image.shape[-3]), int(image.shape[-2])
         py, px = crop_amounts((int(padded.shape[-2]), int(padded.shape[-1])),
-                              (int(image.shape[-2]), int(image.shape[-1])), int(pad))
+                              (ih, iw), int(pad))
         if py or px:
-            target = (int(image.shape[-2]) - 2 * py, int(image.shape[-1]) - 2 * px)
-            top, left, height, width = centre_crop_hw(
-                (int(image.shape[-2]), int(image.shape[-1])), target)
-            image = image[..., top:top + height, left:left + width]
+            target = (ih - 2 * py, iw - 2 * px)
+            top, left, height, width = centre_crop_hw((ih, iw), target)
+            image = image[..., top:top + height, left:left + width, :]
         return (image.contiguous(),)
 
 
