@@ -134,10 +134,15 @@ class ShippedTestbedTests(unittest.TestCase):
                     "sample/record.json", "sample/export/index.json",
                     "sample/export/data.json",
                     "sample/export/character/sample-hero.json",
-                    "sample/export/enemy/sample-slime.json",
-                    "sample/art/character/sample-hero/front.png",
-                    "sample/art/enemy/sample-slime/front.png"):
+                    "sample/export/enemy/sample-slime.json"):
             self.assertTrue((dv.SOURCE / rel).is_file(), rel)
+
+    def test_no_picture_files_ship_in_the_testbed(self):
+        # The repo's picture rule: the sample art is drawn by the
+        # setup step (sample_art.py), never stored as picture files.
+        pictures = [p for p in dv.SOURCE.rglob("*")
+                    if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
+        self.assertEqual(pictures, [])
 
     def test_sample_export_is_contract_shaped(self):
         import json
@@ -160,6 +165,9 @@ class ShippedTestbedTests(unittest.TestCase):
             report = dv.deliver(into)
             self.assertTrue(report["ok"], report["refused"])
             self.assertTrue((into / "dd_testbed/dd_self_check.gd").is_file())
+            art = into / "dd_testbed/sample/art/character/sample-hero/front.png"
+            self.assertTrue(art.is_file())
+            self.assertEqual(art.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
             again = dv.deliver(into)
             self.assertEqual(again["placed"], [])
             self.assertEqual(again["updated"], [])

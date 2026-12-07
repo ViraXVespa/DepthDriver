@@ -57,7 +57,7 @@ same list the paperdoll acceptance checklist names:
 | `dd_paperdoll.gd` | The assembly described above; `describe()` reads the built nodes back into a canonical dictionary for comparison. |
 | `dd_testbed.gd` + `testbed.tscn` | The interactive scene: subject buttons for the stage, per-slot variant cycling, record save/load. |
 | `dd_self_check.gd` + `self_check.tscn` | A headless pass over every surface above against the bundled sample. Prints one line per check, then `TESTBED OK`, and quits with a matching exit code. |
-| `sample/` | A tiny hand-made export (seven generic subjects) plus its art and a sample record, so the testbed runs before a project has any real content. |
+| `sample/` | A tiny hand-made export (seven generic subjects) and a sample record, so the testbed runs before a project has any real content. Its art is not stored as picture files: the setup step draws the sample's simple shapes as it places the testbed, and they land in the placed copy under `sample/art/`. |
 
 ## Running the self-check
 

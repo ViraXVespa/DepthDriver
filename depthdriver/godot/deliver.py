@@ -25,6 +25,12 @@ So a re-run is careful in both directions:
 What was placed where is remembered in a manifest,
 <dest>/.dd-testbed.json, which is how the next run can tell a
 hand edit from an update.
+
+One part of the testbed is not copied from files at all: the
+bundled sample's art is drawn by the step (sample_art.py), because
+the repo keeps no picture files outside docs/media/ and
+demo/files/. Drawn files are copied even in link mode, and are
+hashed into the manifest like everything else.
 """
 from __future__ import annotations
 
@@ -68,11 +74,11 @@ def _read_manifest(dest: Path) -> dict:
     return doc if isinstance(doc, dict) and isinstance(doc.get("files"), dict) else {}
 
 
-def _place(src: Path, target: Path, data: bytes, link: bool, notes: list[str], rel: str) -> None:
+def _place(src: Path | None, target: Path, data: bytes, link: bool, notes: list[str], rel: str) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.is_symlink() or target.exists():
         target.unlink()
-    if link:
+    if link and src is not None:
         try:
             os.symlink(src, target)
             return
@@ -105,11 +111,18 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
                                "project yet; the testbed was placed anyway")
     old = _read_manifest(dest).get("files", {})
     files = _source_files(source)
+    # rel -> (bytes to place, source path to link to, or None for drawn files)
+    entries: dict[str, tuple[bytes, Path | None]] = {
+        rel: (src.read_bytes(), src) for rel, src in files.items()}
+    if source == SOURCE:
+        from depthdriver.godot import sample_art
+        for rel, data in sample_art.png_bytes().items():
+            entries[rel] = (data, None)
     new_manifest: dict[str, str] = {}
     refused_rels: set[str] = set()
     dest.mkdir(parents=True, exist_ok=True)
-    for rel, src in files.items():
-        data = src.read_bytes()
+    for rel in sorted(entries):
+        data, src = entries[rel]
         want = _hash(data)
         target = dest / rel
         if target.is_symlink() or target.is_file():
@@ -140,7 +153,7 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
             report["placed"].append(rel)
             new_manifest[rel] = want
     for rel, was in sorted(old.items()):
-        if rel in files:
+        if rel in entries:
             continue
         target = dest / rel
         if not (target.is_symlink() or target.is_file()):
@@ -159,9 +172,9 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
             if not path.is_file() and not path.is_symlink():
                 continue
             rel = path.relative_to(dest).as_posix()
-            if rel in files or rel in new_manifest or rel in refused_rels or rel == MANIFEST_NAME:
+            if rel in entries or rel in new_manifest or rel in refused_rels or rel == MANIFEST_NAME:
                 continue
-            if any(rel == f + suffix for f in files for suffix in _COMPANIONS):
+            if any(rel == f + suffix for f in entries for suffix in _COMPANIONS):
                 continue
             report["kept"].append(rel)
     manifest = {"schema": MANIFEST_SCHEMA, "dd_version": __version__,
