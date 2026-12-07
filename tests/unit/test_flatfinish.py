@@ -206,5 +206,48 @@ class TestFlatFinishPack(unittest.TestCase):
             self.assertEqual(chain.check_chains(game), [])
 
 
+class TestFinishActionsInTheStudio(unittest.TestCase):
+    """The four finish steps are real actions: the real backend runs them
+    deterministically, and practice mode fakes each one."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "game"
+        shutil.copytree(FIXTURE, self.root)
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_real_runners_and_practice_fakes(self):
+        from depthdriver.core.jobs import Job
+        from depthdriver.studio.backend import Backend
+        from depthdriver.studio.sim import SimBackend
+
+        arr = np.zeros((16, 16, 4), dtype=np.uint8)
+        arr[:] = RED
+        arr[:8, :8] = BLUE
+        for backend, simulated in ((Backend(self.game), False), (SimBackend(self.game), True)):
+            doc = backend.store.create("hero", "Finish test")
+            src = backend.wip() / "gen" / "src.png"
+            src.parent.mkdir(parents=True, exist_ok=True)
+            picture(arr).save(src)
+            rel = backend.rel(src)
+            for cmd, args in (("majority-vote", {"image": rel, "to": 2}),
+                              ("lone-cleanup", {"image": rel}),
+                              ("outline", {"image": rel}),
+                              ("shade-steps", {"image": rel})):
+                job = Job(cmd, doc["id"], {}, gpu=False, simulated=simulated)
+                job.step = "art"
+                res = backend.body_for(cmd, doc["id"], args)(job)
+                self.assertTrue(res["ok"], cmd)
+                self.assertTrue(res["added"], cmd)
+            if not simulated:
+                job = Job("majority-vote", doc["id"], {}, gpu=False, simulated=False)
+                job.step = "art"
+                res = backend.body_for("majority-vote", doc["id"], {"image": rel, "to": 2})(job)
+                self.assertEqual(res["size"], [2, 2])
+
+
 if __name__ == "__main__":
     unittest.main()
