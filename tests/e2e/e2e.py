@@ -848,47 +848,51 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go("/smoke")
         pg.wait_for_selector("text=covered by a passing run")
         pg.wait_for_selector("text=A flag left by the resolve step, to be marked done.")
-        row = pg.locator(".smoke-row", has_text="A flag left by the resolve step")
-        group = row.locator("xpath=ancestor::details[1]")
-        if not group.evaluate("d => d.open"):
-            group.locator("summary").click()
-        block = row.locator(".smoke-notes")
-        # The page redraws itself on a beat, and a beat landing between
-        # opening the form and typing in it replaces the form (an untouched
-        # box is not yet a draft the beat waits for) — open, fill and send
-        # again if one lands in the way, like the smoke save step does.
-        # Once the words are typed the beat waits, so the send is safe.
+        # The page redraws itself every few seconds (the live beat), and
+        # each redraw rebuilds every row: a click sequence spread over
+        # several round trips keeps landing on elements the last redraw
+        # threw away — the click runs, on a detached line, and nothing
+        # shows. So the exchange — find this note's own line among the
+        # row's notes (the smoke page step's flag can share the row),
+        # open its form, write the account, confirm — runs as one script
+        # in a single turn, which no redraw can cut into. The API poll
+        # is the arbiter, and the whole exchange retries if it missed.
         words = "Looked again at game size: the pose reads fine — answered, not a fault."
+        script = """(words) => {
+          const row = [...document.querySelectorAll(".smoke-row")]
+            .find((r) => r.textContent.includes("A flag left by the resolve step"));
+          if (!row) return "no row";
+          const group = row.closest("details");
+          if (group && !group.open) group.open = true;
+          row.scrollIntoView();
+          const li = [...row.querySelectorAll("ul.notes > li")]
+            .find((n) => n.textContent.includes("A flag left by the resolve step"));
+          if (!li) return "no note line";
+          const open = [...li.querySelectorAll("button")]
+            .find((b) => b.textContent === "Mark done");
+          if (!open) return "no Mark done button";
+          open.click();
+          const box = li.querySelector("textarea");
+          if (!box) return "the form did not open";
+          box.value = words;
+          const confirm = [...li.querySelectorAll("button")]
+            .find((b) => b.textContent === "Mark it done");
+          if (!confirm) return "no confirm button";
+          confirm.click();
+          return "clicked";
+        }"""
         for attempt in range(3):
-            if attempt and "Addressed: Looked again at game size" in pg.inner_text("#view"):
-                break  # an earlier attempt landed after all
-            try:
-                done = block.get_by_role("button", name="Mark done")
-                done.scroll_into_view_if_needed()
-                last_y = None
-                for _ in range(40):
-                    y = pg.evaluate("window.scrollY")
-                    if y == last_y:
-                        break
-                    last_y = y
-                    pg.wait_for_timeout(100)
-                done.click()
-                confirm = block.get_by_role("button", name="Mark it done")
-                confirm.wait_for(timeout=5000)
-                block.locator("textarea").first.fill(words)
-                confirm.click(timeout=5000)
+            landed = pg.evaluate(script, words)
+            for _ in range(20):
+                data = r.api("/smoke")[1]
+                if data["flagged"] == before:
+                    break
+                pg.wait_for_timeout(500)
+            if data["flagged"] == before:
                 break
-            except Exception:
-                # The words may have landed in the add-note box instead
-                # (the form was replaced under us); clear the stray draft
-                # so the page's own updates are not held back by it, then
-                # try again. The wait for the resolution below is the
-                # arbiter: if no attempt landed, it times out and fails.
-                try:
-                    block.locator("textarea").first.fill("")
-                except Exception:
-                    pass
-                pg.wait_for_timeout(300)
+            if attempt == 2:
+                raise AssertionError(f"the resolve never landed (last try: {landed})")
+            pg.wait_for_selector("text=A flag left by the resolve step, to be marked done.")
         pg.wait_for_selector("text=Addressed: Looked again at game size")
         data = r.api("/smoke")[1]
         assert data["flagged"] == before, \
