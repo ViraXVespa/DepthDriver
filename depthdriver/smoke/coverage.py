@@ -7,6 +7,8 @@ States, per component:
   unjudged the freshest run finished but no automatic check judges it
   stale    a run exists, but what it tested has changed since (fingerprint)
   never    a case exists and has never run
+  interrupted  the freshest run was stopped on purpose (the watch yielded
+           to other work); nothing was proven, and the case is owed again
   skipped  declared untested in smoke.yaml, with its reason
   missing  no saved workflow file, so no case exists yet
 Actions also report `workflow-only`: no action case of their own, but every
@@ -73,7 +75,7 @@ def coverage(doc: dict | None = None) -> dict:
         # A model file is exercised when any workflow that loads it runs: one
         # fresh pass covers the file; a fresh failure anywhere it loads fails it.
         states = [r["state"] for r in workflows if r["id"] in slot["workflows"]]
-        for want in ("fail", "pass", "unjudged", "stale", "never", "skipped"):
+        for want in ("fail", "pass", "unjudged", "stale", "interrupted", "never", "skipped"):
             if any(s == want for s in states):
                 slot["state"] = want
                 break
@@ -86,7 +88,8 @@ def coverage(doc: dict | None = None) -> dict:
 
 
 _STATE_WORDS = {"pass": "covered", "fail": "FAILED", "unjudged": "ran, unjudged", "stale": "stale",
-                "never": "never run", "skipped": "skipped (declared)", "missing": "no workflow saved",
+                "never": "never run", "interrupted": "interrupted — owed again",
+                "skipped": "skipped (declared)", "missing": "no workflow saved",
                 "workflow-only": "workflows covered, action wiring untested", "uncovered": "uncovered",
                 "not-wired": "not set up yet"}
 
@@ -114,7 +117,9 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
         lines.append(f"  [{_STATE_WORDS.get(m['state'], m['state'])}] {m['file']} (in {', '.join(m['workflows'])})")
     counts = cov["counts"]
     total = len(cov["workflows"]) + len(cov["actions"])
-    lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions; "
-                  f"{counts.get('never', 0)} never run, {counts.get('stale', 0)} stale, "
-                  f"{counts.get('fail', 0)} failed, {counts.get('unjudged', 0)} unjudged."]
+    tail = (f"{counts.get('never', 0)} never run, {counts.get('stale', 0)} stale, "
+            f"{counts.get('fail', 0)} failed, {counts.get('unjudged', 0)} unjudged")
+    if counts.get("interrupted"):
+        tail += f", {counts['interrupted']} interrupted (owed again)"
+    lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions; {tail}."]
     return "\n".join(lines)

@@ -41,6 +41,51 @@ template, so a smoke run never touches a real game's subjects. The pictures it
 feeds in (a colour test card, a mask, a guide silhouette, a small mesh) are
 synthetic and made fresh each sweep.
 
+## The watch: smoke in the background (`dd smoke --watch`)
+
+```
+dd smoke --watch                    # resident; Ctrl-C stops
+dd smoke --watch --idle-seconds 300 # a longer quiet window before starting
+```
+
+The watch is the long-running form: it stays resident on the machine that
+hosts ComfyUI and works through the owed cases (never run, stale, failed,
+interrupted) whenever nothing else is using the card, so coverage fills in
+on its own while the machine would otherwise sit idle.
+
+- **Idle-gated starts.** A case starts only after ComfyUI has been
+  continuously quiet — empty queue, and no new foreign prompts appearing in
+  history — for a whole idle window (150 seconds by default). The gate
+  applies at startup and after every yield. Between two of its own cases,
+  when nothing foreign was seen, it goes straight on.
+- **Yield, never fight.** While a case runs, the watch keeps an eye on the
+  queue and the history. Any prompt it did not submit itself is foreign
+  work: the case's own prompt is interrupted, the models are freed so the
+  other work starts with a clean card, and the case is recorded as
+  **interrupted** — a verdict of its own, distinct from fail. Nothing was
+  proven, so the case simply goes back to owed and runs again after the
+  next quiet window. The watch never interrupts, deletes or otherwise
+  touches a job it did not submit: a cancel is only ever allowed to fire
+  while one of the watch's own prompts is the running one.
+- **Status in plain words.** The watch says what it is doing as it goes:
+  waiting (and why), how long until it resumes, which case is running, and
+  when it has yielded. When nothing is owed it says so and checks again
+  later — new cases appear on their own when a model or workflow changes.
+- **One watch per machine.** A lock file (`smoke-watch.lock`, beside the
+  ledger) names the holder's pid; a second watch refuses, in words that
+  name the holder. A lock whose pid no longer exists is stale and is
+  taken over.
+- **Clean stops.** Ctrl-C (SIGINT) or SIGTERM stops the watch: the case
+  in flight is interrupted the same way a yield interrupts it, every
+  finished case is already in the ledger, and the lock is released.
+
+To run it in the background, start it detached with its output going to a
+log file — on Windows, a scheduled task running
+`python dd.py smoke --watch` with output redirected works well, and the
+log plus `dd smoke --coverage` are how you see what it has been doing.
+Stop it by ending that task or process (or deleting nothing: a stopped
+watch leaves a stale lock the next start takes over).
+
 ## Cases
 
 Cases come from the catalogs, so coverage is automatic:
@@ -58,7 +103,7 @@ Cases come from the catalogs, so coverage is automatic:
 
 ## Verdicts
 
-Each case ends in one of three verdicts:
+Each case ends in one of these verdicts:
 
 - **pass** — the run finished and the output passed its checks.
 - **fail** — the run failed, or the output failed a check, with the reason in
@@ -66,6 +111,9 @@ Each case ends in one of three verdicts:
 - **unjudged** — the run finished and saved output, but no automatic check
   judges that kind of output yet (sound, today). An unjudged case says so;
   it never counts as covered.
+- **interrupted** — the watch stopped the run on purpose (other work
+  arrived, or the watch itself was stopped). Nothing was proven; the case
+  goes back to owed. Only a watch run can end this way.
 
 Picture checks reuse what exists: the output decodes, its dimensions are what
 was asked for, it is not blank, and its mean saturation clears a floor when
