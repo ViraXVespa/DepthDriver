@@ -2,7 +2,7 @@
  "id": "krea2-turbo",
  "revision": 0,
  "last_node_id": 9000,
- "last_link_id": 10,
+ "last_link_id": 24,
  "nodes": [
   {
    "id": 1,
@@ -104,7 +104,10 @@
      "name": "MODEL",
      "type": "MODEL",
      "slot_index": 0,
-     "links": []
+     "links": [
+      23,
+      24
+     ]
     }
    ],
    "properties": {
@@ -164,32 +167,103 @@
    "title": "VAELoader"
   },
   {
-   "id": 4,
-   "type": "CLIPTextEncode",
+   "id": 7,
+   "type": "TextEncodeQwenImageEditPlus",
    "pos": [
-    1060,
-    40
+    380,
+    320
    ],
    "size": [
     320,
     160
    ],
    "flags": {},
-   "order": 3,
+   "order": 5,
    "mode": 0,
    "inputs": [
     {
-     "name": "text",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 3
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 4
+    },
+    {
+     "name": "prompt",
      "type": "STRING",
      "link": null,
      "widget": {
-      "name": "text"
+      "name": "prompt"
      }
     },
     {
-     "name": "clip",
-     "type": "CLIP",
-     "link": 1
+     "name": "image1",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "name": "image2",
+     "type": "IMAGE",
+     "link": 6
+    },
+    {
+     "name": "image3",
+     "type": "IMAGE",
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "name": "*",
+     "type": "*",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeQwenImageEditPlus",
+    "dd_widgets": [
+     "prompt"
+    ],
+    "dd_inputs": {
+     "DD:prompt": "prompt"
+    }
+   },
+   "widgets_values": [
+    ""
+   ],
+   "title": "TextEncodeQwenImageEditPlus"
+  },
+  {
+   "id": 8,
+   "type": "FluxKontextMultiReferenceLatentMethod",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "conditioning",
+     "type": "*",
+     "link": 8
+    },
+    {
+     "name": "reference_latents_method",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "reference_latents_method"
+     }
     }
    ],
    "outputs": [
@@ -201,24 +275,21 @@
     }
    ],
    "properties": {
-    "Node name for S&R": "CLIPTextEncode",
+    "Node name for S&R": "FluxKontextMultiReferenceLatentMethod",
     "dd_widgets": [
-     "text"
-    ],
-    "dd_inputs": {
-     "DD:prompt": "text"
-    }
+     "reference_latents_method"
+    ]
    },
    "widgets_values": [
-    ""
+    "index_timestep_zero"
    ],
-   "title": "CLIPTextEncode"
+   "title": "FluxKontextMultiReferenceLatentMethod"
   },
   {
-   "id": 5,
+   "id": 18,
    "type": "CLIPTextEncode",
    "pos": [
-    40,
+    1060,
     320
    ],
    "size": [
@@ -226,7 +297,7 @@
     160
    ],
    "flags": {},
-   "order": 4,
+   "order": 7,
    "mode": 0,
    "inputs": [
     {
@@ -240,7 +311,7 @@
     {
      "name": "clip",
      "type": "CLIP",
-     "link": 2
+     "link": 9
     }
    ],
    "outputs": [
@@ -266,24 +337,24 @@
    "title": "CLIPTextEncode"
   },
   {
-   "id": 6,
+   "id": 9,
    "type": "NAGuidance",
    "pos": [
-    380,
-    320
+    40,
+    600
    ],
    "size": [
     320,
     160
    ],
    "flags": {},
-   "order": 5,
+   "order": 8,
    "mode": 0,
    "inputs": [
     {
      "name": "model",
-     "type": "MODEL",
-     "link": 3
+     "type": "*",
+     "link": 23
     },
     {
      "name": "nag_scale",
@@ -334,18 +405,18 @@
    "title": "NAGuidance"
   },
   {
-   "id": 7,
+   "id": 10,
    "type": "EmptyLatentImage",
    "pos": [
-    720,
-    320
+    380,
+    600
    ],
    "size": [
     320,
     160
    ],
    "flags": {},
-   "order": 6,
+   "order": 9,
    "mode": 0,
    "inputs": [
     {
@@ -401,40 +472,34 @@
    "title": "EmptyLatentImage"
   },
   {
-   "id": 8,
-   "type": "KSampler",
+   "id": 11,
+   "type": "CFGGuider",
    "pos": [
-    1060,
-    320
+    720,
+    600
    ],
    "size": [
     320,
     160
    ],
    "flags": {},
-   "order": 7,
+   "order": 10,
    "mode": 0,
    "inputs": [
     {
      "name": "model",
      "type": "MODEL",
-     "link": 4
+     "link": 11
     },
     {
-     "name": "seed",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "seed"
-     }
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 12
     },
     {
-     "name": "steps",
-     "type": "INT",
-     "link": null,
-     "widget": {
-      "name": "steps"
-     }
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 13
     },
     {
      "name": "cfg",
@@ -443,7 +508,42 @@
      "widget": {
       "name": "cfg"
      }
-    },
+    }
+   ],
+   "outputs": [
+    {
+     "name": "GUIDER",
+     "type": "GUIDER",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CFGGuider",
+    "dd_widgets": [
+     "cfg"
+    ]
+   },
+   "widgets_values": [
+    1.0
+   ],
+   "title": "CFGGuider"
+  },
+  {
+   "id": 12,
+   "type": "KSamplerSelect",
+   "pos": [
+    1060,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
     {
      "name": "sampler_name",
      "type": "STRING",
@@ -451,6 +551,46 @@
      "widget": {
       "name": "sampler_name"
      }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "SAMPLER",
+     "type": "SAMPLER",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSamplerSelect",
+    "dd_widgets": [
+     "sampler_name"
+    ]
+   },
+   "widgets_values": [
+    "euler"
+   ],
+   "title": "KSamplerSelect"
+  },
+  {
+   "id": 13,
+   "type": "BasicScheduler",
+   "pos": [
+    40,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "*",
+     "link": 24
     },
     {
      "name": "scheduler",
@@ -461,19 +601,12 @@
      }
     },
     {
-     "name": "positive",
-     "type": "CONDITIONING",
-     "link": 5
-    },
-    {
-     "name": "negative",
-     "type": "CONDITIONING",
-     "link": 6
-    },
-    {
-     "name": "latent_image",
-     "type": "*",
-     "link": 7
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
     },
     {
      "name": "denoise",
@@ -486,21 +619,17 @@
    ],
    "outputs": [
     {
-     "name": "LATENT",
-     "type": "LATENT",
+     "name": "*",
+     "type": "*",
      "slot_index": 0,
      "links": []
     }
    ],
    "properties": {
-    "Node name for S&R": "KSampler",
+    "Node name for S&R": "BasicScheduler",
     "dd_widgets": [
-     "seed",
-     "_control",
-     "steps",
-     "cfg",
-     "sampler_name",
      "scheduler",
+     "steps",
      "denoise"
     ],
     "dd_inputs": {
@@ -508,40 +637,137 @@
     }
    },
    "widgets_values": [
-    1,
-    "fixed",
-    8,
-    1.0,
-    "euler",
     "simple",
+    8,
     1.0
    ],
-   "title": "DD:seed"
+   "title": "BasicScheduler"
   },
   {
-   "id": 9,
-   "type": "VAEDecode",
+   "id": 14,
+   "type": "RandomNoise",
    "pos": [
-    40,
-    600
+    380,
+    880
    ],
    "size": [
     320,
     160
    ],
    "flags": {},
-   "order": 8,
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "noise_seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "noise_seed"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "NOISE",
+     "type": "NOISE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "RandomNoise",
+    "dd_widgets": [
+     "noise_seed",
+     "_control"
+    ]
+   },
+   "widgets_values": [
+    1,
+    "fixed"
+   ],
+   "title": "DD:seed"
+  },
+  {
+   "id": 15,
+   "type": "SamplerCustomAdvanced",
+   "pos": [
+    720,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "noise",
+     "type": "NOISE",
+     "link": 15
+    },
+    {
+     "name": "guider",
+     "type": "GUIDER",
+     "link": 16
+    },
+    {
+     "name": "sampler",
+     "type": "SAMPLER",
+     "link": 17
+    },
+    {
+     "name": "sigmas",
+     "type": "*",
+     "link": 18
+    },
+    {
+     "name": "latent_image",
+     "type": "*",
+     "link": 19
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "SamplerCustomAdvanced",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "SamplerCustomAdvanced"
+  },
+  {
+   "id": 16,
+   "type": "VAEDecode",
+   "pos": [
+    1060,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 15,
    "mode": 0,
    "inputs": [
     {
      "name": "samples",
      "type": "LATENT",
-     "link": 8
+     "link": 20
     },
     {
      "name": "vae",
      "type": "VAE",
-     "link": 9
+     "link": 21
     }
    ],
    "outputs": [
@@ -560,24 +786,24 @@
    "title": "VAEDecode"
   },
   {
-   "id": 10,
+   "id": 17,
    "type": "SaveImage",
    "pos": [
-    380,
-    600
+    40,
+    1160
    ],
    "size": [
     320,
     160
    ],
    "flags": {},
-   "order": 9,
+   "order": 16,
    "mode": 0,
    "inputs": [
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 10
+     "link": 22
     },
     {
      "name": "filename_prefix",
@@ -601,18 +827,153 @@
    "title": "DD:save"
   },
   {
+   "id": 20,
+   "type": "LoadImage",
+   "pos": [
+    380,
+    1160
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      5
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ]
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image"
+  },
+  {
+   "id": 21,
+   "type": "LoadImage",
+   "pos": [
+    720,
+    1160
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      6
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ]
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image2"
+  },
+  {
+   "id": 22,
+   "type": "LoadImage",
+   "pos": [
+    1060,
+    1160
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      7
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ]
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image3"
+  },
+  {
    "id": 9000,
    "type": "MarkdownNote",
    "pos": [
     40,
-    880
+    1720
    ],
    "size": [
     640,
     180
    ],
    "flags": {},
-   "order": 10,
+   "order": 20,
    "mode": 0,
    "inputs": [],
    "outputs": [],
@@ -620,91 +981,171 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Converted from a graph the old tool built in code. No reference pictures."
+    "Built from the Krea edit file's reference wiring. Up to 3 reference pictures, wired into the text encode; unused slots are dropped at run time, so it also runs text-only."
    ],
    "title": "How this workflow runs"
   }
  ],
  "links": [
   [
-   1,
+   3,
    1,
    0,
-   4,
-   1,
+   7,
+   0,
    "CLIP"
   ],
   [
-   2,
-   1,
-   0,
-   5,
-   1,
-   "CLIP"
-  ],
-  [
-   3,
-   2,
-   0,
-   6,
-   0,
-   "MODEL"
-  ],
-  [
    4,
-   6,
-   0,
-   8,
-   0,
-   "MODEL"
-  ],
-  [
-   5,
-   4,
-   0,
-   8,
-   6,
-   "CONDITIONING"
-  ],
-  [
-   6,
-   5,
-   0,
-   8,
-   7,
-   "CONDITIONING"
-  ],
-  [
-   7,
-   7,
-   0,
-   8,
-   8,
-   "*"
-  ],
-  [
-   8,
-   8,
-   0,
-   9,
-   0,
-   "LATENT"
-  ],
-  [
-   9,
    3,
    0,
-   9,
+   7,
    1,
    "VAE"
   ],
   [
-   10,
+   5,
+   20,
+   0,
+   7,
+   3,
+   "IMAGE"
+  ],
+  [
+   6,
+   21,
+   0,
+   7,
+   4,
+   "IMAGE"
+  ],
+  [
+   7,
+   22,
+   0,
+   7,
+   5,
+   "IMAGE"
+  ],
+  [
+   8,
+   7,
+   0,
+   8,
+   0,
+   "*"
+  ],
+  [
+   9,
+   1,
+   0,
+   18,
+   1,
+   "CLIP"
+  ],
+  [
+   11,
    9,
    0,
+   11,
+   0,
+   "MODEL"
+  ],
+  [
+   12,
+   8,
+   0,
+   11,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   13,
+   18,
+   0,
+   11,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   15,
+   14,
+   0,
+   15,
+   0,
+   "NOISE"
+  ],
+  [
+   16,
+   11,
+   0,
+   15,
+   1,
+   "GUIDER"
+  ],
+  [
+   17,
+   12,
+   0,
+   15,
+   2,
+   "SAMPLER"
+  ],
+  [
+   18,
+   13,
+   0,
+   15,
+   3,
+   "*"
+  ],
+  [
+   19,
    10,
    0,
+   15,
+   4,
+   "*"
+  ],
+  [
+   20,
+   15,
+   0,
+   16,
+   0,
+   "LATENT"
+  ],
+  [
+   21,
+   3,
+   0,
+   16,
+   1,
+   "VAE"
+  ],
+  [
+   22,
+   16,
+   0,
+   17,
+   0,
    "IMAGE"
+  ],
+  [
+   23,
+   2,
+   0,
+   9,
+   0,
+   "MODEL"
+  ],
+  [
+   24,
+   2,
+   0,
+   13,
+   0,
+   "MODEL"
   ]
  ],
  "groups": [],

@@ -2,7 +2,7 @@
  "id": "zimage-turbo",
  "revision": 0,
  "last_node_id": 9000,
- "last_link_id": 11,
+ "last_link_id": 15,
  "nodes": [
   {
    "id": 1,
@@ -688,9 +688,160 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Converted from a graph the old tool built in code. No reference pictures."
+    "Built from the Z-Image edit file's control wiring. One reference picture steers the composition through the Fun ControlNet; when no picture is given the control chain is spliced out at run time, so it also runs text-only."
    ],
    "title": "How this workflow runs"
+  },
+  {
+   "id": 11,
+   "type": "LoadImage",
+   "pos": [
+    1060,
+    600
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "image"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "dd_widgets": [
+     "image"
+    ]
+   },
+   "widgets_values": [
+    "dd-input.png"
+   ],
+   "title": "DD:image"
+  },
+  {
+   "id": 13,
+   "type": "ModelPatchLoader",
+   "pos": [
+    40,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL_PATCH",
+     "type": "MODEL_PATCH",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ModelPatchLoader",
+    "dd_widgets": [
+     "name"
+    ]
+   },
+   "widgets_values": [
+    "Z-Image-Turbo-Fun-Controlnet-Union.safetensors"
+   ],
+   "title": "ModelPatchLoader"
+  },
+  {
+   "id": 14,
+   "type": "QwenImageDiffsynthControlnet",
+   "pos": [
+    380,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 12
+    },
+    {
+     "name": "model_patch",
+     "type": "MODEL_PATCH",
+     "link": 13
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 14
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 15
+    },
+    {
+     "name": "strength",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "strength"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": [
+      4
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "QwenImageDiffsynthControlnet",
+    "dd_widgets": [
+     "strength"
+    ]
+   },
+   "widgets_values": [
+    0.9
+   ],
+   "title": "QwenImageDiffsynthControlnet"
   }
  ],
  "links": [
@@ -720,7 +871,7 @@
   ],
   [
    4,
-   4,
+   14,
    0,
    15,
    0,
@@ -780,6 +931,38 @@
    0,
    10,
    0,
+   "IMAGE"
+  ],
+  [
+   12,
+   4,
+   0,
+   14,
+   0,
+   "MODEL"
+  ],
+  [
+   13,
+   13,
+   0,
+   14,
+   1,
+   "MODEL_PATCH"
+  ],
+  [
+   14,
+   3,
+   0,
+   14,
+   2,
+   "VAE"
+  ],
+  [
+   15,
+   11,
+   0,
+   14,
+   3,
    "IMAGE"
   ]
  ],
