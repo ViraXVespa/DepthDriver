@@ -54,10 +54,29 @@ def _periodic(path: Path, size=(256, 256)) -> Path:
     return path
 
 
+def _tone_wav(path: Path) -> Path:
+    """A real, decodable sound: half a second of a low sine tone in a WAV,
+    so an audio save is a sound file with plausible bytes, not a stub."""
+    import math
+    import wave
+
+    rate = 22050
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        frames = b"".join(
+            int(12000 * math.sin(2 * math.pi * 220 * i / rate)).to_bytes(2, "little", signed=True)
+            for i in range(rate // 2))
+        w.writeframes(frames)
+    return path
+
+
 class FakeComfy:
     """A ComfyUI that answers at once: uploads pass through, every run saves a
     vivid checkerboard at the size the graph asked for (a real .glb for mesh
-    saves), the queue is always empty and the card always half free."""
+    saves, a real WAV for audio saves), the queue is always empty and the
+    card always half free."""
 
     def __init__(self, mesh_path: Path):
         self.queued: list[dict] = []
@@ -89,6 +108,8 @@ class FakeComfy:
             path = folder / f"fake-{self.runs}.glb"
             path.write_bytes(self._mesh_path.read_bytes())
             return [path]
+        if "audio" in keys:
+            return [_tone_wav(folder / f"fake-{self.runs}.wav")]
         path = folder / f"fake-{self.runs}.png"
         _periodic(path, size=self._size)
         return [path]
@@ -254,8 +275,12 @@ class DerivationTests(unittest.TestCase):
 
     def test_action_cases_and_their_bases(self):
         for action in ("generate", "icon", "tile", "wang", "body", "smooth",
-                       "flatanim", "i2v"):
+                       "flatanim", "i2v", "sound"):
             self.assertIn(f"action:{action}", self.by_id, action)
+        sound = self.by_id["action:sound"]
+        self.assertEqual(sound.workflows, ("stable-audio-3",))
+        self.assertEqual(sound.base, "stable_audio_3.safetensors")
+        self.assertEqual(sound.judge, "audio")
         tile = self.by_id["action:tile"]
         self.assertEqual(tile.base, "qwen_image_2.1_int8_convrot.safetensors")
         self.assertEqual(tile.workflows, ("tile-seamless",))
@@ -1252,6 +1277,30 @@ class RunnerFakeTests(unittest.TestCase):
         # own material, so grass and stone cannot come out the same tile.
         self.assertIn("smoke grass", req["setups"][0]["prompt"])
         self.assertIn("smoke stone", req["setups"][1]["prompt"])
+
+    def test_sound_action_case_runs_unjudged(self):
+        """The sound action's own case: the handler runs the audio workflow
+        through the studio the way a person drives it and registers the
+        file that comes back. The audio judge proves the wiring and the
+        file (existence, plausible bytes) only — the verdict is unjudged
+        by design, never dressed up as a pass — and the recorded request
+        is the sheet's description, the words inside the submitted graph."""
+        outcome = self._run("action:sound")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "unjudged", row)
+        self.assertGreater(row["measurements"].get("bytes", 0), 512)
+        refs = row["artifacts"]
+        self.assertEqual([r["kind"] for r in refs], ["sound"], refs)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:sound"]
+        self.assertEqual(entry["verdict"], "unjudged")
+        self.assertIsNone(entry["fail_request"])
+        req = entry["request"]
+        self.assertEqual(req["action"], "sound")
+        self.assertEqual(req["args"].get("cue"), "door")
+        self.assertIn("wooden door creak", req["prompt"])
+        self.assertIn(req["prompt"], json.dumps(self.fake.queued))
+        self.assertEqual(req["workflow"], "stable-audio-3")
 
     def test_flatanim_action_case_passes(self):
         """The flatanim handler's own case: its strip ask is exercised end

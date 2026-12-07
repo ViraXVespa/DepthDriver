@@ -409,7 +409,8 @@ workflows:
   label: Sound effect (Stable Audio)
   file: audio/stable-audio-3.json
   port: M8
-  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors]}
+  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors, t5gemma_b_b_ul2.safetensors]}
   family: audio
-  vram_mib: 1830
+  vram_mib: 2492
   inputs: [DD:negative, DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]
+  note: "Built 2026-12-07. The checkpoint is the distilled small-sfx model (stable_audio_3_small_sfx.safetensors from Comfy-Org/stable-audio-3, SHA256-verified, saved under the shorter name): it carries the model and its audio VAE but no text encoder, so a CLIPLoader (t5gemma_b_b_ul2.safetensors, type stable_audio, on the CPU) feeds the text boxes — the wiring in ComfyUI's own Stable Audio 3 templates — and the sampler takes the distilled settings (8 steps, cfg 1, lcm / simple). Confirmed live 2026-12-07 on the reference laptop through DepthDriver itself (the sound action and this workflow's smoke case): an 8.0 s stereo FLAC answering a door-creak description, peak level -5.4 dB; peak VRAM 2,492 MiB by the smoke runner's own measure on a quiet card."

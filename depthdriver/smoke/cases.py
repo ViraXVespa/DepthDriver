@@ -283,7 +283,8 @@ def _action_case(decl: dict) -> Case:
              "pixel": "pixel", "frame": "frame", "majority-vote": "majority",
              "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
              "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
-             "proportion": "check", "correct": "correct"}.get(action, "picture")
+             "proportion": "check", "correct": "correct",
+             "sound": "audio"}.get(action, "picture")
     # Declared inputs: an argument fed from a fixture, or from a saved
     # workflow file ("workflow:<id>", resolved to its file here so the
     # fingerprint names it). The runner copies the file into the scratch

@@ -86,6 +86,18 @@ actions:
         side_calf_max: 0.9
     setup:
       - {run: generate, args: {count: 1}, approve: front}
+  # The sound action's own case: the ask is the workflow case's sound ask
+  # (cases.AUDIO_PROMPT), carried in the sheet's text the way a person
+  # types it, and the subject's Look names the door the cue belongs to —
+  # so the composed prompt a run records describes a real sound for a
+  # real object. The audio judge is existence and size only: the verdict
+  # is unjudged by design (verdicts.judge_audio).
+  - action: sound
+    type: item
+    step: art
+    args: {cue: door, text: "A short wooden door creak, then a soft thud."}
+    data:
+      look: A heavy wooden door on iron hinges.
   # Smooth tunes its view pictures against the subject's gates and then
   # builds through them, on this same step — so it declares the body
   # case's ranges too, instead of the sample-filled bands that pin every

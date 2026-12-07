@@ -1779,6 +1779,8 @@ class Backend:
             return lambda job: self._rig(job, subject_id, args)
         if cmd == "sheet":
             return lambda job: self._sheet(job, subject_id, args)
+        if cmd == "sound":
+            return lambda job: self._sound(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
 
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -3043,6 +3045,53 @@ class Backend:
         job.emit("log", f"packed {len(made)} sheet(s): " + ", ".join(sorted(sheets)))
         job.check_cancel()  # a cancel asked during the work keeps the sheets unregistered
         return {"ok": True, "sheets": sheets, "frames": frames_meta, "added": self.register(subject_id, made, job)}
+
+    def _sound(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make one cue's sound through the audio workflow and register what comes back.
+
+        The words that reach the workflow are the sheet's own description when it
+        gives one; with none, the step's sounds table speaks for the cue — that
+        table is where a cue's description lives. With neither there is nothing
+        honest to ask for, and the run refuses in plain words rather than sending
+        the style lock's picture words to a sound model. The adjust panel's own
+        prompt and settings ride the way they do for a picture run, and the job's
+        cancel flag reaches the driver's wait the same way."""
+        from depthdriver.comfy.client import ComfyCancelled
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        step = job.step or ""
+        cue = str(args.get("cue") or "").strip()
+        text = str(args.get("text") or "").strip()
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        if not text:
+            for row in fields.get("sounds") or []:
+                if isinstance(row, dict) and str(row.get("cue") or "").strip() == cue:
+                    text = str(row.get("describe") or "").strip()
+                    break
+        if not text:
+            raise ApiError(400, "say what it sounds like: write the description on the sheet, "
+                                "or give this cue one in the step's sounds table")
+        over = self.overrides_for(subject_id, step)
+        folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        job.emit("stage", "Making the sound", 30)
+        try:
+            plan = runner.run(self.game, "audio", client=self.comfy_client, dest=folder,
+                              type_id=doc["type"], step=step, subject=subject_id, fields=fields,
+                              adjust=text, prompt=over.get("prompt") or None,
+                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              store=self.store, cancelled=lambda: job.cancel_requested)
+        except ComfyCancelled:
+            raise Cancelled() from None
+        for warning in plan.warnings:
+            job.emit("log", warning)
+        made = Path(plan.dest)
+        used = self._used_entry(plan, made)
+        job.emit("log", f"sound: saved {made.name} for the {cue} cue")
+        return {"ok": True, "cue": cue, "outs": [self.rel(made)],
+                "added": self.register(subject_id, [made], job,
+                                       extras=[{"seed": used["seed"], "settings": used["settings"]}]),
+                "used": [used]}
 
     _CLIP_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 
