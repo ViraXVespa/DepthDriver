@@ -62,6 +62,19 @@ def _ask_of(case) -> dict | None:
             "mask": run.get("mask"), "mesh": run.get("mesh")}
 
 
+def _entry_current(case, entry) -> bool:
+    """Whether a ledger entry was recorded under the case definition the
+    reader is looking at now — its fingerprint is the current case's. An
+    entry recorded under a different shape of the case (the definition
+    changed since that run, wherever the run was made) is history about
+    that other shape: its verdict already reads stale, and the media it
+    kept must not be presented as what the case, as it now stands, was
+    fed — in a comparison group above all, where one member's kept inputs
+    would otherwise be shown as what every member was given."""
+    return bool(case is not None and entry is not None
+                and entry.get("fingerprint") == case.fingerprint)
+
+
 def case_state(case, doc: dict) -> str:
     if case.skip:
         return "skipped"
@@ -100,9 +113,10 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
             state = "missing"
         else:
             state = case_state(case, doc)
+        entry = (doc.get("cases") or {}).get(case.id) if case else None
         workflows.append({"id": w["id"], "label": w["label"], "kind": w["kind"], "state": state,
                           "case": case.id if case else None, "ask": _ask_of(case),
-                          "entry": (doc.get("cases") or {}).get(case.id) if case else None})
+                          "entry": entry, "entry_current": _entry_current(case, entry)})
     actions = []
     own = {c.run["action"]: c for c in all_cases if c.kind == "action"}
     for aid, spec in sorted(catalog.actions().items()):
@@ -115,9 +129,10 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
             kind = spec.get("workflow_kind")
             peers = [r for r in workflows if kind and r["kind"] == kind and r["state"] != "missing"]
             state = "workflow-only" if peers and all(r["state"] == "pass" for r in peers) else "uncovered"
+        entry = (doc.get("cases") or {}).get(case.id) if case else None
         actions.append({"id": aid, "label": spec.get("label", aid), "state": state,
                         "case": case.id if case else None, "ask": None,
-                        "entry": (doc.get("cases") or {}).get(case.id) if case else None})
+                        "entry": entry, "entry_current": _entry_current(case, entry)})
     models: dict[str, dict] = {}
     for row in workflows:
         w = catalog.workflow(row["id"]) or {}

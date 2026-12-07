@@ -1707,6 +1707,78 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         finally:
             os.environ.pop("DD_SMOKE_FILE", None)
     r.step("real mode: two models asked the same thing compare side by side on the Smoke page", real_smoke_compare)
+
+    def real_smoke_foreign_inputs():
+        # A words-only still group where one member's ledger entry was
+        # recorded under a different shape of its case — a redefined
+        # case, run anywhere — and kept a picture that shape was fed.
+        # The group must not present that picture as what they were all
+        # given: the shared area words the mismatch instead, and no
+        # input picture renders anywhere in the group, the stale
+        # member's own row included. The fresh members' entries are
+        # marked current; the foreign one is not.
+        from depthdriver.smoke import cases as smoke_cases
+
+        stills = [c for c in smoke_cases.derive_cases()
+                  if c.kind == "workflow" and c.run.get("driver_kind") == "still" and not c.skip
+                  and c.run.get("prompt") == smoke_cases.STILL_PROMPT][:3]
+        assert len(stills) == 3, "fewer than three words-only still cases"
+        home = Path(tempfile.mkdtemp(prefix="dd-e2e-smoke-foreign-"))
+        entries = {}
+        for i, c in enumerate(stills):
+            wid = c.workflows[0]
+            png = home / "smoke-artifacts" / f"workflow--{wid}" / "latest" / "output.png"
+            png.parent.mkdir(parents=True)
+            png.write_bytes(_solid_png((198, 44, 44)))
+            entry = {
+                "at": "2026-12-07T08:00:00-06:00", "by": None, "machine": "e2e",
+                "profile": "16gb", "verdict": "pass", "seconds": 11.0,
+                "vram_mib": 8100, "fingerprint": c.fingerprint,
+                "measurements": {"width": 512, "height": 512, "saturation": 0.5},
+                "problems": [], "notProven": [],
+                "request": {"prompt": "Game art, one clear subject. " + (c.run.get("prompt") or ""),
+                            "negative": c.run.get("negative"), "seed": 4242, "size": [512, 512],
+                            "workflow": wid, "models": list(c.models), "settings": {}},
+                "artifacts": [{"name": "output.png", "kind": "image", "slot": "latest",
+                               "path": f"smoke-artifacts/workflow--{wid}/latest/output.png"}]}
+            if i == 2:
+                entry["fingerprint"] = "recorded-under-a-different-shape"
+                sil = home / "smoke-artifacts" / f"workflow--{wid}" / "inputs" / "silhouette.png"
+                sil.parent.mkdir(parents=True)
+                sil.write_bytes(_solid_png((255, 0, 255)))
+                entry["inputs"] = [{"name": "silhouette.png", "kind": "image", "slot": "inputs",
+                                    "path": f"smoke-artifacts/workflow--{wid}/inputs/silhouette.png",
+                                    "role": "The picture it started from"}]
+            entries[c.id] = entry
+        (home / "smoke.json").write_text(json.dumps({"schema": "dd.smoke/1", "cases": entries}))
+        os.environ["DD_SMOKE_FILE"] = str(home / "smoke.json")
+        try:
+            data = r.api("/smoke")[1]
+            rows = {row["id"]: row for row in data["workflows"]}
+            stale_wid = stills[2].workflows[0]
+            assert rows[stale_wid]["state"] == "stale", "the foreign entry does not read stale"
+            assert rows[stale_wid]["entry_current"] is False, "the foreign entry is marked current"
+            assert rows[stills[0].workflows[0]]["entry_current"] is True, \
+                "a fresh entry is not marked current"
+            pg.goto(base + "/")
+            pg.wait_for_selector(".tile")
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
+            grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
+            grp.evaluate("d => { d.open = true; }")
+            ask_text = grp.locator(".smoke-ask").inner_text()
+            assert "Fed words only — no input picture." in ask_text, \
+                "the group does not word its feeding"
+            assert "What they were all given" not in ask_text, \
+                "the group presents a different shape's kept picture as what they were all given"
+            assert "different shape of its test" in ask_text, \
+                "the group does not word why the recorded inputs are not shown"
+            assert grp.locator(".smoke-input").count() == 0, \
+                "an input picture renders somewhere in the group"
+            pg.screenshot(path=str(shots / "45-real-smoke-foreign-inputs.png"))
+        finally:
+            os.environ.pop("DD_SMOKE_FILE", None)
+    r.step("real mode: a run recorded under a different shape of a case never lends its inputs to the group", real_smoke_foreign_inputs)
     ctx.close()
     server.shutdown()
     server.server_close()
