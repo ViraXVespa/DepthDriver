@@ -16,6 +16,7 @@ from pathlib import Path
 DEFAULTS: dict = {
     "comfy": {"url": "http://127.0.0.1:8188", "root": "", "output": "", "models": ""},
     "blender": {"path": ""},
+    "godot": {"path": ""},
     "rig": {"make_it_animatable": "", "skintokens": ""},
     "ollama": {"url": "http://127.0.0.1:11434"},
     "gpu": {"vram_gb": 16, "profile": "16gb"},
@@ -26,7 +27,8 @@ DEFAULTS: dict = {
 
 ENV = {
     "DD_COMFY_URL": ("comfy", "url"), "DD_COMFY_ROOT": ("comfy", "root"), "DD_COMFY_OUTPUT": ("comfy", "output"),
-    "DD_COMFY_MODELS": ("comfy", "models"), "DD_BLENDER": ("blender", "path"), "DD_GPU_PROFILE": ("gpu", "profile"),
+    "DD_COMFY_MODELS": ("comfy", "models"), "DD_BLENDER": ("blender", "path"), "DD_GODOT": ("godot", "path"),
+    "DD_GPU_PROFILE": ("gpu", "profile"),
     "DD_STUDIO_HOST": ("studio", "host"), "DD_STUDIO_PORT": ("studio", "port"), "DD_STUDIO_PIN": ("studio", "pin"),
     "DD_ME_NAME": ("me", "name"),
 }
@@ -40,6 +42,7 @@ _COMMENTS = {
     ("comfy", "output"): "ComfyUI output folder, if it is not <root>/output",
     ("comfy", "models"): "Only if models live outside <root>/models",
     ("blender", "path"): "blender executable; empty means look on PATH and in the usual install folders",
+    ("godot", "path"): "godot executable (4.x); empty means look on PATH and in the usual install folders",
     ("rig", "make_it_animatable"): "optional: a Make-It-Animatable v2 checkout (dd checks it can run; it is not shipped)",
     ("rig", "skintokens"): "optional: a SkinTokens checkout",
     ("gpu", "profile"): "a file in DepthDriver's profiles/: 8gb, 12gb, 16gb (reference), 24gb. `dd profiles` lists them.",
