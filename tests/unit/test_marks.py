@@ -206,21 +206,21 @@ class DidThatWork(unittest.TestCase):
         job = self.make_art()
         self.assertEqual(self.w.bad, [])
         self.assertTrue(job["ask"])
-        self.assertEqual(job["ask_about"], {"action": "coin/art/generate", "workflow": "qwen-int8"})
+        self.assertEqual(job["ask_about"], {"action": "coin/art/generate", "workflow": "klein-base-4b"})
         code, out = self.w.call("POST", f"/jobs/{job['id']}/worked", {"state": "broken", "note": "Read the wrong colour."})
         self.assertEqual(code, 200, out)
         self.assertFalse(out["ask"])
         self.assertEqual(out["answer"]["state"], "broken")
         marks = self.w.call("GET", "/status")[1]["marks"]
         self.assertEqual(marks["actions"]["coin/art/generate"]["state"], "broken")
-        self.assertEqual(marks["workflows"]["qwen-int8"]["notes"][0]["text"], "Read the wrong colour.")
+        self.assertEqual(marks["workflows"]["klein-base-4b"]["notes"][0]["text"], "Read the wrong colour.")
         text = (self.sim / "BUILD.md").read_text()
         self.assertIn("Read the wrong colour.", text[text.index("## Broken"):text.index("## Untested")])
         self.assertFalse((self.root / "depthdriver" / "status.json").exists(), "practice marks stay in the practice store")
         build = self.w.call("GET", "/build")[1]
         self.assertTrue(build["current"])
         # Once both rows are Working, the next run does not ask.
-        for scope, key in (("actions", "coin/art/generate"), ("workflows", "qwen-int8")):
+        for scope, key in (("actions", "coin/art/generate"), ("workflows", "klein-base-4b")):
             self.assertEqual(self.w.call("POST", "/status", {"scope": scope, "key": key, "state": "working"})[0], 200)
         again = self.w.run("sim-coin", "generate", "art")
         self.assertFalse(again["ask"])
@@ -231,7 +231,7 @@ class DidThatWork(unittest.TestCase):
         self.assertEqual(code, 200, out)
         marks = self.w.call("GET", "/status")[1]["marks"]
         self.assertEqual(marks["actions"]["coin/art/generate"]["state"], "working")
-        self.assertNotIn("qwen-int8", marks["workflows"], "the workflow keeps its old mark")
+        self.assertNotIn("klein-base-4b", marks["workflows"], "the workflow keeps its old mark")
 
     def test_worked_needs_a_finished_job_and_a_known_state(self):
         job = self.make_art()

@@ -76,6 +76,13 @@ class Fit(unittest.TestCase):
 
 
 class Pick(unittest.TestCase):
+    def test_starter_default_is_klein(self):
+        # Vira's 2026-12-07 pick from the model comparison: every profile starts
+        # still/edit on FLUX.2 klein base 4B fp8 (Apache-2.0), not Qwen-Image.
+        for pid, p in profiles.all_profiles().items():
+            self.assertEqual(profiles.pick("still", {}, p), ("klein-base-4b", "profile"), pid)
+            self.assertEqual(profiles.pick("edit", {}, p), ("klein-base-4b-edit", "profile"), pid)
+
     def test_game_over_profile_over_catalog(self):
         p8 = profiles.all_profiles()["8gb"]
         self.assertEqual(profiles.pick("edit", {}, p8), ("klein-base-4b-edit", "profile"))
@@ -102,7 +109,7 @@ class Wiring(unittest.TestCase):
         code, text = self.run_cli("doctor", "--game", str(self.root), env={"DD_GPU_PROFILE": "12gb"})
         self.assertIn("hardware profile 12gb: 12 GB GPU", text)
         self.assertIn("community recommendation, untested", text)
-        self.assertIn("still: qwen-int8 (", text)
+        self.assertIn("still: klein-base-4b (", text)
 
     def test_doctor_flags_an_unknown_profile(self):
         code, text = self.run_cli("doctor", "--game", str(self.root), env={"DD_GPU_PROFILE": "3gb"})

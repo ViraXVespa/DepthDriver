@@ -676,6 +676,94 @@ def with_reference(
     return out
 
 
+# How far a pose reading may drift from the source picture before it is named.
+# Fractions of the frame (lean, centre) or of the figure height (leg gap).
+_POSE_TOLERANCE = {"lean": 0.035, "centre": 0.03, "leg_gap": 0.02}
+
+
+def pose_readings(mask: bytearray, w: int, h: int) -> dict | None:
+    """Pose readings of one silhouette: lean, body centre and the gap between the legs.
+
+    Lean is the top band's centre minus the bottom band's centre, centre is the whole
+    silhouette's centre — both as fractions of the frame width. The leg gap is the
+    median space between the two legs in the leg band, as a fraction of the figure
+    height (0 when the legs read as one mass). None when there is no silhouette."""
+    occupied = []
+    for y in range(h):
+        row = mask[y * w:(y + 1) * w]
+        if any(row):
+            occupied.append(y)
+    if len(occupied) < 16:
+        return None
+    top, bottom = occupied[0], occupied[-1]
+    height = bottom - top + 1
+
+    def centre_x(y0: int, y1: int) -> float | None:
+        total, count = 0, 0
+        for y in range(max(top, y0), min(bottom, y1) + 1):
+            row = mask[y * w:(y + 1) * w]
+            for x, on in enumerate(row):
+                if on:
+                    total += x
+                    count += 1
+        return (total / count) / w if count else None
+
+    top_cx = centre_x(top, top + int(height * 0.2))
+    bottom_cx = centre_x(bottom - int(height * 0.2), bottom)
+    whole_cx = centre_x(top, bottom)
+    if top_cx is None or bottom_cx is None or whole_cx is None:
+        return None
+    gaps = []
+    for y in range(top + int(height * 0.6), top + int(height * 0.95)):
+        row = mask[y * w:(y + 1) * w]
+        runs: list[tuple[int, int]] = []
+        start = None
+        for x, on in enumerate(row):
+            if on and start is None:
+                start = x
+            elif not on and start is not None:
+                runs.append((start, x - 1))
+                start = None
+        if start is not None:
+            runs.append((start, w - 1))
+        if len(runs) >= 2:
+            gaps.append(runs[1][0] - runs[0][1] - 1)
+    gaps.sort()
+    leg_gap = (gaps[len(gaps) // 2] / height) if gaps else 0.0
+    return {"lean": round(top_cx - bottom_cx, 4), "centre": round(whole_cx, 4),
+            "leg_gap": round(leg_gap, 4)}
+
+
+def source_match(source: Path, still: Path) -> list[dict]:
+    """Match sentences for a tuned still that drifted from its source picture.
+
+    One entry per drifted reading: {id, sentence}. Empty when either picture has no
+    silhouette, or when every reading sits within tolerance of the source. The
+    sentences only name the drift; whether a drift matters stays with the person."""
+    readings = []
+    for path in (source, still):
+        if not Path(path).is_file():
+            return []
+        with Image.open(path) as im:
+            mask, w, h = _mask(im)
+        got = pose_readings(mask, w, h)
+        if got is None:
+            return []
+        readings.append(got)
+    base, now = readings
+    out: list[dict] = []
+    if abs(now["lean"] - base["lean"]) > _POSE_TOLERANCE["lean"]:
+        side = "right" if now["lean"] > base["lean"] else "left"
+        out.append({"id": "lean", "sentence": f"The silhouette leans further {side} than the source picture."})
+    if abs(now["centre"] - base["centre"]) > _POSE_TOLERANCE["centre"]:
+        side = "right" if now["centre"] > base["centre"] else "left"
+        out.append({"id": "centre", "sentence": f"The body sits further {side} in the frame than in the source picture."})
+    if abs(now["leg_gap"] - base["leg_gap"]) > _POSE_TOLERANCE["leg_gap"]:
+        word = "wider" if now["leg_gap"] > base["leg_gap"] else "narrower"
+        out.append({"id": "leg_gap", "sentence": f"The gap between the legs is {word} than in the source picture."})
+    return out
+
+
 def proportion_review(measure: dict) -> dict | None:
     """A failing measure is the whole review. A pass returns None so the vision pass still runs."""
     if measure.get("ok"):

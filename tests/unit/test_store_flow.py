@@ -162,7 +162,7 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(flow.available(self.game, "generate", "slime", "look", False), (True, None))
         self.assertEqual(flow.available(self.game, "generate", "hero", "body", False),
                          (False, "recipe:hero/body"))
-        self.assertEqual(flow.available(self.game, "reference", "coin", "start", False), (False, "action:reference"))
+        self.assertEqual(flow.available(self.game, "reference", "coin", "start", False), (True, None))
         self.assertEqual(flow.available(self.game, "export", "coin", "export", False), (True, None))
 
 

@@ -62,7 +62,8 @@ def problems(path: Path | None = None) -> list[str]:
                 out.append(f"{where}: [models] {kind} is not a workflow kind")
             elif w is None:
                 out.append(f"{where}: [models] {kind} = {wid!r} is not in workflows/catalog.yaml")
-            elif w["kind"] != kind:
+            elif w["kind"] != kind and not (kind == "still" and w["kind"] == "multi-ref-still"):
+                # a multi-ref-still workflow may be the still pick, as in drivers.run.choose
                 out.append(f"{where}: [models] {kind} = {wid!r} is a {w['kind']} workflow")
         for wid in doc.get("workflows") or {}:
             if catalog.workflow(wid) is None:
