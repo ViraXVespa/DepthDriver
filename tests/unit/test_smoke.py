@@ -2027,6 +2027,15 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
         self.assertEqual(outcome["changes"], {"base": 0, "aux": 0})
 
+    def test_a_run_records_the_fingerprints_parts(self):
+        """The entry carries the parts the case's fingerprint is made of,
+        recorded at run time, so `dd smoke --why` can later name the part
+        that changed instead of leaving it a hand diff (issue #356)."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertEqual(entry["parts"],
+                         cases_mod.fingerprint_parts(self.cases["workflow:qwen-int8"]))
+
     def test_tile_action_case_passes(self):
         outcome = self._run("action:tile")
         row = outcome["results"][0]

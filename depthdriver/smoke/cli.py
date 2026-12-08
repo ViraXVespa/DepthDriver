@@ -123,6 +123,12 @@ def cmd_smoke(a) -> int:
             notes_doc = {}
         print(coverage_mod.render_text(coverage_mod.coverage(doc, notes_doc), skip_reasons))
         return 0
+    if a.why:
+        from . import why as why_mod
+
+        text, ok = why_mod.explain(a.why, doc, all_cases)
+        print(text)
+        return 0 if ok else 2
     if a.vram:
         from depthdriver.core import catalog as catalog_mod
 
@@ -247,6 +253,7 @@ def add_parser(sub) -> None:
     s.add_argument("--stale", action="store_true", help="run only cases whose workflow or definition changed since their last run")
     s.add_argument("--force", action="store_true", help="re-run even fresh passes")
     s.add_argument("--coverage", action="store_true", help="print the coverage report and run nothing")
+    s.add_argument("--why", metavar="CASE", help="for one case, explain which part of what it tests changed since its recorded run (or that nothing did), and run nothing")
     s.add_argument("--vram", action="store_true", help="print the catalog's VRAM peaks next to what this machine's smoke runs measured, and run nothing")
     s.add_argument("--wait", type=float, default=900, help="seconds to wait for a busy ComfyUI queue before skipping a case (default 900)")
     s.add_argument("--no-wait", action="store_true", help="refuse to run while the ComfyUI queue is busy")
