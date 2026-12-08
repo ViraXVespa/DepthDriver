@@ -74,8 +74,12 @@ opens the studio on the tiny fake game. Use your browser's phone view (412 px wi
 
 ## Run the checks
 
-Run this before you push; it is the one local entry point for the PR-path
-checks, exactly what CI runs on a pull request:
+CI is the verification gate: a pull request runs the affected tests, the
+guards below and the e2e suites when the change needs them, and the full
+suite runs on pushes to main and nightly. Push and let CI verify.
+
+For a pre-push read, this is the one local entry point — the same PR-path
+checks CI runs on a pull request:
 
 ```
 python tools/check_pr.py
@@ -85,7 +89,10 @@ It runs the unit tests your change touches (picked by `tools/affected_tests.py`)
 plus the fast cross-cutting guards that are never skipped: release check,
 generated lists, hardware profiles, `dd check` on the fake game and a fresh
 `dd init`, and the wheel build + install smoke. It also tells you whether the
-e2e runs are needed for your change and prints the commands. `python
+e2e runs are needed for your change. The e2e suites are opt-in locally: pass
+`--e2e` and check_pr runs them (when the change needs them) as its last
+steps; without it, a change that needs them gets a plain-words notice that
+they were not run — CI runs them on the pull request either way. `python
 tools/check_pr.py --full` runs the whole unit suite instead (what CI runs on
 a push to main). CI installs ffmpeg and Tesseract so their tests run; on your
 machine those tests skip when the program is missing.
