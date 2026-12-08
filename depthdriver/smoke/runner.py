@@ -303,9 +303,6 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_guide(fixture_paths["guide"], out), [out])
     if case.judge == "denoise":
         return done(verdicts.judge_denoise(images[0], out), [out])
-    if case.judge == "strip":
-        return done(verdicts.judge_strip(out, frames=int(spec.get("frames") or 4),
-                                         expect_size=spec["size"]), [out])
     if case.judge == "anim":
         return done(verdicts.judge_anim(out, frames=int(spec.get("frames") or 4),
                                         expect_size=spec["size"]), [out])

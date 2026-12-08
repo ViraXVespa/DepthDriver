@@ -384,7 +384,13 @@ def judge_strip(path: Path, *, frames: int, expect_size: tuple[int, int] | None 
     read with the guide checker's masking rule, so a silhouette means the
     same thing in both judges). Frames are not compared to the guide:
     guide-keeping is guide-redraw's proof, and a strip conditioned on one
-    guide promises frames of the subject, not four copies of the guide."""
+    guide promises frames of the subject, not four copies of the guide.
+
+    This is a stage of judge_anim, not a case judge of its own: no case
+    carries the `strip` judge any more (the strip-shaped cases are judged
+    as animations, which run these checks first and the animation QA on
+    top), so the standalone judge key was retired (issue #387) rather
+    than left as a verdict path nothing exercises."""
     result = judge_picture(path, expect_size=expect_size, declared=STRIP_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
@@ -957,6 +963,6 @@ def judge_preview(before: Path | None, after: Path | None, out: Path) -> dict:
 
 
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
-          "strip": judge_strip, "anim": judge_anim, "mesh": judge_mesh,
+          "anim": judge_anim, "mesh": judge_mesh,
           "review": judge_review, "audio": judge_audio, "card": judge_card}
 GENERIC_NOT_PROVEN = [GENERIC]

@@ -276,16 +276,21 @@ rigging works, never that a picture looks right.
 Results live in `smoke.json` beside this machine's host file (never in a
 repo): per case, the time, the machine, the verdict, the key measurements,
 the wall time, the peak VRAM when the poll completed, and a fingerprint of
-what was tested — the workflow file, its catalog row and the case definition.
+what was tested — the workflow file, its catalog row, the fixture material
+the case feeds and the case definition. An action case's fingerprint
+covers more of what its run runs through: its action's catalog row (the
+run-relevant parts), the recipe and type template the scratch subject is
+built from, and the bytes of any workflow file it feeds.
 The shape is declared in `schemas/smoke.schema.json` and checked on write
 and on read; entries are additive, so a ledger written before the schema
 existed — entries with no prompt record, no kept outputs — still loads.
 
 A case is **stale** when its fingerprint no longer matches what is on disk:
-the workflow changed, the catalog row changed, or the case definition
+the workflow changed, the catalog row changed, a fixture it feeds was
+redrawn, its recipe or type template changed, or the case definition
 changed since its last pass. The fingerprint covers what the case tests —
 the workflow's bytes, the row's run-relevant parts, the run the case
-derives — so administrative edits do not stale a case: rewording a label,
+derives, the drawn content of the fixtures in that run — so administrative edits do not stale a case: rewording a label,
 a display name or a skip reason, recording a VRAM figure, or reordering
 the catalog or the declarations file all leave a pass exactly as fresh
 as it was (the principle is pinned per component in
@@ -304,7 +309,9 @@ When a case reads stale, `dd smoke --why <case>` says which part moved.
 Each entry also records the parts the case's fingerprint was made of —
 its declaration, the workflow file, the catalog row, the derived run (an
 action case: its declaration, the workflows it can pick, their models,
-its declared inputs, what its judge expects) — and the read compares the
+its declared inputs, the contents of any workflow files it feeds, the
+fixture material it consumes, the action's own catalog row, the recipe
+and type files it runs through, what its judge expects) — and the read compares the
 recorded parts against the case as it stands now, naming each part that
 differs, what it was and what it is, and the commits that touched the
 files behind the part since the run, where git can tell. A fresh case

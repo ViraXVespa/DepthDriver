@@ -415,20 +415,37 @@ def figure_mesh(path: Path) -> Path:
     return glb.write_glb(path, np.array(pts, dtype=np.float32), np.array(faces, dtype=np.uint64))
 
 
+# The file each fixture is written to under a fixtures folder — one table
+# for build() and write_fixture both, so the two can never disagree about
+# what a fixture's name means or where its bytes land.
+_FILES = {"card": "card.png", "card512": "card-512.png", "card1024": "card-1024.png",
+          "noised_card": "noised-card.png", "blocks": "blocks.png",
+          "speckled": "speckled.png", "tones": "tones.png", "fake": "fake.png",
+          "review": "review.json", "silhouette": "silhouette.png",
+          "view_front": "view-front.png", "view_left": "view-left.png",
+          "view_back": "view-back.png", "view_right": "view-right.png",
+          "guide": "guide.png", "mask": "mask.png", "grass": "grass.png",
+          "stone": "stone.png", "mesh": "mesh.glb", "figure_mesh": "figure-mesh.glb"}
+
+
+def write_fixture(name: str, folder: Path) -> Path:
+    """One fixture by name, written under `folder` — the single-fixture
+    door build() is built on, so a caller that needs one fixture's drawn
+    bytes (the fingerprint's material hash, in smoke/cases.py) renders
+    exactly what a sweep would feed."""
+    writers = {"card": lambda p: card(p), "card512": lambda p: card(p, 512),
+               "card1024": lambda p: card(p, 1024), "noised_card": noised_card,
+               "blocks": blocks, "speckled": speckled, "tones": tones, "fake": fake,
+               "review": review, "silhouette": silhouette, "view_front": view_front,
+               "view_left": view_left, "view_back": view_back, "view_right": view_right,
+               "guide": guide, "mask": mask, "grass": grass, "stone": stone,
+               "mesh": mesh, "figure_mesh": figure_mesh}
+    if name not in writers:
+        raise ValueError(f"no fixture named {name}")
+    folder.mkdir(parents=True, exist_ok=True)
+    return writers[name](folder / _FILES[name])
+
+
 def build(folder: Path) -> dict[str, Path]:
     """Every fixture, written under `folder`; returns them by name."""
-    return {"card": card(folder / "card.png"),
-            "card512": card(folder / "card-512.png", 512),
-            "card1024": card(folder / "card-1024.png", 1024),
-            "noised_card": noised_card(folder / "noised-card.png"),
-            "blocks": blocks(folder / "blocks.png"), "speckled": speckled(folder / "speckled.png"),
-            "tones": tones(folder / "tones.png"), "fake": fake(folder / "fake.png"),
-            "review": review(folder / "review.json"),
-            "silhouette": silhouette(folder / "silhouette.png"),
-            "view_front": view_front(folder / "view-front.png"),
-            "view_left": view_left(folder / "view-left.png"),
-            "view_back": view_back(folder / "view-back.png"),
-            "view_right": view_right(folder / "view-right.png"),
-            "guide": guide(folder / "guide.png"), "mask": mask(folder / "mask.png"),
-            "grass": grass(folder / "grass.png"), "stone": stone(folder / "stone.png"),
-            "mesh": mesh(folder / "mesh.glb"), "figure_mesh": figure_mesh(folder / "figure-mesh.glb")}
+    return {name: write_fixture(name, folder) for name in _FILES}
