@@ -24,6 +24,7 @@ from depthdriver.smoke import runner as runner_mod
 from depthdriver.smoke import schedule as schedule_mod
 from depthdriver.smoke import verdicts
 from depthdriver.smoke import watch as watch_mod
+from depthdriver.smoke import cli as cli_mod
 from depthdriver.smoke.cli import select
 
 
@@ -2949,6 +2950,54 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(cov["vl_flagged"], 1)
         self.assertEqual(cov["flagged"], 1)
         self.assertIn("Flagged by the VL review: 1", coverage_mod.render_text(cov))
+
+    def test_encode_safe_streams_lets_a_cp1252_console_print_model_prose(self):
+        """The reference PC's console is cp1252, which has no arrow: a
+        bare print of model prose raises UnicodeEncodeError there. After
+        the CLI's stream guard, the same print lands as an escape."""
+        import io
+        import sys
+        from unittest import mock
+
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            with self.assertRaises(UnicodeEncodeError):
+                print("the circle → stayed blue", flush=True)
+            cli_mod._encode_safe_streams()
+            print("the circle → stayed blue", flush=True)  # must not raise
+        self.assertIn(rb"the circle \u2192 stayed blue", raw.getvalue())
+
+    def test_review_phase_survives_unencodable_prose_on_a_cp1252_console(self):
+        """The live failure of 2026-12-08: a review whose explanation
+        held an arrow crashed the progress print on the laptop's cp1252
+        console after the review was recorded, and the job exited 1
+        over the printing. With the stream guard in place the phase
+        completes, the review is on the entry, and the outcome the
+        exit code is built from is the review's own."""
+        import io
+        import sys
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("1. Yes\n2. No\n3. Yes\n"
+                 "The requested change was not made: the circle → stayed blue.")
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            cli_mod._encode_safe_streams()
+            outcome = review_mod.run_reviews(
+                [case], client=object(), ledger_file=self.ledger_file,
+                notes_file=self.notes_file, progress=print,
+                scratch_base=self.base / "run", ask=lambda p, t: reply)
+            console.flush()
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+        self.assertIn(rb"\u2192", raw.getvalue())
 
     def test_a_bare_overall_no_is_a_failed_review_and_flags(self):
         """The shape the live model actually answers in when a result is
