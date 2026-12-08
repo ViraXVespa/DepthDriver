@@ -570,16 +570,28 @@ function compareCell(row) {
 // just the failures for a review session, just the passes, everything
 // still short of a pass, or the flagged ones — so a state can be
 // reviewed as its own organised set of groups instead of one mixed
-// scroll. The filter lives here, not in the page data, so it rides
+// scroll. Two more cuts serve the ends of a big run: Completed is
+// everything with a current run on record, passes and failures
+// together (the after-a-run review), and Queued is everything still
+// owed one. The filter lives here, not in the page data, so it rides
 // through the live beat's redraws like the reader's place does. Its
 // counts are counted from the same rows the header's case counts are,
 // so what a filter offers is what it shows.
+// The states a case is owed a run in — the smoke CLI's own default
+// selection (OWED in depthdriver/smoke/cli.py), which is the set the
+// watcher works through: never run, stale, failed, interrupted, or a
+// run that recorded no prompt. A skipped case is in none of them: it
+// was set aside on purpose, with its reason on its row, and is not in
+// line for anything.
+const OWED_STATES = ["never", "stale", "fail", "interrupted", "no-prompt"];
 const SMOKE_FILTERS = [
   ["all", "Everything", () => true],
   ["fail", "Failed", (r) => r.state === "fail"],
   ["pass", "Passed", (r) => r.state === "pass"],
   ["notpass", "Not passed yet", (r) => r.state !== "pass"],
   ["flagged", "Flagged for a look", (r) => !!r.flagged],
+  ["done", "Completed", (r) => !!(r.entry_current && r.entry)],
+  ["queued", "Queued", (r) => OWED_STATES.includes(r.state)],
 ];
 let smokeFilter = "all";
 let smokeRedraw = null;
