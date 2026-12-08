@@ -748,17 +748,24 @@ function smokePage(d, onNotes) {
       h("div", { class: "row between", style: { marginTop: "10px" } },
         h("b", {}, `${casesFailed} of ${caseRows.length} cases failed`)),
       h("div", { class: "bar fail", style: { marginTop: "8px" } }, h("div", { style: { width: `${failPct}%` } })),
-      h("p", { class: "small muted" },
-        "Smoke runs are real generations on this PC, one workflow or action at a time, judged by the studio's own checkers. " +
-        "They run from the PC with dd smoke, or in the background when the card is idle. " +
-        "Each run keeps what it was given and what it made, below, so a verdict can be checked by eye " +
-        "against both — and, folded beside it, " +
-        "what was asked, so the result can be judged against its prompt. Cases that were asked the same " +
-        "thing sit together in a comparison group, so the models can be judged against each other. Inside a group, " +
-        "a case's full record — and its notes — sit behind its own fold, opened on demand. Picture results also get a " +
-        "second opinion from the review model — its fold on a row — and when it answers No it flags " +
-        "the result itself. If your eye disagrees " +
-        "with a verdict, leave a note on the result, or flag it for a look."),
+      h("p", { class: "small muted" }, d.simulated
+        ? "Practice results — made up by the studio, so nothing here ran on a PC."
+        : "Smoke runs are real generations on this PC, judged by the studio's own checkers."),
+      h("details", { class: "details" },
+        h("summary", {}, "How Smoke works"),
+        h("p", { class: "small muted" },
+          (d.simulated
+            ? "In the real studio, smoke runs are real generations on the PC, one workflow or action at a time, judged by the studio's own checkers. "
+            : "One workflow or action at a time. ") +
+          "They run from the PC with dd smoke, or in the background when the card is idle. " +
+          "Each run keeps what it was given and what it made, below, so a verdict can be checked by eye " +
+          "against both — and, folded beside it, " +
+          "what was asked, so the result can be judged against its prompt. Cases that were asked the same " +
+          "thing sit together in a comparison group, so the models can be judged against each other. Inside a group, " +
+          "a case's full record — and its notes — sit behind its own fold, opened on demand. Picture results also get a " +
+          "second opinion from the review model — its fold on a row — and when it answers No it flags " +
+          "the result itself. If your eye disagrees " +
+          "with a verdict, leave a note on the result, or flag it for a look.")),
       h("div", { class: "count-pills" },
         (d.flagged - (d.vl_flagged || 0)) ? h("span", { class: "chip" }, `${d.flagged - (d.vl_flagged || 0)} flagged for a look`) : null,
         d.vl_flagged ? h("span", { class: "chip" }, `${d.vl_flagged} flagged by VL review`) : null,
