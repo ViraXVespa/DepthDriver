@@ -33,7 +33,8 @@ def cmd_golden(a) -> int:
         if a.godot:
             host = {**host, "godot": {**(host.get("godot") or {}), "path": a.godot}}
         try:
-            with tempfile.TemporaryDirectory(prefix="dd-golden-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="dd-golden-",
+                                             ignore_cleanup_errors=True) as tmp:
                 doc = runner.run_capture(Path(tmp), host=host,
                                          wait_s=0 if a.no_wait else a.wait)
         except runner.GoldenError as exc:
@@ -62,7 +63,8 @@ def cmd_golden(a) -> int:
         return 0
     # --check (also the bare command's default once an archive exists)
     try:
-        with tempfile.TemporaryDirectory(prefix="dd-golden-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="dd-golden-",
+                                         ignore_cleanup_errors=True) as tmp:
             problems = runner.run_check(Path(tmp), doc)
     except runner.GoldenError as exc:
         print(f"golden: {exc}")
