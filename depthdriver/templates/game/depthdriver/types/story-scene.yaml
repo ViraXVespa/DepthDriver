@@ -71,6 +71,13 @@ steps:
       label: Framing
       kind: text
       help: The shot, in your own words — a wide establishing shot, a close two-shot, a detail.
+  actions:
+  - generate
+  - variant
+  - tune
+  - review
+  needs:
+  - panels
 - id: script
   fields:
   - key: beats

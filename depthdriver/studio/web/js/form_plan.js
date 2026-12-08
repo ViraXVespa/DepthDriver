@@ -48,6 +48,15 @@ function planField(f, ctx) {
   } else if (f.kind === "clip") {
     p = { ...base, control: "choice", label, emptyNote: "List the clips on this step first.",
       options: (ctx.clips || []).map((c) => ({ value: c, label: word(c) })), value: ctx.firstMissingClip || "" };
+  } else if (f.kind === "panel") {
+    // A panel field is asked only on a step that holds panels (ctx.panels,
+    // from the step's panels table); anywhere else the field is not asked at
+    // all — most steps have no panels, and an empty picker would be noise.
+    const panels = ctx.panels || [];
+    if (!panels.length) return { ...base, control: "none", group: "hidden", value: undefined };
+    p = { ...base, control: "choice", label,
+      options: panels.map((x) => ({ value: x.value, label: x.label || word(x.value) })),
+      value: panels.some((x) => x.value === ctx.firstMissingPanel) ? ctx.firstMissingPanel : "" };
   } else if (f.kind === "view") {
     // A step's declared views (a building's linked exterior/interior set):
     // the picker exists only where the step declares views — anywhere else

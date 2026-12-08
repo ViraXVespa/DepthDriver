@@ -88,7 +88,12 @@ class TemplateShape(unittest.TestCase):
         self.assertEqual([s["id"] for s in spec["steps"]],
                          ["details", "cast", "panels", "script", "variants"])
         for step in spec["steps"]:
+            if step["id"] == "panels":
+                continue  # the panels step makes the pictures (scene-panel-art, #228)
             self.assertEqual(step["actions"], [], f"step {step['id']} must not generate")
+        panels_step = next(s for s in spec["steps"] if s["id"] == "panels")
+        self.assertEqual(panels_step["actions"], ["generate", "variant", "tune", "review"])
+        self.assertEqual(panels_step["needs"], ["panels"])
 
         def field(step_id, key):
             step = next(s for s in spec["steps"] if s["id"] == step_id)
@@ -135,6 +140,34 @@ class TemplateShape(unittest.TestCase):
         self.assertEqual(rel["from"], ["story-scene"])
         self.assertEqual(rel["to"], ["character", "npc"])
         self.assertEqual(rel["inverse"], "appears_in")
+
+    def test_panels_recipe_declares_the_cinematic_size(self):
+        recipe = self.game.recipe("story-scene", "panels")
+        self.assertIsNotNone(recipe, "the panels step needs a recipe before its actions are wired")
+        self.assertEqual(recipe["size"], "1280x720")
+        self.assertEqual(recipe["role"], "place")
+
+    def test_recipe_size_parsing(self):
+        from depthdriver.drivers.run import RunError, recipe_size
+
+        self.assertEqual(recipe_size({"size": "1280x720"}), (1280, 720))
+        self.assertEqual(recipe_size({"size": [640, 480]}), (640, 480))
+        self.assertIsNone(recipe_size({}))
+        self.assertIsNone(recipe_size(None))
+        with self.assertRaises(RunError):
+            recipe_size({"size": "wide"})
+
+    def test_scene_style_lock_replaces_the_game_lock(self):
+        # The design's distinct treatment: the scene type's lock is replace-mode,
+        # so a panel prompt starts from the scene look alone — the game lock's
+        # words never reach it — while an ordinary type extends the game lock.
+        scene = self.game.style_for("story-scene")
+        self.assertEqual(scene["mode"], "replace")
+        self.assertIn("cinematic story panel", scene["prompt"])
+        self.assertNotIn("Game art", scene["prompt"])
+        npc = self.game.style_for("npc")
+        self.assertEqual(npc["mode"], "extend")
+        self.assertIn("Game art", npc["prompt"])
 
 
 class RoundTrip(unittest.TestCase):

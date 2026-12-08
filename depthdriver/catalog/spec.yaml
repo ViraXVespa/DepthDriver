@@ -981,7 +981,28 @@ items:
   needs: gpu
   area: art
   priority: medium
+  status: done
   want: >-
+    Done 2026-12-07 (issue #228, PR #272). The panels step of the story-scene type makes
+    one picture per panel row: it carries generate/variant/tune/review and a new
+    `needs: panels` gate, so the step cannot finish until every panel row has an approved
+    picture (the `needs: clips` pattern). The panels recipe declares the type's cinematic
+    frame (1280x720) — a recipe-declared size is a general run-driver mechanism, and an
+    explicit caller size still wins — and [style.types.story-scene] is a replace-mode lock,
+    so a panel's prompt is built from that lock, the row's framing and description, an
+    anonymous-framing phrase for the player character, and each cast subject's own details
+    words (the design's interim traits-in-prompt consistency practice; guaranteed
+    consistency is scene-cast-consistency, issue #229). Pictures are tagged with their
+    panel id; variant and tune inherit the panel from the picture they start from. A panel
+    framed for the character slot is refused in plain words — the layered slot art is
+    scene-character-slot (issue #230). Subset init now drops unpicked types' style
+    sections whatever their shape (the replace-mode section was the first the old
+    extend-only filter missed). Live proof on a real card: the dumpster-intro scene
+    (three panels) generated at 1280x720 under the replace lock against a pixel-art game
+    lock — painterly panels, the cast member recognisably the same person across her two
+    panels — each approved on its own, and the scene exported with its panel art. Tests
+    pin the template shape, the prompt composition, the refusals and the finish gate
+    (tests/unit/test_story_scene.py, tests/unit/test_studio.py). The original want follows.
     The art half of custom-art story scenes, designed in docs/design/story-scenes.md
     (issue #228); follows story-scene-type. A scene's panels step makes one picture per panel
     row — today a step's actions generate for the step as a whole, so a picture per table row
