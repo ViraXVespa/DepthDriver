@@ -10339,7 +10339,8 @@
           "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
           "pictures": [
             "silhouette",
-            "card"
+            "card",
+            "guide"
           ],
           "prompt": "The standing figure from the first reference picture, with the four flat shapes from the second reference picture arranged around it \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 on a plain magenta background, flat colours, simple shapes, clean edges, no text."
         },
@@ -10464,7 +10465,8 @@
           "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
           "pictures": [
             "silhouette",
-            "card"
+            "card",
+            "guide"
           ],
           "prompt": "The standing figure from the first reference picture, with the four flat shapes from the second reference picture arranged around it \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 on a plain magenta background, flat colours, simple shapes, clean edges, no text."
         },

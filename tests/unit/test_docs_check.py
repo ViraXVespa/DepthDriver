@@ -38,6 +38,12 @@ class DocsCopiesAgree(unittest.TestCase):
     def test_field_notes_routes_match_the_folder(self):
         self.assertEqual(docs_check.check_field_notes(), [])
 
+    def test_workflow_title_table_matches_the_catalog(self):
+        self.assertEqual(docs_check.check_workflow_titles(), [])
+
+    def test_telemetry_event_list_matches_the_code(self):
+        self.assertEqual(docs_check.check_telemetry(), [])
+
 
 class DocsGuardCatchesDrift(unittest.TestCase):
     def test_a_status_phrase_in_a_note_fails(self):
@@ -85,6 +91,86 @@ class DocsGuardCatchesDrift(unittest.TestCase):
         table = "\n".join(cli_doc.render_table())
         for name in names:
             self.assertIn(f"`dd {name}`", table)
+
+    def _titles_problems(self, root: Path) -> list[str]:
+        saved = docs_check.REPO
+        docs_check.REPO = root
+        try:
+            return docs_check.check_workflow_titles()
+        finally:
+            docs_check.REPO = saved
+
+    def test_a_declared_title_with_no_doc_row_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "workflows").mkdir(parents=True)
+            (root / "workflows" / "catalog.yaml").write_text(
+                "workflows:\n  - id: x\n    inputs: [DD:prompt, DD:lora]\n")
+            (root / "docs").mkdir()
+            (root / "docs" / "WORKFLOWS.md").write_text(
+                "| Title | Filled with |\n|---|---|\n| `DD:prompt` | the words |\n")
+            problems = self._titles_problems(root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("DD:lora", problems[0])
+
+    def test_a_doc_row_no_workflow_declares_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "workflows").mkdir(parents=True)
+            (root / "workflows" / "catalog.yaml").write_text(
+                "workflows:\n  - id: x\n    inputs: [DD:prompt]\n")
+            (root / "docs").mkdir()
+            (root / "docs" / "WORKFLOWS.md").write_text(
+                "| Title | Filled with |\n|---|---|\n| `DD:prompt` | the words |\n"
+                "| `DD:flavour` | made up |\n")
+            problems = self._titles_problems(root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("DD:flavour", problems[0])
+
+    def test_numbered_picture_slots_are_one_family(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "workflows").mkdir(parents=True)
+            (root / "workflows" / "catalog.yaml").write_text(
+                "workflows:\n  - id: x\n    inputs: [DD:image, DD:image2, DD:image3]\n")
+            (root / "docs").mkdir()
+            (root / "docs" / "WORKFLOWS.md").write_text(
+                "| Title | Filled with |\n|---|---|\n| `DD:image`, `DD:image2`... | pictures |\n")
+            problems = self._titles_problems(root)
+        self.assertEqual(problems, [])
+
+    def _telemetry_problems(self, root: Path) -> list[str]:
+        saved = docs_check.REPO
+        docs_check.REPO = root
+        try:
+            return docs_check.check_telemetry()
+        finally:
+            docs_check.REPO = saved
+
+    def test_a_sent_event_the_doc_never_names_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pkg = root / "depthdriver"
+            pkg.mkdir(parents=True)
+            (pkg / "x.py").write_text('telemetry.report("mystery", {})\n')
+            (root / "docs").mkdir()
+            (root / "docs" / "TELEMETRY.md").write_text(
+                "## What is sent\n\n- `model_run` — numbers.\n\n## Next\n")
+            problems = self._telemetry_problems(root)
+        self.assertTrue(any("mystery" in p for p in problems))
+        self.assertTrue(any("model_run" in p for p in problems))
+
+    def test_the_measured_run_report_counts_as_sent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pkg = root / "depthdriver"
+            pkg.mkdir(parents=True)
+            (pkg / "telemetry.py").write_text('report("model_run", props)\n')
+            (root / "docs").mkdir()
+            (root / "docs" / "TELEMETRY.md").write_text(
+                "## What is sent\n\n- `model_run` — numbers.\n\n## Next\n")
+            problems = self._telemetry_problems(root)
+        self.assertEqual(problems, [])
 
     def _field_notes_tree(self, root: Path, routes: str, notes: dict[str, str],
                           indexed: list[str] | None = None) -> None:

@@ -288,20 +288,30 @@ function notesBlock(row, refresh) {
         return li;
       })));
     }
-    const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-new",
-      placeholder: "What do you see that the checks did not?" });
-    const flag = h("input", { type: "checkbox", "data-field": "note-new-flag" });
-    kids.push(
-      h("label", { class: "field" }, h("span", {}, "Leave a note on this result"), box),
-      h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
-        h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
-      h("button", { class: "btn small-btn", onclick: async () => {
-        if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
-        const res = await post("/smoke/notes", { case: row.case, text: box.value.trim(), flagged: flag.checked });
-        if (!res.ok) return showError(res);
-        toast(flag.checked ? "Saved, and flagged for a look" : "Note saved");
-        refresh();
-      } }, "Save the note"));
+    // The new-note form belongs to a result: a note is written about a
+    // run, and the flag's words ("the checks passed this") are only true
+    // where a run is on record. A case with no run gets no form — on a
+    // fresh game that was most rows on this page, each carrying a form
+    // whose words stated something untrue (UX audit F1). The notes a
+    // case already carries still list above, in every state, with
+    // their Mark done flow: they are history, and closing one out must
+    // keep working whether or not the case has run since.
+    if (e) {
+      const box = h("textarea", { class: "note-input", rows: "3", "data-field": "note-new",
+        placeholder: "What do you see that the checks did not?" });
+      const flag = h("input", { type: "checkbox", "data-field": "note-new-flag" });
+      kids.push(
+        h("label", { class: "field" }, h("span", {}, "Leave a note on this result"), box),
+        h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
+          h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
+        h("button", { class: "btn small-btn", onclick: async () => {
+          if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+          const res = await post("/smoke/notes", { case: row.case, text: box.value.trim(), flagged: flag.checked });
+          if (!res.ok) return showError(res);
+          toast(flag.checked ? "Saved, and flagged for a look" : "Note saved");
+          refresh();
+        } }, "Save the note"));
+    }
     holder.replaceChildren(...kids);
   };
 

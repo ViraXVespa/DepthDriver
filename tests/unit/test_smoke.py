@@ -190,19 +190,33 @@ class DerivationTests(unittest.TestCase):
         self.assertNotIn("white background", still.run["negative"])
 
     def test_multi_ref_case_feeds_both_references(self):
-        """The multi-ref still's case feeds the two references its ask
-        needs, in slot order — the figure first, the card second — so a
-        dropped reference visibly changes the result. (Before this, the
-        case fed none and the saved graph had no reference inputs: the
-        label was the only multi-reference thing about it.)"""
+        """The multi-ref still's case feeds the references its ask
+        needs, in slot order — the figure first, the card second, the
+        guide third — so a dropped reference visibly changes the result.
+        (Before this, the case fed none and the saved graph had no
+        reference inputs: the label was the only multi-reference thing
+        about it. The third slot was wired from the start and fed from
+        the currency pass on: production feeds a picture into every
+        slot it has, and the ask enumerates the third reference the
+        way it enumerates the first two.)"""
         case = self.by_id["workflow:klein-base-4b"]
         self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
-        self.assertEqual(case.run["pictures"], ["silhouette", "card"])
+        self.assertEqual(case.run["pictures"], ["silhouette", "card", "guide"])
         # Krea's still joined the kind when its graph took the edit
-        # file's reference wiring: same ask, same two references.
+        # file's reference wiring: same ask, same three references.
         case = self.by_id["workflow:krea2-turbo"]
         self.assertEqual(case.run["prompt"], cases_mod.MULTI_REF_PROMPT)
-        self.assertEqual(case.run["pictures"], ["silhouette", "card"])
+        self.assertEqual(case.run["pictures"], ["silhouette", "card", "guide"])
+
+    def test_no_case_carries_the_retired_strip_judge(self):
+        """The `strip` judge key is retired (issue #387): judge_strip
+        survives only as judge_anim's first stage, and no derived case
+        may carry the standalone judge — a verdict path nothing
+        exercises rots in place, so the retirement is pinned, not just
+        performed."""
+        self.assertNotIn("strip", {case.judge for case in self.cases})
+        self.assertNotIn("strip", verdicts.JUDGES)
+        self.assertNotIn("strip", review_mod.REVIEWABLE_JUDGES)
 
     def test_zimage_still_case_feeds_its_control_picture(self):
         """The Z-Image still's reference is a composition control: the
@@ -1248,6 +1262,19 @@ class TerritoryCaseTests(unittest.TestCase):
     extension landed (aefbf52) — if a future change renames a case or
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
+
+    The pins have moved exactly once since, deliberately, and the move
+    is recorded here rather than smoothed over: the currency fix
+    (issues #346/#347/#386, PR #389) grew what an action case's
+    fingerprint covers — the fixture material it feeds, its action's
+    catalog row, the recipe and type template files it runs through,
+    the bytes of workflow files it feeds. Every action fingerprint
+    moved; an entry recorded under a pre-currency fingerprint reads
+    stale and is owed one re-run under the new shape, which is the
+    designed read for a case whose definition changed (the old-ask
+    test in LedgerCoverageTests pins the same read on the workflow
+    path). The pre-currency values are kept below as
+    PRE_CURRENCY_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -1276,9 +1303,11 @@ class TerritoryCaseTests(unittest.TestCase):
         'workflow:wang-masked-edit', 'workflow:zimage-turbo', 'workflow:zimage-turbo-edit',
     )
 
-    # The pre-extension fingerprint of every action case: an entry the
-    # laptop recorded under one of these must still read fresh.
-    BASELINE_ACTION_FINGERPRINTS = {
+    # The pre-currency fingerprint of every action case (the values the
+    # pins above carried until PR #389): an entry the laptop recorded
+    # under one of these reads stale since the currency fix — owed one
+    # re-run, by design (see the class docstring).
+    PRE_CURRENCY_ACTION_FINGERPRINTS = {
         'action:generate': '943429d36711febf',
         'action:icon': '779d78df55425db6',
         'action:variant': 'dab70f8a3803c34d',
@@ -1303,6 +1332,36 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': '9e680204770660f4',
         'action:correct': '279f5e118d1f158b',
         'action:proportion': '86e8145998b70ec0',
+    }
+
+    # The current fingerprint of every action case, re-recorded from the
+    # derivation after the currency fix: an entry the laptop records
+    # under one of these reads fresh.
+    BASELINE_ACTION_FINGERPRINTS = {
+        'action:generate': '217fcbd5cf8597f8',
+        'action:icon': 'c9729dd835e07d9a',
+        'action:variant': '313ae424c8bd9cf0',
+        'action:tile': '89c9bf8e17ae0d4e',
+        'action:wang': 'cde3af0eaa663e7a',
+        'action:body': '0d6e5f477ba1f712',
+        'action:sound': 'd6e018c4de0e8124',
+        'action:preview': '83b9c2c82fcdc6c4',
+        'action:smooth': '7521b86cd81075fe',
+        'action:flatanim': 'e6263b64825c8627',
+        'action:cutout': '332fcc2c16cf0ff8',
+        'action:i2v': '6dc55a25b9d434ee',
+        'action:pixel': '4217432b950d1b38',
+        'action:frame': '3024faea9411eb7e',
+        'action:majority-vote': 'b6d0727f6732a9e1',
+        'action:palette-snap': '2946fc16559720e3',
+        'action:unfake': '37c2c63bd3c72896',
+        'action:lone-cleanup': '21614b1d2d6abf7f',
+        'action:outline': 'ac45626ab3165351',
+        'action:shade-steps': '8652e871ba53e9d6',
+        'action:normal-map': '5c2c50e3bd2cdcad',
+        'action:material-maps': 'ac6a51c64bd0d561',
+        'action:correct': '2dcfa5d479bbb864',
+        'action:proportion': '67000c0f9ab9cc4f',
     }
 
     def setUp(self):
@@ -1340,9 +1399,10 @@ class TerritoryCaseTests(unittest.TestCase):
 
     def test_existing_ids_and_action_fingerprints_are_unchanged(self):
         """The migration pin: every pre-extension case still derives,
-        under the same id, and every action case keeps the fingerprint
-        its recorded entries carry — so no entry on the laptop changed
-        meaning when the extension landed."""
+        under the same id, and every action case carries the fingerprint
+        the current derivation gives it — re-pinned exactly once, for
+        the currency fix recorded in the class docstring, so an entry
+        recorded under a current fingerprint reads fresh."""
         for case_id in self.BASELINE_IDS:
             self.assertIn(case_id, self.by_id, case_id)
         for case_id, fingerprint in self.BASELINE_ACTION_FINGERPRINTS.items():
@@ -1354,14 +1414,13 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertIn(self.PIECE_ID, set(self.by_id) - set(self.BASELINE_IDS))
 
     def test_a_real_shaped_ledger_reads_the_same_states(self):
-        """Entries recorded by the pre-extension code — keyed by the old
-        ids, carrying the old fingerprints — read through the new
-        coverage with exactly the states they had: a pass is a pass, a
-        fail is a fail, an entry under an older shape is stale, a pass
-        with no prompt on record is owed its redo. The territory case,
-        which no old ledger can hold an entry for, reads never run; and
-        when its own entry arrives, neither the action's row nor the
-        headline counts move."""
+        """Entries recorded under the current ids and fingerprints read
+        through coverage with exactly the states they had: a pass is a
+        pass, a fail is a fail, an entry under an older shape is stale, a
+        pass with no prompt on record is owed its redo. The territory
+        case, which no old ledger can hold an entry for, reads never
+        run; and when its own entry arrives, neither the action's row
+        nor the headline counts move."""
         fp = self.BASELINE_ACTION_FINGERPRINTS
         klein = self.by_id["workflow:klein-base-4b"]
         entries = {
@@ -1404,6 +1463,23 @@ class TerritoryCaseTests(unittest.TestCase):
         generate_row2 = next(r for r in cov2["actions"] if r["id"] == "generate")
         self.assertEqual(generate_row2["state"], "pass")
         self.assertEqual(generate_row2["entry"]["fingerprint"], fp["action:generate"])
+
+    def test_entries_recorded_before_the_currency_fix_read_stale(self):
+        """The other side of the re-pin: an entry the laptop recorded
+        under a pre-currency action fingerprint — a pass, earned fairly
+        under the old shape — reads stale through the new derivation.
+        That is the designed read for a case whose definition changed
+        (the entry is owed one re-run, not distrusted), and it is what
+        every recorded action pass does exactly once when the currency
+        fix lands."""
+        old = self.PRE_CURRENCY_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:generate": self._entry(old["action:generate"], "pass"),
+            "action:tile": self._entry(old["action:tile"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:generate"], "stale")
+        self.assertEqual(cov["cases"]["action:tile"], "stale")
 
     def test_territory_rows_carry_notes_and_flags(self):
         notes_doc = {"schema": "dd.smoke-notes/1", "cases": {self.PIECE_ID: [
@@ -1590,8 +1666,9 @@ class FingerprintPrincipleTests(unittest.TestCase):
     MUST NOT (administrative edits: display wording, measurements,
     estimates, notes, file layout). Two components the audit found missing
     rather than wrong — the fixture material a case feeds, and the action
-    row / fed workflow bytes on the action path — are filed as issues
-    #346 and #347 and deliberately not pinned here."""
+    row / fed workflow bytes on the action path — were filed as issues
+    #346 and #347 and landed with the recipe/type currency of issue #386
+    in PR #389; their pins are the last tests in this class."""
 
     def setUp(self):
         from depthdriver.core import catalog
@@ -1683,9 +1760,9 @@ class FingerprintPrincipleTests(unittest.TestCase):
         """Where a judge's expectation is derived from a fixture, the
         expectation rides in the run dict, so retuning the fixture
         re-proves the case: the card's region colours for the repaint
-        cases, the noise level for the denoise case. (The fixture
-        drawings themselves are named, not hashed — that gap is issue
-        #346, not pinned here.)"""
+        cases, the noise level for the denoise case. (The drawings
+        themselves are hashed too, since issue #346 — the last tests in
+        this class pin that half.)"""
         from unittest import mock
         repaint_row = next(w for w in self.catalog.workflows() if w["id"] == "sdxl-edit")
         repaint = cases_mod._workflow_case(repaint_row, {})
@@ -1824,7 +1901,10 @@ class FingerprintPrincipleTests(unittest.TestCase):
         from unittest import mock
         decl = self._action_decl("majority-vote")
         base = cases_mod._action_case(copy.deepcopy(decl))
-        with mock.patch.object(fixtures, "BLOCKS_SPECKLE", [(0, 0), (9, 9)]):
+        # The patched value stays a colour: the fixture is rendered for
+        # its material hash as well now (issue #346), so a nonsense
+        # stand-in would fail the drawing instead of moving the case.
+        with mock.patch.object(fixtures, "BLOCKS_SPECKLE", (1, 2, 3)):
             self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
                                 base.fingerprint)
 
@@ -1832,8 +1912,8 @@ class FingerprintPrincipleTests(unittest.TestCase):
         """A `workflow:<id>` input resolves to that workflow's saved
         file, and the resolved name is fingerprinted: pointing the
         workflow at a different file re-proves the case that feeds it.
-        (The file's bytes are not hashed on the action path — that gap
-        is issue #347, not pinned here.)"""
+        (The file's bytes are hashed on the action path too, since
+        issue #347 — pinned with the other currency tests below.)"""
         from unittest import mock
         decl = {"action": "tile", "type": "area", "step": "art",
                 "inputs": {"graph": "workflow:tile-seamless"}}
@@ -1849,6 +1929,146 @@ class FingerprintPrincipleTests(unittest.TestCase):
         with mock.patch.object(self.catalog, "workflow", renamed):
             self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
                                 base.fingerprint)
+
+    def test_fixture_drawings_are_fingerprinted(self):
+        """The fixture material a case feeds is hashed from the drawings
+        themselves (issue #346): redraw a fixture and the cases feeding
+        it stale; a fixture the case does not feed costs it nothing.
+        Until this landed, only a fixture's name was fingerprinted, so
+        redrawing the test card left a dozen cases reading as fresh
+        passes on a picture they never saw."""
+        from unittest import mock
+        edit_row = next(w for w in self.catalog.workflows() if w["id"] == "klein-base-4b-edit")
+        base = cases_mod._workflow_case(edit_row, {})
+
+        def redrawn_card(path, size=fixtures.SIZE):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"the card, redrawn")
+            return path
+        with mock.patch.object(fixtures, "card", redrawn_card):
+            self.assertNotEqual(cases_mod._workflow_case(edit_row, {}).fingerprint,
+                                base.fingerprint)
+        # The wang case feeds grass, stone and the mask, not the card:
+        # redrawing the card leaves it exactly as fresh as it was.
+        wang_row = next(w for w in self.catalog.workflows() if w["id"] == "wang-masked-edit")
+        wang = cases_mod._workflow_case(wang_row, {})
+        with mock.patch.object(fixtures, "card", redrawn_card):
+            self.assertEqual(cases_mod._workflow_case(wang_row, {}).fingerprint,
+                             wang.fingerprint)
+
+        def redrawn_grass(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"the grass, redrawn")
+            return path
+        with mock.patch.object(fixtures, "grass", redrawn_grass):
+            self.assertNotEqual(cases_mod._workflow_case(wang_row, {}).fingerprint,
+                                wang.fingerprint)
+
+    def test_action_fixture_drawings_are_fingerprinted(self):
+        """The same on the action path: the majority-vote case feeds the
+        blocks fixture, so redrawing blocks stales it — over and above
+        the speckle constant its expectation already carried."""
+        from unittest import mock
+        decl = self._action_decl("majority-vote")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+
+        def redrawn_blocks(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"the blocks, redrawn")
+            return path
+        with mock.patch.object(fixtures, "blocks", redrawn_blocks):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                base.fingerprint)
+
+    def test_action_row_run_relevant_fields_stale_the_case(self):
+        """An action case fingerprints its action's catalog row by the
+        parts that change what a run does (issue #347): the op chain an
+        ops action executes, what it makes, its workflow kind, its job
+        fields' functional shape. The display and bookkeeping parts —
+        label, about prose, milestone port, family grouping, inputs
+        prose, the GPU need — change no run, so they stale nothing, the
+        way a workflow row's label and needs stale nothing."""
+        from unittest import mock
+        decl = self._action_decl("tile")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        real_actions = self.catalog.actions
+
+        def with_row(changes):
+            rows = copy.deepcopy(real_actions())
+            rows["tile"].update(changes)
+            return rows
+        for changes in ({"ops": ["seamless"]}, {"makes": "mesh"},
+                        {"workflow_kind": "still"}, {"fields": []}):
+            with mock.patch.object(self.catalog, "actions",
+                                   lambda c=changes: with_row(c)):
+                self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                    base.fingerprint, changes)
+        for changes in ({"label": "A different label"}, {"about": "Different prose."},
+                        {"port": "M9"}, {"family": "other"}, {"inputs": "other inputs"},
+                        {"needs": "cpu"}, {"gpu": False}):
+            with mock.patch.object(self.catalog, "actions",
+                                   lambda c=changes: with_row(c)):
+                self.assertEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                 base.fingerprint, changes)
+
+    def test_action_fed_workflow_bytes_are_fingerprinted(self):
+        """A workflow file an action case feeds is hashed by its bytes,
+        not only named (issue #347): the `correct` case feeds a saved
+        workflow, and editing that graph re-proves the case — the same
+        rule the workflow path always had."""
+        import shutil
+        from unittest import mock
+
+        from depthdriver import shared
+        decl = self._action_decl("correct")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        fed = self.catalog.workflow("qwen-int8")["file"]
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "workflows"
+            shutil.copytree(shared("workflows"), tree)
+            real = cases_mod.shared
+            patched = lambda name: tree if name == "workflows" else real(name)
+            with mock.patch.object(cases_mod, "shared", patched):
+                self.assertEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                 base.fingerprint)
+                target = tree / fed
+                target.write_bytes(target.read_bytes() + b" ")
+                self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                    base.fingerprint)
+
+    def test_action_recipe_and_type_files_are_fingerprinted(self):
+        """An action case runs through its type's recipe in the starter
+        template (the runner copies the template fresh for the scratch
+        game), so the recipe file and the type file are fingerprinted
+        (issue #386): editing the body recipe stales the body case and
+        no other type's case; editing the type file stales its cases
+        too."""
+        import shutil
+        from unittest import mock
+        decl = self._action_decl("body")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        tile = cases_mod._action_case(copy.deepcopy(self._action_decl("tile")))
+        template = cases_mod.PKG_DIR / "templates" / "game" / "depthdriver"
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp)
+            dest = pkg / "templates" / "game" / "depthdriver"
+            shutil.copytree(template / "recipes", dest / "recipes")
+            shutil.copytree(template / "types", dest / "types")
+            with mock.patch.object(cases_mod, "PKG_DIR", pkg):
+                self.assertEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                 base.fingerprint)
+                recipe = dest / "recipes" / "character" / "body.yaml"
+                recipe.write_bytes(recipe.read_bytes() + b"\n# a tuning edit\n")
+                edited = cases_mod._action_case(copy.deepcopy(decl))
+                self.assertNotEqual(edited.fingerprint, base.fingerprint)
+                # Another type's recipe is not this case's material:
+                # the tile case (area/art) is exactly as fresh as it was.
+                self.assertEqual(cases_mod._action_case(
+                    copy.deepcopy(self._action_decl("tile"))).fingerprint, tile.fingerprint)
+                type_file = dest / "types" / "character.yaml"
+                type_file.write_bytes(type_file.read_bytes() + b"\n# an edit\n")
+                self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                    edited.fingerprint)
 
 
 class NotesTests(unittest.TestCase):
