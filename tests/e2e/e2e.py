@@ -894,7 +894,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # The header counts cases as well as coverage, and the failed
         # cases carry a red bar of their own. Practice has no failures:
         # the count names every case on the page and a none-failed bar.
-        cases = len(data["workflows"]) + len(data["actions"])
+        cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or [])
         assert pg.locator(".bar.fail").count() == 1, "the failed cases have no bar of their own"
         assert f"0 of {cases} cases failed" in pg.inner_text("#view"), \
             "the header does not count the cases that failed"
