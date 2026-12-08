@@ -9144,7 +9144,7 @@
     "actions": [
       {
         "ask": null,
-        "case": null,
+        "case": "action:animate",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9152,7 +9152,7 @@
         "id": "animate",
         "label": "Make the animation",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9192,7 +9192,7 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:edit",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9200,11 +9200,11 @@
         "id": "edit",
         "label": "Change something",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:export",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9212,7 +9212,7 @@
         "id": "export",
         "label": "Send to the game",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9252,7 +9252,7 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:guide-redraw",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9260,7 +9260,7 @@
         "id": "guide-redraw",
         "label": "Redraw over a guide render",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9288,7 +9288,7 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:ingest",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9296,19 +9296,19 @@
         "id": "ingest",
         "label": "Bring in outside art",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:keyframes",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": false,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "keyframes",
         "label": "Make reference frames",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9348,7 +9348,7 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:mesh",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9356,7 +9356,7 @@
         "id": "mesh",
         "label": "Check the 3D model",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9384,15 +9384,15 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:overlay",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": false,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "overlay",
         "label": "Make the worn pictures",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9432,7 +9432,7 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:preview-run",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9440,7 +9440,7 @@
         "id": "preview-run",
         "label": "Preview run in the game",
         "notes": [],
-        "state": "uncovered"
+        "state": "skipped"
       },
       {
         "ask": null,
@@ -9456,7 +9456,7 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:reference",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9464,11 +9464,11 @@
         "id": "reference",
         "label": "Read the reference picture",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:review",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9476,11 +9476,11 @@
         "id": "review",
         "label": "Check a picture",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:rig",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9488,7 +9488,7 @@
         "id": "rig",
         "label": "Probe the rigger",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9504,15 +9504,15 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:sheet",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": false,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "sheet",
         "label": "Pack the frames for the game",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9552,7 +9552,7 @@
       },
       {
         "ask": null,
-        "case": null,
+        "case": "action:tune",
         "entry": null,
         "entry_current": false,
         "expects_inputs": false,
@@ -9560,7 +9560,7 @@
         "id": "tune",
         "label": "Auto-tune a picture",
         "notes": [],
-        "state": "uncovered"
+        "state": "never"
       },
       {
         "ask": null,
@@ -9600,28 +9600,52 @@
       }
     ],
     "cases": {
+      "action:animate": "never",
       "action:body": "never",
+      "action:body@boss/model": "never",
+      "action:body@enemy/model": "never",
+      "action:body@npc/body": "never",
+      "action:body@sub-boss/model": "never",
       "action:correct": "never",
       "action:cutout": "never",
+      "action:edit": "never",
+      "action:export": "never",
       "action:flatanim": "never",
       "action:frame": "never",
       "action:generate": "never",
+      "action:generate@building/views": "never",
       "action:generate@customization/piece": "never",
+      "action:generate@story-scene/panels": "never",
+      "action:guide-redraw": "never",
       "action:i2v": "never",
       "action:icon": "never",
+      "action:ingest": "never",
+      "action:keyframes": "never",
       "action:lone-cleanup": "never",
       "action:majority-vote": "never",
       "action:material-maps": "never",
+      "action:mesh": "never",
       "action:normal-map": "never",
       "action:outline": "never",
+      "action:overlay": "never",
       "action:palette-snap": "never",
       "action:pixel": "never",
       "action:preview": "never",
+      "action:preview-run": "skipped",
       "action:proportion": "never",
+      "action:reference": "never",
+      "action:review": "never",
+      "action:rig": "never",
       "action:shade-steps": "never",
+      "action:sheet": "never",
       "action:smooth": "never",
+      "action:smooth@boss/model": "never",
+      "action:smooth@enemy/model": "never",
+      "action:smooth@npc/body": "never",
+      "action:smooth@sub-boss/model": "never",
       "action:sound": "never",
       "action:tile": "never",
+      "action:tune": "never",
       "action:unfake": "never",
       "action:variant": "never",
       "action:wang": "never",
@@ -9663,8 +9687,8 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 60,
-      "uncovered": 14
+      "never": 73,
+      "skipped": 1
     },
     "covered": 0,
     "flagged": 0,
@@ -10055,7 +10079,9 @@
       }
     ],
     "simulated": true,
-    "skip_reasons": {},
+    "skip_reasons": {
+      "action:preview-run": "Its live proof \u2014 filming a change inside a copy of the game \u2014 is deferred until after the WhatDwellsBelow checklist (Vira's decision); a case would run that proof on every sweep."
+    },
     "territory": [
       {
         "action": "generate",
@@ -10071,6 +10097,156 @@
         "state": "never",
         "step": "piece",
         "type": "customization"
+      },
+      {
+        "action": "body",
+        "ask": null,
+        "case": "action:body@npc/body",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": true,
+        "flagged": 0,
+        "id": "action:body@npc/body",
+        "label": "Build the 3D body (studio action, npc / body)",
+        "notes": [],
+        "state": "never",
+        "step": "body",
+        "type": "npc"
+      },
+      {
+        "action": "body",
+        "ask": null,
+        "case": "action:body@enemy/model",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": true,
+        "flagged": 0,
+        "id": "action:body@enemy/model",
+        "label": "Build the 3D body (studio action, enemy / model)",
+        "notes": [],
+        "state": "never",
+        "step": "model",
+        "type": "enemy"
+      },
+      {
+        "action": "body",
+        "ask": null,
+        "case": "action:body@sub-boss/model",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": true,
+        "flagged": 0,
+        "id": "action:body@sub-boss/model",
+        "label": "Build the 3D body (studio action, sub-boss / model)",
+        "notes": [],
+        "state": "never",
+        "step": "model",
+        "type": "sub-boss"
+      },
+      {
+        "action": "body",
+        "ask": null,
+        "case": "action:body@boss/model",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": true,
+        "flagged": 0,
+        "id": "action:body@boss/model",
+        "label": "Build the 3D body (studio action, boss / model)",
+        "notes": [],
+        "state": "never",
+        "step": "model",
+        "type": "boss"
+      },
+      {
+        "action": "smooth",
+        "ask": null,
+        "case": "action:smooth@npc/body",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "action:smooth@npc/body",
+        "label": "Make the four body pictures (studio action, npc / body)",
+        "notes": [],
+        "state": "never",
+        "step": "body",
+        "type": "npc"
+      },
+      {
+        "action": "smooth",
+        "ask": null,
+        "case": "action:smooth@enemy/model",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "action:smooth@enemy/model",
+        "label": "Make the four body pictures (studio action, enemy / model)",
+        "notes": [],
+        "state": "never",
+        "step": "model",
+        "type": "enemy"
+      },
+      {
+        "action": "smooth",
+        "ask": null,
+        "case": "action:smooth@sub-boss/model",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "action:smooth@sub-boss/model",
+        "label": "Make the four body pictures (studio action, sub-boss / model)",
+        "notes": [],
+        "state": "never",
+        "step": "model",
+        "type": "sub-boss"
+      },
+      {
+        "action": "smooth",
+        "ask": null,
+        "case": "action:smooth@boss/model",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "action:smooth@boss/model",
+        "label": "Make the four body pictures (studio action, boss / model)",
+        "notes": [],
+        "state": "never",
+        "step": "model",
+        "type": "boss"
+      },
+      {
+        "action": "generate",
+        "ask": null,
+        "case": "action:generate@building/views",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": true,
+        "flagged": 0,
+        "id": "action:generate@building/views",
+        "label": "Make pictures (studio action, building / views)",
+        "notes": [],
+        "state": "never",
+        "step": "views",
+        "type": "building"
+      },
+      {
+        "action": "generate",
+        "ask": null,
+        "case": "action:generate@story-scene/panels",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": true,
+        "flagged": 0,
+        "id": "action:generate@story-scene/panels",
+        "label": "Make pictures (studio action, story-scene / panels)",
+        "notes": [],
+        "state": "never",
+        "step": "panels",
+        "type": "story-scene"
       }
     ],
     "total": 74,

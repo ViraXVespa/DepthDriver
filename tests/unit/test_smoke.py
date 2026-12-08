@@ -1347,8 +1347,11 @@ class TerritoryCaseTests(unittest.TestCase):
             self.assertIn(case_id, self.by_id, case_id)
         for case_id, fingerprint in self.BASELINE_ACTION_FINGERPRINTS.items():
             self.assertEqual(self.by_id[case_id].fingerprint, fingerprint, case_id)
-        # And the extension added exactly one case.
-        self.assertEqual(sorted(set(self.by_id) - set(self.BASELINE_IDS)), [self.PIECE_ID])
+        # And the extension added exactly one case at its landing; the
+        # #391 wave (CaselessWaveTests) later added its own on top, under
+        # the same discipline — the baseline above is the part that must
+        # never move.
+        self.assertIn(self.PIECE_ID, set(self.by_id) - set(self.BASELINE_IDS))
 
     def test_a_real_shaped_ledger_reads_the_same_states(self):
         """Entries recorded by the pre-extension code — keyed by the old
@@ -1429,6 +1432,150 @@ class TerritoryCaseTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 cases_mod.derive_cases()
         self.assertIn(self.PIECE_ID, str(caught.exception))
+
+
+class CaselessWaveTests(unittest.TestCase):
+    """Issue #391: the coverage audit's gaps 2 and 4. Every catalog action
+    now carries its own case — the fourteen that had none (animate,
+    overlay, rig, keyframes, sheet, mesh, edit, guide-redraw, tune,
+    review, reference, export, ingest, and preview-run as a declared
+    disposition) — and the body pipelines of the other four body types,
+    the building's linked views and the story-scene's panels carry
+    territory cases. The derivations are pinned here; the runs are in
+    RunnerFakeTests."""
+
+    WAVE_IDS = (
+        "action:animate", "action:keyframes", "action:sheet", "action:rig",
+        "action:overlay", "action:mesh", "action:edit", "action:guide-redraw",
+        "action:tune", "action:review", "action:reference", "action:ingest",
+        "action:export", "action:preview-run",
+        "action:body@npc/body", "action:body@enemy/model",
+        "action:body@sub-boss/model", "action:body@boss/model",
+        "action:smooth@npc/body", "action:smooth@enemy/model",
+        "action:smooth@sub-boss/model", "action:smooth@boss/model",
+        "action:generate@building/views", "action:generate@story-scene/panels",
+    )
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = cases_mod.derive_cases()
+        cls.by_id = {c.id: c for c in cls.cases}
+
+    def test_every_action_has_its_own_case(self):
+        from depthdriver.core import catalog
+
+        for aid in catalog.actions():
+            self.assertIn(f"action:{aid}", self.by_id, aid)
+
+    def test_the_wave_cases_exist(self):
+        for cid in self.WAVE_IDS:
+            self.assertIn(cid, self.by_id, cid)
+
+    def test_no_action_reads_uncovered_or_workflow_only(self):
+        """With an empty ledger every action reads never-run (it has a
+        case now) or skipped (preview-run's declared disposition) —
+        the two states the audit's gap 2 table existed to name are
+        gone from the report's vocabulary for actions."""
+        cov = coverage_mod.coverage({})
+        for row in cov["actions"]:
+            self.assertIn(row["state"], ("never", "skipped"), row)
+        states = {r["id"]: r["state"] for r in cov["actions"]}
+        self.assertEqual(states["preview-run"], "skipped")
+
+    def test_report_actions_carry_report_judges(self):
+        """The actions whose results are reports, not pictures, carry
+        the judges that read their reports — the mesh checker's
+        numbers, the probe's report, the tune loop's and the checklist
+        check's own verdicts, the stored description, the export file.
+        Edit's kept product is its refined model; guide-redraw is
+        judged against its guide, like its workflow case."""
+        judges = {"mesh": "mesh-check", "rig": "report", "tune": "tune",
+                  "review": "reviewed", "reference": "describe", "export": "export",
+                  "edit": "mesh", "guide-redraw": "guide"}
+        for action, judge in judges.items():
+            self.assertEqual(self.by_id[f"action:{action}"].judge, judge, action)
+
+    def test_animation_family_waives_the_colour_floor(self):
+        """The animate family's outputs are the block mannequin's clay
+        frames, palette-snapped — near-grayscale honestly (measured:
+        the real sheet's mean saturation is 0.003) — so their cases
+        declare the waiver the picture judge reads."""
+        for action in ("animate", "keyframes", "sheet"):
+            self.assertFalse(self.by_id[f"action:{action}"].color, action)
+        self.assertTrue(self.by_id["action:generate"].color)
+
+    def test_preview_run_is_a_declared_disposition(self):
+        case = self.by_id["action:preview-run"]
+        self.assertTrue(case.skip)
+        self.assertIn("deferred", case.skip)
+        self.assertEqual(coverage_mod.case_state(case, {}), "skipped")
+
+    def test_reference_case_declares_its_fixture(self):
+        case = self.by_id["action:reference"]
+        self.assertEqual(case.run["reference"], "silhouette")
+        self.assertTrue(case.run["offer"])
+
+    def test_territory_cases_mirror_the_character_gates(self):
+        """The body territories declare the character body case's own
+        gates — what differs under test is the type's recipe and step
+        wiring, not the ranges the build is held to."""
+        own = self.by_id["action:body"]
+        for cid in ("action:body@npc/body", "action:body@enemy/model",
+                    "action:body@sub-boss/model", "action:body@boss/model"):
+            case = self.by_id[cid]
+            self.assertEqual(case.run["data"], own.run["data"], cid)
+            self.assertEqual(case.run["setup"], own.run["setup"], cid)
+            self.assertIn(case.run["type"], cid)
+        smooth = self.by_id["action:smooth"]
+        for cid in ("action:smooth@npc/body", "action:smooth@enemy/model",
+                    "action:smooth@sub-boss/model", "action:smooth@boss/model"):
+            self.assertEqual(self.by_id[cid].run["data"], smooth.run["data"], cid)
+
+    def test_building_views_case_links_its_views(self):
+        case = self.by_id["action:generate@building/views"]
+        views = {v["id"]: v for v in case.run["data"]["views"]}
+        self.assertEqual(views["hall"]["based_on"], "outside")
+        self.assertEqual(case.run["setup"][0]["args"]["view"], "outside")
+        self.assertEqual(case.run["args"]["view"], "hall")
+
+    def test_panels_case_declares_a_slot_panel(self):
+        case = self.by_id["action:generate@story-scene/panels"]
+        panels = {p["id"]: p for p in case.run["data"]["panels"]}
+        self.assertEqual(panels["threshold"]["player"], "slot")
+        self.assertEqual(case.run["args"]["panel"], "threshold")
+        self.assertEqual(case.run["setup"][0]["args"]["panel"], "arrival")
+
+    def test_report_judges(self):
+        """The new verdicts, at the unit level: each reads its handler's
+        report the way judge_check reads the proportion result."""
+        got = verdicts.judge_mesh_check({"ok": True, "verts": 1200, "share": 0.97, "pieces": 1})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"], {"verts": 1200, "share": 0.97, "pieces": 1})
+        got = verdicts.judge_report({"status": "blocked", "mia": False, "skin": False,
+                                     "bones": False, "reason": "not set in the host file"})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"]["status"], "blocked")
+        got = verdicts.judge_tune({"status": "pass", "turns": 0})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(got["measurements"]["turns"], 0)
+        got = verdicts.judge_reviewed({"verdict": "pass", "failed": []})
+        self.assertEqual(got["verdict"], "pass")
+        got = verdicts.judge_describe({"description": "A standing figure on magenta.",
+                                       "base": ["full body"], "traits": []})
+        self.assertEqual(got["verdict"], "pass")
+        self.assertEqual(verdicts.judge_describe({"description": "  "})["verdict"], "fail")
+
+    def test_export_judge_reads_the_written_document(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "export.json"
+            self.assertEqual(verdicts.judge_export(path)["verdict"], "fail")
+            path.write_text(json.dumps({"id": "smoke-export", "areas": ["details", "art"]}),
+                            encoding="utf-8")
+            got = verdicts.judge_export(path)
+            self.assertEqual(got["verdict"], "pass")
+            self.assertEqual(got["measurements"]["areas"], 2)
+            path.write_text(json.dumps({"areas": []}), encoding="utf-8")
+            self.assertEqual(verdicts.judge_export(path)["verdict"], "fail")
 
 
 class FingerprintPrincipleTests(unittest.TestCase):
@@ -2362,6 +2509,175 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual(first["results"][0]["verdict"], "pass", first)
         second = self._run("action:tile")
         self.assertEqual(second["results"][0]["verdict"], "pass", second)
+
+    # ---- the #391 wave's runs -------------------------------------------------
+
+    def test_ingest_case_passes(self):
+        """Ingest is programmatic: the card goes in as the outside sheet
+        and comes back sliced and packed, judged as the card it was."""
+        outcome = self._run("action:ingest")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_overlay_case_passes(self):
+        """Overlay's plain path runs for real in process: the setup's
+        approved picture is fitted and placed for the four facings."""
+        outcome = self._run("action:overlay")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_mesh_case_passes(self):
+        """The mesh checker on the strip fixture — the mesh built to
+        pass the mesh checks — with no measures listed on its step."""
+        outcome = self._run("action:mesh")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertEqual(row["measurements"]["pieces"], 1)
+
+    def test_rig_case_passes_on_its_report(self):
+        """The probe runs for real and reports; whatever it reports
+        about this machine, a completed report is the case passing."""
+        outcome = self._run("action:rig")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        self.assertIn(row["measurements"]["status"], ("ready", "blocked"))
+
+    def test_animation_family_walks_to_the_body_build(self):
+        """Animate, keyframes and sheet sit on the character's animation
+        step, and the walk there crosses the body step — which finishes
+        on a built mesh. Against the fake that build is refused (the
+        fake's meshes are fixtures the body gates cannot measure — the
+        same known limit the i2v case's walk records), so all three
+        cases stop at the walk's build, downstream of their
+        declarations, the step walk and every refusal on the way in.
+        Their judged runs are the live sweep's to make: the animation
+        path itself was live-proven in Batch 6, and the studio tests
+        prove the handlers with Blender faked."""
+        for cid in ("action:animate", "action:keyframes", "action:sheet"):
+            outcome = self._run(cid)
+            row = outcome["results"][0]
+            self.assertEqual(row["verdict"], "fail", row)
+            text = " ".join(row.get("problems") or [])
+            self.assertIn("the body job ended failed", text, row)
+            self.assertNotIn("no step called", text, row)
+            self.assertNotIn("is not an action on", text, row)
+
+    def test_export_case_passes(self):
+        """The walk finishes the item's earlier steps — the export's own
+        gate — so the send runs and the written document is judged."""
+        outcome = self._run("action:export")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:export"]
+        self.assertTrue(entry["artifacts"], entry)
+
+    def test_review_family_cases_pass_with_a_fake_asker(self):
+        """Review, tune and reference run through the vision driver, so
+        the fake here is the asker: it answers exactly the checks each
+        ask names, all passing (the silhouette is drawn to pass the
+        isolated checklist), and describes the reference in the
+        describe reply's own shape. The cases then prove the studio
+        jobs' wiring — the review is answered and written, the tune
+        loop passes its picture on the first review, the description
+        lands on the subject's record."""
+        import re
+        from unittest import mock
+
+        from depthdriver.drivers import review as review_driver
+
+        def fake_asker(game, *, client=None, workflow=None, timeout=480, key="checks",
+                       cancelled=None):
+            def ask(picture, text):
+                if key == "":
+                    return json.dumps({
+                        "description": "A standing figure on a flat magenta field.",
+                        "body": ["full body, facing the camera"], "traits": []})
+                ids = re.findall(r"^- ([a-z_]+): Fail if:", text, re.M)
+                return json.dumps({"verdict": "pass", "checks": [
+                    {"id": i, "pass": True, "reason": "seen"} for i in ids]})
+            return ask
+
+        with mock.patch.object(review_driver, "comfy_asker", fake_asker):
+            outcome = runner_mod.run_cases(
+                [self.cases[i] for i in ("action:review", "action:tune", "action:reference")],
+                client=self.fake, ledger_file=self.ledger_file, wait_s=0,
+                progress=lambda s: None, scratch_base=self.base / "run")
+        for row in outcome["results"]:
+            self.assertEqual(row["verdict"], "pass", row)
+        tune = ledger_mod.load(self.ledger_file)["cases"]["action:tune"]
+        self.assertEqual(tune["measurements"]["turns"], 0)
+
+    def test_building_views_territory_case_passes(self):
+        """The judged run makes the hall from the setup's approved
+        outside picture — the linked set the views step exists for."""
+        outcome = self._run("action:generate@building/views")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_panels_territory_case_passes(self):
+        """The story-scene's first case: the setup makes the plain
+        panel, the judged run makes the slot panel's behind layer."""
+        outcome = self._run("action:generate@story-scene/panels")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+
+    def test_body_territory_cases_reach_their_builds(self):
+        """The four body territories run their own types' steps: against
+        the fake each stops downstream of its wiring — the build's own
+        refusal on the fake mesh, like the character body case — never
+        on a missing step, an unoffered action or the gates' reading."""
+        for cid in ("action:body@npc/body", "action:body@enemy/model",
+                    "action:body@sub-boss/model", "action:body@boss/model"):
+            outcome = self._run(cid)
+            row = outcome["results"][0]
+            text = " ".join(row.get("problems") or [])
+            self.assertNotIn("no step called", text, row)
+            self.assertNotIn("is not an action on", text, row)
+            self.assertNotIn("measures[0] needs an id", text, row)
+            self.assertNotIn("Approve a front picture first", text, row)
+
+    def test_smooth_territory_cases_get_past_the_views_refusal(self):
+        """Every body type's recipe carries the views block smooth
+        reads (PR #343), so the territory cases run into their
+        handlers the way the character case does."""
+        for cid in ("action:smooth@npc/body", "action:smooth@enemy/model",
+                    "action:smooth@sub-boss/model", "action:smooth@boss/model"):
+            outcome = self._run(cid)
+            row = outcome["results"][0]
+            text = " ".join(row.get("problems") or [])
+            self.assertNotIn("no views", text, row)
+            self.assertNotIn("measures[0] needs an id", text, row)
+            self.assertNotIn("no step called", text, row)
+
+    def test_edit_case_reaches_its_refine(self):
+        """Edit's judged run draws on the seeded silhouette and refines
+        the seeded figure mesh, and the handler's own proportion judge
+        is what stops it against the fake: the fake's drawn pattern
+        measures head, thigh and calf all at 1.00, so the declared
+        gates fail it and the job ends failed on its own judging —
+        downstream of the wiring, the seeded inputs and the cable,
+        never a refusal on the way in."""
+        outcome = self._run("action:edit")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertIn("the edit job ended failed", text, row)
+        self.assertNotIn("no 3D model to change yet", text, row)
+        self.assertNotIn("no whole-body picture", text, row)
+        self.assertNotIn("no step called", text, row)
+        self.assertNotIn("is not an action on", text, row)
+
+    def test_guide_redraw_case_reaches_its_handler(self):
+        """Against the fake the kept drawing does not hold the guide
+        (the fake draws a periodic pattern), so — like its workflow
+        case — the action case fails on the guide judge, downstream
+        of the wiring: the recorded problem is the guide reading, not
+        a refusal on the way in."""
+        outcome = self._run("action:guide-redraw")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertNotIn("pick the guide render", text, row)
 
 class ArtifactTests(unittest.TestCase):
     """The kept store's retention rule: latest is replaced by every run that
