@@ -27,7 +27,7 @@ class Selector(unittest.TestCase):
         self.assertIn("tests.unit.test_config", got)
         self.assertIn("tests.unit.test_comfy", got)
         self.assertIn("tests.unit.test_studio", got)  # the studio loads the catalog
-        self.assertNotIn("tests.unit.test_mcp", got)
+        self.assertIn("tests.unit.test_mcp", got)  # test_mcp reads the spec through buildlist (since the derive-pins landing, PR #378)
 
     def test_a_workflow_file_change_runs_the_workflow_tests(self):
         got = at.select_tests(["workflows/catalog.yaml"])
