@@ -682,8 +682,51 @@ class SimBackend(Backend):
 
     # ---- the game ----------------------------------------------------------------------------------
     def _sim_preview(self, job: Job, sid: str, args: dict) -> dict:
-        self._step(job, "Copy of the game, pack, launch, capture", 50, 1.5)
-        return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", "preview")], job), "simulated": True}
+        """The practice sheet, in the real result's shape: the changed
+        picture is picked the shared way (_pick_changed), the before
+        side is the newest approved picture for the same step and view
+        (an empty panel when the slot has none yet), the pair is
+        composed with the same compare montage, and the result carries
+        the same keys the real preview's does — before, after, out,
+        added — so every consumer (the smoke preview judge among them)
+        reads practice and real runs the same way."""
+        from PIL import Image
+
+        from depthdriver.imaging import compare
+
+        self._step(job, "Composing the before and after", 50, 1.5)
+        doc = self._load(sid)
+        rows = [r for r in self.stills(doc) if r.get("kind") == "still"]
+        pool = [r for r in rows if r.get("cmd") != "preview"]
+        picked = self._pick_changed(doc, args, rows, pool)
+        slot = (picked.get("step"), self._still_view(picked))
+        before = next((r for r in pool if r["path"] != picked["path"]
+                       and r.get("state") == "approved"
+                       and (r.get("step"), self._still_view(r)) == slot), None)
+
+        def load(row: dict) -> Image.Image:
+            try:
+                with Image.open(self.root / row["path"]) as im:
+                    pic = im.convert("RGBA")
+                    pic.load()
+                return pic
+            except (OSError, ValueError):
+                raise ApiError(400, f"{Path(row['path']).name} is not a picture DepthDriver can open") from None
+
+        after_im = load(picked)
+        if before is not None:
+            before_im = load(before)
+            before_rel: str | None = before["path"]
+        else:
+            before_im = Image.new("RGBA", after_im.size, (0, 0, 0, 0))
+            before_rel = None
+            job.emit("log", "preview: nothing approved for this slot yet — the before side is empty")
+        sheet = compare.montage([before_im, after_im], labels=["Before", "After"])
+        dest = self._gen(f"{sid}-sim-preview-{job.id[:6]}.png")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(dest)
+        return {"ok": True, "before": before_rel, "after": picked["path"], "out": self.rel(dest),
+                "added": self.register(sid, [dest], job), "simulated": True}
 
     def _sim_preview_run(self, job: Job, sid: str, args: dict) -> dict:
         """The practice film, in the real result's shape: the changed
