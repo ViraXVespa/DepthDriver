@@ -9786,7 +9786,7 @@
         "case": "action:cutout",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": true,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "cutout",
         "label": "Cut into a 2D rig",
