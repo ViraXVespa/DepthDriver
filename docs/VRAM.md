@@ -35,6 +35,7 @@ so the number to copy is never buried in run notes.
 | SCUNet denoise | 839 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 512×512 (the PSNR variant). A 1x model — the picture keeps its size — so it can run beside other families. |
 | SAM 3.1 segmentation | 2,533 MiB | Yes | Measured 2026-12-07 on the 16 GB card at 256×256, the cutout rig's finder step (whole-card peak while the segment runs ran). |
 | Stable Audio 3 | 2,492 MiB | Yes | |
+| ACE-Step 1.5 Turbo (music and ambience) | 14,012 MiB | Yes, tight | Measured 2026-12-08 on the 16 GB card through the workflow's smoke case (a 30 s ambient piece, back in 15.2 s). The all-in-one checkpoint carries the diffusion model, the planner and the audio VAE in one file. |
 | Wan 2.2 TI2V 5B | 13,809 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 512×512, 49 frames (the saved length), through dd run. Encoder on CPU, short clips. 14B does not fit. |
 | Z-Image Turbo int8 frames (frames-2d strip) | 15,777 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card at 1536×256 through the flatanim action; the guide-redraw stack at a wide latent. |
 | Z-Image guide redraw (guide-redraw) | 15,751 MiB | Yes, tight | Measured 2026-12-07 on the 16 GB card: the Fun ControlNet Union stack restyling a frame over its guide render. |
