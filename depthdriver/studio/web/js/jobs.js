@@ -2,6 +2,7 @@
 // and the server registry lists every job, so a reload or a new tab picks running jobs up again.
 import { get, post } from "./api.js";
 import { choose, h, showError, toast } from "./ui.js";
+import { jobStateKey, stateWord } from "./states.js";
 import { app } from "./state.js";
 
 const label = (cmd) => ((app.info && app.info.action_labels) || {})[cmd] || cmd;
@@ -63,8 +64,11 @@ export async function load(id) {
 }
 
 function finished(job) {
-  const word = { done: "finished", failed: "did not pass", cancelled: "cancelled" }[job.status] || "stopped";
-  toast(`${label(job.cmd)}: ${word}`, 3500);
+  // The toast's words are the canonical state words (design §5.3), and a
+  // job that did not pass speaks in the Failed voice: it stays until it
+  // is dismissed or the screen changes.
+  const failed = ["failed", "error", "lost"].includes(job.status);
+  toast(`${label(job.cmd)}: ${stateWord(jobStateKey(job.status))}`, 3500, failed ? "failed" : "done");
   notify.jobFinished(job, `/#/job/${job.id}`);
   emit(job, true);
 }
