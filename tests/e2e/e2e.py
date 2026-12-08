@@ -253,7 +253,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".tabs a[data-tab='bench']").count() == 0
         assert pg.locator(".tabs a[data-tab='verify']").count() == 0
         assert pg.locator(".tabs a[data-tab='coverage']").count() == 0
-        assert tabs_one_row(pg)
+        assert_tabs_one_row(pg)
         assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
         assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
@@ -923,6 +923,25 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.locator(".smoke-filters button", has_text="Everything").click()
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         shot("52c-smoke-filters", full=True)
+        # The two review cuts: Completed is every case with a current
+        # run on record (practice has none, so it reads empty like
+        # Failed did); Queued is what the watcher still owes a run —
+        # here the never-run cases — so the groups stay. Both chips'
+        # counts are derived from the API's own rows, the same set the
+        # chips count from. (Left on Everything again at the end.)
+        all_rows = data["workflows"] + data["actions"] + (data.get("territory") or [])
+        done_n = sum(1 for r in all_rows if r.get("entry_current") and r.get("entry"))
+        owed_n = sum(1 for r in all_rows if r["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
+        chips = pg.inner_text(".smoke-filters")
+        assert f"Completed · {done_n}" in chips, "the Completed chip does not count the rows with a current run"
+        assert f"Queued · {owed_n}" in chips, "the Queued chip does not count the owed rows"
+        assert done_n == 0 and owed_n > 0, (done_n, owed_n)  # practice: nothing ran, the owed set is the never-run cases
+        pg.locator(".smoke-filters button", has_text="Completed").click()
+        pg.wait_for_selector("text=No cases match this filter.")
+        pg.locator(".smoke-filters button", has_text="Queued").click()
+        pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
+        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         go("/build?show=setups")
         pg.wait_for_selector("text=Model picker")
         # Non-picked setups sit behind each kind's fold; open them all, as a
