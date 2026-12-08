@@ -56,6 +56,8 @@ class Api:
             ("POST", rf"/subjects/{sid}/mark", lambda q, body, sid: {"subject": self.b.mark(sid, body)}),
             ("POST", rf"/subjects/{sid}/clear", lambda q, body, sid: {"subject": self.b.clear_flag(sid, body)}),
             ("POST", rf"/subjects/{sid}/reference", lambda q, body, sid: {"reference": self.b.set_reference(sid, body)}),
+            ("POST", rf"/subjects/{sid}/ingest-source", lambda q, body, sid: self.b.ingest_source(sid, body)),
+            ("POST", rf"/subjects/{sid}/ingest-preview", lambda q, body, sid: self.b.ingest_preview(sid, body)),
             ("POST", rf"/subjects/{sid}/stills", lambda q, body, sid: self.b.set_still_state(sid, body)),
             ("GET", r"/status", lambda q, body: {"marks": self.b.marks(), "build_file": self.b.rel(self.b.layout.build)}),
             ("POST", r"/status", lambda q, body: self.b.set_mark(body)),

@@ -85,5 +85,68 @@ def provenance_words(prov: dict) -> str:
     if cols == 1 and rows == 1:
         return f"brought in from {prov.get('file')}"
     frame = prov.get("frame")
-    where = f"frame {frame + 1}" if isinstance(frame, int) else "a frame"
+    where = f"frame {frame + 1}" if isinstance(frame, int) else "the whole sheet"
     return f"brought in from {prov.get('file')} ({where} of the {_grid_words(cols, rows)} grid)"
+
+
+# ---- CLI: dd ingest -----------------------------------------------------------
+
+def _cmd_ingest(args) -> int:
+    """`dd ingest SUBJECT FILE [--cols N] [--rows N] [--clip NAME] [--step STEP]`:
+    the studio's ingest without the studio — the file is stored through the
+    same upload path, sliced by the same code, and registered by the same job
+    body, so the record cannot tell the two doors apart. The pictures land
+    waiting for an OK, like anything made in the studio."""
+    import base64
+    from pathlib import Path
+
+    from depthdriver.config.find import GameNotFound, find_game
+    from depthdriver.config.load import load_game
+    from depthdriver.core.jobs import Job
+    from depthdriver.studio.backend import ApiError, Backend
+
+    path = Path(args.file)
+    if not path.is_file():
+        print(f"no file {path}")
+        return 1
+    try:
+        root, _how = find_game(getattr(args, "game", None))
+    except GameNotFound as exc:
+        print(str(exc))
+        return 1
+    backend = Backend(load_game(root))
+    try:
+        stored = backend.ingest_source(args.subject, {
+            "filename": path.name,
+            "data": base64.b64encode(path.read_bytes()).decode("ascii")})
+    except ApiError as exc:
+        print(exc.message)
+        return 1
+    job_args = {"source": stored["source"], "cols": args.cols, "rows": args.rows}
+    if args.clip:
+        job_args["clip"] = args.clip
+    job = Job("ingest", args.subject, job_args, gpu=False, simulated=False)
+    job.step = args.step
+    try:
+        result = backend.body_for("ingest", args.subject, job_args)(job)
+    except ApiError as exc:
+        print(exc.message)
+        return 1
+    for event in job.events:
+        if event["kind"] == "log":
+            print(event["msg"])
+    print(f"brought in {result['frames']} frame(s) from {result['source']} — "
+          "they are waiting for your OK in the studio")
+    return 0
+
+
+def add_parser(sub) -> None:
+    p = sub.add_parser("ingest", help="bring art made elsewhere into a subject: slice a sprite sheet into frames, in review like made art")
+    p.add_argument("--game", default=None, help="the game folder (default: search upward from here)")
+    p.add_argument("subject", help="the subject id to bring the art into")
+    p.add_argument("file", help="the sprite sheet (or single picture) file")
+    p.add_argument("--cols", type=int, default=1, help="frames across (default 1)")
+    p.add_argument("--rows", type=int, default=1, help="frames down (default 1)")
+    p.add_argument("--clip", default=None, help="name the frames as this clip instead of separate pictures")
+    p.add_argument("--step", default=None, help="the step the pictures belong to (default: unplaced)")
+    p.set_defaults(fn=_cmd_ingest)
