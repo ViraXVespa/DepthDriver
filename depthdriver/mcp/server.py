@@ -328,7 +328,7 @@ def _data_tools() -> list[_Tool]:
         _Tool("flags", "The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions.",
               _args(),
               lambda s, a: {"flags": load_progression(s.backend.store.game)["flags"]}),
-        _Tool("conditions", "The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
+        _Tool("conditions", "The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
               _args(),
               lambda s, a: {"conditions": load_progression(s.backend.store.game)["conditions"]}),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",

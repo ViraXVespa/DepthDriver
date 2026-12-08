@@ -17,7 +17,8 @@ from depthdriver.config.load import load_game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core.check import run_check
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import export_data, export_problems, load_relations, write_data_export
+from depthdriver.data import (dialog_decisions, export_data, export_problems,
+                              load_relations, write_data_export)
 from depthdriver.data.progression import (check_condition, condition_for, load_progression,
                                           progression_problems)
 from tests.helpers import REPO, cleanup, fresh_game
@@ -204,6 +205,150 @@ class ConditionChecks(unittest.TestCase):
             self.check({"id": "c", "flag": "town-alarmed", "banana": 1})
         with self.assertRaisesRegex(ValueError, "no checks"):
             self.check({"id": "c"})
+
+
+class PickedLeaves(unittest.TestCase):
+    """check_condition on picked leaves (docs/design/dialogue-choices.md):
+    the leaf's shape, and its references resolving against the named
+    subject's authored decisions and options when the index is given."""
+
+    DIALOGS = {("hero", "ash"): {"join-the-guild": ["yes", "not-yet", "never"]}}
+    SUBJECTS = {("hero", "ash"), ("hero", "bryn")}
+    LEAF = {"subject": "hero/ash", "decision": "join-the-guild", "option": "yes"}
+
+    def setUp(self):
+        self.root, self.game, self.store = game_with()
+        self.progression = load_progression(self.game)
+        self.relations = load_relations(self.game)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def check(self, definition, subjects=None, dialogs=None):
+        check_condition(self.game, definition, self.progression, self.relations,
+                        subjects, dialogs)
+
+    def test_the_leaf_holds_together(self):
+        self.check({"id": "c", "picked": self.LEAF}, self.SUBJECTS, self.DIALOGS)
+        self.check({"id": "c", "all": [{"picked": self.LEAF},
+                                        {"not": {"picked": {**self.LEAF, "option": "never"}}}]},
+                   self.SUBJECTS, self.DIALOGS)
+
+    def test_the_leaf_shape(self):
+        with self.assertRaisesRegex(ValueError, "a picked check is an object"):
+            self.check({"id": "c", "picked": "hero/ash"})
+        with self.assertRaisesRegex(ValueError, "does not say option"):
+            self.check({"id": "c", "picked": {"subject": "hero/ash",
+                                              "decision": "join-the-guild"}})
+        with self.assertRaisesRegex(ValueError, "has no banana"):
+            self.check({"id": "c", "picked": {**self.LEAF, "banana": 1}})
+        with self.assertRaisesRegex(ValueError, "must name a subject as type/id"):
+            self.check({"id": "c", "picked": {**self.LEAF, "subject": "ash"}})
+        with self.assertRaisesRegex(ValueError, "unknown type 'npc'"):
+            self.check({"id": "c", "picked": {**self.LEAF, "subject": "npc/mara"}})
+        with self.assertRaisesRegex(ValueError, "must be an id"):
+            self.check({"id": "c", "picked": {**self.LEAF, "decision": 3}})
+
+    def test_the_leaf_references(self):
+        with self.assertRaisesRegex(ValueError, "no subject 'hero/carol'"):
+            self.check({"id": "c", "picked": {**self.LEAF, "subject": "hero/carol"}},
+                       self.SUBJECTS, self.DIALOGS)
+        with self.assertRaisesRegex(ValueError, "declares no decisions"):
+            self.check({"id": "c", "picked": {**self.LEAF, "subject": "hero/bryn"}},
+                       self.SUBJECTS, self.DIALOGS)
+        with self.assertRaisesRegex(ValueError, "declares no decision 'rob-the-guild'"):
+            self.check({"id": "c", "picked": {**self.LEAF, "decision": "rob-the-guild"}},
+                       self.SUBJECTS, self.DIALOGS)
+        with self.assertRaisesRegex(ValueError, "offers no option 'maybe'"):
+            self.check({"id": "c", "picked": {**self.LEAF, "option": "maybe"}},
+                       self.SUBJECTS, self.DIALOGS)
+
+    def test_without_the_index_only_the_shape_is_judged(self):
+        # The export's read: references are dd check's to refuse, so the
+        # export stays writable for a game mid-edit — a leaf naming a
+        # decision nobody has authored yet passes here, as a history
+        # check naming a missing subject does.
+        self.check({"id": "c", "picked": {**self.LEAF, "decision": "not-authored-yet"}})
+
+
+PICKED_PROGRESSION = """schema: dd.progression/1
+flags:
+- {id: town-alarmed}
+conditions:
+- id: ash-joined-the-guild
+  picked: {subject: hero/ash, decision: join-the-guild, option: "yes"}
+- id: ash-refused-while-alarmed
+  all:
+  - {picked: {subject: hero/ash, decision: join-the-guild, option: never}}
+  - {flag: town-alarmed}
+"""
+
+ASH_DIALOG = {
+    "lines": [{"key": "pitch", "text": "The guild needs delvers. Interested?",
+               "once": False, "when": ""}],
+    "decisions": [{"id": "join-the-guild", "after": "pitch", "when": ""}],
+    "options": [{"decision": "join-the-guild", "id": "yes"},
+                {"decision": "join-the-guild", "id": "not-yet"},
+                {"decision": "join-the-guild", "id": "never", "when": "heard-the-rumour"}],
+}
+
+
+class PickedRoundTrip(unittest.TestCase):
+    """Authored tables + a condition using the leaf: dd check is quiet,
+    the export carries the tree, and a dangling reference is refused."""
+
+    def setUp(self):
+        self.root, self.game, self.store = game_with(progression=PICKED_PROGRESSION)
+        doc = self.store.load("ash")
+        doc["facets"]["dialog"] = dict(ASH_DIALOG)
+        self.store.save(doc)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def rewrite(self, text):
+        (self.root / "depthdriver" / "progression.yaml").write_text(text, encoding="utf-8")
+
+    def test_the_index_reads_the_authored_tables(self):
+        self.assertEqual(dialog_decisions(self.store),
+                         {("hero", "ash"): {"join-the-guild": ["yes", "not-yet", "never"]}})
+
+    def test_check_is_quiet_and_the_export_carries_the_leaf(self):
+        self.assertEqual(progression_problems(self.store), [])
+        _path, doc = write_data_export(self.store)
+        self.assertEqual(validate_schema(doc, "data-export", "data export"), [])
+        by_id = {c["id"]: c for c in doc["conditions"]}
+        self.assertEqual(by_id["ash-joined-the-guild"]["picked"],
+                         {"subject": "hero/ash", "decision": "join-the-guild",
+                          "option": "yes"})
+        result = run_check(self.game, "test")
+        self.assertFalse(any("picked" in p or "condition" in p
+                             for p in result["problems"]), result["problems"])
+
+    def test_a_dangling_option_is_refused(self):
+        self.rewrite(PICKED_PROGRESSION.replace('option: "yes"', "option: maybe"))
+        problems = progression_problems(self.store)
+        self.assertTrue(any("offers no option 'maybe'" in p for p in problems), problems)
+
+    def test_a_dangling_decision_is_refused(self):
+        self.rewrite(PICKED_PROGRESSION.replace("decision: join-the-guild, option: never",
+                                                "decision: rob-the-guild, option: never"))
+        problems = progression_problems(self.store)
+        self.assertTrue(any("declares no decision 'rob-the-guild'" in p
+                            for p in problems), problems)
+
+    def test_a_subject_without_decisions_is_refused(self):
+        doc = self.store.load("ash")
+        doc["facets"]["dialog"] = {"lines": ASH_DIALOG["lines"]}
+        self.store.save(doc)
+        problems = progression_problems(self.store)
+        self.assertTrue(any("declares no decisions" in p for p in problems), problems)
+
+    def test_the_cli_carries_the_leaf(self):
+        code, out = run("data", "conditions", "--game", str(self.root), "--json")
+        self.assertEqual(code, 0)
+        self.assertIn('"picked"', out)
+        self.assertIn("join-the-guild", out)
 
 
 class ExportAndCheck(unittest.TestCase):

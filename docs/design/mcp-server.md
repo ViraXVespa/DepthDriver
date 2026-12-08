@@ -77,7 +77,7 @@ carry the argument and return detail; this table is the complete name list.
 | `suggest_tags` | Tags a local model proposes for one subject, for a person to accept. Read-only: it saves nothing; keep some with set on the tags facet. Not for the tags a subject already has, use tag_pool. |
 | `tag_pool` | The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags. |
 | `flags` | The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions. |
-| `conditions` | The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags. |
+| `conditions` | The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags. |
 | `export_data` | Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write. |
 | `export_dataset` | Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write. |
 | `catalog_actions` | The actions a step can offer: id, label, what it does, wired or not. Not for saved workflows, use catalog_workflows. |

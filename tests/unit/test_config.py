@@ -347,8 +347,9 @@ class Catalogs(unittest.TestCase):
         # is done), so it gets no group. M4 has no work left either: telemetry
         # shipped, and benchmarks closed on Vira's ruling (2026-12-07 — the
         # cross-seed consistency reading satisfies the item; mesh benchmarking is
-        # a known gap, deferred), so the unscheduled dialogue items lead what
-        # remains.
+        # a known gap, deferred). choice-pick-conditions has left the list too
+        # (the picked leaf shipped), so the one remaining item is unscheduled:
+        # scene-cast-consistency leads — and ends — what remains.
         # scunet-denoise is done and its workflow saved, and starter-model
         # is done (Klein picked, 2026-12-07), so both have left the remaining list
         # entirely. studio-drivers has left it too: preview was the last unwired
@@ -356,13 +357,15 @@ class Catalogs(unittest.TestCase):
         self.assertNotIn("### M10", rest)
         self.assertNotIn("### M3", rest)
         self.assertNotIn("### M4", rest)
-        self.assertNotIn("(`benchmarks`", rest)
-        self.assertTrue(rows[0].startswith("1. **What was picked as a first-class condition leaf"), rows[0])
+        self.assertTrue(rows[0].startswith(
+            "1. **Fixed-cast consistency for scene panels (reference-driven)**"), rows[0])
         self.assertNotIn("(`scunet-denoise`", rest)
         self.assertNotIn("(`starter-model`", rest)
         self.assertNotIn("(`studio-drivers`", rest)
         self.assertNotIn("(`reference-tools`", rest)
         self.assertNotIn("(`telemetry`", rest)
+        self.assertNotIn("(`benchmarks`", rest)
+        self.assertNotIn("(`choice-pick-conditions`", rest)
 
     def test_roadmap_orders_unscheduled_items_high_first(self):
         import re
