@@ -34,6 +34,9 @@ class DocsCopiesAgree(unittest.TestCase):
     def test_cli_table_matches_the_parser(self):
         self.assertEqual(cli_doc.check(), 0)
 
+    def test_field_notes_routes_match_the_folder(self):
+        self.assertEqual(docs_check.check_field_notes(), [])
+
 
 class DocsGuardCatchesDrift(unittest.TestCase):
     def test_a_status_phrase_in_a_note_fails(self):
@@ -81,6 +84,56 @@ class DocsGuardCatchesDrift(unittest.TestCase):
         table = "\n".join(cli_doc.render_table())
         for name in names:
             self.assertIn(f"`dd {name}`", table)
+
+    def _field_notes_tree(self, root: Path, routes: str, notes: dict[str, str]) -> None:
+        folder = root / "docs" / "field-notes"
+        folder.mkdir(parents=True)
+        (folder / "routes.yaml").write_text(routes)
+        for name, text in notes.items():
+            (folder / name).write_text(text)
+
+    def test_an_unrouted_field_note_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._field_notes_tree(root, "notes: []\n",
+                                   {"orphan.md": "# Orphan\n\nStatus: current\nRead when: never\n"})
+            saved = docs_check.REPO
+            docs_check.REPO = root
+            try:
+                problems = docs_check.check_field_notes()
+            finally:
+                docs_check.REPO = saved
+        self.assertTrue(any("orphan.md" in p for p in problems))
+
+    def test_a_route_to_a_missing_field_note_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._field_notes_tree(
+                root,
+                "notes:\n  - file: ghost.md\n    read_when: nothing\n    status: current\n",
+                {})
+            saved = docs_check.REPO
+            docs_check.REPO = root
+            try:
+                problems = docs_check.check_field_notes()
+            finally:
+                docs_check.REPO = saved
+        self.assertTrue(any("ghost.md" in p for p in problems))
+
+    def test_a_field_note_without_its_header_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._field_notes_tree(
+                root,
+                "notes:\n  - file: bare.md\n    read_when: nothing\n    status: current\n",
+                {"bare.md": "# Bare\n\nNo header lines here.\n"})
+            saved = docs_check.REPO
+            docs_check.REPO = root
+            try:
+                problems = docs_check.check_field_notes()
+            finally:
+                docs_check.REPO = saved
+        self.assertTrue(any("bare.md" in p for p in problems))
 
 
 if __name__ == "__main__":
