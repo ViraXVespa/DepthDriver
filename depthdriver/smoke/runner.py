@@ -679,7 +679,18 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
                 models.pop(kind, None)
         restores.append(_restore_model)
     try:
+        # The subject's name carries the case's identity, not just its
+        # action: one run_cases call shares one scratch game, so two
+        # cases for the same action — the action's own case and a
+        # territory case, or two territory cases — would both be
+        # "Smoke <action>" and the second subject creation would be
+        # refused as a duplicate (issue #469). A territory case's id
+        # names its type/step, and case ids are unique by construction
+        # (derive_cases refuses a shared id), so a name built with the
+        # same parts is unique per case too.
         name = f"Smoke {spec['action']}"
+        if "@" in case.id:
+            name += f" ({spec['type']}/{spec['step']})"
         doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]
         sid = doc["id"]
         if spec.get("reference"):
