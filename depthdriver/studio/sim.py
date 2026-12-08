@@ -463,7 +463,7 @@ class SimBackend(Backend):
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(sid, made, job, extra=extra or None,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
-                "used": used, "tuned": [], "simulated": True}
+                "used": used, "simulated": True}
 
     def _sim_variant(self, job: Job, sid: str, args: dict) -> dict:
         panel, layer = self._sim_panel(job, sid, args)
