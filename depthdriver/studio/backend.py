@@ -4207,13 +4207,17 @@ class Backend:
         out_folder.mkdir(parents=True, exist_ok=True)
         for i, frame in enumerate(aligned):
             frame.save(out_folder / f"down-{i:02d}.png")
-        sheet, _spec = finish.strip(aligned)
+        sheet, spec = finish.strip(aligned)
         sheet_path = out_folder / "down-sheet.png"
         sheet.save(sheet_path)
         job.emit("log", f"flatanim: {clip} — {count} frames of {cell}x{strip.height} from {strip_path.name}")
         job.check_cancel()
         used = self._used_entry(plan, strip_path)
-        return {"ok": True, "clip": clip, "frames": count,
+        # The strip spec rides in the result: it is the handler's own
+        # record of what it packed (how many frames, at what cell size),
+        # and the smoke sheet judge checks the registered sheet against
+        # it — without it the sheet could only be picture-judged.
+        return {"ok": True, "clip": clip, "frames": count, "sheet_spec": spec,
                 "added": self.register(subject_id, [sheet_path], job, {"clip": clip},
                                        extras=[{"seed": used["seed"], "settings": used["settings"]}]),
                 "used": [used]}
