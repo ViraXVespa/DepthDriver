@@ -70,6 +70,7 @@ Producers: a subject document and the index are written by the studio's
 | `areas` | the section names this document carries |
 | `sections` | the sections themselves, below |
 | `frames`, `sheets`, `paperdoll`, `rules`, `dialog`, `audio`, `stats` | the lifted keys, below — always present, empty when nothing qualifies |
+| `views` | **optional** — present only when the subject declares a linked view set (a building's exterior/interior pictures and its doors); see the lifted keys, below |
 | `exported_at` | when this document was written (same stamp as its index row) |
 | `bypassed` | **optional** — present only when the export ran past "needs a redo" flags at the exporter's explicit request; a list of the plain-words reasons that were bypassed |
 
@@ -118,6 +119,20 @@ in `sections`, untouched).
   object) and `sheets` (a list of strings and/or objects); if the
   animation section provides neither, the first carried section that
   provides each is used.
+- **`views`** — the linked view set the first carried section declares
+  in its `views` table (a building's exterior and interior pictures),
+  with the same section's `entries` table (its doors). An object with
+  two lists: `views` — one row per declared view, `{id, role, picture}`
+  where `role` is the declared role (`exterior`, `interior`) when one
+  was given, and `picture` is the file name of the view's newest
+  approved picture inside the subject's own art folder
+  (`subjects/<type>/<id>/`), present only when such a picture exists —
+  a view without one is declared but not yet made; and `entries` — one
+  row per door, `{name, at, view}`, where `view` is the id of the view
+  the door leads to and `at` is where the door stands, in the author's
+  words, when given. A reader routes a door by matching its `view`
+  against the `views` rows' ids. The whole key is absent when no
+  carried section declares a view set.
 
 ## The data document (`data.json`, schema `dd.data-export/1`)
 

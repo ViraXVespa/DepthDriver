@@ -503,3 +503,57 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
         exported["frames"] = frames
     if isinstance(sheets, list):
         exported["sheets"] = sheets
+    views = _view_set(doc, chosen)
+    if views is not None:
+        exported["views"] = views
+
+
+def _view_set(doc: dict, chosen: list[str]) -> dict | None:
+    """The linked view set a subject declares (a building's exterior/interior
+    pictures and the doors between them), lifted from the first chosen section
+    that declares one: its `views` table names each view and its role, its
+    `entries` table says which door leads to which view. A view's `picture` is
+    the file name of its newest approved picture inside the subject's own art
+    folder (subjects/<type>/<id>/), present only when one is approved — a view
+    without one is declared but not yet made, and the game reads it as such.
+    A declaration of the wrong shape stays out, like every lift."""
+    declared: list[dict] | None = None
+    entries: list[dict] = []
+    for name in chosen:
+        data = _section_data(doc, name, chosen)
+        raw = data.get("views")
+        if not (isinstance(raw, list) and raw
+                and all(isinstance(v, dict) and isinstance(v.get("id"), str) and v["id"].strip() for v in raw)):
+            continue
+        declared = []
+        for v in raw:
+            row: dict = {"id": str(v["id"]).strip()}
+            if isinstance(v.get("role"), str) and v["role"].strip():
+                row["role"] = v["role"].strip()
+            declared.append(row)
+        raw_entries = data.get("entries")
+        if isinstance(raw_entries, list):
+            for e in raw_entries:
+                if (isinstance(e, dict) and isinstance(e.get("name"), str) and e["name"].strip()
+                        and isinstance(e.get("view"), str) and e["view"].strip()):
+                    entry = {"name": e["name"].strip(), "view": e["view"].strip()}
+                    if isinstance(e.get("at"), str) and e["at"].strip():
+                        entry["at"] = e["at"].strip()
+                    entries.append(entry)
+        break
+    if declared is None:
+        return None
+    ui = doc.get("studio") or {}
+    approvals = ui.get("approvals") or {}
+    pictures: dict[str, str] = {}
+    for row in ui.get("stills") or []:
+        view_for = row.get("view_for") if isinstance(row, dict) else None
+        if not view_for or not row.get("path"):
+            continue
+        appr = approvals.get(row["path"]) or {}
+        if appr.get("state") == "approved" and appr.get("kept"):
+            pictures[str(view_for)] = Path(str(appr["kept"])).name
+    for row in declared:
+        if row["id"] in pictures:
+            row["picture"] = pictures[row["id"]]
+    return {"views": declared, "entries": entries}
