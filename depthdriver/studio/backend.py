@@ -2447,16 +2447,19 @@ class Backend:
 
     def _used_entry(self, plan, path: Path, note: str | None = None) -> dict:
         """One made thing's record in a job result: where it is, the seed and
-        settings that actually reached the workflow — and the prompt that was
-        composed and sent, verbatim, with the workflow that ran. The smoke
-        runner keeps this as the run's request, so a kept result can be
-        judged against what was actually asked, not what the recipe says.
+        settings that actually reached the workflow — and the prompt the filled
+        workflow actually held, read back from it at plan time, with the
+        workflow that ran. The smoke runner keeps this as the run's request,
+        so a kept result can be judged against what was actually asked, not
+        what the recipe says. (A plan built by hand outside the run driver
+        has no read-back; the composed words stand in for it there.)
         A `note` rides along when the run has something plain to say about
         how the picture was (or was not) made — the variant's exact colour
         change, or a change that does not show."""
         entry = {"path": self.rel(path), "seed": plan.used.get("seed"),
                  "settings": {k: v for k, v in plan.used.items() if k != "seed"},
-                 "prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
+                 "prompt": plan.sent.get("prompt", plan.composed.get("prompt")),
+                 "negative": plan.sent.get("negative", plan.composed.get("negative")),
                  "workflow": plan.workflow.get("id")}
         if note:
             entry["note"] = note
@@ -2758,7 +2761,8 @@ class Backend:
         used = []
         if kind != "seamless":
             used = [{"seed": seed, "settings": {"size": size},
-                     "prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
+                     "prompt": plan.sent.get("prompt", plan.composed.get("prompt")),
+                     "negative": plan.sent.get("negative", plan.composed.get("negative")),
                      "workflow": plan.workflow.get("id")}]
         out: dict = {"ok": True, "kind": kind, "tiles": len(tiles), "columns": tileset.LAYOUT[kind][1],
                      "size": size, "layout": layout, "seed": seed, "used": used,
