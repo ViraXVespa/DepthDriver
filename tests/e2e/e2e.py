@@ -752,6 +752,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("24-build-list", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("section[data-kind='still']")
+        # Non-picked setups sit behind the kind's "more setups" fold; open it
+        # before reaching for a row inside, and again after each redraw.
+        def open_more_setups():
+            fold = pg.locator("section[data-kind='still'] details.more-setups")
+            if fold.count():
+                fold.evaluate("el => { el.open = true; }")
+        open_more_setups()
         pg.locator("[data-workflow='qwen-bf16'] button.chip").click()
         pg.wait_for_selector("#sheet:has-text('Right now')")
         pg.click("#sheet button.good:has-text('It works')")
@@ -763,6 +770,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert text.index("## Broken") < text.index("## Not marked yet") < text.index("## Missing workflows") < text.index("## Game seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
         picker = pg.locator("section[data-kind='still']")
+        open_more_setups()
         picker.locator("[data-workflow='zimage-turbo'] button:has-text('Pick')").click()
         pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
         assert r.api("/info")[1]["registry"]["picks"]["still"] == {"id": "zimage-turbo", "by": "game"}
@@ -788,6 +796,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Preview: crisp")
         assert r.api("/info")[1]["registry"]["pack"]["id"] == "pixel-art"
         # The pack's suggested setups say so in the picker, not only on the pack card.
+        open_more_setups()
         assert "Suggested by" in pg.locator("[data-workflow='qwen-int8']").inner_text()
         assert "preview-crisp" in pg.evaluate("document.body.className"), "picking a crisp pack did not set the preview class"
         shot("51-pack-card", full=True)
@@ -893,6 +902,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("52c-smoke-filters", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("text=Model picker")
+        # Non-picked setups sit behind each kind's fold; open them all, as a
+        # person checking the badges would, before reading the page's text.
+        pg.locator("#view details.more-setups").evaluate_all("els => els.forEach(d => { d.open = true; })")
         picker_text = pg.inner_text("#view").lower()
         # Derive which smoke badges the picker should show from the API's own
         # per-setup states instead of assuming a setup lacks a case: which
