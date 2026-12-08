@@ -848,12 +848,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "the edit cases are not in one comparison group"
         assert pg.locator('details[data-group="kind:inpaint"] details.smoke-group').count() == 0, \
             "a case with a unique ask was grouped anyway"
+        # A group member shows only its head until it is expanded: its
+        # record and its notes sit behind its own fold. The first
+        # member's notes are not usable while the fold is shut; opening
+        # the fold brings them into reach, inside the group.
+        fold = grp.locator("details.smoke-member").first
+        assert fold.count() == 1, "the group's first member has no fold of its own"
+        assert not fold.evaluate("d => d.open"), "a member's record starts on show"
+        block = pg.locator(".smoke-notes").first
+        assert not block.is_visible(), "a member's notes are reachable without expanding it"
+        fold.locator("summary").click()
+        assert fold.evaluate("d => d.open"), "the member's fold did not open"
+        assert block.is_visible(), "the expanded member's notes are not reachable"
         # A note with a flag, left on a result: practice notes live in memory
         # only, but the flow is the real one — write, flag, see it counted.
         # (Done before the full-page screenshot below: stitching a screenshot
         # of this very tall page scrolls it end to end, and a tap that lands
         # while the page is still settling from that is swallowed.)
-        block = pg.locator(".smoke-notes").first
         block.locator("textarea").fill("The checks passed this, but the pose is wrong.")
         block.locator("input[type=checkbox]").check()
         save = block.get_by_role("button", name="Save the note")
@@ -880,6 +891,24 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "1 flagged for a look" in page_text, "the header does not count the flag"
         shot("52-smoke", full=True)
         shot("52b-smoke-note", full=True)
+        # The header counts cases as well as coverage, and the failed
+        # cases carry a red bar of their own. Practice has no failures:
+        # the count names every case on the page and a none-failed bar.
+        cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or [])
+        assert pg.locator(".bar.fail").count() == 1, "the failed cases have no bar of their own"
+        assert f"0 of {cases} cases failed" in pg.inner_text("#view"), \
+            "the header does not count the cases that failed"
+        # The state filters narrow the page to one kind of case: Failed
+        # shows none of practice's cases and says so; Everything brings
+        # the groups back. (Left on Everything: the filter is a page
+        # state, and the steps after this one read the full page.)
+        pg.locator(".smoke-filters button", has_text="Failed").click()
+        pg.wait_for_selector("text=No cases match this filter.")
+        assert pg.locator("details.verify-group[data-group^='kind:']").count() == 0, \
+            "the Failed filter left case groups on the page"
+        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
+        shot("52c-smoke-filters", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("text=Model picker")
         picker_text = pg.inner_text("#view").lower()
@@ -910,6 +939,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert st == 200, out
         go("/smoke")
         pg.wait_for_selector("text=covered by a passing run")
+        # The case may sit in a comparison group, where its notes live
+        # behind the member's own fold: open the row's folds — its own
+        # and the ones around it — so the note is on show, as it is for
+        # a person who has expanded the member to read it.
+        pg.locator(f'[data-case="{case}"]').evaluate("""el => {
+          el.querySelectorAll("details").forEach(d => { d.open = true; });
+          let d = el.closest("details");
+          while (d) { d.open = true; d = d.parentElement.closest("details"); }
+        }""")
         pg.wait_for_selector("text=A flag left by the resolve step, to be marked done.")
         # The page redraws itself every few seconds (the live beat), and
         # each redraw rebuilds every row: a click sequence spread over
@@ -927,6 +965,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
           if (!row) return "no row";
           const group = row.closest("details");
           if (group && !group.open) group.open = true;
+          row.querySelectorAll("details").forEach(d => { d.open = true; });
           row.scrollIntoView();
           const li = [...row.querySelectorAll("ul.notes > li")]
             .find((n) => n.textContent.includes("A flag left by the resolve step"));
@@ -996,6 +1035,16 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if not grp.evaluate("d => d.open"):
             grp.locator(":scope > summary").click()
         assert grp.evaluate("d => d.open"), "the edit comparison group would not open"
+        # The note about to arrive lands on the first workflow case; if
+        # that case sits in a comparison group, its notes live behind
+        # the member's own fold — open the row's folds (its own and the
+        # ones around it) so the arriving note is on show when the
+        # update lands, the way a person reading that case has it.
+        pg.locator(f'[data-case="{case}"]').evaluate("""el => {
+          el.querySelectorAll("details").forEach(d => { d.open = true; });
+          let d = el.closest("details");
+          while (d) { d.open = true; d = d.parentElement.closest("details"); }
+        }""")
         st, out = r.api("/smoke/notes", {"case": case, "text": "A note from another window, arriving on its own.", "flagged": True})
         assert st == 200, out
         pg.wait_for_selector("text=A note from another window, arriving on its own.", timeout=20000)
@@ -1007,7 +1056,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # exactly as typed, focus and caret included, while the update
         # lands around it, and typing carries on through the refresh.
         row = pg.locator(f'[data-case="{case}"]')
-        row.evaluate("el => { let d = el.closest('details'); while (d) { d.open = true; d = d.parentElement.closest('details'); } }")
+        row.evaluate("el => { el.querySelectorAll('details').forEach(d => { d.open = true; }); let d = el.closest('details'); while (d) { d.open = true; d = d.parentElement.closest('details'); } }")
         box = row.locator('[data-field="note-new"]')
         box.click()
         box.fill("A draft that must not be lost")
@@ -1088,7 +1137,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         save = None
         for attempt in range(3):
             pg.evaluate("""() => {
-              document.querySelectorAll("details.verify-group:not([data-group='models']), details.smoke-group")
+              document.querySelectorAll("details.verify-group:not([data-group='models']), details.smoke-group, details.smoke-member")
                 .forEach(d => { d.open = true; });
             }""")
             rows = pg.locator('.smoke-row[data-case^="workflow:"]')
@@ -1579,8 +1628,11 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # so the rendered text is matched case-insensitively.
             assert "vl review: needs a look" in row.inner_text().lower(), \
                 "the row wears no VL review badge"
-            fold = row.locator("details", has_text="VL review — flagged for a recheck")
-            fold.locator("summary").click()
+            # The review's fold sits inside the member's own fold now:
+            # expand the member first, the way a person reading the
+            # review has, or the review fold is not on show to open.
+            row.evaluate("el => el.querySelectorAll('details.smoke-member').forEach(d => { d.open = true; })")
+            row.locator("summary", has_text="VL review — flagged for a recheck").click()
             text = row.inner_text()
             assert "Does the result look correct?" in text, "the review's questions are not on the row"
             assert "The bottle is completely black, not red glass." in text, \
@@ -1943,6 +1995,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert grp.locator(".smoke-ask .smoke-input").count() == 0, \
                 "an input picture renders in the group's shared area"
             fed_row = grp.locator(f'[data-case="workflow:{fed_wid}"]')
+            # A member's record sits behind its own fold: expand the fed
+            # member, as a person reading its record does, before reading
+            # what its row shows.
+            fed_row.evaluate("el => el.querySelectorAll('details.smoke-member').forEach(d => { d.open = true; })")
             assert "What this one was given" in fed_row.inner_text(), \
                 "the fed member's own row does not show what it was given"
             assert fed_row.locator(".smoke-input").count() == 1, \
