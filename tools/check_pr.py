@@ -8,7 +8,10 @@
             runs on a push to main)
 --e2e       also run the two e2e suites locally, when this change needs them
 
-Runs the affected unit tests (or the full suite with --full) plus the fast
+Runs the affected unit tests plus the always-run cross-cutting set
+(tools/affected_tests.py ALWAYS_RUN: the tests whose verdict depends on the
+tree as a whole, which the import-based selection cannot be trusted to
+pick), or the full suite with --full, plus the fast
 cross-cutting guards that are never skipped: release check, generated lists,
 hardware profiles, the VRAM-figure guard, the docs guards (workflow notes,
 model license rows, starter-type counts, the workflow title table, the
@@ -116,10 +119,10 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as exc:
         print(f"check_pr: {exc}", file=sys.stderr)
         return 2
-    modules = affected_tests.all_test_modules() if args.full else affected_tests.select_tests(files)
+    modules = affected_tests.all_test_modules() if args.full else affected_tests.pr_modules(files)
     steps: list[tuple[str, list[str], dict[str, str] | None]] = []
     if modules:
-        steps.append((f"unit tests ({'full suite' if args.full else 'affected only'})",
+        steps.append((f"unit tests ({'full suite' if args.full else 'affected + always-run cross-cutting'})",
                       [VENV, "-m", "unittest", *(["discover", "-s", "tests/unit", "-t", "."]
                                                  if args.full else sorted(modules)), "-v"], None))
     else:
