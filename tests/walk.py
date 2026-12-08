@@ -115,6 +115,9 @@ class Walk:
         if "clips" in row["needs"]:
             for clip in data.get("clips") or []:
                 self.run(sid, "animate", step, {"clip": clip})
+        if "panels" in row["needs"]:
+            for prow in data.get("panels") or []:
+                self.run(sid, "generate", step, {"panel": prow["id"], "count": 1})
         if "views" in row["needs"]:
             for view in data.get("views") or []:
                 self.run(sid, "generate", step, {"view": view["id"]})

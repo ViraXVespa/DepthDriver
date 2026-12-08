@@ -67,7 +67,10 @@ def cmd_init(args) -> int:
                 import json
                 import re
                 text = re.sub(r"^order = .*$", "order = " + json.dumps(list(args.types)), text, count=1, flags=re.M)
-                text = re.sub(r'\[style\.types\.([a-z0-9_-]+)\]\nmode = "extend"\nprompt = ".*?"\n\n',
+                # Drop the style sections of types this init did not pick,
+                # whatever their shape (mode, prompt, negative, comments):
+                # a section naming an absent type is a load problem.
+                text = re.sub(r"\[style\.types\.([a-z0-9_-]+)\]\n(?:(?:[a-z_]+ = .*|#.*)\n)+\n",
                               lambda m: m.group(0) if m.group(1) in args.types else "", text)
         out.write_text(text, encoding="utf-8")
         made.append(rel.as_posix())

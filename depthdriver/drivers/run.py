@@ -11,6 +11,10 @@ width and height become the DD:<key> values (``DD:seed`` etc.), so a setting onl
 workflow that takes that DD input — the rest is dropped, never faked. A settings seed replaces
 the random seed (an explicit ``seed`` wins over a settings seed); settings width/height replace
 the matching side of ``size`` (an icon's 128x128, say), keeping the other side from ``size``.
+With no ``size`` of its own, a run takes the size the step's recipe declares (``size: 1280x720``
+in the recipe — how a type whose pictures are not the game's square declares its own frame,
+story-scene panels being the first); settings width/height still replace the matching side of
+that size, and an explicit ``size`` wins over the recipe outright.
 For a Qwen workflow a square run size sets the encode resolution instead of the game's
 ``source_px``. Unknown setting keys are refused in plain words.
 
@@ -73,6 +77,32 @@ def size_warning(w: dict, values: dict) -> str | None:
         return None
     return (f"{w['label']} is made for {native}x{native} pictures. {width}x{height} is far below that, "
             f"so faces and fine detail may come out muddled. The run goes ahead at {width}x{height} anyway.")
+
+
+def recipe_size(recipe: dict | None) -> tuple[int, int] | None:
+    """The size a step's recipe declares its pictures are made at — ``size: 1280x720``
+    or a [width, height] pair — else None. A malformed declaration is refused in
+    plain words: the recipe is the game's own data, and a silent fallback to some
+    other size would hide the typo behind plausible-looking pictures."""
+    raw = (recipe or {}).get("size")
+    if raw is None:
+        return None
+    w = h = 0
+    if isinstance(raw, (list, tuple)) and len(raw) == 2:
+        try:
+            w, h = int(raw[0]), int(raw[1])
+        except (TypeError, ValueError):
+            w = h = 0
+    elif isinstance(raw, str):
+        parts = raw.lower().split("x")
+        if len(parts) == 2:
+            try:
+                w, h = int(parts[0]), int(parts[1])
+            except (TypeError, ValueError):
+                w = h = 0
+    if w <= 0 or h <= 0:
+        raise RunError(f"recipe size {raw!r} is not a size: write it as 1280x720")
+    return (w, h)
 
 
 def choose(game, kind: str, *, workflow: str | None = None, recipe_model: str | None = None, host: dict | None = None) -> dict:
@@ -191,6 +221,8 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         seed = clean.get("seed")
     seed = random.randint(1, 2**31 - 1) if seed is None else int(seed)
     width = height = None
+    if size is None:
+        size = recipe_size(recipe)
     if size is not None:
         width, height = int(size[0]), int(size[1])
     if "width" in clean:

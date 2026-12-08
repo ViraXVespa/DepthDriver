@@ -91,7 +91,8 @@ steps:
   - {key: look, label: Look, kind: long, required: true}
   - {key: clips, label: Clips, kind: multi, options: {list: enemy_clips}, must: [walk]}
   actions: [generate, tune, review, frame, variant, pixel]
-  needs: [pictures]                          # pictures, mesh, clips: what Approve this step waits for
+  needs: [pictures]                          # pictures, mesh, clips, panels: what Approve this step waits for
+                                             # (panels: one approved picture per row of the step's panels table)
   group: versions                            # optional: steps in one group can be approved in any order
 ```
 
@@ -110,6 +111,7 @@ checklist role of `style/checks.yaml` its pictures are checked against), `model`
 | `prepare_original` | send the original picture as well as the views (default `true`). A review is sent the original and each view as **separate images**, not as one sheet |
 | `views` | matched views (`front`, `left`, `right`, `back`), each `{prompt, role, seed, pose, replace, negative_drop, negative_add}`; the recipe's `prompt` is the shared text (`depthdriver/drivers/views.py`) |
 | `sheet` | a 2x2 turnaround sheet: `{lead, cells, pictures, redraw}` |
+| `size` | the size the step's pictures are made at, written `1280x720` — how a type whose pictures are not the game's square declares its own frame (story-scene panels are the shipped example). A run's own size, and the adjust panel's width/height settings, win over it |
 
 A recipe's `prompt` or `negative` may name the tag pool of the subject being made: `{tags}` for the whole
 pool (the subject's own tags, then its linked subjects'), or `{tags: <relation>}` for only the tags of the

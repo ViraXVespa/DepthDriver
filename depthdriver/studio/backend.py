@@ -59,6 +59,17 @@ KIND_WORDS = catalog.KIND_WORDS
 POST_HOSTS = {"x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"}
 VIEWS = ("front", "side", "back", "other")
 TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side", "back": "back"}
+# How a story-scene panel's player-character framing is said in the panel's
+# prompt (docs/design/story-scenes.md): the anonymous framings, in words a
+# picture model can stage. "absent" says nothing; "slot" is not said at all —
+# a slot panel is layered work and the panel run refuses it (see _panel_for).
+PANEL_PLAYER_WORDS = {
+    "from-behind": "the newcomer is seen from behind, face hidden",
+    "silhouette": "the newcomer is a silhouette against the light, features hidden",
+    "hands": "only the newcomer's hands and arms are in frame",
+    "over-shoulder": "the newcomer is seen over a cast member's shoulder, face turned away",
+    "hooded": "the newcomer is a hooded figure, face in shadow",
+}
 # How the 3D body is built: which approved pictures each layout needs.
 MESH_LAYOUTS = {
     "hunyuan": {"label": "Hunyuan3D 2.1, front", "views": ("front",), "workflow": "hunyuan-2.1"},
@@ -170,6 +181,7 @@ def finish_message(row: dict) -> str:
         "no_approved": "Approve at least one picture first.",
         "no_mesh": "Approve the 3D model first.",
         "no_clips": f"Approve an animation for: {lack}.",
+        "no_panels": f"Approve a picture for: {lack}.",
         "no_views": f"Approve a picture for the view(s): {lack}.",
     }.get(row.get("finish_blocker") or "", "Not ready yet.")
 
@@ -1818,6 +1830,96 @@ class Backend:
             return lambda job: self._preview_run(job, subject_id, args)
         raise NotWired(f"action:{cmd}", f"{flow.action_labels().get(cmd, cmd)} is not set up yet.")
 
+    # ---- panels (story scenes: one picture per panel row) -------------------
+
+    def _panel_of(self, doc: dict, path: str | None) -> str | None:
+        """The panel a subject's picture belongs to, from its stills record."""
+        if not path:
+            return None
+        row = next((s for s in self.stills(doc) if s["path"] == path), None)
+        return (row or {}).get("panel") or None
+
+    def _step_needs(self, doc: dict, step: str) -> list:
+        try:
+            return list(self.game.step_spec(doc["type"], step).get("needs") or [])
+        except (KeyError, TypeError):
+            return []
+
+    def _panel_row(self, fields: dict, panel: str) -> dict | None:
+        rows = [r for r in (fields or {}).get("panels") or [] if isinstance(r, dict)]
+        return next((r for r in rows if str(r.get("id") or "") == panel), None)
+
+    def _panel_for(self, job: Job, doc: dict, step: str, fields: dict, args: dict) -> tuple[str | None, str | None]:
+        """(panel id, prompt words) for a picture run on a panels step.
+
+        The panel comes from the run's own pick, or — for a variant of an
+        existing picture — from the picture it changes, so the new picture
+        stays the same panel. A step that declares `needs: panels` makes one
+        picture per panel row, so a generate that names no panel is refused
+        in plain words, as are a panel id the table does not hold, a cast id
+        with no subject behind it, and a character-slot panel (its layered
+        art is the scene-character-slot work, issue #230 — not faked here).
+
+        The prompt words are the row's own: its framing, its description as
+        the core, the player-character framing in words, and each cast
+        subject's own description words, so the model draws the people the
+        row names. They take the recipe text's place; the step's style lock
+        still goes in front of them (a caller's prompt never replaces the
+        lock — compose joins the lock first)."""
+        panel = str(args.get("panel") or "").strip() or None
+        if panel is None and job.cmd == "variant" and args.get("image"):
+            panel = self._panel_of(doc, str(args["image"]))
+        if panel is None:
+            if job.cmd == "generate" and "panels" in self._step_needs(doc, step):
+                raise ApiError(400, "Pick a panel first — this step makes one picture per panel row.")
+            return None, None
+        row = self._panel_row(fields, panel)
+        if row is None:
+            ids = ", ".join(str(r.get("id")) for r in (fields.get("panels") or [])
+                            if isinstance(r, dict) and r.get("id")) or "none yet"
+            raise ApiError(400, f"There is no panel called {panel} on this step. Its panels are: {ids}.")
+        if str(row.get("player") or "absent") == "slot":
+            raise ApiError(400, f"Panel {panel} is a character-slot panel: it is drawn in layers, with a "
+                                "place left for the player's character, which is separate work (the "
+                                "scene-character-slot item). Frame the character anonymously in the "
+                                "panel's row, or leave this panel until that work lands.")
+        bits: list[str] = []
+        for key in ("framing", "description"):
+            text = str(row.get(key) or "").strip().rstrip(".")
+            if text:
+                bits.append(text)
+        phrase = PANEL_PLAYER_WORDS.get(str(row.get("player") or "absent"))
+        if phrase:
+            bits.append(phrase)
+        cast_words = self._panel_cast_words(panel, row)
+        if cast_words:
+            bits.append(cast_words)
+        return panel, (". ".join(bits) + "." if bits else None)
+
+    def _panel_cast_words(self, panel: str, row: dict) -> str:
+        """The identity words of a panel's cast: each cast subject's own
+        description (its details section's words), in cast order — the
+        reviewed-consistency practice the story-scene design names until
+        panels take cast pictures as references (issue #229). A cast id with
+        no subject behind it is refused in plain words: silently dropping a
+        named person would make a panel of the wrong people."""
+        from depthdriver.style.compose import subject_words
+
+        bits = []
+        for cid in row.get("cast") or []:
+            cid = str(cid).strip()
+            if not cid:
+                continue
+            if not self.store.exists(cid):
+                raise ApiError(400, f"Panel {panel} names {cid} in its cast, but there is no subject "
+                                    f"with that id. Fix the panel's cast list, or make the subject first.")
+            cdoc = self.store.load(cid)
+            details = ((cdoc.get("sections") or {}).get("details") or {}).get("data") or {}
+            words = subject_words(details)
+            if words:
+                bits.append(words)
+        return ". ".join(bits)
+
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
         """Queue the step's picture workflow through the driver and keep what comes back.
 
@@ -1831,6 +1933,7 @@ class Backend:
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        panel, panel_words = self._panel_for(job, doc, step, fields, args)
         kind = "edit" if job.cmd == "variant" else "still"
         count = 1
         if job.cmd == "generate":
@@ -1882,7 +1985,7 @@ class Backend:
                 plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
                                   type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
                                   adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
-                                  prompt=over.get("prompt") or None, negative=over.get("negative") or None, size=size,
+                                  prompt=over.get("prompt") or panel_words or None, negative=over.get("negative") or None, size=size,
                                   settings=over.get("settings"), store=self.store,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
@@ -1907,7 +2010,8 @@ class Backend:
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(subject_id, made, job,
-                                       extra={"view_for": str(view_row["id"])} if view_row is not None else None,
+                                       extra={**({"panel": panel} if panel else {}),
+                                              **({"view_for": str(view_row["id"])} if view_row is not None else {})} or None,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used}
 
@@ -2779,6 +2883,7 @@ class Backend:
             raise ApiError(400, "How many tries must be a whole number") from None
         doc = self._load(subject_id) if subject_id else None
         step = job.step or ""
+        panel = self._panel_of(doc, str(args["image"])) if doc else None
         seed = self._tune_seed(subject_id, args, step)
         gates = self._measure_gates(subject_id, step) if subject_id else None
         ask = self._asker(job, args.get("workflow") or None)
@@ -2826,7 +2931,7 @@ class Backend:
                 "status": report["status"], "turns": report["turns"],
                 "review": self.rel(dest / "report.json"), "match": match,
                 "seed": seed,
-                "added": self.register(subject_id, made, job,
+                "added": self.register(subject_id, made, job, extra={"panel": panel} if panel else None,
                                        extras=[{"seed": seed + step_row["turn"]} if seed is not None and "seed" in step_row
                                                else {} for step_row in report["steps"] if step_row["turn"] > 0])}
 
