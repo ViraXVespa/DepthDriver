@@ -9870,7 +9870,7 @@
         "case": "action:i2v",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": true,
+        "expects_inputs": false,
         "flagged": 0,
         "id": "i2v",
         "label": "Prepare a video seed",
