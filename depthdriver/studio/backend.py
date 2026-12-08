@@ -2178,8 +2178,9 @@ class Backend:
     def _panel_cast_references(self, job: Job, doc: dict, step: str, panel: str,
                                row: dict, fields: dict) -> tuple[list[Path], str | None]:
         """(reference pictures, a note for the run's record) for a panel
-        generation: each cast subject's newest approved picture, in cast
-        order — the designed route to a fixed cast member staying
+        generation: each cast subject's identity picture (their approved
+        portrait when they have one, else their newest approved picture),
+        in cast order — the designed route to a fixed cast member staying
         themselves across a scene's panels (docs/design/story-scenes.md,
         issue #229).
 
@@ -2205,7 +2206,7 @@ class Backend:
             return [], None
         lend: list[tuple[str, Path]] = []
         for cid in cast:
-            crow = self._approved_row(self.store.load(cid), "still")
+            crow = self._cast_picture(self.store.load(cid))
             if crow is None:
                 job.emit("log", f"panel {panel}: {cid} has no approved picture yet, so no "
                                 "reference picture goes in for them — their words in the "
@@ -3546,9 +3547,30 @@ class Backend:
 
     def _approved_row(self, doc: dict, kind: str, view: str | None = None) -> dict | None:
         """The subject's newest approved file of one kind (still, mesh, clip), optionally of one view."""
+        # stills() comes back newest first (it sorts by file time, descending),
+        # so the newest approved file is the first match — taking the last one
+        # here handed callers the OLDEST approved file instead (the cast feed
+        # kept lending a subject's first approved picture, never their current
+        # one; issue #229's live proof caught it).
         rows = [s for s in self.stills(doc) if s.get("kind") == kind and s.get("state") == "approved"
                 and (view is None or self._still_view(s) == view)]
-        return rows[-1] if rows else None
+        return rows[0] if rows else None
+
+    def _cast_picture(self, doc: dict) -> dict | None:
+        """The picture a story scene's panel generation borrows for one cast
+        member: their approved portrait when they have one — the portrait is
+        the picture a cast member is recognised by, and the design names it
+        first among "their portrait and locked views" (docs/design/
+        story-scenes.md) — else their newest approved picture. The choice
+        matters: a full-body design sheet fed as a panel reference redraws
+        the sheet instead of steering the person (issue #229's live proof),
+        where the portrait steers the person and leaves the panel's staging
+        standing."""
+        rows = [s for s in self.stills(doc) if s.get("kind") == "still" and s.get("state") == "approved"]
+        for row in rows:  # newest first
+            if row.get("step") == "portrait":
+                return row
+        return rows[0] if rows else None
 
     def _run_body(self, job: Job, subject_id: str, step: str, pictures: list[Path], workflow: str,
                   gates: dict | None) -> tuple[dict, Path | None]:

@@ -13,7 +13,7 @@ that treating them as the gate mostly teaches workers to verify less.
 
 This was a deliberate change of rule, made after local-first verification kept colliding with
 machine contention. When you arrive from the repo's older text, this page is the current word;
-[CONTRIBUTING.md](../../CONTRIBUTING.md) describes the mechanics either way.
+[CONTRIBUTING.md](../../../CONTRIBUTING.md) describes the mechanics either way.
 
 ## Merged means every check passed
 
