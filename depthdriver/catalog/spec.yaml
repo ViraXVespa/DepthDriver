@@ -825,10 +825,11 @@ items:
     fixed seeds, scored into a machine-level store, with a studio Benchmarks page, a `dd bench` CLI and an MCP
     report tool; the report's profile fits and Working / Broken candidates are read-only. Live proof
     2026-12-07 on the laptop: a three-setup batch (Flux Klein still + edit, SDXL Turbo) scored 100% machine
-    accuracy with measured peaks and a one-turn tune approval, every picture kept and viewed. It stays open
-    on one named gap: consistency is measured across repeated generations of one ask (animqa drift over the
-    batch's outputs); consistency across camera views rides the mesh path, which this suite does not
-    benchmark — whether that reading closes the item is Vira's call.
+    accuracy with measured peaks and a one-turn tune approval, every picture kept and viewed. Closed on
+    Vira's ruling (2026-12-07): the cross-seed consistency reading satisfies the item. One known gap stands,
+    deferred by the same ruling — meshes don't need benchmarks for now: consistency across camera views
+    rides the mesh path, which this suite does not benchmark (recorded in docs/BENCHMARKS.md, Known gaps).
+  status: done
   milestone: M4
   roadmap_only: true
 - id: telemetry

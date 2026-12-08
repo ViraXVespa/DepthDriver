@@ -85,6 +85,16 @@ does not benchmark; and a tune count pairs the editor with the review
 model — the reviewer is the same for every setup, so comparisons hold,
 but the number is the pair's, not the editor's alone.
 
+## Known gaps
+
+- **Mesh setups are not benchmarked.** The suite covers picture-producing
+  and editing setups; mesh cases are excluded with the reason named in the
+  run. Consistency is therefore measured across repeated generations of
+  one ask — consistency across camera views rides the mesh path and is
+  not scored here. Deferred by decision (Vira, 2026-12-07): meshes don't
+  need benchmarks for now; this section is where the gap lives until
+  that changes.
+
 ## The store and the kept pictures
 
 Results live in `benchmarks.json` beside this machine's host file (never
