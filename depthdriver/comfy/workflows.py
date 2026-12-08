@@ -199,6 +199,113 @@ def to_api(ui: dict, values: dict | None = None, *, set_widgets: dict | None = N
     return api
 
 
+# ---- reading a fill back -----------------------------------------------------------------------------
+
+def _shown(value: object) -> str:
+    """A value as a problem message shows it: its repr, cut short when long (a prompt)."""
+    text = repr(value)
+    return text if len(text) <= 120 else text[:117] + "..."
+
+
+def _fill_spots(ui: dict, api: dict):
+    """Yield (name, api node, title, widgets) for every DD input a node in the filled graph takes.
+
+    Only nodes the fill kept are walked: a node dropped from the graph (an unfilled
+    picture slot) or switched off in the saved file (mode 2 or 4) holds nothing, and
+    the read-back has to be able to say exactly that."""
+    for node in ui.get("nodes") or []:
+        if node.get("type") in SKIP_TYPES or node.get("mode") in (2, 4):
+            continue
+        nid = str(node["id"])
+        if nid not in api:
+            continue
+        targets = _targets(node)
+        if not targets:
+            continue
+        try:
+            names = widget_names(node)
+        except WorkflowError:
+            continue
+        for name, widgets in targets.items():
+            try:
+                resolved = _resolve(node, name, widgets, names)
+            except WorkflowError:
+                continue
+            yield name, api[nid], _title(node) or str(node.get("type")), resolved
+
+
+def sent_values(ui: dict, api: dict) -> dict:
+    """The DD values a filled workflow actually holds, read back out of the graph.
+
+    Every node that takes a DD input contributes the value sitting in the widget the
+    fill writes; where several nodes take the same input they were all filled with
+    the same value, so the first read stands. This is the evidence of what reached
+    the model — what a caller *meant* to send is the other side of `fill_problems`."""
+    out: dict[str, object] = {}
+    for name, node, _title, widgets in _fill_spots(ui, api):
+        if name in out:
+            continue
+        inputs = node.get("inputs") or {}
+        for widget in widgets:
+            if widget in inputs:
+                out[name] = inputs[widget]
+                break
+    return out
+
+
+def fill_problems(ui: dict, api: dict, values: dict, *, set_widgets: dict | None = None) -> list[str]:
+    """Plain-words problems where a filled workflow does not hold the values it was filled with.
+
+    `values` are the DD values the fill was given — the run's prepared side. A value
+    is proven when every node that takes its input holds it in the filled graph, in
+    the widget the fill writes (or in the widget a `set_widgets` entry for that
+    node's title deliberately set instead — the caller's own override, applied by
+    the same fill). Anything else is the silent no-op this guards against: the value
+    dropped with a dropped or switched-off node, aimed at a setting the graph does
+    not have, or changed on the way in — the shape of the bug that once let an
+    action generate from a workflow's saved words while its record claimed the
+    job's prompt had been sent."""
+    sets = set_widgets or {}
+    claimants: dict[str, str] = {}
+    for node in ui.get("nodes") or []:
+        if node.get("type") in SKIP_TYPES:
+            continue
+        for name in _targets(node):
+            claimants.setdefault(name, _title(node) or str(node.get("type")))
+    spots: dict[str, list[tuple[dict, str, list[str]]]] = {}
+    for name, node, title, widgets in _fill_spots(ui, api):
+        spots.setdefault(name, []).append((node, title, widgets))
+    problems: list[str] = []
+    for name, value in values.items():
+        label = f"DD:{name}"
+        if name not in spots:
+            if name in claimants:
+                problems.append(f"{label} never reached the model: the node that takes it "
+                                f"({claimants[name]}) is not in the filled workflow — it was "
+                                f"dropped, or it is switched off in the saved workflow")
+            else:
+                problems.append(f"{label} never reached the model: no node in the workflow takes it")
+            continue
+        problem = None
+        for node, title, widgets in spots[name]:
+            inputs = node.get("inputs") or {}
+            for widget in widgets:
+                expected = (sets.get(title) or {}).get(widget, value)
+                if widget not in inputs:
+                    problem = (f"{label} never reached the model: node {title} has no "
+                               f"{widget} setting in the filled workflow")
+                    break
+                if inputs[widget] != expected:
+                    problem = (f"{label} reached the model changed: the run prepared "
+                               f"{_shown(expected)}, but the filled workflow holds {_shown(inputs[widget])}")
+                    break
+            if problem:
+                break
+        if problem:
+            problems.append(problem)
+    return problems
+
+
 def _link(value: object) -> str | None:
     return value[0] if isinstance(value, list) and len(value) == 2 and isinstance(value[0], str) else None
 
