@@ -667,8 +667,12 @@ def _action_expect(action: str) -> dict:
     return {}
 
 
-def _action_case(decl: dict, case_id: str) -> Case:
+def _action_case(decl: dict, case_id: str | None = None) -> Case:
     action = str(decl["action"])
+    if case_id is None:
+        # A declaration built on its own is the action's own case;
+        # derive_cases passes a territory id for later declarations.
+        case_id = f"action:{action}"
     spec = catalog.actions().get(action) or {}
     # The workflows the action's kind can pick: coverage by family, so the case
     # names the models its runs may load (the pick depends on the profile).
