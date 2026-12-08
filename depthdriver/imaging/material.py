@@ -86,7 +86,7 @@ def roughness_map(im: Image.Image, base: float = 0.85, gloss: float = 1.0,
 
 
 def emissive_map(im: Image.Image, color=None, strength: float = 1.0,
-                 threshold: float = 0.75, tolerance: float = 0.35,
+                 threshold: float = 0.75, tolerance: float = 0.25,
                  alpha_min: int = 16) -> Image.Image:
     """What glows, as a colour picture (black where nothing glows).
 
