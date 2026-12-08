@@ -663,7 +663,7 @@ def export_problems(store: Store) -> list[str]:
     return []
 
 
-# ---- dialog decisions ----------------------------------------------------------
+# ---- authored decisions (dialog and story scenes) ------------------------------
 
 # A dialog id's shape: the ids feed the derived text keys, so an id is one
 # lower-case word — the same shape subject ids take (core/store.py's _ID).
@@ -685,19 +685,34 @@ def _dialog_data_of(doc: dict) -> list[dict]:
     return out
 
 
+def _scene_data_of(doc: dict) -> list[dict]:
+    """The script data a record carries: its script section's data, when it
+    holds one. A story scene declares its decisions there, beside its beats
+    (docs/design/dialogue-choices.md, "Decisions in story scenes") — the
+    scene parallel of the dialog container, judged by the same validator."""
+    section = (doc.get("sections") or {}).get("script")
+    if isinstance(section, dict) and isinstance(section.get("data"), dict):
+        return [section["data"]]
+    return []
+
+
 def dialog_problems(store: Store) -> list[str]:
-    """Plain-words problems with authored dialog decisions, for `dd check`.
+    """Plain-words problems with authored decisions, for `dd check`.
 
     Any subject whose dialog carries the `decisions` / `options` tables is
     judged on them (docs/design/dialogue-choices.md): ids well formed and
     unique where they must be, every reference between the tables and the
     lines resolving, each decision offering at least two options, and an
     option's extras (a skill check, a consequence tag, an icon) the shapes
-    the game reads. What DepthDriver cannot judge it does not: `when` keys
-    stay the game's own, as everywhere; what a skill check names and what
-    a consequence tag maps to are the game's vocabulary; an icon is judged
-    only on naming a UI subject that exists — whether that subject's
-    picture suits the option is a person's call at review.
+    the game reads. A story scene's script section is judged by the same
+    list, plus the scene rules over its beats: a beat naming a decision
+    the scene does not declare, a decision no beat names, a decision
+    named by two beats, a decision beat carrying lines. What DepthDriver
+    cannot judge it does not: `when` keys stay the game's own, as
+    everywhere; what a skill check names and what a consequence tag maps
+    to are the game's vocabulary; an icon is judged only on naming a UI
+    subject that exists — whether that subject's picture suits the option
+    is a person's call at review.
     """
     ui_ids = {entry["id"] for entry in store.list_subjects() if entry.get("type") == "ui"}
     out: list[str] = []
@@ -711,20 +726,30 @@ def dialog_problems(store: Store) -> list[str]:
                 continue
             out += [f"{doc['type']}/{doc['id']}: dialog: {p}"
                     for p in _dialog_table_problems(data, ui_ids)]
+        for data in _scene_data_of(doc):
+            if ("decisions" not in data and "options" not in data
+                    and not _beats_name_a_decision(data)):
+                continue
+            problems = _dialog_table_problems(data, ui_ids, noun="scene")
+            problems += _scene_beat_problems(data)
+            out += [f"{doc['type']}/{doc['id']}: script: {p}" for p in problems]
     return out
 
 
 def dialog_decisions(store: Store) -> dict[tuple[str, str], dict[str, list[str]]]:
-    """The authored decisions of every subject's dialog, by (type, id):
+    """The authored decisions of every subject, by (type, id):
     {decision id: [option id, ...]}, each in authored order.
 
     The reference index a progression condition's picked checks resolve
     against (docs/design/dialogue-choices.md): a picked check names a
-    subject, a decision on its dialog, and one of that decision's
-    options. Only well-formed rows are indexed — the tables' own shape
-    is dialog_problems' to judge. A subject whose record cannot be read
-    contributes nothing; its problems are reported by the checks that
-    read it.
+    subject, a decision it declares, and one of that decision's options.
+    The decisions are read wherever a record declares them — a dialog
+    (the dialog section or facet) or a story scene's script section: the
+    leaf does not grow a second dialect for scenes, so the index does
+    not either. Only well-formed rows are indexed — the tables' own
+    shape is dialog_problems' to judge. A subject whose record cannot
+    be read contributes nothing; its problems are reported by the
+    checks that read it.
     """
     out: dict[tuple[str, str], dict[str, list[str]]] = {}
     for entry in store.list_subjects():
@@ -733,7 +758,7 @@ def dialog_decisions(store: Store) -> dict[tuple[str, str], dict[str, list[str]]
         except (ValueError, OSError):
             continue
         decisions: dict[str, list[str]] = {}
-        for data in _dialog_data_of(doc):
+        for data in _dialog_data_of(doc) + _scene_data_of(doc):
             rows = data.get("decisions")
             if isinstance(rows, list):
                 for row in rows:
@@ -762,7 +787,13 @@ def _dialog_id_problem(value: object, what: str) -> str | None:
     return None
 
 
-def _dialog_table_problems(data: dict, ui_ids: set[str]) -> list[str]:
+def _dialog_table_problems(data: dict, ui_ids: set[str], noun: str = "dialog") -> list[str]:
+    """The decision tables' problems in one container — a dialog (the
+    default) or a story scene's script (`noun="scene"`). The list is the
+    dialog list, unchanged; the one column that differs is a decision's
+    `after`: a dialog decision anchors to a line, while a scene decision
+    has no after — its position is the beat that names it, so a scene
+    decision carrying one is refused in scene words."""
     out: list[str] = []
     lines = data.get("lines")
     line_ids = ({row["key"] for row in lines
@@ -790,7 +821,11 @@ def _dialog_table_problems(data: dict, ui_ids: set[str]) -> list[str]:
         decision_ids.append(did)
         after = row.get("after")
         if after not in (None, ""):
-            if not isinstance(after, str):
+            if noun == "scene":
+                out.append(f"decision {did!r} has an after ({after!r}) — a scene "
+                           f"decision's position is the beat that names it, so it "
+                           f"takes no after")
+            elif not isinstance(after, str):
                 out.append(f"decision {did!r}: its after must name a line id")
             elif after.strip() and after not in line_ids:
                 out.append(f"decision {did!r} is offered after line {after!r}, "
@@ -803,7 +838,7 @@ def _dialog_table_problems(data: dict, ui_ids: set[str]) -> list[str]:
             continue
         if target not in decision_ids:
             out.append(f"option {row.get('id')!r} belongs to decision {target!r}, "
-                       f"which this dialog does not declare")
+                       f"which this {noun} does not declare")
             continue
         by_decision.setdefault(target, []).append(row)
     for did in dict.fromkeys(decision_ids):
@@ -823,6 +858,69 @@ def _dialog_table_problems(data: dict, ui_ids: set[str]) -> list[str]:
                 out.append(f"option {oid!r} is listed twice under decision {did!r}")
             seen.add(oid)
             out += _option_extra_problems(row, did, oid, ui_ids)
+    return out
+
+
+def _beats_name_a_decision(data: dict) -> bool:
+    """Whether any beat in the data names a decision — a scene carrying
+    decision beats is judged on them even before its tables exist."""
+    beats = data.get("beats")
+    if not isinstance(beats, list):
+        return False
+    return any(isinstance(beat, dict) and isinstance(beat.get("decision"), str)
+               and bool(beat["decision"].strip()) for beat in beats)
+
+
+def _beat_carries_lines(beat: dict) -> bool:
+    lines = beat.get("lines")
+    if isinstance(lines, list):
+        return any(isinstance(key, str) and bool(key.strip()) for key in lines)
+    return isinstance(lines, str) and bool(lines.strip())
+
+
+def _scene_beat_problems(data: dict) -> list[str]:
+    """The scene rules over the beats table (docs/design/dialogue-choices.md,
+    "Decisions in story scenes"), in plain words. A beat is identified by
+    its place in the script — beats have no ids to name. The tables' own
+    shape is _dialog_table_problems' to judge; here only well-formed
+    decision ids count as declared."""
+    out: list[str] = []
+    rows = data.get("decisions")
+    declared: list[str] = []
+    if isinstance(rows, list):
+        for row in rows:
+            if (isinstance(row, dict)
+                    and _dialog_id_problem(row.get("id"), "a decision") is None):
+                declared.append(row["id"])
+    declared = list(dict.fromkeys(declared))
+    beats = data.get("beats")
+    if not isinstance(beats, list):
+        beats = []
+    named: dict[str, list[int]] = {}
+    for place, beat in enumerate(beats, start=1):
+        if not isinstance(beat, dict):
+            continue
+        target = beat.get("decision")
+        if not isinstance(target, str) or not target.strip():
+            continue
+        named.setdefault(target, []).append(place)
+        if target not in declared:
+            out.append(f"beat {place} names decision {target!r}, "
+                       f"which this scene does not declare")
+            continue
+        if _beat_carries_lines(beat):
+            out.append(f"beat {place} names decision {target!r} and also carries "
+                       f"lines — a decision beat offers its options; it does not "
+                       f"also speak")
+    for did in declared:
+        places = named.get(did, [])
+        if not places:
+            out.append(f"decision {did!r} is named by no beat — "
+                       f"it would never be offered")
+        elif len(places) > 1:
+            where = ", ".join(str(p) for p in places[:-1]) + f" and {places[-1]}"
+            out.append(f"decision {did!r} is named by beats {where} — a decision "
+                       f"is one point in the script, so one beat names it")
     return out
 
 
@@ -869,9 +967,12 @@ def subject_reference_problems(store: Store) -> list[str]:
     its type is one of the column's `of:` types. A subject column without
     an `of:` list makes no promise about what it names, so it is not judged
     here; an empty value names nobody and is fine. A record's dialog data
-    is not walked — `dialog_problems` judges it, option icons included.
-    Values whose shape is wrong are the write-time checks' to refuse; what
-    cannot be judged here is skipped, as in the other sweeps.
+    is not walked — `dialog_problems` judges it, option icons included —
+    and neither are the `decisions` / `options` tables wherever a record
+    carries them (a story scene's script included), for the same reason:
+    their icons are dialog_problems' to report, once. Values whose shape
+    is wrong are the write-time checks' to refuse; what cannot be judged
+    here is skipped, as in the other sweeps.
     """
     by_id = {entry["id"]: entry.get("type") for entry in store.list_subjects()}
     out: list[str] = []
@@ -885,14 +986,16 @@ def subject_reference_problems(store: Store) -> list[str]:
             continue
         prefix = f"{doc['type']}/{doc['id']}: "
         for step in spec.get("steps") or []:
-            fields = step.get("fields") or []
+            fields = [f for f in step.get("fields") or []
+                      if f.get("key") not in ("decisions", "options")]
             if not fields or step["id"] == "dialog":
                 continue
             data = ((doc.get("sections") or {}).get(step["id"]) or {}).get("data")
             if isinstance(data, dict):
                 out += [prefix + p for p in _field_references(fields, data, step["id"], by_id)]
         for facet in spec.get("facets") or []:
-            fields = facet.get("fields") or []
+            fields = [f for f in facet.get("fields") or []
+                      if f.get("key") not in ("decisions", "options")]
             if not fields or facet["id"] == "dialog":
                 continue
             data = (doc.get("facets") or {}).get(facet["id"])
