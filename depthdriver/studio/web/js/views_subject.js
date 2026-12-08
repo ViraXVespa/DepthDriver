@@ -6,6 +6,7 @@ import { fieldsEditor, schemaEditor } from "./fields.js";
 import { app, go, loadSubjects } from "./state.js";
 import { loadMarks, markChipButton, markOf, stepNotes } from "./marks.js";
 import { closeSheet, errorBox, h, holdable, openSheet, showError, toast, when } from "./ui.js";
+import { badge, jobStateKey, stateWord } from "./states.js";
 import {
   actionLabel, banners, checkLabel, details, faceOf, finishStep, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
   notReady, PICTURE_STATE, runAction, statusChip, STATUS, techRows, thumb,
@@ -159,7 +160,7 @@ function stepRow(sid, s, i) {
       // once, under the Steps heading, not on every locked row (audit F10).
       h("small", {}, s.status === "bypassed" ? "Switched off on this subject" : locked ? "" : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
     s.preview ? h("img", { class: "step-thumb", src: fileUrl(s.preview), alt: "", loading: "lazy" }) : null,
-    s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s));
+    s.job ? badge("running") : statusChip(s));
   // A long press offers Edit to this step; a normal tap still opens it.
   return holdable(row, () => openEditSheet(s.label, human(sid), `#/s/${sid}/step/${s.id}`));
 }
@@ -406,7 +407,7 @@ export async function subject({ params }) {
           unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
             h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,
           recent.length ? [h("h3", {}, "Recent work"), h("div", { class: "list" }, recent.map((j) => h("a", { class: "item", href: `#/job/${j.id}` },
-            h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, when(j.created))), h("span", { class: "badge " + j.status }, jobWord(j.status)))))] : null)),
+            h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, when(j.created))), badge(jobStateKey(j.status)))))] : null)),
       stepsEditor(sid, res.data)),
     aboutFacets.length ? panel("about", aboutFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
     lineFacets.length ? panel("lines", lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
@@ -419,7 +420,7 @@ export async function subject({ params }) {
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };
 }
 
-export const jobWord = (s) => ({ queued: "Waiting", running: "Running", done: "Done", failed: "Did not pass", error: "Stopped", cancelled: "Cancelled", lost: "Stopped" }[s] || s);
+export const jobWord = (s) => stateWord(jobStateKey(s));
 
 // ---- step screen -------------------------------------------------------------------
 export async function step({ params }) {
@@ -437,7 +438,7 @@ export async function step({ params }) {
   const locked = !s.available && s.status !== "done";
   const readOnly = s.status === "done";
   const head = h("div", { class: "step-head" },
-    h("div", { class: "row between" }, h("span", { class: "small muted" }, `Step ${idx + 1} of ${steps.length}`), s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s)),
+    h("div", { class: "row between" }, h("span", { class: "small muted" }, `Step ${idx + 1} of ${steps.length}`), s.job ? badge("running") : statusChip(s)),
     h("div", { class: "dots" }, steps.map((x, i) => h("a", { class: "dot st-" + (!x.available && x.status !== "done" ? "locked" : x.status) + (i === idx ? " here" : ""), href: `#/s/${sid}/step/${x.id}`, "aria-label": x.label, style: `--i:${i}` }))));
   if (locked) {
     const node = h("div", {}, head,
@@ -607,7 +608,7 @@ function soundRow(x, sid, step) {
   return h("div", { class: "sound-row" },
     h("audio", { controls: true, src: fileUrl(x.path, x.mtime), style: { width: "100%" } }),
     h("div", { class: "row between" },
-      h("span", { class: "tag badge " + x.state }, x.state === "pending" ? "Your OK" : PICTURE_STATE[x.state]),
+      badge(x.state, PICTURE_STATE[x.state], "tag"),
       h("a", { href: where }, "Open to review")));
 }
 
