@@ -8,11 +8,19 @@
 --run         run the selected tests with unittest instead of listing them
 --e2e-needed  print true when the change touches the studio or the e2e run itself
 --all         select the whole unit suite
+--pr          select what the PR path runs: the affected tests plus the
+              always-run cross-cutting set (ALWAYS_RUN below)
 
 A change to CI, to this selector, to a shared test helper, or to anything
 unmapped selects the whole suite: that is the safe default, and it is also
 what a change with no tests of its own gets (a brand-new module with no test
 yet must not pass by running nothing).
+
+The diff-based selection follows imports, so it structurally cannot pick a
+test whose verdict depends on the tree as a whole rather than on the modules
+it imports. Those tests are ALWAYS_RUN: the PR path (tools/check_pr.py)
+unions them into every PR's selection, so a cross-cutting inconsistency is
+caught on the PR instead of by the full suite on main after the merge.
 """
 from __future__ import annotations
 
@@ -40,6 +48,37 @@ FULL_TRIGGERS = (
 
 def all_test_modules() -> set[str]:
     return {"tests.unit." + p.stem for p in sorted(UNIT_DIR.glob("test_*.py"))}
+
+
+# Tests whose verdict depends on the tree as a whole, not on the modules
+# their own file imports: the spec and the roadmap rendered from it
+# (test_config, test_mcp, test_marks), the vocabularies every surface must
+# agree on (test_vocabularies), the golden archive the practice story is
+# replayed against (test_golden), the demo snapshot built from the whole
+# studio (test_pages_demo), and this selector's expectations about the test
+# tree itself (test_affected_tests). A change the diff-based selection maps
+# elsewhere — or nowhere — can flip any of them: a test file gaining an
+# import staled the selector's expectations in PR #378 and no PR ran the
+# selector's tests, so the failure surfaced only in the full suite on the
+# next PR. Membership is deliberate and small on purpose (the set runs on
+# every PR): a module joins when its assertions range over the whole tree
+# AND the selection cannot be trusted to pick it when it matters. The set
+# is pinned by tests/unit/test_affected_tests.py.
+ALWAYS_RUN = frozenset({
+    "tests.unit.test_affected_tests",
+    "tests.unit.test_config",
+    "tests.unit.test_golden",
+    "tests.unit.test_marks",
+    "tests.unit.test_mcp",
+    "tests.unit.test_pages_demo",
+    "tests.unit.test_vocabularies",
+})
+
+
+def pr_modules(files: list[str]) -> set[str]:
+    """The unit tests the PR path runs for a change: the affected tests
+    plus ALWAYS_RUN, the cross-cutting set that always runs."""
+    return select_tests(files) | set(ALWAYS_RUN)
 
 
 def _importers(module: str) -> set[str]:
@@ -148,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run", action="store_true", help="run the selected tests instead of listing them")
     ap.add_argument("--e2e-needed", action="store_true", help="print true/false for the e2e gate")
     ap.add_argument("--all", action="store_true", help="select the whole unit suite")
+    ap.add_argument("--pr", action="store_true",
+                    help="select what the PR path runs: the affected tests plus the always-run cross-cutting set")
     args = ap.parse_args(argv)
     try:
         files = changed_files(args.base)
@@ -157,7 +198,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.e2e_needed:
         print("true" if e2e_needed(files) else "false")
         return 0
-    modules = all_test_modules() if args.all else select_tests(files)
+    if args.all:
+        modules = all_test_modules()
+    elif args.pr:
+        modules = pr_modules(files)
+    else:
+        modules = select_tests(files)
     if args.run:
         if not modules:
             print("affected_tests: no unit tests touch this change")
