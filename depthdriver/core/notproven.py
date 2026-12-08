@@ -59,6 +59,16 @@ GUIDE_CHECK_NOT_PROVEN = [
     "Whether the guide itself was the right pose — the check measures agreement with the guide it was given, not whether that guide was correct.",
 ]
 
+# The deterministic animation QA checks (imaging/animqa.py check_animation):
+# frame-to-frame motion and consistency measurements over a clip or strip.
+ANIM_QA_NOT_PROVEN = [
+    "Whether the animation looks good, or its timing and easing feel right — the checks measure frame-to-frame agreement, never the motion's quality.",
+    "Whether a planted foot's steady ground speed is the right speed for the body's travel — the foot-slide check catches jumps and teleports of the contact patch; a strip carries no intended ground speed to compare a steady slide against.",
+    "Whether a detached blob the island check counts is a mistake — a thrown item, a projectile or a companion is legitimately separate from the body; the check counts and sizes islands, a person judges them.",
+    "Whether the subject is the right subject, drawn well — the drift checks measure agreement with the clip's own reference frame, so a clip that is wrong the same way in every frame passes them.",
+    "Whether the art reads at game size beyond contrast and silhouette survival — the readability check measures those two at the downscaled size, not whether a player can tell what the sprite is.",
+]
+
 # A WFC layout join check (imaging/wfc.py check_layout).
 LAYOUT_NOT_PROVEN = [
     "Whether the tiles' own edge pixels are right — this check compares peering signatures, not pixels (the seam proof checks the pixels).",

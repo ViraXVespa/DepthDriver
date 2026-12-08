@@ -228,11 +228,13 @@ _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
 # Per-workflow judges, where a kind's usual judge does not fit what the
 # workflow makes: frames-2d's product is a strip of frames, and a single
 # figure's silhouette check is a bar no correct strip can clear — the
-# strip judge checks the strip as a strip. Guide-keeping proof stays
-# with guide-redraw, whose case keeps the guide judge and its bars. A
+# anim judge checks the strip as a strip, then runs the deterministic
+# animation QA over its frames (foot-slide, drift, islands, collage,
+# gameplay-scale readability). Guide-keeping proof stays with
+# guide-redraw, whose case keeps the guide judge and its bars. A
 # repaint's product is the card repainted, so the card judge checks its
 # regions against the card's own colours.
-_WORKFLOW_JUDGE = {"frames-2d": "strip",
+_WORKFLOW_JUDGE = {"frames-2d": "anim",
                    **{wid: "card" for wid in REPAINT_EDITS}}
 
 

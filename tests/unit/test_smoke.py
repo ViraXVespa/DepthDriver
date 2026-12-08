@@ -213,13 +213,13 @@ class DerivationTests(unittest.TestCase):
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
         pattern); frames-2d asks for a strip, runs at strip size, and is
-        judged as a strip — not as one picture against the guide."""
+        judged as an animation strip — not as one picture against the guide."""
         redraw = self.by_id["workflow:guide-redraw"]
         self.assertEqual(redraw.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
         self.assertEqual(redraw.judge, "guide")
         strip = self.by_id["workflow:frames-2d"]
         self.assertEqual(strip.run["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
-        self.assertEqual(strip.judge, "strip")
+        self.assertEqual(strip.judge, "anim")
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
 
@@ -673,6 +673,45 @@ class VerdictTests(unittest.TestCase):
         got = verdicts.judge_strip(full, frames=4, expect_size=(1024, 256))
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("edge to edge" in p for p in got["problems"]), got["problems"])
+
+    def _anim_cell(self, arm_dy=0, foot_dx=0, scarf=(205, 35, 35)):
+        """One 256px animation frame: a standing figure with a red scarf
+        (its accent), feet on a ground line — the frames-2d shape at the
+        case's own cell size."""
+        im = Image.new("RGB", (256, 256), (210, 210, 205))
+        d = ImageDraw.Draw(im)
+        d.ellipse([108, 12, 148, 52], fill=(200, 160, 120))
+        d.rectangle([96, 52, 160, 140], fill=(40, 50, 120))
+        d.rectangle([96, 52, 160, 72], fill=scarf)
+        d.rectangle([160, 60 + arm_dy, 236, 84 + arm_dy], fill=(200, 160, 120))
+        d.rectangle([100, 140, 120, 212], fill=(60, 60, 60))
+        d.rectangle([136, 140, 156, 212], fill=(60, 60, 60))
+        d.rectangle([96 + foot_dx, 212, 124 + foot_dx, 224], fill=(20, 20, 20))
+        d.rectangle([132 + foot_dx, 212, 160 + foot_dx, 224], fill=(20, 20, 20))
+        return im
+
+    def test_anim_verdicts(self):
+        """The anim judge: a clean strip passes with the QA measurements
+        recorded; a strip whose later frames lose the accent colour, or
+        whose feet are dragged sideways, fails naming the defect."""
+        good = self._strip("anim-good.png", [self._anim_cell(arm_dy=dy) for dy in (0, 12, 24, 12)])
+        got = verdicts.judge_anim(good, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["anim_accent_colour"], "red")
+        self.assertGreater(got["measurements"]["anim_accent_retention"], 0.9)
+        self.assertEqual(got["measurements"]["anim_max_contact_drift_px"], 0.0)
+        drifted = self._strip("anim-drift.png", [self._anim_cell(arm_dy=0), self._anim_cell(arm_dy=12),
+                                                 self._anim_cell(arm_dy=24, scarf=(40, 80, 220)),
+                                                 self._anim_cell(arm_dy=12, scarf=(40, 80, 220))])
+        got = verdicts.judge_anim(drifted, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("accent colour" in p for p in got["problems"]), got["problems"])
+        dragged = self._strip("anim-drag.png", [self._anim_cell(arm_dy=0), self._anim_cell(arm_dy=12),
+                                                self._anim_cell(arm_dy=24, foot_dx=28),
+                                                self._anim_cell(arm_dy=12, foot_dx=28)])
+        got = verdicts.judge_anim(dragged, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("ground contact jumps" in p for p in got["problems"]), got["problems"])
 
     def test_fixture_shapes(self):
         """The fixtures carry the shapes the cases rely on: the guide is a
