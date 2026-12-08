@@ -17,6 +17,10 @@ already failed on that turn: it names the drift, it does not drive an edit.
 ``review(path) -> {verdict, failed, checks, [clauses], [proportion]}`` and
 ``edit(prompt, negatives, turn, current_path, target_path) -> path`` are callables, so the loop runs without a
 model; ``comfy_editor`` builds the real edit from the catalog's edit workflow (drivers/run.py).
+
+A review may name checks it never judged (drivers/review.py's ``unjudged``): when there is no judged
+failure to act on, the tune holds — an unanswered check is not a pass, and no edit is computed from a
+verdict nobody gave. The picture is kept and the gap is on the record, the way an unfixed failure holds.
 """
 from __future__ import annotations
 
@@ -92,6 +96,15 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
         if gates is not None and isinstance(reviewed.get("proportion"), dict):
             replace = proportion.bound_map(reviewed["proportion"], gates)
         plan = vision.correction_plan(checks_doc, spec, failed, clauses=reviewed.get("clauses"), replace=replace)
+        if not failed and step["unjudged"]:
+            # No judged failure to act on, and a check went unanswered: there
+            # is no verdict to fix from, so the tune holds — the picture is
+            # kept, and the step names what was never judged.
+            step["action"] = "hold"
+            step["note"] = (f"The reviewer did not answer: {', '.join(step['unjudged'])}. "
+                            "No verdict was recorded for it, so this picture is not checklist-passed.")
+            report["status"], report["turns"] = "hold", made
+            break
         step["action"] = plan["action"]
         if plan["action"] == "pass":
             report["status"], report["turns"] = "pass", made
@@ -151,8 +164,10 @@ def _step(turn: int, image: str, reviewed: dict) -> dict:
         if isinstance(row, dict) and row.get("pass") is False:
             reasons[str(row.get("id", ""))] = str(row.get("reason") or "")
     failed = [str(item) for item in reviewed.get("failed") or []]
-    verdict = "pass" if not failed else "fail"
-    return {"turn": turn, "image": image, "verdict": verdict, "failed": failed, "reasons": reasons, "action": "", "note": ""}
+    unjudged = [str(item) for item in reviewed.get("unjudged") or []]
+    verdict = "pass" if not failed and not unjudged else "fail"
+    return {"turn": turn, "image": image, "verdict": verdict, "failed": failed, "unjudged": unjudged,
+            "reasons": reasons, "action": "", "note": ""}
 
 
 def _stop_note(plan: dict) -> str:
@@ -189,6 +204,9 @@ def _write_report(dest: Path, report: dict) -> None:
         lines.append("")
         failed = ", ".join(step["failed"]) or "none"
         lines.append(f"{step['verdict'].upper()} failed={failed}")
+        unjudged = ", ".join(step.get("unjudged") or [])
+        if unjudged:
+            lines.append(f"Not judged: {unjudged} — the reviewer did not answer.")
         if "seed" in step:
             lines.append(f"Seed {step['seed']}.")
         for cid, reason in (step.get("reasons") or {}).items():

@@ -11,6 +11,11 @@ The role's ``prepare`` (style/filters.yaml presets, see depthdriver.ops) makes f
 
 ``ask`` is any ``(picture_path, text) -> reply_text`` callable, so the loop is testable without a model;
 ``comfy_asker`` builds the real one from the review workflow. A miss becomes a correction plan for auto-tune.
+
+A check the reviewer never answers is not judged: it is named in the result's ``unjudged`` list, never
+counted as a pass and never treated as a failure — the tune loop holds on it (see drivers/tune.py).
+Only the ask itself returning no reply at all is an error: that is the review workflow failing,
+not a check going unanswered.
 """
 from __future__ import annotations
 
@@ -223,14 +228,22 @@ def _emphasize(row: dict) -> tuple[str, str]:
 def _merge_parts(parts: list[dict]) -> dict:
     checks: list[dict] = []
     failed: list[str] = []
-    seen: set[str] = set()
+    unjudged: list[str] = []
     for part in parts:
         checks.extend(part.get("checks") or [])
         for cid in part.get("failed") or []:
-            if cid not in seen:
+            if cid not in failed:
                 failed.append(cid)
-                seen.add(cid)
-    return {"verdict": "fail" if failed else "pass", "checks": checks, "failed": failed}
+        for cid in part.get("unjudged") or []:
+            if cid not in unjudged:
+                unjudged.append(cid)
+    # A judged failure decides its check; an unjudged reading of the same
+    # check elsewhere does not soften it, so it leaves the unjudged list.
+    unjudged = [cid for cid in unjudged if cid not in failed]
+    out = {"verdict": "fail" if failed or unjudged else "pass", "checks": checks, "failed": failed}
+    if unjudged:
+        out["unjudged"] = unjudged
+    return out
 
 
 def assemble(role_parsed: dict, clauses: list[dict], parts: list[dict]) -> dict:
@@ -351,11 +364,19 @@ def _halves(ids: list[str]) -> tuple[list[str], list[str]]:
 
 
 def _review_spec(ask: Ask, image: Path, spec: dict, label: str, log: Callable[[str], None] = print) -> dict:
+    """Ask until every check in the spec has a verdict, or the replies give out.
+
+    A reply that arrives but does not cover the checks it was asked — prose
+    instead of the JSON, an empty checks list, an id that cannot be read —
+    is asked once more; a check still uncovered after that is not judged:
+    it comes back under ``unjudged``, never as a pass and never as a
+    failure. Only the ask itself returning no reply text raises: that is
+    the review workflow failing, not a check going unanswered."""
     expected = [row["id"] for row in spec["checks"]]
     by_row = {row["id"]: row for row in spec["checks"]}
     found: dict[str, dict] = {}
     queue: list[list[str]] = [list(expected)]
-    last_error: Exception | None = None
+    retried: set[tuple[str, ...]] = set()
     asks = 0
     # A short reply can name one check and stop. An empty reply is split in half.
     while queue and asks < len(expected) * 2 + 2:
@@ -369,12 +390,23 @@ def _review_spec(ask: Ask, image: Path, spec: dict, label: str, log: Callable[[s
         except ComfyCancelled:
             raise  # a cancel is not an unusable reply: it ends the job as cancelled, never as a failed check
         except ValueError as exc:
-            last_error = exc
-            if len(pending) > 1 and "no review text" in str(exc):
-                left, right = _halves(pending)
-                log(f"{label} split {','.join(left)} | {','.join(right)}")
-                queue.insert(0, right)
-                queue.insert(0, left)
+            if "no review text" in str(exc):
+                # The ask returned nothing at all. A longer ask is split; a
+                # single unanswered ask is the asker's failure, not an
+                # unjudged check.
+                if len(pending) > 1:
+                    left, right = _halves(pending)
+                    log(f"{label} split {','.join(left)} | {','.join(right)}")
+                    queue.insert(0, right)
+                    queue.insert(0, left)
+                    continue
+                raise ValueError(f"{label} reply unusable ({exc})") from exc
+            # A reply arrived but could not be read. Ask once more before
+            # the uncovered checks are recorded as not judged.
+            if tuple(pending) not in retried:
+                retried.add(tuple(pending))
+                log(f"{label} reply unusable, asking again: {exc}")
+                queue.insert(0, pending)
                 continue
             log(f"{label} reply unusable: {exc}")
             break
@@ -386,7 +418,11 @@ def _review_spec(ask: Ask, image: Path, spec: dict, label: str, log: Callable[[s
                 queue.insert(0, right)
                 queue.insert(0, left)
                 continue
-            last_error = ValueError(f"check ids missing={pending} extra=[]")
+            if tuple(pending) not in retried:
+                retried.add(tuple(pending))
+                log(f"{label} reply missed {','.join(pending)}, asking again")
+                queue.insert(0, pending)
+                continue
             log(f"{label} reply missed {','.join(pending)}")
             break
         for cid in added:
@@ -396,11 +432,13 @@ def _review_spec(ask: Ask, image: Path, spec: dict, label: str, log: Callable[[s
             log(f"{label} still open: {','.join(rest)}")
             queue.insert(0, rest)
     missing = [cid for cid in expected if cid not in found]
-    if missing:
-        raise ValueError(f"{label} reply unusable (check ids missing={missing} extra=[])") from last_error
-    ordered = [found[cid] for cid in expected]
+    ordered = [found[cid] for cid in expected if cid in found]
     failed = [row["id"] for row in ordered if not row["pass"]]
-    return {"verdict": "fail" if failed else "pass", "checks": ordered, "failed": failed}
+    out = {"verdict": "fail" if failed or missing else "pass", "checks": ordered, "failed": failed}
+    if missing:
+        out["unjudged"] = missing
+        log(f"{label} not judged: {','.join(missing)}")
+    return out
 
 # Height bands of the figure, matching the thigh and calf measures.
 _BANDS = {
@@ -525,7 +563,11 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
     """Review one picture against a role (plus optional checks and the prompt's own clauses).
 
     `views` are extra prepared pictures (filters); every role check is asked on the picture and on each view, and a
-    check passes only when every picture passes it. `folder` holds region crops (default: next to the picture)."""
+    check passes only when every picture passes it. `folder` holds region crops (default: next to the picture).
+
+    A check no reply ever covers — on any of the pictures — is named in the result's ``unjudged`` list and
+    keeps the verdict from being a pass; it is not a failure and drives no fix. A judged failure on any
+    picture decides its check, even if another picture's ask went unanswered."""
     image = Path(image)
     if not image.is_file():
         raise ValueError(f"no image {image}")
@@ -541,8 +583,12 @@ def review_image(checks_doc: dict, image: Path, role: str, ask: Ask, *, extra: l
             sent.append(str(path))
             per_pic.append(_review_spec(ask, path, {"checks": [row]}, f"check {row['id']}", log))
         failed = [r for part in per_pic for r in part["checks"] if not r["pass"]]
-        chosen = failed[0] if failed else per_pic[0]["checks"][0]
-        role_parts.append({"checks": [chosen], "failed": [row["id"]] if failed else []})
+        judged = [part["checks"][0] for part in per_pic if part["checks"]]
+        chosen = failed[0] if failed else (judged[0] if judged else None)
+        part = {"checks": [chosen] if chosen else [], "failed": [row["id"]] if failed else []}
+        if not failed and any(p.get("unjudged") for p in per_pic):
+            part["unjudged"] = [row["id"]]
+        role_parts.append(part)
     clauses = clauses_from(prompt or "", negative or "") if (prompt or negative) else []
     prompt_parts = []
     for group in batches_of(clauses, BATCH):

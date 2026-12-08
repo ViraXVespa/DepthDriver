@@ -18,12 +18,14 @@ from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
 from depthdriver.smoke import fixtures, ledger as ledger_mod
+from depthdriver.smoke import media as media_mod
 from depthdriver.smoke import notes as notes_mod
 from depthdriver.smoke import review as review_mod
 from depthdriver.smoke import runner as runner_mod
 from depthdriver.smoke import schedule as schedule_mod
 from depthdriver.smoke import verdicts
 from depthdriver.smoke import watch as watch_mod
+from depthdriver.smoke import cli as cli_mod
 from depthdriver.smoke.cli import select
 
 
@@ -2909,9 +2911,19 @@ class ReviewTests(unittest.TestCase):
             _checker(kept / "out.png", size=(128, 128))
             entry["artifacts"] = [{"name": "out.png", "kind": "image", "slot": "latest",
                                    "path": f"smoke-artifacts/{artifacts_mod.case_key(case_id)}/latest/out.png"}]
-        elif artifacts == "audio":
-            entry["artifacts"] = [{"name": "out.flac", "kind": "audio", "slot": "latest",
-                                   "path": "smoke-artifacts/x/latest/out.flac"}]
+        elif artifacts in ("mesh", "video", "sound"):
+            kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case_id) / "latest"
+            kept.mkdir(parents=True, exist_ok=True)
+            name, kind = {"mesh": ("out.glb", "mesh"), "video": ("out.mp4", "video"),
+                          "sound": ("out.wav", "sound")}[artifacts]
+            if artifacts == "mesh":
+                (kept / name).write_bytes(self.made["mesh"].read_bytes())
+            elif artifacts == "sound":
+                _tone_wav(kept / name)
+            else:  # a video's bytes: owed-ness reads only the reference
+                (kept / name).write_bytes(b"\x00" * 2048)
+            entry["artifacts"] = [{"name": name, "kind": kind, "slot": "latest",
+                                   "path": f"smoke-artifacts/{artifacts_mod.case_key(case_id)}/latest/{name}"}]
         if inputs is not None:
             entry["inputs"] = inputs
         ledger_mod.record(case_id, entry, self.ledger_file)
@@ -3069,9 +3081,11 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
         self._record(still.id, request=None)
         self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
-        audio = self.cases["workflow:stable-audio-3"]
-        self._record(audio.id, artifacts="audio")
-        self.assertFalse(review_mod.review_owed(audio, ledger_mod.load(self.ledger_file)))
+        # A media case that kept the wrong kind of result — a picture
+        # where its judge produced a mesh — has nothing to show.
+        mesh = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(mesh.id, artifacts="image")
+        self.assertFalse(review_mod.review_owed(mesh, ledger_mod.load(self.ledger_file)))
         # A programmatic picture operation is judged exactly by its own
         # checker; it is not a generation result and is never owed one.
         imgop = self.cases["action:palette-snap"]
@@ -3089,6 +3103,128 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("denoise", review_mod.REVIEWABLE_JUDGES)
         self.assertTrue(case.scenario)
         self._record(case.id, request={"prompt": None, "workflow": "scunet-denoise"})
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    # -- the media judges: meshes, video and audio are owed, and are
+    # reviewed through the pictures the review step makes of them
+    def test_review_owed_includes_the_media_judges(self):
+        """A mesh, video or audio case whose freshest run is judged and
+        kept its result is owed the VL review like a picture case —
+        the review sees the result through the pictures the media module makes
+        of it. The video and audio machine verdicts are `unjudged`,
+        which is a judged word: the case ran, and its result is
+        exactly what the review exists to look at."""
+        mesh = self.cases["workflow:hunyuan-2.0-mv"]
+        self.assertEqual(mesh.judge, "mesh")
+        self.assertTrue(mesh.scenario)
+        self._record(mesh.id, artifacts="mesh")
+        self.assertTrue(review_mod.review_owed(mesh, ledger_mod.load(self.ledger_file)))
+        video = self.cases["workflow:wan2.2-ti2v-5b"]
+        self.assertEqual(video.judge, "video")
+        self._record(video.id, verdict="unjudged", artifacts="video")
+        self.assertTrue(review_mod.review_owed(video, ledger_mod.load(self.ledger_file)))
+        audio = self.cases["workflow:stable-audio-3"]
+        self.assertEqual(audio.judge, "audio")
+        self._record(audio.id, verdict="unjudged", artifacts="sound")
+        self.assertTrue(review_mod.review_owed(audio, ledger_mod.load(self.ledger_file)))
+        for judge in ("mesh", "video", "audio"):
+            self.assertIn(judge, review_mod.REVIEWABLE_JUDGES)
+
+    def test_mesh_review_asks_over_clay_renders(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            seen["sheet_exists"] = Path(picture).is_file()
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # the four clay views went up as one numbered sheet, captioned
+        # as what they are, under the mesh scenario's words
+        self.assertTrue(seen["sheet_exists"])
+        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
+        self.assertIn("plain grey clay", seen["prompt"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+
+    def test_mesh_review_no_flags_like_a_picture_no(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]["by"], "VL review")
+
+    def test_audio_review_asks_over_the_drawn_sound(self):
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound")
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # one result panel and no references: the drawn sound itself
+        # is the picture sent, and the prompt carries the audio
+        # scenario's own statement of what cannot be judged from it
+        self.assertEqual(seen["picture"].name, "audio.png")
+        self.assertIn("cannot be listened to here", seen["prompt"])
+        self.assertIn("cannot be judged from this picture", seen["prompt"])
+
+    def test_video_review_asks_over_sampled_frames(self):
+        """End to end, with ffmpeg's own moving test source as the
+        clip: the review is asked over a sheet of frames the sampler
+        picked from across the clip, under the video scenario."""
+        from depthdriver.clip import have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        from depthdriver.clip import ffmpeg_path
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video")
+        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
+                / "latest" / "out.mp4")
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
+        self.assertIn("frames sampled from across the finished clip", seen["prompt"])
+
+    def test_a_video_review_that_cannot_sample_is_an_error_and_stays_owed(self):
+        """Sampling needs ffmpeg; without it the review could not run —
+        an error about the review step, recorded as such, with the
+        case still owed. Never a silent pass."""
+        from unittest import mock
+
+        from depthdriver.clip import NeedsFFmpeg
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video")
+        with mock.patch("depthdriver.clip.probe", return_value={"format": {"duration": "2.0"}}), \
+                mock.patch("depthdriver.clip.edit.frames",
+                           side_effect=NeedsFFmpeg("ffmpeg is not installed")):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry)
         self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
 
     # -- references: recorded inputs win; fixtures fill the gap
@@ -3166,6 +3302,54 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(cov["vl_flagged"], 1)
         self.assertEqual(cov["flagged"], 1)
         self.assertIn("Flagged by the VL review: 1", coverage_mod.render_text(cov))
+
+    def test_encode_safe_streams_lets_a_cp1252_console_print_model_prose(self):
+        """The reference PC's console is cp1252, which has no arrow: a
+        bare print of model prose raises UnicodeEncodeError there. After
+        the CLI's stream guard, the same print lands as an escape."""
+        import io
+        import sys
+        from unittest import mock
+
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            with self.assertRaises(UnicodeEncodeError):
+                print("the circle → stayed blue", flush=True)
+            cli_mod._encode_safe_streams()
+            print("the circle → stayed blue", flush=True)  # must not raise
+        self.assertIn(rb"the circle \u2192 stayed blue", raw.getvalue())
+
+    def test_review_phase_survives_unencodable_prose_on_a_cp1252_console(self):
+        """The live failure of 2026-12-08: a review whose explanation
+        held an arrow crashed the progress print on the laptop's cp1252
+        console after the review was recorded, and the job exited 1
+        over the printing. With the stream guard in place the phase
+        completes, the review is on the entry, and the outcome the
+        exit code is built from is the review's own."""
+        import io
+        import sys
+        from unittest import mock
+
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        reply = ("1. Yes\n2. No\n3. Yes\n"
+                 "The requested change was not made: the circle → stayed blue.")
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252")
+        with mock.patch.object(sys, "stdout", console):
+            cli_mod._encode_safe_streams()
+            outcome = review_mod.run_reviews(
+                [case], client=object(), ledger_file=self.ledger_file,
+                notes_file=self.notes_file, progress=print,
+                scratch_base=self.base / "run", ask=lambda p, t: reply)
+            console.flush()
+        row = outcome["results"][0]
+        self.assertEqual(row["outcome"], "fail")
+        self.assertTrue(row["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "fail")
+        self.assertIn(rb"\u2192", raw.getvalue())
 
     def test_a_bare_overall_no_is_a_failed_review_and_flags(self):
         """The shape the live model actually answers in when a result is
@@ -3276,6 +3460,143 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(broken._run_one_review(case))
         self.assertIn(case.id, broken.session_review_failed)
         self.assertNotIn(case.id, [c.id for c in broken.review_owed_cases()])
+
+
+class MediaTests(unittest.TestCase):
+    """The pictures the review step makes of non-picture results
+    (the smoke media module): clay renders of a known body, the frame-diff
+    sampler's picking, the drawn sound of a tone and of silence."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _two_box_glb(self) -> Path:
+        """A tall body with a smaller block stuck on its right side:
+        asymmetric, so its views cannot all read the same."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        def box(cx, cy, cz, sx, sy, sz):
+            x0, x1 = cx - sx / 2, cx + sx / 2
+            y0, y1 = cy - sy / 2, cy + sy / 2
+            z0, z1 = cz - sz / 2, cz + sz / 2
+            v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                 (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+            f = [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6), (0, 4, 1), (1, 4, 5),
+                 (1, 5, 2), (2, 5, 6), (2, 6, 3), (3, 6, 7), (3, 7, 0), (0, 7, 4)]
+            return v, f
+
+        v1, f1 = box(0, 1.0, 0, 0.6, 2.0, 0.4)
+        v2, f2 = box(0.55, 1.4, 0, 0.5, 0.5, 0.4)
+        points = np.array(v1 + v2, dtype=np.float64)
+        faces = np.array(f1 + [(a + 8, b + 8, c + 8) for a, b, c in f2], dtype=np.int64)
+        return glb.write_glb(self.base / "body.glb", points, faces)
+
+    def test_clay_views_of_a_known_body(self):
+        import numpy as np
+
+        views = media_mod.mesh_views(self._two_box_glb(), self.base / "views")
+        self.assertEqual([c for _p, c in views],
+                         ["the mesh from the front", "the mesh from the left",
+                          "the mesh from the back", "the mesh from above"])
+        arrays = []
+        for path, _c in views:
+            with Image.open(path) as im:
+                self.assertEqual(im.size, (512, 512))
+                arrays.append(np.asarray(im.convert("L"), dtype=float))
+            self.assertGreater(arrays[-1].std(), 1.0)  # a body, not a blank field
+        # the asymmetric body reads differently from the front and the side
+        self.assertGreater(float(np.abs(arrays[0] - arrays[1]).mean()), 1.0)
+
+    def test_clay_views_of_an_unloadable_mesh_are_none(self):
+        bad = self.base / "bad.glb"
+        bad.write_bytes(b"this is not a glb")
+        self.assertEqual(media_mod.mesh_views(bad, self.base / "views"), [])
+
+    def test_pick_frames_drops_the_still_stretch(self):
+        import numpy as np
+
+        base = np.zeros((48, 48), dtype=np.float32)
+        sigs = [base.copy() for _ in range(5)]
+        for i in range(5, 12):
+            s = base.copy()
+            s[10:30, 5 + i:15 + i] = 200.0
+            sigs.append(s)
+        picked = media_mod.pick_frames(sigs, max_frames=12)
+        # the four still duplicates after the first are dropped; every
+        # moved frame is a survivor
+        self.assertEqual(picked, [0, 5, 6, 7, 8, 9, 10, 11])
+
+    def test_pick_frames_thins_evenly_and_keeps_the_ends(self):
+        import numpy as np
+
+        sigs = []
+        for i in range(20):
+            s = np.zeros((48, 48), dtype=np.float32)
+            s[:, :i + 1] = 200.0
+            sigs.append(s)
+        picked = media_mod.pick_frames(sigs, max_frames=5)
+        self.assertEqual(len(picked), 5)
+        self.assertEqual(picked[0], 0)
+        self.assertEqual(picked[-1], 19)
+        gaps = [b - a for a, b in zip(picked, picked[1:])]
+        self.assertLessEqual(max(gaps) - min(gaps), 1)
+
+    def test_drawn_sound_shows_a_tone_and_flat_silence(self):
+        import numpy as np
+
+        tone = media_mod.audio_picture(_tone_wav(self.base / "tone.wav"),
+                                       self.base / "tone.png")
+        silent_wav = self.base / "silent.wav"
+        import wave as wave_mod
+
+        with wave_mod.open(str(silent_wav), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(22050)
+            w.writeframes(b"\x00\x00" * 11025)
+        silence = media_mod.audio_picture(silent_wav, self.base / "silence.png")
+        for path in (tone, silence):
+            with Image.open(path) as im:
+                self.assertEqual(im.size, (1024, 640))
+        with Image.open(tone) as im:
+            tone_arr = np.asarray(im.convert("L"), dtype=float)
+        with Image.open(silence) as im:
+            sil_arr = np.asarray(im.convert("L"), dtype=float)
+        # the waveform band (rows 52..300): the tone fills it, the
+        # silence leaves it flat — the gross fault the picture exists
+        # to show
+        self.assertGreater(tone_arr[52:300].std(), sil_arr[52:300].std() + 5)
+        # and the spectrogram band: absolute levels, so the tone draws
+        # its pitch dark somewhere while the silence stays white
+        # throughout — a low tone on a full-range axis is a thin band,
+        # so this reads the darkest pixel, not the band's mean
+        self.assertLess(tone_arr[348:612].min(), 128)
+        self.assertEqual(sil_arr[348:612].min(), 255)
+
+    def test_video_frames_sample_a_moving_clip(self):
+        from depthdriver.clip import ffmpeg_path, have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        clip = self.base / "clip.mp4"
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)], check=True)
+        frames = media_mod.video_frames(clip, self.base / "frames")
+        self.assertGreaterEqual(len(frames), 2)
+        self.assertLessEqual(len(frames), 6)
+        for path, caption in frames:
+            self.assertTrue(path.is_file())
+            self.assertIn("seconds into the clip", caption)
+        self.assertIn("0.0 seconds", frames[0][1])
 
 
 if __name__ == "__main__":
