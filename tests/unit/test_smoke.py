@@ -2416,6 +2416,63 @@ class ReviewTests(unittest.TestCase):
         answers, _ = review_mod.parse_reply("")
         self.assertIsNone(answers)
 
+    # The recorded explanation of the FLUX 3 edit case's review (issue
+    # #254), recovered verbatim from the laptop's smoke ledger: the
+    # tail of a reply whose parsed answers recorded No, No, Yes while
+    # the reply itself states Yes to every question it reaches and
+    # concludes with its final answer. Parsed whole, the final answer
+    # is the verdict.
+    FLUX3_TAIL = ("2. Does the result look correct? — Yes.\n"
+                  "3. Is the image clear of any generation errors and evidence of model failures? — Yes.\n"
+                  "\n"
+                  "The result image is a clean, clear redraw of the reference card with only the "
+                  "requested change: the blue circle is now yellow. All other elements are "
+                  "identical. There are no generation errors or model failures visible.\n"
+                  "\n"
+                  "Final Answer: Yes, Yes, Yes.")
+
+    def test_parse_final_answer_overrides_deliberation(self):
+        # The deliberation's own words, read in order, give No, Yes, No;
+        # the reply's stated final answer gives Yes three times, and
+        # the stated answer is the one recorded.
+        answers, _ = review_mod.parse_reply(
+            "No, the circle is not blue any more — wait, let me look again. "
+            "Yes, the requested change was made. No smearing or melting anywhere.\n\n"
+            "Final Answer: Yes, Yes, Yes")
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+
+    def test_parse_recovered_flux3_tail(self):
+        answers, _ = review_mod.parse_reply(self.FLUX3_TAIL)
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+
+    def test_parse_final_answer_variants(self):
+        for text in ("final answer: yes, no, yes",
+                     "**Final Answer:** Yes, No, Yes",
+                     "Final Answers — Yes / No / Yes",
+                     "Final Answer: 1. Yes 2. No 3. Yes",
+                     "Final Answer:\nYes, No, Yes",
+                     "Final Answer:\n1. Yes\n2. No\n3. Yes"):
+            answers, _ = review_mod.parse_reply(text)
+            self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True}, text)
+
+    def test_parse_final_answer_no_keeps_the_prose_as_its_explanation(self):
+        answers, explanation = review_mod.parse_reply(
+            "The circle is still blue, so the requested change did not happen.\n\n"
+            "Final Answer: No, No, Yes")
+        self.assertEqual(answers, {"performed": False, "looks_correct": False, "clear": True})
+        self.assertIn("circle is still blue", explanation)
+
+    def test_parse_unreadable_final_answer_is_not_a_prose_guess(self):
+        # A labelled final answer that does not carry three answers is
+        # a failure to judge — even when the prose before it holds
+        # three Yes/No words a scan could have harvested.
+        answers, _ = review_mod.parse_reply(
+            "Yes, the change was attempted. Yes, it resembles the card. "
+            "No errors are visible.\n\nFinal Answer: Yes, Yes")
+        self.assertIsNone(answers)
+        answers, _ = review_mod.parse_reply("It went fine.\n\nFinal Answer: see above.")
+        self.assertIsNone(answers)
+
     # -- the contact sheet
     def test_sheet_composes_numbered_panels(self):
         panels = []
