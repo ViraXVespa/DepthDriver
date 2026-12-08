@@ -591,9 +591,15 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     # keep the fingerprint it already had.
     if negative is not None:
         run["negative"] = negative
+    # The skip is not part of the fingerprint: it is scheduling state (whether
+    # the case runs, and why not), not part of what the case tests — the rest
+    # of the declaration (size, model steer) changes what a run does and
+    # stays. A case whose skip is added, removed or merely reworded must keep
+    # the fingerprint it already had, or un-skipping a case would stale the
+    # very passes that earned the un-skip (issue #339).
     payload = {"file": _file_hash(shared("workflows") / w["file"]) if w.get("file") else "missing",
                "row": {k: w.get(k) for k in ("id", "kind", "file", "inputs", "models", "native_px")},
-               "run": run, "decl": decl}
+               "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"}}
     files = tuple((w.get("models") or {}).get("files") or [])
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
