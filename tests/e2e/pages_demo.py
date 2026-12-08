@@ -144,6 +144,31 @@ def main() -> int:
 
             r.step("home renders with demo subjects and the practice banner", home)
 
+            def home_accounting() -> None:
+                # The slice's acceptance (design §12.2, §13 rule 3): the
+                # Home tab badge is the attention list's sum — the heading's
+                # total, the rendered rows, and the badge are one number,
+                # provable from the rendered page. And a subject with
+                # pictures waiting still stands in Your work (§7.1): the
+                # attention list is a view of the same facts, not a move.
+                go("/#/")
+                pg.get_by_text("Sim Hero", exact=False).first.wait_for()
+                head = pg.locator(".attn-head")
+                assert head.count() == 1, "attention heading missing"
+                n = int(head.inner_text().split(" ")[0])
+                rows = pg.locator(".attn-row").count()
+                assert rows == n, f"heading says {n} but the list shows {rows} rows"
+                pg.wait_for_function(
+                    "(n) => { const b = document.getElementById('tab-pending');"
+                    " return (b.hidden ? 0 : parseInt(b.textContent)) === n; }",
+                    arg=n, timeout=8000)
+                name = pg.locator(".attn-row b").first.inner_text()
+                assert pg.locator(".subject-card", has_text=name).count(), \
+                    f"{name} waits for OK but is missing from Your work"
+                r.check(pg, "home accounting")
+
+            r.step("home: the tab badge is the attention list's sum; waiting subjects stay in Your work", home_accounting)
+
             def chrome() -> None:
                 # The chrome invariants (rebuild design §13 rules 1, 2, 8):
                 # the menu shows the whole map with the current place
@@ -199,8 +224,15 @@ def main() -> int:
             r.step("benchmarks: page renders and a run produces scores", bench)
 
             def subject() -> None:
-                pg.get_by_text("Sim Hero", exact=True).first.click()
+                pg.locator("a.subject-card", has_text="Sim Hero").first.click()
                 pg.locator('a[href="#/s/sim-hero/step/body"]').first.wait_for()
+                # §7.2: the standing line names where the subject stands,
+                # the current step is expanded at the top, and there is no
+                # Continue button — the current step IS the top of the page.
+                text = pg.locator("#view").inner_text()
+                assert "Step 1 of 5 — Start" in text, text[:300]
+                assert "Continue:" not in text, "the old Continue button is still on the subject page"
+                assert pg.locator(".current-step").count() == 1
                 r.check(pg, "subject")
                 shot("subject")
 
