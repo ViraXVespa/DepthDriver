@@ -109,8 +109,19 @@ def check_workflow(path: Path, rel: str, bad: list[str]) -> None:
         values = node.get("widgets_values") or []
         if kind in ("LoadImage", "Load3D", "LoadImageMask") and values and values[0] not in PLACEHOLDERS:
             bad.append(f"{rel}: node {node.get('id')} ({kind}) loads {values[0]!r}; save it with a placeholder ({', '.join(sorted(p for p in PLACEHOLDERS if p))})")
-        if "TextEncode" in kind and any(isinstance(v, str) and v.strip() for v in values):
-            bad.append(f"{rel}: node {node.get('id')} ({kind}) has prompt text; prompt nodes are saved empty (prompts come from recipes)")
+        if "TextEncode" in kind:
+            # The words a text encoder performs — its text, tags or
+            # lyrics — are saved empty (prompts come from recipes).
+            # Settings saved on the same node are not words: ACE-Step
+            # 1.5's encoder carries its time signature, language and
+            # key as selections, the way a sampler carries its name.
+            names = [i["widget"]["name"] for i in node.get("inputs") or []
+                     if isinstance(i, dict) and isinstance(i.get("widget"), dict)]
+            if len(names) != len(values):
+                names = ["text"] * len(values)  # unnamed widgets: every string counts as words
+            if any(name in ("text", "tags", "lyrics") and isinstance(v, str) and v.strip()
+                   for name, v in zip(names, values)):
+                bad.append(f"{rel}: node {node.get('id')} ({kind}) has prompt text; prompt nodes are saved empty (prompts come from recipes)")
         for value in values:
             if isinstance(value, str) and (PATHS.search(value) or re.match(r"^[A-Za-z]:\\", value)):
                 bad.append(f"{rel}: node {node.get('id')} ({node.get('title') or node.get('type')}) has an absolute path: {value}")

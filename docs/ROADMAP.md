@@ -6,12 +6,12 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**128 of 128 pieces of work are done (100%).**
+**129 of 129 pieces of work are done (100%).**
 
 ████████████████████ 100%
 
 - Spec items: 55 of 55 done ().
-- Workflows: 35 of 35 saved.
+- Workflows: 36 of 36 saved.
 - Actions: 38 of 38 wired.
 
 | Milestone | Brings | State | Progress |
@@ -24,14 +24,14 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | ██████████ 14 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
 | M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
-| M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 8 of 8 done |
+| M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 9 of 9 done |
 | M9 | Switch-over for existing users | Planned | — |
 
 ## What remains (0)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
-## What's done (128)
+## What's done (129)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -159,11 +159,12 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Make the worn pictures** (`overlay`, action)
 - [x] **Probe the rigger** (`rig`, action)
 
-### M8 (8)
+### M8 (9)
 
 - [x] **Preview, first version** (`preview-v1`)
 - [x] **Studio audio review (audition + approve/mark)** (`studio-audio-review`)
 - [x] **Sound effect (Stable Audio)** (`stable-audio-3`, workflow, audio)
+- [x] **Music and ambience (ACE-Step 1.5 Turbo)** (`ace-step-1.5-turbo`, workflow, audio)
 - [x] **Bring in outside art** (`ingest`, action)
 - [x] **Preview in the game** (`preview`, action)
 - [x] **Preview run in the game** (`preview-run`, action)
