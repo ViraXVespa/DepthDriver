@@ -16,6 +16,10 @@ and on the kept failing run (prompt and negative verbatim, plus the seed,
 size, workflow and settings that reached it), recorded by the runner from
 what was sent — never reconstructed later. Entries from before recording
 landed carry neither, and coverage reads those as owed a prompt redo.
+An entry also carries `parts`: the parts the case's fingerprint was made
+of at run time (see smoke/cases.py), so `dd smoke --why` can name the
+part that changed when a case reads stale. Entries from before parts
+were kept carry none, and --why says so rather than guessing.
 The same goes for `inputs` and `fail_inputs`: the reference media the run
 consumed (the card an edit rewrote, the guide a redraw followed, the
 pictures a setup job fed an action), kept as copies beside the outputs
