@@ -235,7 +235,7 @@ class Catalogs(unittest.TestCase):
                           "variant", "wang"])
         self.assertEqual(sorted(a for a, s in catalog.actions().items()
                                 if buildlist.needs_of(s, "action", a) == "none"),
-                         ["export", "frame", "ingest", "keyframes", "lone-cleanup", "majority-vote", "mesh", "normal-map", "outline",
+                         ["export", "frame", "ingest", "keyframes", "lone-cleanup", "majority-vote", "material-maps", "mesh", "normal-map", "outline",
                           "palette-snap", "pixel", "proportion", "rig", "shade-steps", "sheet", "unfake"])
         # Every spec item carries needs; a missing value fails the schema, so new items cannot
         # sneak in unlabelled.
@@ -423,11 +423,11 @@ class Catalogs(unittest.TestCase):
         # deliberately when the next action lands (M3: pixel, frame, generate, variant, icon;
         # M1: export; M4: review, correct, tune, reference; M5: mesh, proportion, body, edit, smooth;
         # M6: tile, wang; M7: keyframes, rig, animate, flatanim, i2v, overlay; M8: sheet, sound, preview, preview-run, ingest;
-        # M10: palette-snap, normal-map, unfake, majority-vote, lone-cleanup, outline, shade-steps;
+        # M10: palette-snap, normal-map, material-maps, unfake, majority-vote, lone-cleanup, outline, shade-steps;
         # the M5 guide loop: guide-redraw; M7's cutout rig: cutout).
         self.assertEqual(sorted(a for a, s in catalog.actions().items() if s.get("wired")),
                          ["animate", "body", "correct", "cutout", "edit", "export", "flatanim", "frame", "generate", "guide-redraw", "i2v", "icon", "ingest", "keyframes", "lone-cleanup", "majority-vote",
-                          "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "preview", "preview-run", "proportion", "reference", "review",
+                          "material-maps", "mesh", "normal-map", "outline", "overlay", "palette-snap", "pixel", "preview", "preview-run", "proportion", "reference", "review",
                           "rig", "shade-steps", "sheet", "smooth", "sound", "tile", "tune", "unfake", "variant", "wang"])
 
     def test_every_action_kind_has_a_workflow(self):

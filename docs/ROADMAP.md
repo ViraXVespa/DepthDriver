@@ -6,19 +6,19 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**119 of 124 pieces of work are done (96%).**
+**120 of 125 pieces of work are done (96%).**
 
 ███████████████████░ 96%
 
 - Spec items: 47 of 52 done (5 open).
 - Workflows: 35 of 35 saved.
-- Actions: 37 of 37 wired.
+- Actions: 38 of 38 wired.
 
 | Milestone | Brings | State | Progress |
 |---|---|---|---|
 | M1 | Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI | Done | ██████████ 1 of 1 done |
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
-| M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 27 of 27 done |
+| M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 28 of 28 done |
 | M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | ██████████ 33 of 33 done |
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ████████░░ 7 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
@@ -45,7 +45,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 4. **Layered panels with a character slot (the player's own character in a scene)** — no hardware needed (`scene-character-slot`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's own created character, who does not exist when the scene is authored. The design's answer is an anonymous framing grammar by default (back view, silhouette, hands, over-the-shoulder — the character present but unreadable; that half is writing convention, carried by story-scene-type's panel table), plus this item for the panels that truly need the character visible: the panel is authored in layers with a named character slot and mask, exported with placement data kept close to the shapes that already exist (full-canvas aligned layers, as the paper-doll offsets and the cutout rig's layers use), so the game composites the player's actual character render into the slot when the scene plays. Runtime generation inside the game is rejected by the design: DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
 5. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (119)
+## What's done (120)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -53,7 +53,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 
 - [x] **Send to the game** (`export`, action)
 
-### M10 (27)
+### M10 (28)
 
 - [x] **Sprite normal maps** (`normal-maps`, roadmap only)
 - [x] **Grid recovery for fake pixel art** (`grid-recovery`, roadmap only)
@@ -77,6 +77,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **New games start with [models] commented out** (`starter-models-comment`, roadmap only)
 - [x] **Clean lone pixels** (`lone-cleanup`, action)
 - [x] **Downscale by majority vote** (`majority-vote`, action)
+- [x] **Make material maps** (`material-maps`, action)
 - [x] **Make a normal map** (`normal-map`, action)
 - [x] **Add a derived outline** (`outline`, action)
 - [x] **Snap to a palette** (`palette-snap`, action)

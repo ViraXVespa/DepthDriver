@@ -552,6 +552,13 @@ class SimBackend(Backend):
         self._step(job, "Make the normal map", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-normal")], job), "simulated": True}
 
+    def _sim_material_maps(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Make the material maps", 50)
+        roles = ("height", "roughness", "emissive", "lit")
+        paths = [self._still(job, sid, "front", f"{job.step}-{role}") for role in roles]
+        added = self.register(sid, paths, job, extras=[{"map": role} for role in roles])
+        return {"ok": True, "added": added, "simulated": True}
+
     def _sim_unfake(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, "Recover the real pixel grid", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-unfake")], job), "simulated": True}
