@@ -895,7 +895,7 @@ def _action_case(decl: dict, case_id: str | None = None,
              # Flatanim's kept product is the packed down-sheet: the
              # sheet judge reads it against the strip spec the handler
              # records, not as a plain picture (issue #460).
-             "flatanim": "sheet",
+             "flatanim": "downsheet",
              "sound": "audio"}.get(action, "picture")
     # Declared inputs: an argument fed from a fixture, or from a saved
     # workflow file ("workflow:<id>", resolved to its file here so the

@@ -62,6 +62,47 @@ def _periodic(path: Path, size=(256, 256)) -> Path:
     return path
 
 
+def _figure_strip(path: Path, size, frames: int) -> Path:
+    """A drawn animation strip at the asked size: the same standing
+    figure in every cell (accent scarf, feet on one ground line), its
+    arm swinging between frames and the whole figure lifted a few
+    pixels in some — so a strip ask gets a strip the anim judge can
+    pass, and a handler's alignment step has something to align."""
+    w, h = size
+    cell = w // frames
+    sx, sy = cell / 256.0, h / 256.0
+    im = Image.new("RGB", size, (210, 210, 205))
+    d = ImageDraw.Draw(im)
+    for i in range(frames):
+        ox = i * cell
+        lift = (i % 3) * 8            # unit px the whole figure floats by
+        dy = (0, 12, 24, 12)[i % 4]   # unit px the arm swings by
+
+        def box(x0, y0, x1, y1):
+            return [ox + x0 * sx, (y0 - lift) * sy, ox + x1 * sx, (y1 - lift) * sy]
+
+        d.ellipse(box(108, 12, 148, 52), fill=(200, 160, 120))
+        d.rectangle(box(96, 52, 160, 140), fill=(40, 50, 120))
+        d.rectangle(box(96, 52, 160, 72), fill=(205, 35, 35))
+        d.rectangle(box(160, 60 + dy, 236, 84 + dy), fill=(200, 160, 120))
+        d.rectangle(box(100, 140, 120, 212), fill=(60, 60, 60))
+        d.rectangle(box(136, 140, 156, 212), fill=(60, 60, 60))
+        d.rectangle(box(96, 212, 124, 224), fill=(20, 20, 20))
+        d.rectangle(box(132, 212, 160, 224), fill=(20, 20, 20))
+    im.save(path)
+    return path
+
+
+def _strip_ask(graph) -> int | None:
+    """The frame count a queued graph asks for, when it asks for a
+    strip: the frames words the handlers compose ("one horizontal strip
+    of N animation frames") name the ask in the graph's prompt text."""
+    import re
+
+    m = re.search(r"strip of (\d+) animation frames", json.dumps(graph))
+    return int(m.group(1)) if m else None
+
+
 def _tone_wav(path: Path) -> Path:
     """A real, decodable sound: half a second of a low sine tone in a WAV,
     so an audio save is a sound file with plausible bytes, not a stub."""
@@ -83,8 +124,8 @@ def _tone_wav(path: Path) -> Path:
 class FakeComfy:
     """A ComfyUI that answers at once: uploads pass through, every run saves a
     vivid checkerboard at the size the graph asked for (a real .glb for mesh
-    saves, a real WAV for audio saves), the queue is always empty and the
-    card always half free."""
+    saves, a real WAV for audio saves, a drawn figure strip for a strip ask),
+    the queue is always empty and the card always half free."""
 
     def __init__(self, mesh_path: Path):
         self.queued: list[dict] = []
@@ -119,7 +160,14 @@ class FakeComfy:
         if "audio" in keys:
             return [_tone_wav(folder / f"fake-{self.runs}.wav")]
         path = folder / f"fake-{self.runs}.png"
-        _periodic(path, size=self._size)
+        strip = _strip_ask(self.queued[-1]) if self.queued else None
+        if strip:
+            # A strip ask gets a strip: the periodic texture is a
+            # texture in every frame, which the strip judges rightly
+            # fail — the fake must draw figures to be judged honestly.
+            _figure_strip(path, size=self._size, frames=strip)
+        else:
+            _periodic(path, size=self._size)
         return [path]
 
     def queue_depth(self):
@@ -330,6 +378,29 @@ class DerivationTests(unittest.TestCase):
         case = self.by_id["workflow:qwen3-vl-int8"]
         self.assertEqual(case.run["expect"]["shapes"], list(fixtures.CARD_SHAPES))
         self.assertEqual(case.run["expect"]["colours"], list(fixtures.CARD_COLOURS))
+
+    def test_mask_cases_carry_their_own_judges(self):
+        """The two masked workflow cases and the flatanim case carry the
+        judges that can see their claims (issues #458, #459, #460): the
+        inpaint case is judged on mask adherence, the Wang case on
+        material placement, and the flatanim case on its packed sheet
+        against the handler's recorded spec — none of them by the plain
+        picture judge. The judge rides in each fingerprint, so swapping
+        a case's judge re-proves the case."""
+        inpaint = self.by_id["workflow:proportion-fix"]
+        self.assertEqual(inpaint.judge, "inpaint")
+        self.assertEqual(inpaint.run["pictures"], ["card"])
+        self.assertEqual(inpaint.run["mask"], "mask")
+        self.assertEqual(inpaint.parts["judge"], "inpaint")
+        wang = self.by_id["workflow:wang-masked-edit"]
+        self.assertEqual(wang.judge, "wangmask")
+        self.assertEqual(wang.run["pictures"], ["grass", "stone"])
+        self.assertEqual(wang.run["mask"], "mask")
+        self.assertEqual(wang.parts["judge"], "wangmask")
+        flat = self.by_id["action:flatanim"]
+        self.assertEqual(flat.judge, "downsheet")
+        self.assertEqual(flat.parts["judge"], "downsheet")
+        self.assertEqual(flat.run["args"]["frames"], cases_mod.FRAMES_COUNT)
 
     def test_denoise_case_feeds_the_noised_card(self):
         """The denoise case never feeds the clean card: its input is the
@@ -828,6 +899,104 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("ground contact jumps" in p for p in got["problems"]), got["problems"])
 
+    def test_inpaint_verdicts(self):
+        """The inpaint judge: an honest masked edit passes (the disc
+        filled with the card's green, everything outside untouched,
+        re-encode-level noise outside tolerated); a repaint that leaks
+        outside the mask fails naming the leak, and the input handed
+        straight back fails naming the covered content it kept."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx-inpaint")
+        card, mask = made["card"], made["mask"]
+        with Image.open(card) as im:
+            base = np.asarray(im.convert("RGB")).copy()
+        region = np.asarray(Image.open(mask).convert("RGB"))[..., 0] >= 128
+        honest = base.copy()
+        honest[region] = (24, 120, 60)
+        rng = np.random.default_rng(7)
+        noise = rng.integers(-8, 9, size=honest.shape)
+        honest = np.where(region[..., None], honest,
+                          np.clip(honest.astype(int) + noise, 0, 255)).astype(np.uint8)
+        good = self.dir / "inpaint-good.png"
+        Image.fromarray(honest, "RGB").save(good)
+        got = verdicts.judge_inpaint(card, mask, good, expect_size=(256, 256))
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["outside_changed_share"], 0.0)
+        self.assertGreater(got["measurements"]["content_changed_share"], 0.9)
+        leaked = base.copy()
+        leaked[region] = (24, 120, 60)
+        leaked[30:70, 30:70] = (30, 80, 235)   # the red square, outside the mask
+        bad = self.dir / "inpaint-leak.png"
+        Image.fromarray(leaked, "RGB").save(bad)
+        got = verdicts.judge_inpaint(card, mask, bad)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("outside the mask" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_inpaint(card, mask, card)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("still holds what it covered" in p for p in got["problems"]),
+                        got["problems"])
+
+    def test_wangmask_verdicts(self):
+        """The Wang placement judge: an honest blend passes (the stone
+        inside the disc, the grass outside); the materials swapped fail
+        on both sides, and an all-grass output fails inside the mask."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx-wang")
+        grass, stone, mask = made["grass"], made["stone"], made["mask"]
+        region = np.asarray(Image.open(mask).convert("RGB"))[..., 0] >= 128
+        g = np.asarray(Image.open(grass).convert("RGB"))
+        s = np.asarray(Image.open(stone).convert("RGB"))
+        good = self.dir / "wang-good.png"
+        Image.fromarray(np.where(region[..., None], s, g).astype(np.uint8), "RGB").save(good)
+        got = verdicts.judge_wangmask(grass, stone, mask, good, expect_size=(256, 256))
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertGreater(got["measurements"]["inside_grey_share"], 0.9)
+        self.assertGreater(got["measurements"]["outside_green_share"], 0.9)
+        bad = self.dir / "wang-swapped.png"
+        Image.fromarray(np.where(region[..., None], g, s).astype(np.uint8), "RGB").save(bad)
+        got = verdicts.judge_wangmask(grass, stone, mask, bad)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("did not land inside the mask" in p for p in got["problems"]),
+                        got["problems"])
+        self.assertTrue(any("did not hold outside the mask" in p for p in got["problems"]),
+                        got["problems"])
+        got = verdicts.judge_wangmask(grass, stone, mask, grass)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("did not land inside the mask" in p for p in got["problems"]),
+                        got["problems"])
+        got = verdicts.judge_wangmask(grass, stone, mask, stone)
+        self.assertEqual(got["verdict"], "fail")
+
+    def test_sheet_verdicts(self):
+        """The sheet judge: a packed sheet that matches the spec the
+        handler recorded passes, with the anim judge's measurements
+        over its frames; a missing spec, a wrong frame count, a wrong
+        cell size and an empty frame each fail, naming the defect."""
+        cells = [self._anim_cell(arm_dy=dy) for dy in (0, 12, 24, 12)]
+        good = self._strip("sheet-good.png", cells)
+        spec = {"count": 4, "columns": 4, "w": 256, "h": 256, "origin": [0, 0]}
+        got = verdicts.judge_sheet(good, spec=spec, frames=4)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["sheet_cell"], [256, 256])
+        self.assertEqual(got["measurements"]["anim_max_contact_drift_px"], 0.0)
+        got = verdicts.judge_sheet(good, spec=None, frames=4)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("no sheet spec" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_sheet(good, spec={**spec, "count": 3}, frames=4)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("packs 3 frames" in p for p in got["problems"]), got["problems"])
+        got = verdicts.judge_sheet(good, spec={**spec, "w": 128}, frames=4)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("its spec packs" in p for p in got["problems"]), got["problems"])
+        blank = Image.new("RGB", (256, 256), (210, 210, 205))
+        got = verdicts.judge_sheet(
+            self._strip("sheet-blank.png", [cells[0], blank, cells[2], cells[3]]),
+            spec=spec, frames=4)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("hold no figure" in p for p in got["problems"]), got["problems"])
+
     def test_fixture_shapes(self):
         """The fixtures carry the shapes the cases rely on: the guide is a
         512x512 picture with a real alpha channel, the four views are four
@@ -1316,8 +1485,8 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly twice since, deliberately, and each
-    move is recorded here rather than smoothed over. The first was the
+    The pins have moved exactly three times since, deliberately, and
+    each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
     its action's catalog row, the recipe and type template files it
@@ -1339,6 +1508,18 @@ class TerritoryCaseTests(unittest.TestCase):
     holds under the old one — the 409 fail itself — reads stale and is
     owed the re-run that proves the fix. The old value is kept below
     as PRE_464_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The third move is every case's, workflow cases included (issues
+    #458/#459/#460): the judge joined the fingerprint. A case judged
+    by a different judge is a different test of the same run, and the
+    fingerprint had never carried it — so the three cases that gained
+    real judges there (the inpaint, the Wang blend, the flatanim
+    sheet) would have kept verdicts the picture judge gave. Every
+    fingerprint moved, including the cases whose judge did not change:
+    the component is part of the payload, so its arrival re-proves
+    every case once, the currency fix's trade made again. The old
+    values are kept below as PRE_JUDGE_ACTION_FINGERPRINTS so that
+    read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -1398,10 +1579,12 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:proportion': '86e8145998b70ec0',
     }
 
-    # The current fingerprint of every action case, re-recorded from the
-    # derivation after the currency fix: an entry the laptop records
-    # under one of these reads fresh.
-    BASELINE_ACTION_FINGERPRINTS = {
+    # The fingerprint of every action case until the judge joined the
+    # fingerprint (issues #458/#459/#460): an entry the laptop recorded
+    # under one of these reads stale since that move — owed one re-run,
+    # by design, including for the cases whose judge never changed
+    # (see the class docstring).
+    PRE_JUDGE_ACTION_FINGERPRINTS = {
         'action:generate': '217fcbd5cf8597f8',
         'action:icon': 'c9729dd835e07d9a',
         'action:variant': '313ae424c8bd9cf0',
@@ -1426,6 +1609,36 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': 'ac6a51c64bd0d561',
         'action:correct': '2dcfa5d479bbb864',
         'action:proportion': '67000c0f9ab9cc4f',
+    }
+
+    # The current fingerprint of every action case, re-recorded from
+    # the derivation after the judge joined the fingerprint: an entry
+    # the laptop records under one of these reads fresh.
+    BASELINE_ACTION_FINGERPRINTS = {
+        'action:generate': 'f834c46633e08204',
+        'action:icon': '256c6a165c39c8be',
+        'action:variant': '7f1a1cb2c0725f54',
+        'action:tile': '7aabcf1aafaa7457',
+        'action:wang': 'd1102014447b2f79',
+        'action:body': 'eea25b6f0094893a',
+        'action:sound': '29124637dfab98ec',
+        'action:preview': 'e9bf99d7ea18bf7c',
+        'action:smooth': '9728f68bfe60baf8',
+        'action:flatanim': '7c8435777259ec7f',
+        'action:cutout': '5d4b0c8f54be1d5e',
+        'action:i2v': '9a048272f0793abc',
+        'action:pixel': '917a783d32816f01',
+        'action:frame': 'ae53be365f4768e8',
+        'action:majority-vote': '60851d30f7364031',
+        'action:palette-snap': 'fd91d33db62a923d',
+        'action:unfake': 'fa8111b1f90315be',
+        'action:lone-cleanup': 'e026c7d2358eb897',
+        'action:outline': '85a6b6981fba3980',
+        'action:shade-steps': 'fbd1e9d3ec09ca2a',
+        'action:normal-map': '1a4b7afeae5e5fa3',
+        'action:material-maps': 'a4a9120f36d09527',
+        'action:correct': '078f50b4466bae88',
+        'action:proportion': 'ef1578dd92d87e7d',
     }
 
     # The fingerprint action:i2v carried until the #464 fix removed its
@@ -1472,8 +1685,8 @@ class TerritoryCaseTests(unittest.TestCase):
     def test_existing_ids_and_action_fingerprints_are_unchanged(self):
         """The migration pin: every pre-extension case still derives,
         under the same id, and every action case carries the fingerprint
-        the current derivation gives it — re-pinned exactly once, for
-        the currency fix recorded in the class docstring, so an entry
+        the current derivation gives it — re-pinned only for the
+        deliberate moves recorded in the class docstring, so an entry
         recorded under a current fingerprint reads fresh."""
         for case_id in self.BASELINE_IDS:
             self.assertIn(case_id, self.by_id, case_id)
@@ -1552,6 +1765,26 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:generate"], "stale")
         self.assertEqual(cov["cases"]["action:tile"], "stale")
+
+    def test_entries_recorded_before_the_judge_move_read_stale(self):
+        """The same designed read for the third move: entries recorded
+        under pre-judge fingerprints read stale under the new
+        derivation — including action:generate's and action:tile's,
+        whose judges never changed. The judge component is part of
+        every case's fingerprint, so its arrival re-proves every case
+        once; what the move buys is that the three cases whose judges
+        did change (inpaint, the Wang blend, flatanim) cannot keep
+        verdicts the picture judge gave."""
+        old = self.PRE_JUDGE_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:generate": self._entry(old["action:generate"], "pass"),
+            "action:tile": self._entry(old["action:tile"], "pass"),
+            "action:flatanim": self._entry(old["action:flatanim"], "pass")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:generate"], "stale")
+        self.assertEqual(cov["cases"]["action:tile"], "stale")
+        self.assertEqual(cov["cases"]["action:flatanim"], "stale")
 
     def test_the_i2v_entry_recorded_before_the_464_fix_reads_stale(self):
         """The same designed read for the one-case move: the laptop's
@@ -1753,7 +1986,10 @@ class FingerprintPrincipleTests(unittest.TestCase):
     rather than wrong — the fixture material a case feeds, and the action
     row / fed workflow bytes on the action path — were filed as issues
     #346 and #347 and landed with the recipe/type currency of issue #386
-    in PR #389; their pins are the last tests in this class."""
+    in PR #389. A third missing component — the judge itself — was found
+    by gap audit 2 (issues #458/#459/#460): a case judged by a different
+    judge is a different test, and the fingerprint had never carried it.
+    The missing components' pins are the last tests in this class."""
 
     def setUp(self):
         from depthdriver.core import catalog
@@ -2154,6 +2390,28 @@ class FingerprintPrincipleTests(unittest.TestCase):
                 type_file.write_bytes(type_file.read_bytes() + b"\n# an edit\n")
                 self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
                                     edited.fingerprint)
+
+    def test_the_judge_is_fingerprinted(self):
+        """The judge is part of what a case tests — the third component
+        the audits found missing (gap audit 2, issues #458/#459/#460,
+        after #346/#347): the same workflow case derived under a
+        different judge is a different test, so its fingerprint moves
+        and an entry recorded under the old judge reads stale; the same
+        holds on the action path."""
+        from unittest import mock
+
+        with mock.patch.dict(cases_mod._WORKFLOW_JUDGE, {self.row["id"]: "inpaint"}):
+            rejudged = cases_mod._workflow_case(self.row, {})
+        self.assertEqual(rejudged.judge, "inpaint")
+        self.assertNotEqual(rejudged.fingerprint, self.base.fingerprint)
+        doc = {"cases": {self.base.id: self._entry(self.base)}}
+        self.assertEqual(coverage_mod.case_state(rejudged, doc), "stale")
+        # The action path's judge map lives inside _action_case, so its
+        # pin is the payload itself: the judge rides in the parts the
+        # fingerprint is made of, for every action case (and the
+        # TerritoryCaseTests pins record what its arrival cost).
+        for case in cases_mod.derive_cases():
+            self.assertEqual(case.parts["judge"], case.judge, case.id)
 
 
 class NotesTests(unittest.TestCase):
@@ -2736,10 +2994,13 @@ class RunnerFakeTests(unittest.TestCase):
     def test_flatanim_action_case_passes(self):
         """The flatanim handler's own case: its strip ask is exercised end
         to end (key picture approved by the setup, strip drawn, sliced,
-        sheet judged as a picture)."""
+        sheet judged as the packed sheet it is — against the strip spec
+        the handler recorded, with the anim judge over its frames)."""
         outcome = self._run("action:flatanim")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
+        self.assertEqual(row["measurements"]["sheet_cell"], [256, 256])
+        self.assertEqual(row["measurements"]["frames"], 4)
         req = row["request"]
         self.assertEqual(req["action"], "flatanim")
         # The recorded ask is the handler's strip composition: the

@@ -586,7 +586,7 @@ def _action_verdict(case, studio: _Studio, result: dict,
             elif (root / tres) not in kept:
                 kept.append(root / tres)
         return judged, kept
-    if case.judge == "sheet":
+    if case.judge == "downsheet":
         # The flatanim sheet: judged as the strip the handler packed,
         # against the strip spec the handler recorded in its result.
         return verdicts.judge_sheet(first, spec=result.get("sheet_spec"),
