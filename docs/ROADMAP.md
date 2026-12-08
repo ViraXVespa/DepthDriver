@@ -19,13 +19,17 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M1 | Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI | Done | ██████████ 1 of 1 done |
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
 | M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 28 of 28 done |
-| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | ██████████ 33 of 33 done |
-| M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ██████████ 9 of 9 done |
-| M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | ██████████ 14 of 14 done |
+| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | Done | ██████████ 33 of 33 done |
+| M4 | Picture checks, auto-tune, and benchmark scoring | Done | ██████████ 9 of 9 done |
+| M5 | 3D: mesh from pictures, refine, proportion checks, viewer | Done | ██████████ 14 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
-| M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
-| M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 9 of 9 done |
+| M7 | Animation, rigging, 2D frames, image-to-video | Done | ██████████ 13 of 13 done |
+| M8 | Sound, Godot export, Preview v1 | Done | ██████████ 9 of 9 done |
 | M9 | Switch-over for existing users | Planned | — |
+
+## Initial Work Completed
+
+Completed 2026-12-08. The initial body of work is done: the whole tool, end to end — the package and the game-data store it is built on; the phone studio for marking work and steering it; the ComfyUI workflows and model setups for pictures, 3D, animation, sound and video; the actions that turn those into game art; the checks that keep it honest (the smoke tests, the benchmarks and Verify); the MCP server agents work through; and the Godot export and in-game preview that close the loop. A roadmap for the next version will be drawn up after the current game's content checklist lands.
 
 ## What remains (0)
 
