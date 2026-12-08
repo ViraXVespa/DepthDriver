@@ -27,10 +27,12 @@ from . import ledger as ledger_mod
 
 # The order parts are reported in: the case's own words first, then what
 # it loads, then what is derived from those.
-PART_ORDER = ("decl", "file", "row", "run", "workflows", "models", "inputs", "expect")
+PART_ORDER = ("decl", "file", "row", "run", "workflows", "models", "inputs",
+              "input_files", "fixtures", "action", "recipe_file", "type_file", "expect")
 
 _DECL_PATHS = ["depthdriver/catalog/smoke.yaml"]
 _CATALOG_PATHS = ["workflows/catalog.yaml"]
+_ACTIONS_PATHS = ["depthdriver/catalog/actions.yaml"]
 _DERIVE_PATHS = ["depthdriver/smoke/cases.py", "depthdriver/smoke/fixtures.py"]
 _FIXTURE_PATHS = ["depthdriver/smoke/fixtures.py", "depthdriver/smoke/cases.py"]
 
@@ -59,6 +61,29 @@ def _part_info(case, key: str) -> tuple[str, list[str]]:
     if key == "inputs":
         return ("the declared inputs — the fixtures and files the case is fed",
                 list(_DECL_PATHS))
+    if key == "input_files":
+        paths = [f"workflows/{v.split(':', 1)[1]}"
+                 for v in (case.parts.get("inputs") or {}).values()
+                 if isinstance(v, str) and v.startswith("workflow-file:")]
+        return ("the contents of the workflow files the case feeds as inputs "
+                "(the saved graphs an action case hands its run)", paths)
+    if key == "fixtures":
+        return ("the fixture material the run feeds — the drawn pictures, mask "
+                "and mesh the case consumes", list(_FIXTURE_PATHS))
+    if key == "action":
+        return ("the action's catalog row (what it makes and takes, its job "
+                "fields, ops and recipe wiring)", list(_ACTIONS_PATHS))
+    if key == "recipe_file":
+        run = case.run or {}
+        path = (f"depthdriver/templates/game/depthdriver/recipes/"
+                f"{run.get('type')}/{run.get('step')}.yaml")
+        return ("the recipe file the case's step runs through, in the starter "
+                "template the scratch game is copied from", [path])
+    if key == "type_file":
+        run = case.run or {}
+        path = f"depthdriver/templates/game/depthdriver/types/{run.get('type')}.yaml"
+        return ("the type file for the case's subject type, in the starter "
+                "template the scratch game is copied from", [path])
     if key == "expect":
         return ("what the judge expects, derived from the fixtures", list(_FIXTURE_PATHS))
     return (key, [])

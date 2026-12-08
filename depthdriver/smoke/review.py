@@ -402,7 +402,7 @@ def summary_verdict(text: str | None) -> bool | None:
 # "mesh", "video" and "audio" are generation results in other media:
 # the step reviews them through the pictures the media module makes of them —
 # clay renders, sampled frames, the drawn sound.)
-REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "anim", "card", "mask", "preview",
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "anim", "card", "mask", "preview",
                      "denoise", "mesh", "video", "audio"}
 
 # The kept-artifact kind each judge's run must have kept for the step
