@@ -2892,7 +2892,7 @@ class ReviewTests(unittest.TestCase):
     def test_review_owed_includes_the_media_judges(self):
         """A mesh, video or audio case whose freshest run is judged and
         kept its result is owed the VL review like a picture case —
-        the review sees the result through the pictures media.py makes
+        the review sees the result through the pictures the media module makes
         of it. The video and audio machine verdicts are `unjudged`,
         which is a judged word: the case ran, and its result is
         exactly what the review exists to look at."""
@@ -3198,7 +3198,7 @@ class ReviewTests(unittest.TestCase):
 
 class MediaTests(unittest.TestCase):
     """The pictures the review step makes of non-picture results
-    (smoke/media.py): clay renders of a known body, the frame-diff
+    (the smoke media module): clay renders of a known body, the frame-diff
     sampler's picking, the drawn sound of a tone and of silence."""
 
     def setUp(self):
