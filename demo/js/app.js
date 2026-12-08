@@ -53,6 +53,7 @@ async function render() {
   const seq = ++renderSeq;
   live.clear();
   closeSheet();
+  closeMenu();
   if (app.beforeLeave) { const f = app.beforeLeave; app.beforeLeave = null; try { await f(); } catch (e) { /* the screen shows its own error */ } }
   if (app.cleanup) { const f = app.cleanup; app.cleanup = null; f(); }
   const raw = location.hash.slice(1) || "/";
@@ -83,10 +84,44 @@ async function render() {
   backTarget = out.back || "#/";
   back.hidden = path === "/";
   for (const a of document.querySelectorAll(".tabs a, .rail a")) a.classList.toggle("on", a.dataset.tab === (out.tab || ""));
+  markMenu(path, query);
   window.scrollTo(0, 0);
 }
 
 back.onclick = () => { location.hash = backTarget; };
+
+// The hamburger menu: the sections that are not in the bottom bar (the
+// bar keeps the primary loop — Home, Build, Smoke). It closes on a tap
+// away, on Escape, on choosing a destination, and on any navigation;
+// render() marks the row for the page being shown.
+const menuEl = document.getElementById("menu");
+const menuBack = document.getElementById("menu-back");
+const menuBtn = document.getElementById("menu-btn");
+function closeMenu() {
+  if (menuEl.hidden) return;
+  menuEl.hidden = true;
+  menuBack.hidden = true;
+  menuBtn.setAttribute("aria-expanded", "false");
+}
+menuBtn.onclick = () => {
+  const open = menuEl.hidden;
+  menuEl.hidden = !open;
+  menuBack.hidden = !open;
+  menuBtn.setAttribute("aria-expanded", String(open));
+};
+menuBack.onclick = closeMenu;
+menuEl.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+function markMenu(path, query) {
+  const key = path === "/verify" ? "verify"
+    : path === "/coverage" ? "coverage"
+    : path === "/bench" ? "bench"
+    : path === "/feedback" ? "feedback"
+    : path === "/jobs" || path.startsWith("/job/") ? "jobs"
+    : path === "/build" && query.show === "setups" ? "setups"
+    : "";
+  for (const a of menuEl.querySelectorAll("a")) a.classList.toggle("on", a.dataset.menu === key);
+}
 
 // The header's ComfyUI ticker: what the generation server is up to, read
 // from the backend on a slow beat (the backend caches its own read of the
