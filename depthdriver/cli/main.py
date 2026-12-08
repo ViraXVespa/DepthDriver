@@ -152,8 +152,9 @@ def _godot(path: str) -> str | None:
         if g.is_file():
             return str(g)
         if g.is_dir():
-            hits = sorted(p for pat in ("Godot*.exe", "godot*.exe", "Godot*", "godot*")
-                          for p in g.glob(pat) if p.is_file())
+            hits = sorted(p for pat in ("Godot*.exe", "godot*.exe", "Godot_v*", "Godot-*", "godot")
+                          for p in g.glob(pat)
+                          if p.is_file() and (p.suffix == ".exe" or os.access(p, os.X_OK)))
             if hits:
                 return str(hits[-1])
     return None
