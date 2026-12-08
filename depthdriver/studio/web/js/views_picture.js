@@ -107,6 +107,9 @@ export async function picture({ params, query }) {
           pic.state === "rejected" ? h("button", { class: "btn full", onclick: () => setState("hidden") }, "Hide it") : null,
           pic.state !== "pending" ? h("button", { class: "btn ghost full", onclick: () => setState("pending") }, pic.state === "hidden" ? "Show it again" : "Undo") : null] : null)),
     details("Details", techRows([["file", pic.path], pic.cmd ? ["made by", `${pic.cmd} (job ${pic.job})`] : null,
+      pic.ingested ? ["brought in from", pic.ingested.frame != null
+        ? `${pic.ingested.file} (frame ${pic.ingested.frame + 1} of the ${pic.ingested.grid[0]}×${pic.ingested.grid[1]} grid)`
+        : pic.ingested.file] : null,
       pic.seed != null ? ["Variation number", String(pic.seed)] : null,
       pic.settings && Object.keys(pic.settings).length ? ["Settings used", pic.settings] : null,
       pic.args ? ["settings", pic.args] : null,
