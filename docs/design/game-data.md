@@ -289,3 +289,7 @@ summary:
 - **Agents and export** (question 5): `dd data flags` / `dd data conditions` (and the MCP `flags` /
   `conditions` tools) read the definitions; `dd data export` carries `flags`, `conditions` and `relations`
   as top-level keys of `data.json`, so a game's evaluator needs the one document it already loads.
+- **Player decisions in dialogue** are designed in [dialogue-choices.md](dialogue-choices.md): decisions and
+  their options are authored as tables on the dialog step beside the lines, and what the player picked is
+  tested through a first-class `picked` leaf in the condition trees above — authored, validatable content,
+  with presenting, deciding, recording and evaluating all staying game-side.

@@ -191,6 +191,10 @@ pin = ""         # optional: phones enter it once
 [me]
 name = ""        # your name, written on marks and notes you set in the studio
 
+[telemetry]
+enabled = false  # share anonymous usage numbers (models run, VRAM, speed, pass/fail); see TELEMETRY.md
+endpoint = "https://depthdriver-telemetry.viraxvespa.workers.dev"   # where reports are posted
+
 [ops]
 folder = false   # true loads the current game's <content>/ops/*.py (Python that runs with your permissions)
 allow = []       # op ids an installed package may add (entry point group depthdriver.ops); off by default

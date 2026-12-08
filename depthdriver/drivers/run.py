@@ -295,18 +295,26 @@ def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = F
         from depthdriver.config.host import load_host
         client = Client.from_host(load_host(), game.wip)
     first = plan(game, kind, **kw)
-    names = {p: client.upload(p) for p in first.uploads}
-    p = plan(game, kind, names=names, **{k: v for k, v in kw.items() if k != "names"})
-    item = client.wait(client.queue(W.strip_meta(p.api)), timeout, cancelled=cancelled)
-    leaf = f"{kw.get('subject') or kw.get('type_id')}-{kw.get('step')}"
-    folder = dest or (game.wip / "gen" / leaf)
-    keys = {"mesh": ("3d",), "refine": ("3d",), "audio": ("audio",), "review": ("text", "images")}.get(p.workflow["kind"], ("images",))
-    saved = client.save_all(item, folder, keys)
-    if not saved and p.workflow["kind"] == "review":
-        p.dest = folder
+    from depthdriver import telemetry
+
+    # Every real run funnels through here (studio jobs, CLI runs, tune
+    # edits, mesh builds, smoke workflow cases), so this is the one place
+    # a model_run report is measured. A passthrough when telemetry is off.
+    with telemetry.measure_run(client, model=str(first.workflow.get("id") or ""), kind=kind) as outcome:
+        names = {p: client.upload(p) for p in first.uploads}
+        p = plan(game, kind, names=names, **{k: v for k, v in kw.items() if k != "names"})
+        item = client.wait(client.queue(W.strip_meta(p.api)), timeout, cancelled=cancelled)
+        leaf = f"{kw.get('subject') or kw.get('type_id')}-{kw.get('step')}"
+        folder = dest or (game.wip / "gen" / leaf)
+        keys = {"mesh": ("3d",), "refine": ("3d",), "audio": ("audio",), "review": ("text", "images")}.get(p.workflow["kind"], ("images",))
+        saved = client.save_all(item, folder, keys)
+        if not saved and p.workflow["kind"] == "review":
+            p.dest = folder
+            outcome["ok"] = True
+            return p
+        if not saved:
+            from depthdriver.comfy.client import ComfyError
+            raise ComfyError("ComfyUI finished but saved nothing")
+        p.dest = saved[0]
+        outcome["ok"] = True
         return p
-    if not saved:
-        from depthdriver.comfy.client import ComfyError
-        raise ComfyError("ComfyUI finished but saved nothing")
-    p.dest = saved[0]
-    return p

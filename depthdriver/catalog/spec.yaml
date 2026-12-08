@@ -813,6 +813,7 @@ items:
 - id: telemetry
   title: Opt-in anonymous telemetry (far future, after benchmarks)
   needs: none
+  status: done
   area: hardware
   priority: low
   want: >-
@@ -1105,6 +1106,79 @@ items:
     layers use), so the game composites the player's actual character render into the slot
     when the scene plays. Runtime generation inside the game is rejected by the design:
     DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
+  milestone: null
+  roadmap_only: true
+- id: dialogue-choice-points
+  title: Authored dialogue decisions (decisions and options tables on the dialog step)
+  needs: none
+  status: done
+  area: foundations
+  priority: medium
+  want: >-
+    Designed in docs/design/dialogue-choices.md (issue #313); follows the design item
+    (issue #312). The record half of authored dialogue decisions. The npc type's dialog
+    step gains two flat tables beside `lines`: `decisions` (id — unique in the subject's
+    dialog; after — an optional line id the decision is offered right after; when — an
+    optional condition key, resolved exactly like a line's) and `options` (decision — the
+    decision's id; id — unique within its decision; when — an optional condition key;
+    plus the optional extras Vira's ruling added: a `check` skill check marker naming
+    what is checked and a numeric threshold, a `consequence` tag the game maps to a UI
+    treatment, and an `icon` naming a UI subject — adopted glyphs are UI subjects, so a
+    glyph names the same way). Row order within a decision is presentation order. An
+    option carries no text: its text key is derived from the decision and option ids by
+    the same junction rule that derives a line's text key from its line id — ids are
+    authored, text keys never are (the same rule the design item's "Line id" label fix
+    states). The tables are ordinary table facets, so the store, studio forms and export
+    carry them with the existing machinery; the build pins that the decision data rides
+    the export inside the dialog section exactly as authored (a compatible change, no
+    contract bump; the lifted `dialog` key stays the lines list). `dd check` validates
+    the authored shape in plain words: duplicate decision ids, duplicate option ids
+    within a decision, an option naming no declared decision, a decision with fewer
+    than two options, an `after` naming no line of the same subject, empty or malformed
+    ids, and the extras' shapes (a check marker missing what is checked or a numeric
+    threshold, a malformed consequence tag, an icon naming no UI subject). `when` keys
+    are not validated — a key matching no defined condition is the game's own, as
+    everywhere; what a check names and what a tag maps to are likewise the game's
+    vocabulary. No runtime and no evaluator: presenting options, taking and recording
+    what was picked, and all evaluation stay game-side. Testing what was picked is
+    choice-pick-conditions (issue #314), which follows. The vocabulary is decision /
+    option / picked (Vira, 2026-12-07): the item id keeps its original spelling — it
+    names the feature area.
+  milestone: null
+  roadmap_only: true
+- id: choice-pick-conditions
+  title: "What was picked as a first-class condition leaf ({picked: …})"
+  needs: none
+  area: foundations
+  priority: medium
+  want: >-
+    Designed in docs/design/dialogue-choices.md (issue #314); follows
+    dialogue-choice-points (issue #313), whose authored tables are what its references
+    point at. A taken option becomes something conditions can test as authored,
+    validatable content: a new leaf in the progression.yaml condition trees, beside
+    flag / history / key — {picked: {subject: npc/mara, decision: join-the-guild,
+    option: yes}} — naming the subject whose dialog holds the decision (a type/id
+    reference, like a history leaf's ends), the decision id and the option id. It holds
+    when the game's records say the player picked that option at that decision;
+    DepthDriver never stores what was picked and grows no evaluator — the game walks
+    the tree, as it already does for every other leaf. `dd check` validates every
+    reference the leaf makes: the subject exists, its dialog declares that decision id,
+    and the option id is among that decision's options — a misspelled reference fails
+    at authoring time instead of silently never holding in a player's save. The leaf
+    obeys the tree's standing rules (one shape per node; conditions do not build on
+    other conditions). A `when` tests what was picked by naming a condition that uses
+    this leaf, the same composition story as flags and history; "any option at this
+    decision" is an `any` over the options, not a wildcard on the leaf. Export: the
+    leaf rides inside exported condition trees as authored, and the data-export
+    schema's condition node union widens additively to admit it (a compatible change;
+    the schema is DepthDriver's own, and a tree without the leaf means exactly what it
+    meant before). The read surfaces (`dd data conditions`, the MCP `conditions` tool)
+    carry it as authored. The game's interim chose:<choice-id> game keys keep working
+    unchanged through the existing key leaf — nothing is taken away; authored content
+    gains the validatable route, and moving between the routes is an authoring decision
+    per condition, at the game's pace. The vocabulary is decision / option / picked
+    (Vira, 2026-12-07); the item id keeps its original spelling — it names the feature
+    area.
   milestone: null
   roadmap_only: true
 - id: mcp-brick-list
