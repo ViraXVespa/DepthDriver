@@ -50,6 +50,10 @@ actions:
       kind: int
       label: How many
       default: 2
+    - name: view
+      kind: view
+      label: View to make
+      ask: Which view is this for
   tune:
     label: Auto-tune a picture
     about: Checks a picture and changes it until the checklist passes, or it runs out of tries.
@@ -319,6 +323,10 @@ actions:
       widget: textarea
       placeholder: Say what should change
       required: true
+    - name: view
+      kind: view
+      label: View this belongs to
+      ask: Which view is this a variant of
   icon:
     label: Make the inventory icon
     about: Makes the small inventory icon.

@@ -1712,6 +1712,15 @@
             "name": "count",
             "options": null,
             "required": false
+          },
+          {
+            "ask": "Which view is this for",
+            "default": null,
+            "kind": "view",
+            "label": "View to make",
+            "name": "view",
+            "options": null,
+            "required": false
           }
         ],
         "gpu": true,
@@ -2561,6 +2570,15 @@
             "placeholder": "Say what should change",
             "required": true,
             "widget": "textarea"
+          },
+          {
+            "ask": "Which view is this a variant of",
+            "default": null,
+            "kind": "view",
+            "label": "View this belongs to",
+            "name": "view",
+            "options": null,
+            "required": false
           }
         ],
         "gpu": true,

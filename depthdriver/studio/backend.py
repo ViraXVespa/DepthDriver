@@ -170,6 +170,7 @@ def finish_message(row: dict) -> str:
         "no_approved": "Approve at least one picture first.",
         "no_mesh": "Approve the 3D model first.",
         "no_clips": f"Approve an animation for: {lack}.",
+        "no_views": f"Approve a picture for the view(s): {lack}.",
     }.get(row.get("finish_blocker") or "", "Not ready yet.")
 
 
@@ -1838,6 +1839,23 @@ class Backend:
             except (TypeError, ValueError):
                 raise ApiError(400, "How many must be a whole number") from None
         images = [self.resolve_file(str(args["image"]))] if args.get("image") else []
+        # A named view (a building's linked exterior/interior set): the run is
+        # for that view — its own words join the prompt, a view it is made from
+        # lends its approved picture as the reference, and what comes back is
+        # tagged as that view's picture, so the set can be checked and exported.
+        view_row = self._declared_view(doc, step, args.get("view")) if args.get("view") else None
+        if view_row is not None:
+            if str(view_row.get("shows") or "").strip():
+                fields = {**fields, "shows": str(view_row["shows"]).strip()}
+            base_id = str(view_row.get("based_on") or "").strip()
+            if base_id and job.cmd == "generate":
+                self._declared_view(doc, step, base_id)
+                base = self._approved_view_row(doc, step, base_id)
+                if base is None:
+                    raise ApiError(409, f"Approve a picture for the {base_id} view first — "
+                                        f"the {view_row['id']} view is made from it.",
+                                   gate="approvals", needed=[base_id], missing=[base_id], cmd="generate")
+                images = [self.resolve_file(base.get("kept") or base["path"])]
         size = None
         if job.cmd == "icon":
             side = int(self.game.export.get("icon_px") or 128)
@@ -1889,6 +1907,7 @@ class Backend:
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(subject_id, made, job,
+                                       extra={"view_for": str(view_row["id"])} if view_row is not None else None,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used}
 
@@ -2877,6 +2896,32 @@ class Backend:
         dest = raw.with_suffix(ext)
         raw.rename(dest)
         return dest
+
+    def _declared_view(self, doc: dict, step: str, view_id: object) -> dict:
+        """One row of a step's declared `views` table (a building's linked view
+        set), named by id. Refuses in plain words when the step declares no
+        views, or none with that id — a run for a view the set does not hold
+        would tag its pictures with a name nothing can check or export."""
+        data = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        rows = [v for v in data.get("views") or [] if isinstance(v, dict)]
+        want = str(view_id or "").strip()
+        for v in rows:
+            if str(v.get("id") or "").strip() == want:
+                return v
+        if not rows:
+            raise ApiError(400, f"This step declares no views, so there is no {want} view to make. "
+                                "List the views on the step first.")
+        known = ", ".join(str(v.get("id")) for v in rows)
+        raise ApiError(400, f"There is no view called {want} on this step. The views are: {known}.")
+
+    def _approved_view_row(self, doc: dict, step: str, view_id: str) -> dict | None:
+        """The newest approved picture on a step that was made for one declared
+        view (tagged `view_for` when it was generated), or None."""
+        for s in self.stills(doc):
+            if (s.get("step") == step and s.get("kind") == "still" and s.get("state") == "approved"
+                    and s.get("view_for") == view_id):
+                return s
+        return None
 
     def _approved_row(self, doc: dict, kind: str, view: str | None = None) -> dict | None:
         """The subject's newest approved file of one kind (still, mesh, clip), optionally of one view."""

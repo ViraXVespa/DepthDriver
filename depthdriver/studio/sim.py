@@ -392,6 +392,7 @@ class SimBackend(Backend):
             used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid, "still")})
         made, used = self._autotune(job, sid, made, used)
         return {"ok": True, "added": self.register(sid, made, job,
+                                                    extra={"view_for": str(args["view"])} if args.get("view") else None,
                                                     extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used, "tuned": bool(made) and "tuned" in made[0].name, "simulated": True}
 
@@ -403,6 +404,7 @@ class SimBackend(Backend):
         made, used = self._autotune(job, sid, [still],
                                     [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "edit")}])
         return {"ok": True, "added": self.register(sid, made, job,
+                                                    extra={"view_for": str(args["view"])} if args.get("view") else None,
                                                     extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used, "simulated": True}
 
