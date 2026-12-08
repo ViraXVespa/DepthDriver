@@ -87,6 +87,27 @@ class Loading(unittest.TestCase):
         finally:
             cleanup(game)
 
+    def test_template_steps_have_their_recipes(self):
+        # A step whose actions read a recipe is unwired in the studio until
+        # recipes/<type>/<step>.yaml exists (flow.available's recipe gap).
+        # The starter template must ship every such recipe; the one known
+        # exception is character/looks, whose pictures are still undecided
+        # (#323) — when that lands, its recipe joins and this pin empties.
+        from depthdriver.core import flow
+        game = fresh_game(TEMPLATE)
+        try:
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            g = load_game(game)
+            acts = catalog.actions()
+            missing = {(t, st["id"]) for t in g.type_ids() for st in flow.plan(g, t)
+                       for a in st["actions"]
+                       if (acts.get(a) or {}).get("wired") and (acts.get(a) or {}).get("recipe")
+                       and g.recipe(t, st["id"]) is None}
+            self.assertEqual(missing, {("character", "looks")})
+        finally:
+            cleanup(game)
+
     def test_problems_are_listed_not_raised(self):
         game = fresh_game()
         try:
