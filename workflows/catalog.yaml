@@ -208,7 +208,7 @@ workflows:
   port: M3
   models: {plain: "Stable Diffusion XL Turbo (distilled; the VAE is in the checkpoint)", files: [sd_xl_turbo_1.0_fp16.safetensors, ip-adapter-plus_sdxl_vit-h.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sdxl-turbo
-  vram_mib: 7857   # measured 2026-12-07 on the 16 GB card (two live runs, same peak); the fp16 weights dominate, so 512 by 512 lands near the base model's footprint
+  vram_mib: 9852   # with-reference peak measured 2026-12-07 on the 16 GB card at 512x512, one model on the card (9,852 MiB; the text-only run measured 7,857 MiB the same day — the adapter and its CLIP-ViT-H encoder account for the difference)
   vram_est_mib: null
   native_px: 512
   inputs: [DD:height, DD:image, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
