@@ -640,7 +640,7 @@ actions:
     family: image
     wired: true
     port: M7
-    inputs: a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. Real mode runs the workflow over the guide, checks the drawing with the real guide checker, and redraws on failure (new seed, better drawing kept, never warped); practice mode runs the same loop with faked pictures
+    inputs: a guide render picture, a facing or frame name. Real mode runs the workflow over the guide, checks the drawing with the real guide checker, and redraws on failure (new seed, better drawing kept, never warped); practice mode runs the same loop with faked pictures
     fields:
     - name: image
       kind: still
