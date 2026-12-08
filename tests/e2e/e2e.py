@@ -1075,7 +1075,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         save = None
         for attempt in range(3):
             pg.evaluate("""() => {
-              document.querySelectorAll("details.verify-group, details.smoke-group")
+              document.querySelectorAll("details.verify-group:not([data-group='models']), details.smoke-group")
                 .forEach(d => { d.open = true; });
             }""")
             rows = pg.locator('.smoke-row[data-case^="workflow:"]')
