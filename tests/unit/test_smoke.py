@@ -175,6 +175,8 @@ class DerivationTests(unittest.TestCase):
                 continue  # Krea's edit describes its target picture; see below
             if case.workflows[0] == "zimage-turbo":
                 continue  # Z-Image's still describes its control figure; see below
+            if case.workflows[0] in ("sdxl", "sd15", "sdxl-turbo"):
+                continue  # the SD stills name their reference's shapes; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
@@ -211,13 +213,13 @@ class DerivationTests(unittest.TestCase):
     def test_frames_cases_ask_for_what_they_make(self):
         """Guide-redraw's ask describes the guide figure (the Batch 5
         pattern); frames-2d asks for a strip, runs at strip size, and is
-        judged as a strip — not as one picture against the guide."""
+        judged as an animation strip — not as one picture against the guide."""
         redraw = self.by_id["workflow:guide-redraw"]
         self.assertEqual(redraw.run["prompt"], cases_mod.GUIDE_REDRAW_PROMPT)
         self.assertEqual(redraw.judge, "guide")
         strip = self.by_id["workflow:frames-2d"]
         self.assertEqual(strip.run["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
-        self.assertEqual(strip.judge, "strip")
+        self.assertEqual(strip.judge, "anim")
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
 
@@ -672,6 +674,45 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(got["verdict"], "fail")
         self.assertTrue(any("edge to edge" in p for p in got["problems"]), got["problems"])
 
+    def _anim_cell(self, arm_dy=0, foot_dx=0, scarf=(205, 35, 35)):
+        """One 256px animation frame: a standing figure with a red scarf
+        (its accent), feet on a ground line — the frames-2d shape at the
+        case's own cell size."""
+        im = Image.new("RGB", (256, 256), (210, 210, 205))
+        d = ImageDraw.Draw(im)
+        d.ellipse([108, 12, 148, 52], fill=(200, 160, 120))
+        d.rectangle([96, 52, 160, 140], fill=(40, 50, 120))
+        d.rectangle([96, 52, 160, 72], fill=scarf)
+        d.rectangle([160, 60 + arm_dy, 236, 84 + arm_dy], fill=(200, 160, 120))
+        d.rectangle([100, 140, 120, 212], fill=(60, 60, 60))
+        d.rectangle([136, 140, 156, 212], fill=(60, 60, 60))
+        d.rectangle([96 + foot_dx, 212, 124 + foot_dx, 224], fill=(20, 20, 20))
+        d.rectangle([132 + foot_dx, 212, 160 + foot_dx, 224], fill=(20, 20, 20))
+        return im
+
+    def test_anim_verdicts(self):
+        """The anim judge: a clean strip passes with the QA measurements
+        recorded; a strip whose later frames lose the accent colour, or
+        whose feet are dragged sideways, fails naming the defect."""
+        good = self._strip("anim-good.png", [self._anim_cell(arm_dy=dy) for dy in (0, 12, 24, 12)])
+        got = verdicts.judge_anim(good, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["anim_accent_colour"], "red")
+        self.assertGreater(got["measurements"]["anim_accent_retention"], 0.9)
+        self.assertEqual(got["measurements"]["anim_max_contact_drift_px"], 0.0)
+        drifted = self._strip("anim-drift.png", [self._anim_cell(arm_dy=0), self._anim_cell(arm_dy=12),
+                                                 self._anim_cell(arm_dy=24, scarf=(40, 80, 220)),
+                                                 self._anim_cell(arm_dy=12, scarf=(40, 80, 220))])
+        got = verdicts.judge_anim(drifted, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("accent colour" in p for p in got["problems"]), got["problems"])
+        dragged = self._strip("anim-drag.png", [self._anim_cell(arm_dy=0), self._anim_cell(arm_dy=12),
+                                                self._anim_cell(arm_dy=24, foot_dx=28),
+                                                self._anim_cell(arm_dy=12, foot_dx=28)])
+        got = verdicts.judge_anim(dragged, frames=4, expect_size=(1024, 256))
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("ground contact jumps" in p for p in got["problems"]), got["problems"])
+
     def test_fixture_shapes(self):
         """The fixtures carry the shapes the cases rely on: the guide is a
         512x512 picture with a real alpha channel, the four views are four
@@ -919,15 +960,18 @@ class LedgerCoverageTests(unittest.TestCase):
         # picture, carrying a silhouette input recorded under a shape
         # that did feed one. The row's ask stays words-only and the
         # entry is marked not current, so nothing may present the
-        # silhouette as the still's — or its group's — input.
-        still = next(c for c in self.cases if c.id == "workflow:sdxl")
+        # silhouette as the still's — or its group's — input. (The
+        # exemplar is sd3: sdxl itself feeds the card as a reference
+        # since the IPAdapter wiring, so it can no longer play a still
+        # that feeds no picture.)
+        still = next(c for c in self.cases if c.id == "workflow:sd3")
         sfed = self._entry(still)
         sfed["inputs"] = [{"name": "silhouette.png", "kind": "image", "slot": "inputs",
-                           "path": "smoke-artifacts/workflow--sdxl/inputs/silhouette.png",
+                           "path": "smoke-artifacts/workflow--sd3/inputs/silhouette.png",
                            "role": "The picture it started from"}]
         sfed["fingerprint"] = "a-redefined-shape-from-elsewhere"
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {still.id: sfed}})
-        srow = next(r for r in cov["workflows"] if r["id"] == "sdxl")
+        srow = next(r for r in cov["workflows"] if r["id"] == "sd3")
         self.assertEqual(srow["ask"]["pictures"], [])
         self.assertFalse(srow["entry_current"])
 
@@ -1041,7 +1085,8 @@ class LedgerCoverageTests(unittest.TestCase):
         action rows (their ask is composed at run time) carry none."""
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
-        stills = [r for r in cov["workflows"] if r["kind"] == "still" and r["id"] != "zimage-turbo"]
+        stills = [r for r in cov["workflows"] if r["kind"] == "still"
+                  and r["id"] not in ("zimage-turbo", "sdxl", "sd15", "sdxl-turbo")]
         self.assertGreater(len(stills), 1)
         self.assertTrue(all(r["ask"] == stills[0]["ask"] for r in stills))
         self.assertEqual(stills[0]["ask"]["prompt"], cases_mod.STILL_PROMPT)
@@ -1054,6 +1099,17 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(zimage["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
         self.assertEqual(zimage["pictures"], ["silhouette"])
         self.assertNotEqual(zimage, stills[0]["ask"])
+        # The SD stills stand together apart from the text-only stills:
+        # their reference is the test card through IPAdapter, so their
+        # shared ask names the card's shapes and their rows carry the
+        # card they are fed.
+        for wid in ("sdxl", "sd15", "sdxl-turbo"):
+            sd = rows[wid]["ask"]
+            self.assertEqual(sd["prompt"], cases_mod.SD_REFERENCE_PROMPT)
+            self.assertEqual(sd["pictures"], ["card"])
+            self.assertNotEqual(sd, stills[0]["ask"])
+        self.assertEqual(rows["sdxl"]["ask"], rows["sd15"]["ask"])
+        self.assertEqual(rows["sdxl"]["ask"], rows["sdxl-turbo"]["ask"])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
         # The edit kind carries three asks, one per mechanism: the

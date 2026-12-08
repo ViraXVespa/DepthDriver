@@ -319,7 +319,7 @@ def summary_verdict(text: str | None) -> bool | None:
 # on their own branches; a case carrying one is a generation result.
 # "preview" is a generation result of a different kind: the sheet it
 # composes out of two generated pictures, judged as a picture.)
-REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "card", "mask", "preview"}
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "anim", "card", "mask", "preview"}
 
 
 def review_owed(case, doc: dict, *, force: bool = False) -> bool:

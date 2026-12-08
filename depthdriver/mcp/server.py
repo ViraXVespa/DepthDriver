@@ -24,6 +24,7 @@ from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
 from depthdriver.data import (add_link, find, get, graph, set_field, set_many, tag_pool,
                               upload_lore, write_data_export)
+from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
@@ -324,8 +325,21 @@ def _data_tools() -> list[_Tool]:
         _Tool("tag_pool", "The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: tag_pool(s.backend.store, a["type"], a["id"])),
+        _Tool("flags", "The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions.",
+              _args(),
+              lambda s, a: {"flags": load_progression(s.backend.store.game)["flags"]}),
+        _Tool("conditions", "The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
+              _args(),
+              lambda s, a: {"conditions": load_progression(s.backend.store.game)["conditions"]}),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",
               _args(), _h_export_data),
+        _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
+              _args(name=_opt(_str("the dataset's name (default: its trigger word)")),
+                    out=_opt(_str("the dataset folder (default: depthdriver/datasets/<name> in the game)")),
+                    resolution=_opt(_int("the largest square size: 512, 768 or 1024 (default 1024)")),
+                    trigger=_opt(_str("the trigger word that begins every caption (default: <game>_style)")),
+                    no_trigger=_opt(_bool("no trigger word in the captions"))),
+              _h_export_dataset),
     ]
 
 
@@ -371,6 +385,19 @@ def _h_export_data(server: "Server", args: dict) -> dict:
     server._need_write()
     path, doc = write_data_export(server.backend.store)
     return {"path": str(path), "subjects": len(doc["subjects"])}
+
+
+def _h_export_dataset(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.data.dataset import write_dataset
+    folder, doc = write_dataset(server.backend.store,
+                                Path(args["out"]) if args.get("out") else None,
+                                name=args.get("name"), resolution=args.get("resolution") or 1024,
+                                trigger=args.get("trigger"), no_trigger=bool(args.get("no_trigger")))
+    return {"path": str(folder), "pictures": len(doc["entries"]), "left_out": len(doc["excluded"]),
+            "trigger": doc["trigger"]}
 
 
 def _catalog_tools() -> list[_Tool]:

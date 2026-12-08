@@ -1,0 +1,370 @@
+"""A LoRA training dataset from a game's approved pictures (`dd data export-dataset`).
+
+The style locks let a game *use* LoRAs; this is how a game gets one of its
+own: the natural training source for a per-game style LoRA is the art
+DepthDriver already generated for that game and the person already approved.
+So the dataset holds **approved pictures only** — a picture that was rejected
+in review never enters it, and neither does one still waiting for a verdict.
+Training itself is external (an outside trainer reads the folder); this
+module only prepares the dataset.
+
+Each picture is rendered as a matte square at a native resolution bucket
+(never upscaled), with a caption file beside it derived from the subject's
+own record (trigger word, name, type, view, tags, description words) and an
+alpha mask a masked trainer can use. A manifest — `manifest.md` in plain
+words, `manifest.json` as the machine record (`dd.dataset/1`) — says what
+went in per subject and what was left out, and why.
+
+The dataset-preparation approach (approved-only collection, matte squares at
+native buckets, caption files beside the images) is adapted from
+GameAssetStudio's `studio_runtime/lora_trainer.py` — MIT, Copyright (c)
+2026 JaySpiffy (https://github.com/JaySpiffy/GameAssetStudio).
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.config.schema import validate as validate_schema
+from depthdriver.core.store import Store, _write, slug
+
+DATASET_SCHEMA = "dd.dataset/1"
+
+# The matte a picture is centred on, and the square sizes a picture is
+# rendered at: the smallest bucket its native size fits, capped by the
+# resolution the person asked for. (Adapted from GameAssetStudio, above.)
+MATTE = (27, 30, 36)
+BUCKETS = (256, 384, 512, 768, 1024)
+RESOLUTIONS = (512, 768, 1024)
+
+PICTURE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+MESH_EXTS = {".glb"}
+SOUND_EXTS = {".wav", ".ogg", ".flac"}
+VIEWS = ("front", "side", "back", "other")
+CAPTION_WORDS_MAX = 240
+
+_TOKEN = re.compile(r"[^A-Za-z0-9_]+")
+_WORD = re.compile(r"\s+")
+
+
+# ---- the subject's pictures, with their review states -------------------------
+
+def _kind(row: dict, path: str) -> str:
+    suffix = Path(path).suffix.lower()
+    if suffix in MESH_EXTS:
+        return "mesh"
+    if suffix in SOUND_EXTS:
+        return "sound"
+    if row.get("clip"):
+        return "clip"
+    if suffix in PICTURE_EXTS:
+        return "still"
+    return "other"
+
+
+def _view(appr: dict, row: dict, path: str) -> str | None:
+    """The picture's view: the one recorded at approval, else the one its
+    file name or checklist role names (front / side / back), else none."""
+    raw = str(appr.get("view") or "").lower().strip()
+    if raw in VIEWS:
+        return raw
+    found: set[str] = set()
+    texts = [str((row.get("args") or {}).get("role") or ""), Path(path).stem]
+    for text in texts:
+        for tok in re.split(r"[-_]+", text.lower()):
+            if tok in ("front", "side", "back"):
+                found.add(tok)
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def picture_rows(doc: dict) -> list[dict]:
+    """Every media row on a subject record, with its review state.
+
+    The candidates are the record's registered stills plus any approval the
+    record holds for a file that was never registered (a file found in the
+    scratch folder can be approved in the studio). Sorted by path, so the
+    dataset built from an unchanged store is identical every time.
+    """
+    ui = doc.get("studio") or {}
+    registered = {row.get("path"): row for row in ui.get("stills") or [] if row.get("path")}
+    approvals = ui.get("approvals") or {}
+    out = []
+    for path in sorted(set(registered) | set(approvals)):
+        row = registered.get(path) or {}
+        appr = approvals.get(path) or {}
+        out.append({"path": path, "state": appr.get("state", "pending"),
+                    "kept": appr.get("kept"), "kind": _kind(row, path),
+                    "view": _view(appr, row, path)})
+    return out
+
+
+# ---- captions ------------------------------------------------------------------
+
+def _words(value: object) -> str:
+    return _WORD.sub(" ", str(value or "")).strip()
+
+
+def _description(doc: dict) -> str:
+    """The subject's own description words: a `description` field from any of
+    its facets, else a `lore` field — the fields the data layer treats as the
+    subject's words about itself — trimmed to a caption-sized line."""
+    facets = doc.get("facets") or {}
+    for field in ("description", "lore"):
+        for facet in facets.values():
+            if isinstance(facet, dict):
+                text = _words(facet.get(field))
+                if text:
+                    if len(text) > CAPTION_WORDS_MAX:
+                        text = text[:CAPTION_WORDS_MAX].rsplit(" ", 1)[0].rstrip(",;:")
+                    return text
+    return ""
+
+
+def caption_for(store: Store, doc: dict, view: str | None, trigger: str | None) -> str:
+    """One picture's caption, from the subject's record: the trigger word,
+    the subject's name, its type, the view, its tags, its description words."""
+    parts: list[str] = []
+    if trigger:
+        parts.append(trigger)
+    parts.append(doc["name"])
+    label = (store.game.types.get(doc["type"]) or {}).get("label") or doc["type"]
+    if label and label.lower() != doc["name"].lower():
+        parts.append(str(label))
+    if view:
+        parts.append(f"{view} view")
+    parts += [_words(t) for t in (doc.get("facets") or {}).get("tags") or [] if _words(t)]
+    words = _description(doc)
+    if words:
+        parts.append(words)
+    return ", ".join(parts)
+
+
+def clean_trigger(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    token = _TOKEN.sub("_", raw.strip()).strip("_")
+    return token or None
+
+
+def default_trigger(store: Store) -> str:
+    return clean_trigger(f"{slug(store.game.name)}_style") or "game_style"
+
+
+# ---- collection: what goes in, what is left out --------------------------------
+
+def collect(store: Store, trigger: str | None) -> dict:
+    """Walk every subject and divide its pictures into the dataset and the
+    left-out, each left-out picture with its plain-words reason. Approved
+    pictures only: that discipline is the point of the export."""
+    root = store.game.root
+    entries: list[dict] = []
+    excluded: list[dict] = []
+    quiet: list[str] = []          # subjects with no media rows at all
+    seen_files: dict[Path, str] = {}
+    used_names: set[str] = set()
+    for entry in sorted(store.list_subjects(), key=lambda r: r["id"]):
+        doc = store.load(entry["id"])
+        rows = picture_rows(doc)
+        if not rows:
+            quiet.append(doc["id"])
+            continue
+        for row in rows:
+            base = {"subject": doc["id"], "type": doc["type"], "name": doc["name"], "path": row["path"]}
+            if row["kind"] == "mesh":
+                excluded.append({**base, "reason": "a 3D model, not a picture"})
+                continue
+            if row["kind"] == "sound":
+                excluded.append({**base, "reason": "a sound, not a picture"})
+                continue
+            if row["kind"] == "other":
+                excluded.append({**base, "reason": "not a picture file"})
+                continue
+            if row["state"] == "rejected":
+                excluded.append({**base, "reason": "rejected in review"})
+                continue
+            if row["state"] == "hidden":
+                excluded.append({**base, "reason": "hidden in the studio"})
+                continue
+            if row["state"] != "approved":
+                excluded.append({**base, "reason": "not approved yet"})
+                continue
+            if row["kind"] == "clip":
+                excluded.append({**base, "reason": "an animation clip, not a single picture"})
+                continue
+            kept = row["kept"]
+            src = root / kept if kept and (root / kept).is_file() else root / row["path"]
+            if not src.is_file():
+                excluded.append({**base, "reason": "approved, but the picture file is missing"})
+                continue
+            key = src.resolve()
+            if key in seen_files:
+                excluded.append({**base, "reason": f"the same picture as {seen_files[key]}, already in the dataset"})
+                continue
+            stem = re.sub(r"[^a-z0-9]+", "-", Path(row["path"]).stem.lower()).strip("-") or "picture"
+            name = f"{doc['id']}-{stem}"
+            n = 2
+            while name in used_names:
+                name = f"{doc['id']}-{stem}-{n}"
+                n += 1
+            used_names.add(name)
+            seen_files[key] = row["path"]
+            entries.append({**base, "file": f"{name}.png", "caption_file": f"{name}.txt",
+                            "mask": f"masks/{name}.png", "source": src,
+                            "caption": caption_for(store, doc, row["view"], trigger)})
+    return {"entries": entries, "excluded": excluded, "quiet": quiet}
+
+
+# ---- rendering: matte squares at native buckets ---------------------------------
+
+def _bucket_for(width: int, height: int, resolution: int) -> int:
+    span = max(width, height, 1)
+    for bucket in BUCKETS:
+        if bucket <= resolution and span <= max(32, round(bucket * 0.90)):
+            return bucket
+    return resolution
+
+
+def render_square(src: Path, resolution: int) -> tuple[Image.Image, Image.Image, int]:
+    """The picture centred on the matte at its native bucket, and its alpha
+    mask. Never upscaled; a picture bigger than the bucket is scaled to fit
+    inside it with headroom, the way GameAssetStudio renders its squares."""
+    with Image.open(src) as im:
+        rgba = im.convert("RGBA")
+    bucket = _bucket_for(rgba.width, rgba.height, resolution)
+    canvas = Image.new("RGBA", (bucket, bucket), (*MATTE, 255))
+    fit = max(32, round(bucket * 0.86))
+    scale = min(1.0, fit / max(1, rgba.width), fit / max(1, rgba.height))
+    size = (max(1, round(rgba.width * scale)), max(1, round(rgba.height * scale)))
+    resized = rgba if size == rgba.size else rgba.resize(size, Image.Resampling.LANCZOS)
+    dest = ((bucket - size[0]) // 2, (bucket - size[1]) // 2)
+    canvas.alpha_composite(resized, dest=dest)
+    mask = Image.new("L", (bucket, bucket), 0)
+    mask.paste(resized.getchannel("A"), dest)
+    return canvas.convert("RGB"), mask, bucket
+
+
+# ---- the manifest -----------------------------------------------------------------
+
+def _manifest_md(doc: dict) -> str:
+    lines = [f"# LoRA training dataset: {doc['dataset']}", "",
+             f"Generated by `dd data export-dataset` from {doc['game']}'s approved pictures. "
+             "Do not edit it by hand; regenerate it.", ""]
+    if doc["trigger"]:
+        lines.append(f"Trigger word: `{doc['trigger']}` — it begins every caption, so the "
+                     "trained LoRA answers to it.")
+    else:
+        lines.append("No trigger word: captions carry the subjects' own words only.")
+    lines += ["", f"Pictures are matte squares (matte {doc['matte']}) at native resolution "
+              f"buckets up to {doc['resolution']}px, never upscaled. Each picture's caption "
+              "is the `.txt` file beside it; `masks/` holds each picture's alpha mask.", ""]
+    by_subject: dict[str, list[dict]] = {}
+    for e in doc["entries"]:
+        by_subject.setdefault(e["subject"], []).append(e)
+    lines.append(f"## What went in ({len(doc['entries'])} picture(s))")
+    lines.append("")
+    if not doc["entries"]:
+        lines += ["Nothing — no subject has an approved picture yet.", ""]
+    for subject, rows in by_subject.items():
+        first = rows[0]
+        lines.append(f"### {first['name']} ({first['type']}/{subject})")
+        for e in rows:
+            lines.append(f"- `{e['file']}` — from {e['path']} — caption: {e['caption']}")
+        lines.append("")
+    lines.append(f"## What was left out ({len(doc['excluded'])} picture(s) and file(s))")
+    lines.append("")
+    if not doc["excluded"]:
+        lines += ["Nothing was left out.", ""]
+    out_by: dict[str, list[dict]] = {}
+    for e in doc["excluded"]:
+        out_by.setdefault(e["subject"], []).append(e)
+    for subject, rows in out_by.items():
+        first = rows[0]
+        lines.append(f"### {first['name']} ({first['type']}/{subject})")
+        for e in rows:
+            lines.append(f"- {e['path']} — {e['reason']}")
+        lines.append("")
+    if doc["quiet"]:
+        lines.append("## Subjects with no pictures")
+        lines.append("")
+        for subject in doc["quiet"]:
+            lines.append(f"- {subject}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+# ---- writing ------------------------------------------------------------------------
+
+def dataset_dir(store: Store, name: str) -> Path:
+    return store.game.content / "datasets" / name
+
+
+def write_dataset(store: Store, out: Path | None = None, *, name: str | None = None,
+                  resolution: int = 1024, trigger: str | None = None,
+                  no_trigger: bool = False) -> tuple[Path, dict]:
+    """Build the dataset and write it; returns the folder and the manifest.
+
+    The folder is DepthDriver's own (under the game's content folder, or the
+    folder named with `out`) — never the export folder, whose tree is the
+    game contract and holds nothing else. Re-running replaces the previous
+    dataset's files (the ones its manifest lists) and leaves anything else
+    in the folder alone.
+    """
+    if resolution not in RESOLUTIONS:
+        raise ValueError(f"resolution is one of {', '.join(str(r) for r in RESOLUTIONS)}")
+    trig = None if no_trigger else (clean_trigger(trigger) if trigger is not None else default_trigger(store))
+    ds_name = slug(name) if name else (trig or "dataset")
+    folder = (out or dataset_dir(store, ds_name)).resolve()
+    export_dir = store.game.export_dir.resolve()
+    if folder == export_dir or export_dir in folder.parents:
+        raise ValueError("the dataset cannot go in the export folder — that tree is the game's "
+                         "contract and holds nothing else. Pick another folder.")
+    plan = collect(store, trig)
+    entries: list[dict] = []
+    excluded = list(plan["excluded"])
+    for e in plan["entries"]:
+        try:
+            image, mask, bucket = render_square(e["source"], resolution)
+        except (OSError, ValueError):
+            excluded.append({"subject": e["subject"], "type": e["type"], "name": e["name"],
+                             "path": e["path"], "reason": "the picture could not be read"})
+            continue
+        e = {**e, "bucket": bucket, "width": image.width, "height": image.height}
+        entries.append(e)
+        e["_image"], e["_mask"] = image, mask
+    excluded.sort(key=lambda r: (r["subject"], r["path"]))
+    doc = {"schema": DATASET_SCHEMA,
+           "generated": "Generated by dd data export-dataset — do not edit.",
+           "dataset": ds_name, "game": store.game.name, "trigger": trig,
+           "resolution": resolution, "matte": "#%02x%02x%02x" % MATTE,
+           "entries": [{k: e[k] for k in ("file", "caption_file", "mask", "subject", "type",
+                                          "name", "path", "caption", "bucket", "width", "height")}
+                       for e in entries],
+           "excluded": [{k: e[k] for k in ("subject", "type", "name", "path", "reason")} for e in excluded],
+           "quiet": plan["quiet"]}
+    problems = validate_schema(doc, "dataset", "dataset manifest")
+    if problems:
+        raise ValueError("the dataset manifest does not fit its schema: " + "; ".join(problems[:3]))
+    old = folder / "manifest.json"
+    if old.is_file():
+        try:
+            import json
+            prev = json.loads(old.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            prev = None
+        if isinstance(prev, dict) and prev.get("schema") == DATASET_SCHEMA:
+            for e in prev.get("entries") or []:
+                for key in ("file", "caption_file", "mask"):
+                    stale = folder / str(e.get(key) or "")
+                    if stale.is_file():
+                        stale.unlink()
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "masks").mkdir(exist_ok=True)
+    for e in entries:
+        e.pop("_image").save(folder / e["file"], "PNG")
+        e.pop("_mask").save(folder / e["mask"], "PNG")
+        (folder / e["caption_file"]).write_text(e["caption"] + "\n", encoding="utf-8")
+    _write(folder / "manifest.json", doc)
+    (folder / "manifest.md").write_text(_manifest_md(doc), encoding="utf-8")
+    return folder, doc

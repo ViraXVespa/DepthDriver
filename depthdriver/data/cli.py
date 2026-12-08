@@ -20,6 +20,7 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
 from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, linked_flags, set_field,
                               tag_pool, upload_lore, write_data_export)
+from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
 
@@ -213,6 +214,45 @@ def cmd_suggest_tags(args) -> int:
     return 0
 
 
+def cmd_flags(args) -> int:
+    try:
+        progression = load_progression(_store(args).game)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"flags": progression["flags"]}, indent=1))
+        return 0
+    for flag in progression["flags"]:
+        stages = flag.get("stages") or []
+        if stages:
+            print(f"  {flag['id']}: stages {', '.join(stages)}")
+        else:
+            print(f"  {flag['id']}: a plain flag (set or not set)")
+    if not progression["flags"]:
+        print("  (no progression flags — declare them in depthdriver/progression.yaml)")
+    return 0
+
+
+def cmd_conditions(args) -> int:
+    try:
+        progression = load_progression(_store(args).game)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"conditions": progression["conditions"]}, indent=1))
+        return 0
+    for definition in progression["conditions"]:
+        tree = {k: v for k, v in definition.items() if k != "id"}
+        print(f"  {definition['id']}:")
+        for line in json.dumps(tree, indent=2).splitlines():
+            print(f"    {line}")
+    if not progression["conditions"]:
+        print("  (no conditions — declare them in depthdriver/progression.yaml)")
+    return 0
+
+
 def cmd_migrate_store(args) -> int:
     """Copy every subject record between the files store and the SQLite store.
 
@@ -301,6 +341,27 @@ def cmd_export(args) -> int:
     return 0
 
 
+def cmd_export_dataset(args) -> int:
+    from pathlib import Path as _Path
+
+    from depthdriver.data.dataset import write_dataset
+    try:
+        folder, doc = write_dataset(_store(args), _Path(args.out) if args.out else None,
+                                    name=args.name, resolution=args.resolution,
+                                    trigger=args.trigger, no_trigger=args.no_trigger)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"wrote {folder} ({len(doc['entries'])} approved picture(s), "
+              f"{len(doc['excluded'])} left out — see manifest.md for what and why)")
+        if not doc["entries"]:
+            print("no subject has an approved picture yet, so the dataset holds no pictures")
+    return 0
+
+
 def add_parser(sub) -> None:
     s = sub.add_parser("data", help="read and write game data: facets, tags and typed links")
     s.add_argument("--game", help="the game folder (default: this folder or its parents)")
@@ -356,10 +417,28 @@ def add_parser(sub) -> None:
     g2.add_argument("--game", default=argparse.SUPPRESS)
     g2.add_argument("--json", action="store_true")
     g2.set_defaults(fn=cmd_suggest_tags)
+    fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
+    fl.add_argument("--game", default=argparse.SUPPRESS)
+    fl.add_argument("--json", action="store_true")
+    fl.set_defaults(fn=cmd_flags)
+    co = d.add_parser("conditions", help="show the game's named compound conditions (the check trees content names by key and the game evaluates)")
+    co.add_argument("--game", default=argparse.SUPPRESS)
+    co.add_argument("--json", action="store_true")
+    co.set_defaults(fn=cmd_conditions)
     x = d.add_parser("export", help="regenerate the game's data file (subjects, facets and links) in the export folder")
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
     x.set_defaults(fn=cmd_export)
+    ds = d.add_parser("export-dataset", help="build a LoRA training dataset from the game's approved pictures only (matte squares, captions, manifest)")
+    ds.add_argument("--out", help="the dataset folder (default: depthdriver/datasets/<name> in the game)")
+    ds.add_argument("--name", help="the dataset's name (default: its trigger word)")
+    ds.add_argument("--resolution", type=int, default=1024, choices=(512, 768, 1024),
+                    help="the largest square size pictures are rendered at (default 1024)")
+    ds.add_argument("--trigger", help="the trigger word that begins every caption (default: <game>_style)")
+    ds.add_argument("--no-trigger", action="store_true", help="no trigger word in the captions")
+    ds.add_argument("--game", default=argparse.SUPPRESS)
+    ds.add_argument("--json", action="store_true", help="print the dataset manifest")
+    ds.set_defaults(fn=cmd_export_dataset)
     m = d.add_parser("migrate-store", help="copy every subject record and the marks between the files store and the SQLite store (the target must be empty)")
     m.add_argument("--to", choices=("files", "sqlite"), required=True, help="which store to copy into")
     m.add_argument("--game", default=argparse.SUPPRESS)
