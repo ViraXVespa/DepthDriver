@@ -1,7 +1,9 @@
 # Size configurations (`dd sizes`) — the Q34 evidence suite
 
-Q34 (docs/design/design-questions.md) is an open question: **when a game
-has no style pack, what default sizes should DepthDriver use?** Every
+Q34 (docs/design/design-questions.md) asked: **when a game
+has no style pack, what default sizes should DepthDriver use?** It is
+settled — keep 128/256; the decision and its evidence close this doc.
+Every
 picture has two sizes that matter — the **draw size** (the size the game
 draws the finished picture at) and the **make size** (the size it is
 generated at, before the finish steps bring it down). The recorded
@@ -9,7 +11,7 @@ candidates are exactly two draw/make pairs:
 
 - **128/256** — what DepthDriver does today.
 - **512/1024** — the recorded recommendation, held back until testing
-  settles it. (A style pack still sets its own sizes either way; the
+  settled it. (A style pack still sets its own sizes either way; the
   pixel-art pack's are 128/256.)
 
 This suite is the machine counterpart of the manual Q34 test pack: it runs
@@ -139,7 +141,20 @@ in the manual pack's decision order:
 
 It closes with what the recorded runs support so far, in plain words,
 from the numbers in the batch and nothing else. **The report never
-changes a default, and neither does anything else in this suite:** the
-defaults in code stay 128/256 until a separate decision lands on this
-evidence (and, when the question reopens, adding a pair to
-`sizes.yaml` and re-running is the whole job).
+changes a default, and neither does anything else in this suite.**
+
+**The decision has landed** (2026-12-08, Q34, by Muse under Vira's
+delegation): the defaults stay **128/256**. The first live batch
+(`sizes-20261208-011830`, reference PC, both pairs × figure/item/tile ×
+seeds 101/202/303) ran 18 runs with no failures at either pair; the
+tile seam was effectively tied (worst 1.38 at 128/256 vs 1.33 at
+512/1024); at draw size 128/256 kept more contrast and detail on every
+ask (figure 96.0/2.9 vs 82.6/0.7; item 89.4/3.9 vs 82.1/0.7; tile
+10.6/11.0 vs 5.2/4.7); and 512/1024 cost about 4× the time
+(slowest-ask median 40.6 s vs 10.2 s). One caveat, recorded with the
+decision: the result is model-dependent — the starter model's softness
+at 1024 drives the detail gap — so the suite makes re-testing under a
+different default model cheap, and the game's content-checklist phase
+is the real-world check that could reopen the question. When it
+reopens, adding a pair to `sizes.yaml` and re-running is the whole
+job.
