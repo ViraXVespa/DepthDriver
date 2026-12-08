@@ -364,7 +364,7 @@ function rowHead(row) {
       h("span", { class: "badge " + row.state }, stateWord(row.state))));
 }
 
-function caseRow(row, skipReasons, onNotes, inGroup = false) {
+function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false) {
   const e = row.entry;
   const kids = [rowHead(row)];
   if (row.state === "skipped" && row.case && skipReasons[row.case])
@@ -388,21 +388,27 @@ function caseRow(row, skipReasons, onNotes, inGroup = false) {
         measures.map(([k, v]) => h("div", { class: "smoke-measure" },
           h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
     // What it was given sits beside what it made, so the output can be
-    // judged against its inputs. In a comparison group the inputs are
-    // shared by every member and show once, at the group — the row does
-    // not repeat them. A case that is fed media whose run predates
-    // input recording says so in plain words. A run recorded under a
-    // different shape of the case (its fingerprint is not the case's
-    // current one) was fed whatever that shape asked for, which may be
-    // media this test is not fed at all: its kept inputs are not shown
-    // as this test's, and the row says why instead.
-    if (!inGroup) {
-      const given = row.entry_current ? inputsBlock("What it was given", e.inputs) : null;
+    // judged against its inputs. In a comparison group whose members'
+    // records agree on the inputs, they are shared and show once, at
+    // the group — the row does not repeat them. When the group's
+    // records do not agree (a run can be fed more than its ask
+    // declares — a setup may auto-attach a reference the ask never
+    // names), the media belongs to the member that was fed it and shows
+    // here, on its own row, as that one's. A case that is fed media
+    // whose run predates input recording says so in plain words. A run
+    // recorded under a different shape of the case (its fingerprint is
+    // not the case's current one) was fed whatever that shape asked
+    // for, which may be media this test is not fed at all: its kept
+    // inputs are not shown as this test's, and the row says why
+    // instead (in a group, the group words that case instead).
+    if (!inGroup || !groupShared) {
+      const given = row.entry_current
+        ? inputsBlock(inGroup ? "What this one was given" : "What it was given", e.inputs) : null;
       if (given) kids.push(given);
-      else if (!row.entry_current && (e.inputs || []).length)
+      else if (!inGroup && !row.entry_current && (e.inputs || []).length)
         kids.push(h("p", { class: "small muted" },
           "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run."));
-      else if (row.expects_inputs && e.inputs === undefined)
+      else if (!inGroup && row.expects_inputs && e.inputs === undefined)
         kids.push(h("p", { class: "small muted" },
           "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
     }
@@ -535,21 +541,37 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes) {
   if (ask.prompt) askKids.push(h("p", { class: "small smoke-prompt" }, ask.prompt));
   if (ask.negative) askKids.push(h("p", { class: "small muted" }, `Not this: ${ask.negative}`));
   askKids.push(h("p", { class: "small muted" }, methodLine(ask)));
-  // The group's shared inputs: every member was fed the same media (the
-  // ask's pictures, mask and mesh are part of what makes the group), so
-  // they show once, here — the first member that recorded them stands
-  // for all, its copies being of the same fixtures. The member that
-  // stands for all must be a run of the test as it now stands, though:
-  // an entry recorded under a different shape of its case (its
-  // fingerprint is not the case's current one — the definition changed
-  // after that run, wherever the run was made) kept whatever THAT shape
-  // was fed, which may be media this group is not fed at all. Such an
-  // entry never supplies the group's inputs; when it is the only input
-  // record the group has, the group says so in plain words instead. A
-  // group whose members all predate input recording says so too; the
-  // member rows do not repeat either way.
-  const withInputs = rows.find((r) => r.entry_current && r.entry && (r.entry.inputs || []).length);
-  if (withInputs) askKids.push(inputsBlock("What they were all given", withInputs.entry.inputs));
+  // The group's inputs. The members share an ask — the words and the
+  // fixtures the case definitions name — but a run can be fed more
+  // than its ask declares: a setup may auto-attach a reference at run
+  // time (the SD stills' IPAdapter reference is one), and that lands
+  // in the run's own record, not in the ask. So the recorded inputs
+  // are the group's only when the records agree: every member that
+  // has run as its test now stands recorded the same inputs (same
+  // roles, same kept files — a member that has not run yet has no
+  // record to disagree). Then they show once, here, one member's
+  // copies standing for all. When the records disagree — some members
+  // fed media the others were not, or different media — nothing shows
+  // here as the group's: the group words the disagreement, and each
+  // fed member's own row shows what that one was given. The records
+  // that count are runs of the tests as they now stand: an entry
+  // recorded under a different shape of its case (its fingerprint is
+  // not the case's current one — the definition changed after that
+  // run, wherever the run was made) kept whatever THAT shape was fed,
+  // which may be media this group is not fed at all. Such an entry
+  // never supplies the group's inputs; when it is the only input
+  // record the group has, the group says so in plain words instead.
+  // A group whose members all predate input recording says so too.
+  const ran = rows.filter((r) => r.entry_current && r.entry);
+  const fed = ran.filter((r) => (r.entry.inputs || []).length);
+  const sameInputs = (a, b) => a.length === b.length
+    && a.every((ref, i) => ref.role === b[i].role && ref.name === b[i].name);
+  const shared = fed.length > 0 && fed.length === ran.length
+    && fed.every((r) => sameInputs(r.entry.inputs, fed[0].entry.inputs));
+  if (shared) askKids.push(inputsBlock("What they were all given", fed[0].entry.inputs));
+  else if (fed.length)
+    askKids.push(h("p", { class: "small muted" },
+      "These runs were not all fed the same media — what a run was given is on its own row below."));
   else if (rows.some((r) => !r.entry_current && r.entry && (r.entry.inputs || []).length))
     askKids.push(h("p", { class: "small muted" },
       "The only inputs on record for this group were kept by a run made under a different shape of its test — " +
@@ -561,7 +583,7 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes) {
     h("summary", {}, bits.join(" · ")),
     h("div", { class: "smoke-ask" }, askKids),
     h("div", { class: "compare-grid" }, rows.map((r) => compareCell(r))),
-    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, onNotes, true))));
+    h("div", { class: "list" }, rows.map((r) => caseRow(r, skipReasons, onNotes, true, shared))));
 }
 
 // A category's contents: comparison groups and single rows, in the order

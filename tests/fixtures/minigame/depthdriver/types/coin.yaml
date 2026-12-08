@@ -15,7 +15,7 @@ steps:
   fields:
   - {key: look, label: Look, kind: long, required: true}
   - {use: wang}
-  actions: [generate, icon, tile, wang, pixel]
+  actions: [generate, icon, tile, wang, pixel, ingest]
   needs: [pictures]
 - id: stats
   fields:
