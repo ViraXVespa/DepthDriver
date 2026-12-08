@@ -2,7 +2,7 @@
     "id": "sd15-edit",
     "revision": 0,
     "last_node_id": 9000,
-    "last_link_id": 11,
+    "last_link_id": 15,
     "nodes": [
         {
             "id": 1,
@@ -34,7 +34,8 @@
                     "type": "MODEL",
                     "slot_index": 0,
                     "links": [
-                        5
+                        12,
+                        14
                     ]
                 },
                 {
@@ -465,18 +466,209 @@
             "title": "DD:save"
         },
         {
+            "id": 20,
+            "type": "LoadImage",
+            "pos": [
+                40,
+                620
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 8,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "image",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "image"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "IMAGE",
+                    "type": "IMAGE",
+                    "slot_index": 0,
+                    "links": [
+                        15
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "LoadImage",
+                "dd_widgets": [
+                    "image"
+                ]
+            },
+            "widgets_values": [
+                "dd-input.png"
+            ],
+            "title": "DD:image2"
+        },
+        {
+            "id": 21,
+            "type": "IPAdapterUnifiedLoader",
+            "pos": [
+                400,
+                620
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 9,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "model",
+                    "type": "MODEL",
+                    "link": 12
+                },
+                {
+                    "name": "preset",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "preset"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "MODEL",
+                    "type": "MODEL",
+                    "slot_index": 0,
+                    "links": []
+                },
+                {
+                    "name": "IPADAPTER",
+                    "type": "IPADAPTER",
+                    "slot_index": 1,
+                    "links": [
+                        13
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "IPAdapterUnifiedLoader",
+                "dd_widgets": [
+                    "preset"
+                ]
+            },
+            "widgets_values": [
+                "PLUS (high strength)"
+            ],
+            "title": "IPAdapterUnifiedLoader"
+        },
+        {
+            "id": 22,
+            "type": "IPAdapter",
+            "pos": [
+                760,
+                620
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 10,
+            "mode": 0,
+            "inputs": [
+                {
+                    "name": "model",
+                    "type": "MODEL",
+                    "link": 14
+                },
+                {
+                    "name": "ipadapter",
+                    "type": "IPADAPTER",
+                    "link": 13
+                },
+                {
+                    "name": "image",
+                    "type": "IMAGE",
+                    "link": 15
+                },
+                {
+                    "name": "weight",
+                    "type": "FLOAT",
+                    "link": null,
+                    "widget": {
+                        "name": "weight"
+                    }
+                },
+                {
+                    "name": "start_at",
+                    "type": "FLOAT",
+                    "link": null,
+                    "widget": {
+                        "name": "start_at"
+                    }
+                },
+                {
+                    "name": "end_at",
+                    "type": "FLOAT",
+                    "link": null,
+                    "widget": {
+                        "name": "end_at"
+                    }
+                },
+                {
+                    "name": "weight_type",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "weight_type"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "MODEL",
+                    "type": "MODEL",
+                    "slot_index": 0,
+                    "links": [
+                        5
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "IPAdapter",
+                "dd_widgets": [
+                    "weight",
+                    "start_at",
+                    "end_at",
+                    "weight_type"
+                ]
+            },
+            "widgets_values": [
+                0.8,
+                0.0,
+                1.0,
+                "standard"
+            ],
+            "title": "IPAdapter"
+        },
+        {
             "id": 9000,
             "type": "MarkdownNote",
             "pos": [
                 40,
-                620
+                840
             ],
             "size": [
                 640,
                 180
             ],
             "flags": {},
-            "order": 8,
+            "order": 11,
             "mode": 0,
             "inputs": [],
             "outputs": [],
@@ -484,7 +676,7 @@
                 "Node name for S&R": "MarkdownNote"
             },
             "widgets_values": [
-                "Authored for DepthDriver's Stable Diffusion setup. One input picture; its encoded latent is sampled at the edit strength."
+                "Authored for DepthDriver's Stable Diffusion setup. One input picture; its encoded latent is sampled at the edit strength. An optional second picture (DD:image2) steers the repaint through IPAdapter (PLUS preset, weight 0.8); with no reference the adapter chain is spliced out at run time."
             ],
             "title": "How this workflow runs"
         }
@@ -524,7 +716,7 @@
         ],
         [
             5,
-            1,
+            22,
             0,
             8,
             0,
@@ -576,6 +768,38 @@
             0,
             10,
             0,
+            "IMAGE"
+        ],
+        [
+            12,
+            1,
+            0,
+            21,
+            0,
+            "MODEL"
+        ],
+        [
+            13,
+            21,
+            1,
+            22,
+            1,
+            "IPADAPTER"
+        ],
+        [
+            14,
+            1,
+            0,
+            22,
+            0,
+            "MODEL"
+        ],
+        [
+            15,
+            20,
+            0,
+            22,
+            2,
             "IMAGE"
         ]
     ],
