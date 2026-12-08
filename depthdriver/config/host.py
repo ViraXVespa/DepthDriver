@@ -22,6 +22,7 @@ DEFAULTS: dict = {
     "gpu": {"vram_gb": 16, "profile": "16gb"},
     "studio": {"host": "0.0.0.0", "port": 8189, "pin": ""},
     "me": {"name": ""},
+    "telemetry": {"enabled": False, "endpoint": "https://depthdriver-telemetry.viraxvespa.workers.dev"},
     "ops": {"allow": [], "folder": False},
 }
 
@@ -49,6 +50,8 @@ _COMMENTS = {
     ("studio", "host"): "LAN; use 127.0.0.1 for this PC only",
     ("studio", "pin"): "optional: phones must enter this once before the studio opens",
     ("me", "name"): "your name, written on marks and notes you set in the studio",
+    ("telemetry", "enabled"): "share anonymous usage numbers (models run, VRAM, speed, pass/fail) — see docs/TELEMETRY.md",
+    ("telemetry", "endpoint"): "where reports are posted; the default is DepthDriver's own collector",
     ("ops", "allow"): "op ids an installed package (entry point group depthdriver.ops) may add",
     ("ops", "folder"): "load this game's <content>/ops/*.py",
 }
@@ -56,6 +59,8 @@ _COMMENTS = {
 _SECTION_NOTES = {
     "ops": ("# Ops from outside DepthDriver are off. Both switches are here (not in a game repo), so a cloned\n"
             "# repo cannot enable its own code. An op is Python that runs with your permissions."),
+    "telemetry": ("# Telemetry is off unless you turn it on here. Reports are anonymous numbers only,\n"
+                  "# wait in a readable spool file beside this one, and `dd telemetry` shows, sends or drops them."),
 }
 
 
