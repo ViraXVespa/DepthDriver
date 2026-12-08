@@ -6,9 +6,13 @@ that has no case. What derivation cannot know lives in
 depthdriver/catalog/smoke.yaml (see that file's header): per-workflow size
 overrides and skips, and the action cases.
 
-A case's fingerprint covers the workflow file's bytes, its catalog row and
-the case's own definition, so a case goes stale exactly when what it tests
-changed — never merely because time passed.
+A case's fingerprint covers the workflow file's bytes, its catalog row,
+the fixture material it feeds and the case's own definition, so a case
+goes stale exactly when what it tests changed — never merely because
+time passed. An action case's fingerprint covers more of what its run
+runs through: its action's catalog row (the run-relevant subset), the
+recipe and type template the scratch subject is built from, and the
+bytes of any workflow file it feeds.
 
 Case identity: a workflow case is `workflow:<id>`; an action's own case is
 `action:<name>`. An action may carry further cases on other types and steps
@@ -22,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -313,11 +318,14 @@ _KIND_SCENARIO = {
               "is one clear picture showing exactly what the prompt names — the object, "
               "its colour and material, the count, and the setting — with nothing extra "
               "in the picture."),
-    "multi-ref-still": ("A text-to-picture generation test: the setup was given only the prompt "
-                        "below and had to produce the picture it describes. A successful result "
-                        "is one clear picture showing exactly what the prompt names — the object, "
-                        "its colour and material, the count, and the setting — with nothing extra "
-                        "in the picture."),
+    "multi-ref-still": ("A multi-reference generation test: the setup was given the prompt "
+                        "below and three reference pictures — a standing figure, a card of "
+                        "four flat shapes, and the same figure as a dark silhouette on a clear "
+                        "ground — and had to produce the picture the prompt describes from "
+                        "them. A successful result is one clear picture showing the figure "
+                        "with the four named shapes arranged around it, the figure keeping "
+                        "the third reference's outline and pose, with nothing extra in the "
+                        "picture."),
     "edit": ("A picture-editing test: the setup was given the attached test card — a red "
              "square, a blue circle, a yellow triangle and a purple rectangle on a green "
              "background — and the instruction below. A successful result is the same "
@@ -575,6 +583,51 @@ def _file_hash(path: Path | None) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
+class _FixtureMaterial:
+    """The drawn fixture material the cases feed, rendered on first ask
+    and hashed. A fixture's *name* was always part of a case's definition,
+    but its drawn content was not — redraw the test card and every case
+    feeding it kept a fresh pass on a picture it never saw (issue #346).
+    The drawings are deterministic (fixtures.py), so the hash is a fact
+    about the drawing, not about the moment it was rendered: the same
+    fixture renders to the same bytes in any process. Rendering is per
+    fixture and on demand — a case that feeds nothing renders nothing,
+    and one derivation renders each fixture it needs at most once."""
+
+    def __init__(self) -> None:
+        self._folder: tempfile.TemporaryDirectory | None = None
+        self._hashes: dict[str, str] = {}
+
+    def hash(self, name: str) -> str:
+        if name not in self._hashes:
+            if self._folder is None:
+                self._folder = tempfile.TemporaryDirectory()
+            path = fixtures.write_fixture(name, Path(self._folder.name))
+            self._hashes[name] = _file_hash(path)
+        return self._hashes[name]
+
+    def hashes(self, names) -> dict[str, str]:
+        return {name: self.hash(name) for name in dict.fromkeys(names)}
+
+    def close(self) -> None:
+        if self._folder is not None:
+            self._folder.cleanup()
+            self._folder = None
+
+
+def _fixture_hashes(material: _FixtureMaterial | None, names) -> dict[str, str]:
+    """The fixture-material component of one case's fingerprint: the
+    hashes of the fixtures it feeds, by name. A derivation passes one
+    shared material; a case built on its own renders just its own."""
+    if material is not None:
+        return material.hashes(names)
+    fresh = _FixtureMaterial()
+    try:
+        return fresh.hashes(names)
+    finally:
+        fresh.close()
+
+
 def _run_size(w: dict, decl: dict) -> tuple[int, int] | None:
     """The smallest sane run size that does not change what is being tested:
     a declared size wins; a model with a native pool runs at its pool (running
@@ -592,7 +645,7 @@ def _run_size(w: dict, decl: dict) -> tuple[int, int] | None:
     return (512, 512)
 
 
-def _workflow_case(w: dict, decl: dict) -> Case:
+def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None) -> Case:
     kind = w["kind"]
     inputs = {i[3:] for i in w.get("inputs") or []}
     # Which fixture pictures the run feeds, by kind: a still is text-only (its
@@ -607,10 +660,13 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     if kind in ("edit", "review"):
         pictures = ["card"]
     elif kind == "multi-ref-still":
-        # Two references, in slot order: the figure (DD:image) and the
-        # card (DD:image2) — the ask above needs both. A third slot
-        # stays empty and is dropped at run time, as in production.
-        pictures = ["silhouette", "card"]
+        # Three references, in slot order: the figure (DD:image), the
+        # card (DD:image2) and the guide (DD:image3) — the ask above
+        # enumerates all three. Production panel generation feeds cast
+        # subject pictures into every slot the graph wires; the case
+        # now exercises the third slot too, instead of leaving it empty
+        # the way it did when the graph first took the wiring.
+        pictures = ["silhouette", "card", "guide"]
     elif kind == "denoise":
         # The noised card, never the clean one: denoising a clean picture
         # proves almost nothing. The judge compares the flat areas' noise
@@ -697,9 +753,19 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     # rule as the skip below; issue #344).
     row_part = {k: w.get(k) for k in ("id", "kind", "file", "inputs", "native_px")}
     row_part["models"] = list((w.get("models") or {}).get("files") or [])
+    # The fixture material the run feeds, hashed from the drawings
+    # themselves: a case goes stale when a fixture it consumes is
+    # redrawn, exactly as it does when its workflow file changes — and
+    # a fixture it does not consume costs it nothing (issue #346).
+    fed = list(run["pictures"])
+    if run["mask"]:
+        fed.append(run["mask"])
+    if run["mesh"]:
+        fed.append(run["mesh"])
     payload = {"file": _file_hash(shared("workflows") / w["file"]) if w.get("file") else "missing",
                "row": row_part,
-               "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"}}
+               "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"},
+               "fixtures": _fixture_hashes(material, fed)}
     files = tuple((w.get("models") or {}).get("files") or [])
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
@@ -735,7 +801,8 @@ def _action_expect(action: str) -> dict:
     return {}
 
 
-def _action_case(decl: dict, case_id: str | None = None) -> Case:
+def _action_case(decl: dict, case_id: str | None = None,
+                 material: _FixtureMaterial | None = None) -> Case:
     action = str(decl["action"])
     if case_id is None:
         # A declaration built on its own is the action's own case;
@@ -761,6 +828,8 @@ def _action_case(decl: dict, case_id: str | None = None) -> Case:
     # fingerprint names it). The runner copies the file into the scratch
     # game and passes its path as that argument.
     inputs: dict[str, str] = {}
+    fed_fixtures: list[str] = []
+    fed_files: dict[str, str] = {}
     for arg, source in (decl.get("inputs") or {}).items():
         source = str(source)
         if source.startswith("workflow:"):
@@ -768,8 +837,14 @@ def _action_case(decl: dict, case_id: str | None = None) -> Case:
             if not row.get("file"):
                 raise ValueError(f"smoke case {action}: no saved workflow file for {source}")
             inputs[str(arg)] = f"workflow-file:{row['file']}"
+            # The resolved name was always fingerprinted; the file's
+            # bytes now are too — editing the graph an action case feeds
+            # re-proves the case, the way it does on the workflow path
+            # (issue #347).
+            fed_files[str(arg)] = _file_hash(shared("workflows") / row["file"])
         else:
             inputs[str(arg)] = source
+            fed_fixtures.append(source)
     run = {"action": action, "type": str(decl["type"]), "step": str(decl["step"]),
            "args": dict(decl.get("args") or {}), "data": dict(decl.get("data") or {}),
            "setup": list(decl.get("setup") or []), "inputs": inputs,
@@ -788,13 +863,39 @@ def _action_case(decl: dict, case_id: str | None = None) -> Case:
         # a coverage line never reads as the action's own case.
         label = (f"{spec.get('label', action)} (studio action, "
                  f"{decl['type']} / {decl['step']})")
+    # The action's own catalog row, fingerprinted by the parts that change
+    # what a run does — the workflow rows' idiom (issue #347): what the
+    # action makes and takes, whether it runs through a recipe and a
+    # composed prompt, the op chain an ops action executes, its prepare
+    # flag and prefill source, and the functional shape of its job fields
+    # (a field's name, kind, default, options and limits — not its label
+    # or question prose). The row's label, about prose, milestone port,
+    # family grouping, inputs prose, wired flag and GPU need are display,
+    # bookkeeping or scheduling: a run is not different for them, so they
+    # stay out, the way a workflow row's label and needs stay out.
+    row_part = {k: spec.get(k) for k in ("makes", "takes", "subject", "recipe", "prompt",
+                                         "workflow_kind", "ops", "prepare", "prefill_from")}
+    row_part["fields"] = [{k: f.get(k) for k in ("name", "kind", "default", "options",
+                                                 "required", "min", "max", "fill")}
+                          for f in spec.get("fields") or []]
+    # The scratch game is the starter template copied fresh (smoke/runner.py),
+    # so the recipe and type files a case runs through are the template's:
+    # hash both, the _file_hash way — a step with no recipe hashes as
+    # "missing", so a recipe being written for it stales the case too
+    # (coverage audit gap 6, issue #386).
+    template = PKG_DIR / "templates" / "game" / "depthdriver"
+    recipe_hash = _file_hash(template / "recipes" / str(decl["type"]) / f"{decl['step']}.yaml")
+    type_hash = _file_hash(template / "types" / f"{decl['type']}.yaml")
     # The family is a set — the models beside it are already a
     # sorted set — so the fingerprint names it sorted: the order
     # workflows sit in the catalog file is layout, not part of
     # what the case tests, and reordering the catalog must not
     # stale every action case in the family (issue #344).
     payload = {"decl": decl, "workflows": sorted(workflows), "models": models,
-               "inputs": run["inputs"], "expect": run["expect"]}
+               "inputs": run["inputs"], "expect": run["expect"],
+               "fixtures": _fixture_hashes(material, fed_fixtures),
+               "input_files": fed_files, "action": row_part,
+               "recipe_file": recipe_hash, "type_file": type_hash}
     return Case(id=case_id, kind="action",
                 label=label, workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
@@ -815,19 +916,26 @@ def derive_cases() -> list[Case]:
     refused here, in plain words, rather than corrupting the record."""
     decls = declarations()
     out: list[Case] = []
-    for w in catalog.workflows():
-        if not w.get("file") or not (shared("workflows") / w["file"]).is_file():
-            continue
-        out.append(_workflow_case(w, dict(decls["workflows"].get(w["id"]) or {})))
-    seen_actions: set[str] = set()
-    for decl in decls["actions"]:
-        action = str(decl["action"])
-        if action in seen_actions:
-            case_id = f"action:{action}@{decl['type']}/{decl['step']}"
-        else:
-            seen_actions.add(action)
-            case_id = f"action:{action}"
-        out.append(_action_case(decl, case_id))
+    # One fixture material for the whole derivation: each fixture the
+    # cases feed is rendered and hashed at most once, however many
+    # cases consume it.
+    material = _FixtureMaterial()
+    try:
+        for w in catalog.workflows():
+            if not w.get("file") or not (shared("workflows") / w["file"]).is_file():
+                continue
+            out.append(_workflow_case(w, dict(decls["workflows"].get(w["id"]) or {}), material))
+        seen_actions: set[str] = set()
+        for decl in decls["actions"]:
+            action = str(decl["action"])
+            if action in seen_actions:
+                case_id = f"action:{action}@{decl['type']}/{decl['step']}"
+            else:
+                seen_actions.add(action)
+                case_id = f"action:{action}"
+            out.append(_action_case(decl, case_id, material))
+    finally:
+        material.close()
     by_id: dict[str, Case] = {}
     for case in out:
         if case.id in by_id:
