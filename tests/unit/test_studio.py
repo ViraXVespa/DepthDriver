@@ -2316,6 +2316,101 @@ class Preview(unittest.TestCase):
         self.assertIn("not one of this subject's pictures", job["error"])
 
 
+class PreviewPractice(unittest.TestCase):
+    """M8 in practice mode: the preview action's simulator returns the
+    real result's shape — the same keys, the same value kinds, plus
+    `simulated` — and pairs pictures the shared way, so a practice run
+    reads to every consumer (the smoke preview judge among them) exactly
+    as a real one does. Issue #407: the simulator used to return only
+    {ok, added, simulated} over a fabricated still."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _coin_with_pair(self, api, w):
+        """The Preview class's walk, in whichever mode `api` runs: a coin
+        at its export step holding two approved art pictures."""
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        job = w.run("gold", "generate", "art", {"count": 2})
+        self.assertEqual(job["status"], "done", job)
+        made = [a["path"] for a in job["result"]["added"]]
+        self.assertEqual(len(made), 2, job)
+        for path in made:
+            self.assertEqual(w.judge("gold", path, "approved"), 200)
+        w.finish("gold", "art")
+        w.fill("gold", w.row("gold", "stats"))
+        w.finish("gold", "stats")
+        return made
+
+    def _pair_result(self, simulate):
+        api = make_api(self.game, simulate)
+        if not simulate:
+            api.b.comfy_client = FakeComfy()
+        w = Walk(api, "practice" if simulate else "real")
+        made = self._coin_with_pair(api, w)
+        job = w.run("gold", "preview", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        return made, job["result"], w
+
+    def test_practice_preview_pairs_the_newest_picture_with_the_one_before_it(self):
+        made, result, w = self._pair_result(True)
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["simulated"], result)
+        self.assertEqual(result["after"], made[1])
+        self.assertEqual(result["before"], made[0])
+        # The sheet is the montage of the pair: two cells of the after
+        # picture's size in one row, the caption band over them, the
+        # montage's own gaps around and between.
+        from PIL import Image
+
+        with Image.open(self.root / made[1]) as im:
+            w_px, h_px = im.size
+        with Image.open(self.root / result["out"]) as im:
+            self.assertEqual(im.size, (2 * w_px + 3 * 8, h_px + 14 + 2 * 8))
+        sheets = [s for s in w.subject("gold")["stills"] if s.get("cmd") == "preview"]
+        self.assertEqual([s["path"] for s in sheets], [result["out"]])
+
+    def test_practice_preview_result_shape_matches_the_real_result(self):
+        _, real, _ = self._pair_result(False)
+        _, sim, _ = self._pair_result(True)
+        self.assertEqual(set(sim), set(real) | {"simulated"})
+        for key, value in real.items():
+            self.assertIs(type(sim[key]), type(value), f"{key}: practice {type(sim[key])} != real {type(value)}")
+
+    def test_practice_preview_with_nothing_else_approved_has_an_empty_before(self):
+        api = make_api(self.game, True)
+        w = Walk(api, "practice")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        job = w.run("gold", "generate", "art", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        only = job["result"]["added"][0]["path"]
+        self.assertEqual(w.judge("gold", only, "approved"), 200)
+        w.finish("gold", "art")
+        w.fill("gold", w.row("gold", "stats"))
+        w.finish("gold", "stats")
+        job = w.run("gold", "preview", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["after"], only)
+        self.assertIsNone(job["result"]["before"])
+
+    def test_practice_preview_refuses_a_subject_with_no_pictures(self):
+        api = make_api(self.game, True)
+        w = Walk(api, "practice")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        job = w.run("gold", "preview", "export", {})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("no pictures yet", job["error"])
+
+
 class PreviewRun(unittest.TestCase):
     """M8 in real mode: the preview run packs the changed picture — picked
     the same way the Preview sheet picks it — into a copy of the game,
