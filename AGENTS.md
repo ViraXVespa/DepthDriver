@@ -1,7 +1,10 @@
 # For agents and bots working on DepthDriver
 
 Welcome! The short version, for any agent (and the humans who steer them). Details are in
-[CONTRIBUTING.md](CONTRIBUTING.md); the plan is in [docs/ROADMAP.md](docs/ROADMAP.md).
+[CONTRIBUTING.md](CONTRIBUTING.md); the plan is in [docs/ROADMAP.md](docs/ROADMAP.md). The
+operational lessons the project has already paid for — model traps, honest measuring, how
+verification and merging work here — are in [docs/field-notes/](docs/field-notes/README.md);
+read the note that matches your work before repeating an expensive mistake.
 
 1. **Claim before you start.** Pick an open issue nobody holds (look for `good first issue`, or a roadmap item),
    then comment `/claim`: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`. Confirm with
