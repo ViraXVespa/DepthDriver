@@ -74,9 +74,10 @@ opens the studio on the tiny fake game. Use your browser's phone view (412 px wi
 
 ## Run the checks
 
-CI is the verification gate: a pull request runs the affected tests, the
-guards below and the e2e suites when the change needs them, and the full
-suite runs on pushes to main and nightly. Push and let CI verify.
+CI is the verification gate: a pull request runs the affected tests plus
+the always-run cross-cutting set, the guards below and the e2e suites when
+the change needs them, and the full suite runs on pushes to main and
+nightly. Push and let CI verify.
 
 For a pre-push read, this is the one local entry point — the same PR-path
 checks CI runs on a pull request:
@@ -111,14 +112,19 @@ python dd.py init /tmp/starter --name Starter --no-host && python tests/e2e/e2e.
 
 Add `--chrome /path/to/chrome` to the e2e runs if Playwright's own Chromium is not installed.
 
-**What CI runs when.** A PR runs the affected unit tests plus the guards above,
-and the e2e runs only when the studio or the e2e run itself changed. The full
-unit suite (both Pythons) and both e2e runs happen on every push to main and
-once a night at about 2am Central (`.github/workflows/nightly.yml`); a nightly
-failure opens a tracking issue labelled `ci-nightly`, so a broken main is
-visible the next morning. A green PR plus a red nightly means the breakage
-came from a cross-cutting change the affected tests could not see — the guards
-and the nightly exist for exactly that case.
+**What CI runs when.** A PR runs the affected unit tests, the always-run
+cross-cutting set (`ALWAYS_RUN` in `tools/affected_tests.py`: the tests
+whose verdict depends on the tree as a whole — the spec/roadmap rendering,
+the vocabularies, the golden archive, the demo snapshot, the selector's own
+expectations — which the import-based selection cannot be trusted to pick),
+plus the guards above, and the e2e runs only when the studio or the e2e run
+itself changed. The full unit suite (both Pythons) and both e2e runs happen
+on every push to main and once a night at about 2am Central
+(`.github/workflows/nightly.yml`); a nightly failure opens a tracking issue
+labelled `ci-nightly`, so a broken main is visible the next morning. A green
+PR plus a red nightly means the breakage came from a cross-cutting change
+outside even the always-run set — the guards and the nightly exist for
+exactly that case.
 
 - **Generated files.** `docs/ROADMAP.md` and `tests/fixtures/minigame/depthdriver/BUILD.md` are generated. If a
   check says one is stale, run `python dd.py build-list --roadmap` or
