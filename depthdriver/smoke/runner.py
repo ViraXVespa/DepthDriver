@@ -239,9 +239,14 @@ def _action_inputs(studio: _Studio, fed: list) -> list:
 # ---- workflow cases -------------------------------------------------------------------
 
 def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
-                       cancelled=None) -> tuple[dict, list[Path]]:
+                       cancelled=None, seed: int | None = None) -> tuple[dict, list[Path]]:
     """Run one workflow case; returns the verdict and the output files it was
-    based on (the runner keeps those — see smoke/artifacts.py)."""
+    based on (the runner keeps those — see smoke/artifacts.py).
+
+    `seed` defaults to the smoke seed (cases.SEED): a smoke run is one fixed
+    repetition. The benchmark runner passes its own fixed seed list, one seed
+    per repetition of the same case — the case definition (and so its
+    fingerprint) does not cover the seed, exactly as it does not here."""
     from depthdriver.drivers import run as runner
 
     spec = case.run
@@ -275,7 +280,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return verdict, outs
     plan = runner.run(game, spec["driver_kind"], client=client, dest=folder,
                       workflow=spec["workflow"], type_id="item", step="art",
-                      seed=cases_mod.SEED, images=images or None,
+                      seed=cases_mod.SEED if seed is None else seed, images=images or None,
                       mask=fixture_paths[spec["mask"]] if spec["mask"] else None,
                       mesh=fixture_paths[spec["mesh"]] if spec["mesh"] else None,
                       seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
