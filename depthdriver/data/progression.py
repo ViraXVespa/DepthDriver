@@ -109,7 +109,7 @@ def _check_history(game: Game, leaf: object, where: str, relations: dict,
                              f"{leaf['interaction']!r} (it records: {', '.join(interactions)})")
         raise ValueError(f"{where}: relation {leaf['rel']!r} records no interactions "
                          f"(declare them under its interactions in relations.yaml)")
-    for side, verb in (("from", "starts from"), ("to", "points at")):
+    for side, verb in (("from", "start from"), ("to", "point at")):
         ref = leaf[side]
         if not isinstance(ref, str) or "/" not in ref:
             raise ValueError(f"{where}: history {side} must name a subject as type/id, got {ref!r}")
