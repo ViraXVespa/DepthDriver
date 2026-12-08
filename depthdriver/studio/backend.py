@@ -196,6 +196,8 @@ def finish_message(row: dict) -> str:
         "no_mesh": "Approve the 3D model first.",
         "no_clips": f"Approve an animation for: {lack}.",
         "no_panels": f"Approve a picture for: {lack}.",
+        "no_slot_place": f"Fill in the slot placement (slot x and slot y) for: {lack}.",
+        "no_slot_layers": f"Approve the behind picture and the mask for the slot panel: {lack}.",
         "no_views": f"Approve a picture for the view(s): {lack}.",
     }.get(row.get("finish_blocker") or "", "Not ready yet.")
 

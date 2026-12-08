@@ -102,6 +102,34 @@ def wanted_panels(row: dict, data: dict) -> list[str]:
     return out
 
 
+def slot_panels(row: dict, data: dict) -> list[dict]:
+    """The panels table's character-slot rows: a slot panel is finished only
+    when its placement is filled in and its layers are approved (see
+    _blocker), because that is what the game needs to composite the
+    player's character into it."""
+    if not any(fd["key"] == "panels" for fd in row["fields"]):
+        return []
+    return [r for r in (data or {}).get("panels") or []
+            if isinstance(r, dict) and str(r.get("id") or "").strip()
+            and str(r.get("player") or "absent") == "slot"]
+
+
+def _placed(value: object) -> bool:
+    """A slot placement coordinate counts when it is a number (a numeric
+    string the table kept is just as good)."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return True
+    if isinstance(value, str):
+        try:
+            float(value)
+        except ValueError:
+            return False
+        return True
+    return False
+
+
 def wanted_views(row: dict, data: dict) -> list[str]:
     """The view ids a step declares in its `views` table (a building's linked
     exterior/interior set): each one wants an approved picture made for it,
@@ -154,6 +182,16 @@ def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None
         if lack:
             return "no_clips", lack
     if "panels" in row["needs"]:
+        slots = slot_panels(row, data)
+        unplaced = [str(r["id"]).strip() for r in slots
+                    if not (_placed(r.get("slot_x")) and _placed(r.get("slot_y")))]
+        if unplaced:
+            return "no_slot_place", unplaced
+        layered = {(s.get("panel"), s.get("layer")) for s in approved if s.get("kind") == "still"}
+        short = [str(r["id"]).strip() for r in slots
+                 if any((str(r["id"]).strip(), layer) not in layered for layer in ("behind", "mask"))]
+        if short:
+            return "no_slot_layers", short
         have = {s.get("panel") for s in approved if s.get("kind") == "still"}
         lack = [p for p in wanted_panels(row, data) if p not in have]
         if lack:
