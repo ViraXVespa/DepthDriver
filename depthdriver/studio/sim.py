@@ -381,7 +381,28 @@ class SimBackend(Backend):
         return {"ok": True, **ingest, "added": self.register(sid, [image], job)}
 
     # ---- pictures --------------------------------------------------------------------------------
+    def _sim_panel(self, job: Job, sid: str, args: dict) -> str | None:
+        """The panel a practice picture belongs to: the run's own pick, or the
+        panel of the picture a variant changes — the same rule as real mode
+        (_panel_for), minus the cast and prompt work practice mode fakes. A
+        slot panel is refused here too, so practice cannot approve a panel
+        real mode would not make."""
+        panel = str(args.get("panel") or "").strip() or None
+        doc = self._load(sid)
+        if panel is None and args.get("image"):
+            panel = self._panel_of(doc, str(args["image"]))
+        if panel is not None:
+            fields = ((doc.get("sections") or {}).get(job.step or "") or {}).get("data") or {}
+            row = self._panel_row(fields, panel)
+            if row is not None and str(row.get("player") or "absent") == "slot":
+                raise ApiError(400, f"Panel {panel} is a character-slot panel: it is drawn in layers, with a "
+                                    "place left for the player's character, which is separate work (the "
+                                    "scene-character-slot item). Frame the character anonymously in the "
+                                    "panel's row, or leave this panel until that work lands.")
+        return panel
+
     def _sim_generate(self, job: Job, sid: str, args: dict) -> dict:
+        panel = self._sim_panel(job, sid, args)
         count = max(1, min(int(args.get("count") or 2), 6))
         made, used = [], []
         for i in range(count):
@@ -391,20 +412,29 @@ class SimBackend(Backend):
             made.append(self._still(job, sid, "front", tag, seed))
             used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid, "still")})
         made, used = self._autotune(job, sid, made, used)
-        return {"ok": True, "added": self.register(sid, made, job,
-                                                    extra={"view_for": str(args["view"])} if args.get("view") else None,
+        extra = {}
+        if panel:
+            extra["panel"] = panel
+        if args.get("view"):
+            extra["view_for"] = str(args["view"])
+        return {"ok": True, "added": self.register(sid, made, job, extra=extra or None,
                                                     extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used, "tuned": bool(made) and "tuned" in made[0].name, "simulated": True}
 
     def _sim_variant(self, job: Job, sid: str, args: dict) -> dict:
+        panel = self._sim_panel(job, sid, args)
         self._step(job, "Changing the picture", 40)
         tag = f"{job.step}-variant"
         seed = self._gen_seed(job, sid, tag)
         still = self._still(job, sid, "front", tag, seed)
         made, used = self._autotune(job, sid, [still],
                                     [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "edit")}])
-        return {"ok": True, "added": self.register(sid, made, job,
-                                                    extra={"view_for": str(args["view"])} if args.get("view") else None,
+        extra = {}
+        if panel:
+            extra["panel"] = panel
+        if args.get("view"):
+            extra["view_for"] = str(args["view"])
+        return {"ok": True, "added": self.register(sid, made, job, extra=extra or None,
                                                     extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used, "simulated": True}
 
