@@ -180,26 +180,26 @@ workflows:
   label: Picture from a description (Stable Diffusion XL)
   file: still/sdxl.json
   port: M3
-  models: {plain: "Stable Diffusion XL base 1.0, with the fixed SDXL VAE", files: [sd_xl_base_1.0.safetensors, sdxl-vae-fp16-fix.safetensors]}
+  models: {plain: "Stable Diffusion XL base 1.0, with the fixed SDXL VAE", files: [sd_xl_base_1.0.safetensors, sdxl-vae-fp16-fix.safetensors, ip-adapter-plus_sdxl_vit-h.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sdxl
-  vram_mib: 7942   # measured 2026-12-06 on the 16 GB card at 1024x1024 (still 7,942 MiB, edit 7,920 MiB; the bigger of the two is listed)
+  vram_mib: 10409   # with-reference peak measured 2026-12-07 on the 16 GB card at 1024x1024, one model on the card (10,409 MiB; the text-only run measured 7,942 MiB on 2026-12-06 — the adapter and its CLIP-ViT-H encoder account for the difference; still and edit share the figure)
   vram_est_mib: null
   native_px: 1024
-  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: The default Stable Diffusion version. The SD setups are listed with this one first, so it is the one a picker shows first and the one to pick when a game wants Stable Diffusion without naming a version (that makes it the default among the three SD versions only, not the starter default). The fixed VAE loads beside the checkpoint.
+  inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: The default Stable Diffusion version. The SD setups are listed with this one first, so it is the one a picker shows first and the one to pick when a game wants Stable Diffusion without naming a version (that makes it the default among the three SD versions only, not the starter default). The fixed VAE loads beside the checkpoint. One reference picture can steer a still through IPAdapter (the PLUS adapter and its CLIP-ViT-H encoder load only when a reference is given); with no reference the adapter chain is spliced out at run time, so it also runs text-only.
 - id: sdxl-edit
   kind: edit
   needs: gpu
   label: Change a picture (Stable Diffusion XL)
   file: edit/sdxl-edit.json
   port: M3
-  models: {plain: "Stable Diffusion XL base 1.0, with the fixed SDXL VAE", files: [sd_xl_base_1.0.safetensors, sdxl-vae-fp16-fix.safetensors]}
+  models: {plain: "Stable Diffusion XL base 1.0, with the fixed SDXL VAE", files: [sd_xl_base_1.0.safetensors, sdxl-vae-fp16-fix.safetensors, ip-adapter-plus_sdxl_vit-h.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sdxl
-  vram_mib: 7942   # measured 2026-12-06 on the 16 GB card at 1024x1024 (still 7,942 MiB, edit 7,920 MiB; the bigger of the two is listed)
+  vram_mib: 10409   # with-reference peak measured 2026-12-07 on the 16 GB card at 1024x1024, one model on the card (10,409 MiB; the text-only run measured 7,942 MiB on 2026-12-06 — the adapter and its CLIP-ViT-H encoder account for the difference; still and edit share the figure)
   vram_est_mib: null
   native_px: 1024
-  inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
-  note: The default Stable Diffusion version, for changing a picture. The fixed VAE loads beside the checkpoint.
+  inputs: [DD:image, DD:image2, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: The default Stable Diffusion version, for changing a picture. The fixed VAE loads beside the checkpoint. A second picture can steer the repaint through IPAdapter, the way the still takes a reference; with no second picture the adapter chain is spliced out at run time and the repaint runs as before.
 - id: sdxl-turbo
   kind: still
   needs: gpu
@@ -212,32 +212,33 @@ workflows:
   vram_est_mib: null
   native_px: 512
   inputs: [DD:height, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: "SDXL distilled for speed, and a separate setup from SDXL base — not a size variant of it. Its home size is 512 by 512, baked into the model rather than a default to change lightly: four detail passes, euler ancestral, guidance off (CFG 1) and no negative prompt (the negative box is not wired). Licensed under the Stability AI Community License. Pick it when a game wants SDXL-family pictures drafted fast at 512."
+  note: "SDXL distilled for speed, and a separate setup from SDXL base — not a size variant of it. Its home size is 512 by 512, baked into the model rather than a default to change lightly: four detail passes, euler ancestral, guidance off (CFG 1) and no negative prompt (the negative box is not wired). Licensed under the Stability AI Community License. Pick it when a game wants SDXL-family pictures drafted fast at 512. No IPAdapter reference: the distilled model's four unguided passes leave a reference adapter nothing to steer with, so it takes no reference picture — SDXL base is the SDXL setup that does."
 - id: sd15
   kind: still
   needs: gpu
   label: Picture from a description (Stable Diffusion 1.5)
   file: still/sd15.json
   port: M3
-  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors]}
+  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sd15
-  vram_mib: 3236   # measured 2026-12-07 on the 16 GB card at 512x512 (two still runs, both peaking at 3,236 MiB)
+  vram_mib: 4726   # with-reference peak measured 2026-12-07 on the 16 GB card at 512x512, one model on the card (4,726 MiB; the text-only run measured 3,236 MiB the same day — the adapter and its encoder account for the difference)
   vram_est_mib: null
   native_px: 512
-  inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: The smallest picture setup in the catalog. Its home size is 512 by 512; bigger sizes still run, just softer.
+  inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
+  note: The smallest picture setup in the catalog. Its home size is 512 by 512; bigger sizes still run, just softer. One reference picture can steer a still through IPAdapter (the PLUS adapter and its CLIP-ViT-H encoder load only when a reference is given); with no reference the adapter chain is spliced out at run time, so it also runs text-only.
 - id: sd15-edit
   kind: edit
   needs: gpu
   label: Change a picture (Stable Diffusion 1.5)
   file: edit/sd15-edit.json
   port: M3
-  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors]}
+  models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sd15
-  vram_mib: 3236   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the checkpoint and settings)
+  vram_mib: 4726   # measured 2026-12-07 on the 16 GB card at 512x512 (the still's with-reference peak; the edit variant shares the checkpoint, the adapter and the settings)
   vram_est_mib: null
   native_px: 512
-  inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  inputs: [DD:image, DD:image2, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
+  note: A second picture can steer the repaint through IPAdapter, the way the still takes a reference; with no second picture the adapter chain is spliced out at run time and the repaint runs as before.
 - id: sd3
   kind: still
   needs: gpu
@@ -250,7 +251,7 @@ workflows:
   vram_est_mib: null
   native_px: 1024
   inputs: [DD:height, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
-  note: The split build is the setup. sd3.5_medium.safetensors holds the diffusion model and the VAE only — it has no text encoders in it — so the workflow loads clip_l, clip_g and t5xxl_fp8_e4m3fn from the text_encoders folder through a TripleCLIPLoader.
+  note: The split build is the setup. sd3.5_medium.safetensors holds the diffusion model and the VAE only — it has no text encoders in it — so the workflow loads clip_l, clip_g and t5xxl_fp8_e4m3fn from the text_encoders folder through a TripleCLIPLoader. No IPAdapter reference — no adapter model exists for this architecture in the IPAdapter family, so this setup takes no reference picture; the SDXL and SD 1.5 setups are the SD family members that do.
 - id: sd3-edit
   kind: edit
   needs: gpu
@@ -263,7 +264,7 @@ workflows:
   vram_est_mib: null
   native_px: 1024
   inputs: [DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
-  note: The split build is the setup. sd3.5_medium.safetensors holds the diffusion model and the VAE only — it has no text encoders in it — so the workflow loads clip_l, clip_g and t5xxl_fp8_e4m3fn from the text_encoders folder through a TripleCLIPLoader.
+  note: The split build is the setup. sd3.5_medium.safetensors holds the diffusion model and the VAE only — it has no text encoders in it — so the workflow loads clip_l, clip_g and t5xxl_fp8_e4m3fn from the text_encoders folder through a TripleCLIPLoader. No IPAdapter reference, for the still's reason — no adapter model exists for this architecture.
 - id: proportion-fix
   kind: inpaint
   needs: gpu
