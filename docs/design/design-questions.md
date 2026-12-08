@@ -37,6 +37,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 - **Security contact (40):** viraxvespa@gmail.com. Private vulnerability reporting was chosen too; it was **not
   yet switched on** when this was written (the API call needs more permission than the available token has, so
   the repository owner turns it on in Settings, Code security). `SECURITY.md` offers the email now.
+  (Private vulnerability reporting was switched on 2026-12-07, verified against the repository settings.)
 - **Everything else (2 to 6, 8 to 12, 14 to 16, 21 to 25, 27, 29, 30, 33, 35 to 39):** recommendation taken.
 
 **Still open (PENDING), for Vira:**
@@ -104,7 +105,7 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 15. **Record file format.** (a) One YAML file per subject (facets and step state). (b) Keep JSON for step state,
     add YAML sidecars for facets. (c) Keep JSON for everything. **Rec: (a)**, with a one-time `dd migrate`.
     It diffs and merges best for long text.
-    - *Status:* **Decided: rec (a).** A database as the store was considered 2026-12-06 and not chosen; see game-data.md §3.4 for the derived-index-later note.
+    - *Status:* **Decided: rec (a).** A database as the store was considered 2026-12-06 and not chosen; see game-data.md §3.4 for the derived-index-later note. (Superseded in part 2026-12-07: the backend is a per-game choice — files or SQLite, SQLite the default for new stores; see docs/decisions.md and docs/STORAGE.md.)
 16. **Localization.** (a) Source text in the record, translations in `.po` files DD reads and writes, the game's
     existing keys kept. (b) All languages in the record. (c) Leave localization to the game. **Rec: (a)**: it
     matches the reference game's `en.po` and the "never rename a shipped key" rule.
@@ -216,7 +217,8 @@ Vira answered by annotating the list. Any question she did not annotate takes th
 
 41. **The signal-chain questions S1 to S9** (stage list, one graph or many, marks, cable mismatches, where edits
     are stored, approval, the Extras stage, shared settings, preview at any step). They are listed in
-    signal-chain.md §7.7. **PENDING.**
+    signal-chain.md §7.7. **Decided (2026-12-06):** S1–S10 are all decided; see signal-chain.md §7.7.
 42. **How are tags picked from lore and descriptions?** (a) Written by hand as a tag list on each record. (b) A
     local model suggests phrases for a person to accept. (c) Both. No recommendation yet; it affects how much work
-    writing lore is. **PENDING.**
+    writing lore is. **Decided:** a local model suggests phrases for a person to accept, with hand-written
+    tags as the alternate (spec item `tag-picking`, done).

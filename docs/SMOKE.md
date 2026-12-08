@@ -18,6 +18,7 @@ dd smoke                # run every case that is missing or stale
 dd smoke --all          # run every case, fresh passes included
 dd smoke klein-base-4b tile   # named cases only (a workflow id, or an action name)
 dd smoke --coverage     # print the coverage report; run nothing
+dd smoke --why klein-base-4b   # for one case: which part of what it tests changed since its recorded run; run nothing
 dd smoke --vram         # print the catalog's peaks next to this machine's measured peaks; run nothing
 ```
 
@@ -298,6 +299,19 @@ states, entries and notes; an action's own row always reads its own case,
 and the headline counts count workflows and actions exactly as they did
 before territory cases existed — a territory case is extra proof for an
 action already counted, not another unit in the total.
+
+When a case reads stale, `dd smoke --why <case>` says which part moved.
+Each entry also records the parts the case's fingerprint was made of —
+its declaration, the workflow file, the catalog row, the derived run (an
+action case: its declaration, the workflows it can pick, their models,
+its declared inputs, what its judge expects) — and the read compares the
+recorded parts against the case as it stands now, naming each part that
+differs, what it was and what it is, and the commits that touched the
+files behind the part since the run, where git can tell. A fresh case
+says so; a run recorded before parts were kept says that too, rather
+than guessing — re-running it records the parts, and from then on the
+read can name them. The read is read-only and needs no GPU, so it works
+against the laptop's ledger exactly like the coverage read.
 
 One more state: **prompt not recorded — redo queued**. A run also records
 what was asked (see "Kept outputs"), and a fresh entry without that record

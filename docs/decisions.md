@@ -1,6 +1,7 @@
 # Decisions
 
-Short, dated, final. State lives in the game's marks, not here.
+Short, dated, final. State lives in the game's marks, not here. When a later entry replaces an
+earlier one, the earlier entry says so in place — see "Superseded docs say so" in CONTRIBUTING.md.
 
 - 2026-12-08: Default sizes without a pack (Q34) are settled: keep 128/256. Decided by Muse under
   Vira's delegation, on the sizes suite's first live batch (`sizes-20261208-011830`): no failures at
@@ -28,7 +29,7 @@ Short, dated, final. State lives in the game's marks, not here.
 - 2026-12: Marks record `by` from the host file `[me] name` (or `DD_ME_NAME`). When it is unset, `by` is omitted. `dd doctor` mentions it when it is unset.
 - 2026-12: Spec items may be tagged `roadmap_only` so they appear on `docs/ROADMAP.md` but not on a game's Build list. The starter-model and mark-the-model items use this.
 - 2026-12: The running-job badge is "Running". "Working" is only the mark.
-- 2026-12: Starter types (resource and building added back; the count lives in the templates, not here). Customization and sub-boss stay game-specific. The starter default model (Qwen-Image, non-commercial) is a placeholder until the model comparison picks a commercial one. (Resolved 2026-12-07: the comparison picked FLUX.2 klein base 4B as the starter default; see docs/MODELS.md.)
+- 2026-12: Starter types (resource and building added back; the count lives in the templates, not here). Customization and sub-boss stay game-specific. The starter default model (Qwen-Image, non-commercial) is a placeholder until the model comparison picks a commercial one. (Resolved 2026-12-07: the comparison picked FLUX.2 klein base 4B as the starter default; see docs/MODELS.md.) (Superseded in part 2026-12-07: customization, sub-boss and biome are starter types now; see the next entry.)
 - 2026-12-07: Superseded in part: customization, sub-boss and biome are starter types now (issue #247, from the new game's DD-integration feedback). The starter set carries the game's whole settled 15 alongside area and lore; a game picks exactly its 15 with `dd init --types`.
 - 2026-12: Hardware profiles live in `profiles/<id>.toml` (`dd.profile/1`); the host file's `[gpu] profile` picks one. Kind picks go catalog first-of-kind < profile `[models]` < game `[models]`; a game pick that does not fit is kept and reported, not replaced. 16 GB is the official baseline (`reference`); 8, 12 and 24 GB ship as community setup recommendations (`community`, untested).
 - 2026-12: Fit is computed from the catalog peak (`vram_mib`, measured) or `vram_est_mib` (estimate, labeled), with a 72% tight line that reproduces the measured 16 GB labels. Fit is machine-specific, so it is shown in the studio and `dd doctor` and never written to a game's `BUILD.md`.

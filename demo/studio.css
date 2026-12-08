@@ -310,6 +310,11 @@ ul.notes li.resolved { opacity: 0.62; }
 .badge.workflow-only { background: #183a26; color: var(--good); }
 .badge.flagged { background: #4a3417; color: var(--warn); }
 .badge.no-prompt { background: #4a3417; color: var(--warn); }
+/* The failed cases get their own bar, in the colour of their meaning,
+   beside the covered bar — never folded into it. */
+.bar.fail > div { background: var(--bad); }
+.smoke-filters { margin-top: 10px; }
+.smoke-member { margin-top: 8px; }
 .smoke-prompt { white-space: pre-wrap; }
 .smoke-setup-request { margin-top: 8px; }
 .smoke-notes { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
