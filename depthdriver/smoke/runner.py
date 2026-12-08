@@ -320,7 +320,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         made = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
         if made:
             return done({"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
-                         "problems": [], "notProven": ["Whether the video plays or looks right — no automatic check judges video yet."]}, made)
+                         "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}, made)
         return done({"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
                      "notProven": []}, [])
     return done(verdicts.judge_picture(out, expect_size=spec["size"]), [out])
