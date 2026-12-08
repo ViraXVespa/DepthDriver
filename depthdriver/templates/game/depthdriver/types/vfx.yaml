@@ -54,6 +54,7 @@ steps:
   - tune
   - review
   - flatanim
+  - ingest
   - pixel
   - sheet
   - sound

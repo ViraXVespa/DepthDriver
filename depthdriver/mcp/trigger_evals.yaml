@@ -20,6 +20,8 @@ prompts:
 - {prompt: "Which tags can a prompt reference for this subject, including the tags of everything it links to?", type: should, expect: [tag_pool]}
 - {prompt: "Regenerate the data export file holding all subjects, facets and links", type: should, expect: [export_data]}
 - {prompt: "Build a LoRA training dataset from this game's approved pictures only, with a caption for each picture taken from its subject's record", type: should, expect: [export_dataset]}
+- {prompt: "What progression flags does this game define, the plain marks and the stage flags in their order", type: should, expect: [flags]}
+- {prompt: "Show me the named compound conditions this game defines, the check trees that content refers to by key", type: should, expect: [conditions]}
 # ---- should: catalogs --------------------------------------------------
 - {prompt: "List the actions a step can offer, with their labels and whether each one is wired", type: should, expect: [catalog_actions]}
 - {prompt: "List the saved ComfyUI workflows with their kind, state and how they fit this machine", type: should, expect: [catalog_workflows]}

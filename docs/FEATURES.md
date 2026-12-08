@@ -24,6 +24,7 @@ feature itself is in.
 | 🧊 | 3D from pictures, refine, proportion checks, viewer | works |
 | 🧱 | Seamless tiles and Wang tilesets | works |
 | 🏃 | Rigging, animation, 2D frames, image-to-video | works |
+| 📥 | Bring in art you already have: slice a sprite sheet into frames (or one picture), provenance recorded, reviewed and approved like made art (`dd ingest` or the studio) | works |
 | 🔊 | Sound, Godot export, Preview | works: Preview shows before/after, and a preview run packs the change into a copy of the game, runs it, and films it |
 | 🗃️ | One source of truth: lore, dialog, typed links between things, export into the game | works |
 | 📊 | Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio | planned |
