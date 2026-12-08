@@ -182,7 +182,7 @@ workflows:
   port: M3
   models: {plain: "Stable Diffusion XL base 1.0, with the fixed SDXL VAE", files: [sd_xl_base_1.0.safetensors, sdxl-vae-fp16-fix.safetensors, ip-adapter-plus_sdxl_vit-h.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sdxl
-  vram_mib: 7942   # measured 2026-12-06 on the 16 GB card at 1024x1024 (still 7,942 MiB, edit 7,920 MiB; the bigger of the two is listed)
+  vram_mib: 10409   # with-reference peak measured 2026-12-07 on the 16 GB card at 1024x1024, one model on the card (10,409 MiB; the text-only run measured 7,942 MiB on 2026-12-06 — the adapter and its CLIP-ViT-H encoder account for the difference; still and edit share the figure)
   vram_est_mib: null
   native_px: 1024
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
@@ -195,7 +195,7 @@ workflows:
   port: M3
   models: {plain: "Stable Diffusion XL base 1.0, with the fixed SDXL VAE", files: [sd_xl_base_1.0.safetensors, sdxl-vae-fp16-fix.safetensors, ip-adapter-plus_sdxl_vit-h.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sdxl
-  vram_mib: 7942   # measured 2026-12-06 on the 16 GB card at 1024x1024 (still 7,942 MiB, edit 7,920 MiB; the bigger of the two is listed)
+  vram_mib: 10409   # with-reference peak measured 2026-12-07 on the 16 GB card at 1024x1024, one model on the card (10,409 MiB; the text-only run measured 7,942 MiB on 2026-12-06 — the adapter and its CLIP-ViT-H encoder account for the difference; still and edit share the figure)
   vram_est_mib: null
   native_px: 1024
   inputs: [DD:image, DD:image2, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
@@ -221,7 +221,7 @@ workflows:
   port: M3
   models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sd15
-  vram_mib: 3236   # measured 2026-12-07 on the 16 GB card at 512x512 (two still runs, both peaking at 3,236 MiB)
+  vram_mib: 4726   # with-reference peak measured 2026-12-07 on the 16 GB card at 512x512, one model on the card (4,726 MiB; the text-only run measured 3,236 MiB the same day — the adapter and its encoder account for the difference)
   vram_est_mib: null
   native_px: 512
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
@@ -234,7 +234,7 @@ workflows:
   port: M3
   models: {plain: "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)", files: [v1-5-pruned-emaonly.safetensors, ip-adapter-plus_sd15.safetensors, CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors]}
   family: sd15
-  vram_mib: 3236   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the checkpoint and settings)
+  vram_mib: 4726   # measured 2026-12-07 on the 16 GB card at 512x512 (the still's with-reference peak; the edit variant shares the checkpoint, the adapter and the settings)
   vram_est_mib: null
   native_px: 512
   inputs: [DD:image, DD:image2, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
