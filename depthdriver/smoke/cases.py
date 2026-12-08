@@ -916,6 +916,24 @@ def _action_case(decl: dict, case_id: str | None = None,
            "model": str(decl["model"]) if decl.get("model") else None,
            "reference": str(decl["reference"]) if decl.get("reference") else None,
            "expect": _action_expect(action)}
+    # A setup runs after the runner's walk to the case's own step, and
+    # the walk finishes every earlier step — so a setup naming another
+    # step posts its job to a step the walk has approved and locked,
+    # and the studio refuses it (409, "… is approved. Reopen it to
+    # change it."): the case conflicts with itself, the defect #464
+    # fixed in i2v and #472 in cutout. Refuse it here, at derivation,
+    # in plain words, rather than 200+ seconds into a live run.
+    for setup in run["setup"]:
+        setup_step = str(setup.get("step") or run["step"])
+        if setup_step != run["step"]:
+            raise ValueError(
+                f"smoke case {case_id}: its setup runs {setup.get('run')} on the "
+                f"{setup_step} step, but setups run after the walk to the case's "
+                f"own step ({run['step']}), and the walk finishes every earlier "
+                "step — a job posted to a finished step is refused by the "
+                "step lock, so the case would conflict with itself; declare "
+                "the setup on the case's own step, or drop it if the walk "
+                "already leaves what the handler needs")
     # The base model is known only when the action's whole family shares one
     # (tile, wang); a family spanning several bases (generate, body) leaves it
     # unknown rather than guessed — the scheduler groups on what is known.

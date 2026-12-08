@@ -182,21 +182,28 @@ actions:
     setup:
       - {run: generate, args: {count: 1}, approve: true}
   # The cutout handler cuts a character's approved picture into a 2D rig:
-  # the setup makes the character's picture on the body step (the body
-  # recipe's one character, front view) and approves it as the front view
-  # the rig is cut from. The parts are the design doc's own example list,
-  # in back-to-front draw order. The run is the long way round the model
-  # shelf — one segmentation and one edit run per part — so the case is
-  # the pipeline's whole proof, not a shortcut through it. Like the i2v
-  # case below, walking a character to the animation step crosses the
-  # body step's measure gates; until that finding is fixed this case
+  # with no picture of its own named, it reads the subject's approved
+  # still — front first, then side, then back, then any approved still —
+  # and cuts the rig from it. No setup is declared: the runner's walk to
+  # the animation step builds the body the way a person does — generate
+  # a still, approve it as the front view, build the body, approve the
+  # mesh — and finishes the body step, so the approved front still the
+  # rig is cut from is already there when the handler runs. (The case
+  # used to declare that generate as a setup on the body step, but
+  # setups run after the walk, and the studio refuses a job on an
+  # approved step — "Body is approved. Reopen it to change it." — so the
+  # case conflicted with itself once the build succeeded; #472, the same
+  # defect as i2v's #464.) The parts are the design doc's own example
+  # list, in back-to-front draw order. The run is the long way round the
+  # model shelf — one segmentation and one edit run per part — so the
+  # case is the pipeline's whole proof, not a shortcut through it. Like
+  # the i2v case below, walking a character to the animation step crosses
+  # the body step's measure gates; until that finding is fixed this case
   # records it on its way in, and reaches the handler as soon as it is.
   - action: cutout
     type: character
     step: animation
     args: {parts: "back arm, torso, head, front arm"}
-    setup:
-      - {run: generate, step: body, args: {count: 1}, approve: front}
   # The i2v handler prepares a video seed from an approved still (the
   # animation step has no picture action of its own, so the seed fits the
   # body step's approved front still). No setup is declared: the runner's
