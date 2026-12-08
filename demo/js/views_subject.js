@@ -606,6 +606,7 @@ function picturesPanel(data, s, readOnly) {
   const checks = data.reviews.filter((r) => mine.some((m) => m.path === r.image || (r.image && m.path.endsWith(r.image))));
   const gate = s.actions.includes("body") ? data.gates.body : null;
   const emptyWords = s.needs.includes("clips") ? "No animations on this step yet."
+    : s.needs.includes("panels") ? "No panel pictures on this step yet."
     : s.kind !== "pictures" && s.actions.includes("sound") ? "No sounds on this step yet."
     : "No pictures on this step yet.";
   return h("div", {},
