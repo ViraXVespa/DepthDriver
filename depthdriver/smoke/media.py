@@ -92,7 +92,11 @@ def _clay_render(points: np.ndarray, faces: np.ndarray, to_viewer: np.ndarray,
     draw = ImageDraw.Draw(img)
     for i in np.argsort(tri_depth):
         g = int(60 + 165 * float(shade[i]))
-        draw.polygon([tuple(p) for p in tris[i]], fill=(g, g, g))
+        # The edge is drawn a step darker than the face: on a boxy or
+        # coplanar stretch the flat shade alone reads as one slab, and
+        # the reviewing model needs the faces told apart to read form.
+        draw.polygon([tuple(p) for p in tris[i]], fill=(g, g, g),
+                     outline=(max(0, g - 45),) * 3)
     return img
 
 
@@ -239,7 +243,9 @@ def _spectrogram(samples: np.ndarray, rate: int, width: int, height: int) -> Ima
     # white, not — as a peak-relative scale would paint it — black.
     db = 20.0 * np.log10(mag / (win / 4.0) + 1e-9)
     level = np.clip((db + 60.0) / 60.0, 0.0, 1.0)
-    grey = Image.fromarray((255 * (1.0 - level)).astype(np.uint8), mode="L")
+    # The FFT's rows run low-to-high pitch top to bottom; the picture
+    # promises low pitches at the bottom, so the rows are flipped.
+    grey = Image.fromarray((255 * (1.0 - level))[::-1].astype(np.uint8), mode="L")
     return grey.resize((width, height), Image.BILINEAR).convert("RGB")
 
 
@@ -274,12 +280,12 @@ def audio_picture(path: Path, out: Path) -> Path:
         draw.line([(16 + x, mid - hi * (mid - top)), (16 + x, mid - lo * (mid - top))],
                   fill=(30, 60, 140))
     draw.line([(16, mid), (width - 16, mid)], fill=(190, 190, 190))
-    draw.text((16, bottom + 4), "Waveform — how loud, over time", fill=(20, 20, 20), font=small)
+    draw.text((16, bottom + 4), "Waveform: how loud, over time", fill=(20, 20, 20), font=small)
     draw.text((width - 16, bottom + 4), f"{seconds:.1f} s", fill=(20, 20, 20), font=small, anchor="ra")
     # Spectrogram under it, sharing the time axis.
     spec_top = 348
     img.paste(_spectrogram(samples, rate, width - 32, height - spec_top - 28), (16, spec_top))
-    draw.text((16, height - 24), "Spectrogram — pitch content over time, low pitches at the bottom, "
+    draw.text((16, height - 24), "Spectrogram: pitch content over time, low pitches at the bottom, "
                                  "loud drawn dark", fill=(20, 20, 20), font=small)
     out.parent.mkdir(parents=True, exist_ok=True)
     img.save(out)
