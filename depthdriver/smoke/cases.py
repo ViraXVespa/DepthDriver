@@ -154,7 +154,13 @@ ZIMAGE_CONTROL_PROMPT = ("A cartoon man with skin tones and brown hair, wearing 
 # A/B proof (live, 2026-12-07, same seed and words) is the steering
 # evidence: with the reference the output sits in the card's flat
 # shapes and palette; without it the same words land as the model's
-# own shaded rendition.
+# own shaded rendition. SDXL Turbo joined the group on its own A/B
+# proof (live, 2026-12-07, seed 777): without a reference it scattered
+# shadowed shapes across a textured ground; with the card through the
+# same adapter chain it produced flat, clean-edged shapes in the
+# card's palette, echoing its layout — the distilled model's four
+# unguided passes steer fine, correcting the assumption recorded when
+# the SD stills were wired (issue #301).
 SD_REFERENCE_PROMPT = ("Flat coloured shapes on a plain green background — a red square, "
                        "a blue circle, a yellow triangle and a purple rectangle — in the "
                        "flat, bold style of the reference picture, flat colours, simple "
@@ -223,6 +229,7 @@ _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
                  "zimage-turbo": ZIMAGE_CONTROL_PROMPT,
                  "sdxl": SD_REFERENCE_PROMPT,
                  "sd15": SD_REFERENCE_PROMPT,
+                 "sdxl-turbo": SD_REFERENCE_PROMPT,
                  **{wid: REPAINT_PROMPT for wid in REPAINT_EDITS}}
 
 # Per-workflow judges, where a kind's usual judge does not fit what the
@@ -362,6 +369,13 @@ _WORKFLOW_SCENARIO = {
              "those colours on the green background, visibly in the reference's "
              "flat, bold manner, with nothing extra in the picture."),
     "sd15": ("A reference-steered generation test: the setup was given the prompt "
+             "below and the attached test card — a red square, a blue circle, a "
+             "yellow triangle and a purple rectangle on a green background — as a "
+             "reference picture, fed through IPAdapter so the result follows the "
+             "reference. A successful result is a flat picture of those shapes in "
+             "those colours on the green background, visibly in the reference's "
+             "flat, bold manner, with nothing extra in the picture."),
+    "sdxl-turbo": ("A reference-steered generation test: the setup was given the prompt "
              "below and the attached test card — a red square, a blue circle, a "
              "yellow triangle and a purple rectangle on a green background — as a "
              "reference picture, fed through IPAdapter so the result follows the "
@@ -554,7 +568,7 @@ def _workflow_case(w: dict, decl: dict) -> Case:
         # pose and placement the Fun ControlNet holds the generation
         # to — so the case feeds it even though the kind is still.
         run["pictures"] = ["silhouette"]
-    if w["id"] in ("sdxl", "sd15"):
+    if w["id"] in ("sdxl", "sd15", "sdxl-turbo"):
         # A reference-steered still: its reference is the test card —
         # the flat shapes and colours the IPAdapter chain steers the
         # generation toward — so the case feeds it even though the

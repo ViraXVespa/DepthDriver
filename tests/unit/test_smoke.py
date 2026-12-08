@@ -175,7 +175,7 @@ class DerivationTests(unittest.TestCase):
                 continue  # Krea's edit describes its target picture; see below
             if case.workflows[0] == "zimage-turbo":
                 continue  # Z-Image's still describes its control figure; see below
-            if case.workflows[0] in ("sdxl", "sd15"):
+            if case.workflows[0] in ("sdxl", "sd15", "sdxl-turbo"):
                 continue  # the SD stills name their reference's shapes; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
@@ -1086,7 +1086,7 @@ class LedgerCoverageTests(unittest.TestCase):
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
         stills = [r for r in cov["workflows"] if r["kind"] == "still"
-                  and r["id"] not in ("zimage-turbo", "sdxl", "sd15")]
+                  and r["id"] not in ("zimage-turbo", "sdxl", "sd15", "sdxl-turbo")]
         self.assertGreater(len(stills), 1)
         self.assertTrue(all(r["ask"] == stills[0]["ask"] for r in stills))
         self.assertEqual(stills[0]["ask"]["prompt"], cases_mod.STILL_PROMPT)
@@ -1103,12 +1103,13 @@ class LedgerCoverageTests(unittest.TestCase):
         # their reference is the test card through IPAdapter, so their
         # shared ask names the card's shapes and their rows carry the
         # card they are fed.
-        for wid in ("sdxl", "sd15"):
+        for wid in ("sdxl", "sd15", "sdxl-turbo"):
             sd = rows[wid]["ask"]
             self.assertEqual(sd["prompt"], cases_mod.SD_REFERENCE_PROMPT)
             self.assertEqual(sd["pictures"], ["card"])
             self.assertNotEqual(sd, stills[0]["ask"])
         self.assertEqual(rows["sdxl"]["ask"], rows["sd15"]["ask"])
+        self.assertEqual(rows["sdxl"]["ask"], rows["sdxl-turbo"]["ask"])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
         # The edit kind carries three asks, one per mechanism: the
