@@ -79,7 +79,9 @@ export async function picture({ params, query }) {
       h("div", { class: "bar", style: { marginTop: "6px" } }, h("div", { style: { width: `${Math.round((100 * approvedN) / pics.length)}%` } }))) : null,
     h("div", { class: "pic-layout" },
       h("div", { class: "pic-main" }, mediaWrap,
-        h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer picture"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older picture")),
+        // With one picture there is nothing to navigate to: the buttons
+        // would only be no-ops, so the row is not rendered (audit F12).
+        pics.length > 1 ? h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer picture"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older picture")) : null,
         refImg && pic.kind === "still" ? h("details", { class: "card" }, h("summary", {}, "Compare with the reference"), h("div", { class: "compare" }, h("img", { src: fileUrl(pic.path, pic.mtime) }), h("img", { src: fileUrl(refImg) }))) : null),
       h("div", { class: "pic-rail" },
         asksView ? h("div", {}, h("p", { class: "small muted" }, "Which side does it show?"), viewSeg) : null,

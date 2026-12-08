@@ -17,8 +17,29 @@ export function h(tag, attrs, ...kids) {
 }
 
 let toastTimer = 0;
+let toastAt = 0;
+let toastHash = "";
+export function dismissToast() {
+  const t = document.getElementById("toast");
+  if (!t) return;
+  clearTimeout(toastTimer);
+  t.classList.remove("show");
+  const view = document.getElementById("view");
+  if (view) view.style.paddingTop = "";
+}
+// A toast belongs to the screen that raised it. Navigating somewhere else
+// once it has had its moment dismisses it, so a message about another
+// screen never greets the picture screen (audit F14); a toast fired by the
+// very action that caused the navigation (under a second old) rides along,
+// and a same-page refresh (same hash) never touches it.
+window.addEventListener("hashchange", () => {
+  if (toastAt && location.hash !== toastHash && Date.now() - toastAt > 800) dismissToast();
+});
+
 export function toast(msg, ms = 2200) {
   const t = document.getElementById("toast");
+  toastAt = Date.now();
+  toastHash = location.hash;
   t.textContent = msg;
   t.classList.add("show");
   // The toast floats over the top of the page. While it is up, the page makes
@@ -101,6 +122,8 @@ export function holdable(el, onHold, onTap) {
   return el;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 export function when(ts) {
   if (!ts) return "";
   const d = typeof ts === "number" ? new Date(ts * 1000) : new Date(ts);
@@ -109,7 +132,9 @@ export function when(ts) {
   if (s < 60) return "just now";
   if (s < 3600) return Math.round(s / 60) + " min ago";
   if (s < 86400) return Math.round(s / 3600) + " h ago";
-  return d.toLocaleDateString();
+  // Spelled out, never a locale's all-numeric form: "12/6/2026" reads as two
+  // different days on different sides of the Atlantic (audit F13).
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 export function basename(p) { return String(p || "").split("/").pop(); }
