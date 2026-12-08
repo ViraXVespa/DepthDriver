@@ -120,12 +120,20 @@ function runForm(data, draw) {
     toast("Benchmark batch started — this page follows it.");
     draw();
   };
+  // The button and the running count sit above the checklist: choosing three
+  // setups out of forty used to mean scrolling the whole list to act, with
+  // no count of what was ticked (audit F11).
+  const chosen = h("span", { class: "small" }, "");
+  const recount = () => { chosen.textContent = `${checks.filter((b) => b.checked).length} of ${checks.length} setups chosen`; };
+  for (const b of checks) b.addEventListener("change", recount);
+  recount();
   return h("section", { class: "card" },
     h("h3", {}, "Run a batch"),
     ...(run.error ? [h("p", { class: "muted" }, `The last batch stopped: ${run.error}`)] : []),
-    h("div", {}, ...boxes),
     h("div", {}, ...taskBoxes),
-    h("button", { class: "btn", onclick: start }, "Run the batch"));
+    h("div", { class: "row between", style: { margin: "10px 0" } }, chosen,
+      h("button", { class: "btn", onclick: start }, "Run the batch")),
+    h("div", {}, ...boxes));
 }
 
 function benchPage(data, draw) {
