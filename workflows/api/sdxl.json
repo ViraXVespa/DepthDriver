@@ -21,6 +21,43 @@
    "vae_name": "sdxl-vae-fp16-fix.safetensors"
   }
  },
+ "20": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "dd-input.png"
+  }
+ },
+ "21": {
+  "class_type": "IPAdapterUnifiedLoader",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "preset": "PLUS (high strength)"
+  }
+ },
+ "22": {
+  "class_type": "IPAdapter",
+  "inputs": {
+   "end_at": 1.0,
+   "image": [
+    "20",
+    0
+   ],
+   "ipadapter": [
+    "21",
+    1
+   ],
+   "model": [
+    "1",
+    0
+   ],
+   "start_at": 0.0,
+   "weight": 0.8,
+   "weight_type": "standard"
+  }
+ },
  "5": {
   "class_type": "EmptyLatentImage",
   "inputs": {
@@ -59,7 +96,7 @@
     0
    ],
    "model": [
-    "1",
+    "22",
     0
    ],
    "negative": [
