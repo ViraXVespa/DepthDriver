@@ -231,13 +231,27 @@ class SavedWorkflows(unittest.TestCase):
             self.assertFalse([n for n in api.values() if n["class_type"] == "LoadImage"], f"{w['id']}: unfilled picture kept")
 
     def test_saved_files_are_empty(self):
+        # The words a text encoder performs — its text, tags or lyrics —
+        # are saved empty in every workflow file: a run fills them, and
+        # words saved in the file would leak into every generation.
+        # Settings saved on the same node are not words: ACE-Step 1.5's
+        # encoder carries its time signature, language and key as
+        # selections, the way a sampler carries its sampler's name.
+        performed = {"text", "tags", "lyrics"}
         for path in WF.rglob("*.json"):
             if path.parent == WF / "api":
                 continue  # generated API-format variants, not saved UI files (test_workflow_variants)
             doc = json.loads(path.read_text())
             for node in doc["nodes"]:
-                if "TextEncode" in node["type"]:
-                    self.assertFalse([v for v in node["widgets_values"] if isinstance(v, str) and v.strip()], path.name)
+                if "TextEncode" not in node["type"]:
+                    continue
+                names = [i["widget"]["name"] for i in node.get("inputs") or [] if i.get("widget")]
+                values = node["widgets_values"]
+                if len(names) != len(values):
+                    names = ["text"] * len(values)  # unnamed widgets: every string counts as words
+                for name, value in zip(names, values):
+                    if name in performed and isinstance(value, str):
+                        self.assertFalse(value.strip(), f"{path.name}: {name} saved with words in it")
 
     def test_catalog_inputs_match_the_files(self):
         for w in catalog.workflows():

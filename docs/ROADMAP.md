@@ -6,12 +6,12 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**127 of 128 pieces of work are done (99%).**
+**128 of 129 pieces of work are done (99%).**
 
 ████████████████████ 99%
 
 - Spec items: 54 of 55 done (1 open).
-- Workflows: 35 of 35 saved.
+- Workflows: 36 of 36 saved.
 - Actions: 38 of 38 wired.
 
 | Milestone | Brings | State | Progress |
@@ -24,7 +24,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | ██████████ 14 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
 | M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
-| M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 8 of 8 done |
+| M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 9 of 9 done |
 | M9 | Switch-over for existing users | Planned | — |
 
 ## What remains (1)
@@ -35,7 +35,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 1. **Scene-native decision points (decisions in a story scene's script)** — no hardware needed (`scene-decisions`, roadmap only, medium priority, area: foundations): Designed in docs/design/dialogue-choices.md (issue #318), as the "Decisions in story scenes" section; the build is issue #331. A story scene whose beat IS a decision: the story-scene type's script step gains `decisions` and `options` tables in exactly the shape the npc dialog step's tables take, beside the beats table, and the beats table gains a `decision` column (a beat naming a decision is that decision point — the beat is the anchor, where a dialog decision anchors by its `after` line) and a `when` column (beats after a decision gate on what was picked by naming a condition, the way lines do). Options carry the dialog extras (check, consequence, icon) unchanged, and an option's text key derives from the scene, decision and option ids, never authored. `dd check` judges the scene tables with the same validator that judges dialog tables, widened to the script section, plus the scene rules in plain words: a beat naming a decision the scene does not declare; a decision no beat names (never offered); a decision named by two beats; a decision beat that also carries lines. The picked leaf resolves scene decisions through the same index — one leaf, no second dialect: {picked: {subject: story-scene/<id>, decision, option}}. Export rides the contract unchanged: the tables are script-section data carried verbatim, no version bump, no new lifted key. DepthDriver authors the structure; presenting the options over the panel, taking and recording the pick, skipping beats whose `when` fails and evaluating every condition stay the game's, as everywhere. The vocabulary is decision / option / picked (Vira, 2026-12-07).
 
-## What's done (127)
+## What's done (128)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -163,11 +163,12 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Make the worn pictures** (`overlay`, action)
 - [x] **Probe the rigger** (`rig`, action)
 
-### M8 (8)
+### M8 (9)
 
 - [x] **Preview, first version** (`preview-v1`)
 - [x] **Studio audio review (audition + approve/mark)** (`studio-audio-review`)
 - [x] **Sound effect (Stable Audio)** (`stable-audio-3`, workflow, audio)
+- [x] **Music and ambience (ACE-Step 1.5 Turbo)** (`ace-step-1.5-turbo`, workflow, audio)
 - [x] **Bring in outside art** (`ingest`, action)
 - [x] **Preview in the game** (`preview`, action)
 - [x] **Preview run in the game** (`preview-run`, action)
