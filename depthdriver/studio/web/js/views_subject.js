@@ -155,7 +155,9 @@ function stepRow(sid, s, i) {
   const row = h("a", { class: "item step-row" + (locked ? " locked" : ""), href: `#/s/${sid}/step/${s.id}` },
     h("span", { class: "num st-" + (locked ? "locked" : s.status) }, s.status === "done" ? "✓" : String(i + 1)),
     h("div", { class: "grow" }, h("b", {}, s.label),
-      h("small", {}, s.status === "bypassed" ? "Switched off on this subject" : locked ? `Finish ${s.blocked_by_label} first` : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
+      // A locked row's chip already says "Locked"; why it is locked is said
+      // once, under the Steps heading, not on every locked row (audit F10).
+      h("small", {}, s.status === "bypassed" ? "Switched off on this subject" : locked ? "" : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
     s.preview ? h("img", { class: "step-thumb", src: fileUrl(s.preview), alt: "", loading: "lazy" }) : null,
     s.job ? h("span", { class: "badge running" }, "Running") : statusChip(s));
   // A long press offers Edit to this step; a normal tap still opens it.
@@ -395,7 +397,11 @@ export async function subject({ params }) {
     seg,
     panel("art",
       h("div", { class: "art-cols" },
-        h("div", {}, previewToggle(sid, chain_info), h("h3", {}, "Steps"), ...stageGroups(sid, steps)),
+        h("div", {}, previewToggle(sid, chain_info), h("h3", {}, "Steps"),
+          steps.some((x) => !x.available && x.status !== "done" && x.status !== "bypassed")
+            ? h("p", { class: "small muted" }, `Steps unlock in order — finish ${steps.find((x) => x.status !== "done" && x.available)?.label || "the step above"} to open the rest.`)
+            : null,
+          ...stageGroups(sid, steps)),
         h("div", {},
           unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
             h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,

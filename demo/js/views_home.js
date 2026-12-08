@@ -50,7 +50,7 @@ async function needsYou(list) {
         () => openEditSheet(doc.name, st.label, stepHref)));
     }
     const loose = r.data.stills.filter((x) => !x.step && x.state === "pending").length;
-    if (loose) { covered.add(doc.id); rows.push(holdable(h("a", { class: "item", href: `#/s/${doc.id}` }, h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${loose} picture${loose === 1 ? "" : "s"} not on a step`))),
+    if (loose) { covered.add(doc.id); rows.push(holdable(h("a", { class: "item", href: `#/s/${doc.id}` }, h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${loose} picture${loose === 1 ? "" : "s"} to put on a step — tap to open the subject and file ${loose === 1 ? "it" : "them"}`))),
       () => openEditSheet(doc.name, "Pictures not on a step yet", `#/s/${doc.id}`))); }
   }
   return { rows, covered };
@@ -639,9 +639,11 @@ export async function coverage({ query }) {
   function drawHead() {
     const done = cov.slots - cov.open;
     head.replaceChildren(h("div", { class: "card" },
-      h("div", { class: "row between" }, h("b", {}, `${done} of ${cov.slots} game slots done`), cov.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
-      h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${cov.slots ? (100 * done) / cov.slots : 0}%` } })),
-      h("p", { class: "small muted" }, "A slot is something the game uses today. It is done when one made here is sent to the game. Tap one to open or start it.")));
+      h("div", { class: "row between" }, h("b", {}, cov.slots ? `${done} of ${cov.slots} game slots done` : "No game slots yet"), cov.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
+      cov.slots ? h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${(100 * done) / cov.slots}%` } })) : null,
+      h("p", { class: "small muted" }, cov.slots
+        ? "A slot is something the game uses today. It is done when one made here is sent to the game. Tap one to open or start it."
+        : "A slot is something the game uses — a character, a place, a sound — that the studio can make and send back. This game has not named any slots yet: the game names them in its settings file on the PC (depthdriver.toml, the coverage list). Until it does, there is nothing for Coverage to track — everything you make from Home works as usual.")));
   }
   function drawChips() {
     chips.replaceChildren(...["", ...types].map((t) => h("button", { class: "chip" + (t === filter ? " link" : ""), onclick: () => { filter = t; drawChips(); draw(); } },
@@ -653,8 +655,7 @@ export async function coverage({ query }) {
       class: "item", href: s.subject ? `#/s/${s.id}` : `#/new/${s.type}?name=${encodeURIComponent(s.id)}&id=${encodeURIComponent(s.id)}`,
     }, h("div", { class: "grow" }, h("b", {}, human(s.id)), h("small", {}, human(s.type))),
       s.subject ? h("span", { class: "badge pending" }, "In progress") : h("span", { class: "badge" }, "Start"))),
-    rows.length > 300 ? h("p", { class: "muted" }, `${rows.length - 300} more; search to narrow.`) : null,
-    !cov.slots ? h("p", { class: "muted" }, "No game slots found. The game's settings list where to look.") : null].filter(Boolean));
+    rows.length > 300 ? h("p", { class: "muted" }, `${rows.length - 300} more; search to narrow.`) : null].filter(Boolean));
   }
   // The live beat: slots fill in as subjects are sent to the game, so the
   // counts and the list re-read while the page sits open. Only the counts

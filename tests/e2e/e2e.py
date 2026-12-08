@@ -720,7 +720,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def coverage():
         go("/coverage")
-        pg.wait_for_selector("text=game slots done")
+        # The header reads "N of M game slots done", or "No game slots yet"
+        # on a game that has named none (the starter game is one).
+        pg.wait_for_selector("text=game slots")
         shot("23-coverage-slots", full=True)
         go("/build")
         pg.wait_for_selector("text=Missing actions")
