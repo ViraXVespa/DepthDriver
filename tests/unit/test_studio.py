@@ -637,6 +637,88 @@ class PanelArt(unittest.TestCase):
         self.assertNotIn(portrait, self.fake.uploaded[before:])
         self.assertNotIn("note", job["result"]["used"][0])
 
+    def test_cast_feed_lends_the_newest_approved_picture(self):
+        """With two approved pictures, the panel borrows the newest one —
+        the subject's current identity picture (in the pipeline, the
+        portrait approved after the body sheet) — not the first picture
+        they ever approved (issue #229: the pick read the stills list
+        backwards, so the feed lent the oldest approved picture)."""
+        import os
+        sid = self._cast_scene(self.w, self.PANELS, [self.RECEPTIONIST])
+        first = self._approved_picture(self.w, "guild-receptionist")
+        first_row = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                         if s.get("state") == "approved")
+        job = self._job("guild-receptionist", "generate", "body", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        newer = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                     if s.get("state") == "pending")
+        self.assertEqual(self.w.judge("guild-receptionist", newer["path"], "approved"), 200)
+        newer_row = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                         if s["path"] == newer["path"])
+        second = Path(newer_row.get("kept") or newer_row["path"]).name
+        self.assertNotEqual(first, second)
+        # Make the ordering the stills list sorts by unmistakable.
+        old = self.root / first_row["path"]
+        os.utime(old, (1_000_000_000, 1_000_000_000))
+        before = len(self.fake.uploaded)
+        job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        fed = self.fake.uploaded[before:]
+        self.assertIn(second, fed)        # the newest approved picture goes in
+        self.assertNotIn(first, fed)      # not the first one they ever approved
+
+    def test_cast_feed_prefers_the_portrait_over_a_newer_body_picture(self):
+        """The borrowed picture is the cast member's portrait when they
+        have one approved — even when a body picture was approved after
+        it (issue #229's live proof: a design sheet fed to a panel
+        redraws the sheet; the portrait steers the person)."""
+        import os
+        sid = self._cast_scene(self.w, self.PANELS, [self.RECEPTIONIST])
+        body_first = self._approved_picture(self.w, "guild-receptionist")
+        # A portrait picture arrives (a copy of the body picture's file
+        # under a portrait name, the way a made picture lands in the gen
+        # folder) and is approved. The approval is recorded straight into
+        # the subject's record, in the shape the judge endpoint writes:
+        # judging it through the endpoint would refuse — the portrait
+        # step is gated behind a finished body step, and finishing that
+        # is the mesh pipeline, not what this test is about. In the real
+        # pipeline the portrait is approved after the body is finished,
+        # which is the state recorded here.
+        row = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                   if s.get("state") == "approved")
+        portrait_rel = "depthdriver/wip/gen/guild-receptionist-portrait_00001_.png"
+        (self.root / portrait_rel).write_bytes((self.root / row["path"]).read_bytes())
+        doc = self.api.b.store.load("guild-receptionist")
+        doc.setdefault("studio", {}).setdefault("approvals", {})[portrait_rel] = {
+            "state": "approved", "step": "portrait"}
+        self.api.b.store.save(doc)
+        prow = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                    if s["path"] == portrait_rel)
+        self.assertEqual(prow.get("step"), "portrait")
+        self.assertEqual(prow.get("state"), "approved")
+        portrait_name = Path(prow.get("kept") or prow["path"]).name
+        # A newer body picture is approved after the portrait.
+        job = self._job("guild-receptionist", "generate", "body", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        newer = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                     if s.get("state") == "pending")
+        self.assertEqual(self.w.judge("guild-receptionist", newer["path"], "approved"), 200)
+        nrow = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                    if s["path"] == newer["path"])
+        newer_name = Path(nrow.get("kept") or nrow["path"]).name
+        # Make the ordering the stills list sorts by unmistakable: the
+        # portrait's file sits between the two body pictures in time.
+        os.utime(self.root / row["path"], (1_000_000_000, 1_000_000_000))
+        os.utime(self.root / portrait_rel, (1_100_000_000, 1_100_000_000))
+        os.utime(self.root / newer["path"], (1_200_000_000, 1_200_000_000))
+        before = len(self.fake.uploaded)
+        job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        fed = self.fake.uploaded[before:]
+        self.assertIn(portrait_name, fed)     # the portrait goes in
+        self.assertNotIn(newer_name, fed)     # not the newer body picture
+        self.assertNotIn(body_first, fed)     # and not the first one either
+
     def test_cast_without_an_approved_picture_lends_nothing(self):
         sid = self._cast_scene(self.w, self.PANELS, [self.RECEPTIONIST])  # words but no picture yet
         before = len(self.fake.uploaded)
