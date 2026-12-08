@@ -460,9 +460,10 @@ class SimBackend(Backend):
             extra["layer"] = layer
         if args.get("view"):
             extra["view_for"] = str(args["view"])
-        return {"ok": True, "added": self.register(sid, made, job, extra=extra or None,
-                                                    extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
-                "used": used, "tuned": bool(made) and "tuned" in made[0].name, "simulated": True}
+        return {"ok": True, "outs": [self.rel(p) for p in made],
+                "added": self.register(sid, made, job, extra=extra or None,
+                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                "used": used, "simulated": True}
 
     def _sim_variant(self, job: Job, sid: str, args: dict) -> dict:
         panel, layer = self._sim_panel(job, sid, args)
@@ -479,8 +480,9 @@ class SimBackend(Backend):
             extra["layer"] = layer
         if args.get("view"):
             extra["view_for"] = str(args["view"])
-        return {"ok": True, "added": self.register(sid, made, job, extra=extra or None,
-                                                    extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+        return {"ok": True, "outs": [self.rel(p) for p in made],
+                "added": self.register(sid, made, job, extra=extra or None,
+                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used, "simulated": True}
 
     def _sim_icon(self, job: Job, sid: str, args: dict) -> dict:
@@ -684,10 +686,29 @@ class SimBackend(Backend):
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", "preview")], job), "simulated": True}
 
     def _sim_preview_run(self, job: Job, sid: str, args: dict) -> dict:
+        """The practice film, in the real result's shape: the changed
+        picture is picked the shared way (_pick_changed), the film is
+        the preview driver's own length (its frame count at its rate),
+        and the result carries the same keys the real run's does — the
+        golden check (docs/GOLDEN.md) holds the two to one contract."""
+        from depthdriver.clip import edit as clip_edit
+        from depthdriver.drivers import preview_run as preview_driver
+
         self._step(job, "Copy of the game, pack, launch, capture", 50, 1.5)
+        doc = self._load(sid)
+        rows = [r for r in self.stills(doc) if r.get("kind") == "still"]
+        pool = [r for r in rows if r.get("cmd") != "preview"]
+        picked = self._pick_changed(doc, args, rows, pool)
+        view = self._still_view(picked) or "front"
         dest = fakes.film_mp4(self._gen(f"{sid}-sim-preview-run-{job.id[:6]}.mp4"),
-                              label=sid, seed=self._still_seed(job, "preview-run"))
-        return {"ok": True, "video": self.rel(dest),
+                              label=sid, seed=self._still_seed(job, "preview-run"),
+                              frames=preview_driver.FRAMES)
+        if dest.suffix == ".mp4":
+            seconds = round(float(clip_edit.info(dest)["sec"]), 1)
+        else:  # no ffmpeg here: the poster stands in for the film
+            seconds = round(preview_driver.FRAMES / preview_driver.FPS, 1)
+        return {"ok": True, "video": self.rel(dest), "after": picked["path"], "view": view,
+                "seconds": seconds,
                 "added": self.register(sid, [dest], job), "simulated": True}
 
     def _sim_export(self, job: Job, sid: str, args: dict) -> dict:

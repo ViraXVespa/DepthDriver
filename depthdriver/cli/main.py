@@ -611,6 +611,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_bench_parser(sub)
     from depthdriver.sizes.cli import add_parser as add_sizes_parser
     add_sizes_parser(sub)
+    from depthdriver.golden.cli import add_parser as add_golden_parser
+    add_golden_parser(sub)
     from depthdriver.ingest import add_parser as add_ingest_parser
     add_ingest_parser(sub)
     from depthdriver.glyphs import add_parser as add_glyphs_parser
