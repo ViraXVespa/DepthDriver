@@ -370,32 +370,42 @@ function modelPicker(onChange) {
       const pick = (reg.picks || {})[kind] || {};
       const picked = pick.id ? reg.setups[pick.id] : null;
       const tooBig = picked && (picked.fit || {}).state === "too_big";
+      const rowFor = ([id, st]) => {
+        const isPicked = pick.id === id;
+        const suggested = !!((pack && pack.suggests && pack.suggests[kind]) || []).includes(id);
+        return h("div", { class: "item", "data-workflow": id },
+          h("div", { class: "grow" }, h("b", {}, st.label),
+            // Saved is the usual state, so the row only speaks when a setup
+            // is NOT saved yet; the fit words are the part that differs.
+            h("small", {}, [(st.fit || {}).words, st.file_state === "missing" ? "not saved yet" : null].filter(Boolean).join(" - ")),
+            h("div", { class: "row", style: { marginTop: "6px" } },
+              markChipButton({ scope: "workflows", key: id, title: st.label, about: st.models || "", onChange }),
+              smokeBadge(st),
+              suggested ? h("span", { class: "small muted" }, `Suggested by ${pack.label}`) : null)),
+          isPicked ? h("span", { class: "chip fit-fits" }, "Picked")
+            : h("button", { class: "btn", onclick: async (ev) => {
+              ev.currentTarget.disabled = true;
+              const res = await post("/models", { kind, workflow: id });
+              if (!res.ok) { toast((res.data && res.data.error) || "Could not pick that setup."); ev.currentTarget.disabled = false; return; }
+              app.info.registry = res.data.registry;
+              toast(`Picked ${st.label} for ${(SETUP_KIND[kind] || kind).toLowerCase()}`);
+              await loadInfo();
+              onChange();
+            } }, "Pick"));
+      };
+      // The picked row stays on show; the rest fold behind one line, so a
+      // kind with nine setups reads as its pick plus a count (audit F7).
+      // With nothing picked, choosing is the task, so every row stays out.
+      const others = rows.filter(([id]) => id !== pick.id);
       return h("section", { class: "card", "data-kind": kind },
         h("div", { class: "row between" }, h("b", {}, SETUP_KIND[kind] || human(kind)),
           picked ? h("span", { class: "small" }, `Picked: ${picked.label} (${PICK_BY[pick.by] || pick.by || ""})`) : null),
         picked ? h("p", { class: "small" }, (picked.fit || {}).words || "") : null,
         tooBig ? h("p", { class: "small" }, "Too big for this PC. The game still uses this pick — it may run out of memory.") : null,
-        h("div", { class: "list" }, rows.map(([id, st]) => {
-          const isPicked = pick.id === id;
-          const suggested = !!((pack && pack.suggests && pack.suggests[kind]) || []).includes(id);
-          return h("div", { class: "item", "data-workflow": id },
-            h("div", { class: "grow" }, h("b", {}, st.label),
-              h("small", {}, [(st.fit || {}).words, st.file_state === "missing" ? "not saved yet" : "saved"].filter(Boolean).join(" - ")),
-              h("div", { class: "row", style: { marginTop: "6px" } },
-                markChipButton({ scope: "workflows", key: id, title: st.label, about: st.models || "", onChange }),
-                smokeBadge(st),
-                suggested ? h("span", { class: "small muted" }, `Suggested by ${pack.label}`) : null)),
-            isPicked ? h("span", { class: "chip fit-fits" }, "Picked")
-              : h("button", { class: "btn", onclick: async (ev) => {
-                ev.currentTarget.disabled = true;
-                const res = await post("/models", { kind, workflow: id });
-                if (!res.ok) { toast((res.data && res.data.error) || "Could not pick that setup."); ev.currentTarget.disabled = false; return; }
-                app.info.registry = res.data.registry;
-                toast(`Picked ${st.label} for ${(SETUP_KIND[kind] || kind).toLowerCase()}`);
-                await loadInfo();
-                onChange();
-              } }, "Pick"));
-        })),
+        h("div", { class: "list" }, picked ? rows.filter(([id]) => id === pick.id).map(rowFor) : rows.map(rowFor)),
+        picked && others.length ? h("details", { class: "more-setups" },
+          h("summary", {}, `${others.length} more setup${others.length === 1 ? "" : "s"}`),
+          h("div", { class: "list" }, others.map(rowFor))) : null,
         pick.by === "game" ? h("button", { class: "btn ghost full", onclick: async (ev) => {
           ev.currentTarget.disabled = true;
           const res = await post("/models", { kind, workflow: "" });
