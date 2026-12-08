@@ -269,6 +269,8 @@ export async function action({ params, query }) {
     firstMissingClip: clips.find((c) => !data.stills.some((x) => x.step === stepId && x.clip === c && x.state === "approved")) || "",
     panels,
     firstMissingPanel,
+    views: stepData.views || [],
+    firstMissingView: ((stepData.views || []).find((v) => v && v.id && !data.stills.some((x) => x.step === stepId && x.view_for === v.id && x.state === "approved")) || {}).id || "",
     pools: { still: pool("still"), mesh: pool("glb") },
     wip: app.info.wip_root, subject: sid, stamp: Date.now().toString(36),
   });

@@ -1,0 +1,6 @@
+# Default prompt for building / views. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: place
+prompt: A full-frame view of this place, seen straight on, no characters in the foreground, no text, no border.
+negative: text, letters, watermark, border, frame, characters, crowd, collage
+model: klein-base-4b

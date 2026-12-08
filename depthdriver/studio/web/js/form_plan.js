@@ -57,6 +57,15 @@ function planField(f, ctx) {
     p = { ...base, control: "choice", label,
       options: panels.map((x) => ({ value: x.value, label: x.label || word(x.value) })),
       value: panels.some((x) => x.value === ctx.firstMissingPanel) ? ctx.firstMissingPanel : "" };
+  } else if (f.kind === "view") {
+    // A step's declared views (a building's linked exterior/interior set):
+    // the picker exists only where the step declares views — anywhere else
+    // the field is not asked at all, so a universal action stays clean.
+    const views = (ctx.views || []).filter((v) => v && String(v.id || "").trim());
+    if (!views.length) return { ...base, control: "none", group: "hidden", value: undefined };
+    p = { ...base, control: "choice", label,
+      options: views.map((v) => ({ value: String(v.id), label: v.role ? `${word(v.id)} (${word(v.role)})` : word(v.id) })),
+      value: views.some((v) => String(v.id) === String(ctx.firstMissingView || "")) ? String(ctx.firstMissingView) : "" };
   } else if (f.kind === "path" || f.kind === "str") {
     p = { ...base, control: "text", label: f.label + (f.required ? " (needed)" : ""),
       value: expandTemplate(start(f, ctx), ctx), placeholder: "" };
@@ -80,7 +89,7 @@ export function planForm(fields, ctx = {}) {
 export function missingMessage(fields, args) {
   const missing = (fields || []).filter((f) => f.required && !f.fill && !args[f.name]);
   if (!missing.length) return null;
-  if (missing.some((f) => ["still", "glb", "choice", "clip"].includes(f.kind))) return "Pick one first.";
+  if (missing.some((f) => ["still", "glb", "choice", "clip", "view"].includes(f.kind))) return "Pick one first.";
   if (missing.some((f) => f.kind === "role")) return "Pick what to check it against.";
   if (missing.some((f) => f.kind === "text")) return `Fill in ${missing.filter((f) => f.kind === "text").map((f) => f.label.toLowerCase()).join(" and ")}.`;
   return "Something is missing. Open Details.";

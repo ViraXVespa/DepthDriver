@@ -118,6 +118,9 @@ class Walk:
         if "panels" in row["needs"]:
             for prow in data.get("panels") or []:
                 self.run(sid, "generate", step, {"panel": prow["id"], "count": 1})
+        if "views" in row["needs"]:
+            for view in data.get("views") or []:
+                self.run(sid, "generate", step, {"view": view["id"]})
         for s in self.pics(sid, step):
             if s["state"] == "pending":
                 self.judge(sid, s["path"], "approved")
