@@ -1216,6 +1216,7 @@ items:
 - id: scene-decisions
   title: Scene-native decision points (decisions in a story scene's script)
   needs: none
+  status: done
   area: foundations
   priority: medium
   want: >-

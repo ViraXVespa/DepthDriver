@@ -134,7 +134,7 @@ class TemplateShape(unittest.TestCase):
         self.assertEqual(beats["kind"], "table")
         self.assertTrue(beats["required"])
         self.assertEqual([c["key"] for c in beats["columns"]],
-                         ["panel", "speaker", "player", "lines", "variant"])
+                         ["panel", "speaker", "player", "lines", "decision", "when", "variant"])
         speaker = next(c for c in beats["columns"] if c["key"] == "speaker")
         self.assertEqual(speaker["kind"], "subject")
         self.assertEqual(speaker["of"], ["character", "npc"])
