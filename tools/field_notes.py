@@ -11,11 +11,11 @@ note that matches the work in front of them without opening the YAML raw:
     python tools/field_notes.py practice/traps --digest   # that note's headings, with line numbers
     python tools/field_notes.py --digest         # every note's read-when and section count
 
-The pattern follows GameRight's (WhatDwellsBelow-tools) `wdb look route`:
-routes name the docs, a card says what to read and when, and a topic with
-no card is a new or undocumented one — plan it, do not guess. The guard
-that keeps the routes, the index, and the folder in agreement is
-check_field_notes() in tools/docs_check.py (the load-graph counterpart).
+The pattern follows GameRight's route-card reader (its look route
+command): routes name the docs, a card says what to read and when, and a
+topic with no card is a new or undocumented one — plan it, do not guess.
+The guard that keeps the routes, the index, and the folder in agreement
+is check_field_notes() in tools/docs_check.py (the load-graph counterpart).
 """
 from __future__ import annotations
 
