@@ -2,7 +2,7 @@
 import * as jobs from "./jobs.js";
 import * as live from "./live.js";
 import * as notify from "./notify.js";
-import { post } from "./api.js";
+import { get, post } from "./api.js";
 import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
 import { buildPage, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
@@ -88,6 +88,37 @@ async function render() {
 
 back.onclick = () => { location.hash = backTarget; };
 
+// The header's ComfyUI ticker: what the generation server is up to, read
+// from the backend on a slow beat (the backend caches its own read of the
+// server's queue, so the beat is cheap). The words only change when the
+// state changes, so the header never jitters; a failed read keeps the
+// last words and the next beat tries again, so nothing stale sits there
+// pretending — the state flips to "not connected" as soon as a read
+// actually lands and says so.
+const comfyEl = document.getElementById("comfy-ticker");
+const comfyText = document.getElementById("comfy-text");
+let comfyShown = "";
+function comfyWords(c) {
+  if (c.state === "practice") return "Practice mode";
+  if (c.state === "down") return "ComfyUI not connected";
+  const waiting = c.waiting ? ` · ${c.waiting} waiting` : "";
+  if (c.doing) return c.doing + waiting;
+  return (c.state === "working" ? "ComfyUI working" : "ComfyUI idle") + waiting;
+}
+async function comfyTick() {
+  if (document.hidden) return;
+  const res = await get("/comfy");
+  if (!res.ok || !res.data.comfy) return;
+  const c = res.data.comfy;
+  const words = comfyWords(c);
+  if (words !== comfyShown) { comfyShown = words; comfyText.textContent = words; }
+  comfyEl.dataset.state = c.state;
+  comfyEl.title = c.state === "practice" ? "Practice mode: made-up results; nothing reaches the real server"
+    : c.state === "down" ? "ComfyUI is not answering on the PC that runs it"
+    : `The generation server: ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+  comfyEl.hidden = false;
+}
+
 // After a run this phone started: "Did that work?" (the job page shows the same question in place).
 const asked = new Set();
 async function maybeAsk(job) {
@@ -153,6 +184,9 @@ async function boot() {
   await jobs.refresh();
   badges();
   setInterval(badges, 3000);
+  comfyTick();
+  setInterval(comfyTick, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) comfyTick(); });
   live.start();
 }
 

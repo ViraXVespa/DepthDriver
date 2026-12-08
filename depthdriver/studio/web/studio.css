@@ -39,6 +39,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pill { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--info); color: #0b1420; font-weight: 700; font-size: 13px; }
 .pill.spin::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid #0b1420; border-right-color: transparent; animation: spin .8s linear infinite; vertical-align: -1px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* The header's ComfyUI ticker: a dot and a few words saying what the
+   generation server is up to. It never grows the header — the title
+   truncates first, then the ticker's own words. */
+.comfy-ticker { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; min-width: 0; }
+.comfy-ticker .comfy-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.comfy-ticker[data-state="idle"] .comfy-dot { background: var(--good); }
+.comfy-ticker[data-state="working"] .comfy-dot { background: var(--good); animation: comfy-pulse 1.6s ease-in-out infinite; }
+.comfy-ticker[data-state="down"] .comfy-dot { background: var(--bad); }
+.comfy-ticker[data-state="practice"] .comfy-dot { background: var(--accent); }
+.comfy-ticker #comfy-text { overflow: hidden; text-overflow: ellipsis; }
+@keyframes comfy-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.bug-btn { font-size: 17px; line-height: 1; padding: 4px 9px; }
 .view { padding: 12px; max-width: 760px; margin: 0 auto; transition: padding-top var(--dur-2) var(--ease-out); }
 .view.enter { animation: view-in var(--dur-2) var(--ease-out); }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
