@@ -122,6 +122,14 @@ TILE_PROMPT = ("A seamless grass texture, top-down, filling the whole frame "
 # The audio case's ask names a sound, in sound words — the model makes
 # noise, not a picture, and is judged on whether a sound came back.
 AUDIO_PROMPT = "A short wooden door creak, then a soft thud."
+# The ACE-Step case's ask is a music ask, in the tags words that model
+# reads: an ambience piece, instrumental (the workflow's lyrics are
+# saved empty — no lyrics is the model's instrumental ask), even
+# enough to loop — the opposite end of the audio kind from the door
+# creak the Stable Audio case asks for.
+MUSIC_PROMPT = ("A calm ambient piece for a quiet hall: soft warm synth pads, a slow "
+                "gentle piano motif, a faint rain-like texture, instrumental, no "
+                "vocals, even and seamless, background music.")
 # The video case's first frame is the silhouette fixture, and its ask is
 # that figure in motion — production's video words ("a short video clip,
 # the action, in place, locked camera") with the figure as the subject.
@@ -224,6 +232,7 @@ _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
 # single drawing and the other draws a strip of frames from it. The
 # repaint edits describe their target instead of instructing (above).
 _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
+                 "ace-step-1.5-turbo": MUSIC_PROMPT,
                  "frames-2d": FRAMES_STRIP_PROMPT,
                  "krea2-turbo-edit": KREA_REF_PROMPT,
                  "zimage-turbo": ZIMAGE_CONTROL_PROMPT,
@@ -231,6 +240,12 @@ _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
                  "sd15": SD_REFERENCE_PROMPT,
                  "sdxl-turbo": SD_REFERENCE_PROMPT,
                  **{wid: REPAINT_PROMPT for wid in REPAINT_EDITS}}
+
+# Per-workflow lengths, where a kind's usual length does not fit what the
+# workflow makes: the audio kind's 2 s is a sound effect's length, and
+# ACE-Step's floor is 10 s — a 2 s run would test nothing musical. 30 s
+# is a real piece, and still quick at the turbo settings.
+_WORKFLOW_SECONDS = {"ace-step-1.5-turbo": 30.0}
 
 # Per-workflow judges, where a kind's usual judge does not fit what the
 # workflow makes: frames-2d's product is a strip of frames, and a single
@@ -550,7 +565,7 @@ def _workflow_case(w: dict, decl: dict) -> Case:
            "pictures": pictures, "mask": "mask" if "mask" in inputs and kind in ("inpaint", "wang-tile") else None,
            "mesh": "figure_mesh" if kind == "refine" else None,
            "prompt": prompt,
-           "seconds": 2.0 if kind == "audio" else None}
+           "seconds": _WORKFLOW_SECONDS.get(w["id"], 2.0 if kind == "audio" else None)}
     if w["id"] in REPAINT_EDITS:
         # A repaint case feeds the card at the model's working size and
         # carries the card judge's expectation: the card's own region

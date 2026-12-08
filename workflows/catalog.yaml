@@ -438,6 +438,17 @@ workflows:
   vram_mib: 2492
   inputs: [DD:negative, DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]
   note: "Built 2026-12-07. The checkpoint is the distilled small-sfx model (stable_audio_3_small_sfx.safetensors from Comfy-Org/stable-audio-3, SHA256-verified, saved under the shorter name): it carries the model and its audio VAE but no text encoder, so a CLIPLoader (t5gemma_b_b_ul2.safetensors, type stable_audio, on the CPU) feeds the text boxes — the wiring in ComfyUI's own Stable Audio 3 templates — and the sampler takes the distilled settings (8 steps, cfg 1, lcm / simple). Confirmed live 2026-12-07 on the reference laptop through DepthDriver itself (the sound action and this workflow's smoke case): an 8.0 s stereo FLAC answering a door-creak description, peak level -5.4 dB; peak VRAM 2,492 MiB by the smoke runner's own measure on a quiet card."
+- id: ace-step-1.5-turbo
+  kind: audio
+  needs: gpu
+  label: Music and ambience (ACE-Step 1.5 Turbo)
+  file: audio/ace-step-1.5-turbo.json
+  port: M8
+  models: {plain: ACE-Step 1.5 Turbo, files: [ace_step_1.5_turbo_aio.safetensors]}
+  family: audio
+  vram_mib: 14012
+  inputs: [DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]
+  note: "Built 2026-12-08. ACE-Step 1.5 Turbo as the all-in-one checkpoint (ace_step_1.5_turbo_aio.safetensors from Comfy-Org/ACE-Step-1.5, Apache 2.0): the diffusion model, the planner and the audio VAE in one file behind a plain CheckpointLoaderSimple — no separate encoders to wire. The graph is ComfyUI's own AIO template: ModelSamplingAuraFlow shift 3, the encoder (TextEncodeAceStepAudio1.5) taking the ask as its style tags with the lyrics saved empty (no lyrics is the model's instrumental ask), its conditioning zeroed for the negative, 8 steps, cfg 1, euler / simple, the planner (generate_audio_codes) on. A run's DD:seed names the sampler and the planner together; DD:seconds sets the encoder and the latent together (the model's lengths run 10 s to 10 minutes; the file is saved at 120 s). This is the sound family's music and ambience setup, beside Stable Audio's sound effects: a game picks it for the audio kind the way it picks any setup — its [models] pin, a recipe's model, or the studio's model picker. Confirmed live 2026-12-08 on the reference laptop through this workflow's smoke case: a 30 s ambient piece came back in 15.2 s, peak VRAM 14,012 MiB by the smoke runner's own measure — it fits the 16 GB card."
 
 # ---- finding parts ------------------------------------------------------------------------------
 - id: sam3-segment
