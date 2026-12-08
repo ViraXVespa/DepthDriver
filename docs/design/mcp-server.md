@@ -303,7 +303,7 @@ every picture tool that writes a file. These tools only look, so they run read-o
 (the `dd check` composition in one shared function, `depthdriver/core/check.py`), and job control
 (`job_start`, `job`, `jobs`, `job_cancel`, on the studio's own job lifecycle). Job control still
 needs a real ComfyUI run to confirm: its spec item stands at pending verification, and the Verify
-screen lists it.
+screen lists it. (Resolved since: the spec item `mcp-job-control` stands done.)
 
 **Slice 1 (built):** `dd data` (`get`, `find`, `set`, `link`, `graph`) and the studio JSON API (`/data/...`)
 with the same shapes — facets, tags and typed links, validated as described in game-data.md §3.3 and §3.5. Links are stored once on the `from`

@@ -8,6 +8,11 @@ scaffolding is built by this note. The setup work it identifies is
 carried by the spec items `story-scene-type`, `scene-panel-art`,
 `scene-cast-consistency` and `scene-character-slot`.
 
+> **Built since (2026-12-08):** the "design only" framing above is history. The four spec items
+> this note names are done, and `story-scene` ships as a starter type (docs/ROADMAP.md). What
+> remains is the end-to-end confirmation with a real scene (see "Confirmation still needed"
+> below), which is game-side work.
+
 Where this comes from: a game DepthDriver serves classifies its
 cinematics per scene. Some scenes are rendered in the engine, from the
 game's regular assets, and are the game's own business (see the
