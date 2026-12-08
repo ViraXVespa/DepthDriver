@@ -90,11 +90,11 @@ mat.use_nodes = True
 nodes = mat.node_tree.nodes
 links = mat.node_tree.links
 nodes.clear()
-emission = nodes.new("ShaderNodeEmission")
-emission.inputs["Color"].default_value = (0.72, 0.64, 0.55, 1.0)
-emission.inputs["Strength"].default_value = 1.0
+bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+bsdf.inputs["Base Color"].default_value = (0.72, 0.64, 0.55, 1.0)
+bsdf.inputs["Roughness"].default_value = 0.92
 socket = nodes.new("ShaderNodeOutputMaterial")
-links.new(emission.outputs["Emission"], socket.inputs["Surface"])
+links.new(bsdf.outputs["BSDF"], socket.inputs["Surface"])
 obj.data.materials.append(mat)
 
 meshes = [item.name for item in bpy.data.objects if item.type == "MESH"]
