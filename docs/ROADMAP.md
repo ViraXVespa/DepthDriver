@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**123 of 127 pieces of work are done (97%).**
+**125 of 127 pieces of work are done (98%).**
 
-███████████████████░ 97%
+████████████████████ 98%
 
-- Spec items: 50 of 54 done (4 open).
+- Spec items: 52 of 54 done (2 open).
 - Workflows: 35 of 35 saved.
 - Actions: 38 of 38 wired.
 
@@ -20,31 +20,23 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
 | M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 28 of 28 done |
 | M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | ██████████ 33 of 33 done |
-| M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | █████████░ 8 of 9 done |
-| M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
+| M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ██████████ 9 of 9 done |
+| M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | ██████████ 14 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
 | M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
 | M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 8 of 8 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (4)
+## What remains (2)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
-### M4 (1)
-
-1. **Benchmarks for model setups** — needs a GPU / ComfyUI (`benchmarks`, roadmap only): A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Built 2026-12-07 (PR #306, design in docs/BENCHMARKS.md): the suite is the smoke workflow cases repeated with fixed seeds, scored into a machine-level store, with a studio Benchmarks page, a `dd bench` CLI and an MCP report tool; the report's profile fits and Working / Broken candidates are read-only. Live proof 2026-12-07 on the laptop: a three-setup batch (Flux Klein still + edit, SDXL Turbo) scored 100% machine accuracy with measured peaks and a one-turn tune approval, every picture kept and viewed. It stays open on one named gap: consistency is measured across repeated generations of one ask (animqa drift over the batch's outputs); consistency across camera views rides the mesh path, which this suite does not benchmark — whether that reading closes the item is Vira's call.
-
-### M5 (1)
-
-2. **Multi-angle views in one generation** — needs a GPU / ComfyUI (`multi-angle-gen`, roadmap only): One image generation produces the angles a turnaround needs (for example front, side and back) instead of one generation per angle, so the views match each other. The design is open: one workflow that emits all angles, or one call that runs the angles together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring the west views is a free consistency win for any per-angle approach. Feeds the turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a deterministic guide render per angle conditions the redraw, so the views share geometry; the one-pass LoRA candidates remain alternatives for the redraw step. Real-guide proof run 2026-12-07 (issue #276): a real enemy subject built through the normal machinery (front picture approved, body action, Hunyuan3D 2.1 GLB kept), real guide renders from its own mesh at four yaws, and the guide-redraw workflow run per facing on the laptop — the end-to-end feeding this item waited for works, and the viewed drawings read as the same subject from genuinely different viewpoints. It stays open on one named gap: the redraw's adherence to a real mesh guide is loose and variable (best-of-3 silhouette overlap 0.34–0.77 per facing across framing, shading and strength variants, against the guide check's 0.80 bar; one facing in sixteen met the full bar), so the views cannot yet be trusted to share the guide's geometry. That gap is issue #289; this item closes when a redraw route meets the guide check's grade on real mesh guides.
-
 ### Not scheduled (2)
 
-3. **What was picked as a first-class condition leaf ({picked: …})** — no hardware needed (`choice-pick-conditions`, roadmap only, medium priority, area: foundations): Designed in docs/design/dialogue-choices.md (issue #314); follows dialogue-choice-points (issue #313), whose authored tables are what its references point at. A taken option becomes something conditions can test as authored, validatable content: a new leaf in the progression.yaml condition trees, beside flag / history / key — {picked: {subject: npc/mara, decision: join-the-guild, option: yes}} — naming the subject whose dialog holds the decision (a type/id reference, like a history leaf's ends), the decision id and the option id. It holds when the game's records say the player picked that option at that decision; DepthDriver never stores what was picked and grows no evaluator — the game walks the tree, as it already does for every other leaf. `dd check` validates every reference the leaf makes: the subject exists, its dialog declares that decision id, and the option id is among that decision's options — a misspelled reference fails at authoring time instead of silently never holding in a player's save. The leaf obeys the tree's standing rules (one shape per node; conditions do not build on other conditions). A `when` tests what was picked by naming a condition that uses this leaf, the same composition story as flags and history; "any option at this decision" is an `any` over the options, not a wildcard on the leaf. Export: the leaf rides inside exported condition trees as authored, and the data-export schema's condition node union widens additively to admit it (a compatible change; the schema is DepthDriver's own, and a tree without the leaf means exactly what it meant before). The read surfaces (`dd data conditions`, the MCP `conditions` tool) carry it as authored. The game's interim chose:<choice-id> game keys keep working unchanged through the existing key leaf — nothing is taken away; authored content gains the validatable route, and moving between the routes is an authoring decision per condition, at the game's pace. The vocabulary is decision / option / picked (Vira, 2026-12-07); the item id keeps its original spelling — it names the feature area.
-4. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
+1. **What was picked as a first-class condition leaf ({picked: …})** — no hardware needed (`choice-pick-conditions`, roadmap only, medium priority, area: foundations): Designed in docs/design/dialogue-choices.md (issue #314); follows dialogue-choice-points (issue #313), whose authored tables are what its references point at. A taken option becomes something conditions can test as authored, validatable content: a new leaf in the progression.yaml condition trees, beside flag / history / key — {picked: {subject: npc/mara, decision: join-the-guild, option: yes}} — naming the subject whose dialog holds the decision (a type/id reference, like a history leaf's ends), the decision id and the option id. It holds when the game's records say the player picked that option at that decision; DepthDriver never stores what was picked and grows no evaluator — the game walks the tree, as it already does for every other leaf. `dd check` validates every reference the leaf makes: the subject exists, its dialog declares that decision id, and the option id is among that decision's options — a misspelled reference fails at authoring time instead of silently never holding in a player's save. The leaf obeys the tree's standing rules (one shape per node; conditions do not build on other conditions). A `when` tests what was picked by naming a condition that uses this leaf, the same composition story as flags and history; "any option at this decision" is an `any` over the options, not a wildcard on the leaf. Export: the leaf rides inside exported condition trees as authored, and the data-export schema's condition node union widens additively to admit it (a compatible change; the schema is DepthDriver's own, and a tree without the leaf means exactly what it meant before). The read surfaces (`dd data conditions`, the MCP `conditions` tool) carry it as authored. The game's interim chose:<choice-id> game keys keep working unchanged through the existing key leaf — nothing is taken away; authored content gains the validatable route, and moving between the routes is an authoring decision per condition, at the game's pace. The vocabulary is decision / option / picked (Vira, 2026-12-07); the item id keeps its original spelling — it names the feature area.
+2. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (123)
+## What's done (125)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -119,10 +111,11 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Turn into pixel art** (`pixel`, action)
 - [x] **Make a variant** (`variant`, action)
 
-### M4 (8)
+### M4 (9)
 
 - [x] **Auto-tune matches a source picture** (`tune-source-match`, roadmap only)
 - [x] **Seed tracking on generations** (`seed-tracking`, roadmap only)
+- [x] **Benchmarks for model setups** (`benchmarks`, roadmap only)
 - [x] **Opt-in anonymous telemetry (far future, after benchmarks)** (`telemetry`, roadmap only)
 - [x] **Check a picture (Qwen3-VL)** (`qwen3-vl-int8`, workflow, review)
 - [x] **Correct** (`correct`, action)
@@ -130,8 +123,9 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Check a picture** (`review`, action)
 - [x] **Auto-tune a picture** (`tune`, action)
 
-### M5 (13)
+### M5 (14)
 
+- [x] **Multi-angle views in one generation** (`multi-angle-gen`, roadmap only)
 - [x] **Guide-render → redraw → verify-against-guide** (`guide-redraw`, roadmap only)
 - [x] **Fix proportions with a masked change** (`proportion-fix`, workflow, inpaint)
 - [x] **3D model from a front picture (Hunyuan3D 2.1)** (`hunyuan-2.1`, workflow, mesh)

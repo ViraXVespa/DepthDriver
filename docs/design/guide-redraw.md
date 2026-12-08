@@ -127,6 +127,30 @@ SpriteKiln is GPL v3.0 — the patterns are ideas only, nothing is copied):
 - **Unchanged:** `multi-angle-gen` and `flatanim`/`i2v` stay open. This
   design is the route they will take; they close when the real workflow
   runs on a real card, not when the design lands.
+- **The adherence gap, closed (2026-12-07, issue #289):** the first
+  real-mesh proof (issue #276) met the checker's bar on only 1 of 16
+  facing-runs, and the gap was recorded against the redraw model's
+  conditioning grip. Re-measured on that proof's own rig, the model was
+  not the problem — the words were. The action read its prompt only from
+  the step's stored panel override, so the proof driver's per-facing job
+  prompts were silently dropped and every run composed the model step's
+  recipe still-words ("front view, flat magenta background", for every
+  facing) with no viewpoint named; the drawings came back as flat
+  silhouettes in the guide's rough massing and the checker rightly
+  failed them. The action now honours a job's own prompt (per-run data,
+  like the guide picture), keeps the panel words as the fallback, and
+  always speaks the caller's facing: as a clause on top of supplied
+  words, and — when nobody supplied words — as the run's body itself, a
+  redraw instruction in place of the recipe's still-words (the same
+  lesson the flatanim handler recorded: the subject's words first, then
+  the task words). Measured with the checker on the real mesh guides:
+  the shipped Turbo route passes all four facings on the first try
+  through the action, with descriptive words (IoU 0.91–0.97) and with
+  no words at all (0.88–0.98); the kept drawing's finish follows the
+  words and the game's style lock, as it should. Qwen-Image-Edit also
+  clears the bar as a raw route (8 of 8 tries, 0.82–0.93); the FLUX
+  Klein edit routes do not (0 of 8, 0.50–0.67). `multi-angle-gen`
+  closes on this record.
 
 ## Confirmation still needed (a real PC with a GPU)
 
@@ -136,5 +160,9 @@ SpriteKiln is GPL v3.0 — the patterns are ideas only, nothing is copied):
   conditioning held the test guide's pose at 90% silhouette overlap.
   Holding it across a subject's full facing set is the multi-angle-gen
   confirmation, below.
-- Real guide renders from the 3D route (posed body, game camera, shadow
-  layer) feeding that workflow end-to-end.
+- ~~Real guide renders from the 3D route (posed body, game camera, shadow
+  layer) feeding that workflow end-to-end.~~ Done 2026-12-07 (issues
+  #276/#289): a real enemy subject's own mesh guides at four yaws fed
+  the action end-to-end, and every facing's redraw met the guide
+  check's bar on the first try once the run's words named the facing —
+  see "The adherence gap, closed" above.
