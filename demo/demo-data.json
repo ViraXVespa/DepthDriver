@@ -11513,14 +11513,7 @@
         "title": "Make Wang tileset"
       }
     ],
-    "plan": [
-      {
-        "about": "Optional for auto-tune: when the subject has a source picture for the same view, compare the tuned still's silhouette with it (lean, leg gap, body centre) and add a small match sentence when one drifts, without repeating a sentence that already missed. Built with the M4 picture-check wiring: `drivers/proportion.source_match` reads the pose of both silhouettes and `drivers/tune.run_tune` (given the starting picture as `source`) records one sentence per drifted reading in the tune report, once per run and never for a reading the checklist already failed that turn. The sentences name the drift only; they drive no edit. Confirmation outstanding (status pending-verification, 2026-12-07): the wiring is built and unit-tested, but a full live tune run has never been done \u2014 Batch 1's live smoke exercised review and reference, not tune \u2014 and the PR #124 cancel spot-checks for tune and review are still owed. This item is done when a live tune run against a source picture has recorded its match sentences on a real card and those cancel spot-checks have passed.",
-        "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo.",
-        "key": "tune-source-match",
-        "title": "Auto-tune matches a source picture"
-      }
-    ],
+    "plan": [],
     "total": 99
   }
 }
