@@ -34,8 +34,7 @@
                     "type": "MODEL",
                     "slot_index": 0,
                     "links": [
-                        10,
-                        12
+                        10
                     ]
                 },
                 {
@@ -528,7 +527,7 @@
         },
         {
             "id": 21,
-            "type": "IPAdapterUnifiedLoader",
+            "type": "IPAdapterModelLoader",
             "pos": [
                 400,
                 620
@@ -542,51 +541,40 @@
             "mode": 0,
             "inputs": [
                 {
-                    "name": "model",
-                    "type": "MODEL",
-                    "link": 10
-                },
-                {
-                    "name": "preset",
+                    "name": "ipadapter_file",
                     "type": "STRING",
                     "link": null,
                     "widget": {
-                        "name": "preset"
+                        "name": "ipadapter_file"
                     }
                 }
             ],
             "outputs": [
                 {
-                    "name": "MODEL",
-                    "type": "MODEL",
-                    "slot_index": 0,
-                    "links": []
-                },
-                {
                     "name": "IPADAPTER",
                     "type": "IPADAPTER",
-                    "slot_index": 1,
+                    "slot_index": 0,
                     "links": [
                         11
                     ]
                 }
             ],
             "properties": {
-                "Node name for S&R": "IPAdapterUnifiedLoader",
+                "Node name for S&R": "IPAdapterModelLoader",
                 "dd_widgets": [
-                    "preset"
+                    "ipadapter_file"
                 ]
             },
             "widgets_values": [
-                "PLUS (high strength)"
+                "ip-adapter-plus_sdxl_vit-h.safetensors"
             ],
-            "title": "IPAdapterUnifiedLoader"
+            "title": "IPAdapterModelLoader"
         },
         {
-            "id": 22,
-            "type": "IPAdapter",
+            "id": 23,
+            "type": "CLIPVisionLoader",
             "pos": [
-                760,
+                720,
                 620
             ],
             "size": [
@@ -598,9 +586,54 @@
             "mode": 0,
             "inputs": [
                 {
+                    "name": "clip_name",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "clip_name"
+                    }
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "CLIP_VISION",
+                    "type": "CLIP_VISION",
+                    "slot_index": 0,
+                    "links": [
+                        12
+                    ]
+                }
+            ],
+            "properties": {
+                "Node name for S&R": "CLIPVisionLoader",
+                "dd_widgets": [
+                    "clip_name"
+                ]
+            },
+            "widgets_values": [
+                "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors"
+            ],
+            "title": "CLIPVisionLoader"
+        },
+        {
+            "id": 22,
+            "type": "IPAdapterAdvanced",
+            "pos": [
+                1080,
+                620
+            ],
+            "size": [
+                320,
+                160
+            ],
+            "flags": {},
+            "order": 11,
+            "mode": 0,
+            "inputs": [
+                {
                     "name": "model",
                     "type": "MODEL",
-                    "link": 12
+                    "link": 10
                 },
                 {
                     "name": "ipadapter",
@@ -621,6 +654,22 @@
                     }
                 },
                 {
+                    "name": "weight_type",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "weight_type"
+                    }
+                },
+                {
+                    "name": "combine_embeds",
+                    "type": "STRING",
+                    "link": null,
+                    "widget": {
+                        "name": "combine_embeds"
+                    }
+                },
+                {
                     "name": "start_at",
                     "type": "FLOAT",
                     "link": null,
@@ -637,12 +686,27 @@
                     }
                 },
                 {
-                    "name": "weight_type",
+                    "name": "embeds_scaling",
                     "type": "STRING",
                     "link": null,
                     "widget": {
-                        "name": "weight_type"
+                        "name": "embeds_scaling"
                     }
+                },
+                {
+                    "name": "image_negative",
+                    "type": "IMAGE",
+                    "link": null
+                },
+                {
+                    "name": "attn_mask",
+                    "type": "MASK",
+                    "link": null
+                },
+                {
+                    "name": "clip_vision",
+                    "type": "CLIP_VISION",
+                    "link": 12
                 }
             ],
             "outputs": [
@@ -656,21 +720,25 @@
                 }
             ],
             "properties": {
-                "Node name for S&R": "IPAdapter",
+                "Node name for S&R": "IPAdapterAdvanced",
                 "dd_widgets": [
                     "weight",
+                    "weight_type",
+                    "combine_embeds",
                     "start_at",
                     "end_at",
-                    "weight_type"
+                    "embeds_scaling"
                 ]
             },
             "widgets_values": [
                 0.8,
+                "linear",
+                "concat",
                 0.0,
                 1.0,
-                "standard"
+                "V only"
             ],
-            "title": "IPAdapter"
+            "title": "IPAdapterAdvanced"
         },
         {
             "id": 9000,
@@ -684,7 +752,7 @@
                 180
             ],
             "flags": {},
-            "order": 11,
+            "order": 12,
             "mode": 0,
             "inputs": [],
             "outputs": [],
@@ -692,7 +760,7 @@
                 "Node name for S&R": "MarkdownNote"
             },
             "widgets_values": [
-                "Authored for DepthDriver's Stable Diffusion setup. One optional reference picture (DD:image) steers the result through IPAdapter (PLUS preset, weight 0.8); with no reference the adapter chain is spliced out at run time and the file runs text-only. The separate VAE loader carries the fixed SDXL VAE."
+                "Authored for DepthDriver's Stable Diffusion setup. One optional reference picture (DD:image) steers the result through IPAdapter (the PLUS adapter, weight 0.8); with no reference the adapter chain is spliced out at run time and the file runs text-only. The separate VAE loader carries the fixed SDXL VAE."
             ],
             "title": "How this workflow runs"
         }
@@ -774,25 +842,25 @@
             10,
             1,
             0,
-            21,
+            22,
             0,
             "MODEL"
         ],
         [
             11,
             21,
-            1,
+            0,
             22,
             1,
             "IPADAPTER"
         ],
         [
             12,
-            1,
+            23,
             0,
             22,
-            0,
-            "MODEL"
+            11,
+            "CLIP_VISION"
         ],
         [
             13,

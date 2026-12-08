@@ -402,15 +402,16 @@ class SavedWorkflows(unittest.TestCase):
         base = {"prompt": "A figure.", "negative": "", "seed": 3, "save": "dd/s",
                 "width": 1024, "height": 1024, "steps": 25}
         api = W.to_api(ui, dict(base, image="ref.png"))
-        ipa_id, ipa = W.by_class(api, "IPAdapter")[0]
+        ipa_id, ipa = W.by_class(api, "IPAdapterAdvanced")[0]
         self.assertEqual(ipa["inputs"]["image"], ["20", 0])
-        self.assertEqual(ipa["inputs"]["ipadapter"], ["21", 1])
+        self.assertEqual(ipa["inputs"]["ipadapter"], ["21", 0])
+        self.assertEqual(ipa["inputs"]["clip_vision"], ["23", 0])
         self.assertEqual(ipa["inputs"]["model"], ["1", 0])
         ks = W.by_class(api, "KSampler")[0][1]
         self.assertEqual(ks["inputs"]["model"], [ipa_id, 0])
         api = W.to_api(ui, base)
-        self.assertEqual([n for n in api.values() if n["class_type"] == "IPAdapter"], [])
-        self.assertEqual([n for n in api.values() if n["class_type"] == "IPAdapterUnifiedLoader"], [])
+        for gone in ("IPAdapterAdvanced", "IPAdapterModelLoader", "CLIPVisionLoader"):
+            self.assertEqual([n for n in api.values() if n["class_type"] == gone], [], gone)
         ks = W.by_class(api, "KSampler")[0][1]
         self.assertEqual(ks["inputs"]["model"], ["1", 0])
 
@@ -423,11 +424,11 @@ class SavedWorkflows(unittest.TestCase):
         base = {"prompt": "Repaint it.", "negative": "", "seed": 3, "save": "dd/e",
                 "steps": 20, "strength": 0.75, "image": "src.png"}
         api = W.to_api(ui, dict(base, image2="ref.png"))
-        ipa = W.by_class(api, "IPAdapter")[0][1]
+        ipa = W.by_class(api, "IPAdapterAdvanced")[0][1]
         self.assertEqual(ipa["inputs"]["image"], ["20", 0])
         api = W.to_api(ui, base)
-        self.assertEqual([n for n in api.values() if n["class_type"] == "IPAdapter"], [])
-        self.assertEqual([n for n in api.values() if n["class_type"] == "IPAdapterUnifiedLoader"], [])
+        for gone in ("IPAdapterAdvanced", "IPAdapterModelLoader", "CLIPVisionLoader"):
+            self.assertEqual([n for n in api.values() if n["class_type"] == gone], [], gone)
         enc = W.by_class(api, "VAEEncode")[0][1]
         self.assertEqual(enc["inputs"]["pixels"], ["11", 0])
 
