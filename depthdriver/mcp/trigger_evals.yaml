@@ -77,6 +77,7 @@ prompts:
 - {prompt: "List a picture's dominant colours and how many colours it uses in total", type: should, expect: [img_palette]}
 - {prompt: "Repaint a picture so it only uses colours from a palette, or reduce it to a fixed number of colours", type: should, expect: [img_snap]}
 - {prompt: "Make a normal map from a picture itself, from its silhouette pillow and shading relief", type: should, expect: ["img_normal-map"]}
+- {prompt: "Make the normal map's companions from a picture itself: a height map, a roughness map and an emissive map, plus a lit preview under a few point lights", type: should, expect: ["img_material-maps"]}
 - {prompt: "Quantize a sequence of animation frames to one shared palette without flicker, holding each pixel's previous colour within a margin", type: should, expect: ["img_snap-seq"]}
 - {prompt: "Remove only the chroma drift between frames, banded by body height, and never change the lightness", type: should, expect: ["img_colour-lock"]}
 - {prompt: "Recover the real pixel grid of fake pixel art and rebuild it at its true native size", type: should, expect: [img_unfake]}
