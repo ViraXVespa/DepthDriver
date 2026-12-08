@@ -400,31 +400,20 @@ class Catalogs(unittest.TestCase):
         heads = [ln[4:].rsplit(" (", 1)[0] for ln in rest.splitlines() if ln.startswith("### ")]
         plan = [m for m in buildlist.spec()["milestones"] if m in heads]
         self.assertEqual(heads, plan + (["Not scheduled"] if "Not scheduled" in heads else []))
-        # M10 has no work left (normal-maps, its last open item, is done), so it gets
-        # no group. M3 has no work left either (reference-tools, its last open item,
-        # is done), so it gets no group. M4 has no work left either: telemetry
-        # shipped, and benchmarks closed on Vira's ruling (2026-12-07 — the
-        # cross-seed consistency reading satisfies the item; mesh benchmarking is
-        # a known gap, deferred). choice-pick-conditions has left the list too
-        # (the picked leaf shipped). The last two unscheduled items are done:
-        # scene-cast-consistency (PR #338) and the scene-decisions build
-        # (issue #331). Nothing remains: the list is empty and no milestone
-        # gets a group.
-        # scunet-denoise is done and its workflow saved, and starter-model
-        # is done (Klein picked, 2026-12-07), so both have left the remaining list
-        # entirely. studio-drivers has left it too: preview was the last unwired
-        # action, so every studio action is wired now.
-        self.assertNotIn("### M10", rest)
-        self.assertNotIn("### M3", rest)
-        self.assertNotIn("### M4", rest)
-        self.assertEqual(rows, [])
-        self.assertNotIn("(`scunet-denoise`", rest)
-        self.assertNotIn("(`starter-model`", rest)
-        self.assertNotIn("(`studio-drivers`", rest)
-        self.assertNotIn("(`reference-tools`", rest)
-        self.assertNotIn("(`telemetry`", rest)
-        self.assertNotIn("(`benchmarks`", rest)
-        self.assertNotIn("(`choice-pick-conditions`", rest)
+        # The mirror rules, derived from the same catalogs (issue #350 —
+        # the literal list of done items and finished milestones this
+        # replaced staled every time another item flipped): a milestone
+        # with no remaining entries gets no group, and finished work
+        # leaves the list — spec items done, workflows saved, actions
+        # wired name no row.
+        for m in buildlist.spec()["milestones"]:
+            if m not in counts:
+                self.assertNotIn(f"### {m}", rest, m)
+        finished = ([i["id"] for i in buildlist.spec()["items"] if i.get("status", "open") == "done"]
+                    + [w["id"] for w in catalog.workflows() if catalog.workflow_file_state(w) != "missing"]
+                    + [a for a, s in catalog.actions().items() if s.get("wired")])
+        for entry_id in finished:
+            self.assertFalse(any(f"(`{entry_id}`" in ln or f"(`{entry_id}," in ln for ln in rows), entry_id)
 
     # The unscheduled-ordering test that stood here retired with the last
     # unscheduled item: it derived its expectations from the live remaining
@@ -456,30 +445,70 @@ class Catalogs(unittest.TestCase):
             else:
                 self.assertNotIn(f"**{i['title']}**", done_sec, i["id"])
 
-    def test_milestone_states_are_pinned(self):
+    def test_milestone_states_follow_the_mechanical_rule(self):
         from depthdriver.core import buildlist
 
-        # Milestone states are mechanical (see spec.yaml): planned = nothing
-        # done, in-progress = some done and not all, done = all done. Every
-        # milestone with pieces is done now — the last pieces
-        # (scene-cast-consistency and scene-decisions) landed 2026-12-08, and
-        # the roadmap carries the spec's closing note as its Initial Work
-        # Completed section. M9 is planned, blank: it never had pieces in this
-        # roadmap, so there is nothing to call done.
-        self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4", "M10")],
-                         ["Done", "Done", "Done", "Done", "Done"])
-        self.assertEqual([buildlist.milestone_state(m) for m in ("M5", "M6", "M7", "M8", "M9")],
-                         ["Done", "Done", "Done", "Done", ""])
+        # Milestone states are mechanical (see spec.yaml): planned =
+        # nothing done, in-progress = some done and not all, done = every
+        # piece done; a piece counts by the catalog rules (spec items by
+        # status, workflows saved, actions wired). The spec's declared
+        # states are checked against that rule, recomputed here from the
+        # catalogs, instead of against a second literal copy of them —
+        # the literal lists this replaced were the same fact in two
+        # files, and every legitimate flip taxed a merge to sync them
+        # (issue #350). A milestone part-way may also sit at pending
+        # verification: that word is a declared overlay the counts alone
+        # do not decide, so either part-way word is accepted there. A
+        # milestone with no pieces at all is the other case the counts
+        # cannot decide: M9 is planned (its work never started) and M2
+        # is done (its work finished without countable pieces), so a
+        # zero-piece milestone may read either way.
+        spec = buildlist.spec()
+        declared = spec.get("milestone_states") or {}
+        words = {}
+        for m in spec["milestones"]:
+            # The reading renders the spec's declared state through the
+            # word map — checked against the declaration itself, so a
+            # broken milestone_state cannot hide behind its own output.
+            words[m] = buildlist.MILESTONE_STATES[declared.get(m, "planned")]
+            self.assertEqual(buildlist.milestone_state(m), words[m], m)
+            done = total = 0
+            for i in spec["items"]:
+                if i.get("milestone") == m:
+                    total += 1
+                    done += i.get("status", "open") == "done"
+            for w in catalog.workflows():
+                if w.get("port") == m:
+                    total += 1
+                    done += catalog.workflow_file_state(w) != "missing"
+            for s in catalog.actions().values():
+                if s.get("port") == m:
+                    total += 1
+                    done += bool(s.get("wired"))
+            if total == 0:
+                expected = ("", "Done")  # no pieces: the counts cannot decide
+            elif done == 0:
+                expected = ("",)  # planned renders blank
+            elif done == total:
+                expected = ("Done",)
+            else:
+                expected = ("In Progress", "Pending Verification")
+            self.assertIn(words[m], expected, f"{m}: {done} of {total} done")
         self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
+        # The open list is exactly the spec's not-done items, statuses
+        # carried through — done items leave it, derived rather than
+        # named one by one.
         states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
-        self.assertNotIn("studio-drivers", states, "done items leave the open list")
-        self.assertNotIn("picker-fit", states, "done items leave the open list")
-        self.assertNotIn("mark-the-model", states)
+        self.assertEqual(states, {i["id"]: i.get("status", "open") for i in spec["items"]
+                                  if i.get("status", "open") != "done"})
         road = buildlist.roadmap_markdown()
-        self.assertIn("| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker.", road)
-        self.assertIn("| M10 | Current work that does not need a GPU:", road)
-        self.assertNotIn("| In Progress |", road)
-        self.assertIn("## Initial Work Completed", road)
+        # Every milestone's table row carries its spec title and the
+        # state word the rule gives it (a blank state renders Planned).
+        for m, title in spec["milestones"].items():
+            self.assertIn(f"| {m} | {title} | {words[m] or 'Planned'} |", road, m)
+        # The closing section rides the spec's closing note: it is
+        # present exactly when the spec carries one.
+        self.assertEqual("## Initial Work Completed" in road, bool(spec.get("closing_note")))
         self.assertIn("- [x] **Studio actions on the drivers** (`studio-drivers`, roadmap only)", road)
 
     def test_wired_actions_are_the_ported_ones(self):
