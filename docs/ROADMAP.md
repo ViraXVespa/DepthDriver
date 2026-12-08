@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**125 of 127 pieces of work are done (98%).**
+**126 of 127 pieces of work are done (99%).**
 
-████████████████████ 98%
+████████████████████ 99%
 
-- Spec items: 52 of 54 done (2 open).
+- Spec items: 53 of 54 done (1 open).
 - Workflows: 35 of 35 saved.
 - Actions: 38 of 38 wired.
 
@@ -27,16 +27,15 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 8 of 8 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (2)
+## What remains (1)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
-### Not scheduled (2)
+### Not scheduled (1)
 
-1. **What was picked as a first-class condition leaf ({picked: …})** — no hardware needed (`choice-pick-conditions`, roadmap only, medium priority, area: foundations): Designed in docs/design/dialogue-choices.md (issue #314); follows dialogue-choice-points (issue #313), whose authored tables are what its references point at. A taken option becomes something conditions can test as authored, validatable content: a new leaf in the progression.yaml condition trees, beside flag / history / key — {picked: {subject: npc/mara, decision: join-the-guild, option: yes}} — naming the subject whose dialog holds the decision (a type/id reference, like a history leaf's ends), the decision id and the option id. It holds when the game's records say the player picked that option at that decision; DepthDriver never stores what was picked and grows no evaluator — the game walks the tree, as it already does for every other leaf. `dd check` validates every reference the leaf makes: the subject exists, its dialog declares that decision id, and the option id is among that decision's options — a misspelled reference fails at authoring time instead of silently never holding in a player's save. The leaf obeys the tree's standing rules (one shape per node; conditions do not build on other conditions). A `when` tests what was picked by naming a condition that uses this leaf, the same composition story as flags and history; "any option at this decision" is an `any` over the options, not a wildcard on the leaf. Export: the leaf rides inside exported condition trees as authored, and the data-export schema's condition node union widens additively to admit it (a compatible change; the schema is DepthDriver's own, and a tree without the leaf means exactly what it meant before). The read surfaces (`dd data conditions`, the MCP `conditions` tool) carry it as authored. The game's interim chose:<choice-id> game keys keep working unchanged through the existing key leaf — nothing is taken away; authored content gains the validatable route, and moving between the routes is an authoring decision per condition, at the game's pace. The vocabulary is decision / option / picked (Vira, 2026-12-07); the item id keeps its original spelling — it names the feature area.
-2. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
+1. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (125)
+## What's done (126)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -175,7 +174,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Pack the frames for the game** (`sheet`, action)
 - [x] **Make a sound** (`sound`, action)
 
-### Not scheduled (14)
+### Not scheduled (15)
 
 - [x] **Hold to edit** (`hold-to-edit`)
 - [x] **LoRA connections for game style locks** (`lora-style-locks`, roadmap only)
@@ -188,6 +187,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Panel art step for story scenes (cinematic size, distinct style lock)** (`scene-panel-art`, roadmap only)
 - [x] **Layered panels with a character slot (the player's own character in a scene)** (`scene-character-slot`, roadmap only)
 - [x] **Authored dialogue decisions (decisions and options tables on the dialog step)** (`dialogue-choice-points`, roadmap only)
+- [x] **What was picked as a first-class condition leaf ({picked: …})** (`choice-pick-conditions`, roadmap only)
 - [x] **List bricks from the MCP server** (`mcp-brick-list`, roadmap only)
 - [x] **Structured check tool on the MCP server** (`mcp-check-tool`, roadmap only)
 - [x] **Job control on the MCP server** (`mcp-job-control`, roadmap only)
