@@ -21,9 +21,10 @@ Work on DepthDriver (https://github.com/ViraXVespa/DepthDriver). Follow these st
    Python only fills its `DD:*` inputs and does non-generative work, so reuse the `dd img` tools), keep it generic
    (no game's names, art or prompts, no model weights, no machine paths), one topic per PR, never force-push.
    Tests never need a real model run.
-6. Verify it, and fix anything red: `python -m unittest discover -s tests/unit -t .`, `python dd.py check --game
-   tests/fixtures/minigame`, `python tools/release_check.py`, `python dd.py build-list --roadmap --check`, and
-   `python tests/e2e/e2e.py` if you touched the studio (take phone-size screenshots).
+6. Push and let CI verify it: a pull request runs the affected tests, the guards and — for studio
+   changes — the e2e suites; the full suite runs on pushes to main and nightly. For a pre-push read,
+   run `python tools/check_pr.py` (add `--e2e` to include the e2e suites locally; a local run is an
+   optional read, never a gate — take phone-size screenshots when you run e2e for a studio change).
 7. Mark the PR ready for review (`gh pr ready`), with a short summary of what and why, the output of your
    verification commands, and screenshots for anything visual.
 8. Report back to me: the PR link, what changed, what you verified, and what is left or unclear.
