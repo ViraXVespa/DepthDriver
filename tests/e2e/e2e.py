@@ -1049,9 +1049,21 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go("/smoke")
         pg.wait_for_selector("text=covered by a passing run")
         # The page updates itself on a beat, so an element can be replaced
-        # mid-gesture; locate and fill again if one lands in the way.
+        # mid-gesture; locate and fill again if one lands in the way. The
+        # last row of the first category can sit inside a comparison
+        # group that starts closed (the SD stills formed a second still
+        # group when their cases were redefined for IPAdapter), so open
+        # the category's folds on the way in — the live beat preserves
+        # open folds, and reaching a row through its fold is what a
+        # person does too.
         save = None
         for attempt in range(3):
+            pg.evaluate("""() => {
+              const cat = document.querySelector("details.verify-group[data-group]");
+              if (!cat) return;
+              cat.open = true;
+              cat.querySelectorAll("details.smoke-group").forEach(d => { d.open = true; });
+            }""")
             rows = pg.locator("details.verify-group[data-group]").first.locator(".smoke-row")
             block = rows.nth(rows.count() - 1).locator(".smoke-notes")
             box = block.locator("textarea")
@@ -1810,6 +1822,93 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         finally:
             os.environ.pop("DD_SMOKE_FILE", None)
     r.step("real mode: a run recorded under a different shape of a case never lends its inputs to the group", real_smoke_foreign_inputs)
+
+    def real_smoke_mixed_inputs():
+        # The incident of 2026-12-07 (issue #298): a words-only still
+        # group where one member's CURRENT entry carries an input the
+        # ask never declared — a reference its setup auto-attached at
+        # run time — while the other members' current entries record
+        # that they were fed nothing. The group must not present that
+        # one member's input as what they were all given: the shared
+        # area words the disagreement instead, the fed member's own row
+        # shows what that one was given, and the unfed rows show no
+        # input at all.
+        from depthdriver.smoke import cases as smoke_cases
+
+        stills = [c for c in smoke_cases.derive_cases()
+                  if c.kind == "workflow" and c.run.get("driver_kind") == "still" and not c.skip
+                  and c.run.get("prompt") == smoke_cases.STILL_PROMPT][:3]
+        assert len(stills) == 3, "fewer than three words-only still cases"
+        home = Path(tempfile.mkdtemp(prefix="dd-e2e-smoke-mixed-"))
+        entries = {}
+        for i, c in enumerate(stills):
+            wid = c.workflows[0]
+            png = home / "smoke-artifacts" / f"workflow--{wid}" / "latest" / "output.png"
+            png.parent.mkdir(parents=True)
+            png.write_bytes(_solid_png((198, 44, 44)))
+            entry = {
+                "at": "2026-12-07T08:00:00-06:00", "by": None, "machine": "e2e",
+                "profile": "16gb", "verdict": "pass", "seconds": 11.0,
+                "vram_mib": 8100, "fingerprint": c.fingerprint,
+                "measurements": {"width": 512, "height": 512, "saturation": 0.5},
+                "problems": [], "notProven": [],
+                "request": {"prompt": "Game art, one clear subject. " + (c.run.get("prompt") or ""),
+                            "negative": c.run.get("negative"), "seed": 4242, "size": [512, 512],
+                            "workflow": wid, "models": list(c.models), "settings": {}},
+                "artifacts": [{"name": "output.png", "kind": "image", "slot": "latest",
+                               "path": f"smoke-artifacts/workflow--{wid}/latest/output.png"}],
+                "inputs": []}
+            if i == 2:
+                card = home / "smoke-artifacts" / f"workflow--{wid}" / "inputs" / "card.png"
+                card.parent.mkdir(parents=True)
+                card.write_bytes(_solid_png((44, 198, 44)))
+                entry["inputs"] = [{"name": "card.png", "kind": "image", "slot": "inputs",
+                                    "path": f"smoke-artifacts/workflow--{wid}/inputs/card.png",
+                                    "role": "The test card"}]
+            entries[c.id] = entry
+        (home / "smoke.json").write_text(json.dumps({"schema": "dd.smoke/1", "cases": entries}))
+        os.environ["DD_SMOKE_FILE"] = str(home / "smoke.json")
+        try:
+            data = r.api("/smoke")[1]
+            rows = {row["id"]: row for row in data["workflows"]}
+            for c in stills:
+                assert rows[c.workflows[0]]["entry_current"] is True, \
+                    "a seeded entry does not read as current"
+            fed_wid = stills[2].workflows[0]
+            assert len(rows[fed_wid]["entry"]["inputs"]) == 1, \
+                "the fed member's recorded input is not in the payload"
+            assert rows[stills[0].workflows[0]]["entry"]["inputs"] == [], \
+                "an unfed member's entry does not record that it was fed nothing"
+            pg.goto(base + "/")
+            pg.wait_for_selector(".tile")
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
+            grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
+            grp.evaluate("d => { d.open = true; }")
+            ask_text = grp.locator(".smoke-ask").inner_text()
+            assert "Fed words only — no input picture." in ask_text, \
+                "the group does not word its feeding"
+            assert "What they were all given" not in ask_text, \
+                "the group presents one member's input as what they were all given"
+            assert "not all fed the same media" in ask_text, \
+                "the group does not word that its runs were fed differently"
+            assert grp.locator(".smoke-ask .smoke-input").count() == 0, \
+                "an input picture renders in the group's shared area"
+            fed_row = grp.locator(f'[data-case="workflow:{fed_wid}"]')
+            assert "What this one was given" in fed_row.inner_text(), \
+                "the fed member's own row does not show what it was given"
+            assert fed_row.locator(".smoke-input").count() == 1, \
+                "the fed member's row does not show exactly its one input"
+            for c in stills[:2]:
+                row = grp.locator(f'[data-case="workflow:{c.workflows[0]}"]')
+                assert "What this one was given" not in row.inner_text(), \
+                    "an unfed member's row claims an input"
+                assert row.locator(".smoke-input").count() == 0, \
+                    "an input picture renders on an unfed member's row"
+            pg.screenshot(path=str(shots / "46-real-smoke-mixed-inputs.png"))
+        finally:
+            os.environ.pop("DD_SMOKE_FILE", None)
+    r.step("real mode: one member's auto-attached input is that member's, never the group's", real_smoke_mixed_inputs)
     ctx.close()
     server.shutdown()
     server.server_close()
