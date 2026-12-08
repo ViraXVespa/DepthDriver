@@ -120,11 +120,17 @@ items:
     mosaic, and the SD 1.5 still reproduces the card's four shapes where
     without it the same words produced a grid of rectangles. With-reference
     peaks measured on the 16 GB card: SDXL 10,409 MiB, SD 1.5 4,726 MiB.
-    The honest limit, recorded rather than papered over: SD 3 and SDXL
-    Turbo take no reference — no IPAdapter exists for SD 3's
-    architecture, and the distilled Turbo's four unguided passes leave
-    an adapter nothing to steer with; their catalog rows say so on their
-    faces, and SDXL base is the SDXL setup that takes a reference.
+    The honest limit, recorded rather than papered over: SD 3 takes no
+    reference — no IPAdapter exists for its architecture — and its
+    catalog rows say so on their faces. Correction (2026-12-07, issue
+    #301): SDXL Turbo's place in that limit was wrong. A live A/B probe
+    (seed 777, same words, 512×512, 4 steps, CFG 1.0) showed the
+    adapter steering the distilled model plainly — scattered shadowed
+    shapes on a textured ground without a reference, flat shapes in
+    the card's palette echoing its layout with one — so Turbo now
+    carries the same optional reference as the other SD stills, its
+    smoke case joins theirs, and its catalog row says so. With-reference
+    peak measured on the 16 GB card: SDXL Turbo 9,852 MiB.
   milestone: M3
   roadmap_only: true
 - id: stable-diffusion
