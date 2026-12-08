@@ -412,7 +412,12 @@ class SimBackend(Backend):
             made.append(self._still(job, sid, "front", tag, seed))
             used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid, "still")})
         made, used = self._autotune(job, sid, made, used)
-        return {"ok": True, "added": self.register(sid, made, job, extra={"panel": panel} if panel else None,
+        extra = {}
+        if panel:
+            extra["panel"] = panel
+        if args.get("view"):
+            extra["view_for"] = str(args["view"])
+        return {"ok": True, "added": self.register(sid, made, job, extra=extra or None,
                                                     extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used, "tuned": bool(made) and "tuned" in made[0].name, "simulated": True}
 
@@ -424,7 +429,12 @@ class SimBackend(Backend):
         still = self._still(job, sid, "front", tag, seed)
         made, used = self._autotune(job, sid, [still],
                                     [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "edit")}])
-        return {"ok": True, "added": self.register(sid, made, job, extra={"panel": panel} if panel else None,
+        extra = {}
+        if panel:
+            extra["panel"] = panel
+        if args.get("view"):
+            extra["view_for"] = str(args["view"])
+        return {"ok": True, "added": self.register(sid, made, job, extra=extra or None,
                                                     extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used, "simulated": True}
 

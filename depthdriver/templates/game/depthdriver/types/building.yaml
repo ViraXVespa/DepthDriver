@@ -103,3 +103,56 @@ steps:
   - sound
   needs:
   - pictures
+- id: views
+  label: Views & doors
+  fields:
+  - key: views
+    label: Views
+    kind: table
+    required: true
+    help: The pictures of this building the player travels between, as one linked set. Every view is made on this step, and a view made from another view uses that view's approved picture as its reference, so the set hangs together. The step cannot finish until every view listed here has an approved picture.
+    columns:
+    - key: id
+      label: View id
+      kind: text
+      help: A short name the doors below point at, like outside or hall.
+    - key: role
+      label: Role
+      kind: choice
+      options:
+      - exterior
+      - interior
+      default: exterior
+    - key: shows
+      label: What the picture shows
+      kind: long
+      help: The words this view's picture is made from. Say what makes it this building — the same roofline, timber, sign — so the views read as one place.
+    - key: based_on
+      label: Made from (view id)
+      kind: text
+      help: The id of another view in this set whose approved picture this view is made from, so it inherits that view's look. Leave blank to make it from the words alone. An inside view is usually made from the outside one.
+  - key: entries
+    label: Doors
+    kind: table
+    help: How the player gets in. Each door stands somewhere on the building and leads to one of the views above; the game reads the doors from the export and routes each one to its view.
+    columns:
+    - key: name
+      label: Door name
+      kind: text
+    - key: at
+      label: Where it is
+      kind: text
+      help: Where on the building the door is, in your own words — the street face, the roof, round the back.
+    - key: view
+      label: Leads to (view id)
+      kind: text
+      help: The id of the view this door opens into.
+  actions:
+  - generate
+  - variant
+  - tune
+  - review
+  - frame
+  - pixel
+  needs:
+  - views

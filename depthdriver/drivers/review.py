@@ -22,6 +22,7 @@ from typing import Callable
 
 from PIL import Image
 
+from depthdriver.comfy.client import ComfyCancelled
 from depthdriver.core.notproven import REVIEW_NOT_PROVEN, attach
 
 Ask = Callable[[Path, str], str]
@@ -365,6 +366,8 @@ def _review_spec(ask: Ask, image: Path, spec: dict, label: str, log: Callable[[s
         try:
             text = ask(image, prompt_for({"checks": [by_row[cid] for cid in pending]}))
             got = kept_checks(text, pending)
+        except ComfyCancelled:
+            raise  # a cancel is not an unusable reply: it ends the job as cancelled, never as a failed check
         except ValueError as exc:
             last_error = exc
             if len(pending) > 1 and "no review text" in str(exc):
@@ -638,6 +641,8 @@ def describe(ask: Ask, image: Path) -> dict:
     for _attempt in (1, 2):
         try:
             return read_reference_reply(ask(Path(image), REFERENCE_PROMPT))
+        except ComfyCancelled:
+            raise  # a cancel is not a failed description: it ends the job as cancelled
         except ValueError as exc:
             last = exc
     raise ValueError("reference returned no description") from last

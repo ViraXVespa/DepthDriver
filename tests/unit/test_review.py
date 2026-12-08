@@ -106,6 +106,38 @@ class AskerCancel(unittest.TestCase):
         self.assertEqual(calls["n"], 2)
 
 
+class SpecCancel(unittest.TestCase):
+    """A cancel raised by the ask reaches the caller as ComfyCancelled, never as an
+    'unusable reply' failure: ComfyCancelled is a ValueError subclass, so the review
+    loop's reply handling must let it through. Live-found by the PR #124 cancel
+    spot-checks (issue #258): cancelled tune and review jobs ended as errors whose
+    message was a check 'reply unusable: Cancelled'."""
+
+    def test_review_image_propagates_a_cancel(self):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        def ask(pic, text):
+            raise ComfyCancelled("Cancelled")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Path(tmp) / "p.png"
+            Image.new("RGB", (8, 8)).save(pic)
+            with self.assertRaises(ComfyCancelled):
+                R.review_image(DOC, pic, "isolated", ask, log=lambda _m: None)
+
+    def test_describe_propagates_a_cancel(self):
+        from depthdriver.comfy.client import ComfyCancelled
+
+        def ask(pic, text):
+            raise ComfyCancelled("Cancelled")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pic = Path(tmp) / "p.png"
+            Image.new("RGB", (8, 8)).save(pic)
+            with self.assertRaises(ComfyCancelled):
+                R.describe(ask, pic)
+
+
 class Parse(unittest.TestCase):
     def test_parse_fails_closed(self):
         self.assertEqual(R.parse_review(reply({"a": True, "b": False}), ["a", "b"])["failed"], ["b"])

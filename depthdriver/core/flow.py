@@ -102,6 +102,19 @@ def wanted_panels(row: dict, data: dict) -> list[str]:
     return out
 
 
+def wanted_views(row: dict, data: dict) -> list[str]:
+    """The view ids a step declares in its `views` table (a building's linked
+    exterior/interior set): each one wants an approved picture made for it,
+    tagged with its id, the way a declared clip wants its animation."""
+    if not any(fd["key"] == "views" for fd in row["fields"]):
+        return []
+    out = []
+    for v in (data or {}).get("views") or []:
+        if isinstance(v, dict) and str(v.get("id") or "").strip():
+            out.append(str(v["id"]).strip())
+    return out
+
+
 def _has_facet_text(facets: dict | None) -> bool:
     """Written content in a facet (lore text, a tag) counts as a step's content too:
     a writing-only subject's step is not empty when its facets hold words."""
@@ -145,6 +158,11 @@ def _blocker(row: dict, mine: list[dict], data: dict, facets: dict | None = None
         lack = [p for p in wanted_panels(row, data) if p not in have]
         if lack:
             return "no_panels", lack
+    if "views" in row["needs"]:
+        have = {s.get("view_for") for s in approved if s.get("kind") == "still"}
+        lack = [v for v in wanted_views(row, data) if v not in have]
+        if lack:
+            return "no_views", lack
     return None, []
 
 
