@@ -576,6 +576,9 @@ def _action_verdict(case, studio: _Studio, result: dict,
         return verdicts.judge_shades(source, first, shades=result.get("shades") or {}), kept
     if case.judge == "normal":
         return verdicts.judge_normal(source, first), kept
+    if case.judge == "material":
+        roles = [a.get("map") for a in result.get("added") or []]
+        return verdicts.judge_material(source, kept, roles), kept
     return verdicts.judge_picture(first), kept
 
 

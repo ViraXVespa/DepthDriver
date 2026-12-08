@@ -446,6 +446,21 @@ def t_normal_map(a):
     return {"size": list(out.size), "outputs": [_save(out, _out(a, a.image, "normal"))]}
 
 
+def t_material_maps(a):
+    from . import material
+    im = imgio.load(a.image)
+    color = parse_color(a.emissive_color) if a.emissive_color else None
+    kw = {"base": a.base, "gloss": a.gloss, "emissive_color": color, "emissive_strength": a.emissive_strength}
+    maps = material.material_maps(im, **kw)
+    maps["lit"] = material.lit_preview(im, strength=a.strength, **kw)
+    base = Path(a.out) if a.out else Path(OUT_DIR) / f"{Path(a.image).stem}-material"
+    if base.suffix.lower() == ".png":
+        base = base.with_suffix("")
+    outs = [_save(maps[role], base.with_name(f"{base.name}-{role}.png"))
+            for role in ("height", "roughness", "emissive", "lit")]
+    return {"size": list(im.size), "outputs": outs}
+
+
 def t_unfake(a):
     from . import gridfix
     im = imgio.load(a.image)
@@ -972,6 +987,15 @@ def _setup_normal_map(p):
     _a(p, "--relief", type=float, default=1.0, help="how much the picture's own shading counts (0 = none)"); _out_flag(p)
 
 
+def _setup_material_maps(p):
+    _image(p); _a(p, "--base", type=float, default=0.85, help="the matte roughness most of the picture keeps (0 to 1)")
+    _a(p, "--gloss", type=float, default=1.0, help="how far a highlight's roughness falls (0 = everything stays at base)")
+    _a(p, "--emissive-color", default=None, help="the colour that glows, e.g. #ff3c00 (default: the picture's own brightest pixels)")
+    _a(p, "--emissive-strength", type=float, default=1.0, help="how strong the glow is")
+    _a(p, "--strength", type=float, default=2.0, help="normal-map strength for the lit preview's slopes")
+    p.add_argument("--out", default=None, help="output file stem: writes <stem>-height.png, -roughness.png, -emissive.png and -lit.png")
+
+
 def _setup_diff(p):
     p.add_argument("a", help="before: a picture, or a folder of pictures")
     p.add_argument("b", help="after: a picture, or a folder (files are paired by name)")
@@ -1094,6 +1118,7 @@ tool("Cut and fit", "alpha", "apply a soft, crisp or hard edge rule to transpare
 tool("Colour", "palette", "dominant colours and how many colours are used. Not for repainting to a palette, use snap", t_palette, _setup_palette)
 tool("Colour", "snap", "repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq", t_snap, _setup_snap)
 tool("Colour", "normal-map", "make a normal map from the picture itself (silhouette pillow plus shading relief)", t_normal_map, _setup_normal_map)
+tool("Colour", "material-maps", "make the normal map's companions from the picture itself (height, roughness, emissive) plus a lit preview under a few point lights", t_material_maps, _setup_material_maps)
 tool("Colour", "snap-seq", "quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker", t_snap_seq, _setup_snap_seq)
 tool("Colour", "colour-lock", "remove only the chroma drift between frames, banded by body height; lightness never changes", t_colour_lock, _setup_colour_lock)
 tool("Key and tiles", "unfake", "recover the real pixel grid of fake pixel art and rebuild it at its true native size", t_unfake, _setup_unfake)
