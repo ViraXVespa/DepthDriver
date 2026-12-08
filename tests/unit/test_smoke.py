@@ -635,6 +635,62 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(verdicts.judge_guide(made["guide"], same)["verdict"], "pass")
         self.assertEqual(verdicts.judge_guide(made["guide"], made["card"])["verdict"], "fail")
 
+    def test_guide_colour_waiver(self):
+        """A silhouette redraw is near-grayscale by nature: judged with
+        colour expected, the guide fixture's own drawing fails the
+        saturation floor even though it keeps its guide perfectly; with
+        the declared waiver (color=False) the same drawing passes on the
+        guide check alone (issue #463)."""
+        made = fixtures.build(self.dir / "fx")
+        drawing = self.dir / "drawing.png"
+        Image.open(made["guide"]).save(drawing)
+        got = verdicts.judge_guide(made["guide"], drawing)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("grayscale" in p for p in got["problems"]), got["problems"])
+        waived = verdicts.judge_guide(made["guide"], drawing, color=False)
+        self.assertEqual(waived["verdict"], "pass", waived)
+
+    def test_material_verdicts(self):
+        """The completeness check is about the set, not the order the run
+        saved its maps in: the full set passes in any order, and a set
+        missing a role still fails. (The regression for issue #461: the
+        sorted roles were compared against the unsorted want list, so a
+        complete set failed while the problem printed the two lists as
+        identical.)"""
+        w, h = 24, 16
+        alpha = Image.new("L", (w, h), 255)
+        ImageDraw.Draw(alpha).rectangle([w // 2, 0, w, h], fill=128)
+
+        def save(name, size, rgb):
+            im = Image.new("RGBA", size, rgb + (255,))
+            if size == (w, h):
+                im.putalpha(alpha)
+            path = self.dir / name
+            im.save(path)
+            return path
+
+        before = save("before.png", (w, h), (200, 120, 60))
+        maps = {role: save(f"{role}.png", (w, h), (100, 100, 100))
+                for role in ("height", "roughness", "emissive")}
+        lit = Image.new("RGBA", (w * 3 + 8, h), (0, 0, 0, 255))
+        draw = ImageDraw.Draw(lit)
+        for x in range(lit.width):
+            v = 20 + (200 * x) // lit.width
+            draw.line([(x, 0), (x, h)], fill=(v, v, v, 255))
+        lit_path = self.dir / "lit.png"
+        lit.save(lit_path)
+        maps["lit"] = lit_path
+        order = ["height", "roughness", "emissive", "lit"]
+        got = verdicts.judge_material(before, [maps[r] for r in order], order)
+        self.assertEqual(got["verdict"], "pass", got)
+        shuffled = ["lit", "emissive", "height", "roughness"]
+        got = verdicts.judge_material(before, [maps[r] for r in shuffled], shuffled)
+        self.assertEqual(got["verdict"], "pass", got)
+        short = ["height", "roughness", "emissive"]
+        got = verdicts.judge_material(before, [maps[r] for r in short], short)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("full set" in p for p in got["problems"]), got["problems"])
+
     def test_mesh_verdicts(self):
         made = fixtures.build(self.dir / "fx")
         got = verdicts.judge_mesh(made["mesh"])
@@ -1664,6 +1720,16 @@ class CaselessWaveTests(unittest.TestCase):
         for action in ("animate", "keyframes", "sheet"):
             self.assertFalse(self.by_id[f"action:{action}"].color, action)
         self.assertTrue(self.by_id["action:generate"].color)
+
+    def test_guide_redraw_waives_the_colour_floor(self):
+        """A guide redraw's correct output is a silhouette-style drawing —
+        near-grayscale by nature (measured: the passing run's mean
+        saturation was 0.006, under the 0.05 floor) — so both guide-redraw
+        cases declare the same waiver the animation family declares,
+        while the frames strip, a coloured drawing, keeps the floor."""
+        self.assertFalse(self.by_id["workflow:guide-redraw"].color)
+        self.assertFalse(self.by_id["action:guide-redraw"].color)
+        self.assertTrue(self.by_id["workflow:frames-2d"].color)
 
     def test_preview_run_is_a_declared_disposition(self):
         case = self.by_id["action:preview-run"]
