@@ -177,6 +177,8 @@ class DerivationTests(unittest.TestCase):
                 continue  # Z-Image's still describes its control figure; see below
             if case.workflows[0] in ("sdxl", "sd15", "sdxl-turbo"):
                 continue  # the SD stills name their reference's shapes; see below
+            if case.workflows[0] == "ace-step-1.5-turbo":
+                continue  # ACE-Step's case asks for a piece of music; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
@@ -222,6 +224,17 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(strip.judge, "anim")
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
+
+    def test_ace_step_case_asks_for_music(self):
+        """ACE-Step makes music, not sound effects: its case asks for an
+        ambient piece in the tags words that model reads, runs a musical
+        length (the model's floor is 10 s; the audio kind's 2 s is a
+        sound effect's length), and is judged the audio way — a sound
+        file came back, its quality unjudged."""
+        case = self.by_id["workflow:ace-step-1.5-turbo"]
+        self.assertEqual(case.run["prompt"], cases_mod.MUSIC_PROMPT)
+        self.assertEqual(case.run["seconds"], 30.0)
+        self.assertEqual(case.judge, "audio")
 
     def test_cases_feed_inputs_that_match_what_they_test(self):
         """Multi-view cases feed four different views; a refine pairs the
@@ -351,8 +364,9 @@ class DerivationTests(unittest.TestCase):
                        "flatanim", "i2v", "sound"):
             self.assertIn(f"action:{action}", self.by_id, action)
         sound = self.by_id["action:sound"]
-        self.assertEqual(sound.workflows, ("stable-audio-3",))
-        self.assertEqual(sound.base, "stable_audio_3.safetensors")
+        self.assertEqual(sound.workflows, ("stable-audio-3", "ace-step-1.5-turbo"))
+        # The sound family spans two base models now: unknown, not guessed.
+        self.assertIsNone(sound.base)
         self.assertEqual(sound.judge, "audio")
         tile = self.by_id["action:tile"]
         self.assertEqual(tile.base, "qwen_image_2.1_int8_convrot.safetensors")

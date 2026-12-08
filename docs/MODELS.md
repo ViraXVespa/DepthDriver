@@ -25,6 +25,7 @@ use**. Summary as of December 2026; the linked page is what counts.
 | [Direct3D-V3](https://github.com/DreamTechAI) | 3D detail pass | MIT | Its DINOv3 encoder is under the DINOv3 License ("Built with DINOv3" attribution). |
 | [Wan 2.2 TI2V 5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) | short clips | Apache-2.0 | |
 | [Stable Audio 3](https://huggingface.co/stabilityai) | sounds | Stability AI Community License | Free under a revenue limit; commercial use needs registration. |
+| [ACE-Step 1.5](https://huggingface.co/Comfy-Org/ACE-Step-1.5) | music, ambience | Apache-2.0 | The all-in-one turbo checkpoint is the setup. It can sing, but DepthDriver's lyrics are saved empty — no lyrics is the model's instrumental ask — and the sound action's asks are descriptions, so this setup's work is music and ambience. |
 
 ## What runs where
 
