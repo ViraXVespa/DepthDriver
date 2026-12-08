@@ -147,6 +147,18 @@ GUIDE_REDRAW_PROMPT = ("A standing figure facing the camera, full body, one arm 
 ZIMAGE_CONTROL_PROMPT = ("A cartoon man with skin tones and brown hair, wearing a navy "
                          "suit and tie, standing facing the camera, full body, one arm "
                          "raised and one arm lowered, plain light grey background.")
+# The SD stills' reference ask: the test card is the reference, fed
+# through IPAdapter, and the words name what to take from it — the
+# card's own shapes and colours in its flat manner (the Krea lesson:
+# naming is how reference models take content from a reference). The
+# A/B proof (live, 2026-12-07, same seed and words) is the steering
+# evidence: with the reference the output sits in the card's flat
+# shapes and palette; without it the same words land as the model's
+# own shaded rendition.
+SD_REFERENCE_PROMPT = ("Flat coloured shapes on a plain green background — a red square, "
+                       "a blue circle, a yellow triangle and a purple rectangle — in the "
+                       "flat, bold style of the reference picture, flat colours, simple "
+                       "shapes, clean edges, no text.")
 # The frames-2d case asks the way the flatanim handler asks: the subject
 # named first, then the strip words — one horizontal strip of frames of
 # the same subject. The count here, the run's `frames` and the declared
@@ -209,16 +221,20 @@ _WORKFLOW_ASK = {"guide-redraw": GUIDE_REDRAW_PROMPT,
                  "frames-2d": FRAMES_STRIP_PROMPT,
                  "krea2-turbo-edit": KREA_REF_PROMPT,
                  "zimage-turbo": ZIMAGE_CONTROL_PROMPT,
+                 "sdxl": SD_REFERENCE_PROMPT,
+                 "sd15": SD_REFERENCE_PROMPT,
                  **{wid: REPAINT_PROMPT for wid in REPAINT_EDITS}}
 
 # Per-workflow judges, where a kind's usual judge does not fit what the
 # workflow makes: frames-2d's product is a strip of frames, and a single
 # figure's silhouette check is a bar no correct strip can clear — the
-# strip judge checks the strip as a strip. Guide-keeping proof stays
-# with guide-redraw, whose case keeps the guide judge and its bars. A
+# anim judge checks the strip as a strip, then runs the deterministic
+# animation QA over its frames (foot-slide, drift, islands, collage,
+# gameplay-scale readability). Guide-keeping proof stays with
+# guide-redraw, whose case keeps the guide judge and its bars. A
 # repaint's product is the card repainted, so the card judge checks its
 # regions against the card's own colours.
-_WORKFLOW_JUDGE = {"frames-2d": "strip",
+_WORKFLOW_JUDGE = {"frames-2d": "anim",
                    **{wid: "card" for wid in REPAINT_EDITS}}
 
 
@@ -335,6 +351,23 @@ _WORKFLOW_SCENARIO = {
     "sdxl-edit": _REPAINT_SCENARIO,
     "sd15-edit": _REPAINT_SCENARIO,
     "sd3-edit": _REPAINT_SCENARIO,
+    # The SD stills' reference cases: the card rides along as an
+    # IPAdapter reference, so the generic still scenario ("given only
+    # the prompt") would misjudge them.
+    "sdxl": ("A reference-steered generation test: the setup was given the prompt "
+             "below and the attached test card — a red square, a blue circle, a "
+             "yellow triangle and a purple rectangle on a green background — as a "
+             "reference picture, fed through IPAdapter so the result follows the "
+             "reference. A successful result is a flat picture of those shapes in "
+             "those colours on the green background, visibly in the reference's "
+             "flat, bold manner, with nothing extra in the picture."),
+    "sd15": ("A reference-steered generation test: the setup was given the prompt "
+             "below and the attached test card — a red square, a blue circle, a "
+             "yellow triangle and a purple rectangle on a green background — as a "
+             "reference picture, fed through IPAdapter so the result follows the "
+             "reference. A successful result is a flat picture of those shapes in "
+             "those colours on the green background, visibly in the reference's "
+             "flat, bold manner, with nothing extra in the picture."),
     "guide-redraw": ("A guide-redraw test: the setup was given the attached guide — a flat "
                      "silhouette of a standing figure, one arm raised and one arm lowered — "
                      "and the description below. A successful result is a finished drawing "
@@ -521,6 +554,12 @@ def _workflow_case(w: dict, decl: dict) -> Case:
         # pose and placement the Fun ControlNet holds the generation
         # to — so the case feeds it even though the kind is still.
         run["pictures"] = ["silhouette"]
+    if w["id"] in ("sdxl", "sd15"):
+        # A reference-steered still: its reference is the test card —
+        # the flat shapes and colours the IPAdapter chain steers the
+        # generation toward — so the case feeds it even though the
+        # kind is still.
+        run["pictures"] = ["card"]
     if kind == "review":
         # The review judge's expectation: the words a correct answer to
         # REVIEW_ASK names, from the card fixture the case feeds. Part of
