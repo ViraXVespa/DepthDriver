@@ -44,6 +44,16 @@ MESH_NOT_PROVEN = [
     "Whether the mesh looks like the subject, or is fit to rig and use — the smoke proves a parseable body came back, not a good one.",
     "Whether the one-body judge passing or failing on a synthetic input says anything about real subjects.",
 ]
+MESH_ONE_BODY_NOT_PROVEN = [
+    "Whether the mesh looks like the subject, or is fit to rig and use — the smoke proves one connected body came back, not a good one.",
+    "Whether the one piece is shaped like the subject — the check counts connected pieces and their sizes, not the body's proportions.",
+]
+# The one-body line for workflow mesh cases: the largest connected piece
+# must hold at least this share of the vertices the faces use — the same
+# line mesh/glb.analyse draws (its min_share default). A body with a
+# small detached speck above the line passes, the way the checker reads
+# it; a mesh split into comparable pieces fails.
+ONE_BODY_MIN_SHARE = 0.6
 CARD_NOT_PROVEN = [
     "Whether the repaint kept the card's edges, shading and fine detail — the check reads the colour at each shape's centre, not the drawing's quality.",
     "Whether the model repaints a real subject this faithfully — the smoke proves it on the test card, whose layout is fixed and known.",
@@ -274,27 +284,44 @@ def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int
     return result
 
 
-def judge_mesh(path: Path) -> dict:
+def judge_mesh(path: Path, *, one_body: bool = False) -> dict:
     """A mesh: the file exists, parses as a .glb, and has vertices and faces.
-    The one-body judge's numbers are recorded as measurements; on a synthetic
-    input its pass/fail is information, not the verdict — the smoke question is
-    whether the rigging produced a body at all."""
+
+    With `one_body` — the workflow mesh/refine cases — the one-body result
+    is part of the verdict: a mesh that came back fragmented fails, because
+    one connected body is what those routes promise, and nothing else
+    judges their output. Without it — the body/smooth action cases, whose
+    drivers already gate the shape they build — the one-body numbers are
+    recorded as measurements only: on a synthetic input its pass/fail is
+    information, not the verdict."""
+    declared = MESH_ONE_BODY_NOT_PROVEN if one_body else MESH_NOT_PROVEN
     if not Path(path).is_file():
-        return _out("fail", {}, [f"no mesh was saved at {Path(path).name}"], MESH_NOT_PROVEN)
+        return _out("fail", {}, [f"no mesh was saved at {Path(path).name}"], declared)
     from depthdriver.mesh import glb
 
     try:
         pts, faces = glb.load(Path(path))
         rep = glb.check(Path(path))
     except Exception as exc:  # a bad .glb is a finding, not a crash
-        return _out("fail", {}, [f"the saved file does not parse as a .glb ({exc})"], MESH_NOT_PROVEN)
+        return _out("fail", {}, [f"the saved file does not parse as a .glb ({exc})"], declared)
     measurements = {"verts": int(len(pts)), "faces": int(len(faces)),
                     "one_body_ok": bool(rep.get("ok")), "one_body_share": rep.get("share"),
                     "pieces": rep.get("pieces")}
     problems = []
     if not len(pts) or not len(faces):
         problems.append("the mesh has no vertices or no faces — it parsed, but there is no body in it")
-    return _out("fail" if problems else "pass", measurements, problems, MESH_NOT_PROVEN)
+    elif one_body:
+        # Measured directly, not read off the check report: the report
+        # only counts pieces once its height bands pass, and fragmentation
+        # is this verdict's question whatever the bands say.
+        share, pieces = glb.largest_share(faces, len(pts))
+        measurements["one_body_share"] = round(share, 4)
+        measurements["pieces"] = pieces
+        if pieces > 1 and share < ONE_BODY_MIN_SHARE:
+            problems.append(f"the mesh came back in {pieces} pieces — the largest holds "
+                            f"{share:.0%} of it, under the {ONE_BODY_MIN_SHARE:.0%} one-body "
+                            "line; a body should come back as one piece")
+    return _out("fail" if problems else "pass", measurements, problems, declared)
 
 
 def judge_review(text: str, expect: dict | None = None) -> dict:

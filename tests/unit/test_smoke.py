@@ -558,6 +558,37 @@ class VerdictTests(unittest.TestCase):
         self.assertGreater(got["measurements"]["verts"], 0)
         self.assertEqual(verdicts.judge_mesh(self.dir / "nope.glb")["verdict"], "fail")
 
+    def test_mesh_one_body_verdicts(self):
+        """The planted-defect pair for the workflow mesh reading: a GLB in
+        two disconnected pieces fails judge_mesh with one_body on — the
+        largest piece holds half of it, under the one-body line — and a
+        one-piece GLB passes. The same fragmented file under the default
+        (action-case) reading still passes: there the one-body numbers
+        stay measurements, because the body/smooth drivers gate shape."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        tet = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
+        tet_faces = [(0, 2, 1), (0, 1, 3), (1, 2, 3), (2, 0, 3)]
+        whole = glb.write_glb(self.dir / "whole.glb", np.array(tet), np.array(tet_faces))
+        got = verdicts.judge_mesh(whole, one_body=True)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["pieces"], 1)
+        # The suite's own mesh fixture is one body, and passes the strict
+        # reading the workflow cases now get.
+        made = fixtures.build(self.dir / "fx")
+        self.assertEqual(verdicts.judge_mesh(made["mesh"], one_body=True)["verdict"], "pass")
+
+        two = [(x + 5.0, y, z) for x, y, z in tet]
+        frag = glb.write_glb(self.dir / "frag.glb", np.array(tet + two),
+                             np.array(tet_faces + [(a + 4, b + 4, c + 4) for a, b, c in tet_faces]))
+        got = verdicts.judge_mesh(frag, one_body=True)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertEqual(got["measurements"]["pieces"], 2)
+        self.assertTrue(any("pieces" in p for p in got["problems"]), got["problems"])
+        self.assertEqual(verdicts.judge_mesh(frag)["verdict"], "pass")
+
     def test_review_and_audio_verdicts(self):
         self.assertEqual(verdicts.judge_review("")["verdict"], "fail")
         self.assertEqual(verdicts.judge_review("a red square on green")["verdict"], "pass")
@@ -2464,6 +2495,18 @@ class ReviewTests(unittest.TestCase):
         self.assertNotEqual(imgop.judge, "picture")
         self._record(imgop.id)
         self.assertFalse(review_mod.review_owed(imgop, ledger_mod.load(self.ledger_file)))
+
+    def test_review_owed_includes_denoise(self):
+        """The denoise case's output is a model workflow's picture, so a
+        fresh judged run of it is owed the VL review like the other
+        picture workflows — the review machinery already carries its
+        scenario and its no-prompt wording (see the template tests)."""
+        case = self.cases["workflow:scunet-denoise"]
+        self.assertEqual(case.judge, "denoise")
+        self.assertIn("denoise", review_mod.REVIEWABLE_JUDGES)
+        self.assertTrue(case.scenario)
+        self._record(case.id, request={"prompt": None, "workflow": "scunet-denoise"})
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
 
     # -- references: recorded inputs win; fixtures fill the gap
     def test_recorded_inputs_are_the_references(self):
