@@ -591,9 +591,23 @@ def _workflow_case(w: dict, decl: dict) -> Case:
     # keep the fingerprint it already had.
     if negative is not None:
         run["negative"] = negative
+    # The skip is not part of the fingerprint: it is scheduling state (whether
+    # the case runs, and why not), not part of what the case tests — the rest
+    # of the declaration (size, model steer) changes what a run does and
+    # stays. A case whose skip is added, removed or merely reworded must keep
+    # the fingerprint it already had, or un-skipping a case would stale the
+    # very passes that earned the un-skip (issue #339).
+    # The row is fingerprinted by the parts that change what a run does or
+    # loads: its identity, kind, file, inputs and native size, and of its
+    # models dict only the weight files — the dict's other half, `plain`,
+    # is the display name the studio and the build list show, so rewording
+    # it is an administrative edit and must not stale the case (the same
+    # rule as the skip below; issue #344).
+    row_part = {k: w.get(k) for k in ("id", "kind", "file", "inputs", "native_px")}
+    row_part["models"] = list((w.get("models") or {}).get("files") or [])
     payload = {"file": _file_hash(shared("workflows") / w["file"]) if w.get("file") else "missing",
-               "row": {k: w.get(k) for k in ("id", "kind", "file", "inputs", "models", "native_px")},
-               "run": run, "decl": decl}
+               "row": row_part,
+               "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"}}
     files = tuple((w.get("models") or {}).get("files") or [])
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
@@ -675,7 +689,12 @@ def _action_case(decl: dict) -> Case:
                 label=f"{spec.get('label', action)} (studio action)", workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
                 judge=judge, run=run,
-                fingerprint=_hash({"decl": decl, "workflows": workflows, "models": models,
+                # The family is a set — the models beside it are already a
+                # sorted set — so the fingerprint names it sorted: the order
+                # workflows sit in the catalog file is layout, not part of
+                # what the case tests, and reordering the catalog must not
+                # stale every action case in the family (issue #344).
+                fingerprint=_hash({"decl": decl, "workflows": sorted(workflows), "models": models,
                                    "inputs": run["inputs"], "expect": run["expect"]}),
                 scenario=_ACTION_SCENARIO.get(action, ""))
 

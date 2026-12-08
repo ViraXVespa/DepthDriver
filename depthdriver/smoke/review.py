@@ -23,6 +23,8 @@ record — the three answers, the explanation, the reviewing workflow
 and model, the time, and the fingerprint of the run it judged, so a
 re-run makes the old review stale like everything else (a fresh entry
 simply carries no review until the step runs again). A reply that
+states a final answer is read by it — the labelled statement is the
+verdict, not the Yes/No words its deliberation used on the way. A reply that
 cannot be parsed into three answers is recorded as `unparseable` —
 the review failed to judge — never silently as a pass; the one
 exception is a reply that opens with a bare overall "No.": that is a
@@ -252,23 +254,85 @@ def assemble_prompt(case, entry: dict, references: list[tuple[Path, str]],
 
 # ---- the reply ----------------------------------------------------------------------------
 
-_LINE_ANSWER = re.compile(r"^\s*(?:\d+\s*[.)]\s*|[-*•]\s*)?(yes|no)\b", re.IGNORECASE)
+_LINE_ANSWER = re.compile(r"^\s*(?:\d+\s*[.)]\s*|[-*•]\s*)?\**\s*(yes|no)\b", re.IGNORECASE)
 _ANY_ANSWER = re.compile(r"\b(yes|no)\b", re.IGNORECASE)
+_FINAL_LABEL = re.compile(r"\bfinal\s+answers?\b", re.IGNORECASE)
+
+
+def _final_answer(text: str) -> tuple[list[bool] | None, int, int] | None:
+    """The reply's own final-answer statement: (answers, start, end),
+    where start/end span the statement in the text. A reasoning reply
+    deliberates in prose — using Yes and No as ordinary words as it
+    goes — and then states its verdict under a 'Final Answer' label;
+    that statement is the verdict, wherever the deliberation wandered.
+    The LAST label wins: it is the conclusion the reply ends on. The
+    answers are the first three Yes/No words after the label, taken
+    from its own line and, when that line runs short, the lines right
+    after it — never past a line carrying no answer, so the scan
+    cannot wander into later prose. Returns None when the reply labels
+    no final answer at all, and (None, start, end) when it labels one
+    that does not carry three readable answers."""
+    matches = list(_FINAL_LABEL.finditer(text))
+    if not matches:
+        return None
+    match = matches[-1]
+    found: list[bool] = []
+    end = match.end()
+    offset = match.end()
+    for i, line in enumerate(text[match.end():].splitlines(keepends=True)):
+        tokens = [(m.end(), m.group(1).lower() == "yes") for m in _ANY_ANSWER.finditer(line)]
+        if not tokens:
+            if found or i > 0:
+                break
+            offset += len(line)
+            continue
+        for token_end, value in tokens:
+            found.append(value)
+            end = offset + token_end
+            if len(found) == 3:
+                break
+        if len(found) == 3:
+            break
+        offset += len(line)
+    if len(found) < 3:
+        return None, match.start(), end
+    return found, match.start(), end
 
 
 def parse_reply(text: str | None) -> tuple[dict | None, str]:
-    """A VL reply as (answers, explanation). The answers are the first
-    three Yes/No answers in the reply, in the questions' order — taken
-    from answer-shaped lines first (a numbered or bulleted Yes/No, or a
-    line starting with one), and only then from bare Yes/No words in
-    the text, because an explanation can contain the words too. The
-    explanation is what follows the third answer; when a No came with
-    nothing after it, the whole reply stands as the explanation.
-    Fewer than three answers is (None, the reply): the review failed
-    to judge, which the caller records as its own state."""
+    """A VL reply as (answers, explanation). A reply that states a
+    final answer is read by it: the labelled statement is
+    authoritative, and a labelled statement that does not carry three
+    readable answers is a failure to judge — the parser does not fall
+    back to guessing from the deliberation prose, whose Yes/No words
+    are ordinary words, not answers (a review was recorded No on
+    exactly that guess while its own final answer read Yes, Yes,
+    Yes). Without a final-answer statement, the answers are the first
+    three Yes/No answers in the reply, in the questions' order —
+    taken from answer-shaped lines first (a numbered or bulleted
+    Yes/No, or a line starting with one), and only then from bare
+    Yes/No words in the text, because an explanation can contain the
+    words too. The explanation is what follows the third answer (for
+    a final-answer statement: the reply around it, where a No's
+    reasons live); when a No came with nothing else, the whole reply
+    stands as the explanation. Fewer than three answers is (None,
+    the reply): the review failed to judge, which the caller records
+    as its own state."""
     text = (text or "").strip()
     if not text:
         return None, ""
+    final = _final_answer(text)
+    if final is not None:
+        stated, start, end = final
+        if stated is None:
+            return None, text
+        answers = {key: stated[i] for i, key in enumerate(ANSWER_KEYS)}
+        before = text[:start].strip().rstrip("*").strip()
+        after = text[end:].strip().lstrip("—–-:.) ").strip()
+        explanation = "\n".join(part for part in (before, after) if part)
+        if not all(answers.values()) and not explanation:
+            explanation = text
+        return answers, explanation
     found: list[tuple[int, bool]] = []
     offset = 0
     for line in text.splitlines(keepends=True):
@@ -318,8 +382,12 @@ def summary_verdict(text: str | None) -> bool | None:
 # audio. ("card" and "mask" name the repaint and segmentation judges
 # on their own branches; a case carrying one is a generation result.
 # "preview" is a generation result of a different kind: the sheet it
-# composes out of two generated pictures, judged as a picture.)
-REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "anim", "card", "mask", "preview"}
+# composes out of two generated pictures, judged as a picture.
+# "denoise" is a model workflow's picture, not a programmatic op: its
+# checker measures the card's flat-area noise exactly, but the picture
+# itself is a model's rendering and gets the VL look like the rest.)
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "anim", "card", "mask", "preview",
+                     "denoise"}
 
 
 def review_owed(case, doc: dict, *, force: bool = False) -> bool:

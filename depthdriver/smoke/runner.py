@@ -307,7 +307,11 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_anim(out, frames=int(spec.get("frames") or 4),
                                         expect_size=spec["size"]), [out])
     if case.judge == "mesh":
-        return done(verdicts.judge_mesh(out), [out])
+        # A workflow mesh/refine case is judged on the one-body result
+        # too — nothing else judges these routes' output. (The action
+        # cases below keep the measurements-only reading; their drivers
+        # gate the shape they build.)
+        return done(verdicts.judge_mesh(out, one_body=True), [out])
     if case.judge == "mask":
         return done(verdicts.judge_mask(out, expect_size=spec["size"]), [out])
     if case.judge == "audio":

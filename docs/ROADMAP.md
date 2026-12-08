@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**125 of 127 pieces of work are done (98%).**
+**127 of 128 pieces of work are done (99%).**
 
-████████████████████ 98%
+████████████████████ 99%
 
-- Spec items: 52 of 54 done (2 open).
+- Spec items: 54 of 55 done (1 open).
 - Workflows: 35 of 35 saved.
 - Actions: 38 of 38 wired.
 
@@ -20,26 +20,22 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
 | M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 28 of 28 done |
 | M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | ██████████ 33 of 33 done |
-| M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | █████████░ 8 of 9 done |
+| M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ██████████ 9 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | ██████████ 14 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
 | M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
 | M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 8 of 8 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (2)
+## What remains (1)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
-### M4 (1)
-
-1. **Benchmarks for model setups** — needs a GPU / ComfyUI (`benchmarks`, roadmap only): A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Built 2026-12-07 (PR #306, design in docs/BENCHMARKS.md): the suite is the smoke workflow cases repeated with fixed seeds, scored into a machine-level store, with a studio Benchmarks page, a `dd bench` CLI and an MCP report tool; the report's profile fits and Working / Broken candidates are read-only. Live proof 2026-12-07 on the laptop: a three-setup batch (Flux Klein still + edit, SDXL Turbo) scored 100% machine accuracy with measured peaks and a one-turn tune approval, every picture kept and viewed. It stays open on one named gap: consistency is measured across repeated generations of one ask (animqa drift over the batch's outputs); consistency across camera views rides the mesh path, which this suite does not benchmark — whether that reading closes the item is Vira's call.
-
 ### Not scheduled (1)
 
-2. **What was picked as a first-class condition leaf ({picked: …})** — no hardware needed (`choice-pick-conditions`, roadmap only, medium priority, area: foundations): Designed in docs/design/dialogue-choices.md (issue #314); follows dialogue-choice-points (issue #313), whose authored tables are what its references point at. A taken option becomes something conditions can test as authored, validatable content: a new leaf in the progression.yaml condition trees, beside flag / history / key — {picked: {subject: npc/mara, decision: join-the-guild, option: yes}} — naming the subject whose dialog holds the decision (a type/id reference, like a history leaf's ends), the decision id and the option id. It holds when the game's records say the player picked that option at that decision; DepthDriver never stores what was picked and grows no evaluator — the game walks the tree, as it already does for every other leaf. `dd check` validates every reference the leaf makes: the subject exists, its dialog declares that decision id, and the option id is among that decision's options — a misspelled reference fails at authoring time instead of silently never holding in a player's save. The leaf obeys the tree's standing rules (one shape per node; conditions do not build on other conditions). A `when` tests what was picked by naming a condition that uses this leaf, the same composition story as flags and history; "any option at this decision" is an `any` over the options, not a wildcard on the leaf. Export: the leaf rides inside exported condition trees as authored, and the data-export schema's condition node union widens additively to admit it (a compatible change; the schema is DepthDriver's own, and a tree without the leaf means exactly what it meant before). The read surfaces (`dd data conditions`, the MCP `conditions` tool) carry it as authored. The game's interim chose:<choice-id> game keys keep working unchanged through the existing key leaf — nothing is taken away; authored content gains the validatable route, and moving between the routes is an authoring decision per condition, at the game's pace. The vocabulary is decision / option / picked (Vira, 2026-12-07); the item id keeps its original spelling — it names the feature area.
+1. **Scene-native decision points (decisions in a story scene's script)** — no hardware needed (`scene-decisions`, roadmap only, medium priority, area: foundations): Designed in docs/design/dialogue-choices.md (issue #318), as the "Decisions in story scenes" section; the build is issue #331. A story scene whose beat IS a decision: the story-scene type's script step gains `decisions` and `options` tables in exactly the shape the npc dialog step's tables take, beside the beats table, and the beats table gains a `decision` column (a beat naming a decision is that decision point — the beat is the anchor, where a dialog decision anchors by its `after` line) and a `when` column (beats after a decision gate on what was picked by naming a condition, the way lines do). Options carry the dialog extras (check, consequence, icon) unchanged, and an option's text key derives from the scene, decision and option ids, never authored. `dd check` judges the scene tables with the same validator that judges dialog tables, widened to the script section, plus the scene rules in plain words: a beat naming a decision the scene does not declare; a decision no beat names (never offered); a decision named by two beats; a decision beat that also carries lines. The picked leaf resolves scene decisions through the same index — one leaf, no second dialect: {picked: {subject: story-scene/<id>, decision, option}}. Export rides the contract unchanged: the tables are script-section data carried verbatim, no version bump, no new lifted key. DepthDriver authors the structure; presenting the options over the panel, taking and recording the pick, skipping beats whose `when` fails and evaluating every condition stay the game's, as everywhere. The vocabulary is decision / option / picked (Vira, 2026-12-07).
 
-## What's done (125)
+## What's done (127)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -114,10 +110,11 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Turn into pixel art** (`pixel`, action)
 - [x] **Make a variant** (`variant`, action)
 
-### M4 (8)
+### M4 (9)
 
 - [x] **Auto-tune matches a source picture** (`tune-source-match`, roadmap only)
 - [x] **Seed tracking on generations** (`seed-tracking`, roadmap only)
+- [x] **Benchmarks for model setups** (`benchmarks`, roadmap only)
 - [x] **Opt-in anonymous telemetry (far future, after benchmarks)** (`telemetry`, roadmap only)
 - [x] **Check a picture (Qwen3-VL)** (`qwen3-vl-int8`, workflow, review)
 - [x] **Correct** (`correct`, action)
@@ -177,7 +174,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Pack the frames for the game** (`sheet`, action)
 - [x] **Make a sound** (`sound`, action)
 
-### Not scheduled (15)
+### Not scheduled (16)
 
 - [x] **Hold to edit** (`hold-to-edit`)
 - [x] **LoRA connections for game style locks** (`lora-style-locks`, roadmap only)
@@ -191,6 +188,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Fixed-cast consistency for scene panels (reference-driven)** (`scene-cast-consistency`, roadmap only)
 - [x] **Layered panels with a character slot (the player's own character in a scene)** (`scene-character-slot`, roadmap only)
 - [x] **Authored dialogue decisions (decisions and options tables on the dialog step)** (`dialogue-choice-points`, roadmap only)
+- [x] **What was picked as a first-class condition leaf ({picked: …})** (`choice-pick-conditions`, roadmap only)
 - [x] **List bricks from the MCP server** (`mcp-brick-list`, roadmap only)
 - [x] **Structured check tool on the MCP server** (`mcp-check-tool`, roadmap only)
 - [x] **Job control on the MCP server** (`mcp-job-control`, roadmap only)

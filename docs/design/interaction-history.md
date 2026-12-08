@@ -118,6 +118,7 @@ A condition is a tree. Each node is exactly one of:
 | `{flag: <id>, stage: <stage>}` | a stage flag is at or past that stage |
 | `{flag: <id>, at: <stage>}` | a stage flag is exactly at that stage |
 | `{history: {rel, interaction, from, to, times?}}` | the game's log holds that interaction on that link at least `times` times (default 1) |
+| `{picked: {subject, decision, option}}` | the game's records say the player picked that option at that decision on that subject's dialog (added by [dialogue-choices.md](dialogue-choices.md), which designs it) |
 | `{key: <name>}` | the game resolves the named key, as keys work today |
 
 `from` and `to` in a history leaf are `type/id` subject references,

@@ -1,0 +1,6 @@
+# Default prompt for building / interior. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: place
+prompt: Inside this building, a full-frame view of the interior, seen straight on, no characters in the foreground, no text, no border.
+negative: text, letters, watermark, border, frame, characters, crowd, collage
+model: null

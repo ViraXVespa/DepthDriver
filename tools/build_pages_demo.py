@@ -111,6 +111,20 @@ def build(out: Path, game_dir: Path) -> dict:
         first_setup = next(iter(setups))
         backend.set_mark({"scope": "workflows", "key": first_setup, "state": "working",
                           "note": "Demo mark: this setup works in practice mode."})
+        # Pin the seeded mark's stamp to the fixed demo time (and drop its
+        # author, like scrub does): the build list renders the note's date
+        # inside its markdown, where scrub cannot reach it, so an unpinned
+        # stamp would bake the builder's local date into the snapshot and a
+        # rebuild in another timezone (or after midnight) would read stale.
+        status_doc = backend.status.load()
+        seeded = status_doc["workflows"][first_setup]
+        seeded["at"] = FIXED_TIME
+        seeded.pop("by", None)
+        for entry in seeded.get("notes") or []:
+            entry["at"] = FIXED_TIME
+            entry.pop("by", None)
+        backend.status.save(status_doc)
+        backend.write_build()  # set_mark wrote BUILD.md with the live stamp; rewrite it pinned
         # Tags on the demo subjects, so the tag pool the adjust panel offers is not empty.
         from depthdriver.data import set_field as data_set
 

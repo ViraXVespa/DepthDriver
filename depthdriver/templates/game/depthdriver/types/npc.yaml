@@ -33,6 +33,7 @@ steps:
   - smooth
   - body
   - mesh
+  - guide-redraw
   - edit
   needs:
   - mesh

@@ -1092,6 +1092,85 @@ class PanelSlotPractice(unittest.TestCase):
         self.assertEqual(w.row(sid, "panels")["status"], "done")
 
 
+class TraitsAndPieces(unittest.TestCase):
+    """Issue #323: the character's traits step (renamed from looks) declares
+    what the player can change and which subject supplies each category; the
+    piece art itself is generated on the customization subject's piece step,
+    authored once and offered to every character."""
+
+    def setUp(self):
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "Traits"))
+        self.game = load_game(self.root)
+        self.api = make_api(self.game, False)
+        self.api.b.comfy_client = FakeComfy()
+        self.w = Walk(self.api, "traits")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _job(self, sid, cmd, step, args):
+        w = self.w
+        code, job = w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                             "args": args, "ack_soft": True})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        return job
+
+    def test_piece_art_is_made_on_the_customization_subject(self):
+        w = self.w
+        code, out = w.call("POST", "/subjects", {"type": "customization", "name": "Proof Nose",
+                                                 "id": "proof-nose"})
+        self.assertEqual(code, 200, out)
+        w.finish("proof-nose", "start")
+        code, out = w.call("POST", "/subjects/proof-nose/sections/details",
+                           {"data": {"summary": "A straight nose, medium bridge.", "kind": "nose"}})
+        self.assertEqual(code, 200, out)
+        w.finish("proof-nose", "details")
+        code, out = w.call("POST", "/subjects/proof-nose/sections/piece",
+                           {"data": {"notes": "Drawn to sit on the face's front view."}})
+        self.assertEqual(code, 200, out)
+        job = self._job("proof-nose", "generate", "piece", {"count": 1})
+        self.assertEqual(job.get("status"), "done", job)
+        pics = [s for s in w.subject("proof-nose")["stills"] if s.get("step") == "piece"]
+        self.assertTrue(pics, "the piece step made no pictures")
+        for s in pics:
+            if s["state"] == "pending":
+                self.assertEqual(w.judge("proof-nose", s["path"], "approved"), 200)
+        w.finish("proof-nose", "piece")
+        self.assertEqual(w.row("proof-nose", "piece")["status"], "done")
+        self.assertEqual(w.bad, [])
+
+    def test_traits_declares_the_supplier_and_check_is_clean(self):
+        from depthdriver.core.check import run_check
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import write_data_export
+
+        store = Store(self.game, Layout.real(self.game))
+        nose = store.create("customization", "Proof Nose", "proof-nose")
+        nose["sections"]["details"]["data"] = {"summary": "A straight nose, medium bridge.",
+                                               "kind": "nose"}
+        store.save(nose)
+        hero = store.create("character", "Proof Hero", "proof-hero")
+        hero["sections"]["traits"]["data"] = {
+            "categories": [{"category": "nose", "control": "picker", "options": "Proof Nose",
+                            "subject": "proof-nose", "on": True, "x": 0.5, "y": 0.4}],
+            "palette": ["#c9a189"]}
+        store.save(hero)
+        saved = store.load("proof-hero")["sections"]["traits"]["data"]
+        self.assertEqual(saved["categories"][0]["subject"], "proof-nose")
+        write_data_export(store)
+        result = run_check(self.game)
+        self.assertEqual(result["problems"], [])
+        self.assertTrue(result["ok"])
+
+
 class Guards(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()

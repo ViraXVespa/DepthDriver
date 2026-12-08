@@ -43,7 +43,7 @@ class Stages(unittest.TestCase):
         game = load_game(TEMPLATE)
         got = {s["id"]: [i["id"] for i in s["steps"]] for s in chain.chain_for(game, "character")["stages"]}
         self.assertEqual(got, {"idea": ["start", "details"], "shape": ["body"], "extras": [],
-                         "make": ["model", "portrait", "looks", "equipment", "animation"],
+                         "make": ["model", "portrait", "traits", "equipment", "animation"],
                          "finish": ["export"]})
 
     def test_plan_rows_carry_their_stage(self):

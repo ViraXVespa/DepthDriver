@@ -825,10 +825,11 @@ items:
     fixed seeds, scored into a machine-level store, with a studio Benchmarks page, a `dd bench` CLI and an MCP
     report tool; the report's profile fits and Working / Broken candidates are read-only. Live proof
     2026-12-07 on the laptop: a three-setup batch (Flux Klein still + edit, SDXL Turbo) scored 100% machine
-    accuracy with measured peaks and a one-turn tune approval, every picture kept and viewed. It stays open
-    on one named gap: consistency is measured across repeated generations of one ask (animqa drift over the
-    batch's outputs); consistency across camera views rides the mesh path, which this suite does not
-    benchmark — whether that reading closes the item is Vira's call.
+    accuracy with measured peaks and a one-turn tune approval, every picture kept and viewed. Closed on
+    Vira's ruling (2026-12-07): the cross-seed consistency reading satisfies the item. One known gap stands,
+    deferred by the same ruling — meshes don't need benchmarks for now: consistency across camera views
+    rides the mesh path, which this suite does not benchmark (recorded in docs/BENCHMARKS.md, Known gaps).
+  status: done
   milestone: M4
   roadmap_only: true
 - id: telemetry
@@ -1179,6 +1180,7 @@ items:
 - id: choice-pick-conditions
   title: "What was picked as a first-class condition leaf ({picked: …})"
   needs: none
+  status: done
   area: foundations
   priority: medium
   want: >-
@@ -1209,6 +1211,35 @@ items:
     per condition, at the game's pace. The vocabulary is decision / option / picked
     (Vira, 2026-12-07); the item id keeps its original spelling — it names the feature
     area.
+  milestone: null
+  roadmap_only: true
+- id: scene-decisions
+  title: Scene-native decision points (decisions in a story scene's script)
+  needs: none
+  area: foundations
+  priority: medium
+  want: >-
+    Designed in docs/design/dialogue-choices.md (issue #318), as the "Decisions in
+    story scenes" section; the build is issue #331. A story scene whose beat IS a
+    decision: the story-scene type's script step gains `decisions` and `options`
+    tables in exactly the shape the npc dialog step's tables take, beside the beats
+    table, and the beats table gains a `decision` column (a beat naming a decision is
+    that decision point — the beat is the anchor, where a dialog decision anchors by
+    its `after` line) and a `when` column (beats after a decision gate on what was
+    picked by naming a condition, the way lines do). Options carry the dialog extras
+    (check, consequence, icon) unchanged, and an option's text key derives from the
+    scene, decision and option ids, never authored. `dd check` judges the scene
+    tables with the same validator that judges dialog tables, widened to the script
+    section, plus the scene rules in plain words: a beat naming a decision the scene
+    does not declare; a decision no beat names (never offered); a decision named by
+    two beats; a decision beat that also carries lines. The picked leaf resolves
+    scene decisions through the same index — one leaf, no second dialect:
+    {picked: {subject: story-scene/<id>, decision, option}}. Export rides the
+    contract unchanged: the tables are script-section data carried verbatim, no
+    version bump, no new lifted key. DepthDriver authors the structure; presenting
+    the options over the panel, taking and recording the pick, skipping beats whose
+    `when` fails and evaluating every condition stay the game's, as everywhere. The
+    vocabulary is decision / option / picked (Vira, 2026-12-07).
   milestone: null
   roadmap_only: true
 - id: mcp-brick-list
