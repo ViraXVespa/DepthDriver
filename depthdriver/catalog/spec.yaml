@@ -92,6 +92,7 @@ items:
 - id: reference-tools
   title: Reference-image tools (IPAdapter and similar)
   needs: gpu
+  status: done
   want: >-
     Picture actions can take a reference picture through IPAdapter or similar tools where
     one applies, so a generated still can follow a reference for character, style or
@@ -107,11 +108,23 @@ items:
     Krea still (the edit file's text-encode reference wiring) and the Z-Image
     still (the edit file's Fun ControlNet chain) followed in the
     reference-tools slice (issue #246), each live-proven on the laptop.
-    Deferred, still open: IPAdapter for the SD family (sd15, sdxl, sdxl-turbo,
-    sd3 stills are text-only and genuinely need it). The laptop already
-    carries ComfyUI_IPAdapter_plus, the SDXL ip-adapter-plus weights and
-    CLIP-ViT-H, so the SDXL half is provisioned; SD 1.5 still needs its
-    ip-adapter model downloaded, and IPAdapter has no real SD3/Turbo story.
+    Complete (2026-12-07, issue #275): the SD family took the IPAdapter
+    route — the SDXL and SD 1.5 stills and edits carry an optional
+    reference (DD:image on the stills, DD:image2 on the edits) through
+    IPAdapterAdvanced with the PLUS adapter and the CLIP-ViT-H encoder,
+    both named in the graphs; with no reference the fill splices the
+    whole chain out, so text-only runs never load the adapter files.
+    Live A/B proof on the laptop, outputs viewed: with the test card as
+    reference the SDXL still lands in the card's flat shapes and palette
+    where the same words and seed without it produced a dense shaded
+    mosaic, and the SD 1.5 still reproduces the card's four shapes where
+    without it the same words produced a grid of rectangles. With-reference
+    peaks measured on the 16 GB card: SDXL 10,409 MiB, SD 1.5 4,726 MiB.
+    The honest limit, recorded rather than papered over: SD 3 and SDXL
+    Turbo take no reference — no IPAdapter exists for SD 3's
+    architecture, and the distilled Turbo's four unguided passes leave
+    an adapter nothing to steer with; their catalog rows say so on their
+    faces, and SDXL base is the SDXL setup that takes a reference.
   milestone: M3
   roadmap_only: true
 - id: stable-diffusion
@@ -203,7 +216,18 @@ items:
     guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a
     deterministic guide render per angle conditions the redraw, so the views share
     geometry; the one-pass LoRA candidates remain alternatives for the redraw step.
-    This item stays open until the real workflow runs on a real card.
+    Real-guide proof run 2026-12-07 (issue #276): a real enemy subject built
+    through the normal machinery (front picture approved, body action, Hunyuan3D
+    2.1 GLB kept), real guide renders from its own mesh at four yaws, and the
+    guide-redraw workflow run per facing on the laptop — the end-to-end feeding
+    this item waited for works, and the viewed drawings read as the same subject
+    from genuinely different viewpoints. It stays open on one named gap: the
+    redraw's adherence to a real mesh guide is loose and variable (best-of-3
+    silhouette overlap 0.34–0.77 per facing across framing, shading and strength
+    variants, against the guide check's 0.80 bar; one facing in sixteen met the
+    full bar), so the views cannot yet be trusted to share the guide's geometry.
+    That gap is issue #289; this item closes when a redraw route meets the guide
+    check's grade on real mesh guides.
   milestone: M5
   roadmap_only: true
 - id: guide-redraw
