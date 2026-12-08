@@ -1548,7 +1548,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly three times since, deliberately, and
+    The pins have moved exactly four times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -1592,6 +1592,21 @@ class TerritoryCaseTests(unittest.TestCase):
     fix, derivation itself refuses an action case whose setup names a
     step other than the case's own, so a fourth move of this kind
     cannot be written.
+
+    The fourth move is one case's, and a change of shape rather than a
+    repair: the piece case itself (issue #487). Its single ask — one
+    piece, generated once — was proven unfulfillable live (issue #467:
+    three of three runs at the still workflows' saved 256x256 returned
+    the empty magenta field, the wiring proven sound), and Vira's
+    disposition changed how the case runs the piece route instead of
+    changing its ask: the piece recipe declares the size the ask draws
+    at (1024x1024), and the case declares a spread — four variants in
+    one pass, `pick: best` — so every variant is judged, the best is
+    kept, and the pick is approved on the subject. Only the piece
+    case's fingerprint moved; the entries the laptop holds under the
+    old one — the blank-field fails themselves — read stale and are
+    owed the re-run that proves the new shape. The old value is kept
+    below as PRE_487_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -1697,6 +1712,17 @@ class TerritoryCaseTests(unittest.TestCase):
     # class docstring).
     PRE_472_ACTION_FINGERPRINTS = {
         'action:cutout': '332fcc2c16cf0ff8',
+    }
+
+    # The fingerprint the piece case carried until the #487 disposition
+    # changed its shape — one lone ask at 256x256, proven unfulfillable
+    # in #467 — to a variant spread at the recipe's declared 1024x1024
+    # with the best picked: an entry the laptop recorded under it (the
+    # blank-field fails) reads stale under the new derivation and is
+    # owed the re-run that proves the new shape (see the class
+    # docstring).
+    PRE_487_ACTION_FINGERPRINTS = {
+        'action:generate@customization/piece': '867e0729f01f9ed7',
     }
 
     def setUp(self):
@@ -1843,6 +1869,66 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:cutout"], "stale")
+
+    def test_the_piece_entry_recorded_before_the_487_shape_reads_stale(self):
+        """The same designed read for the piece case's move: the
+        laptop's entry for it — the blank-field fails the single ask
+        earned — was recorded under the pre-#487 fingerprint, so under
+        the new derivation it reads stale and the case is owed the
+        re-run that proves the spread shape, rather than the old fail
+        standing as its state."""
+        old = self.PRE_487_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            self.PIECE_ID: self._entry(old[self.PIECE_ID], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"][self.PIECE_ID], "stale")
+
+    def test_the_piece_case_declares_its_spread(self):
+        """The #487 shape, pinned at derivation: four variants in one
+        pass with the best picked, and a fingerprint that is not the
+        pre-#487 one (so the laptop's old entries read stale, above).
+        The action's own case keeps its single ask and no pick."""
+        piece = self.by_id[self.PIECE_ID]
+        self.assertEqual(piece.run["args"], {"count": 4})
+        self.assertEqual(piece.run["pick"], "best")
+        self.assertNotEqual(piece.fingerprint,
+                            self.PRE_487_ACTION_FINGERPRINTS[self.PIECE_ID])
+        own = self.by_id["action:generate"]
+        self.assertEqual(own.run["args"], {"count": 1})
+        self.assertIsNone(own.run["pick"])
+
+    def test_an_unknown_pick_is_refused(self):
+        """A pick word the runner does not know would be declared and
+        silently never happen; derivation refuses it in plain words,
+        naming the case and the one pick there is."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "generate", "type": "item", "step": "art"},
+            {"action": "generate", "type": "customization", "step": "piece",
+             "pick": "first"},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn(self.PIECE_ID, str(caught.exception))
+        self.assertIn("best", str(caught.exception))
+
+    def test_a_pick_on_a_non_picture_judge_is_refused(self):
+        """A pick belongs on a spread of pictures; on a case another
+        judge reads (body's judge reads a mesh) there is nothing to
+        pick from, so derivation refuses the declaration rather than
+        letting it sit there doing nothing."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "body", "type": "character", "step": "body",
+             "pick": "best"},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn("action:body", str(caught.exception))
+        self.assertIn("mesh", str(caught.exception))
 
     def test_territory_rows_carry_notes_and_flags(self):
         notes_doc = {"schema": "dd.smoke-notes/1", "cases": {self.PIECE_ID: [
@@ -2824,6 +2910,78 @@ class RunnerFakeTests(unittest.TestCase):
         # The recorded ask names the piece the case declares, in the
         # composed prompt — not the walk's field filler.
         self.assertIn("straight nose", entry["request"]["prompt"])
+        # The #487 shape end to end: the run made a spread of four
+        # variants in one pass, and the entry records the whole
+        # spread — four judged, the pick named — with all four kept.
+        m = entry["measurements"]
+        self.assertEqual(m["spread_candidates"], 4)
+        self.assertEqual(m["spread_verdicts"], ["pass"] * 4)
+        self.assertEqual(len(m["spread_elsewhere_share"]), 4)
+        self.assertIn(m["spread_picked"], range(4))
+        self.assertEqual(len(entry["artifacts"]), 4)
+        # And the pick is a real pick: on the subject the run left
+        # behind, exactly one of the piece step's four stills stands
+        # approved, and it is one of the kept variants.
+        from depthdriver.config.load import load_game
+        from depthdriver.studio.server import make_api
+        game = load_game(self.base / "run" / "game")
+        backend = make_api(game, False).b
+        summary = next(s for s in backend.store.list_subjects()
+                       if "customization/piece" in s["name"])
+        doc2 = backend.store.load(summary["id"])
+        stills = [s for s in backend.stills(doc2) if s.get("step") == "piece"]
+        self.assertEqual(len(stills), 4)
+        approved = [s for s in stills if s["state"] == "approved"]
+        self.assertEqual(len(approved), 1)
+        kept_names = {a["name"] for a in entry["artifacts"]}
+        self.assertIn(Path(approved[0]["path"]).name, kept_names)
+
+    def _spread_verdict(self, files):
+        """The piece case's verdict over planted pictures: a stub
+        studio whose game root holds them, and a result naming them
+        as the action's outs — the shape the picture handler returns."""
+        from types import SimpleNamespace
+        root = self.base / "spread-game"
+        root.mkdir(exist_ok=True)
+        outs = []
+        for name, painter in files:
+            painter(root / name)
+            outs.append(name)
+        studio = SimpleNamespace(game=SimpleNamespace(root=root, export={}))
+        case = self.cases["action:generate@customization/piece"]
+        return runner_mod._action_verdict(case, studio, {"ok": True, "outs": outs})
+
+    def test_the_pick_lands_on_the_drawn_variant(self):
+        """The heart of #487: a spread whose first variant is the
+        blank magenta field #467 kept returning is judged on its
+        best variant, not its first — the drawn one is picked, the
+        verdict is its pass, and the whole spread is on record."""
+        def blank(path):
+            Image.new("RGB", (256, 256), (255, 0, 255)).save(path)
+        verdict, kept = self._spread_verdict(
+            [("v1.png", blank), ("v2.png", _checker), ("v3.png", blank)])
+        self.assertEqual(verdict["verdict"], "pass", verdict)
+        m = verdict["measurements"]
+        self.assertEqual(m["spread_candidates"], 3)
+        self.assertEqual(m["spread_verdicts"], ["fail", "pass", "fail"])
+        self.assertEqual(m["spread_picked"], 1)
+        self.assertEqual(verdict["picked"], "v2.png")
+        self.assertEqual(len(kept), 3)
+
+    def test_an_all_blank_spread_fails_on_its_best(self):
+        """The honest other side: when every variant comes back
+        blank, the case fails — on the best of them, with the spread
+        recorded, not silently and not on first-variant luck."""
+        def blank(path):
+            Image.new("RGB", (256, 256), (255, 0, 255)).save(path)
+        verdict, _kept = self._spread_verdict([("v1.png", blank), ("v2.png", blank)])
+        self.assertEqual(verdict["verdict"], "fail", verdict)
+        self.assertTrue(any("flat colour" in p for p in verdict["problems"]),
+                        verdict["problems"])
+        m = verdict["measurements"]
+        self.assertEqual(m["spread_candidates"], 2)
+        self.assertEqual(m["spread_verdicts"], ["fail", "fail"])
+        self.assertEqual(m["spread_elsewhere_share"], [0.0, 0.0])
 
     def test_generate_territory_cases_pass_and_ledger(self):
         """Gap audit 2's generate territories end to end (issues
