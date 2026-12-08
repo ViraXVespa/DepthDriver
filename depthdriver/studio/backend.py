@@ -2308,9 +2308,24 @@ class Backend:
         # holds the geometry loosely, and a prompt that never names the viewpoint
         # lets the model draw its own favourite angle inside the guide's massing.
         view = _GUIDE_FACING_VIEWS.get(str(args.get("facing") or ""))
-        adjust = (f"Redraw the guide render as the finished subject, {view}, "
-                  "keeping the guide's pose, proportions and silhouette."
-                  if view else "")
+        if prompt is not None:
+            adjust = (f"Redraw the guide render as the finished subject, {view}, "
+                      "keeping the guide's pose, proportions and silhouette."
+                      if view else "")
+        elif view:
+            # No words of anyone's: the step recipe's still-words are for drawing
+            # a fresh picture — the model step's say "front view, flat magenta
+            # background" for every facing — and they fight the redraw (the plain
+            # studio shape failed three of four facings on exactly that mix), so
+            # the run's body is the redraw instruction itself. The subject's own
+            # words still ride behind it from the step's fields when the prompt
+            # is composed, and the style lock still leads.
+            prompt = (f"Redraw the guide render as the finished subject, {view}, "
+                      "keeping the guide's pose, proportions and silhouette, "
+                      "on a plain light grey background.")
+            adjust = ""
+        else:
+            adjust = ""
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         attempts = 3
         best: tuple[Path, dict, dict] | None = None

@@ -2141,6 +2141,17 @@ class GuideRedraw(unittest.TestCase):
         self.assertIn("a brass golem", text)
         self.assertIn("seen from behind", text)
 
+    def test_no_words_of_anyones_runs_the_redraw_instruction(self):
+        # Neither the job nor the panel carries a prompt: the run's body is the
+        # redraw instruction naming the facing — not the step recipe's
+        # still-words, which describe a fresh picture (the model step's say
+        # "front view" for every facing) and fight the redraw (issue #289).
+        _backend, fake, res = self._run(failures=0, override_prompt=None, facing="up")
+        self.assertTrue(res["verify"]["ok"], res)
+        text = self._graph_text(fake.queued[0])
+        self.assertIn("Redraw the guide render as the finished subject, seen from behind",
+                      text)
+
 
 class AnimationActions(unittest.TestCase):
     """M7 in real mode: animate renders through the animate driver (Blender faked the
