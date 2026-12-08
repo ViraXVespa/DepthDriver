@@ -100,7 +100,7 @@ steps:
   - key: options
     label: Options
     kind: table
-    help: The options a decision offers, in the order they are presented. An option's words are never written here — its text key is derived from the decision and option ids, the same way a line's is. A decision needs at least two options.
+    help: The options a decision offers, in the order they are presented. Each option's words are written in its Text column — the text key they are filed under is derived from the decision and option ids, the same way a line's is. A decision needs at least two options.
     columns:
     - key: decision
       label: Decision id
@@ -110,6 +110,10 @@ steps:
       label: Option id
       kind: text
       help: A short name for this option, like yes or not-yet. It only has to be unique inside its decision.
+    - key: text
+      label: Text (optional)
+      kind: text
+      help: The words the player reads for this option. They ride the export with the option, and the game files them under the option's derived text key — the key itself is derived from the decision and option ids, never written separately.
     - key: when
       label: Only when (optional)
       kind: text
@@ -129,7 +133,7 @@ steps:
     - key: consequence
       label: Consequence tag (optional)
       kind: text
-      help: A short id the game maps to a UI treatment — how a weighty option is shown. It is a name, not words for the player; the option's text still comes from its derived text key.
+      help: A short id the game maps to a UI treatment — how a weighty option is shown. It is a name, not the option's words.
     - key: icon
       label: Icon (optional)
       kind: subject

@@ -702,9 +702,9 @@ def dialog_problems(store: Store) -> list[str]:
     Any subject whose dialog carries the `decisions` / `options` tables is
     judged on them (docs/design/dialogue-choices.md): ids well formed and
     unique where they must be, every reference between the tables and the
-    lines resolving, each decision offering at least two options, and an
-    option's extras (a skill check, a consequence tag, an icon) the shapes
-    the game reads. A story scene's script section is judged by the same
+    lines resolving, each decision offering at least two options, an
+    option's wording words when it is written, and an option's extras
+    (a skill check, a consequence tag, an icon) the shapes the game reads. A story scene's script section is judged by the same
     list, plus the scene rules over its beats: a beat naming a decision
     the scene does not declare, a decision no beat names, a decision
     named by two beats, a decision beat carrying lines. What DepthDriver
@@ -925,10 +925,15 @@ def _scene_beat_problems(data: dict) -> list[str]:
 
 
 def _option_extra_problems(row: dict, did: str, oid: str, ui_ids: set[str]) -> list[str]:
-    """The authored shapes of an option's extras. What the game does with
-    them — what a check names, what a tag maps to — is not judged here."""
+    """The authored shapes of an option's wording and extras. What the game
+    does with them — what a check names, what a tag maps to — is not judged
+    here, and neither is the wording's sense: only that it is words."""
     where = f"option {oid!r} of decision {did!r}"
     out: list[str] = []
+    text = row.get("text")
+    if text not in (None, "") and not isinstance(text, str):
+        out.append(f"{where}: its text is not words — an option's text is the "
+                   f"words the player reads, written as plain text")
     check = row.get("check")
     if check not in (None, "", {}):
         if not isinstance(check, dict):
