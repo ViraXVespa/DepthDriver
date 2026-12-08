@@ -67,8 +67,9 @@ steps:
     required: true
     columns:
     - key: key
-      label: Text key
+      label: Line id
       kind: text
+      help: The line's own id. Its text key is derived from this id — never written separately.
     - key: text
       label: Text
       kind: text
