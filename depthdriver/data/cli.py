@@ -20,6 +20,7 @@ from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
 from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, linked_flags, set_field,
                               tag_pool, upload_lore, write_data_export)
+from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
 
@@ -213,6 +214,45 @@ def cmd_suggest_tags(args) -> int:
     return 0
 
 
+def cmd_flags(args) -> int:
+    try:
+        progression = load_progression(_store(args).game)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"flags": progression["flags"]}, indent=1))
+        return 0
+    for flag in progression["flags"]:
+        stages = flag.get("stages") or []
+        if stages:
+            print(f"  {flag['id']}: stages {', '.join(stages)}")
+        else:
+            print(f"  {flag['id']}: a plain flag (set or not set)")
+    if not progression["flags"]:
+        print("  (no progression flags — declare them in depthdriver/progression.yaml)")
+    return 0
+
+
+def cmd_conditions(args) -> int:
+    try:
+        progression = load_progression(_store(args).game)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"conditions": progression["conditions"]}, indent=1))
+        return 0
+    for definition in progression["conditions"]:
+        tree = {k: v for k, v in definition.items() if k != "id"}
+        print(f"  {definition['id']}:")
+        for line in json.dumps(tree, indent=2).splitlines():
+            print(f"    {line}")
+    if not progression["conditions"]:
+        print("  (no conditions — declare them in depthdriver/progression.yaml)")
+    return 0
+
+
 def cmd_migrate_store(args) -> int:
     """Copy every subject record between the files store and the SQLite store.
 
@@ -377,6 +417,14 @@ def add_parser(sub) -> None:
     g2.add_argument("--game", default=argparse.SUPPRESS)
     g2.add_argument("--json", action="store_true")
     g2.set_defaults(fn=cmd_suggest_tags)
+    fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
+    fl.add_argument("--game", default=argparse.SUPPRESS)
+    fl.add_argument("--json", action="store_true")
+    fl.set_defaults(fn=cmd_flags)
+    co = d.add_parser("conditions", help="show the game's named compound conditions (the check trees content names by key and the game evaluates)")
+    co.add_argument("--game", default=argparse.SUPPRESS)
+    co.add_argument("--json", action="store_true")
+    co.set_defaults(fn=cmd_conditions)
     x = d.add_parser("export", help="regenerate the game's data file (subjects, facets and links) in the export folder")
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
