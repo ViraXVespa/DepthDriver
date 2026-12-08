@@ -1855,6 +1855,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         case = "workflow:guide-redraw"
         data = r.api("/smoke")[1]
         before = data["flagged"]
+        # The step before left the browser on the Smoke page reading its
+        # own ledger, so go home first: a goto to the same address is a
+        # no-op and would leave this step reading that ledger's render
+        # (the trap the VL review step words for its own exit).
+        pg.goto(base + "/")
+        pg.wait_for_selector(".tile")
         pg.goto(base + "/#/smoke")
         pg.wait_for_selector("text=covered by a passing run")
         pg.evaluate("""() => {
@@ -1933,6 +1939,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # comparison group — reached by opening every fold on the page
         # through the folds' own state: which fold a row happens to sit
         # in is the grouping machinery's business, not this step's.
+        # (Home first, as in the note step: the browser is already on
+        # the Smoke page, and a same-address goto would not reload it.)
+        pg.goto(base + "/")
+        pg.wait_for_selector(".tile")
         pg.goto(base + "/#/smoke")
         pg.wait_for_selector("text=covered by a passing run")
         # The page updates itself on a beat, so an element can be
