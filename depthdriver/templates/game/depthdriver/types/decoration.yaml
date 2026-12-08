@@ -53,6 +53,7 @@ steps:
   - frame
   - variant
   - flatanim
+  - ingest
   - pixel
   - sound
   needs:

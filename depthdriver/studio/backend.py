@@ -1436,6 +1436,70 @@ class Backend:
         self.store.save(doc, propagate=False)
         return ref
 
+    # ---- ingest (outside art) --------------------------------------------------
+    def ingest_source(self, subject_id: str, body: dict) -> dict:
+        """Store an uploaded sprite sheet (or single picture) in the subject's
+        ingest folder, uncommitted: nothing is registered until the ingest job
+        runs. Returns where it landed and its size, so the page can ask for the
+        slicing preview. The stored name is the upload's own name, sanitised —
+        it is the name the provenance record will carry."""
+        self._load(subject_id)
+        name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(body.get("filename") or "sheet.png")).strip("-.") or "sheet.png"
+        if Path(name).suffix.lower() not in STILL_EXT:
+            raise ApiError(400, "upload a png, jpg or webp")
+        try:
+            raw = base64.b64decode(str(body.get("data") or ""), validate=True)
+        except ValueError:
+            raise ApiError(400, "upload data is not base64") from None
+        if not raw or len(raw) > MAX_UPLOAD:
+            raise ApiError(400, "upload is empty or over 25 MB")
+        dest = self.wip() / "ingest" / subject_id / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(raw)
+        try:
+            from PIL import Image
+
+            with Image.open(dest) as im:
+                width, height = im.size
+        except (OSError, ValueError):
+            dest.unlink(missing_ok=True)
+            raise ApiError(400, f"{name} is not a picture DepthDriver can open") from None
+        return {"source": self.rel(dest), "name": name, "width": width, "height": height}
+
+    def ingest_preview(self, subject_id: str, body: dict) -> dict:
+        """Slice a stored sheet by the declared grid and write the slices where
+        the page can show them — the slicing is shown before it is committed.
+        Preview files are scratch only: they are never registered, and the
+        ingest job re-slices from the sheet itself when it runs."""
+        from PIL import Image
+
+        from depthdriver import ingest as ingest_mod
+
+        self._load(subject_id)
+        src = self.resolve_file(str(body.get("source") or ""))
+        try:
+            cols, rows = int(body.get("cols") or 1), int(body.get("rows") or 1)
+        except (TypeError, ValueError):
+            raise ApiError(400, "columns and rows must be whole numbers") from None
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+            out = ingest_mod.slice_grid(picture, cols, rows)
+        except (OSError, ValueError) as exc:
+            raise ApiError(400, str(exc)) from None
+        folder = self.wip() / "ingest" / subject_id / "preview"
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("frame-*.png"):
+            old.unlink()
+        frames = []
+        for i, frame in enumerate(out["frames"]):
+            path = folder / f"frame-{i:02d}.png"
+            frame.save(path)
+            frames.append(self.rel(path))
+        return {"source": self.rel(src), "width": picture.width, "height": picture.height,
+                "cell": list(out["cell"]), "frames": frames, "skipped": out["skipped"]}
+
     # ---- stills and reviews ----------------------------------------------------
     def _scan(self, subject_id: str) -> list[Path]:
         out = []
@@ -1780,6 +1844,8 @@ class Backend:
             return lambda job: self._shade_steps(job, subject_id, args)
         if cmd == "frame":
             return lambda job: self._frame(job, subject_id, args)
+        if cmd == "ingest":
+            return lambda job: self._ingest(job, subject_id, args)
         if cmd in ("generate", "variant", "icon"):
             return lambda job: self._picture(job, subject_id, args)
         if cmd == "mesh":
@@ -2420,6 +2486,85 @@ class Backend:
         job.emit("log", f"framed {out.width}x{out.height} from {src.name}")
         job.check_cancel()  # a cancel asked during the work keeps the result unregistered
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
+
+    def _ingest(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Bring art made elsewhere in: slice the stored sheet by its declared
+        grid and register the frames on the subject, with provenance — the
+        record says the art was brought in and from what file, the way a made
+        picture records its workflow and seed. With a clip name the frames land
+        in the clip's frame layout (review/<subject>-<clip>/down-NN.png, the
+        layout the sheet action packs from) behind one registered sheet;
+        without one, every frame registers as its own picture. Either way the
+        pictures wait for an OK like anything born here — nothing is approved
+        by being brought in."""
+        from PIL import Image
+
+        from depthdriver import ingest as ingest_mod
+
+        if not args.get("source"):
+            raise ApiError(400, "upload a sprite sheet or picture first")
+        src = self.resolve_file(str(args["source"]))
+        try:
+            cols, rows = int(args.get("cols") or 1), int(args.get("rows") or 1)
+        except (TypeError, ValueError):
+            raise ApiError(400, "columns and rows must be whole numbers") from None
+        clip = str(args.get("clip") or "").strip()
+        if clip and not self._CLIP_NAME.match(clip):
+            raise ApiError(400, "clip name is letters, digits, - and _")
+        job.emit("stage", f"Slicing {src.name}", 30)
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+        try:
+            out = ingest_mod.slice_grid(picture, cols, rows)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        job.check_cancel()
+        return self._register_ingested(job, subject_id, src.name, cols, rows, clip, out)
+
+    def _register_ingested(self, job: Job, subject_id: str, filename: str, cols: int, rows: int,
+                           clip: str, out: dict) -> dict:
+        """Write a sliced sheet's frames where the pipeline keeps them and
+        register them on the subject. Shared by the real ingest and its
+        practice fake, so both land in exactly the same shape."""
+        from depthdriver import ingest as ingest_mod
+        from depthdriver.imaging import stack
+
+        frames, cell = out["frames"], out["cell"]
+        if out["skipped"]:
+            job.emit("log", f"left out {out['skipped']} empty cell(s) at the end of the sheet")
+        job.emit("stage", f"Bringing in {len(frames)} frame(s)", 70)
+        if clip:
+            folder = self.wip() / "review" / f"{subject_id}-{clip}"
+            folder.mkdir(parents=True, exist_ok=True)
+            for i, frame in enumerate(frames):
+                frame.save(folder / f"down-{i:02d}.png")
+            sheet, _meta = stack.pack_sheet(frames, cols=cols)
+            sheet_path = folder / "down-sheet.png"
+            sheet.save(sheet_path)
+            job.emit("log", f"ingest: {clip} — {len(frames)} frames of {cell[0]}x{cell[1]}, "
+                            f"{ingest_mod.provenance_words(ingest_mod.provenance(filename, cols, rows, None))}")
+            job.check_cancel()  # a cancel asked during the work keeps the clip unregistered
+            added = self.register(subject_id, [sheet_path], job, {"clip": clip},
+                                  extras=[{"ingested": ingest_mod.provenance(filename, cols, rows, None)}])
+            return {"ok": True, "clip": clip, "frames": len(frames), "source": filename, "added": added}
+        folder = self.wip() / "gen" / f"{subject_id}-ingest-{job.id[:6]}"
+        folder.mkdir(parents=True, exist_ok=True)
+        paths = []
+        for i, frame in enumerate(frames):
+            path = folder / f"frame-{i:02d}.png"
+            frame.save(path)
+            paths.append(path)
+        job.emit("log", f"ingest: {len(frames)} picture(s) of {cell[0]}x{cell[1]} "
+                        f"brought in from {filename}")
+        job.check_cancel()  # a cancel asked during the work keeps the frames unregistered
+        prov = [ingest_mod.provenance(filename, cols, rows, i if len(frames) > 1 else None)
+                for i in range(len(frames))]
+        added = self.register(subject_id, paths, job, extras=[{"ingested": p} for p in prov])
+        return {"ok": True, "frames": len(frames), "source": filename, "added": added}
 
     def _pixel(self, job: Job, subject_id: str, args: dict) -> dict:
         """Shrink a picture to the game canvas and keep its colours clean (the pixel finish)."""

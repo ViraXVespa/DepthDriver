@@ -563,6 +563,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_scenarios_parser(sub)
     from depthdriver.smoke.cli import add_parser as add_smoke_parser
     add_smoke_parser(sub)
+    from depthdriver.ingest import add_parser as add_ingest_parser
+    add_ingest_parser(sub)
     from depthdriver.glyphs import add_parser as add_glyphs_parser
     add_glyphs_parser(sub)
     from depthdriver.godot.cli import add_parser as add_godot_parser

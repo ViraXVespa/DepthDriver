@@ -1238,6 +1238,7 @@
       "guide-redraw": "Redraw over a guide render",
       "i2v": "Prepare a video seed",
       "icon": "Make the inventory icon",
+      "ingest": "Bring in outside art",
       "keyframes": "Make reference frames",
       "lone-cleanup": "Clean lone pixels",
       "majority-vote": "Downscale by majority vote",
@@ -1872,6 +1873,63 @@
         "takes": "none",
         "wired": true,
         "workflow_kind": "still"
+      },
+      "ingest": {
+        "about": "Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.",
+        "family": null,
+        "fields": [
+          {
+            "default": null,
+            "kind": "sheet",
+            "label": "Sprite sheet or picture",
+            "name": "source",
+            "options": null,
+            "required": true
+          },
+          {
+            "ask": "How many frames across",
+            "default": 1,
+            "kind": "int",
+            "label": "Columns",
+            "max": 64,
+            "min": 1,
+            "name": "cols",
+            "options": null,
+            "required": false
+          },
+          {
+            "ask": "How many frames down",
+            "default": 1,
+            "kind": "int",
+            "label": "Rows",
+            "max": 64,
+            "min": 1,
+            "name": "rows",
+            "options": null,
+            "required": false
+          },
+          {
+            "ask": "Name the animation (optional \u2014 the frames become this clip; leave it empty to bring them in as pictures)",
+            "default": null,
+            "kind": "text",
+            "label": "Clip name",
+            "name": "clip",
+            "options": null,
+            "required": false
+          }
+        ],
+        "gpu": false,
+        "id": "required",
+        "inputs": "an uploaded sprite sheet or picture, the grid it slices by, an optional clip name",
+        "label": "Bring in outside art",
+        "makes": "still",
+        "port": "M8",
+        "prompt": false,
+        "recipe": false,
+        "subject": "required",
+        "takes": "none",
+        "wired": true,
+        "workflow_kind": null
       },
       "keyframes": {
         "about": "Picks a few key poses for an animation.",
@@ -2812,6 +2870,14 @@
           "port": "M3",
           "recipe": true,
           "setup": "klein-base-4b",
+          "wired": true
+        },
+        "ingest": {
+          "inputs": "an uploaded sprite sheet or picture, the grid it slices by, an optional clip name",
+          "label": "Bring in outside art",
+          "port": "M8",
+          "recipe": false,
+          "setup": null,
           "wired": true
         },
         "keyframes": {
@@ -3993,6 +4059,13 @@
                   "recipe": null,
                   "seam": null,
                   "wired": true
+                },
+                {
+                  "id": "ingest",
+                  "ok": true,
+                  "recipe": null,
+                  "seam": null,
+                  "wired": true
                 }
               ],
               "id": "art",
@@ -4168,6 +4241,13 @@
                 },
                 {
                   "id": "rig",
+                  "ok": true,
+                  "recipe": null,
+                  "seam": null,
+                  "wired": true
+                },
+                {
+                  "id": "ingest",
                   "ok": true,
                   "recipe": null,
                   "seam": null,
@@ -4425,7 +4505,8 @@
             "icon",
             "tile",
             "wang",
-            "pixel"
+            "pixel",
+            "ingest"
           ],
           "as": null,
           "brick": null,
@@ -4703,7 +4784,8 @@
             "animate",
             "pixel",
             "sheet",
-            "rig"
+            "rig",
+            "ingest"
           ],
           "as": null,
           "brick": null,
@@ -5262,7 +5344,8 @@
               "icon",
               "tile",
               "wang",
-              "pixel"
+              "pixel",
+              "ingest"
             ],
             "as": null,
             "brick": null,
@@ -5453,6 +5536,15 @@
             "gives": "picture",
             "id": "icon",
             "label": "Make the inventory icon",
+            "takes": []
+          },
+          {
+            "actions": [
+              "ingest"
+            ],
+            "gives": "picture",
+            "id": "ingest",
+            "label": "Bring in outside art",
             "takes": []
           },
           {
@@ -5819,7 +5911,8 @@
             "icon",
             "tile",
             "wang",
-            "pixel"
+            "pixel",
+            "ingest"
           ],
           "approved": 0,
           "as": null,
@@ -6202,7 +6295,8 @@
               "animate",
               "pixel",
               "sheet",
-              "rig"
+              "rig",
+              "ingest"
             ],
             "as": null,
             "brick": null,
@@ -6379,6 +6473,15 @@
             "gives": "picture",
             "id": "icon",
             "label": "Make the inventory icon",
+            "takes": []
+          },
+          {
+            "actions": [
+              "ingest"
+            ],
+            "gives": "picture",
+            "id": "ingest",
+            "label": "Bring in outside art",
             "takes": []
           },
           {
@@ -6984,7 +7087,8 @@
             "animate",
             "pixel",
             "sheet",
-            "rig"
+            "rig",
+            "ingest"
           ],
           "approved": 0,
           "as": null,
@@ -7401,6 +7505,15 @@
             "gives": "picture",
             "id": "icon",
             "label": "Make the inventory icon",
+            "takes": []
+          },
+          {
+            "actions": [
+              "ingest"
+            ],
+            "gives": "picture",
+            "id": "ingest",
+            "label": "Bring in outside art",
             "takes": []
           },
           {
@@ -8150,6 +8263,15 @@
             "gives": "picture",
             "id": "icon",
             "label": "Make the inventory icon",
+            "takes": []
+          },
+          {
+            "actions": [
+              "ingest"
+            ],
+            "gives": "picture",
+            "id": "ingest",
+            "label": "Bring in outside art",
             "takes": []
           },
           {
@@ -9021,6 +9143,18 @@
         "entry_current": false,
         "expects_inputs": false,
         "flagged": 0,
+        "id": "ingest",
+        "label": "Bring in outside art",
+        "notes": [],
+        "state": "uncovered"
+      },
+      {
+        "ask": null,
+        "case": null,
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
         "id": "keyframes",
         "label": "Make reference frames",
         "notes": [],
@@ -9365,7 +9499,7 @@
     },
     "counts": {
       "never": 58,
-      "uncovered": 13
+      "uncovered": 14
     },
     "covered": 0,
     "flagged": 0,
@@ -9722,7 +9856,7 @@
     ],
     "simulated": true,
     "skip_reasons": {},
-    "total": 71,
+    "total": 72,
     "vl_flagged": 0,
     "workflows": [
       {
@@ -11073,6 +11207,15 @@
         "title": "Probe the rigger on Hero > Animation"
       },
       {
+        "about": "Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.",
+        "group": "Hero > Animation",
+        "how": "Run it from the step (an uploaded sprite sheet or picture, the grid it slices by, an optional clip name) and check the result looks right.",
+        "key": "hero/animation/ingest",
+        "kind": "action",
+        "scope": "actions",
+        "title": "Bring in outside art on Hero > Animation"
+      },
+      {
         "about": "Writes everything approved into the game's files.",
         "group": "Hero > Send to the game",
         "how": "Run it from the step (every approved step) and check the result looks right.",
@@ -11235,6 +11378,15 @@
         "title": "Turn into pixel art on Coin > Art"
       },
       {
+        "about": "Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.",
+        "group": "Coin > Art",
+        "how": "Run it from the step (an uploaded sprite sheet or picture, the grid it slices by, an optional clip name) and check the result looks right.",
+        "key": "coin/art/ingest",
+        "kind": "action",
+        "scope": "actions",
+        "title": "Bring in outside art on Coin > Art"
+      },
+      {
         "about": "Makes a sound effect from a description.",
         "group": "Coin > Stats",
         "how": "Run it from the step (cue name, description) and check the result looks right.",
@@ -11368,6 +11520,15 @@
         "kind": "kind",
         "scope": "kinds",
         "title": "Make the inventory icon"
+      },
+      {
+        "about": "Used on Hero > Animation, Coin > Art",
+        "group": "Step kinds",
+        "how": "Run a step that uses Bring in outside art once, look at what it makes, then say if it worked.",
+        "key": "ingest",
+        "kind": "kind",
+        "scope": "kinds",
+        "title": "Bring in outside art"
       },
       {
         "about": "Used on Hero > Animation",
@@ -11515,6 +11676,6 @@
       }
     ],
     "plan": [],
-    "total": 99
+    "total": 102
   }
 }

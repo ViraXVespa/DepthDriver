@@ -821,6 +821,43 @@ actions:
     ops: [sheet, align]
     inputs: approved clips
     fields: []
+  ingest:
+    label: Bring in outside art
+    about: Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.
+    makes: still
+    takes: none
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M8
+    inputs: an uploaded sprite sheet or picture, the grid it slices by, an optional clip name
+    fields:
+    - name: source
+      kind: sheet
+      label: Sprite sheet or picture
+      required: true
+    - name: cols
+      kind: int
+      label: Columns
+      ask: How many frames across
+      default: 1
+      min: 1
+      max: 64
+    - name: rows
+      kind: int
+      label: Rows
+      ask: How many frames down
+      default: 1
+      min: 1
+      max: 64
+    - name: clip
+      kind: text
+      label: Clip name
+      ask: Name the animation (optional — the frames become this clip; leave it empty to bring them in as pictures)
   sound:
     label: Make a sound
     about: Makes a sound effect from a description.
