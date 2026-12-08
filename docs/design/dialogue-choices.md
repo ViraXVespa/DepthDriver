@@ -139,7 +139,12 @@ The details that make this the shape, and not another:
   second, driftable copy of the identity into the record — the
   exact fault the sibling label fix below removes from the lines
   table. So the option row is id and eligibility, and nothing else
-  the player reads.
+  the player reads. **Superseded in part (2026-12-08):** the key
+  half stands — derived, never authored. The words half does not:
+  an option's wording is authored on its row and exported with it,
+  per the "option wording" amendment below. The derived key had no
+  lawful source for its words on the game side; that gap, not the
+  derivation, is what the amendment repairs.
 - **A decision has at least two options.** One option is not a
   decision; it is a line with a `when`. Authoring fewer than two is
   refused (validation, below). Runtime eligibility narrowing the
@@ -187,6 +192,41 @@ with none of them is the plain case the design above describes.
   a UI subject, because that reference lives in the store. Whether
   the subject's picture suits the option is a person's call at
   review, not a check.
+
+## Amendment: option wording
+
+The build's first real use found the hole in the "no text" rule
+above (the WDB hub's string-ingest work, game PR #97; issue #432).
+The rule's reasoning was sound as far as it went — the text *key*
+is derived, never authored, and that half stands unchanged. What
+it missed is where the words themselves live. A game derives an
+option's string key as `subject.<id>.dialog.<decision>.<option>`
+and takes its `subject.*` strings from DepthDriver's export only —
+hand-authoring them is refused on the game side, mechanically. A
+line's words have a lawful source under that rule: the `text`
+column on its row, exported with the dialog. An option's words had
+none: the derived key existed, and nothing in the export could
+ever be filed under it. The first real decision dialogue hit the
+wall exactly there.
+
+So the option row gains the column a line row always had: an
+optional **`text`** — the option's words, authored in the record
+like a line's. The key is still derived from the decision and
+option ids and is still never authored; what changed is that the
+wording the key names is authored content in DepthDriver,
+exported on the option row exactly as authored, like the rest of
+the dialog section. The game's ingest files it under the derived
+key; no game-side exception to the never-hand-author rule is
+created, and the export contract does not move — section data is
+the type's own business and grows the key compatibly. An option
+with no wording authored yet is the plain case while content is
+being written: the field is optional, and whether every option
+carries wording is the localization layer's business, as it is
+for a line. What `dd check` judges is the shape: wording that is
+not words (a number, a list) is refused in plain words, beside the
+extras' shapes. Scene options carry the same column — the scene
+tables are the dialog tables' shape, and this amendment is part
+of that shape.
 
 ## What a taken option is called
 
@@ -295,6 +335,8 @@ way. A scene option's words are resolved by key at runtime like a
 dialog option's: the text key is *derived, never authored*, from
 the scene's id, the decision id and the option id — the same
 derivation rule, with the scene standing in the subject position.
+The wording itself rides the option's `text` column, as a dialog
+option's does (the "option wording" amendment above).
 
 The one column that differs is the dialog decision's `after`, and
 it differs because the containers differ. Dialog lines are a pool
@@ -455,7 +497,9 @@ For the authored tables, on every subject that declares them:
 - an option's extras in their settled shapes: a skill check marker
   that does not name both what is checked and a numeric threshold;
   a consequence tag that is not a well-formed id; an icon naming no
-  UI subject in the game.
+  UI subject in the game;
+- an option's wording, when written, that is not words — the shape
+  is judged, never the sense (the "option wording" amendment).
 
 For the `picked` leaf, wherever a condition uses it: the subject
 exists, its dialog declares the named decision id, and the option
@@ -471,10 +515,13 @@ Honest limits, stated so nobody expects them later:
   condition id. That is precisely why what was picked needed a leaf
   instead of a blessed key family: the leaf is the part that *can*
   be checked.
-- **Text is not validated.** An option's derived text key having a
-  translation is the localization layer's business, the same as a
-  line's; DepthDriver validates that the id the key derives *from*
-  is present and well-formed, and no more.
+- **Text is validated for shape only.** An option's wording, when
+  written, must be words — that much `dd check` judges (the
+  "option wording" amendment). Whether wording has been written
+  for every option, and a translation existing for the derived
+  key, is the localization layer's business, the same as a line's;
+  DepthDriver validates that the id the key derives *from* is
+  present and well-formed, and the wording's shape, and no more.
 - **The extras' meanings are not validated.** What a skill check
   names is the game's vocabulary (like a `when` key), and what UI
   treatment a consequence tag maps to lives in the game —
