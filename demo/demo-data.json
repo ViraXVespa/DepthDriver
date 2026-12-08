@@ -3828,7 +3828,7 @@
           "family": "sdxl-turbo",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 7857,
+            "peak_mib": 9852,
             "source": "measured",
             "state": "fits",
             "why": "",
@@ -9473,6 +9473,7 @@
         "workflows": [
           "sdxl",
           "sdxl-edit",
+          "sdxl-turbo",
           "sd15",
           "sd15-edit"
         ]
@@ -9608,7 +9609,8 @@
         "state": "never",
         "workflows": [
           "sdxl",
-          "sdxl-edit"
+          "sdxl-edit",
+          "sdxl-turbo"
         ]
       },
       {
@@ -10143,13 +10145,15 @@
           "mask": null,
           "mesh": null,
           "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
-          "pictures": [],
-          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Flat coloured shapes on a plain green background \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 in the flat, bold style of the reference picture, flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:sdxl-turbo",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": false,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "sdxl-turbo",
         "kind": "still",

@@ -415,6 +415,33 @@ class SavedWorkflows(unittest.TestCase):
         ks = W.by_class(api, "KSampler")[0][1]
         self.assertEqual(ks["inputs"]["model"], ["1", 0])
 
+    def test_sdxl_turbo_still_ipadapter_chain_splices_out_without_a_picture(self):
+        # The SDXL Turbo still carries the same IPAdapter chain as the
+        # SDXL still (issue #301): the distilled graph differs only in
+        # its sampler settings and its checkpoint VAE, so the chain
+        # stands and splices the same way — given the picture the
+        # adapter patches the model the sampler reads; given none, the
+        # whole chain drops and the sampler reads the checkpoint
+        # directly, so the file also runs text-only.
+        ui = W.load(WF / "still/sdxl-turbo.json")
+        base = {"prompt": "A figure.", "seed": 3, "save": "dd/t",
+                "width": 512, "height": 512, "steps": 4}
+        api = W.to_api(ui, dict(base, image="ref.png"))
+        ipa_id, ipa = W.by_class(api, "IPAdapterAdvanced")[0]
+        self.assertEqual(ipa["inputs"]["image"], ["20", 0])
+        self.assertEqual(ipa["inputs"]["ipadapter"], ["21", 0])
+        self.assertEqual(ipa["inputs"]["clip_vision"], ["23", 0])
+        self.assertEqual(ipa["inputs"]["model"], ["1", 0])
+        ks = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(ks["inputs"]["model"], [ipa_id, 0])
+        self.assertEqual(ks["inputs"]["cfg"], 1.0)
+        self.assertEqual(ks["inputs"]["steps"], 4)
+        api = W.to_api(ui, base)
+        for gone in ("IPAdapterAdvanced", "IPAdapterModelLoader", "CLIPVisionLoader"):
+            self.assertEqual([n for n in api.values() if n["class_type"] == gone], [], gone)
+        ks = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(ks["inputs"]["model"], ["1", 0])
+
     def test_sd15_edit_ipadapter_reads_the_second_picture(self):
         # The SD 1.5 edit's reference is its second picture slot: the
         # first is the picture being repainted. Given both, the adapter

@@ -76,6 +76,8 @@ carry the argument and return detail; this table is the complete name list.
 | `upload_lore` | Upload a markdown file as a lore subject: its text is the lore, the name comes from the file's first heading or its file name. |
 | `suggest_tags` | Tags a local model proposes for one subject, for a person to accept. Read-only: it saves nothing; keep some with set on the tags facet. Not for the tags a subject already has, use tag_pool. |
 | `tag_pool` | The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags. |
+| `flags` | The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions. |
+| `conditions` | The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags. |
 | `export_data` | Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write. |
 | `export_dataset` | Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write. |
 | `catalog_actions` | The actions a step can offer: id, label, what it does, wired or not. Not for saved workflows, use catalog_workflows. |
@@ -157,6 +159,7 @@ carry the argument and return detail; this table is the complete name list.
 | `img_rewrite` | clean up a painted region map with a rewrite-rule brick (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe), reproducible from its recorded seed. Not for laying tiles out, use wfc; not for dressing a map into tiles, use marching |
 | `img_marching` | dress a painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export. Not for cleaning a layout up first, use rewrite; not for making the tile set itself, use wang |
 | `img_guide-check` | fit a generated frame back onto its guide render and score the agreement (silhouette, box, centre, worst region); a failure asks for a redraw, never a warp. Not for checking a tile seam, use seams; not for proving a tile set, use seam-proof |
+| `img_anim-qa` | deterministic QA over a set of animation frames: foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px). Not for raw frame-to-frame change counts, use motion; not for fitting a frame to its guide, use guide-check |
 | `img_seam-proof` | prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc |
 | `img_seamless` | make a picture tile without a seam. Not for checking a seam, use seams |
 | `img_seams` | check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless |

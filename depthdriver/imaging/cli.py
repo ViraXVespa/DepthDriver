@@ -326,6 +326,16 @@ def _setup_guide_check(p):
     _a(p, "--guide", help="the guide render the picture was drawn over")
 
 
+def t_anim_qa(a):
+    from . import animqa
+    return animqa.check_animation([imgio.load(p) for p in a.images], loop=a.loop)
+
+
+def _setup_anim_qa(p):
+    p.add_argument("images", nargs="+", help="the animation's frames in order, all the same size")
+    _a(p, "--loop", action="store_true", help="the clip loops — gate the last-frame-to-first wrap as well")
+
+
 def t_filter(a):
     from . import filters
     if a.list:
@@ -1146,6 +1156,7 @@ tool("Key and tiles", "wfc-sample", "grow a larger field from one sample picture
 tool("Key and tiles", "rewrite", "clean up a painted region map with a rewrite-rule brick (grow, retract, connect, smooth, sprinkle, or the whole cleanup recipe), reproducible from its recorded seed. Not for laying tiles out, use wfc; not for dressing a map into tiles, use marching", t_rewrite, _setup_rewrite)
 tool("Key and tiles", "marching", "dress a painted region map into wang-corner tiles by the marching-squares table, ready for the TileSet export. Not for cleaning a layout up first, use rewrite; not for making the tile set itself, use wang", t_marching, _setup_marching)
 tool("Compare", "guide-check", "fit a generated frame back onto its guide render and score the agreement (silhouette, box, centre, worst region); a failure asks for a redraw, never a warp. Not for checking a tile seam, use seams; not for proving a tile set, use seam-proof", t_guide_check, _setup_guide_check)
+tool("Compare", "anim-qa", "deterministic QA over a set of animation frames: foot-slide, loop seam, palette and accent drift, stray islands, collage grids, and readability at game size (64/128 px). Not for raw frame-to-frame change counts, use motion; not for fitting a frame to its guide, use guide-check", t_anim_qa, _setup_anim_qa)
 tool("Key and tiles", "seam-proof", "prove a Wang or blob tile set in an atlas tiles exactly: every neighbourhood the set admits, assembled from the atlas and compared pixel for pixel with an independent global render, with seam-versus-interior counts. Not for checking one repeating picture's seam, use seams; not for making the tile set, use wang; not for laying tiles out, use wfc", t_seam_proof, _setup_seam_proof)
 tool("Key and tiles", "seamless", "make a picture tile without a seam. Not for checking a seam, use seams", t_seamless, _setup_seamless)
 tool("Key and tiles", "seams", "check how visible the seam is when a picture repeats. Not for fixing a seam, use seamless", t_seams, lambda p: _image(p))

@@ -24,6 +24,7 @@ from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
 from depthdriver.data import (add_link, find, get, graph, set_field, set_many, tag_pool,
                               upload_lore, write_data_export)
+from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
 from depthdriver.studio.api import Api
@@ -324,6 +325,12 @@ def _data_tools() -> list[_Tool]:
         _Tool("tag_pool", "The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags.",
               _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
               lambda s, a: tag_pool(s.backend.store, a["type"], a["id"])),
+        _Tool("flags", "The game's progression flags from progression.yaml: plain marks and stage flags (stages in order). Definitions only — which flags a playthrough has set is the game's save state, not held here. Not for the conditions built on them, use conditions.",
+              _args(),
+              lambda s, a: {"flags": load_progression(s.backend.store.game)["flags"]}),
+        _Tool("conditions", "The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
+              _args(),
+              lambda s, a: {"conditions": load_progression(s.backend.store.game)["conditions"]}),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",

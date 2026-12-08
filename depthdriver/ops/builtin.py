@@ -434,6 +434,18 @@ def _glb(ctx, path, up, bands, min_span, min_verts, min_share):
     return rep
 
 
+@op("anim-qa", "Check animation frames", "Deterministic QA over a strip of animation frames: foot-slide (ground-contact jumps), loop seam, palette and accent drift against the first frame, neighbour agreement, stray islands, collage grids, and gameplay-scale readability at 64 and 128 px. The picture is one horizontal strip; frames says how many frames it slices into. No model is used.", G, [
+    P("frames", "int", 4, "how many frames the strip holds"),
+    P("loop", "bool", False, "the clip loops — gate the last-frame-to-first wrap as well")], makes="data", cli="dd img anim-qa")
+def _anim_qa(ctx, im, frames, loop):
+    from depthdriver.imaging import animqa
+    try:
+        sliced = animqa.split_strip(im, int(frames))
+    except ValueError as exc:
+        raise OpError(str(exc)) from None
+    return animqa.check_animation(sliced, loop=bool(loop))
+
+
 # ---------------------------------------------------------------- frames and sheets (many pictures)
 G = "Stack and frames"
 

@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**118 of 124 pieces of work are done (95%).**
+**119 of 124 pieces of work are done (96%).**
 
-███████████████████░ 95%
+███████████████████░ 96%
 
-- Spec items: 46 of 52 done (6 open).
+- Spec items: 47 of 52 done (5 open).
 - Workflows: 35 of 35 saved.
 - Actions: 37 of 37 wired.
 
@@ -27,7 +27,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 7 of 7 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (6)
+## What remains (5)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
@@ -40,13 +40,12 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 3. **Multi-angle views in one generation** — needs a GPU / ComfyUI (`multi-angle-gen`, roadmap only): One image generation produces the angles a turnaround needs (for example front, side and back) instead of one generation per angle, so the views match each other. The design is open: one workflow that emits all angles, or one call that runs the angles together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring the west views is a free consistency win for any per-angle approach. Feeds the turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a deterministic guide render per angle conditions the redraw, so the views share geometry; the one-pass LoRA candidates remain alternatives for the redraw step. Real-guide proof run 2026-12-07 (issue #276): a real enemy subject built through the normal machinery (front picture approved, body action, Hunyuan3D 2.1 GLB kept), real guide renders from its own mesh at four yaws, and the guide-redraw workflow run per facing on the laptop — the end-to-end feeding this item waited for works, and the viewed drawings read as the same subject from genuinely different viewpoints. It stays open on one named gap: the redraw's adherence to a real mesh guide is loose and variable (best-of-3 silhouette overlap 0.34–0.77 per facing across framing, shading and strength variants, against the guide check's 0.80 bar; one facing in sixteen met the full bar), so the views cannot yet be trusted to share the guide's geometry. That gap is issue #289; this item closes when a redraw route meets the guide check's grade on real mesh guides.
 
-### Not scheduled (3)
+### Not scheduled (2)
 
-4. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
-5. **Layered panels with a character slot (the player's own character in a scene)** — no hardware needed (`scene-character-slot`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's own created character, who does not exist when the scene is authored. The design's answer is an anonymous framing grammar by default (back view, silhouette, hands, over-the-shoulder — the character present but unreadable; that half is writing convention, carried by story-scene-type's panel table), plus this item for the panels that truly need the character visible: the panel is authored in layers with a named character slot and mask, exported with placement data kept close to the shapes that already exist (full-canvas aligned layers, as the paper-doll offsets and the cutout rig's layers use), so the game composites the player's actual character render into the slot when the scene plays. Runtime generation inside the game is rejected by the design: DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
-6. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
+4. **Layered panels with a character slot (the player's own character in a scene)** — no hardware needed (`scene-character-slot`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's own created character, who does not exist when the scene is authored. The design's answer is an anonymous framing grammar by default (back view, silhouette, hands, over-the-shoulder — the character present but unreadable; that half is writing convention, carried by story-scene-type's panel table), plus this item for the panels that truly need the character visible: the panel is authored in layers with a named character slot and mask, exported with placement data kept close to the shapes that already exist (full-canvas aligned layers, as the paper-doll offsets and the cutout rig's layers use), so the game composites the player's actual character render into the slot when the scene plays. Runtime generation inside the game is rejected by the design: DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
+5. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (118)
+## What's done (119)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -181,7 +180,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Pack the frames for the game** (`sheet`, action)
 - [x] **Make a sound** (`sound`, action)
 
-### Not scheduled (11)
+### Not scheduled (12)
 
 - [x] **Hold to edit** (`hold-to-edit`)
 - [x] **LoRA connections for game style locks** (`lora-style-locks`, roadmap only)
@@ -189,6 +188,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Upload lore from the studio** (`studio-lore-upload`, roadmap only)
 - [x] **Flag when the checker misses a problem** (`checker-miss-flags`, roadmap only)
 - [x] **Rename subflows to bricks in code** (`bricks-rename`, roadmap only)
+- [x] **Interaction history and progression conditions (later consideration)** (`interaction-history`, roadmap only)
 - [x] **Story scene as a subject type (script and panel record)** (`story-scene-type`, roadmap only)
 - [x] **Panel art step for story scenes (cinematic size, distinct style lock)** (`scene-panel-art`, roadmap only)
 - [x] **List bricks from the MCP server** (`mcp-brick-list`, roadmap only)

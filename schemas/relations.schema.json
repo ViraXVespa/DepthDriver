@@ -18,6 +18,13 @@
             "pattern": "^[a-z0-9][a-z0-9_-]*$",
             "type": "string"
           },
+          "interactions": {
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9_-]*$",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "inverse": {
             "pattern": "^[a-z0-9][a-z0-9_-]*$",
             "type": "string"

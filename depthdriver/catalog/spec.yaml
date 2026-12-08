@@ -120,11 +120,17 @@ items:
     mosaic, and the SD 1.5 still reproduces the card's four shapes where
     without it the same words produced a grid of rectangles. With-reference
     peaks measured on the 16 GB card: SDXL 10,409 MiB, SD 1.5 4,726 MiB.
-    The honest limit, recorded rather than papered over: SD 3 and SDXL
-    Turbo take no reference — no IPAdapter exists for SD 3's
-    architecture, and the distilled Turbo's four unguided passes leave
-    an adapter nothing to steer with; their catalog rows say so on their
-    faces, and SDXL base is the SDXL setup that takes a reference.
+    The honest limit, recorded rather than papered over: SD 3 takes no
+    reference — no IPAdapter exists for its architecture — and its
+    catalog rows say so on their faces. Correction (2026-12-07, issue
+    #301): SDXL Turbo's place in that limit was wrong. A live A/B probe
+    (seed 777, same words, 512×512, 4 steps, CFG 1.0) showed the
+    adapter steering the distilled model plainly — scattered shadowed
+    shapes on a textured ground without a reference, flat shapes in
+    the card's palette echoing its layout with one — so Turbo now
+    carries the same optional reference as the other SD stills, its
+    smoke case joins theirs, and its catalog row says so. With-reference
+    peak measured on the 16 GB card: SDXL Turbo 9,852 MiB.
   milestone: M3
   roadmap_only: true
 - id: stable-diffusion
@@ -962,12 +968,28 @@ items:
   needs: none
   area: foundations
   priority: low
+  status: done
   want: >-
-    Later consideration, after the game data store is in use, and not designed yet. The game can track what
-    interactions different subjects have had: an authored history on subject links, global progression flags
-    (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene
-    plays only if character A's story has reached these requirements and character B's has reached these
-    other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
+    Done 2026-12-07 (issue #295, PR #297). Designed in docs/design/interaction-history.md,
+    settling game-data.md §3.8: DepthDriver authors the vocabulary and the requirements;
+    the game keeps the facts (the interaction log, which flags are set) as save state and
+    does all evaluation. A relation in relations.yaml may declare `interactions` — the
+    kinds of interaction recordable on its links. Global progression flags live in a new
+    per-game catalog, depthdriver/progression.yaml (`dd.progression/1`, also in the starter
+    template): plain flags, and stage flags with their stages in order (main-quest stages).
+    Compound conditions are named check trees in the same file — all/any/not over flag
+    checks (set, at-or-past a stage, exactly at a stage), history checks (an interaction
+    recorded on a named link, at least so many times) and game-key checks. Content names a
+    condition by key, as dialog `when` and scene triggers already do: a key matching a
+    condition id means that condition, any other key stays the game's own; conditions do
+    not build on other conditions, so the exported tree is self-contained. `dd check`
+    validates every reference a condition makes (flags, stages, relations, interactions,
+    subjects, and the types at a history check's ends). Surfaces: `dd data flags` /
+    `dd data conditions` and the read-only MCP `flags`/`conditions` tools; the data export
+    (dd.data-export/1, additive) carries `flags`, `conditions` and `relations` at the top
+    level of data.json, so a game's evaluator needs the one document it already loads.
+    Tests (tests/unit/test_progression.py) pin the loader and validator refusals, the
+    export on both storage backends, and the want text's two-character worked example.
   milestone: null
   roadmap_only: true
 - id: story-scene-type
