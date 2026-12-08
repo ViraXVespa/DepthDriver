@@ -1846,6 +1846,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # is the draft the practice live-updates step used to type into
         # a never-run row's box: words half-typed in the new-note box
         # survive the live beat, focus and caret included.
+        # The steps before this one point the ledger env at their own
+        # temp ledgers and pop it when they finish, leaving the backend
+        # reading the default (empty) ledger: point it back at this
+        # scenario's seeded ledger, whose entries these last two steps
+        # stand on.
+        os.environ["DD_SMOKE_FILE"] = str(seed_dir / "smoke.json")
         case = "workflow:guide-redraw"
         data = r.api("/smoke")[1]
         before = data["flagged"]
