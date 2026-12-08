@@ -486,6 +486,9 @@ def roadmap_markdown() -> str:
         progress = f"{_progress_bar(done, count, 10)} {done} of {count} done" if count else "—"
         lines.append(f"| {m} | {text} | {milestone_state(m) or 'Planned'} | {progress} |")
     lines.append("")
+    closing = sp.get("closing_note")
+    if closing:
+        lines.extend(["## Initial Work Completed", "", str(closing).strip(), ""])
     remaining = _remaining_entries()
     lines.extend([f"## What remains ({len(remaining)})", "",
                   "Everything still to do, in the order to do it: milestone by milestone, and inside a milestone "

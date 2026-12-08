@@ -460,19 +460,16 @@ class Catalogs(unittest.TestCase):
         from depthdriver.core import buildlist
 
         # Milestone states are mechanical (see spec.yaml): planned = nothing
-        # done, in-progress = some done and not all, done = all done. M1, M2
-        # and M10 are done (their pieces all landed); M3 is in progress
-        # (studio-drivers is done — every action is wired — but
-        # reference-tools and the last estimates are still open); M4 and M5 are in
-        # progress (their batches landed; deferred or single items remain);
-        # M6 is done (tile-seam-pass was its last piece, confirmed once the
-        # decode crop bug behind issue #128 was fixed); M7 and M8 are in
-        # progress (2 done pieces each, batches not run);
-        # M9 is planned, blank.
+        # done, in-progress = some done and not all, done = all done. Every
+        # milestone with pieces is done now — the last pieces
+        # (scene-cast-consistency and scene-decisions) landed 2026-12-08, and
+        # the roadmap carries the spec's closing note as its Initial Work
+        # Completed section. M9 is planned, blank: it never had pieces in this
+        # roadmap, so there is nothing to call done.
         self.assertEqual([buildlist.milestone_state(m) for m in ("M1", "M2", "M3", "M4", "M10")],
-                         ["Done", "Done", "In Progress", "In Progress", "Done"])
+                         ["Done", "Done", "Done", "Done", "Done"])
         self.assertEqual([buildlist.milestone_state(m) for m in ("M5", "M6", "M7", "M8", "M9")],
-                         ["In Progress", "Done", "In Progress", "In Progress", ""])
+                         ["Done", "Done", "Done", "Done", ""])
         self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
         states = {i["id"]: i.get("status", "open") for i in buildlist.open_items(roadmap=True)}
         self.assertNotIn("studio-drivers", states, "done items leave the open list")
@@ -481,7 +478,8 @@ class Catalogs(unittest.TestCase):
         road = buildlist.roadmap_markdown()
         self.assertIn("| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker.", road)
         self.assertIn("| M10 | Current work that does not need a GPU:", road)
-        self.assertIn("| In Progress |", road)
+        self.assertNotIn("| In Progress |", road)
+        self.assertIn("## Initial Work Completed", road)
         self.assertIn("- [x] **Studio actions on the drivers** (`studio-drivers`, roadmap only)", road)
 
     def test_wired_actions_are_the_ported_ones(self):
