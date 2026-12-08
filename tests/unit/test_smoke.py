@@ -748,6 +748,40 @@ class VerdictTests(unittest.TestCase):
         Image.new("RGB", (64, 64), (90, 90, 200)).save(blank)
         self.assertEqual(verdicts.judge_picture(blank)["verdict"], "fail")
 
+    def test_mottled_flat_field_fails(self):
+        """Issue #467: a model that draws nothing returns the background
+        colour with VAE mottling over it — varied enough to clear the
+        blank line (the real field's brightness std measured 2.74 against
+        the 2.0 floor, and the run passed) while holding no subject at
+        all. The flat-colour line is what catches it: almost every pixel
+        sits at the one most common colour."""
+        import numpy as np
+
+        rng = np.random.default_rng(467)
+        arr = np.zeros((256, 256, 3), dtype=np.int64)
+        arr[..., 0] = 233
+        arr[..., 2] = 184
+        arr += rng.normal(0, 7, arr.shape).round().astype(np.int64)
+        path = self.dir / "field.png"
+        Image.fromarray(np.clip(arr, 0, 255).astype("uint8"), "RGB").save(path)
+        stats = verdicts.picture_stats(path)
+        self.assertGreater(stats["brightness_std"], verdicts.BLANK_STD, stats)
+        self.assertLess(stats["elsewhere_share"], verdicts.FLAT_MIN_ELSEWHERE, stats)
+        got = verdicts.judge_picture(path)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("flat colour" in p for p in got["problems"]), got["problems"])
+
+    def test_small_subject_on_a_plain_ground_passes(self):
+        """The flat-colour line must not eat a real drawing for being
+        mostly background: a subject covering a small share of the frame
+        on a plain ground is still a picture of something."""
+        path = self.dir / "subject.png"
+        im = Image.new("RGB", (256, 256), (233, 0, 184))
+        ImageDraw.Draw(im).ellipse([108, 88, 148, 168], fill=(189, 24, 24))
+        im.save(path)
+        got = verdicts.judge_picture(path)
+        self.assertEqual(got["verdict"], "pass", got)
+
     def test_missing_and_undecodable_fail(self):
         self.assertEqual(verdicts.judge_picture(self.dir / "nope.png")["verdict"], "fail")
         bad = self.dir / "bad.png"
