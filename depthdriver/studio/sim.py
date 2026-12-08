@@ -588,6 +588,13 @@ class SimBackend(Backend):
         self._step(job, "Copy of the game, pack, launch, capture", 50, 1.5)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", "preview")], job), "simulated": True}
 
+    def _sim_preview_run(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Copy of the game, pack, launch, capture", 50, 1.5)
+        dest = fakes.film_mp4(self._gen(f"{sid}-sim-preview-run-{job.id[:6]}.mp4"),
+                              label=sid, seed=self._still_seed(job, "preview-run"))
+        return {"ok": True, "video": self.rel(dest),
+                "added": self.register(sid, [dest], job), "simulated": True}
+
     def _sim_export(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, "Collecting sections", 20)
         hard = list(self._load(sid)["dirty"]["hard"])

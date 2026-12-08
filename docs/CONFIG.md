@@ -169,6 +169,9 @@ models = ""      # if models live outside <root>/models
 [blender]
 path = ""        # Blender, for captures (walk/rest clips, piece layers); empty means PATH and the usual folders
 
+[godot]
+path = ""        # Godot 4, for preview runs (a copy of the game, filmed); empty means PATH and the usual folders
+
 [rig]
 make_it_animatable = ""   # optional: a Make-It-Animatable checkout; `drivers.rig.probe_host` reports if it can run
 skintokens = ""           # optional: a SkinTokens checkout

@@ -51,6 +51,37 @@ def still_png(dest: Path, *, label: str, view: str = "front", seed: int = 0, siz
     return dest
 
 
+def film_mp4(dest: Path, *, label: str, view: str = "front", seed: int = 0, frames: int = 30) -> Path:
+    """A short practice film: the placeholder still, filmed with the same
+    slow push-in the real preview stage makes (one second at 30 fps,
+    480x270). A real H.264 MP4 when ffmpeg is at hand; without it the
+    film's poster frame as a PNG (the returned path says which)."""
+    import tempfile
+
+    from depthdriver import clip
+    from depthdriver.clip import edit as clip_edit
+
+    poster = still_png(dest.with_suffix(".png"), label=label, view=view, seed=seed, size=480)
+    if not clip.have_ffmpeg():
+        return poster
+    try:
+        with tempfile.TemporaryDirectory(prefix="dd-sim-film-") as tmp:
+            frames_dir = Path(tmp)
+            with Image.open(poster) as im:
+                base = im.convert("RGB")  # the square poster; frames crop its middle band
+            for i in range(frames):
+                zoom = 1.0 + 0.18 * (i / max(frames - 1, 1))
+                cw, ch = int(480 / zoom), int(270 / zoom)
+                x0, y0 = (base.width - cw) // 2, (base.height - ch) // 2
+                base.crop((x0, y0, x0 + cw, y0 + ch)).resize((480, 270)).save(frames_dir / f"f{i:03d}.png")
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            clip.run(["-framerate", "30", "-i", str(frames_dir / "f%03d.png"), "-an", *clip_edit.H264, str(dest)])
+    except clip.ClipError:
+        return poster
+    poster.unlink(missing_ok=True)
+    return dest
+
+
 def _box(cx: float, cy: float, cz: float, sx: float, sy: float, sz: float) -> tuple[list, list, list]:
     """24 vertices with flat normals and 36 indices for one axis-aligned box."""
     pos, nrm, idx = [], [], []
