@@ -824,6 +824,11 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
                 judge=_WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture")),
+                # A declared colour waiver, the action cases' rule: the
+                # case's output is legitimately near-grayscale (a guide
+                # redraw's silhouette drawing), so the picture judge's
+                # colour floor does not apply to it.
+                color=bool(decl.get("color", True)),
                 skip=(decl.get("skip") or None),
                 run=run, fingerprint=_hash(payload), parts=payload,
                 scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""))

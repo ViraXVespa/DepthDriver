@@ -172,7 +172,10 @@ Cases come from the catalogs, so coverage is automatic:
   wiring** — registration, seam measurement, the tileset a Wang run writes,
   the keep rules. Those are declared by hand in
   `depthdriver/catalog/smoke.yaml`, one data file, next to the other catalogs.
-  The same file holds per-workflow overrides (a size, a skip with its reason).
+  The same file holds per-workflow overrides (a size, a skip with its reason,
+  a colour waiver for a case whose correct output is near-grayscale — the
+  guide redraw's silhouette drawing, declared the way the animation family's
+  clay cases declare theirs).
   Two cases cover handlers no workflow case reaches: flatanim (its strip ask
   is the handler's own composition, not the frames workflow's) and i2v (the
   video-seed preparation).
