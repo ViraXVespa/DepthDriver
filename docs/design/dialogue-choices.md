@@ -196,7 +196,7 @@ with none of them is the plain case the design above describes.
 ## Amendment: option wording
 
 The build's first real use found the hole in the "no text" rule
-above (the WDB hub's string-ingest work, game PR #97; issue #432).
+above (the hub's string-ingest work on the first game, game PR #97; issue #432).
 The rule's reasoning was sound as far as it went — the text *key*
 is derived, never authored, and that half stands unchanged. What
 it missed is where the words themselves live. A game derives an
