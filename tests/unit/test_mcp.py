@@ -407,10 +407,12 @@ class McpCase(unittest.TestCase):
         # (benchmarks closed on Vira's ruling; telemetry shipped before
         # it), so what remains is the one unscheduled item.
         self.assertEqual(roadmap["counts"]["by_milestone"], {"unscheduled": 1})
-        self.assertNotIn("M4", roadmap["counts"]["by_milestone"])
         # M3 is complete (reference-tools was its last open item), so it
-        # no longer appears among the remaining milestones at all.
+        # no longer appears among the remaining milestones at all. M4 is
+        # complete too (benchmarks, its last open item, closed on Vira's
+        # ruling 2026-12-07), so it has joined M3 off the remaining list.
         self.assertNotIn("M3", roadmap["counts"]["by_milestone"])
+        self.assertNotIn("M4", roadmap["counts"]["by_milestone"])
         item = self.call("roadmap_item", {"id": "mcp-server"})
         self.assertIn("mcp-server.md", item["want"])
         self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))

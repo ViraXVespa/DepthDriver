@@ -87,6 +87,27 @@ class Loading(unittest.TestCase):
         finally:
             cleanup(game)
 
+    def test_template_steps_have_their_recipes(self):
+        # A step whose actions read a recipe is unwired in the studio until
+        # recipes/<type>/<step>.yaml exists (flow.available's recipe gap).
+        # The starter template must ship every such recipe; the one known
+        # exception is character/looks, whose pictures are still undecided
+        # (#323) — when that lands, its recipe joins and this pin empties.
+        from depthdriver.core import flow
+        game = fresh_game(TEMPLATE)
+        try:
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            g = load_game(game)
+            acts = catalog.actions()
+            missing = {(t, st["id"]) for t in g.type_ids() for st in flow.plan(g, t)
+                       for a in st["actions"]
+                       if (acts.get(a) or {}).get("wired") and (acts.get(a) or {}).get("recipe")
+                       and g.recipe(t, st["id"]) is None}
+            self.assertEqual(missing, {("character", "looks")})
+        finally:
+            cleanup(game)
+
     def test_problems_are_listed_not_raised(self):
         game = fresh_game()
         try:
@@ -323,11 +344,12 @@ class Catalogs(unittest.TestCase):
         self.assertEqual(heads, plan + (["Not scheduled"] if "Not scheduled" in heads else []))
         # M10 has no work left (normal-maps, its last open item, is done), so it gets
         # no group. M3 has no work left either (reference-tools, its last open item,
-        # is done), so it gets no group. M4 has no work left either: telemetry shipped
-        # (the opt-in client) and benchmarks, its last open item, closed on Vira's
-        # ruling with mesh benchmarking recorded as a known gap. choice-pick-conditions
-        # has left the list too (the picked leaf shipped), so the one remaining item
-        # is unscheduled: scene-cast-consistency leads — and ends — what remains.
+        # is done), so it gets no group. M4 has no work left either: telemetry
+        # shipped, and benchmarks closed on Vira's ruling (2026-12-07 — the
+        # cross-seed consistency reading satisfies the item; mesh benchmarking is
+        # a known gap, deferred). choice-pick-conditions has left the list too
+        # (the picked leaf shipped), so the one remaining item is unscheduled:
+        # scene-cast-consistency leads — and ends — what remains.
         # scunet-denoise is done and its workflow saved, and starter-model
         # is done (Klein picked, 2026-12-07), so both have left the remaining list
         # entirely. studio-drivers has left it too: preview was the last unwired
