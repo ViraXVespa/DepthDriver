@@ -151,22 +151,30 @@ function linkChip(link) {
   }, () => { if (!link.missing) go(`#/s/${link.id}`); });
 }
 
+// One step row (§7.2): the step's own thumbnail — the picture the chain
+// currently holds for it — its name, and its state as the canonical word
+// (§4) on a badge (§6). A locked step carries no explanation here: what
+// unlocks it is said when the row is tapped, on the step's own screen,
+// and only there. A stale step's word is Out of date (§3: a result whose
+// inputs changed), whatever its status underneath.
+const STEP_BADGE = { done: "done", needs_ok: "needs_ok", in_progress: "in_progress", not_started: "not_started" };
+
 function stepRow(sid, s, i) {
   const locked = !s.available && s.status !== "done" && s.status !== "bypassed";
   const row = h("a", { class: "item step-row" + (locked ? " locked" : ""), href: `#/s/${sid}/step/${s.id}` },
-    h("span", { class: "num st-" + (locked ? "locked" : s.status) }, s.status === "done" ? "✓" : String(i + 1)),
+    s.preview ? h("img", { class: "step-thumb", src: fileUrl(s.preview), alt: "", loading: "lazy" })
+      : h("span", { class: "num st-" + (locked ? "locked" : s.status) }, s.status === "done" ? "✓" : String(i + 1)),
     h("div", { class: "grow" }, h("b", {}, s.label),
-      // A locked row's chip already says "Locked"; why it is locked is said
-      // once, under the Steps heading, not on every locked row (audit F10).
-      h("small", {}, s.status === "bypassed" ? "Switched off on this subject" : locked ? "" : s.stale ? "Might need a look" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
-    s.preview ? h("img", { class: "step-thumb", src: fileUrl(s.preview), alt: "", loading: "lazy" }) : null,
-    s.job ? badge("running") : statusChip(s));
+      h("small", {}, s.status === "bypassed" ? "Switched off on this subject" : s.pending ? `${s.pending} picture${s.pending === 1 ? "" : "s"} waiting` : "")),
+    s.job ? badge("running") : s.stale ? badge("out_of_date")
+      : s.status === "bypassed" ? badge("unknown", "Switched off") : badge(STEP_BADGE[s.status] || "unknown"));
   // A long press offers Edit to this step; a normal tap still opens it.
   return holdable(row, () => openEditSheet(s.label, human(sid), `#/s/${sid}/step/${s.id}`));
 }
 
 // Steps grouped under their stage headings (the chain model, Part 7). The flat
-// numbering stays, so "Step 3" still means the third step.
+// numbering stays, so "Step 3" still means the third step. Each group is a
+// wrapper so the desktop layout can draw the groups as one pipeline (§8).
 function stageGroups(sid, steps) {
   const groups = [];
   for (const [i, s] of steps.entries()) {
@@ -174,8 +182,8 @@ function stageGroups(sid, steps) {
     if (last && last.stage === s.stage) last.rows.push([s, i]);
     else groups.push({ stage: s.stage, label: s.stage_label || s.stage, rows: [[s, i]] });
   }
-  return groups.flatMap((g) => [h("h4", { class: "stage" }, g.label),
-                                 h("div", { class: "list" }, g.rows.map(([s, i]) => stepRow(sid, s, i)))]);
+  return groups.map((g) => h("div", { class: "stage-group" }, h("h4", { class: "stage" }, g.label),
+    h("div", { class: "list" }, g.rows.map(([s, i]) => stepRow(sid, s, i)))));
 }
 
 // S9: per-step previews on or off for this subject (a test-run view; nothing new is made).
@@ -336,19 +344,71 @@ function stepsEditor(sid, data) {
 
 // ---- overview ----------------------------------------------------------------------
 
-// The subject page's open tab, per subject (design game-data.md §3.6). Kept
-// across re-renders, so saving a facet or adding a link — both refresh the
-// page — does not drop you back on Art.
-const subjectTabs = {};
+// The subject page's doors (About, Lines, Links, the record) remember
+// whether the reader left them open, per subject — saving a facet or
+// adding a link re-renders the page, and the reader's place survives the
+// shift (§8). A door's summary carries what decides whether to open it
+// (§6): what is inside, or how much of it there is.
+const doorOpen = {};
+
+function door(sid, id, summary, ...children) {
+  const el = h("details", { class: "card door", "data-door": id, open: doorOpen[`${sid}:${id}`] ? true : undefined },
+    h("summary", {}, summary), h("div", { class: "door-body" }, ...children));
+  el.addEventListener("toggle", () => { doorOpen[`${sid}:${id}`] = el.open; });
+  return el;
+}
+
+// The current step, expanded in place at the top of the subject page
+// (§7.2): its waiting pictures and its primary action. The current step
+// IS the top of the page — there is no separate Continue button. Start
+// and Send carry their whole work in their panels, so those panels are
+// the expansion; a locked step says what unlocks it, here as on its own
+// screen.
+export function currentStepCard(data, s, next, name) {
+  const sid = data.subject.id;
+  const kids = [h("div", { class: "eyebrow" }, name ? `${name} · current step` : "Current step"), h("div", { class: "t-title" }, s.label)];
+  if (!s.available && s.status !== "done") {
+    kids.push(h("p", { class: "muted" }, `Finish ${s.blocked_by_label} first — steps are approved in order.`),
+      h("a", { class: "btn primary full", href: `#/s/${sid}/step/${s.blocked_by}` }, `Go to ${s.blocked_by_label}`));
+    return h("div", { class: "card current-step" }, ...kids);
+  }
+  if (s.kind === "start") {
+    kids.push(startPanel(data, s));
+    const primary = primaryFor(data, s, next);
+    if (primary) kids.push(h("button", { class: "btn primary full", style: { marginTop: "12px" }, onclick: () => primary.run() }, primary.label));
+    return h("div", { class: "card current-step" }, ...kids);
+  }
+  if (s.kind === "export") {
+    kids.push(exportPanel(data, s));
+    return h("div", { class: "card current-step" }, ...kids);
+  }
+  const waiting = (data.stills || []).filter((x) => x.step === s.id && x.state === "pending");
+  if (waiting.length) kids.push(h("div", { class: "thumbs", style: { marginTop: "10px" } }, waiting.map((x) => thumb(x, sid, s.id))));
+  const primary = primaryFor(data, s, next);
+  let opened = false;
+  if (primary && primary.label === "Approve this step" && !s.can_finish) {
+    // Approving needs the step's own screen — its form, its blockers
+    // stated in place (§7.3). From here the honest act is opening it.
+    kids.push(h("a", { class: "btn primary full", style: { marginTop: "12px" }, href: `#/s/${sid}/step/${s.id}` }, `Open ${s.label}`));
+    opened = true;
+  } else if (primary) {
+    kids.push(h("button", { class: "btn primary full", style: { marginTop: "12px" }, onclick: () => primary.run() }, primary.label));
+  }
+  if (!opened) kids.push(h("a", { class: "item open-step", href: `#/s/${sid}/step/${s.id}` },
+    h("div", { class: "grow" }, h("b", {}, `Open ${s.label}`), h("small", {}, "The step's own screen — its fields and its other actions"))));
+  return h("div", { class: "card current-step" }, ...kids);
+}
 
 export async function subject({ params }) {
   const sid = params[0];
   const res = await loadSubject(sid);
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
   if (!app.subjects) await loadSubjects();
-  const { subject: doc, links, stills, steps, facets, relations, source_file, chain_info } = res.data;
+  const data = res.data;
+  const { subject: doc, links, stills, steps, facets, relations, source_file, chain_info } = data;
   const done = steps.filter((s) => s.status === "done").length;
-  const current = steps.find((s) => s.status !== "done");
+  const currentIdx = steps.findIndex((s) => s.status !== "done" && s.status !== "bypassed");
+  const current = currentIdx >= 0 ? steps[currentIdx] : null;
   const unsorted = stills.filter((s) => !s.step);
   const linkTo = h("select", {}, h("option", { value: "" }, "Pick one"), (app.subjects || []).filter((s) => s.id !== sid).map((s) => h("option", { value: s.id }, `${s.name} (${typeWord(s.type)})`)));
   const rel = h("input", { type: "text", placeholder: "How they connect, e.g. wears, drops, talks to" });
@@ -361,62 +421,52 @@ export async function subject({ params }) {
   const linkForm = (relations || []).length ? typedLinkForm(doc, relations)
     : h("details", { class: "card" }, h("summary", {}, "Connect to something"), h("label", { class: "field" }, h("span", {}, "What"), linkTo),
       h("label", { class: "field" }, h("span", {}, "How"), rel), h("button", { class: "btn full", onclick: addLink }, "Connect"));
-  const recent = jobs.all().filter((j) => j.subject === sid).slice(0, 5);
-  // Tabs (design game-data.md §3.6): Art holds the steps, About the facets that
-  // are not tables (description, lore, tags), Lines the table facets (one card
-  // per dialog row), Links the connections. A tab with nothing behind it is
-  // not shown; Art and Links always are.
+  // Facets split the way they always have: About holds the facets that are
+  // not tables (description, lore, tags), Lines the table facets. They are
+  // doors at the bottom of the page now (§7.2), not tabs between the user
+  // and the work; a door with nothing behind it is not shown.
   const allFacets = facets || [];
   const lineFacets = allFacets.filter((f) => (f.fields || []).some((x) => x.kind === "table"));
   const aboutFacets = allFacets.filter((f) => !lineFacets.includes(f));
-  const tabs = [{ id: "art", label: "Art" }];
-  if (aboutFacets.length) tabs.push({ id: "about", label: "About" });
-  if (lineFacets.length) tabs.push({ id: "lines", label: "Lines" });
-  tabs.push({ id: "links", label: "Links" });
-  if (!tabs.some((t) => t.id === subjectTabs[sid])) subjectTabs[sid] = "art";
-  const panels = {}, tabBtns = {};
-  const showTab = (id) => {
-    subjectTabs[sid] = id;
-    for (const t of tabs) {
-      if (panels[t.id]) panels[t.id].style.display = t.id === id ? "" : "none";
-      tabBtns[t.id].className = t.id === id ? "on" : "";
-    }
-  };
-  const panel = (id, ...children) => (panels[id] = h("div", { style: subjectTabs[sid] === id ? {} : { display: "none" } }, ...children));
-  const seg = h("div", { class: "seg" }, tabs.map((t) => (tabBtns[t.id] = h("button", { class: subjectTabs[sid] === t.id ? "on" : "", onclick: () => showTab(t.id) }, t.label))));
-  const face = faceOf(res.data);
-  const node = h("div", {},
-    h("div", { class: "card" },
+  const face = faceOf(data);
+  // The standing line (§7.2): name and type ride the header; this line says
+  // where the subject stands — which step of how many, and what is true of
+  // it — in canonical words, once. (The old header card restated the same
+  // count as a bar; the fraction lives here and on the Home card, computed
+  // from the same steps.)
+  const clause = !current ? null
+    : current.pending ? `${current.pending} picture${current.pending === 1 ? "" : "s"} waiting`
+    : current.job ? "running" : "ready to run";
+  const standing = current ? `Step ${currentIdx + 1} of ${steps.length} — ${current.label}, ${clause}`
+    : done === steps.length ? `All ${steps.length} steps done` : `${done} of ${steps.length} steps done`;
+  const node = h("div", { class: "subject-page" },
+    h("div", { class: "card subj-head" },
       h("div", { class: "row" },
         face ? h("img", { class: "subject-face", src: fileUrl(face.path, face.mtime), alt: "" }) : null,
         h("div", { class: "grow" },
-          h("div", { class: "row between" }, h("b", {}, human(doc.type)), h("span", { class: "small muted" }, `${done} of ${steps.length} steps done`)),
-          h("div", { class: "bar celebrate", style: { marginTop: "8px" } }, h("div", { style: { width: `${Math.round((100 * done) / steps.length)}%` } })))),
-      current ? h("a", { class: "btn primary full", style: { marginTop: "12px" }, href: `#/s/${sid}/step/${current.id}` }, `Continue: ${current.label}`)
-        : h("p", { class: "ok-text" }, "Every step is done.")),
-    banners(doc, null, refresh),
-    seg,
-    panel("art",
-      h("div", { class: "art-cols" },
-        h("div", {}, previewToggle(sid, chain_info), h("h3", {}, "Steps"),
-          steps.some((x) => !x.available && x.status !== "done" && x.status !== "bypassed")
-            ? h("p", { class: "small muted" }, `Steps unlock in order — finish ${steps.find((x) => x.status !== "done" && x.available)?.label || "the step above"} to open the rest.`)
-            : null,
-          ...stageGroups(sid, steps)),
-        h("div", {},
-          unsorted.length ? [h("h3", {}, "Pictures not on a step yet"), h("p", { class: "small muted" }, "Open one to put it on a step."),
-            h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))] : null,
-          recent.length ? [h("h3", {}, "Recent work"), h("div", { class: "list" }, recent.map((j) => h("a", { class: "item", href: `#/job/${j.id}` },
-            h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, when(j.created))), badge(jobStateKey(j.status)))))] : null)),
-      stepsEditor(sid, res.data)),
-    aboutFacets.length ? panel("about", aboutFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
-    lineFacets.length ? panel("lines", lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
-    panel("links",
-      h("h3", {}, "Connected to"),
+          h("div", { class: "small muted" }, human(doc.type)),
+          h("div", { class: "t-title" }, standing)))),
+    h("div", { class: "subj-banners" }, banners(doc, null, refresh)),
+    current ? currentStepCard(data, current, steps[currentIdx + 1])
+      : done === steps.length ? h("p", { class: "ok-text" }, "Every step is done.") : null,
+    h("div", { class: "steps-section" },
+      h("h3", {}, "Steps"),
+      h("div", { class: "steps-groups" }, stageGroups(sid, steps))),
+    unsorted.length ? h("div", { class: "unsorted-section" },
+      h("h3", {}, "Pictures not on a step yet"),
+      h("p", { class: "small muted" }, "Open one to put it on a step."),
+      h("div", { class: "thumbs" }, unsorted.map((s) => thumb(s, sid, null)))) : null,
+    previewToggle(sid, chain_info),
+    stepsEditor(sid, data),
+    aboutFacets.length ? door(sid, "about", `About — ${aboutFacets.map((f) => f.label).join(", ")}`,
+      aboutFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
+    lineFacets.length ? door(sid, "lines", `Lines — ${lineFacets.map((f) => f.label).join(", ")}`,
+      lineFacets.map((spec) => facetBlock(doc, spec, source_file))) : null,
+    door(sid, "links", links.length ? `Links — ${links.length} connected` : "Links — nothing connected yet",
       links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
-    details("Details", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
-      ...(doc.scenario ? [["from scenario", res.data.scenario_label ? `${res.data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at ? when(doc.exported_at) : "never"], ["redo flags", doc.dirty.hard.length ? doc.dirty.hard.map((r) => human(r)).join(", ") : "none"], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
+    door(sid, "record", "The record", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
+      ...(doc.scenario ? [["from scenario", data.scenario_label ? `${data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at ? when(doc.exported_at) : "never"], ["redo flags", doc.dirty.hard.length ? doc.dirty.hard.map((r) => human(r)).join(", ") : "none"], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };
 }
 

@@ -5,6 +5,7 @@ import { app, go, loadInfo, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
 import { loadMarks, markChipButton, markRow, stepNotes } from "./marks.js";
 import { faceOf, firstOpenStep, human, openEditSheet } from "./subject_ui.js";
+import { currentStepCard } from "./views_subject.js";
 import { badge, stateWord } from "./states.js";
 
 const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
@@ -27,34 +28,68 @@ function subjectRow(s, face) {
   return holdable(row, holdEdit(s));
 }
 
-// Everything waiting on you, across subjects: pictures to OK and steps ready to approve.
-// Returns the rows and the ids of the subjects they cover, so Home's Recent list can
-// leave those subjects out instead of showing them twice.
-async function needsYou(list) {
-  const waiting = list.filter((s) => s.pending);
+// Everything waiting on you, across subjects — Home's one accounting of
+// what needs the user (rebuild design §7.1). An entry is one decision: a
+// step whose pictures are waiting for an OK, or a subject's loose pictures
+// that still need filing on a step. A step counts whether or not it is
+// unlocked yet: the pictures are waiting either way, and the list does not
+// lie by silence. Entries are ordered by wait, oldest first — a wait starts
+// at the earliest waiting picture's time (stills arrive newest first).
+// The Home tab's count badge is this list's length, read through
+// attentionCount() below: one computation, one number, nowhere else (§7.1;
+// failings A4/B3 — the badge used to sum waiting pictures while the list
+// showed a different, smaller set of rows).
+let attCache = { at: 0, count: null, flying: null };
+
+export async function attentionEntries() {
+  if (!app.subjects) await loadSubjects();
+  const waiting = (app.subjects || []).filter((s) => s.pending);
   const shows = await Promise.all(waiting.slice(0, 12).map((s) => get(`/subjects/${s.id}`)));
-  const rows = [];
-  const covered = new Set();
+  const entries = [];
   for (const r of shows) {
     if (!r.ok) continue;
     const doc = r.data.subject;
+    const stills = r.data.stills || [];
     for (const st of r.data.steps) {
-      if (st.status !== "needs_ok" || !st.available) continue;
-      covered.add(doc.id);
-      const first = r.data.stills.find((x) => x.step === st.id && x.state === "pending");
-      const picHref = first ? `#/s/${doc.id}/step/${st.id}/pic?path=${encodeURIComponent(first.path)}` : `#/s/${doc.id}/step/${st.id}`;
-      const stepHref = `#/s/${doc.id}/step/${st.id}`;
-      rows.push(holdable(h("a", { class: "item", href: picHref },
-        first ? first.kind === "mesh" ? h("div", { class: "glbmark step-thumb" }, "3D")
-          : h("img", { class: "step-thumb", src: fileUrl(first.path, first.mtime), alt: "", loading: "lazy" }) : null,
-        h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${st.label}: ${st.pending} waiting for your OK`)), h("span", { class: "chip st-needs_ok" }, "Needs your OK")),
-        () => openEditSheet(doc.name, st.label, stepHref)));
+      if (st.status !== "needs_ok" || !st.pending) continue;
+      const mine = stills.filter((x) => x.step === st.id && x.state === "pending");
+      const first = mine[0];
+      entries.push({ sid: doc.id, name: doc.name, label: st.label, count: st.pending,
+        at: mine.length ? mine[mine.length - 1].mtime : null, first,
+        href: first ? `#/s/${doc.id}/step/${st.id}/pic?path=${encodeURIComponent(first.path)}` : `#/s/${doc.id}/step/${st.id}`,
+        stepHref: `#/s/${doc.id}/step/${st.id}` });
     }
-    const loose = r.data.stills.filter((x) => !x.step && x.state === "pending").length;
-    if (loose) { covered.add(doc.id); rows.push(holdable(h("a", { class: "item", href: `#/s/${doc.id}` }, h("div", { class: "grow" }, h("b", {}, doc.name), h("small", {}, `${loose} picture${loose === 1 ? "" : "s"} to put on a step — tap to open the subject and file ${loose === 1 ? "it" : "them"}`))),
-      () => openEditSheet(doc.name, "Pictures not on a step yet", `#/s/${doc.id}`))); }
+    const loose = stills.filter((x) => !x.step && x.state === "pending");
+    if (loose.length) entries.push({ sid: doc.id, name: doc.name, label: null, count: loose.length,
+      at: loose[loose.length - 1].mtime, first: loose[0], href: `#/s/${doc.id}`, stepHref: `#/s/${doc.id}` });
   }
-  return { rows, covered };
+  const waitStart = (e) => (typeof e.at === "number" ? e.at : Date.parse(e.at) || 0);
+  entries.sort((a, b) => waitStart(a) - waitStart(b));
+  attCache = { at: Date.now(), count: entries.length, flying: null };
+  return entries;
+}
+
+// The Home tab badge's number: the attention list's length, from the same
+// computation Home renders. Briefly cached — the chrome re-reads on its
+// own beat, and Home's draws refresh the cache with the exact list on
+// screen, so the badge is the list's sum by construction.
+export function attentionCount() {
+  if (attCache.count !== null && Date.now() - attCache.at < 10000) return Promise.resolve(attCache.count);
+  if (!attCache.flying) {
+    attCache.flying = attentionEntries().then((entries) => entries.length)
+      .catch(() => attCache.count || 0);
+  }
+  return attCache.flying;
+}
+
+function attentionRow(e) {
+  const row = h("a", { class: "item attn-row", href: e.href },
+    e.first ? e.first.kind === "mesh" ? h("div", { class: "glbmark step-thumb" }, "3D")
+      : h("img", { class: "step-thumb", src: fileUrl(e.first.path, e.first.mtime), alt: "", loading: "lazy" }) : null,
+    h("div", { class: "grow" }, h("b", {}, e.name),
+      h("small", {}, e.label ? `${e.label} — ${e.count} picture${e.count === 1 ? "" : "s"} waiting`
+                             : `${e.count} picture${e.count === 1 ? "" : "s"} to file`)));
+  return holdable(row, () => openEditSheet(e.name, e.label || "Pictures not on a step yet", e.stepHref));
 }
 
 // Subject pages for a list of subjects, keyed by id — Home shows each subject's
@@ -68,45 +103,94 @@ async function docsFor(list) {
   return map;
 }
 
-function galleryCard(s, data) {
+// A Your-work card (§7.1): name, type, where the subject stands in words,
+// and its progress as one quiet fraction. A subject never leaves this list
+// because it needs attention — the attention list above is a view of the
+// same facts, not a move. The standing words are canonical (§4): the
+// current step's label, then what is true of it — waiting, out of date,
+// needs a look, running — or that it is ready to run.
+function workCard(s, data) {
   const face = data ? faceOf(data) : null;
   const steps = data ? data.steps || [] : [];
   const done = steps.filter((x) => x.status === "done").length;
+  const current = steps.find((x) => x.status !== "done" && x.status !== "bypassed");
+  let standing;
+  if (!steps.length) standing = human(s.type);
+  else if (!current) standing = "Done";
+  else if (current.pending) standing = `${current.label} — ${current.pending} waiting`;
+  else if (s.hard) standing = `${current.label} — out of date`;
+  else if (s.soft) standing = `${current.label} — needs a look`;
+  else if (current.job) standing = `${current.label} — running`;
+  else standing = `${current.label} — ready to run`;
   const card = h("a", { class: "subject-card", href: `#/s/${s.id}` },
     face ? h("img", { class: "face", src: fileUrl(face.path, face.mtime), alt: "", loading: "lazy" })
       : h("div", { class: "face-none" }, "No picture yet"),
     h("b", {}, s.name),
     h("span", { class: "meta" }, `${human(s.type)} - ${when(s.updated)}`),
-    steps.length ? h("div", { class: "bar" }, h("div", { style: { width: `${Math.round((100 * done) / steps.length)}%` } })) : null,
-    h("div", { class: "row" },
-      steps.length ? h("span", { class: "meta" }, done === steps.length ? "Done" : `${done} of ${steps.length} steps done`) : null,
-      s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
-      s.pending ? badge("needs_ok", `${s.pending} to OK`) : null));
-  // Gallery cards take the same hold as the list rows: hold to jump to editing.
+    h("span", { class: "stand" }, standing),
+    steps.length && current ? h("span", { class: "meta" }, `${done} of ${steps.length} steps`) : null);
+  // Work cards take the same hold as the list rows: hold to jump to editing.
   return holdable(card, holdEdit(s));
 }
 
 // Home's content, built from fresh data; null when the subjects will not load.
+// The layout is §7.1's, in its order, always: the attention list headed by
+// its own total; Your work — every subject, waiting or not, most recent
+// first; and one row to the type catalogue. Creation is a destination, not
+// a third of Home, and Coverage's count lives on Coverage (§7.9), not here.
 async function homeContent() {
-  const [subs, cov] = await Promise.all([loadSubjects(), get("/coverage")]);
+  const subs = await loadSubjects();
   if (!subs.ok) return null;
   const list = app.subjects;
-  const count = (t) => list.filter((s) => s.type === t).length;
-  const { rows: queue, covered } = await needsYou(list);
+  const entries = await attentionEntries();
   const byRecent = [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
-  // The gallery skips anything the Needs your OK queue above already shows, so a
-  // subject waiting on you is not listed twice on the same screen.
-  const gallery = byRecent.filter((s) => !covered.has(s.id)).slice(0, 12);
+  const docs = await docsFor(byRecent);
+  // Desktop's continue hero (§7.1): the most recently worked subject, its
+  // current step expanded as on the subject page (§7.2). Phone does not
+  // draw it — there the subject's own card is the way in (§8: same facts,
+  // drawn for the form factor).
+  let hero = null;
+  const heroDoc = byRecent.map((s) => docs.get(s.id))
+    .find((d) => d && d.steps.some((x) => x.status !== "done" && x.status !== "bypassed"));
+  if (heroDoc) {
+    const idx = heroDoc.steps.findIndex((x) => x.status !== "done" && x.status !== "bypassed");
+    hero = h("div", { class: "home-hero" }, currentStepCard(heroDoc, heroDoc.steps[idx], heroDoc.steps[idx + 1], heroDoc.subject.name));
+  }
+  const node = h("div", { class: "home-cols" },
+    h("div", { class: "home-main" },
+      entries.length
+        ? h("div", { class: "card queue-card" },
+            h("div", { class: "t-display attn-head" }, entries.length === 1 ? "1 thing needs you" : `${entries.length} things need you`),
+            h("div", { class: "list" }, entries.map(attentionRow)))
+        : h("p", { class: "muted" }, "Nothing waiting."),
+      !list.length
+        ? h("div", { class: "card welcome-card" },
+            h("h2", {}, "Nothing here yet"),
+            h("p", { class: "muted" }, "Welcome to the studio. Everything here starts as one of the kinds of thing your game is made of — pick one, give it a name, and the studio walks you through making it, step by step."),
+            h("a", { class: "btn primary full", href: "#/start" }, "Start something new"))
+        : null,
+      hero),
+    h("div", { class: "home-side" },
+      byRecent.length ? [h("h2", {}, "Your work"),
+        h("div", { class: "gallery" }, byRecent.map((s) => workCard(s, docs.get(s.id))))] : null,
+      list.length
+        ? h("a", { class: "item start-row", href: "#/start" },
+            h("div", { class: "grow" }, h("b", {}, "Start something new"),
+              h("small", {}, `${app.info.types.length} kinds of thing — pick one to begin`)))
+        : null));
+  return node;
+}
+
+// The type catalogue (§7.1): creation is its own screen — every type with
+// its count, the scenario door, and starting from a reference. Home's one
+// row leads here; a type leads to its list, where new subjects are made.
+export async function catalogue() {
+  await loadSubjects();
+  const list = app.subjects || [];
+  const count = (t) => list.filter((s) => s.type === t).length;
+  const byRecent = [...list].sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
   const newestOfType = app.info.types.map((t) => byRecent.find((s) => s.type === t)).filter(Boolean);
-  const docs = await docsFor([...new Map([...gallery, ...newestOfType].map((s) => [s.id, s])).values()].slice(0, 20));
-  const anyFace = [...docs.values()].some((d) => faceOf(d));
-  // The welcome card's first-move line shows not just on an empty studio but
-  // whenever nothing has a picture yet — until then the gallery is black cards
-  // and the way in is the line that says how a first picture gets made.
-  const welcomeCard = (empty) => h("div", { class: "card welcome-card" },
-    h("h2", {}, empty ? "Nothing here yet" : "No pictures yet"),
-    h("p", { class: "muted" }, `Make your first ${human(app.info.types[0] || "character").toLowerCase()} — pick one of the kinds of thing below, give it a name, and the studio walks you through making its pictures, step by step.`),
-    h("a", { class: "btn primary full", href: `#/new/${app.info.types[0] || "character"}` }, `New ${human(app.info.types[0] || "character").toLowerCase()}`));
+  const docs = await docsFor(newestOfType);
   const tile = (t) => {
     const top = newestOfType.find((s) => s.type === t);
     const face = top && docs.get(top.id) ? faceOf(docs.get(top.id)) : null;
@@ -115,20 +199,12 @@ async function homeContent() {
       h("b", {}, human(t)), h("span", { class: "meta" }, typeNote(t)), h("span", { class: "meta" }, `${count(t)} so far`));
   };
   const node = h("div", {},
-    queue.length ? h("div", { class: "card queue-card" }, h("h2", {}, "Needs your OK"), h("div", { class: "list" }, queue)) : null,
-    !list.length ? welcomeCard(true) : !anyFace ? welcomeCard(false) : null,
-    gallery.length ? [h("h2", {}, "Your work"),
-      h("p", { class: "small muted" }, "Tap a card to open it. Hold a card to jump straight to editing."),
-      h("div", { class: "gallery" }, gallery.map((s) => galleryCard(s, docs.get(s.id))))] : null,
-    h("h2", {}, "Start something new"),
     h("div", { class: "grid" }, [...app.info.types.map(tile),
       h("a", { class: "tile", href: "#/scenarios" }, h("b", {}, "Start from a scenario"),
-        h("span", { class: "meta" }, "A tested route that makes several things together"))]),
-    h("div", { class: "btn-row", style: { marginTop: "12px" } },
-      h("a", { class: "btn", href: "#/new/character?ref=1" }, "Start from a reference"),
-      h("a", { class: "btn", href: "#/jobs" }, "Work on the PC")),
-    cov.ok ? h("p", { class: "small muted" }, `${cov.data.open} game slots are open. `, h("a", { href: "#/coverage" }, "See Coverage.")) : null);
-  return node;
+        h("span", { class: "meta" }, "A tested route that makes several things together")),
+      h("a", { class: "tile", href: `#/new/${app.info.types[0] || "character"}?ref=1` }, h("b", {}, "Start from a reference"),
+        h("span", { class: "meta" }, "Begin from a picture you already have"))]));
+  return { title: "Start something new", node, tab: "home", back: "#/" };
 }
 
 export async function home() {
