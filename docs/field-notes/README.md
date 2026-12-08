@@ -5,11 +5,11 @@ already paid for — models measured on real cards, checks that bit, processes t
 change — written down so the next worker (human or agent) does not have to learn them again
 the expensive way. Every note the folder holds is listed here, grouped by area.
 
-The layout follows the new WhatDwellsBelow repo's design index: an index with a status key
+The layout follows the reference game repo's design index: an index with a status key
 and the rules up front, one section per area, and the notes themselves in area
-subdirectories. The tooling follows GameRight (the WhatDwellsBelow-tools repo): a
-machine-readable routes file checked against the folder in both directions — there,
-`wdb prove load-graph` and the `wdb look route` card reader; here, the field-notes guard
+subdirectories. The tooling follows GameRight, the tools project that serves the game
+repos: a machine-readable routes file checked against the folder in both directions —
+there, its load-graph check and its route-card reader; here, the field-notes guard
 in `tools/docs_check.py` and the card reader in `tools/field_notes.py`.
 
 Status key: **current** = the lesson stands as written; **superseded** = kept for its

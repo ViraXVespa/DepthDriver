@@ -27,7 +27,7 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   naming no file is a broken promise, so the routes, the index, and the
   folder must agree in every direction, and every note must carry the
   Status / Read-when header its route mirrors. (The routes pattern and this
-  bidirectional check follow GameRight's `wdb prove load-graph`.)
+  bidirectional check follow GameRight's load-graph check.)
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
