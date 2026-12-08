@@ -27,9 +27,19 @@ already carries (numpy, Pillow). The video sampler needs ffmpeg, the
 clip tools' optional program (depthdriver/clip): without it the
 sampling raises NeedsFFmpeg, which the review step records as a review
 that could not run — the case stays owed, never silently passed.
+
+ffmpeg never writes into this module's own folders: it writes into a
+fresh system temp folder, and Python moves (or reads) the results from
+there. On the reference PC the review's scratch tree is where ffmpeg's
+writes failed at open time — "No such file or directory" for the sound
+conversion, an image2 I/O error for the frames — while Python's own
+writes to the same tree worked, so the boundary is deliberate: ffmpeg
+gets a plain temp path of its own, Python does the filing.
 """
 from __future__ import annotations
 
+import shutil
+import tempfile
 import wave
 from pathlib import Path
 
@@ -174,38 +184,60 @@ def video_frames(path: Path, out_dir: Path, *, max_frames: int = 6) -> list[tupl
     duration = float((info.get("format") or {}).get("duration") or 0.0)
     every = max(duration / MAX_EXTRACTED, 1.0 / SAMPLE_FPS_CAP) if duration > 0 else 1.0 / SAMPLE_FPS_CAP
     out_dir.mkdir(parents=True, exist_ok=True)
-    names = edit.frames(path, out_dir, every=every)
-    if not names:
-        return []
-    files = [out_dir / n for n in names]
-    picked = pick_frames([_signature(f) for f in files], max_frames=max_frames)
-    return [(files[i], f"a frame sampled at about {i * every:.1f} seconds into the clip")
-            for i in picked]
+    # ffmpeg extracts into a system temp folder (see the module
+    # docstring); the picked frames are then copied into out_dir by
+    # Python, so what the review keeps never depended on an ffmpeg
+    # write into the review's own tree.
+    with tempfile.TemporaryDirectory(prefix="dd-smoke-frames-") as td:
+        stage = Path(td)
+        names = edit.frames(path, stage, every=every)
+        if not names:
+            return []
+        files = [stage / n for n in names]
+        picked = pick_frames([_signature(f) for f in files], max_frames=max_frames)
+        out: list[tuple[Path, str]] = []
+        for i in picked:
+            dest = out_dir / files[i].name
+            shutil.copyfile(files[i], dest)
+            out.append((dest, f"a frame sampled at about {i * every:.1f} seconds into the clip"))
+        return out
 
 
 # ---- a sound, drawn ------------------------------------------------------------------------
 
-def decode_audio(path: Path, scratch_dir: Path) -> tuple[np.ndarray, int]:
+def decode_audio(path: Path) -> tuple[np.ndarray, int]:
     """A sound file as (mono samples in -1..1, sample rate). When
     ffmpeg (the clip tools' optional program) is installed it does the
     decoding — it reads every format the workflows save, float WAV
     included, which the standard library's WAV reader would misread as
     integer samples. Without ffmpeg, a plain integer WAV is read with
     the standard library, and anything else raises a plain-words
-    refusal the review step records. The conversion lands in
-    `scratch_dir`, never beside the kept sound."""
+    refusal the review step records. The conversion lands in a system
+    temp folder (see the module docstring), never beside the kept
+    sound and never in the review's own scratch tree."""
     path = Path(path)
     from depthdriver.clip import have_ffmpeg, run
 
+    stage = None
     if have_ffmpeg():
-        target = Path(scratch_dir) / "sound.wav"
-        target.parent.mkdir(parents=True, exist_ok=True)
+        stage = tempfile.TemporaryDirectory(prefix="dd-smoke-sound-")
+        target = Path(stage.name) / "sound.wav"
         run(["-i", str(path), "-ac", "1", "-ar", "44100", "-sample_fmt", "s16",
              "-f", "wav", str(target)])
         path = target
     elif path.suffix.lower() != ".wav":
         raise RuntimeError(f"the sound {path.name} is not a WAV file, and reading it "
                            "needs ffmpeg, which is not installed")
+    try:
+        return _read_wav(path)
+    finally:
+        if stage is not None:
+            stage.cleanup()
+
+
+def _read_wav(path: Path) -> tuple[np.ndarray, int]:
+    """A WAV file's samples, in the shapes the workflows save (8/16/24/
+    32-bit integer; ffmpeg's conversion output is 16-bit)."""
     with wave.open(str(path), "rb") as w:
         channels, width, rate, count = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
         raw = w.readframes(count)
@@ -257,7 +289,7 @@ def audio_picture(path: Path, out: Path) -> Path:
     Gross faults are what this can show: silence draws as two flat
     fields, clipping as a waveform pinned to its rails, a stub as a
     sliver at the left edge."""
-    samples, rate = decode_audio(path, Path(out).parent)
+    samples, rate = decode_audio(path)
     if not len(samples):
         raise RuntimeError(f"the sound {Path(path).name} holds no samples to draw")
     seconds = len(samples) / float(rate)

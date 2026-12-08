@@ -2794,6 +2794,24 @@ class RunnerFakeTests(unittest.TestCase):
             self.assertNotIn("no step called", text, row)
             self.assertNotIn("is not an action on", text, row)
 
+    def test_a_failed_jobs_reason_reaches_the_case_entry(self):
+        """Issue #462's planted failure: the body build the animation
+        walk crosses fails against the fake (its meshes cannot pass
+        the body gates), and the case entry must carry the job's own
+        reason — the words the build itself gave — not the bare
+        'no reason given' the sweep recorded when the reason still
+        died with the job record in the scratch game."""
+        outcome = self._run("action:animate")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertIn("the body job ended failed: ", text, row)
+        self.assertNotIn("no reason given", text, row)
+        reason = text.split("the body job ended failed: ", 1)[1].strip()
+        self.assertTrue(reason, row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:animate"]
+        self.assertIn(reason, " ".join(entry.get("problems") or []), entry)
+
     def test_export_case_passes(self):
         """The walk finishes the item's earlier steps — the export's own
         gate — so the send runs and the written document is judged."""
@@ -4100,6 +4118,38 @@ class ReviewTests(unittest.TestCase):
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["outcome"], "fail")
 
+    def test_a_review_that_cannot_run_is_recorded_on_the_entry(self):
+        """Issue #466: a review whose making fails — here the drawn
+        sound's ffmpeg step, planted with the laptop's own error —
+        leaves the failure on the case entry (the review was
+        attempted, it failed, and why) instead of only in the log,
+        while the case stays owed; a later review that runs clears
+        the record by replacing it with itself."""
+        from unittest import mock
+
+        from depthdriver.clip import ClipError
+
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, artifacts="sound")
+        planted = ClipError("ffmpeg failed: Error opening output files: No such file or directory")
+        with mock.patch.object(media_mod, "audio_picture", side_effect=planted):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry, entry)
+        failure = entry.get("review_error") or {}
+        self.assertEqual(failure.get("fingerprint"), entry["fingerprint"], entry)
+        self.assertIn("Error opening output files",
+                      " ".join(failure.get("problems") or []), entry)
+        # the record is a trace, not a verdict: the case stays owed
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+        # and a review that does run supersedes the failure record
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("review_error", entry, entry)
+
     def test_one_flag_per_failed_review(self):
         case = self.cases["workflow:qwen-int8"]
         entry = self._record(case.id)
@@ -4286,6 +4336,66 @@ class MediaTests(unittest.TestCase):
             self.assertTrue(path.is_file())
             self.assertIn("seconds into the clip", caption)
         self.assertIn("0.0 seconds", frames[0][1])
+
+    def test_the_sound_conversion_is_written_to_a_temp_folder(self):
+        """Issue #466: the sound conversion's ffmpeg output lands in a
+        system temp folder — ffmpeg's writes into the review's own
+        tree are what failed on the laptop — and the samples are read
+        back from there."""
+        import tempfile as tempfile_mod
+        from unittest import mock
+
+        from depthdriver import clip as clip_mod
+
+        seen = {}
+
+        def fake_run(args):
+            target = Path(args[-1])
+            seen["target"] = target
+            _tone_wav(target)
+
+        with mock.patch.object(clip_mod, "have_ffmpeg", return_value=True), \
+                mock.patch.object(clip_mod, "run", side_effect=fake_run):
+            samples, rate = media_mod.decode_audio(_tone_wav(self.base / "tone.wav"))
+        self.assertGreater(len(samples), 0)
+        self.assertEqual(rate, 22050)
+        target = seen["target"]
+        self.assertIn("dd-smoke-sound-", target.parent.name)
+        self.assertIn(Path(tempfile_mod.gettempdir()), target.parents)
+        self.assertFalse(target.exists())  # the temp folder is cleaned up
+
+    def test_video_frames_are_copied_out_of_the_temp_stage(self):
+        """Issue #466: ffmpeg extracts the frames into a temp folder
+        and Python copies the picked ones into the caller's folder —
+        the returned files live there, not in the stage that is about
+        to be cleaned up."""
+        from unittest import mock
+
+        from depthdriver import clip as clip_mod
+        from depthdriver.clip import edit as clip_edit
+
+        clip = self.base / "clip.mp4"
+        clip.write_bytes(b"\x00" * 64)
+        staged = {}
+
+        def fake_frames(src, out_dir, every=0.0):
+            staged["dir"] = Path(out_dir)
+            names = []
+            for n in range(3):
+                p = Path(out_dir) / f"frame-{n:04d}.png"
+                Image.new("RGB", (32, 32), (40 + n * 60, 0, 0)).save(p)
+                names.append(p.name)
+            return names
+
+        with mock.patch.object(clip_mod, "probe", return_value={"format": {"duration": 1.0}}), \
+                mock.patch.object(clip_edit, "frames", side_effect=fake_frames):
+            frames = media_mod.video_frames(clip, self.base / "frames")
+        self.assertTrue(frames)
+        self.assertNotEqual(staged["dir"], self.base / "frames")
+        self.assertIn("dd-smoke-frames-", staged["dir"].name)
+        for path, _caption in frames:
+            self.assertEqual(path.parent, self.base / "frames")
+            self.assertTrue(path.is_file())
 
 
 if __name__ == "__main__":
