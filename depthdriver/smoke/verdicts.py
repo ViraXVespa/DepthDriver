@@ -285,10 +285,14 @@ def judge_tile(path: Path, *, expect_size: tuple[int, int] | None = None) -> dic
     return result
 
 
-def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int] | None = None,
+                color: bool = True) -> dict:
     """A guide redraw: the picture checks plus the guide checker against the
-    guide the run was given. Keeping the guide is the workflow's whole job."""
-    result = judge_picture(out_path, expect_size=expect_size, declared=GUIDE_NOT_PROVEN)
+    guide the run was given. Keeping the guide is the workflow's whole job.
+    A case may waive the colour floor (color=False, declared in
+    catalog/smoke.yaml): a correct redraw is a silhouette-style drawing,
+    near-grayscale by nature (issue #463)."""
+    result = judge_picture(out_path, expect_size=expect_size, color=color, declared=GUIDE_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
     from depthdriver.imaging.guidecheck import check_guide
@@ -731,7 +735,12 @@ def judge_material(before: Path, kept: list, roles: list) -> dict:
         return _out("fail", {}, [f"the input is not a readable picture ({exc})"], MATERIAL_NOT_PROVEN)
     want = ["height", "roughness", "emissive", "lit"]
     problems = []
-    if sorted(r for r in roles if r) != want:
+    # Completeness is a question about the set, not the order the run
+    # saved its maps in, so both sides are sorted before they are
+    # compared. Comparing the sorted roles against the unsorted `want`
+    # failed every complete set while printing the two lists as
+    # identical (issue #461).
+    if sorted(r for r in roles if r) != sorted(want):
         problems.append(f"the set's roles read {roles} — the full set is {want}")
     measurements = {"width": int(barr.shape[1]), "height": int(barr.shape[0])}
     by_role = dict(zip(roles, kept))

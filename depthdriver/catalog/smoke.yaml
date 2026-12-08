@@ -3,7 +3,9 @@
 # A case for every saved workflow is derived from workflows/catalog.yaml — this file carries only
 # what derivation cannot know:
 #   workflows: <id>: {size: [w, h]} overrides the derived run size; {skip: "reason"} declares the
-#     workflow deliberately untested, with the reason coverage shows.
+#     workflow deliberately untested, with the reason coverage shows; {color: false} declares
+#     the case's output legitimately near-grayscale, waiving the picture judge's colour floor
+#     (the same declaration the action cases below carry).
 #   actions: the action cases. An action's own wiring (registration, seam measurement, the tileset
 #     a Wang run writes, the mesh keep rules) is never exercised by a workflow case, so these are
 #     declared by hand: the studio type and step to run on, the job args, any step data to set
@@ -25,6 +27,12 @@ workflows:
   # The frames-2d case runs at strip size: 4 frames of 256x256 side by side
   # (cases.FRAMES_COUNT and the strip words in its prompt are the same 4).
   frames-2d: {size: [1024, 256]}
+  # A guide redraw's correct output is a silhouette-style drawing — the
+  # figure held against its guide, in dark line on a plain light ground —
+  # near-grayscale by nature (measured: the passing run's mean saturation
+  # was 0.006), so the case declares the colour waiver the animation
+  # family's clay cases declare (issue #463).
+  guide-redraw: {color: false}
 actions:
   # The picture actions name the canonical smoke object (the potion bottle of
   # cases.STILL_PROMPT) in the subject's Look, so the composed prompt a run
@@ -412,10 +420,13 @@ actions:
   # holds the guide best. The case feeds it the guide fixture — the
   # same guide the workflow case is judged against — and names the
   # front facing, which is the facing the guide draws. The step offers
-  # the action since PR #343, so no `offer` is needed.
+  # the action since PR #343, so no `offer` is needed. The kept drawing
+  # is the workflow case's silhouette redraw, near-grayscale by nature,
+  # so this case declares the same colour waiver (issue #463).
   - action: guide-redraw
     type: character
     step: body
+    color: false
     inputs: {image: guide}
     args: {facing: down}
   # Tune reviews a picture against a checklist role and edits it until
