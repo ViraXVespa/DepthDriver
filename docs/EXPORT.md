@@ -71,6 +71,7 @@ Producers: a subject document and the index are written by the studio's
 | `sections` | the sections themselves, below |
 | `frames`, `sheets`, `paperdoll`, `rules`, `dialog`, `audio`, `stats` | the lifted keys, below — always present, empty when nothing qualifies |
 | `views` | **optional** — present only when the subject declares a linked view set (a building's exterior/interior pictures and its doors); see the lifted keys, below |
+| `panels` | **optional** — present only when the subject declares a panel set (a story scene's panels, with each panel's picture and any character slot's placement and layers); see the lifted keys, below |
 | `exported_at` | when this document was written (same stamp as its index row) |
 | `bypassed` | **optional** — present only when the export ran past "needs a redo" flags at the exporter's explicit request; a list of the plain-words reasons that were bypassed |
 
@@ -133,6 +134,23 @@ in `sections`, untouched).
   words, when given. A reader routes a door by matching its `view`
   against the `views` rows' ids. The whole key is absent when no
   carried section declares a view set.
+- **`panels`** — the panel set the first carried section declares in
+  its `panels` table (a story scene's panels). A list with one row per
+  declared panel, `{id, picture}`: `picture` is the file name of the
+  panel's newest approved picture inside the subject's own art folder
+  (`subjects/<type>/<id>/`), present only when such a picture exists —
+  a panel without one is declared but not yet made. A panel the record
+  frames as a character slot carries a `slot` object instead of a
+  picture: `{name, x, y, scale, behind, front, mask}`. `name` is the
+  slot's name (the panel row's own, or `player` when the row leaves it
+  blank); `x`, `y` and `scale` are the placement the game draws the
+  player's character render at, in the panel frame's own pixels, each
+  present when the row fills it in; and `behind`, `front` and `mask`
+  are the file names of the slot's approved full-canvas layers, each
+  present when that layer is approved. The game plays a slot panel by
+  stacking the behind layer, the character render at the placement,
+  and the front layer, clipped by the mask. The whole key is absent
+  when no carried section declares a panel set.
 
 ## The data document (`data.json`, schema `dd.data-export/1`)
 
