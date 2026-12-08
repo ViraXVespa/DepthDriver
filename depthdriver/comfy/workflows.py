@@ -15,7 +15,9 @@ The fill is by title only:
   The drop takes the readers the picture stranded with it: a VAEEncode left with no pixels is
   dropped too, and a ReferenceLatent left with no latent is spliced out of its conditioning
   chain (the chain runs on without that reference), so a chained-reference file like the Klein
-  edit serves one, two or three references from the one saved graph.
+  edit serves one, two or three references from the one saved graph. A model pass-through left
+  with no picture — a ControlNet patch, an IPAdapter — is spliced out the same way, with the
+  loaders that fed it, so a reference file like the SD stills also serves a text-only run.
 
 Widget names: a file saved by DepthDriver's own converter lists them in ``properties.dd_widgets``. A file
 saved straight from ComfyUI does not, so pass ``object_info`` (``Client.object_info()``) and the names come
@@ -215,6 +217,13 @@ def _drop(api: dict, ids: set[str]) -> None:
                     del node["inputs"][key]
 
 
+# The IPAdapter apply nodes: each passes the model through, patching it with
+# the reference picture's embedding. The loaders exist only to feed one.
+_IPADAPTER_APPLY = {"IPAdapter", "IPAdapterAdvanced", "IPAdapterFaceID", "IPAdapterMS"}
+_IPADAPTER_LOADERS = {"IPAdapterUnifiedLoader", "IPAdapterModelLoader", "CLIPVisionLoader",
+                      "IPAdapterInsightFaceLoader"}
+
+
 def _drop_stranded(api: dict) -> None:
     """Take out the readers a picture drop stranded, splicing the pass-throughs.
 
@@ -226,8 +235,11 @@ def _drop_stranded(api: dict) -> None:
     conditioning source and the chain runs on without that reference. A
     QwenImageDiffsynthControlnet with no image left is the same shape one level
     up: it passes the model through, so its readers are re-pointed at its own
-    model source and a text-only run keeps the unpatched model. Repeats until
-    the graph settles: dropping one link of a chain strands the next."""
+    model source and a text-only run keeps the unpatched model. An IPAdapter
+    apply node with no image left is the same shape again — a model
+    pass-through — and the loaders that fed it go with it, so a text-only run
+    never loads (or fails to find) the adapter files. Repeats until the graph
+    settles: dropping one link of a chain strands the next."""
     while True:
         dead: set[str] = set()
         for nid, node in api.items():
@@ -259,6 +271,23 @@ def _drop_stranded(api: dict) -> None:
                                for v in (o.get("inputs") or {}).values())
                     if not read:
                         dead.add(patch)
+            elif kind in _IPADAPTER_APPLY and "image" not in inputs:
+                through = inputs.get("model")
+                if isinstance(through, list):
+                    for other in api.values():
+                        for key, value in list(other["inputs"].items()):
+                            if _link(value) == nid:
+                                other["inputs"][key] = list(through)
+                dead.add(nid)
+                # The loaders only existed to feed this node; with the node
+                # spliced out they would stand in the prompt unreferenced.
+                for feed in ("ipadapter", "clip_vision"):
+                    src = _link(inputs.get(feed))
+                    if src and src in api and api[src].get("class_type") in _IPADAPTER_LOADERS:
+                        read = any(_link(v) == src for oid, o in api.items() if oid != nid
+                                   for v in (o.get("inputs") or {}).values())
+                        if not read:
+                            dead.add(src)
         if not dead:
             return
         _drop(api, dead)
