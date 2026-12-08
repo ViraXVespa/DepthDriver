@@ -391,6 +391,74 @@ class SavedWorkflows(unittest.TestCase):
         nag = W.by_class(api, "NAGuidance")[0][1]
         self.assertEqual(nag["inputs"]["model"], ["4", 0])
 
+    def test_sdxl_still_ipadapter_chain_splices_out_without_a_picture(self):
+        # The SDXL still's IPAdapter chain reads one reference picture.
+        # Given the picture, the adapter patches the model the sampler
+        # reads; given none, the apply node — a model pass-through left
+        # with no image — is spliced out with its loader, and the sampler
+        # reads the checkpoint directly, so the file also runs text-only
+        # (and never loads the adapter files to do it).
+        ui = W.load(WF / "still/sdxl.json")
+        base = {"prompt": "A figure.", "negative": "", "seed": 3, "save": "dd/s",
+                "width": 1024, "height": 1024, "steps": 25}
+        api = W.to_api(ui, dict(base, image="ref.png"))
+        ipa_id, ipa = W.by_class(api, "IPAdapterAdvanced")[0]
+        self.assertEqual(ipa["inputs"]["image"], ["20", 0])
+        self.assertEqual(ipa["inputs"]["ipadapter"], ["21", 0])
+        self.assertEqual(ipa["inputs"]["clip_vision"], ["23", 0])
+        self.assertEqual(ipa["inputs"]["model"], ["1", 0])
+        ks = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(ks["inputs"]["model"], [ipa_id, 0])
+        api = W.to_api(ui, base)
+        for gone in ("IPAdapterAdvanced", "IPAdapterModelLoader", "CLIPVisionLoader"):
+            self.assertEqual([n for n in api.values() if n["class_type"] == gone], [], gone)
+        ks = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(ks["inputs"]["model"], ["1", 0])
+
+    def test_sdxl_turbo_still_ipadapter_chain_splices_out_without_a_picture(self):
+        # The SDXL Turbo still carries the same IPAdapter chain as the
+        # SDXL still (issue #301): the distilled graph differs only in
+        # its sampler settings and its checkpoint VAE, so the chain
+        # stands and splices the same way — given the picture the
+        # adapter patches the model the sampler reads; given none, the
+        # whole chain drops and the sampler reads the checkpoint
+        # directly, so the file also runs text-only.
+        ui = W.load(WF / "still/sdxl-turbo.json")
+        base = {"prompt": "A figure.", "seed": 3, "save": "dd/t",
+                "width": 512, "height": 512, "steps": 4}
+        api = W.to_api(ui, dict(base, image="ref.png"))
+        ipa_id, ipa = W.by_class(api, "IPAdapterAdvanced")[0]
+        self.assertEqual(ipa["inputs"]["image"], ["20", 0])
+        self.assertEqual(ipa["inputs"]["ipadapter"], ["21", 0])
+        self.assertEqual(ipa["inputs"]["clip_vision"], ["23", 0])
+        self.assertEqual(ipa["inputs"]["model"], ["1", 0])
+        ks = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(ks["inputs"]["model"], [ipa_id, 0])
+        self.assertEqual(ks["inputs"]["cfg"], 1.0)
+        self.assertEqual(ks["inputs"]["steps"], 4)
+        api = W.to_api(ui, base)
+        for gone in ("IPAdapterAdvanced", "IPAdapterModelLoader", "CLIPVisionLoader"):
+            self.assertEqual([n for n in api.values() if n["class_type"] == gone], [], gone)
+        ks = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(ks["inputs"]["model"], ["1", 0])
+
+    def test_sd15_edit_ipadapter_reads_the_second_picture(self):
+        # The SD 1.5 edit's reference is its second picture slot: the
+        # first is the picture being repainted. Given both, the adapter
+        # stands in the model chain; given only the source, the chain
+        # splices out and the repaint runs as it always did.
+        ui = W.load(WF / "edit/sd15-edit.json")
+        base = {"prompt": "Repaint it.", "negative": "", "seed": 3, "save": "dd/e",
+                "steps": 20, "strength": 0.75, "image": "src.png"}
+        api = W.to_api(ui, dict(base, image2="ref.png"))
+        ipa = W.by_class(api, "IPAdapterAdvanced")[0][1]
+        self.assertEqual(ipa["inputs"]["image"], ["20", 0])
+        api = W.to_api(ui, base)
+        for gone in ("IPAdapterAdvanced", "IPAdapterModelLoader", "CLIPVisionLoader"):
+            self.assertEqual([n for n in api.values() if n["class_type"] == gone], [], gone)
+        enc = W.by_class(api, "VAEEncode")[0][1]
+        self.assertEqual(enc["inputs"]["pixels"], ["11", 0])
+
     def test_set_widgets_by_title(self):
         ui = W.load(WF / "review/qwen3-vl-int8.json")
         api = W.to_api(ui, {"image": "p.png", "prompt": "Name one color.", "save": "dd/r", "max_length": 16384},

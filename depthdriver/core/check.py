@@ -17,6 +17,7 @@ from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import export_problems, find_mirrored_links, known_relations, load_relations
+from depthdriver.data.progression import load_progression, progression_problems
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
 
@@ -116,10 +117,16 @@ def run_check(game, how: str = "") -> dict:
         load_relations(game)
     except ValueError as exc:
         problem(exc)
+    try:
+        load_progression(game)
+    except ValueError as exc:
+        problem(exc)
     for p in recipe_tag_problems(game):
         problem(p)
     try:
         store = Store(game, Layout.real(game))
+        for p in progression_problems(store):
+            problem(p)
         for p in subject_chain_problems(store):
             problem(p)
         for pair in find_mirrored_links(store):

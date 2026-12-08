@@ -3722,7 +3722,7 @@
           "family": "sd15",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 3236,
+            "peak_mib": 4726,
             "source": "measured",
             "state": "fits",
             "why": "",
@@ -3744,7 +3744,7 @@
           "family": "sd15",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 3236,
+            "peak_mib": 4726,
             "source": "measured",
             "state": "fits",
             "why": "",
@@ -3810,7 +3810,7 @@
           "family": "sdxl",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 7942,
+            "peak_mib": 10409,
             "source": "measured",
             "state": "fits",
             "why": "",
@@ -3832,7 +3832,7 @@
           "family": "sdxl",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 7942,
+            "peak_mib": 10409,
             "source": "measured",
             "state": "fits",
             "why": "",
@@ -3854,7 +3854,7 @@
           "family": "sdxl-turbo",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 7857,
+            "peak_mib": 9852,
             "source": "measured",
             "state": "fits",
             "why": "",
@@ -9505,6 +9505,17 @@
     "flagged": 0,
     "models": [
       {
+        "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+        "state": "never",
+        "workflows": [
+          "sdxl",
+          "sdxl-edit",
+          "sdxl-turbo",
+          "sd15",
+          "sd15-edit"
+        ]
+      },
+      {
         "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
         "state": "never",
         "workflows": [
@@ -9620,6 +9631,23 @@
         "state": "never",
         "workflows": [
           "hunyuan-2.1"
+        ]
+      },
+      {
+        "file": "ip-adapter-plus_sd15.safetensors",
+        "state": "never",
+        "workflows": [
+          "sd15",
+          "sd15-edit"
+        ]
+      },
+      {
+        "file": "ip-adapter-plus_sdxl_vit-h.safetensors",
+        "state": "never",
+        "workflows": [
+          "sdxl",
+          "sdxl-edit",
+          "sdxl-turbo"
         ]
       },
       {
@@ -10112,13 +10140,15 @@
           "mask": null,
           "mesh": null,
           "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
-          "pictures": [],
-          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Flat coloured shapes on a plain green background \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 in the flat, bold style of the reference picture, flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:sdxl",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": false,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "sdxl",
         "kind": "still",
@@ -10152,13 +10182,15 @@
           "mask": null,
           "mesh": null,
           "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
-          "pictures": [],
-          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Flat coloured shapes on a plain green background \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 in the flat, bold style of the reference picture, flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:sdxl-turbo",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": false,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "sdxl-turbo",
         "kind": "still",
@@ -10171,13 +10203,15 @@
           "mask": null,
           "mesh": null,
           "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
-          "pictures": [],
-          "prompt": "A single red glass potion bottle with a round body and a cork stopper, centered, on a plain white background, nothing else in the picture."
+          "pictures": [
+            "card"
+          ],
+          "prompt": "Flat coloured shapes on a plain green background \u2014 a red square, a blue circle, a yellow triangle and a purple rectangle \u2014 in the flat, bold style of the reference picture, flat colours, simple shapes, clean edges, no text."
         },
         "case": "workflow:sd15",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": false,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "sd15",
         "kind": "still",
