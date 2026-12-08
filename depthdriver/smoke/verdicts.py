@@ -971,7 +971,50 @@ def judge_preview(before: Path | None, after: Path | None, out: Path) -> dict:
     return _out("pass", measurements, [], PREVIEW_NOT_PROVEN)
 
 
+GRID_NOT_PROVEN = ["Whether the resulting layout is good art — the check proves the "
+                   "transformation itself, cell for cell, not that the rules make "
+                   "layouts a person would want."]
+
+
+def judge_grid(got, expect, *, planted=None) -> dict:
+    """Exact grid equality, for the op cases: the layout bricks and the
+    marching-squares dressing are deterministic from their recorded seed,
+    so the honest bar is cell for cell against the grid the case's
+    definition records — no tolerance, no sampling. A mismatch names the
+    differing cells in plain words, first few by coordinate, so a failure
+    reads as a finding about the rules, not a score."""
+    measurements: dict = {}
+    if planted is not None:
+        measurements["cells"] = sum(len(row) for row in planted)
+        measurements["changed"] = sum(1 for y, row in enumerate(planted)
+                                      for x, cell in enumerate(row)
+                                      if got is not None and y < len(got)
+                                      and x < len(got[y]) and got[y][x] != cell)
+    if got is None:
+        return _out("fail", measurements, ["the op returned no grid"], GRID_NOT_PROVEN)
+    got = [list(row) for row in got]
+    expect = [list(row) for row in expect]
+    if len(got) != len(expect) or any(len(g) != len(e) for g, e in zip(got, expect)):
+        return _out("fail", measurements,
+                    [f"the grid came back {len(got[0]) if got else 0}x{len(got)}, "
+                     f"not the {len(expect[0])}x{len(expect)} the case planted"],
+                    GRID_NOT_PROVEN)
+    differing = [(x, y, got[y][x], expect[y][x])
+                 for y in range(len(expect)) for x in range(len(expect[0]))
+                 if got[y][x] != expect[y][x]]
+    measurements["differing"] = len(differing)
+    if not differing:
+        return _out("pass", measurements, [], GRID_NOT_PROVEN)
+    named = ", ".join(f"({x}, {y}) is {g}, expected {e}" for x, y, g, e in differing[:6])
+    more = f", and {len(differing) - 6} more" if len(differing) > 6 else ""
+    return _out("fail", measurements,
+                [f"{len(differing)} cell{'s' if len(differing) != 1 else ''} differ "
+                 f"from the expected grid: {named}{more}"],
+                GRID_NOT_PROVEN)
+
+
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
           "anim": judge_anim, "mesh": judge_mesh,
-          "review": judge_review, "audio": judge_audio, "card": judge_card}
+          "review": judge_review, "audio": judge_audio, "card": judge_card,
+          "grid": judge_grid}
 GENERIC_NOT_PROVEN = [GENERIC]

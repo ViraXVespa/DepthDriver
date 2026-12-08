@@ -21,6 +21,15 @@
 #     uploaded as the subject's reference picture before the run, the way a person
 #     adds one), and `color: false` (the case's output is legitimately near-grayscale,
 #     so the picture judge's colour floor is waived for it).
+#   ops: the op cases. A programmatic op no saved workflow and no studio action
+#     exercises — the layout bricks behind the layout-rules op, and the
+#     marching-squares dressing — gets a declared case here: the op, the brick a
+#     layout-rules case runs, the planted grid fixture it feeds (fixtures.GRIDS —
+#     the expected grid is part of the fixture, so the judge is exact grid
+#     equality), and the seed the run runs from (default: the smoke seed). The id
+#     is `op:<op-id>`, or `op:<op-id>@<brick>` for a brick case — the cases under
+#     one op never share an id. An op declaration may also carry
+#     {skip: "reason"}, with the same meaning as the other kinds'.
 schema: dd.smoke/1
 workflows:
   tile-seamless: {size: [256, 256]}
@@ -763,3 +772,33 @@ actions:
         side_head_max: 2.2
         side_thigh_max: 1.1
         side_calf_max: 0.9
+ops:
+  # The layout bricks, one case each (the coverage gap audit's brick layer:
+  # the bricks ran only inside other things' runs, so a brick could break
+  # with every case green). Each case plants the grid its brick's distinctive
+  # behaviour is proven on — see fixtures.GRIDS for what each grid proves.
+  - op: layout-rules
+    brick: layout-connect
+    grid: connect
+  - op: layout-rules
+    brick: layout-grow
+    grid: grow
+  - op: layout-rules
+    brick: layout-retract
+    grid: retract
+  - op: layout-rules
+    brick: layout-smooth
+    grid: smooth
+  - op: layout-rules
+    brick: layout-sprinkle
+    grid: sprinkle
+  # The composition itself: the cleanup recipe is the bricks in sequence
+  # under one shared seed, and its case proves every stage does work in
+  # the chain — the pass-through failure a single-brick case cannot see.
+  - op: layout-rules
+    brick: layout-cleanup
+    grid: cleanup
+  # The marching-squares map step, on the same footing: a point grid whose
+  # sixteen neighbourhoods are the sixteen masks, each once.
+  - op: marching-squares
+    grid: marching
