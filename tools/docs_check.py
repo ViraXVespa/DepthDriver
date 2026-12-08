@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when a hand-written copy of a fact drifts from the place that owns it.
 
-Four copies are guarded here (the VRAM figures have their own guard,
+Six copies are guarded here (the VRAM figures have their own guard,
 tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
 
 - **Workflow notes.** The MarkdownNote inside a saved workflow cannot be kept
@@ -28,6 +28,19 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   folder must agree in every direction, and every note must carry the
   Status / Read-when header its route mirrors. (The routes pattern and this
   bidirectional check follow GameRight's load-graph check.)
+- **Workflow titles.** docs/WORKFLOWS.md's title table is the contract a
+  workflow author reads, but the titles a run can actually fill are the ones
+  workflows/catalog.yaml declares as each workflow's inputs. The table is a
+  hand copy of that set and drifted: the style lock's `DD:lora` and
+  `DD:lora_strength` were declared and filled but had no row. Every declared
+  title family needs a row, and every row must name a declared family
+  (numbered picture slots are one family, as the table's own
+  `DD:image`, `DD:image2`... notation says).
+- **Telemetry events.** docs/TELEMETRY.md is the privacy record of what
+  leaves the machine, and its What-is-sent list names the event kinds. The
+  kinds themselves live at the `telemetry.report(...)` call sites. A kind
+  added in code with no row in the doc is a report the privacy record never
+  mentions, so the two lists must name exactly the same kinds.
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
@@ -198,8 +211,70 @@ def check_field_notes() -> list[str]:
     return problems
 
 
+def _title_family(title: str) -> str:
+    """`DD:image2` -> `image`: numbered slots are one family, as the
+    WORKFLOWS.md table's own `DD:image`, `DD:image2`... notation says."""
+    return re.sub(r"\d+$", "", title.removeprefix("DD:"))
+
+
+def check_workflow_titles() -> list[str]:
+    problems: list[str] = []
+    catalog = yamlio.load(REPO / "workflows" / "catalog.yaml")
+    declared = {_title_family(t) for row in catalog["workflows"]  # type: ignore[index]
+                for t in (row.get("inputs") or []) if isinstance(t, str) and t.startswith("DD:")}
+    lines = (REPO / "docs" / "WORKFLOWS.md").read_text(encoding="utf-8").splitlines()
+    documented: set[str] = set()
+    in_table = False
+    for line in lines:
+        if line.strip() == "| Title | Filled with |":
+            in_table = True
+            continue
+        if in_table:
+            if not line.lstrip().startswith("|"):
+                break
+            documented |= {_title_family(t) for t in re.findall(r"DD:[a-z0-9_]+", line)}
+    if not in_table:
+        return ["docs/WORKFLOWS.md: the DD:* title table (a line reading "
+                "'| Title | Filled with |') is missing"]
+    for family in sorted(declared - documented):
+        problems.append(
+            f"docs/WORKFLOWS.md: the title table has no row for DD:{family}, but workflows "
+            "in workflows/catalog.yaml declare it and runs fill it; add the row")
+    for family in sorted(documented - declared):
+        problems.append(
+            f"docs/WORKFLOWS.md: the title table names DD:{family}, but no workflow in "
+            "workflows/catalog.yaml declares it; remove the row or declare the input")
+    return problems
+
+
+def check_telemetry() -> list[str]:
+    problems: list[str] = []
+    sent: set[str] = set()
+    for path in sorted((REPO / "depthdriver").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        sent |= set(re.findall(r'telemetry\.report\(\s*"([a-z_]+)"', text))
+        if path.name == "telemetry.py":
+            sent |= set(re.findall(r'report\(\s*"([a-z_]+)"', text))
+    doc = (REPO / "docs" / "TELEMETRY.md").read_text(encoding="utf-8")
+    if "## What is sent" not in doc:
+        return ["docs/TELEMETRY.md: the '## What is sent' section is missing"]
+    section = doc.split("## What is sent", 1)[1].split("\n## ", 1)[0]
+    listed = set(re.findall(r"^- `([a-z_]+)`", section, flags=re.M))
+    for name in sorted(sent - listed):
+        problems.append(
+            f"docs/TELEMETRY.md: the code sends a {name!r} report but the What-is-sent "
+            "list never names it; the doc is the privacy record of what leaves the "
+            "machine, so add the kind")
+    for name in sorted(listed - sent):
+        problems.append(
+            f"docs/TELEMETRY.md: the What-is-sent list names {name!r}, but no code "
+            "sends it; remove the row or send the report")
+    return problems
+
+
 def main() -> int:
-    problems = check_notes() + check_models() + check_starters() + check_field_notes()
+    problems = (check_notes() + check_models() + check_starters() + check_field_notes()
+                + check_workflow_titles() + check_telemetry())
     for problem in problems:
         print(f"docs_check: {problem}")
     if problems:
@@ -208,8 +283,9 @@ def main() -> int:
     total, with_pixel = starter_facts()
     print(f"docs_check: workflow notes carry no run status, every catalog model family has a "
           f"license row, the starter-type counts agree with the templates "
-          f"({total} types, pixel in {with_pixel}), and the field-notes routes, index, "
-          f"and folder agree")
+          f"({total} types, pixel in {with_pixel}), the field-notes routes, index, "
+          f"and folder agree, the WORKFLOWS.md title table matches the catalog's "
+          f"declared inputs, and the TELEMETRY.md event list matches the code")
     return 0
 
 

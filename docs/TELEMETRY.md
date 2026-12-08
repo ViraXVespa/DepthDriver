@@ -20,7 +20,7 @@ sent while it is off — the switch is checked before every report.
 
 ## What is sent
 
-Two event kinds, numbers only:
+Two event kinds carry usage numbers:
 
 - `model_run` — one per ComfyUI run, whoever started it (studio job, CLI
   run, tune edit, mesh build, smoke case): the workflow id (the model
@@ -28,6 +28,9 @@ Two event kinds, numbers only:
   and `hw`, a hardware hash.
 - `tune_run` — one per finished tune: how many turns it took and whether
   it passed.
+- `test` — no usage numbers: the one clearly-marked report
+  `dd telemetry test` sends when you run it, so a report can be watched
+  end to end before any real one is trusted.
 
 The hardware hash is a hash of the hardware *class* — GPU model name plus
 total VRAM — so identical cards hash identically on every machine. It
