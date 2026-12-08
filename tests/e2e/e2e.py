@@ -269,7 +269,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("#menu a[data-menu='bench']")
         pg.wait_for_function("() => location.hash.startsWith('#/bench')")
         assert pg.is_hidden("#menu"), "the menu stayed open after choosing Benchmarks"
-        assert pg.inner_text("#title") == "Benchmarks"
+        pg.wait_for_function("() => document.getElementById('title').textContent === 'Benchmarks'")
         pg.click("#menu-btn")
         pg.wait_for_selector("#menu a[data-menu='bench'].on")
         pg.keyboard.press("Escape")
