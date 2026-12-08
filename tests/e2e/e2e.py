@@ -90,9 +90,12 @@ def assert_tabs_one_row(pg) -> None:
     still declared four columns after Smoke became the fifth tab, so Smoke
     wrapped onto a row of its own and the bar stood two rows tall; the same
     trap when Benchmarks became the sixth — the count is read from the bar
-    itself now, so the next tab cannot silently re-break it)."""
+    itself now, so the next tab cannot silently re-break it. Since the
+    declutter (issue #422) the bar holds exactly the primary loop — Home,
+    Build, Smoke — so the count is pinned at three: a fourth tab coming
+    back is a deliberate act, not a drift.)"""
     tops = pg.evaluate("[...document.querySelectorAll('.tabs a')].map(a => Math.round(a.getBoundingClientRect().top))")
-    assert len(tops) >= 5 and len(set(tops)) == 1, f"the tabs are not on one row (tops: {tops})"
+    assert len(tops) == 3 and len(set(tops)) == 1, f"the tabs are not on one row (tops: {tops})"
     bar_h = pg.evaluate("document.querySelector('.tabs').getBoundingClientRect().height")
     assert bar_h < 70, f"the tab bar is {bar_h:.0f}px tall — more than one row of tabs"
 
@@ -244,10 +247,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.goto(base + "/")
         pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 6
+        assert pg.locator(".tabs a").count() == 3
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
         assert pg.locator(".tabs a[data-tab='smoke']").count() == 1
-        assert pg.locator(".tabs a[data-tab='bench']").count() == 1
+        assert pg.locator(".tabs a[data-tab='bench']").count() == 0
+        assert pg.locator(".tabs a[data-tab='verify']").count() == 0
+        assert pg.locator(".tabs a[data-tab='coverage']").count() == 0
         assert_tabs_one_row(pg)
         assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
         assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
@@ -255,6 +260,22 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
     r.step(f"home: {len(types)} types from config, practice banner, the tabs share one row", home)
+
+    def menu():
+        pg.click("#menu-btn")
+        pg.wait_for_selector("#menu:not([hidden])")
+        for key in ("verify", "coverage", "bench", "setups", "jobs", "feedback"):
+            assert pg.locator(f"#menu a[data-menu='{key}']").count() == 1, f"the menu is missing its {key} row"
+        pg.click("#menu a[data-menu='bench']")
+        pg.wait_for_function("() => location.hash.startsWith('#/bench')")
+        assert pg.is_hidden("#menu"), "the menu stayed open after choosing Benchmarks"
+        pg.wait_for_function("() => document.getElementById('title').textContent === 'Benchmarks'")
+        pg.click("#menu-btn")
+        pg.wait_for_selector("#menu a[data-menu='bench'].on")
+        pg.keyboard.press("Escape")
+        assert pg.is_hidden("#menu"), "Escape did not close the menu"
+        go("/")
+    r.step("menu: the hamburger lists the moved sections, reaches Benchmarks, marks it, closes cleanly", menu)
 
     def create():
         pg.click(f".tile:has-text('{label(deep)}')")
@@ -884,11 +905,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator('.smoke-notes button:text("Save the note")').count() == 0, \
             "a row with no result offers the note form's save button"
         shot("52-smoke", full=True)
-        # The header counts cases as well as coverage, and the failed
-        # cases carry a red bar of their own. Practice has no failures:
-        # the count names every case on the page and a none-failed bar.
+        # The header counts cases as well as coverage, as plain
+        # numbers. There are no progress bars encoding them: two fills
+        # on two different proportions read as one scale and mapped to
+        # no decision, so Vira had them removed (2026-12-08) and the
+        # counts + filter chips carry the information. Practice has no
+        # failures: the count names every case on the page.
         cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or [])
-        assert pg.locator(".bar.fail").count() == 1, "the failed cases have no bar of their own"
+        assert pg.locator(".bar").count() == 0, "a progress bar is encoding the header counts again"
         assert f"0 of {cases} cases failed" in pg.inner_text("#view"), \
             "the header does not count the cases that failed"
         # The state filters narrow the page to one kind of case: Failed
@@ -902,6 +926,25 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.locator(".smoke-filters button", has_text="Everything").click()
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         shot("52c-smoke-filters", full=True)
+        # The two review cuts: Completed is every case with a current
+        # run on record (practice has none, so it reads empty like
+        # Failed did); Queued is what the watcher still owes a run —
+        # here the never-run cases — so the groups stay. Both chips'
+        # counts are derived from the API's own rows, the same set the
+        # chips count from. (Left on Everything again at the end.)
+        all_rows = data["workflows"] + data["actions"] + (data.get("territory") or [])
+        done_n = sum(1 for r in all_rows if r.get("entry_current") and r.get("entry"))
+        owed_n = sum(1 for r in all_rows if r["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
+        chips = pg.inner_text(".smoke-filters")
+        assert f"Completed · {done_n}" in chips, "the Completed chip does not count the rows with a current run"
+        assert f"Queued · {owed_n}" in chips, "the Queued chip does not count the owed rows"
+        assert done_n == 0 and owed_n > 0, (done_n, owed_n)  # practice: nothing ran, the owed set is the never-run cases
+        pg.locator(".smoke-filters button", has_text="Completed").click()
+        pg.wait_for_selector("text=No cases match this filter.")
+        pg.locator(".smoke-filters button", has_text="Queued").click()
+        pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
+        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         go("/build?show=setups")
         pg.wait_for_selector("text=Model picker")
         # Non-picked setups sit behind each kind's fold; open them all, as a

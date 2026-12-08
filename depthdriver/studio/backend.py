@@ -13,6 +13,7 @@ import json
 import re
 import secrets
 import shutil
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -261,6 +262,7 @@ class Backend:
         self.host = load_host()
         self.profile = profiles.active(self.host)
         self.comfy_client = None  # tests inject a fake ComfyUI client here; None runs against the real server
+        self._comfy_cache: tuple[float, dict] | None = None  # (monotonic time, last queue read) for the header ticker
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
@@ -318,6 +320,33 @@ class Backend:
             "me": who(),
             "profile": profiles.summary(self.profile, self.host),
         }
+
+    # ---- the generation server, at a glance ----------------------------------
+    def comfy_status(self) -> dict:
+        """What ComfyUI is up to right now, for the header ticker: the server's
+        own queue, read through the same client every run uses. One of
+        practice (this studio never reaches a real server), down (the server
+        did not answer), idle, or working — with how many prompts are waiting.
+        The read is cached for a few seconds: the header polls on a beat, and
+        the server should hear about it at most that often."""
+        if self.simulated:
+            return {"state": "practice"}
+        now = time.monotonic()
+        if self._comfy_cache and now - self._comfy_cache[0] < 4:
+            return self._comfy_cache[1]
+        client = self.comfy_client
+        if client is None:
+            from depthdriver.comfy.client import Client
+
+            client = Client.from_host(self.host, None)
+        ids = client.queue_ids()
+        if ids is None:
+            out: dict = {"state": "down"}
+        else:
+            running, pending = ids
+            out = {"state": "working" if running else "idle", "waiting": len(pending)}
+        self._comfy_cache = (now, out)
+        return out
 
     def registry(self) -> dict:
         """What the Build page reads: workflows, actions, steps with gaps, game seams."""

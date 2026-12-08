@@ -570,16 +570,28 @@ function compareCell(row) {
 // just the failures for a review session, just the passes, everything
 // still short of a pass, or the flagged ones — so a state can be
 // reviewed as its own organised set of groups instead of one mixed
-// scroll. The filter lives here, not in the page data, so it rides
+// scroll. Two more cuts serve the ends of a big run: Completed is
+// everything with a current run on record, passes and failures
+// together (the after-a-run review), and Queued is everything still
+// owed one. The filter lives here, not in the page data, so it rides
 // through the live beat's redraws like the reader's place does. Its
 // counts are counted from the same rows the header's case counts are,
 // so what a filter offers is what it shows.
+// The states a case is owed a run in — the smoke CLI's own default
+// selection (OWED in depthdriver/smoke/cli.py), which is the set the
+// watcher works through: never run, stale, failed, interrupted, or a
+// run that recorded no prompt. A skipped case is in none of them: it
+// was set aside on purpose, with its reason on its row, and is not in
+// line for anything.
+const OWED_STATES = ["never", "stale", "fail", "interrupted", "no-prompt"];
 const SMOKE_FILTERS = [
   ["all", "Everything", () => true],
   ["fail", "Failed", (r) => r.state === "fail"],
   ["pass", "Passed", (r) => r.state === "pass"],
   ["notpass", "Not passed yet", (r) => r.state !== "pass"],
   ["flagged", "Flagged for a look", (r) => !!r.flagged],
+  ["done", "Completed", (r) => !!(r.entry_current && r.entry)],
+  ["queued", "Queued", (r) => OWED_STATES.includes(r.state)],
 ];
 let smokeFilter = "all";
 let smokeRedraw = null;
@@ -702,18 +714,21 @@ function category(key, label, rows, skipReasons, open, onNotes) {
 }
 
 function smokePage(d, onNotes) {
-  const pct = d.total ? Math.round((100 * d.covered) / d.total) : 100;
   const chipFor = (state, word) => (d.counts[state]
     ? h("span", { class: "chip" }, `${d.counts[state]} ${word}`) : null);
   // The case counts: every workflow and action case on the page, by
   // state. The covered line above counts what is exercised; these
   // count the cases themselves, so a case added to something already
-  // exercised still moves a number here. The failed bar and the
-  // filter row below are counted from this same set, so the three
-  // always agree.
+  // exercised still moves a number here. The counts are stated as
+  // numbers, here and in the filter row below, counted from this same
+  // set so they always agree — there are no progress bars: two fills
+  // encoding two different proportions (share of the catalogue
+  // exercised, share of cases failed) read as one scale and mapped to
+  // no decision, which is why Vira called them nonsensical and they
+  // came out (2026-12-08; the failed bar from #245 goes with them —
+  // her current word overrides that older ask).
   const caseRows = [...d.workflows, ...d.actions, ...(d.territory || [])];
   const casesFailed = caseRows.filter((r) => r.state === "fail").length;
-  const failPct = caseRows.length ? Math.round((100 * casesFailed) / caseRows.length) : 0;
   const byKind = new Map();
   for (const row of d.workflows) {
     const k = kindOf(row);
@@ -744,10 +759,8 @@ function smokePage(d, onNotes) {
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, `${d.covered} of ${d.total} covered by a passing run`),
         d.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
-      h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${pct}%` } })),
       h("div", { class: "row between", style: { marginTop: "10px" } },
         h("b", {}, `${casesFailed} of ${caseRows.length} cases failed`)),
-      h("div", { class: "bar fail", style: { marginTop: "8px" } }, h("div", { style: { width: `${failPct}%` } })),
       h("p", { class: "small muted" }, d.simulated
         ? "Practice results — made up by the studio, so nothing here ran on a PC."
         : "Smoke runs are real generations on this PC, judged by the studio's own checkers."),
