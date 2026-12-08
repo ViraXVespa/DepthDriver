@@ -464,8 +464,14 @@ class Catalogs(unittest.TestCase):
         # is done (its work finished without countable pieces), so a
         # zero-piece milestone may read either way.
         spec = buildlist.spec()
+        declared = spec.get("milestone_states") or {}
         words = {}
         for m in spec["milestones"]:
+            # The reading renders the spec's declared state through the
+            # word map — checked against the declaration itself, so a
+            # broken milestone_state cannot hide behind its own output.
+            words[m] = buildlist.MILESTONE_STATES[declared.get(m, "planned")]
+            self.assertEqual(buildlist.milestone_state(m), words[m], m)
             done = total = 0
             for i in spec["items"]:
                 if i.get("milestone") == m:
@@ -487,7 +493,6 @@ class Catalogs(unittest.TestCase):
                 expected = ("Done",)
             else:
                 expected = ("In Progress", "Pending Verification")
-            words[m] = buildlist.milestone_state(m)
             self.assertIn(words[m], expected, f"{m}: {done} of {total} done")
         self.assertEqual(buildlist.MILESTONE_STATES["pending-verification"], "Pending Verification")
         # The open list is exactly the spec's not-done items, statuses
