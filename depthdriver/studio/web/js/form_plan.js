@@ -57,6 +57,19 @@ function planField(f, ctx) {
     p = { ...base, control: "choice", label,
       options: panels.map((x) => ({ value: x.value, label: x.label || word(x.value) })),
       value: panels.some((x) => x.value === ctx.firstMissingPanel) ? ctx.firstMissingPanel : "" };
+  } else if (f.kind === "layer") {
+    // A character-slot panel's layer pick, asked only where the panel field
+    // is asked (a step that holds panels, ctx.panels); anywhere else the
+    // field is not asked at all. The options are the convention's three
+    // layers; an empty pick lets the backend default (a generate makes the
+    // behind layer, a variant keeps its picture's layer).
+    const panels = ctx.panels || [];
+    if (!panels.length) return { ...base, control: "none", group: "hidden", value: undefined };
+    p = { ...base, control: "choice", label,
+      options: [{ value: "behind", label: "Behind the character" },
+        { value: "front", label: "In front of the character" },
+        { value: "mask", label: "The slot mask" }],
+      value: "" };
   } else if (f.kind === "view") {
     // A step's declared views (a building's linked exterior/interior set):
     // the picker exists only where the step declares views — anywhere else
