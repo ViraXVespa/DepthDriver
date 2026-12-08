@@ -405,8 +405,10 @@ class McpCase(unittest.TestCase):
         self.assertTrue(all(i["milestone"] is None for i in roadmap["items"]))
         # Every milestone is complete: M4 was the last with open work
         # (benchmarks closed on Vira's ruling; telemetry shipped before
-        # it), so what remains is the two unscheduled items.
-        self.assertEqual(roadmap["counts"]["by_milestone"], {"unscheduled": 2})
+        # it). The last two unscheduled items are done too —
+        # scene-cast-consistency (PR #338) and scene-decisions (issue
+        # #331) — so nothing remains at all.
+        self.assertEqual(roadmap["counts"]["by_milestone"], {})
         # M3 is complete (reference-tools was its last open item), so it
         # no longer appears among the remaining milestones at all. M4 is
         # complete too (benchmarks, its last open item, closed on Vira's
