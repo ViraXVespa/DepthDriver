@@ -20,7 +20,7 @@ below a model's native pool, for the same reason.)
 Stable Diffusion 3.5 Medium's common download is a split build: the checkpoint carries the
 diffusion model and the VAE, and nothing else — no CLIP-L, no CLIP-G, no T5. Loaded naively it
 cannot understand a prompt at all. The encoders live as separate files and the workflow loads them
-from the text encoders folder; [docs/VRAM.md](../VRAM.md) records the arrangement.
+from the text encoders folder; [docs/VRAM.md](../../VRAM.md) records the arrangement.
 
 The rule generalises: before blaming a workflow, check what the weights file actually contains.
 A checkpoint's name says what family it is, not what parts it carries.
@@ -38,5 +38,5 @@ accepting a slower route.
 The starter-model comparison, run fairly (each model at its home size, same asks), is why the
 starter defaults are what they are: Qwen Image int8 follows words best but is slow; Flux Klein 4B
 is the balanced starter default; Z-Image Turbo is fastest but its measured peak puts it over the
-12 GB profile. The measured peaks behind those sentences are in [docs/VRAM.md](../VRAM.md) — when
+12 GB profile. The measured peaks behind those sentences are in [docs/VRAM.md](../../VRAM.md) — when
 a new model is compared, add its row there, measured the way [measuring.md](measuring.md) says.

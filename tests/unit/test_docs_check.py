@@ -16,6 +16,7 @@ def load_tool(name: str):
 
 docs_check = load_tool("docs_check")
 cli_doc = load_tool("cli_doc")
+field_notes = load_tool("field_notes")
 
 
 class DocsCopiesAgree(unittest.TestCase):
@@ -85,24 +86,33 @@ class DocsGuardCatchesDrift(unittest.TestCase):
         for name in names:
             self.assertIn(f"`dd {name}`", table)
 
-    def _field_notes_tree(self, root: Path, routes: str, notes: dict[str, str]) -> None:
+    def _field_notes_tree(self, root: Path, routes: str, notes: dict[str, str],
+                          indexed: list[str] | None = None) -> None:
         folder = root / "docs" / "field-notes"
         folder.mkdir(parents=True)
         (folder / "routes.yaml").write_text(routes)
         for name, text in notes.items():
-            (folder / name).write_text(text)
+            path = folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        listed = indexed if indexed is not None else sorted(notes)
+        (folder / "README.md").write_text(
+            "# Field notes index\n\n" + "".join(f"| `{name}` |\n" for name in listed))
+
+    def _field_notes_problems(self, root: Path) -> list[str]:
+        saved = docs_check.REPO
+        docs_check.REPO = root
+        try:
+            return docs_check.check_field_notes()
+        finally:
+            docs_check.REPO = saved
 
     def test_an_unrouted_field_note_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self._field_notes_tree(root, "notes: []\n",
-                                   {"orphan.md": "# Orphan\n\nStatus: current\nRead when: never\n"})
-            saved = docs_check.REPO
-            docs_check.REPO = root
-            try:
-                problems = docs_check.check_field_notes()
-            finally:
-                docs_check.REPO = saved
+                                   {"practice/orphan.md": "# Orphan\n\nStatus: current\nRead when: never\n"})
+            problems = self._field_notes_problems(root)
         self.assertTrue(any("orphan.md" in p for p in problems))
 
     def test_a_route_to_a_missing_field_note_fails(self):
@@ -110,14 +120,9 @@ class DocsGuardCatchesDrift(unittest.TestCase):
             root = Path(tmp)
             self._field_notes_tree(
                 root,
-                "notes:\n  - file: ghost.md\n    read_when: nothing\n    status: current\n",
+                "notes:\n  - file: practice/ghost.md\n    read_when: nothing\n    status: current\n",
                 {})
-            saved = docs_check.REPO
-            docs_check.REPO = root
-            try:
-                problems = docs_check.check_field_notes()
-            finally:
-                docs_check.REPO = saved
+            problems = self._field_notes_problems(root)
         self.assertTrue(any("ghost.md" in p for p in problems))
 
     def test_a_field_note_without_its_header_fails(self):
@@ -125,15 +130,58 @@ class DocsGuardCatchesDrift(unittest.TestCase):
             root = Path(tmp)
             self._field_notes_tree(
                 root,
-                "notes:\n  - file: bare.md\n    read_when: nothing\n    status: current\n",
-                {"bare.md": "# Bare\n\nNo header lines here.\n"})
-            saved = docs_check.REPO
-            docs_check.REPO = root
-            try:
-                problems = docs_check.check_field_notes()
-            finally:
-                docs_check.REPO = saved
+                "notes:\n  - file: practice/bare.md\n    read_when: nothing\n    status: current\n",
+                {"practice/bare.md": "# Bare\n\nNo header lines here.\n"})
+            problems = self._field_notes_problems(root)
         self.assertTrue(any("bare.md" in p for p in problems))
+
+    def test_an_index_that_omits_a_routed_note_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._field_notes_tree(
+                root,
+                "notes:\n  - file: practice/kept.md\n    read_when: nothing\n    status: current\n",
+                {"practice/kept.md": "# Kept\n\nStatus: current\nRead when: nothing\n"},
+                indexed=[])
+            problems = self._field_notes_problems(root)
+        self.assertTrue(any("kept.md" in p and "does not list" in p for p in problems))
+
+    def test_an_index_that_lists_an_unrouted_note_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._field_notes_tree(root, "notes: []\n", {}, indexed=["practice/extra.md"])
+            problems = self._field_notes_problems(root)
+        self.assertTrue(any("extra.md" in p and "no route" in p for p in problems))
+
+
+class FieldNotesReader(unittest.TestCase):
+    """The route-card reader (tools/field_notes.py) reads the real routes."""
+
+    def test_the_listing_names_every_routed_note(self):
+        lines = field_notes.listing_lines()
+        for entry in field_notes.entries():
+            self.assertTrue(any(entry["file"].removesuffix(".md") in line for line in lines))
+
+    def test_a_card_carries_the_notes_status_and_read_when(self):
+        lines, ok = field_notes.card_lines("practice/traps")
+        self.assertTrue(ok)
+        self.assertTrue(any(line.startswith("status\tcurrent") for line in lines))
+        self.assertTrue(any("read" in line and "traps.md" in line for line in lines))
+
+    def test_a_bare_name_finds_its_note(self):
+        lines, ok = field_notes.card_lines("traps")
+        self.assertTrue(ok)
+        self.assertIn("practice/traps", lines[0])
+
+    def test_an_unknown_note_is_refused_plainly(self):
+        lines, ok = field_notes.card_lines("no-such-note")
+        self.assertFalse(ok)
+        self.assertTrue(any("do not guess" in line for line in lines))
+
+    def test_the_digest_covers_every_note(self):
+        lines, ok = field_notes.digest_lines()
+        self.assertTrue(ok)
+        self.assertEqual(len(lines), len(field_notes.entries()))
 
 
 if __name__ == "__main__":
