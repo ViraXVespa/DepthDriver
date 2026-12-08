@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail when a hand-written copy of a fact drifts from the place that owns it.
 
-Three copies are guarded here (the VRAM figures have their own guard,
+Four copies are guarded here (the VRAM figures have their own guard,
 tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
 
 - **Workflow notes.** The MarkdownNote inside a saved workflow cannot be kept
@@ -21,6 +21,11 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   13 (and "12 of 13") while the templates ship 14 (pixel in 13). Any numbered
   claim in the docs must match the templates, and the template config's
   [types] order must name exactly the type files on disk.
+- **Field-notes routes.** docs/field-notes/routes.yaml is the machine-readable
+  index of the field notes. A note file with no route is one a fresh worker
+  never finds, and a route naming no file is a broken promise, so the routes
+  and the folder must agree in both directions, and every note must carry
+  the Status / Read-when header its route mirrors.
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
@@ -146,8 +151,36 @@ def check_starters() -> list[str]:
     return problems
 
 
+def check_field_notes() -> list[str]:
+    """docs/field-notes/routes.yaml is the machine-readable index of the
+    field notes: every note file must be routed, every route must name a
+    note that exists, and every note must open with the Status / Read-when
+    header its routes entry mirrors. An unrouted note is one a fresh
+    worker never finds; a route to nothing is a broken promise."""
+    problems: list[str] = []
+    notes_dir = REPO / "docs" / "field-notes"
+    routes_path = notes_dir / "routes.yaml"
+    if not routes_path.is_file():
+        return [f"{routes_path.relative_to(REPO)}: the field-notes index is missing"]
+    routes = yamlio.load(routes_path)
+    entries = routes.get("notes") or []
+    routed = {entry.get("file") for entry in entries if isinstance(entry, dict)}
+    on_disk = {p.name for p in notes_dir.glob("*.md")} - {"README.md"}
+    for name in sorted(on_disk - routed):
+        problems.append(f"docs/field-notes/{name}: no entry in routes.yaml")
+    for name in sorted(routed - on_disk):
+        problems.append(f"docs/field-notes/routes.yaml: routes {name}, which is not in the folder")
+    for name in sorted(on_disk & routed):
+        head = (notes_dir / name).read_text(encoding="utf-8").splitlines()[:6]
+        if not any(line.startswith("Status:") for line in head):
+            problems.append(f"docs/field-notes/{name}: no Status: line in its header")
+        if not any(line.startswith("Read when:") for line in head):
+            problems.append(f"docs/field-notes/{name}: no Read when: line in its header")
+    return problems
+
+
 def main() -> int:
-    problems = check_notes() + check_models() + check_starters()
+    problems = check_notes() + check_models() + check_starters() + check_field_notes()
     for problem in problems:
         print(f"docs_check: {problem}")
     if problems:
@@ -155,8 +188,8 @@ def main() -> int:
         return 1
     total, with_pixel = starter_facts()
     print(f"docs_check: workflow notes carry no run status, every catalog model family has a "
-          f"license row, and the starter-type counts agree with the templates "
-          f"({total} types, pixel in {with_pixel})")
+          f"license row, the starter-type counts agree with the templates "
+          f"({total} types, pixel in {with_pixel}), and the field-notes routes match their folder")
     return 0
 
 
