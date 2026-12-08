@@ -75,6 +75,56 @@
     "bypassed": {
       "type": "array"
     },
+    "views": {
+      "type": "object",
+      "required": [
+        "views",
+        "entries"
+      ],
+      "properties": {
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "picture": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "view"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "view": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
     "exported_at": {
       "type": "string"
     }
