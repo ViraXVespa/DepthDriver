@@ -6,13 +6,13 @@ import { app, command, go, loadSubjects } from "./state.js";
 import { errorBox, h, when } from "./ui.js";
 import { answerLine, askCard } from "./marks.js";
 import { actionLabel, details, subjectName, techRows, thumb } from "./subject_ui.js";
-import { jobWord } from "./views_subject.js";
+import { badge, jobStateKey } from "./states.js";
 
 function jobRow(j) {
   return h("a", { class: "item", href: `#/job/${j.id}` },
     h("div", { class: "grow" }, h("b", {}, actionLabel(j.cmd)), h("small", {}, `${j.subject ? subjectName(j.subject) + " - " : ""}${when(j.created)}`)),
     jobs.isActive(j) ? h("span", { class: "small" }, `${Math.round(j.pct)}%`) : null,
-    h("span", { class: "badge " + j.status }, jobWord(j.status)));
+    badge(jobStateKey(j.status)));
 }
 
 export async function jobsView() {
@@ -83,7 +83,7 @@ export async function jobView({ params }) {
   function draw(j) {
     job = j;
     head.replaceChildren(h("div", { class: "row between" }, h("div", {}, h("b", {}, actionLabel(j.cmd)), h("div", { class: "small muted" }, `${j.subject ? subjectName(j.subject) + " - " : ""}${when(j.created)}`)),
-      h("span", { class: "badge " + j.status }, jobWord(j.status))));
+      badge(jobStateKey(j.status))));
     bar.replaceChildren(h("p", {}, j.stage || "Waiting"), h("div", { class: "bar" }, h("div", { style: { width: `${j.pct}%` } })));
     log.textContent = (j.events || []).filter((e) => e.kind === "log" || e.kind === "stage").map((e) => (e.kind === "stage" ? "== " : "") + e.msg).join("\n");
     tech.replaceChildren(techRows([["command", j.cmd], ["job", j.id], ["step", j.step || "-"], ["settings", j.args || {}], j.result ? ["result", j.result] : null]));

@@ -112,6 +112,10 @@
     if (method === "GET" && (m = path.match(/^\/scenarios\/([\w-]+)$/))) return scenarioReport(m[1]);
     if (method === "POST" && (m = path.match(/^\/scenarios\/([\w-]+)\/preview$/))) return scenarioPreview(m[1], body);
     if (method === "POST" && (m = path.match(/^\/scenarios\/([\w-]+)\/apply$/))) return applyScenario(m[1], body);
+    if (method === "GET" && path === "/bench") return json(benchDoc());
+    if (method === "POST" && path === "/bench/run") return benchRun(body);
+    if (method === "POST" && path === "/bench/cancel") return json({ cancelling: false });
+    if (method === "GET" && path === "/comfy") return json(S.comfy || { comfy: { state: "practice" } });
     if (method === "GET" && path === "/feedback") return json(feedbackList());
     if (method === "POST" && path === "/feedback") return fileFeedback(body);
     if (method === "POST" && (m = path.match(/^\/feedback\/([0-9a-f]{8})\/seen$/))) return feedbackSeen(m[1], body);
@@ -123,6 +127,36 @@
     if (method === "POST" && path === "/login") return json({ ok: true });
     if (method === "GET" && path === "/file") return serveFile(q.get("path") || "");
     return err("no route " + method + " " + u.pathname, 404);
+  }
+
+  // ---- benchmarks ----------------------------------------------------------
+  // The snapshot carries the real backend's empty bench payload (no batch
+  // has been run on this PC). Running a batch here fabricates a practice
+  // batch in the same shape, marked simulated like everything else in
+  // the demo — the page's own line says the scores are made up.
+  function benchDoc() {
+    var b = S.bench || { batch: null, rows: [], setups: [], run: { running: false, lines: [], error: null, batch: null }, simulated: true };
+    return Object.assign({}, b, { simulated: true });
+  }
+  function benchRun(body) {
+    var doc = benchDoc();
+    var picked = (body.setups && body.setups.length ? body.setups : doc.setups.map(function (x) { return x.id; })).slice(0, 3);
+    var rows = [], setups = {};
+    picked.forEach(function (id, i) {
+      var setup = doc.setups.filter(function (x) { return x.id === id; })[0] || { id: id, label: id };
+      var make = { accuracy: 0.92 - i * 0.07, median_seconds: 14 + i * 5, peak_vram_mib: 6300 + i * 900,
+                   consistency: { off_palette_worst: 0.04 + i * 0.03 } };
+      rows.push({ id: id, label: setup.label, tasks: { make: make }, catalog_mib: 5900 + i * 800,
+                  catalog_est_mib: null, fit: { id: "16gb", label: "16 GB" }, candidate: null });
+      setups[id] = { make: { runs: [], scores: {} } };
+    });
+    S.bench = Object.assign({}, doc, {
+      batch: { id: "practice-batch", at: "2026-12-07T12:00:00", machine: "this PC", profile: "16 GB",
+               seeds: [11, 12], setups: setups },
+      rows: rows,
+      run: { running: false, lines: [], error: null, batch: "practice-batch" },
+    });
+    return json({ started: true });
   }
 
   // ---- subjects ------------------------------------------------------------
@@ -960,7 +994,7 @@
   // spec sections never depend on marks, so they stay as snapshotted.
   function buildList() {
     var snap = S.build;
-    var counts = { working: 0, broken: 0, untested: 0, missing: 0, unwired: 0 };
+    var counts = { working: 0, broken: 0, unmarked: 0, missing: 0, unwired: 0 };
     var broken = [];
     var untested = [];
     var missing = [];
@@ -970,8 +1004,8 @@
     function noteRow(row, mark) {
       return Object.assign({}, row, { state: mark.state || "untested", notes: mark.notes || [] });
     }
-    // Workflow rows: the snapshot's untested + missing sections hold them all.
-    ["untested", "missing"].forEach(function (secId) {
+    // Workflow rows: the snapshot's unmarked + missing sections hold them all.
+    ["unmarked", "missing"].forEach(function (secId) {
       (snap.sections.filter(function (s) { return s.id === secId; })[0] || { rows: [] }).rows.forEach(function (row) {
         var state = stateOf(row);
         var setup = (S.info.registry.setups || {})[row.key] || {};
@@ -1013,7 +1047,7 @@
       });
     });
     counts.broken = broken.length;
-    counts.untested = untested.length;
+    counts.unmarked = untested.length;
     counts.missing = missing.length;
     counts.unwired = ((snap.counts || {}).unwired) || 0;
     // The hardware subgroups, recomputed for the re-bucketed sections (the
@@ -1028,7 +1062,7 @@
     }
     var sections = snap.sections.map(function (sec) {
       if (sec.id === "broken") return Object.assign({}, sec, { rows: broken, groups: groupsOf(broken) });
-      if (sec.id === "untested") return Object.assign({}, sec, { rows: untested, groups: groupsOf(untested) });
+      if (sec.id === "unmarked") return Object.assign({}, sec, { rows: untested, groups: groupsOf(untested) });
       if (sec.id === "missing") return Object.assign({}, sec, { rows: missing, groups: groupsOf(missing) });
       if (sec.id === "notes") return Object.assign({}, sec, { rows: notes, groups: groupsOf(notes) });
       return sec;

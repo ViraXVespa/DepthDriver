@@ -36,12 +36,21 @@ window.addEventListener("hashchange", () => {
   if (toastAt && location.hash !== toastHash && Date.now() - toastAt > 800) dismissToast();
 });
 
-export function toast(msg, ms = 2200) {
+// Toasts speak in three voices (design §5.3), and the words are always the
+// canonical state words: Done (times out), Needs attention (times out
+// slowly), Failed (persists until dismissed or the screen changes — a
+// failure never looks like a confirmation and never vanishes on a timer).
+export function toast(msg, ms = 2200, voice = "done") {
   const t = document.getElementById("toast");
   toastAt = Date.now();
   toastHash = location.hash;
-  t.textContent = msg;
-  t.classList.add("show");
+  t.className = "toast show voice-" + voice;
+  if (voice === "failed") {
+    const dismiss = h("button", { class: "toast-x", "aria-label": "Dismiss", onclick: () => dismissToast() }, "×");
+    t.replaceChildren(document.createTextNode(msg), dismiss);
+  } else {
+    t.textContent = msg;
+  }
   // The toast floats over the top of the page. While it is up, the page makes
   // room for it, so it never sits on the subject's header or over a picture
   // or model viewer's controls; the room goes away with the toast.
@@ -58,10 +67,12 @@ export function toast(msg, ms = 2200) {
     if (need > 0) view.style.paddingTop = `${Math.ceil(need)}px`;
   }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    t.classList.remove("show");
-    if (view) view.style.paddingTop = "";
-  }, ms);
+  if (voice !== "failed") {
+    toastTimer = setTimeout(() => {
+      t.classList.remove("show");
+      if (view) view.style.paddingTop = "";
+    }, voice === "attention" ? Math.max(ms, 4500) : ms);
+  }
 }
 
 export function haptic(ms = 12) { if (navigator.vibrate) navigator.vibrate(ms); }
@@ -103,7 +114,7 @@ export function errorBox(data, extra) {
 
 export function showError(res) {
   const d = res.data || {};
-  toast(d.not_wired ? NOT_WIRED : d.error || "Something went wrong.", 4200);
+  toast(d.not_wired ? NOT_WIRED : d.error || "Something went wrong.", 4200, "failed");
 }
 
 // Hold (500 ms) or right-click runs onHold; a plain tap runs onTap.

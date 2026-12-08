@@ -45,6 +45,7 @@ const ROUTES = [
 
 const view = document.getElementById("view");
 const title = document.getElementById("title");
+const eyebrowEl = document.getElementById("eyebrow");
 const back = document.getElementById("back");
 let backTarget = "#/";
 let renderSeq = 0;
@@ -73,27 +74,37 @@ async function render() {
   // The header shows the game's name like a product name, not a folder name.
   const t = out.title || "DepthDriver";
   title.textContent = app.info && t === app.info.game ? t.replace(/^\w/, (c) => c.toUpperCase()) : t;
-  // Two registers: setup screens (Build, Coverage, Verify, Smoke) wear the calm
-  // console tint; everything else is a making screen.
-  view.dataset.register = ["build", "coverage", "verify", "smoke", "bench"].includes(out.tab) ? "console" : "making";
+  // The eyebrow is the parent context (design §5.2): the game name on
+  // section landings; inside a drill-down the view names its own parent
+  // ("Sim Slime › Body") when it has one. On Home the title IS the game
+  // name, so the eyebrow stays empty rather than repeating it.
+  const gameName = app.info && app.info.game ? app.info.game.replace(/^\w/, (c) => c.toUpperCase()) : "";
+  eyebrowEl.textContent = out.eyebrow || (t === gameName ? "" : gameName);
+  eyebrowEl.hidden = !eyebrowEl.textContent;
   view.replaceChildren(out.node);
   // A screen that returns a refresh keeps its own data up to date while it
   // is open (live.js); the registration goes away with the next navigation.
   if (out.refresh) live.watch(out.refresh, out.refreshSeconds);
   view.classList.remove("enter"); void view.offsetWidth; view.classList.add("enter");
   backTarget = out.back || "#/";
-  back.hidden = path === "/";
-  for (const a of document.querySelectorAll(".tabs a, .rail a")) a.classList.toggle("on", a.dataset.tab === (out.tab || ""));
-  markMenu(path, query);
+  // Back exists only inside a section's drill-down (design §5.1): section
+  // landings have no back button — the bar and the menu are how you leave.
+  const drill = path.startsWith("/s/") || path.startsWith("/type/") || path.startsWith("/new/")
+    || path === "/scenarios" || path.startsWith("/job/");
+  back.hidden = !drill;
+  if (path === "/jobs") unacked.clear();
+  if (path.startsWith("/job/")) unacked.delete(path.slice(5));
+  for (const a of document.querySelectorAll(".tabs a, .rail a[data-tab]")) a.classList.toggle("on", a.dataset.tab === (out.tab || ""));
+  markMenu(path, query, out.tab);
   window.scrollTo(0, 0);
 }
 
 back.onclick = () => { location.hash = backTarget; };
 
-// The hamburger menu: the sections that are not in the bottom bar (the
-// bar keeps the primary loop — Home, Build, Smoke). It closes on a tap
-// away, on Escape, on choosing a destination, and on any navigation;
-// render() marks the row for the page being shown.
+// The hamburger menu: the whole map in one panel (design §5.1) — the
+// three primaries first, then every other destination, the current place
+// marked. It closes on a tap away, on Escape, on choosing a destination,
+// and on any navigation; render() marks the row for the page shown.
 const menuEl = document.getElementById("menu");
 const menuBack = document.getElementById("menu-back");
 const menuBtn = document.getElementById("menu-btn");
@@ -112,45 +123,60 @@ menuBtn.onclick = () => {
 menuBack.onclick = closeMenu;
 menuEl.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
-function markMenu(path, query) {
-  const key = path === "/verify" ? "verify"
+// The menu lists every destination and marks the current place — the
+// primaries included (design §5.1). A drill-down keeps its section marked:
+// a subject, step or picture belongs to Home; a job belongs to Jobs.
+function markMenu(path, query, tab) {
+  const key = path === "/build" && query.show === "setups" ? "setups"
+    : path === "/verify" ? "verify"
     : path === "/coverage" ? "coverage"
     : path === "/bench" ? "bench"
     : path === "/feedback" ? "feedback"
     : path === "/jobs" || path.startsWith("/job/") ? "jobs"
-    : path === "/build" && query.show === "setups" ? "setups"
-    : "";
-  for (const a of menuEl.querySelectorAll("a")) a.classList.toggle("on", a.dataset.menu === key);
+    : tab || (path === "/" ? "home" : "");
+  for (const a of document.querySelectorAll("#menu a, .rail a[data-menu]")) a.classList.toggle("on", a.dataset.menu === key);
 }
 
-// The header's ComfyUI ticker: what the generation server is up to, read
-// from the backend on a slow beat (the backend caches its own read of the
-// server's queue, so the beat is cheap). The words only change when the
-// state changes, so the header never jitters; a failed read keeps the
-// last words and the next beat tries again, so nothing stale sits there
-// pretending — the state flips to "not connected" as soon as a read
-// actually lands and says so.
+// The header's server ticker: a dot and up to three words saying what the
+// generation server is up to (design §5.2), read on a slow beat (the
+// backend caches its own read, so the beat is cheap). Every state has an
+// explicit form: a failed read renders Unknown with the age of the last
+// good read — never silence, never stale words worn as fresh (design §3).
+// In practice mode the ticker is absent: the banner owns that fact.
 const comfyEl = document.getElementById("comfy-ticker");
 const comfyText = document.getElementById("comfy-text");
 let comfyShown = "";
+let lastGoodRead = 0;
+function ageWords(at) {
+  const mins = Math.max(1, Math.round((Date.now() - at) / 60000));
+  return mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
+}
 function comfyWords(c) {
-  if (c.state === "practice") return "Practice mode";
-  if (c.state === "down") return "ComfyUI not connected";
+  if (c.state === "down") return "Not connected";
   const waiting = c.waiting ? ` · ${c.waiting} waiting` : "";
-  if (c.doing) return c.doing + waiting;
-  return (c.state === "working" ? "ComfyUI working" : "ComfyUI idle") + waiting;
+  if (c.doing || c.state === "working") return "Working" + waiting;
+  return (waiting ? `${c.waiting} waiting` : "Idle");
 }
 async function comfyTick() {
   if (document.hidden) return;
+  if (app.info && app.info.simulated) { comfyEl.hidden = true; return; }
   const res = await get("/comfy");
-  if (!res.ok || !res.data.comfy) return;
+  if (!res.ok || !res.data.comfy) {
+    const words = lastGoodRead ? `Unknown · ${ageWords(lastGoodRead)}` : "Unknown";
+    if (words !== comfyShown) { comfyShown = words; comfyText.textContent = words; }
+    comfyEl.dataset.state = "unknown";
+    comfyEl.title = "The server's state could not be read just now";
+    comfyEl.hidden = false;
+    return;
+  }
+  lastGoodRead = Date.now();
   const c = res.data.comfy;
+  if (c.state === "practice") { comfyEl.hidden = true; return; }
   const words = comfyWords(c);
   if (words !== comfyShown) { comfyShown = words; comfyText.textContent = words; }
-  comfyEl.dataset.state = c.state;
-  comfyEl.title = c.state === "practice" ? "Practice mode: made-up results; nothing reaches the real server"
-    : c.state === "down" ? "ComfyUI is not answering on the PC that runs it"
-    : `The generation server: ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+  comfyEl.dataset.state = c.state === "down" ? "down" : c.doing || c.state === "working" ? "working" : "idle";
+  comfyEl.title = c.state === "down" ? "The generation server is not answering on the PC that runs it"
+    : `The generation server: ${words.charAt(0).toLowerCase()}${words.slice(1)}${c.doing ? ` (${c.doing})` : ""}`;
   comfyEl.hidden = false;
 }
 
@@ -165,13 +191,34 @@ async function maybeAsk(job) {
   if (answered && location.hash.startsWith("#/s/")) render();
 }
 
+// Jobs that finished and have not been looked at yet. The indicator
+// stays, wearing the warn dot, until she looks (design §5.2) — it
+// replaces both the old vanishing pill and the red Home-tab count.
+const unacked = new Set();
 function badges() {
   const act = jobs.active();
   const pill = document.getElementById("jobs-pill");
-  pill.hidden = !act.length;
-  pill.className = "pill spin";
-  pill.textContent = act.length === 1 ? `${actionLabel(act[0].cmd).split(" ").slice(0, 3).join(" ")} ${Math.round(act[0].pct)}%` : `${act.length} running`;
-  pill.onclick = () => { location.hash = act.length === 1 ? `#/job/${act[0].id}` : "#/jobs"; };
+  if (act.length) {
+    pill.hidden = false;
+    pill.className = "jobs-ind";
+    const ring = h("span", { class: "ring", "aria-hidden": "true" });
+    pill.title = act.length === 1 ? actionLabel(act[0].cmd) : `${act.length} jobs running`;
+    pill.replaceChildren(ring,
+      h("span", { class: "pill-pct" }, act.length === 1 ? `${Math.round(act[0].pct)}%` : `${act.length} running`),
+      h("span", { class: "pill-count" }, `${act.length}`));
+    pill.onclick = () => { location.hash = act.length === 1 ? `#/job/${act[0].id}` : "#/jobs"; };
+  } else if (unacked.size) {
+    pill.hidden = false;
+    pill.className = "jobs-ind";
+    // The design's finished form is the dot with the count — no words;
+    // anything wider overflows the header's fixed inventory at 412px.
+    pill.title = `${unacked.size} job${unacked.size === 1 ? "" : "s"} finished — tap to see them`;
+    pill.replaceChildren(h("span", { class: "warn-dot", "aria-hidden": "true" }),
+      h("span", {}, `${unacked.size}`));
+    pill.onclick = () => { location.hash = "#/jobs"; };
+  } else {
+    pill.hidden = true;
+  }
   const tp = document.getElementById("tab-pending");
   const pending = (app.subjects || []).reduce((n, s) => n + (s.pending || 0), 0);
   tp.hidden = !pending; tp.textContent = pending;
@@ -191,6 +238,7 @@ function pinBox() {
     const r = await post("/login", { pin: input.value });
     if (r.ok) location.reload(); else err.replaceChildren(errorBox(r.data));
   };
+  document.body.classList.add("gated");
   title.textContent = "DepthDriver";
   back.hidden = true;
   view.replaceChildren(form);
@@ -204,11 +252,17 @@ async function boot() {
   document.getElementById("feedback-btn").onclick = () => { feedbackSheet(); };
   const res = await loadInfo();
   if (res.status === 401 && res.data.pin_required) return;
-  if (!res.ok) { view.replaceChildren(errorBox(res.data, h("details", { class: "small" }, h("summary", {}, "Details"), h("p", { class: "mono" }, "dd studio")))); return; }
+  if (!res.ok) {
+    comfyTick();
+    setInterval(comfyTick, 5000);
+    view.replaceChildren(errorBox(res.data, h("details", { class: "small" }, h("summary", {}, "Details"), h("p", { class: "mono" }, "dd studio"))));
+    return;
+  }
   document.getElementById("sim-banner").hidden = !app.info.simulated;
   document.body.classList.toggle("has-sim", !!app.info.simulated);
   await notify.setup();
   jobs.subscribe(async (job, finished) => {
+    if (finished && job) unacked.add(job.id);
     badges();
     if (!finished || !job) return;
     if (job.subject && location.hash.startsWith(`#/s/${job.subject}`) && !location.hash.includes("/do/") && !location.hash.includes("/adjust")) await render();

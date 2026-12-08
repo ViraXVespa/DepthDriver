@@ -1,65 +1,99 @@
-/* DepthDriver studio — design tokens first, then components.
-   Two registers share these tokens: the warm "making" screens (Home, subject,
-   step, picture) and the calmer "console" register for setup screens (Build,
-   Verify, Coverage), which re-tints the panel variables on #view. */
+/* DepthDriver studio — the Forge design system (rebuild design §2).
+   Tokens first, then chrome, then components. Hex values appear ONLY in
+   this token block: a component names a meaning and receives the colour
+   (design §3), and chrome geometry derives from the layout tokens, never
+   from another component's dimensions (design §2.3). One palette
+   everywhere — the old two "registers" are cut (design §9, D8). */
 :root {
-  --bg: #17141d; --panel: #221e2b; --panel2: #2c2738; --line: #3a3447; --text: #f1edf7; --muted: #a59fb3;
-  --accent: #e9b949; --good: #4fbf7a; --bad: #e0605a; --warn: #e39b3b; --info: #6aa8e8;
-  --tap: 46px; --r: 12px;
+  /* §2.1 Ember Forge palette */
+  --bg: #131020; --panel: #1f1a2e; --panel-top: #241e35; --panel-2: #2a2340; --line: #3c3355;
+  --ink: #f4f0fa; --ink-2: #ada4c4; --ink-3: #726a8c;
+  --brand: #eec04f; --brand-deep: #dd8f2a;
+  --ok: #45c87c; --warn: #f07f2e; --fail: #ef6157; --run: #6ea9ec; --unknown: #8d86a6;
+  /* Legacy names, kept as aliases while the views migrate slice by slice;
+     they resolve to the same meanings, never to a second palette. */
+  --text: var(--ink); --muted: var(--ink-2); --accent: var(--brand);
+  --good: var(--ok); --bad: var(--fail); --info: var(--run); --panel2: var(--panel-2);
+  /* §2.3 spacing (4/8/12/16/24/32), shape, elevation, motion */
+  --r: 14px; --r-ctl: 10px; --r-badge: 6px; --r-sheet: 18px;
   --sh1: 0 1px 2px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.22);
   --sh2: 0 2px 4px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.3);
   --sh3: 0 6px 18px rgba(0,0,0,.45), 0 22px 54px rgba(0,0,0,.4);
   --dur-1: .12s; --dur-2: .2s; --dur-3: .38s; --dur-bar: .6s;
   --ease-out: cubic-bezier(.2, .7, .2, 1); --ease-spring: cubic-bezier(.2, 1.4, .3, 1);
-  --railw: 212px;
+  /* Layout tokens: every chrome dimension derives from these. */
+  --tap: 44px; --header-h: 56px; --banner-h: 30px; --tabbar-h: 62px; --rail-w: 232px; --railw: var(--rail-w);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-#view[data-register="console"] {
-  --panel: #1f222b; --panel2: #282c38; --line: #363b4a; --muted: #9aa3b5; --sh1: 0 1px 2px rgba(0,0,0,.3);
-}
+/* §2.2 type steps — five, no others. */
+.t-display { font-size: 24px; font-weight: 750; line-height: 1.15; }
+.t-title { font-size: 17px; font-weight: 700; line-height: 1.15; }
+.t-body { font-size: 15px; font-weight: 400; line-height: 1.35; }
+.t-small { font-size: 13px; font-weight: 400; line-height: 1.35; }
+.t-micro { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
-body { min-height: 100vh; font-size: 15px; padding-bottom: calc(64px + env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; }
+body { min-height: 100vh; font-size: 15px; line-height: 1.35; padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; }
+@media (min-width: 1000px) { html { background: radial-gradient(720px 320px at 50% -120px, rgba(238,192,79,.03), transparent 70%), var(--bg); } }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 a { color: var(--accent); }
 button, input, select, textarea { font: inherit; color: inherit; }
 /* The hidden attribute must always win. An element's own display rule
    overrides the browser's built-in hiding for [hidden] — the practice
    banner's display:flex did exactly that, so it showed in real mode too. */
 [hidden] { display: none !important; }
-/* Practice is a branded demo state, not a warning: a slim plum bar in the
-   product's own palette. The words stay exactly as explicit as ever. */
-.sim-banner { position: sticky; top: 0; z-index: 30; height: 30px; display: flex; align-items: center; justify-content: center; gap: 8px;
-  background: linear-gradient(90deg, #33241f, #2b2135 55%, #33241f); color: #f0d9a0; border-bottom: 1px solid var(--accent);
+/* The practice banner: one slim bar in the caution tint (design §5.2) —
+   it is the only practice statement in the chrome. */
+.sim-banner { position: sticky; top: 0; z-index: 30; height: var(--banner-h); display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: color-mix(in srgb, var(--warn) 16%, var(--bg)); color: var(--ink); border-bottom: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
   font-weight: 600; text-align: center; padding: 0 10px; font-size: 12.5px; letter-spacing: .02em; }
-.sim-banner::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; box-shadow: 0 0 8px var(--accent); }
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
-.sim-banner:not([hidden]) + .top { top: 30px; }
-.top h1 { flex: 1; margin: 0; font-size: 19px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.icon-btn { width: var(--tap); height: 38px; border: 0; border-radius: 10px; background: var(--panel); font-size: 26px; line-height: 1; }
-.pill { border: 0; border-radius: 999px; padding: 6px 12px; background: var(--info); color: #0b1420; font-weight: 700; font-size: 13px; }
-.pill.spin::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 2px solid #0b1420; border-right-color: transparent; animation: spin .8s linear infinite; vertical-align: -1px; }
+.sim-banner::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; height: var(--header-h); padding: 0 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.sim-banner:not([hidden]) + .top { top: var(--banner-h); }
+.title-block { flex: 1 1 auto; min-width: 40%; display: flex; flex-direction: column; justify-content: center; gap: 1px; overflow: hidden; }
+.eyebrow { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top h1 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity { display: flex; align-items: center; gap: 8px; flex: none; }
+/* The collapse order (design §5.2), tested at 360px and 412px: ticker
+   words shed first, then the jobs percent, then the eyebrow. The menu
+   button, the bug button and the title's 40% floor never shed. */
+.jobs-ind .pill-count { display: none; }
+@media (max-width: 560px) { .eyebrow { display: none; } }
+@media (max-width: 480px) {
+  .top { gap: 6px; padding: 0 8px; }
+  .activity { gap: 6px; }
+  .comfy-ticker .ticker-words { display: none; }
+  .jobs-ind .pill-pct { display: none; }
+  .jobs-ind .pill-count { display: inline; }
+}
+.icon-btn { width: var(--tap); height: var(--tap); flex: none; border: 0; border-radius: var(--r-ctl); background: var(--panel); font-size: 26px; line-height: 1; cursor: pointer; }
+.jobs-ind { display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap); border: 0; border-radius: 999px; padding: 6px 12px; background: var(--panel-2); color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; }
+.jobs-ind .ring { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--run); border-right-color: transparent; animation: spin .9s linear infinite; }
+.jobs-ind .warn-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--warn); }
 @keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .jobs-ind .ring { animation: none; } }
 /* The header's ComfyUI ticker: a dot and a few words saying what the
    generation server is up to. It never grows the header — the title
    truncates first, then the ticker's own words. */
 .comfy-ticker { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; min-width: 0; }
-.comfy-ticker .comfy-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-.comfy-ticker[data-state="idle"] .comfy-dot { background: var(--good); }
-.comfy-ticker[data-state="working"] .comfy-dot { background: var(--good); animation: comfy-pulse 1.6s ease-in-out infinite; }
-.comfy-ticker[data-state="down"] .comfy-dot { background: var(--bad); }
-.comfy-ticker[data-state="practice"] .comfy-dot { background: var(--accent); }
+.comfy-ticker .comfy-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--unknown); flex: none; }
+.comfy-ticker[data-state="idle"] .comfy-dot { background: var(--ok); }
+.comfy-ticker[data-state="working"] .comfy-dot { background: var(--run); animation: comfy-pulse 1.6s ease-in-out infinite; }
+.comfy-ticker[data-state="down"] .comfy-dot { background: var(--fail); }
+.comfy-ticker[data-state="unknown"] { color: var(--unknown); }
 .comfy-ticker #comfy-text { overflow: hidden; text-overflow: ellipsis; }
 @keyframes comfy-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-.bug-btn { font-size: 17px; line-height: 1; padding: 4px 9px; }
+.bug-btn { width: var(--tap); height: var(--tap); flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1; padding: 0; }
 /* The hamburger menu: the sections that left the bottom bar live here —
    one panel under the header's top left, over a plain tap-away layer.
    The bar and the rail keep the primary loop (Home, Build, Smoke); this
    menu is the home for the rest, at every screen width. */
-.menu-back { position: fixed; inset: 0; z-index: 34; }
-.menu { position: fixed; top: 64px; left: 8px; z-index: 35; display: flex; flex-direction: column; gap: 2px; min-width: 216px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--sh2); animation: view-in var(--dur-2) var(--ease-out); }
-body.has-sim .menu { top: 94px; }
-.menu a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
-.menu a.on { color: var(--accent); background: var(--panel2); }
+.menu-back { position: fixed; inset: 0; z-index: 34; background: rgba(0,0,0,.45); }
+.menu { position: fixed; top: calc(var(--header-h) + 8px); left: 8px; z-index: 35; display: flex; flex-direction: column; gap: 2px; min-width: 248px; max-width: calc(100vw - 16px); padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh2); animation: view-in var(--dur-2) var(--ease-out); }
+body.has-sim .menu { top: calc(var(--header-h) + var(--banner-h) + 8px); }
+.menu a { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 48px; padding: 4px 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
+.menu a .desc { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.menu a.on { color: var(--brand); background: var(--panel-2); box-shadow: inset 3px 0 0 var(--brand); }
 .view { padding: 12px; max-width: 760px; margin: 0 auto; transition: padding-top var(--dur-2) var(--ease-out); }
 .view.enter { animation: view-in var(--dur-2) var(--ease-out); }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
@@ -70,7 +104,7 @@ body.has-sim .menu { top: 94px; }
 h2 { font-size: 22px; letter-spacing: -.01em; margin: 6px 0 12px; }
 h3 { font-size: 15px; margin: 18px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 h4.stage { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; box-shadow: var(--sh1); }
+.card { background: linear-gradient(180deg, var(--panel-top), var(--panel)); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; box-shadow: var(--sh1); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
 .grow { flex: 1; min-width: 0; }
@@ -85,7 +119,7 @@ h4.stage { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transf
   border: 1px solid var(--line); background: var(--panel2); text-decoration: none; color: var(--text); cursor: pointer;
   transition: transform var(--dur-1) var(--ease-out), filter var(--dur-1), background var(--dur-1); }
 .btn:active { transform: scale(.97); }
-.btn.primary { background: var(--accent); color: #241a00; border-color: transparent; font-weight: 700; box-shadow: 0 2px 12px rgba(233,185,73,.28); }
+.btn.primary { background: linear-gradient(180deg, var(--brand), var(--brand-deep)); color: #241a00; border-color: transparent; font-weight: 700; box-shadow: 0 2px 14px rgba(238,192,79,.30); }
 .btn.good { background: var(--good); color: #062010; border-color: transparent; font-weight: 700; }
 .btn.bad { background: var(--bad); color: #2a0503; border-color: transparent; font-weight: 700; }
 .btn.ghost { background: transparent; }
@@ -110,12 +144,18 @@ h4.stage { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transf
 .chip.fit-fits { background: #183a26; border-color: var(--good); cursor: default; }
 .chip.fit-tight { background: #4a3417; border-color: var(--warn); cursor: default; }
 .profile-card .chip { white-space: nowrap; }
-.badge { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--panel2); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.badge.pending { background: #3d3418; color: var(--accent); }
-.badge.approved, .badge.pass, .badge.done { background: #183a26; color: var(--good); }
-.badge.rejected, .badge.fail, .badge.failed, .badge.error, .badge.lost { background: #4a1d1b; color: var(--bad); }
-.badge.running, .badge.queued { background: #1d2c40; color: var(--info); }
-.badge.skeleton { background: #2f2a3b; color: var(--muted); }
+.badge { --tone: var(--unknown); display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-badge); background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.badge.tone-ok { --tone: var(--ok); }
+.badge.tone-warn { --tone: var(--warn); }
+.badge.tone-fail { --tone: var(--fail); }
+.badge.tone-run { --tone: var(--run); }
+.badge.tone-unknown { --tone: var(--unknown); }
+.badge.pending { --tone: var(--warn); }
+.badge.approved, .badge.pass, .badge.done, .badge.workflow-only { --tone: var(--ok); }
+.badge.rejected, .badge.fail, .badge.failed, .badge.error, .badge.lost { --tone: var(--fail); }
+.badge.running, .badge.queued { --tone: var(--run); }
+.badge.stale, .badge.flagged, .badge.no-prompt { --tone: var(--warn); }
+.badge.unjudged, .badge.interrupted, .badge.never, .badge.skipped, .badge.missing, .badge.uncovered, .badge.not-wired, .badge.skeleton { --tone: var(--unknown); }
 label.field { display: block; margin: 10px 0; }
 label.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 input[type=text], input[type=number], input[type=url], select, textarea { width: 100%; min-height: var(--tap); padding: 10px 12px; border-radius: 10px;
@@ -139,7 +179,7 @@ input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; }
 .glbmark.step-thumb { display: grid; place-items: center; font-weight: 800; color: var(--info); font-size: 15px; }
 .thumb.approved { border-color: var(--good); }
 .thumb.rejected { border-color: var(--bad); opacity: .6; }
-.thumb.pending { border-color: var(--accent); }
+.thumb.pending { border-color: var(--warn); }
 .big-img { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 10px; background: #0f0d13; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .compare img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #0f0d13; border-radius: 8px; }
@@ -160,12 +200,15 @@ table.checks { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.checks td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-align: top; }
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(3, 1fr); background: #120f17;
   border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-.tabs a { position: relative; display: flex; align-items: center; justify-content: center; height: 58px; color: var(--muted); text-decoration: none; font-weight: 600; }
-.tabs a.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.tabs a { position: relative; display: flex; align-items: center; justify-content: center; height: var(--tabbar-h); color: var(--muted); text-decoration: none; font-weight: 600; }
+.tabs a.on { color: var(--brand); box-shadow: inset 0 3px 0 var(--brand); }
 .rail { display: none; }
-.dot-count { position: absolute; top: 8px; right: 18%; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+/* A count badge wears the colour of what it counts (design §6): the
+   Home count is Needs-your-OK work, so it wears --warn — red is never
+   a default. */
+.dot-count { position: absolute; top: 8px; right: 18%; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--warn); color: #241a00; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .sheet-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 40; animation: fade-in var(--dur-2) var(--ease-out); }
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 85vh; overflow: auto; background: var(--panel); border-radius: 16px 16px 0 0;
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 85vh; overflow: auto; background: var(--panel); border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); max-width: 760px; margin: 0 auto; box-shadow: var(--sh3);
   animation: sheet-in var(--dur-3) var(--ease-out); }
 .sheet h2 { margin-top: 0; }
@@ -176,10 +219,13 @@ table.checks td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-
    padding), so a toast covers neither the subject's header nor a picture
    or model viewer's controls; scrolled down, a toast just floats — making
    "room" there would move the whole page (ui.js explains). */
-.toast { position: fixed; left: 50%; top: 74px; transform: translateX(-50%) translateY(-8px); opacity: 0; z-index: 50; background: #000c; color: #fff;
-  padding: 10px 16px; border-radius: 10px; transition: all var(--dur-2) var(--ease-out); pointer-events: none; max-width: 90vw; text-align: center; box-shadow: var(--sh2); }
-body.has-sim .toast { top: 104px; }
+.toast { position: fixed; left: 50%; top: calc(var(--header-h) + 10px); transform: translateX(-50%) translateY(-8px); opacity: 0; z-index: 50; background: var(--panel); color: var(--ink);
+  padding: 10px 16px; border-radius: 10px; border-left: 4px solid var(--ok); transition: all var(--dur-2) var(--ease-out); pointer-events: none; max-width: 90vw; text-align: center; box-shadow: var(--sh2); }
+body.has-sim .toast { top: calc(var(--header-h) + var(--banner-h) + 10px); }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.voice-attention { border-left-color: var(--warn); }
+.toast.voice-failed { border-left-color: var(--fail); pointer-events: auto; display: flex; align-items: center; gap: 8px; }
+.toast-x { width: var(--tap); height: var(--tap); margin: -10px -12px -10px 0; border: 0; background: transparent; color: var(--ink); font-size: 18px; cursor: pointer; flex: none; }
 .error-box { background: #3a1716; border: 1px solid var(--bad); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 .note-box { background: #2c2617; border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); }
@@ -208,12 +254,12 @@ details[open] > summary::after { transform: rotate(45deg); }
 .chip.st-not_started { color: var(--muted); }
 .chip.st-bypassed { color: var(--muted); }
 .chip.st-in_progress { background: #1d2c40; border-color: var(--info); }
-.chip.st-needs_ok { background: #3d3418; border-color: var(--accent); color: var(--accent); }
+.chip.st-needs_ok { background: color-mix(in srgb, var(--warn) 16%, transparent); border-color: var(--warn); color: var(--warn); }
 .chip.st-done { background: #183a26; border-color: var(--good); color: var(--good); }
 .chip.locked { color: var(--muted); border-style: dashed; }
 .step-row .num { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--panel2); font-weight: 700; font-size: 13px; }
 .step-row .num.st-done { background: var(--good); color: #0b1a10; }
-.step-row .num.st-needs_ok { background: var(--accent); color: #241a00; }
+.step-row .num.st-needs_ok { background: var(--warn); color: #241a00; }
 .step-row .num.st-in_progress { background: var(--info); color: #0b1420; }
 .step-row.locked { opacity: .55; }
 .step-head { margin-bottom: 10px; }
@@ -222,7 +268,7 @@ details[open] > summary::after { transform: rotate(45deg); }
    On a fresh render the dots fill in sequence, so finishing a step reads as progress. */
 .dot { width: 26px; height: 26px; padding: 9px 0; border-radius: 4px; background-color: var(--panel2); background-clip: content-box; }
 .dot.st-done { background-color: var(--good); animation: dot-done var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.dot.st-needs_ok { background-color: var(--accent); animation: dot-ok var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.dot.st-needs_ok { background-color: var(--warn); animation: dot-ok var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
 .dot.st-in_progress { background-color: var(--info); animation: dot-prog var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
 @keyframes dot-done { from { background-color: var(--panel2); } }
 @keyframes dot-ok { from { background-color: var(--panel2); } }
@@ -305,7 +351,7 @@ html { scroll-padding-bottom: 96px; }
 body:has(input:focus, textarea:focus, select:focus) .tabs { display: none; }
 /* Tappable chips and the job pill stay finger-sized. */
 button.chip, a.chip { min-height: 40px; padding: 6px 12px; font-size: 13px; }
-.pill { min-height: 36px; }
+
 /* Working / Broken / Untested marks */
 .chip.mark-working { background: #183a26; border-color: var(--good); color: var(--good); }
 .chip.mark-broken { background: #4a1d1b; border-color: var(--bad); color: #ffb4ab; }
@@ -324,13 +370,6 @@ ul.notes li.resolved { opacity: 0.62; }
 .verify-group .list { margin-top: 8px; }
 .count-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .count-pills .chip { white-space: nowrap; cursor: default; }
-/* Smoke states wear the badge colours of their meaning. */
-.badge.stale { background: #4a3417; color: var(--warn); }
-.badge.unjudged, .badge.interrupted { background: #1d2c40; color: var(--info); }
-.badge.never, .badge.skipped, .badge.missing, .badge.uncovered, .badge.not-wired { background: #2f2a3b; color: var(--muted); }
-.badge.workflow-only { background: #183a26; color: var(--good); }
-.badge.flagged { background: #4a3417; color: var(--warn); }
-.badge.no-prompt { background: #4a3417; color: var(--warn); }
 /* The failed cases get their own bar, in the colour of their meaning,
    beside the covered bar — never folded into it. */
 .bar.fail > div { background: var(--bad); }
@@ -362,8 +401,7 @@ ul.notes li.resolved { opacity: 0.62; }
 @media (hover: hover) {
   .btn:hover { filter: brightness(1.13); }
   .tile:hover, .subject-card:hover, .item:hover { border-color: #574f6e; transform: translateY(-1px); }
-  #view[data-register="console"] .tile:hover, #view[data-register="console"] .item:hover { border-color: #4a5165; }
-  .chip:hover { filter: brightness(1.15); }
+    .chip:hover { filter: brightness(1.15); }
 }
 
 /* Desktop: a rail instead of bottom tabs, a room instead of a phone column,
@@ -372,12 +410,14 @@ ul.notes li.resolved { opacity: 0.62; }
   body { padding-left: var(--railw); padding-bottom: 24px; }
   .tabs { display: none; }
   .view { max-width: 1180px; padding: 24px 28px; }
-  .rail { display: flex; position: fixed; left: 0; top: 0; bottom: 0; width: var(--railw); z-index: 25; flex-direction: column; gap: 4px;
+  .rail { display: flex; position: fixed; left: 0; top: 0; bottom: 0; width: var(--rail-w); z-index: 25; flex-direction: column; gap: 4px;
     padding: 18px 12px; background: #120f17; border-right: 1px solid var(--line); }
   .rail .brand { display: flex; align-items: center; gap: 9px; padding: 2px 12px 16px; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
   .rail .brand::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 10px rgba(233,185,73,.5); }
   .rail a { position: relative; display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 600; }
-  .rail a.on { color: var(--accent); background: var(--panel); }
+  .rail a.on { color: var(--brand); background: var(--panel); box-shadow: inset 3px 0 0 var(--brand); }
+  .rail .rail-more { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .rail .rail-more a { min-height: var(--tap); font-weight: 500; }
   .rail .dot-count { position: static; margin-left: auto; }
   .sheet { max-width: 680px; }
   .pic-layout { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
@@ -390,3 +430,7 @@ ul.notes li.resolved { opacity: 0.62; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
 }
+
+/* The PIN gate is a gate: no header, no menu, no bars, no banner. */
+body.gated .top, body.gated .tabs, body.gated .rail, body.gated .sim-banner, body.gated .menu, body.gated .menu-back { display: none !important; }
+body.gated { padding: 0; }
