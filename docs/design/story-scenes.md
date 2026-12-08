@@ -158,6 +158,23 @@ every one. The honest answer has two halves:
   marks already exist for exactly this. The design accepts interim
   consistency as *reviewed*, not *guaranteed*, and says so.
 
+**What the live proof found (issue #229, PRs #307 and #338).** The
+route above is built and confirmed on a real card. The picture lent is
+the cast member's approved portrait when they have one (else their
+newest approved picture): a full-body design sheet fed as the
+reference redraws the sheet — its layout, its flat plate — instead of
+steering the person, where the portrait steers the person and leaves
+the panel's staging standing. The route that visibly steers is Krea 2
+Turbo's native multi-reference, selectable for panels the ordinary
+way (the panels recipe's model); the default FLUX.2 Klein route
+showed no visible pull, and the SDXL IPAdapter route collapsed the
+panel onto the reference. Two limits stand: the lent picture's flat
+plate floods the panel's background when the panel's words leave the
+background open (a panel's description is where its setting is
+authored), and the feed guides identity rather than overriding it —
+a panel whose words describe someone else gains a second figure
+instead of a recast one.
+
 **The player's own character is in the scene.** This is the hard part,
 and it is hard for a structural reason: the scene is authored before
 any player exists, and the character it stars is created by the
