@@ -905,11 +905,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator('.smoke-notes button:text("Save the note")').count() == 0, \
             "a row with no result offers the note form's save button"
         shot("52-smoke", full=True)
-        # The header counts cases as well as coverage, and the failed
-        # cases carry a red bar of their own. Practice has no failures:
-        # the count names every case on the page and a none-failed bar.
+        # The header counts cases as well as coverage, as plain
+        # numbers. There are no progress bars encoding them: two fills
+        # on two different proportions read as one scale and mapped to
+        # no decision, so Vira had them removed (2026-12-08) and the
+        # counts + filter chips carry the information. Practice has no
+        # failures: the count names every case on the page.
         cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or [])
-        assert pg.locator(".bar.fail").count() == 1, "the failed cases have no bar of their own"
+        assert pg.locator(".bar").count() == 0, "a progress bar is encoding the header counts again"
         assert f"0 of {cases} cases failed" in pg.inner_text("#view"), \
             "the header does not count the cases that failed"
         # The state filters narrow the page to one kind of case: Failed
