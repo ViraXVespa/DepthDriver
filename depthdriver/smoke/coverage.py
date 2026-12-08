@@ -19,6 +19,10 @@ States, per component:
 Actions also report `workflow-only`: no action case of their own, but every
 saved workflow of the action's kind carries a fresh pass — the model rigging
 is proven, the action's own wiring is not, and the report keeps those apart.
+An action may also carry territory cases (the same action on another type
+or step, `action:<name>@<type>/<step>`): those are reported as their own
+rows, with their own states and entries, and never move the headline
+counts, which count workflows and actions as they always have.
 """
 from __future__ import annotations
 
@@ -118,7 +122,19 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
                           "case": case.id if case else None, "ask": _ask_of(case),
                           "entry": entry, "entry_current": _entry_current(case, entry)})
     actions = []
-    own = {c.run["action"]: c for c in all_cases if c.kind == "action"}
+    # An action's own case is the one with the plain id; any further case
+    # for the same action is a territory case and is reported as its own
+    # row (below), never as the action's row — the action row keeps the
+    # meaning it has always had.
+    own: dict[str, object] = {}
+    territory_cases = []
+    for c in all_cases:
+        if c.kind != "action":
+            continue
+        if c.id == f"action:{c.run['action']}":
+            own[c.run["action"]] = c
+        else:
+            territory_cases.append(c)
     for aid, spec in sorted(catalog.actions().items()):
         case = own.get(aid)
         if case is not None:
@@ -133,6 +149,14 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
         actions.append({"id": aid, "label": spec.get("label", aid), "state": state,
                         "case": case.id if case else None, "ask": None,
                         "entry": entry, "entry_current": _entry_current(case, entry)})
+    territory = []
+    for case in territory_cases:
+        entry = (doc.get("cases") or {}).get(case.id)
+        territory.append({"id": case.id, "label": case.label,
+                          "action": case.run["action"], "type": case.run["type"],
+                          "step": case.run["step"], "state": case_state(case, doc),
+                          "case": case.id, "ask": None,
+                          "entry": entry, "entry_current": _entry_current(case, entry)})
     models: dict[str, dict] = {}
     for row in workflows:
         w = catalog.workflow(row["id"]) or {}
@@ -147,9 +171,14 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
             if any(s == want for s in states):
                 slot["state"] = want
                 break
+    # The headline counts are over workflows and actions — the units they
+    # have always counted. Territory cases are extra proof for an action
+    # already counted, so they carry notes and flags like any row but
+    # never move the counts.
     counts: dict[str, int] = {}
     for row in workflows + actions:
         counts[row["state"]] = counts.get(row["state"], 0) + 1
+    for row in workflows + actions + territory:
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
         row["flagged"] = sum(1 for n in row_notes if notes_mod.is_outstanding(n))
@@ -161,7 +190,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
                      for note in case_notes
                      if notes_mod.is_outstanding(note)
                      and note.get("by") == review_mod.AUTHOR)
-    return {"workflows": workflows, "actions": actions,
+    return {"workflows": workflows, "actions": actions, "territory": territory,
             "models": [models[k] for k in sorted(models)], "counts": counts,
             "flagged": notes_mod.flagged_count(notes_doc),
             "vl_flagged": vl_flagged,
@@ -199,6 +228,9 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     lines += [_line(r, skip_reasons) for r in cov["workflows"]]
     lines += ["", "Actions:"]
     lines += [_line(r, skip_reasons) for r in cov["actions"]]
+    if cov.get("territory"):
+        lines += ["", "Territory cases (an action on another type or step):"]
+        lines += [_line(r, skip_reasons) for r in cov["territory"]]
     lines += ["", "Models:"]
     for m in cov["models"]:
         lines.append(f"  [{_STATE_WORDS.get(m['state'], m['state'])}] {m['file']} (in {', '.join(m['workflows'])})")
