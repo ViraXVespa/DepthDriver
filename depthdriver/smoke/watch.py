@@ -35,11 +35,25 @@ The rules it lives by:
   only when no generation case is owed at all, under the same gate and
   the same yield — a review the guard interrupts records nothing and
   stays owed, exactly like a case.
+- **Current code, or a loud restart.** A Python process cannot pick up
+  changed code, so a long-lived watch is one checkout pull away from
+  deriving its cases with yesterday's schemas and registries — and
+  doing it silently, looking alive (2026-12-08: a watch started the
+  previous afternoon failed every action case against the new starter
+  template for hours). The watch reads the checkout's HEAD when it
+  starts and again at every cycle boundary; a moved HEAD means the
+  files on disk are no longer the code in memory, so the watch
+  restarts itself — between cases, never mid-case — by re-execing the
+  same command, and says so in the log in as many words. A watch whose
+  code did not come from a readable git checkout cannot check, and
+  says that at startup instead of staying silent.
 """
 from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
 from datetime import datetime
@@ -244,6 +258,40 @@ class WatchLock:
             self.acquired = False
 
 
+# ---- knowing whether our own code is still the checkout's code -------------------------
+
+def checkout_head(root: Path | None = None) -> str | None:
+    """The HEAD commit of the git checkout the running code came from,
+    or None when that cannot be read — the code was installed rather
+    than checked out, git is missing, the read failed. `root` names the
+    checkout explicitly (the tests); production leaves it None and the
+    checkout is the one this very file lives in. None is honest
+    ignorance, never a match: a watch that cannot read its HEAD cannot
+    notice staleness, and its startup line says so."""
+    here = root or Path(__file__).resolve().parents[2]
+    try:
+        done = subprocess.run(["git", "-C", str(here), "rev-parse", "HEAD"],
+                              capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    head = done.stdout.strip()
+    return head or None
+
+
+def reexec() -> None:
+    """Replace this process with a fresh run of the same command — the
+    only way a Python process picks up changed code. The replacement
+    inherits the console (and with it the launcher's log redirection),
+    the working directory and the arguments, so a scheduled-task
+    launcher sees one continuous watch. On Windows the exec starts the
+    new process and ends this one rather than truly replacing it; the
+    effect the watch needs — old code gone, new code running, the lock
+    re-acquired by the newcomer — is the same."""
+    os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
 # ---- the watch itself --------------------------------------------------------------------
 
 class Watcher:
@@ -256,7 +304,7 @@ class Watcher:
                  recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
-                 review_ask=None) -> None:
+                 review_ask=None, stamp=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.poll_seconds = float(poll_seconds)
@@ -285,9 +333,43 @@ class Watcher:
         # builds the review driver's own asker.
         self.session_review_failed: set[str] = set()
         self.review_ask = review_ask
+        # The code-currency probe (see checkout_head): the checkout HEAD
+        # the running code belongs to. `stamp` is the tests' seam;
+        # production leaves it None and the watch reads git itself.
+        # loaded_stamp is captured when run() starts — the code this
+        # process imported is the code the checkout held then — and a
+        # later read that differs means the process is stale.
+        self._stamp = stamp if stamp is not None else checkout_head
+        self.loaded_stamp: str | None = None
+        self._reload_to: str | None = None
 
     def stop(self) -> None:
         self.stop_event.set()
+
+    # -- is the code this process is running still the checkout's code?
+    def _moved_head(self) -> str | None:
+        """The checkout's current HEAD when it has moved since this
+        process started; None when it has not — or when either read is
+        unknowable (installed code, no git), because unknowable must
+        never trigger a restart loop."""
+        if self.loaded_stamp is None:
+            return None
+        now = self._stamp()
+        if now is not None and now != self.loaded_stamp:
+            return now
+        return None
+
+    def _note_reload(self, moved_to: str) -> None:
+        """Record the restart and say, loudly and in plain words, why —
+        the log is the only diagnosis surface a background watch has."""
+        self._reload_to = moved_to
+        self.progress(
+            "smoke watch: MY CODE IS STALE — the DepthDriver checkout moved "
+            f"from {self.loaded_stamp[:12]} to {moved_to[:12]} while I was "
+            "running, and a running process cannot pick up new code: every "
+            "case I derive would be derived by the old code. I am restarting "
+            "myself now, between cases (nothing was interrupted), so the new "
+            "watch process runs the current code.")
 
     # -- what is owed, in the order it should run
     def owed_cases(self) -> list:
@@ -408,11 +490,30 @@ class Watcher:
 
     # -- the loop
     def run(self) -> dict:
+        self.loaded_stamp = self._stamp()
         self.progress(f"smoke watch: started — cases run only after {int(self.idle_seconds)} s "
                       "of quiet, and other work always goes first")
+        if self.loaded_stamp is None:
+            self.progress("smoke watch: I cannot tell whether my code is current "
+                          "(the running code did not come from a git checkout I can "
+                          "read), so I cannot restart myself when DepthDriver is "
+                          "updated — if this machine's checkout moves, restart the "
+                          "watch by hand, or I will keep deriving cases with the "
+                          "code I started with.")
+        else:
+            self.progress(f"smoke watch: my code is from checkout "
+                          f"{self.loaded_stamp[:12]} — if that checkout moves, I "
+                          "restart myself between cases rather than run stale code")
         ran = 0
         need_gate = True  # the startup gate: prove a full quiet window first
         while not self.stop_event.is_set():
+            # The cycle boundary is the only place staleness is acted on:
+            # a case (or review) in flight always finishes on the code it
+            # started with, so a reload can never corrupt a run.
+            moved = self._moved_head()
+            if moved is not None:
+                self._note_reload(moved)
+                break
             owed = self.owed_cases()
             # Reviews are the lowest-priority owed work: they are only
             # looked at when no generation is owed at all, so a sweep
@@ -437,6 +538,12 @@ class Watcher:
                     break
                 need_gate = False
                 if self.stop_event.is_set():
+                    break
+                # The window can take a long while; a checkout pull that
+                # landed during it must not buy one more stale-code case.
+                moved = self._moved_head()
+                if moved is not None:
+                    self._note_reload(moved)
                     break
                 owed = self.owed_cases()  # the window took a while; re-read the ledger
                 reviews = [] if owed else self.review_owed_cases()
@@ -501,6 +608,11 @@ class Watcher:
                 # The case finished, but foreign work was seen around it:
                 # the next case waits for a fresh quiet window.
                 need_gate = True
+        if self._reload_to is not None:
+            # Not "stopped": the caller re-execs, and the new process's
+            # own startup lines continue the log from here.
+            return {"ran": ran, "reload": True,
+                    "from": self.loaded_stamp, "to": self._reload_to}
         self.progress("smoke watch: stopped")
         return {"ran": ran}
 

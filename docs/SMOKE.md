@@ -135,6 +135,16 @@ otherwise sit idle.
 - **Clean stops.** Ctrl-C (SIGINT) or SIGTERM stops the watch: the case
   in flight is interrupted the same way a yield interrupts it, every
   finished case is already in the ledger, and the lock is released.
+- **It restarts itself when its code goes stale.** The watch notes the
+  checkout's HEAD when it starts and re-reads it between cases (never
+  mid-case: the case in flight finishes on the code it started with).
+  If the checkout has moved — new DepthDriver code pulled onto the
+  machine — the running process is old code by definition, so the
+  watch stops and restarts itself into the same command, logging in
+  plain words that it detected stale code and restarted, with the old
+  and new HEADs named. A watch whose code did not come from a readable
+  git checkout cannot check; it says so at startup and then runs until
+  restarted by hand.
 - **No spinning on a failure.** A case that records a fresh `fail` is set
   aside for the rest of that watch session: the ledger still shows it
   owed, and the watch moves on to the next case instead of retrying the
