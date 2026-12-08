@@ -41,6 +41,11 @@ function verifyRow(row, onChange) {
 // Groups the person left open stay open across the redraw a mark causes.
 const openGroups = new Set();
 
+// The filter text, kept across redraws like the open groups: the box itself
+// lives outside the redrawn list (the Coverage page's shape), so what the
+// person typed never moves while the list re-reads itself.
+let filterText = "";
+
 function groupOf(row) {
   if (row.group) return row.group;
   // Older snapshots (the practice demo) carry no group: fall back to the row kind.
@@ -52,8 +57,10 @@ function groupOf(row) {
 function verifyList(data, onChange) {
   const left = data.pending.length;
   const done = data.total ? Math.round((100 * data.checked) / data.total) : 100;
+  const q = filterText.trim().toLowerCase();
+  const shown = q ? data.pending.filter((row) => [row.title, row.about, row.how].join(" ").toLowerCase().includes(q)) : data.pending;
   const groups = [];
-  for (const row of data.pending) {
+  for (const row of shown) {
     const name = groupOf(row);
     const g = groups.find((x) => x.name === name);
     if (g) g.rows.push(row); else groups.push({ name, rows: [row] });
@@ -65,11 +72,12 @@ function verifyList(data, onChange) {
       h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${done}%` } })),
       h("p", { class: "small muted" },
         left === 0 ? "Nothing left to mark. Every workflow and action on this game's steps has a mark."
-          : `${left} still to mark, in ${groups.length} group${groups.length === 1 ? "" : "s"}. Open a group, run each one, look at the result, then say if it worked. ` +
-            (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode."
-              : "Marks land in the game's real Build list."))),
-    (data.notProven || []).length ? h("div", { class: "card" },
-      h("b", {}, "What these checks do not prove"),
+          : q ? `${shown.length} of the ${left} still to mark match the filter, in ${groups.length} group${groups.length === 1 ? "" : "s"}.`
+            : `${left} still to mark, in ${groups.length} group${groups.length === 1 ? "" : "s"}. Open a group, run each one, look at the result, then say if it worked. ` +
+              (app.info.simulated ? "Practice marks stay in practice mode; the game's real list only changes in real mode."
+                : "Marks land in the game's real Build list."))),
+    (data.notProven || []).length ? h("details", { class: "card" },
+      h("summary", {}, "What these checks do not prove"),
       h("p", { class: "small muted" }, "A check passing — or a mark of Working — is not visual approval. These checks do not prove:"),
       h("ul", { class: "small" }, data.notProven.map((t) => h("li", {}, t)))) : null,
     h("div", { class: "card" },
@@ -77,12 +85,13 @@ function verifyList(data, onChange) {
         data.new_reports
           ? h("a", { class: "btn small-btn", href: "#/feedback" }, `${data.new_reports} new report${data.new_reports === 1 ? "" : "s"}`)
           : h("a", { class: "btn small-btn", href: "#/feedback" }, "See past reports")),
-      h("p", { class: "small muted" }, "Something missing or wrong, or an idea for the studio? Say so from here — it is saved in the game, with where you were."),
-      h("button", { class: "btn full", onclick: () => feedbackSheet() }, "Report a gap")),
+      h("button", { class: "btn full", style: { marginTop: "8px" }, onclick: () => feedbackSheet() }, "Report a gap")),
     left === 0
       ? h("div", { class: "card" }, h("p", {}, "All marked. Nice work."),
           h("a", { class: "btn full", href: "#/build" }, "See the Build list"))
-      : groups.map((g, i) => h("details", { class: "card verify-group", open: i === 0 || openGroups.has(g.name),
+      : q && !shown.length
+        ? h("div", { class: "card" }, h("p", { class: "muted" }, "Nothing left to mark matches that filter."))
+        : groups.map((g, i) => h("details", { class: "card verify-group", open: i === 0 || openGroups.has(g.name),
             ontoggle: (ev) => { if (ev.currentTarget.open) openGroups.add(g.name); else openGroups.delete(g.name); } },
           h("summary", {}, `${g.name} · ${g.rows.length} to mark`),
           h("div", { class: "list" }, g.rows.map((row) => verifyRow(row, onChange))))),
@@ -112,6 +121,9 @@ export async function verify() {
     if (!res.ok) return;
     await live.preserve(holder, async () => holder.replaceChildren(verifyList(res.data, draw)));
   };
+  const search = h("input", { type: "text", placeholder: "Filter the list", value: filterText,
+    oninput: () => { filterText = search.value; draw(); } });
   await draw();
-  return { title: "Verify", node: holder, tab: "verify", back: "#/", refresh: liveRefresh, refreshSeconds: 5 };
+  return { title: "Verify", node: h("div", {}, search, h("div", { style: { height: "8px" } }), holder),
+    tab: "verify", back: "#/", refresh: liveRefresh, refreshSeconds: 5 };
 }
