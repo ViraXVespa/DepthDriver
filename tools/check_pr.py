@@ -11,7 +11,8 @@
 Runs the affected unit tests (or the full suite with --full) plus the fast
 cross-cutting guards that are never skipped: release check, generated lists,
 hardware profiles, the VRAM-figure guard, the docs guards (workflow notes,
-model license rows, starter-type counts), the generated CLI table and the
+model license rows, starter-type counts, the workflow title table, the
+telemetry event list), the generated CLI table and the
 generated MCP tool inventory, dd check on the fake game and a fresh dd
 init, and the wheel build + install smoke. Stops at the first failing step.
 

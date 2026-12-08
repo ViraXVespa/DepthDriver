@@ -32,3 +32,40 @@ So: fields that change what a run does or what it is judged against belong in a 
 fields that merely describe, label, or excuse do not. When a result reads stale and nothing real
 changed, suspect the fingerprint before suspecting the work — the diagnosis is a component-by-
 component comparison of what the fingerprint covers against what actually changed.
+
+## The derived-state inventory (sweep of 2026-12-08, issue #349)
+
+Every checked-in artifact that copies, generates, or stamps a fact owned somewhere else, and
+what keeps it honest. Adding a new derived artifact? Add its row here and its guard in the same
+change — an unguarded copy is tomorrow's stale fact.
+
+| Artifact | Source | Regeneration | Guard / verdict |
+|---|---|---|---|
+| `docs/ROADMAP.md` | `depthdriver/catalog/spec.yaml` + the catalogs | `dd build-list --roadmap` | release_check and the check_pr build-list step; the failure names the command |
+| a game's `depthdriver/BUILD.md` (the fixture game's is checked in) | the workflow catalog + the game's store and config | `dd build-list --game <dir>` | the same `--check` steps, incl. on a fresh `dd init` |
+| `demo/` (the Pages snapshot) | the studio in practice mode over the fixture game | `python tools/build_pages_demo.py --out demo` | release_check rebuilds and compares; the seeded mark's stamp is pinned to the fixed demo time (#342) so the build is byte-identical in any timezone |
+| `docs/CLI.md` command table | the argparse parser | `python tools/cli_doc.py --write` | the cli_doc check in check_pr; the failure names the command |
+| `docs/design/mcp-server.md` tool inventory | the MCP registry in `depthdriver/mcp/server.py` | `python tools/mcp_doc.py --write` | the mcp_doc check in check_pr; the failure names the command |
+| `workflows/api/*.json` | the saved UI-format workflows | `python -m depthdriver.comfy.variants` | `dd check` (workflow_variant_problems) runs in check_pr; failures name the command |
+| `depthdriver/golden/archive.json` | live runs of the fixed flows on the reference PC | `dd golden --capture` (through the laptop queue) | unit tests pin the suite fingerprint's currency and replay practice mode against the archive's shapes |
+| `pyproject.toml` `[tool.setuptools] packages` | the packages on disk | by hand, in the same change as the new package | release_check (stale_packages) |
+| VRAM figures in the hardware profiles and `docs/VRAM.md` | `vram_mib` / `vram_est_mib` in `workflows/catalog.yaml` | edit the catalog, restate the prose | `tools/vram_check.py` in check_pr |
+| hardware profiles' workflow picks | the workflow catalog | by hand | `dd profiles --check` in check_pr |
+| `docs/MODELS.md` license rows | the families in `workflows/catalog.yaml` | by hand, with the family | docs_check (a family with no alias there fails too) |
+| starter-type counts in prose | `depthdriver/templates/game/` type files | by hand | docs_check |
+| `docs/WORKFLOWS.md` title table | the inputs the catalog declares per workflow | by hand | docs_check (added by this sweep — the table had already lost `DD:lora` / `DD:lora_strength`) |
+| `docs/TELEMETRY.md` event list | the `telemetry.report(...)` call sites | by hand | docs_check (added by this sweep — the `test` kind was sent but unlisted) |
+| workflow MarkdownNotes | — (they must never carry run status) | — | docs_check's status-phrase guard |
+| field-notes `routes.yaml` + README index | the note files on disk | by hand | docs_check, three-way agreement |
+| `tests/fixtures/export-golden/` | the data exporter | refresh deliberately when the format changes (the procedure is in test_export_contract.py's docstring) | unit tests compare a full minigame export against the golden tree, timestamps aside |
+| the Godot testbed's `sample/export/` set | the sample's own record | by hand, as one set | test_godot_testbed cross-checks index, data, and per-subject files |
+| the golden archive's `captured` block | the capturing PC | — | provenance, recorded-not-compared by design (docs/GOLDEN.md): a stamp that is evidence, not a fact other files copy |
+| README screenshots, `docs/media/` | the studio over a made-up game | `python tools/readme_shots.py` | manual: a rendered picture has no machine-independent byte form, so no byte check can guard it; release_check bounds size and place. Retake when the studio's look changes |
+| `tools/denylist.sha256` | words that must never be published | hashed by hand | exempt by design: the words themselves cannot live in the repo |
+| `docs/SIZES.md` measurements | the sizes suite's recorded runs | — | a decision record for a settled question (Q34): history, not a live copy |
+| `docs/FEATURES.md` states, `docs/ARCHITECTURE.md` map, `docs/CONFIG.md` schema prose | — | by hand | manual: judgement prose with no deterministic source; FEATURES defers milestone state to the generated roadmap, and the config schemas are enforced by the validators at `dd check` time |
+
+The sweep's three seed instances, for the record: the smoke fingerprint hashing a declaration's
+`skip` field (fixed #340; the derive-don't-pin battery #351 and `dd smoke --why` #390 followed),
+the demo snapshot's local date (fixed #342), and the roadmap count pins in tests (fixed #350 by
+deriving the expectations from the spec).
