@@ -411,6 +411,37 @@ class DerivationTests(unittest.TestCase):
                          {**fixtures.CARD_REGION_COLOURS, "circle": "yellow"})
         self.assertTrue(case.scenario)
 
+    def test_second_wave_territory_cases(self):
+        """Gap audit 2's territory and choice-axis cases (issues
+        #450–#457): generate on the five starter types no case touched,
+        the body action's multi-view axis, and the edit action's
+        refiner axis — the last two on the character type's model step,
+        which no case walked before."""
+        for type_id, named in (("decoration", "barrel"), ("projectile", "energy bolt"),
+                               ("resource", "copper ore"), ("ui", "wooden panel")):
+            case = self.by_id[f"action:generate@{type_id}/art"]
+            self.assertEqual(case.judge, "picture", case.id)
+            self.assertEqual((case.run["type"], case.run["step"]), (type_id, "art"), case.id)
+            self.assertIn(named, case.run["data"]["look"], case.id)
+        biome = self.by_id["action:generate@biome/art"]
+        self.assertEqual(biome.judge, "picture")
+        self.assertEqual(biome.run["data"]["tiles"], ["floor"])
+        body_data = self.by_id["action:body"].run["data"]
+        multi = self.by_id["action:body@character/model"]
+        self.assertEqual(multi.judge, "mesh")
+        self.assertEqual(multi.run["args"], {"mesh": "hunyuan-mv"})
+        # The multi-view layouts read their four pictures from the
+        # action's view fields, so the case feeds the four drawn views.
+        self.assertEqual(multi.run["inputs"],
+                         {"front": "view_front", "left": "view_left",
+                          "back": "view_back", "right": "view_right"})
+        self.assertEqual(multi.run["data"], body_data)
+        edit = self.by_id["action:edit@character/model"]
+        self.assertEqual(edit.judge, "mesh")
+        self.assertEqual(edit.run["args"]["refiner"], "direct3d")
+        self.assertEqual([s["run"] for s in edit.run["setup"]], ["generate", "body"])
+        self.assertEqual(edit.run["data"], body_data)
+
     def test_every_workflow_case_plans(self):
         """A dry plan for every derived workflow case against the template
         game: derivation must never produce a case the run driver cannot fill."""
@@ -2570,6 +2601,28 @@ class RunnerFakeTests(unittest.TestCase):
         # The recorded ask names the piece the case declares, in the
         # composed prompt — not the walk's field filler.
         self.assertIn("straight nose", entry["request"]["prompt"])
+
+    def test_generate_territory_cases_pass_and_ledger(self):
+        """Gap audit 2's generate territories end to end (issues
+        #450–#454): each runs on its own type's art step and records
+        under its own id, and the recorded ask names the concrete
+        thing the case's Look declares — not the walk's field filler."""
+        ids = ("action:generate@decoration/art", "action:generate@projectile/art",
+               "action:generate@resource/art", "action:generate@ui/art",
+               "action:generate@biome/art")
+        # One call per case, the watch's shape: a call shares one
+        # scratch game, and every generate case names its subject
+        # "Smoke generate", so two in one call would collide on the
+        # name (a pre-existing runner limitation, not these cases').
+        for cid in ids:
+            row = self._run(cid)["results"][0]
+            self.assertEqual(row["verdict"], "pass", row)
+        doc = ledger_mod.load(self.ledger_file)
+        for cid in ids:
+            self.assertEqual(doc["cases"][cid]["verdict"], "pass", cid)
+        self.assertNotIn("action:generate", doc["cases"])
+        entry = doc["cases"]["action:generate@decoration/art"]
+        self.assertIn("barrel", entry["request"]["prompt"])
 
     def test_edit_case_records_the_card_it_was_given(self):
         outcome = self._run("workflow:qwen-int8-edit")
