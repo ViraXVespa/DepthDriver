@@ -1,0 +1,154 @@
+"""The golden live runs, offline: the archive store, the timing bands,
+the shape comparator (with planted drift), and the practice replay
+itself — the check CI runs so a practice story that drifts from the
+live one fails here, not on the reference PC. The replay runs the
+SimBackend only; the live capture is the reference PC's act
+(docs/GOLDEN.md)."""
+from __future__ import annotations
+
+import copy
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from depthdriver.golden import runner as runner_mod
+from depthdriver.golden import store as store_mod
+from depthdriver.golden import suite
+
+
+def _doc() -> dict:
+    """A minimal valid archive document, shaped like a real capture."""
+    shape = {"flow": "generate", "fingerprint": suite.fingerprint(),
+             "request": {"action": "generate", "type": "item", "step": "art",
+                         "args": {"count": 1}, "look": suite.LOOK,
+                         "setup": "klein-base-4b"},
+             "result": {"ok": True, "keys": ["added", "ok", "outs", "used"]},
+             "used_keys": ["path", "seed", "settings"],
+             "outputs": [{"kind": "still", "format": "png", "width": 256,
+                          "height": 256, "seconds": None}],
+             "seconds_band": "10 seconds to a minute", "notes": []}
+    return {"schema": store_mod.SCHEMA,
+            "captured": {"at": "2026-12-08T02:02:47-06:00", "by": None,
+                         "machine": "TEST-PC", "profile": "16gb"},
+            "flows": {"generate": shape}}
+
+
+class StoreCase(unittest.TestCase):
+    def test_record_and_load_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "archive.json"
+            store_mod.record(_doc(), path)
+            loaded = store_mod.load(path)
+            self.assertEqual(loaded["flows"]["generate"]["result"]["ok"], True)
+            self.assertEqual(loaded["captured"]["machine"], "TEST-PC")
+
+    def test_load_missing_is_none_not_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(store_mod.load(Path(tmp) / "nope.json"))
+
+    def test_malformed_doc_is_refused_at_the_write(self):
+        bad = _doc()
+        bad["flows"]["generate"]["result"] = {"keys": []}  # ok is required
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                store_mod.record(bad, Path(tmp) / "archive.json")
+
+
+class BandCase(unittest.TestCase):
+    def test_bands_are_wide_and_bounded(self):
+        self.assertEqual(suite.band_for(0.5), "under 10 seconds")
+        self.assertEqual(suite.band_for(9.99), "under 10 seconds")
+        self.assertEqual(suite.band_for(10), "10 seconds to a minute")
+        self.assertEqual(suite.band_for(59), "10 seconds to a minute")
+        self.assertEqual(suite.band_for(60), "1 to 5 minutes")
+        self.assertEqual(suite.band_for(300), "5 to 20 minutes")
+        self.assertEqual(suite.band_for(1200), "20 minutes or more")
+        self.assertIsNone(suite.band_for(None))
+
+
+class CompareCase(unittest.TestCase):
+    """Planted drift: every mutation of a matching shape must be named."""
+
+    def setUp(self):
+        self.golden = _doc()["flows"]["generate"]
+
+    def test_identical_shapes_match(self):
+        self.assertEqual(suite.compare_shape("generate", self.golden,
+                                             copy.deepcopy(self.golden)), [])
+
+    def test_simulated_marker_is_not_drift(self):
+        replay = copy.deepcopy(self.golden)
+        replay["result"]["keys"] = ["added", "ok", "outs", "simulated", "used"]
+        self.assertEqual(suite.compare_shape("generate", self.golden, replay), [])
+
+    def test_a_missing_result_key_is_named(self):
+        replay = copy.deepcopy(self.golden)
+        replay["result"]["keys"] = ["added", "ok", "used"]
+        problems = suite.compare_shape("generate", self.golden, replay)
+        self.assertTrue(any("missing keys" in p and "outs" in p for p in problems), problems)
+
+    def test_an_extra_result_key_is_named(self):
+        replay = copy.deepcopy(self.golden)
+        replay["result"]["keys"] = ["added", "ok", "outs", "tuned", "used"]
+        problems = suite.compare_shape("generate", self.golden, replay)
+        self.assertTrue(any("does not" in p and "tuned" in p for p in problems), problems)
+
+    def test_a_format_change_is_named(self):
+        replay = copy.deepcopy(self.golden)
+        replay["outputs"][0]["format"] = "jpg"
+        problems = suite.compare_shape("generate", self.golden, replay)
+        self.assertTrue(any("format differs" in p for p in problems), problems)
+
+    def test_a_request_change_is_named(self):
+        replay = copy.deepcopy(self.golden)
+        replay["request"]["setup"] = "sdxl"
+        problems = suite.compare_shape("generate", self.golden, replay)
+        self.assertTrue(any("setup differs" in p for p in problems), problems)
+
+    def test_a_film_length_change_is_named(self):
+        golden = {"request": {}, "result": {"ok": True, "keys": ["ok"]},
+                  "outputs": [{"kind": "clip", "format": "mp4", "width": 1152,
+                               "height": 648, "seconds": 5.0}]}
+        replay = copy.deepcopy(golden)
+        replay["outputs"][0]["seconds"] = 1.0
+        problems = suite.compare_shape("preview", golden, replay)
+        self.assertTrue(any("length differs" in p for p in problems), problems)
+
+    def test_recorded_not_compared_facts_may_differ(self):
+        replay = copy.deepcopy(self.golden)
+        replay["outputs"][0]["width"] = 512   # the setup's size, not the flow's
+        replay["outputs"][0]["height"] = 512
+        replay["seconds_band"] = "under 10 seconds"  # a practice clock is theatrical
+        replay["used_keys"] = ["path", "seed"]        # the diary is thinner in practice
+        self.assertEqual(suite.compare_shape("generate", self.golden, replay), [])
+
+
+class ArchiveCase(unittest.TestCase):
+    def test_the_committed_archive_is_valid_and_current(self):
+        doc = store_mod.load()
+        self.assertIsNotNone(doc, "no golden archive is committed — capture one "
+                                  "on the reference PC (docs/GOLDEN.md)")
+        self.assertEqual(set(doc["flows"]), set(suite.FLOWS))
+        for flow, shape in doc["flows"].items():
+            self.assertEqual(shape["fingerprint"], suite.fingerprint(),
+                             f"{flow}: the archive was captured against a different "
+                             "flow definition — capture a fresh golden run")
+
+
+class ReplayCase(unittest.TestCase):
+    def test_practice_replay_matches_the_golden_archive(self):
+        doc = store_mod.load()
+        self.assertIsNotNone(doc, "no golden archive is committed — capture one "
+                                  "on the reference PC (docs/GOLDEN.md)")
+        with mock.patch.dict(os.environ, {"DD_SIM_DELAY": "0"}):
+            with tempfile.TemporaryDirectory() as tmp:
+                problems = runner_mod.run_check(Path(tmp), doc)
+        self.assertEqual(problems, [],
+                         "practice mode has drifted from the golden live runs:\n"
+                         + "\n".join(problems))
+
+
+if __name__ == "__main__":
+    unittest.main()

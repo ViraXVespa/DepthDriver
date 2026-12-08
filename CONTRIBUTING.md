@@ -66,6 +66,12 @@ python -m playwright install chromium              # or pass --chrome /path/to/c
 
 Python 3.11 or newer. No GPU, ComfyUI or Blender is needed for development: practice mode fakes every job.
 
+Not sure the machine in front of you is set up — or an agent brief sent you here?
+`python tools/env_check.py` reports each setup fact (the venv and its Python,
+Playwright and its browser, git, gh, your worktree, the shared checkout's state)
+as found or missing, in plain words, with the fix for every miss. It only
+reports; it never installs or repairs anything.
+
 ```
 python dd.py studio --game tests/fixtures/minigame --simulate --host 127.0.0.1
 ```
