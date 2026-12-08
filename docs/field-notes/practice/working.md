@@ -16,7 +16,7 @@ checklist is worse than none.
 
 ## Claims exist so work is never doubled blind
 
-The claim discipline in [AGENTS.md](../../AGENTS.md) is not ceremony: with several agents working
+The claim discipline in [AGENTS.md](../../../AGENTS.md) is not ceremony: with several agents working
 in parallel, the claim is how the next worker knows a topic is held, and the draft PR is how they
 continue it if the holder goes quiet. Work whose shape depends on an unsettled upstream design is
 not started against an invented stand-in — it is flagged as dependent, and the person who owns the
