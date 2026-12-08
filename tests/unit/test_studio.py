@@ -563,8 +563,6 @@ class PanelArt(unittest.TestCase):
 
     def test_generate_refusals_are_plain_words(self):
         sid = self._scene(self.PANELS + [
-            {"id": "doorway", "description": "The doorway, empty.", "cast": [],
-             "player": "slot", "framing": "medium shot"},
             {"id": "ghost", "description": "A stranger watches.", "cast": ["no-such-person"],
              "player": "absent", "framing": "medium shot"},
         ])
@@ -574,9 +572,6 @@ class PanelArt(unittest.TestCase):
         job = self._job(sid, "generate", "panels", {"panel": "nope", "count": 1})
         self.assertEqual(job["status"], "error", job)
         self.assertIn("no panel called nope", job["error"])
-        job = self._job(sid, "generate", "panels", {"panel": "doorway", "count": 1})
-        self.assertEqual(job["status"], "error", job)
-        self.assertIn("character-slot panel", job["error"])
         job = self._job(sid, "generate", "panels", {"panel": "ghost", "count": 1})
         self.assertEqual(job["status"], "error", job)
         self.assertIn("no subject with that id", job["error"])
@@ -637,6 +632,253 @@ class PanelArt(unittest.TestCase):
         self.assertEqual(sorted(kept), ["bins", "caught"])
         for panel, path in kept.items():
             self.assertTrue((self.root / path).is_file(), f"panel {panel} art kept at {path}")
+
+
+class PanelSlotArt(unittest.TestCase):
+    """Character-slot panels (issue #230, docs/design/story-scenes.md): a
+    panel framed `slot` is made in full-canvas layers (behind, front, mask)
+    around a named slot, each layer approved on its own; the step finishes
+    only when the slot's placement is filled in and its behind and mask
+    layers are approved; and the export carries the slot's placement and
+    layer files for the game's composite."""
+
+    BINS = {"id": "bins", "description": "A figure crouched by the refuse bins at dawn.",
+            "cast": [], "player": "from-behind", "framing": "wide establishing shot"}
+    ARRIVAL = {"id": "arrival", "description": "The newcomer steps into the hall doorway, in full view.",
+               "cast": ["guild-receptionist"], "player": "slot", "framing": "medium shot",
+               "slot": "newcomer", "slot_x": 640, "slot_y": 690, "slot_scale": 0.9}
+    PANELS = [BINS, ARRIVAL]
+
+    def setUp(self):
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "Panels"))
+        self.game = load_game(self.root)
+        self.api = make_api(self.game, False)
+        self.fake = FakeComfy()
+        self.api.b.comfy_client = self.fake
+        self.w = Walk(self.api, "panels")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _job(self, sid, cmd, step, args):
+        code, job = self.w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                                  "args": args, "ack_soft": True})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = self.w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        return job
+
+    def _scene(self, panels, sid="caught-at-the-bins"):
+        w = self.w
+        code, out = w.call("POST", "/subjects", {"type": "npc", "name": "Guild Receptionist",
+                                                 "id": "guild-receptionist"})
+        self.assertEqual(code, 200, out)
+        w.finish("guild-receptionist", "start")
+        code, out = w.call("POST", "/subjects/guild-receptionist/sections/details",
+                           {"data": {"summary": "A stern guild receptionist, silver-streaked dark hair in a tight bun, green tabard.",
+                                     "role": "quest giver", "stationary": True}})
+        self.assertEqual(code, 200, out)
+        code, out = w.call("POST", "/subjects", {"type": "story-scene", "name": "Caught at the Bins", "id": sid})
+        self.assertEqual(code, 200, out)
+        w.finish(sid, "start")
+        w.call("POST", f"/subjects/{sid}/sections/details",
+               {"data": {"summary": "Caught at the bins and talked into delving.",
+                         "plays_once": True, "skippable": True, "trigger": "after_creation"}})
+        w.finish(sid, "details")
+        w.call("POST", f"/subjects/{sid}/sections/cast", {"data": {"player_character": True}})
+        w.finish(sid, "cast")
+        w.call("POST", f"/subjects/{sid}/sections/panels", {"data": {"panels": panels}})
+        self.assertEqual(w.bad, [])
+        return sid
+
+    def _panel_stills(self, sid):
+        return [s for s in self.w.subject(sid)["stills"] if s.get("step") == "panels"]
+
+    def _make(self, sid, panel, layer=None):
+        args = {"panel": panel, "count": 1}
+        if layer:
+            args["layer"] = layer
+        job = self._job(sid, "generate", "panels", args)
+        self.assertEqual(job["status"], "done", job)
+        row = next(s for s in self._panel_stills(sid)
+                   if s["panel"] == panel and s.get("layer") == layer and s["state"] == "pending")
+        return row
+
+    def _approve(self, sid, panel, layer=None):
+        row = self._make(sid, panel, layer)
+        self.assertEqual(self.w.judge(sid, row["path"], "approved"), 200)
+        return next(s for s in self._panel_stills(sid) if s["path"] == row["path"])
+
+    def test_behind_is_the_default_layer_and_carries_its_own_words(self):
+        sid = self._scene(self.PANELS)
+        job = self._job(sid, "generate", "panels", {"panel": "arrival", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        prompt = _queued_prompt(self.fake.queued[-1])
+        self.assertIn("medium shot", prompt)                       # the row's framing
+        self.assertIn("steps into the hall doorway", prompt)       # the row's description
+        self.assertIn("left empty, with no person in it", prompt)  # the behind layer's words
+        self.assertIn("silver-streaked dark hair", prompt)         # the cast subject's words
+        stills = self._panel_stills(sid)
+        self.assertEqual(len(stills), 1)
+        self.assertEqual(stills[0]["panel"], "arrival")
+        self.assertEqual(stills[0]["layer"], "behind")
+
+    def test_each_layer_is_made_and_tagged(self):
+        sid = self._scene(self.PANELS)
+        self._make(sid, "arrival", "front")
+        self._make(sid, "arrival", "mask")
+        prompt = _queued_prompt(self.fake.queued[-1])
+        self.assertIn("plain black and white mask", prompt)
+        layers = sorted(s["layer"] for s in self._panel_stills(sid))
+        self.assertEqual(layers, ["front", "mask"])
+
+    def test_layer_refusals_are_plain_words(self):
+        sid = self._scene(self.PANELS)
+        job = self._job(sid, "generate", "panels", {"panel": "arrival", "layer": "middle", "count": 1})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("no layer called middle", job["error"])
+        job = self._job(sid, "generate", "panels", {"panel": "bins", "layer": "behind", "count": 1})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("not a character-slot panel", job["error"])
+
+    def test_variant_keeps_the_layer_it_changes(self):
+        sid = self._scene(self.PANELS)
+        mask = self._make(sid, "arrival", "mask")
+        job = self._job(sid, "variant", "panels", {"image": mask["path"], "text": "a wider stance"})
+        self.assertEqual(job["status"], "done", job)
+        layers = sorted(s.get("layer") for s in self._panel_stills(sid))
+        self.assertEqual(layers, ["mask", "mask"])
+
+    def test_finish_gate_wants_the_behind_and_mask_layers(self):
+        sid = self._scene(self.PANELS)
+        self._approve(sid, "bins")
+        code, out = self.w.call("POST", f"/subjects/{sid}/steps/panels", {"action": "finish"})
+        self.assertEqual(code, 409, out)
+        self.assertEqual(out["missing"], ["arrival"])
+        self.assertIn("behind picture and the mask", out["error"])
+        self._approve(sid, "arrival", "behind")
+        code, out = self.w.call("POST", f"/subjects/{sid}/steps/panels", {"action": "finish"})
+        self.assertEqual(code, 409, out)
+        self.assertEqual(out["missing"], ["arrival"])
+        self._approve(sid, "arrival", "mask")
+        self.w.finish(sid, "panels")
+        self.assertEqual(self.w.bad, [])
+        self.assertEqual(self.w.row(sid, "panels")["status"], "done")
+
+    def test_finish_gate_wants_the_slot_placement(self):
+        unplaced = {k: v for k, v in self.ARRIVAL.items() if not k.startswith("slot_")}
+        sid = self._scene([self.BINS, unplaced])
+        self._approve(sid, "bins")
+        self._approve(sid, "arrival", "behind")
+        self._approve(sid, "arrival", "mask")
+        code, out = self.w.call("POST", f"/subjects/{sid}/steps/panels", {"action": "finish"})
+        self.assertEqual(code, 409, out)
+        self.assertEqual(out["missing"], ["arrival"])
+        self.assertIn("slot placement", out["error"])
+        self.w.call("POST", f"/subjects/{sid}/sections/panels", {"data": {"panels": self.PANELS}})
+        self.w.finish(sid, "panels")
+        self.assertEqual(self.w.bad, [])
+        self.assertEqual(self.w.row(sid, "panels")["status"], "done")
+
+    def test_export_carries_the_slot_and_its_layers(self):
+        sid = self._scene(self.PANELS)
+        bins = self._approve(sid, "bins")
+        behind = self._approve(sid, "arrival", "behind")
+        mask = self._approve(sid, "arrival", "mask")
+        self.w.finish(sid, "panels")
+        self.w.call("POST", f"/subjects/{sid}/sections/script",
+                    {"data": {"beats": [{"panel": "arrival", "speaker": "", "player": True,
+                                         "lines": ["scene.arrival.1"], "variant": ""}]}})
+        self.w.finish(sid, "script")
+        self.w.call("POST", f"/subjects/{sid}/sections/variants",
+                    {"data": {"variants": [{"name": "with-bread", "when": "has_bread",
+                                            "panels": ["bins", "arrival"]}]}})
+        self.w.finish(sid, "variants")
+        job = self._job(sid, "export", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        doc_path = self.root / "depthdriver" / "export" / "story-scene" / f"{sid}.json"
+        exported = json.loads(doc_path.read_text())
+        by_id = {p["id"]: p for p in exported["panels"]}
+        from pathlib import Path as _P
+        self.assertEqual(by_id["bins"], {"id": "bins", "picture": _P(bins["kept"]).name})
+        self.assertEqual(by_id["arrival"], {
+            "id": "arrival",
+            "slot": {"name": "newcomer", "x": 640, "y": 690, "scale": 0.9,
+                     "behind": _P(behind["kept"]).name, "mask": _P(mask["kept"]).name}})
+        for row in (bins, behind, mask):
+            self.assertTrue((self.root / row["kept"]).is_file(), f"layer art kept at {row['kept']}")
+
+
+class PanelSlotPractice(unittest.TestCase):
+    """The same slot story in practice mode: layers are faked under the same
+    rules, so a practice scene can finish a slot panel exactly as far as a
+    real one can — and its refusals match."""
+
+    PANELS = PanelSlotArt.PANELS
+
+    def setUp(self):
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "Panels"))
+        self.game = load_game(self.root)
+        self.api = make_api(self.game, True)
+        self.w = Walk(self.api, "panels")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _job(self, sid, cmd, step, args):
+        code, job = self.w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                                  "args": args, "ack_soft": True})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = self.w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        return job
+
+    def test_practice_makes_and_finishes_slot_layers(self):
+        w = self.w
+        code, out = w.call("POST", "/subjects", {"type": "npc", "name": "Guild Receptionist",
+                                                 "id": "guild-receptionist"})
+        self.assertEqual(code, 200, out)
+        code, out = w.call("POST", "/subjects", {"type": "story-scene", "name": "Caught at the Bins",
+                                                 "id": "caught-at-the-bins"})
+        self.assertEqual(code, 200, out)
+        sid = "caught-at-the-bins"
+        w.finish(sid, "start")
+        w.call("POST", f"/subjects/{sid}/sections/details",
+               {"data": {"summary": "Caught at the bins.", "plays_once": True,
+                         "skippable": True, "trigger": "after_creation"}})
+        w.finish(sid, "details")
+        w.call("POST", f"/subjects/{sid}/sections/cast", {"data": {"player_character": True}})
+        w.finish(sid, "cast")
+        w.call("POST", f"/subjects/{sid}/sections/panels", {"data": {"panels": self.PANELS}})
+        job = self._job(sid, "generate", "panels", {"panel": "arrival", "layer": "middle", "count": 1})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("no layer called middle", job["error"])
+        for panel, layer in (("bins", None), ("arrival", None), ("arrival", "mask")):
+            args = {"panel": panel, "count": 1}
+            if layer:
+                args["layer"] = layer
+            job = self._job(sid, "generate", "panels", args)
+            self.assertEqual(job["status"], "done", job)
+        stills = [s for s in w.subject(sid)["stills"] if s.get("step") == "panels"]
+        self.assertEqual(sorted((s["panel"], s.get("layer")) for s in stills),
+                         [("arrival", "behind"), ("arrival", "mask"), ("bins", None)])
+        for s in stills:
+            self.assertEqual(w.judge(sid, s["path"], "approved"), 200)
+        w.finish(sid, "panels")
+        self.assertEqual(w.bad, [])
+        self.assertEqual(w.row(sid, "panels")["status"], "done")
 
 
 class Guards(unittest.TestCase):
