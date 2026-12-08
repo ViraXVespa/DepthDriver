@@ -381,28 +381,27 @@ class SimBackend(Backend):
         return {"ok": True, **ingest, "added": self.register(sid, [image], job)}
 
     # ---- pictures --------------------------------------------------------------------------------
-    def _sim_panel(self, job: Job, sid: str, args: dict) -> str | None:
-        """The panel a practice picture belongs to: the run's own pick, or the
-        panel of the picture a variant changes — the same rule as real mode
-        (_panel_for), minus the cast and prompt work practice mode fakes. A
-        slot panel is refused here too, so practice cannot approve a panel
-        real mode would not make."""
+    def _sim_panel(self, job: Job, sid: str, args: dict) -> tuple[str | None, str | None]:
+        """(panel, layer) a practice picture belongs to: the run's own picks,
+        or the panel and layer of the picture a variant changes — the same
+        rules as real mode (_panel_for and _panel_layer_for), minus the cast
+        and prompt work practice mode fakes. A slot panel's layers are faked
+        under the same rules, so practice approves nothing real mode would
+        not make."""
         panel = str(args.get("panel") or "").strip() or None
         doc = self._load(sid)
         if panel is None and args.get("image"):
             panel = self._panel_of(doc, str(args["image"]))
-        if panel is not None:
-            fields = ((doc.get("sections") or {}).get(job.step or "") or {}).get("data") or {}
-            row = self._panel_row(fields, panel)
-            if row is not None and str(row.get("player") or "absent") == "slot":
-                raise ApiError(400, f"Panel {panel} is a character-slot panel: it is drawn in layers, with a "
-                                    "place left for the player's character, which is separate work (the "
-                                    "scene-character-slot item). Frame the character anonymously in the "
-                                    "panel's row, or leave this panel until that work lands.")
-        return panel
+        if panel is None:
+            return None, None
+        fields = ((doc.get("sections") or {}).get(job.step or "") or {}).get("data") or {}
+        row = self._panel_row(fields, panel)
+        if row is None:
+            return panel, None
+        return panel, self._panel_layer_for(job, doc, panel, row, args)
 
     def _sim_generate(self, job: Job, sid: str, args: dict) -> dict:
-        panel = self._sim_panel(job, sid, args)
+        panel, layer = self._sim_panel(job, sid, args)
         count = max(1, min(int(args.get("count") or 2), 6))
         made, used = [], []
         for i in range(count):
@@ -415,6 +414,8 @@ class SimBackend(Backend):
         extra = {}
         if panel:
             extra["panel"] = panel
+        if layer:
+            extra["layer"] = layer
         if args.get("view"):
             extra["view_for"] = str(args["view"])
         return {"ok": True, "added": self.register(sid, made, job, extra=extra or None,
@@ -422,7 +423,7 @@ class SimBackend(Backend):
                 "used": used, "tuned": bool(made) and "tuned" in made[0].name, "simulated": True}
 
     def _sim_variant(self, job: Job, sid: str, args: dict) -> dict:
-        panel = self._sim_panel(job, sid, args)
+        panel, layer = self._sim_panel(job, sid, args)
         self._step(job, "Changing the picture", 40)
         tag = f"{job.step}-variant"
         seed = self._gen_seed(job, sid, tag)
@@ -432,6 +433,8 @@ class SimBackend(Backend):
         extra = {}
         if panel:
             extra["panel"] = panel
+        if layer:
+            extra["layer"] = layer
         if args.get("view"):
             extra["view_for"] = str(args["view"])
         return {"ok": True, "added": self.register(sid, made, job, extra=extra or None,

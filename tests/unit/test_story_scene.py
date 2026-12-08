@@ -10,6 +10,9 @@ and links generically, so the proof is tests, not new export code).
 """
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
 import unittest
 
 from depthdriver.config.load import load_game
@@ -18,6 +21,7 @@ from depthdriver.data import add_link, export_data, graph, load_relations, relat
 from tests.helpers import REPO, cleanup, fresh_game
 
 TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+PLAN_JS = REPO / "depthdriver" / "studio" / "web" / "js" / "form_plan.js"
 
 DETAILS = {"summary": "Caught at the bins and talked into delving.",
            "plays_once": True, "skippable": True, "trigger": "after_creation"}
@@ -112,7 +116,12 @@ class TemplateShape(unittest.TestCase):
         self.assertEqual(panels["kind"], "table")
         self.assertTrue(panels["required"])
         self.assertEqual([c["key"] for c in panels["columns"]],
-                         ["id", "description", "cast", "player", "framing"])
+                         ["id", "description", "cast", "player", "framing",
+                          "slot", "slot_x", "slot_y", "slot_scale"])
+        slot_cols = {c["key"]: c for c in panels["columns"]}
+        self.assertEqual(slot_cols["slot"]["kind"], "text")
+        for key in ("slot_x", "slot_y", "slot_scale"):
+            self.assertEqual(slot_cols[key]["kind"], "number", key)
         framing = next(c for c in panels["columns"] if c["key"] == "player")
         self.assertEqual(framing["kind"], "choice")
         self.assertEqual(framing["options"],
@@ -190,6 +199,129 @@ class RoundTrip(unittest.TestCase):
 
     def test_files_backend(self):
         self.check_backend("files")
+
+
+SLOT_PANELS = PANELS + [
+    {"id": "arrival", "description": "The newcomer steps into the hall doorway, in full view.",
+     "cast": ["guild-receptionist"], "player": "slot", "framing": "medium shot",
+     "slot": "newcomer", "slot_x": 640, "slot_y": 690, "slot_scale": 0.9},
+    {"id": "threshold", "description": "The newcomer on the threshold, from the hall side.",
+     "cast": [], "player": "slot", "framing": "wide shot", "slot": ""},
+    {"id": "later", "description": "A panel nobody has made yet.",
+     "cast": [], "player": "absent", "framing": "detail"},
+]
+# (panel, layer, kept file name, approval state): bins is an ordinary panel's
+# approved picture; arrival's behind and mask are approved while its front is
+# still waiting; threshold's behind is approved.
+SLOT_STILLS = [
+    ("bins", None, "caught-at-the-bins-bins.png", "approved"),
+    ("arrival", "behind", "arrival-behind.png", "approved"),
+    ("arrival", "mask", "arrival-mask.png", "approved"),
+    ("arrival", "front", "arrival-front.png", "pending"),
+    ("threshold", "behind", "threshold-behind.png", "approved"),
+]
+
+
+def slot_store(root) -> Store:
+    """The filled scene with slot panels declared and their layers recorded
+    the way the studio records them (stills tagged panel + layer, approvals
+    carrying the kept copies)."""
+    store = filled_store(root)
+    doc = store.load("caught-at-the-bins")
+    doc["sections"]["panels"]["data"] = {"panels": SLOT_PANELS}
+    stills, approvals = [], {}
+    for panel, layer, fname, state in SLOT_STILLS:
+        rel = f"depthdriver/wip/gen/{fname}"
+        row = {"path": rel, "cmd": "generate", "job": "j1", "step": "panels",
+               "panel": panel, "args": {}, "simulated": False}
+        if layer:
+            row["layer"] = layer
+        stills.append(row)
+        approvals[rel] = {"state": state, "step": "panels",
+                          "kept": f"depthdriver/subjects/story-scene/caught-at-the-bins/{fname}"}
+    doc["studio"] = {"stills": stills, "approvals": approvals, "steps": {}, "history": []}
+    store.save(doc)
+    return store
+
+
+class SlotExport(unittest.TestCase):
+    """The character slot in the export (issue #230): the panels lift carries
+    each declared panel's approved picture, and a slot panel's placement and
+    layers, so the game composites the player's character from the export
+    alone. Declared-but-unmade panels and layers are absent keys, never
+    guesses; a pending layer is not carried."""
+
+    def check_backend(self, backend):
+        root = template_game(backend)
+        try:
+            out = slot_store(root).export("caught-at-the-bins")
+            by_id = {p["id"]: p for p in out["panels"]}
+            self.assertEqual([p["id"] for p in out["panels"]],
+                             ["bins", "caught", "arrival", "threshold", "later"])
+            self.assertEqual(by_id["bins"], {"id": "bins", "picture": "caught-at-the-bins-bins.png"})
+            self.assertEqual(by_id["caught"], {"id": "caught"})   # declared, not yet made
+            self.assertEqual(by_id["later"], {"id": "later"})
+            self.assertEqual(by_id["arrival"], {
+                "id": "arrival",
+                "slot": {"name": "newcomer", "x": 640, "y": 690, "scale": 0.9,
+                         "behind": "arrival-behind.png", "mask": "arrival-mask.png"}})
+            self.assertEqual(by_id["threshold"], {
+                "id": "threshold",
+                "slot": {"name": "player", "behind": "threshold-behind.png"}})
+        finally:
+            cleanup(root)
+
+    def test_sqlite_backend(self):
+        self.check_backend("sqlite")
+
+    def test_files_backend(self):
+        self.check_backend("files")
+
+    def test_no_panels_key_without_a_panel_set(self):
+        root = template_game("sqlite")
+        try:
+            store = filled_store(root)
+            out = store.export("guild-receptionist")
+            self.assertNotIn("panels", out)
+        finally:
+            cleanup(root)
+
+
+@unittest.skipUnless(shutil.which("node"), "node not available to drive the form plan")
+class LayerFormPlan(unittest.TestCase):
+    """The generate form's Layer picker: offered where the step holds panels
+    (the slot convention's three layers, empty pick so the backend defaults),
+    absent anywhere else."""
+
+    def plan(self, fields, ctx=None):
+        script = (
+            f"import {{ planForm }} from {json.dumps(str(PLAN_JS))};\n"
+            f"const fields = {json.dumps(fields)};\n"
+            f"const ctx = {json.dumps(ctx or {})};\n"
+            "ctx.word = (s) => String(s).replace(/[-_]+/g, ' ').replace(/^\\w/, (c) => c.toUpperCase());\n"
+            "console.log(JSON.stringify(planForm(fields, ctx)));\n"
+        )
+        out = subprocess.run(["node", "--input-type=module", "-e", script],
+                             capture_output=True, text=True, cwd=REPO)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return json.loads(out.stdout)
+
+    FIELDS = [{"name": "count", "kind": "int", "label": "How many", "default": 2},
+              {"name": "layer", "kind": "layer", "label": "Layer", "ask": "Which layer (slot panels)"}]
+
+    def test_picker_offered_on_a_panels_step(self):
+        ctx = {"panels": [{"value": "arrival", "label": "arrival — the doorway"}]}
+        by = {p["name"]: p for p in self.plan(self.FIELDS, ctx)}
+        layer = by["layer"]
+        self.assertEqual(layer["control"], "choice")
+        self.assertEqual(layer["value"], "")
+        self.assertEqual([o["value"] for o in layer["options"]], ["behind", "front", "mask"])
+        self.assertEqual(layer["options"][0]["label"], "Behind the character")
+
+    def test_picker_absent_without_panels(self):
+        by = {p["name"]: p for p in self.plan(self.FIELDS, {"panels": []})}
+        self.assertEqual(by["layer"]["control"], "none")
+        self.assertEqual(by["count"]["control"], "number")
 
 
 class Links(unittest.TestCase):

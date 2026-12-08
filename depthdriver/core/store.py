@@ -463,7 +463,7 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
     """Lift well-known field keys into the game contract. A value of the wrong type stays out.
 
     Keys: stats (scalars), dialog.lines, any section's sounds and rules, equipment.paperdoll,
-    offsets.offsets, frames and sheets (animation first, then any section).
+    offsets.offsets, frames and sheets (animation first, then any section), views, panels.
     """
     stats = {k: v for k, v in _section_data(doc, "stats", chosen).items() if isinstance(v, (str, int, float))}
     if stats:
@@ -506,6 +506,9 @@ def pack_contract(doc: dict, exported: dict, chosen: list[str]) -> None:
     views = _view_set(doc, chosen)
     if views is not None:
         exported["views"] = views
+    panels = _panel_set(doc, chosen)
+    if panels is not None:
+        exported["panels"] = panels
 
 
 def _view_set(doc: dict, chosen: list[str]) -> dict | None:
@@ -557,3 +560,77 @@ def _view_set(doc: dict, chosen: list[str]) -> dict | None:
         if row["id"] in pictures:
             row["picture"] = pictures[row["id"]]
     return {"views": declared, "entries": entries}
+
+
+def _panel_set(doc: dict, chosen: list[str]) -> list[dict] | None:
+    """The panel set a subject declares (a story scene's panels), lifted from
+    the first chosen section that declares one: its `panels` table names each
+    panel. An ordinary panel's `picture` is the file name of its newest
+    approved picture inside the subject's own art folder (subjects/<type>/<id>/),
+    present only when one is approved — a panel without one is declared but
+    not yet made, and the game reads it as such.
+
+    A character-slot panel carries a `slot` instead of a picture: the slot's
+    name (the row's own, or "player" when the row leaves it blank), its
+    placement in the panel frame (x, y and scale, each present when the row
+    fills it in), and the file names of its approved layers — behind, front
+    and mask, each present when that layer is approved. The game stacks the
+    behind layer, the player's own character render at the placement, and
+    the front layer, clipped by the mask. A declaration of the wrong shape
+    stays out, like every lift."""
+    declared: list[dict] | None = None
+    rows: dict[str, dict] = {}
+    for name in chosen:
+        data = _section_data(doc, name, chosen)
+        raw = data.get("panels")
+        if not (isinstance(raw, list) and raw
+                and all(isinstance(p, dict) and isinstance(p.get("id"), str) and p["id"].strip() for p in raw)):
+            continue
+        declared = []
+        for p in raw:
+            pid = str(p["id"]).strip()
+            declared.append({"id": pid})
+            rows[pid] = p
+        break
+    if declared is None:
+        return None
+    ui = doc.get("studio") or {}
+    approvals = ui.get("approvals") or {}
+    pictures: dict[str, str] = {}
+    layers: dict[tuple[str, str], str] = {}
+    for row in ui.get("stills") or []:
+        if not isinstance(row, dict):
+            continue
+        panel = row.get("panel")
+        if not panel or not row.get("path"):
+            continue
+        appr = approvals.get(row["path"]) or {}
+        if appr.get("state") == "approved" and appr.get("kept"):
+            fname = Path(str(appr["kept"])).name
+            if row.get("layer"):
+                layers[(str(panel), str(row["layer"]))] = fname
+            else:
+                pictures[str(panel)] = fname
+    for entry in declared:
+        src = rows[entry["id"]]
+        if str(src.get("player") or "absent") != "slot":
+            if entry["id"] in pictures:
+                entry["picture"] = pictures[entry["id"]]
+            continue
+        slot: dict = {"name": str(src.get("slot") or "").strip() or "player"}
+        for key, short in (("slot_x", "x"), ("slot_y", "y"), ("slot_scale", "scale")):
+            val = src.get(key)
+            if isinstance(val, bool):
+                continue
+            if isinstance(val, (int, float)):
+                slot[short] = val
+            elif isinstance(val, str):
+                try:
+                    slot[short] = float(val)
+                except ValueError:
+                    pass
+        for layer in ("behind", "front", "mask"):
+            if (entry["id"], layer) in layers:
+                slot[layer] = layers[(entry["id"], layer)]
+        entry["slot"] = slot
+    return declared
