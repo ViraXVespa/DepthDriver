@@ -2,6 +2,9 @@
   "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/spec.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
+    "closing_note": {
+      "type": "string"
+    },
     "items": {
       "items": {
         "additionalProperties": false,
