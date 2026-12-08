@@ -58,6 +58,14 @@ actions:
       # panel step): the form plan hides the field anywhere else. Optional in
       # the catalog because most steps have no panels; a panels step's own
       # generate refuses in plain words when no panel is picked.
+    - name: layer
+      kind: layer
+      label: Layer
+      ask: Which layer (slot panels)
+      # A character-slot panel is made in layers (behind, front, mask); this
+      # names the one a run makes. Asked wherever the panel field is asked;
+      # a slot panel's generate that names none makes its behind layer, and
+      # a layer named for an ordinary panel is refused in plain words.
     - name: view
       kind: view
       label: View to make
@@ -335,6 +343,12 @@ actions:
       kind: view
       label: View this belongs to
       ask: Which view is this a variant of
+    - name: layer
+      kind: layer
+      label: Layer
+      ask: Which layer (slot panels)
+      # A variant of a slot panel's layer picture keeps that picture's layer
+      # when this names none; naming one overrides it.
   icon:
     label: Make the inventory icon
     about: Makes the small inventory icon.
