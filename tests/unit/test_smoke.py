@@ -146,6 +146,25 @@ class DerivationTests(unittest.TestCase):
             else:
                 self.assertNotIn(cid, self.by_id, cid)
 
+    def test_setups_run_on_the_cases_own_step(self):
+        """A case's setups run after the runner's walk to the case's own
+        step, and the walk finishes every earlier step — so a setup that
+        names another step posts its job to an approved (locked) step
+        and is refused (409), the self-conflict #464 fixed in i2v: the
+        case declares no setup at all, because the walk already leaves
+        the approved front still its handler seeds from. Every case's
+        setups must name the case's own step; action:cutout is the one
+        known exception, filed as #472 — when it is fixed, its line
+        comes out of the exception set."""
+        known = {"action:cutout"}
+        for case in self.cases:
+            if case.kind != "action" or case.id in known:
+                continue
+            for setup in case.run["setup"]:
+                self.assertEqual(setup.get("step") or case.run["step"],
+                                 case.run["step"], case.id)
+        self.assertEqual(self.by_id["action:i2v"].run["setup"], [])
+
     def test_declared_size_and_skip(self):
         self.assertEqual(self.by_id["workflow:tile-seamless"].run["size"], (256, 256))
         # The full-size Qwen cases carried a skip until 2026-12-07, when a real
@@ -1266,18 +1285,29 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly once since, deliberately, and the move
-    is recorded here rather than smoothed over: the currency fix
-    (issues #346/#347/#386, PR #389) grew what an action case's
-    fingerprint covers — the fixture material it feeds, its action's
-    catalog row, the recipe and type template files it runs through,
-    the bytes of workflow files it feeds. Every action fingerprint
-    moved; an entry recorded under a pre-currency fingerprint reads
-    stale and is owed one re-run under the new shape, which is the
-    designed read for a case whose definition changed (the old-ask
-    test in LedgerCoverageTests pins the same read on the workflow
-    path). The pre-currency values are kept below as
+    The pins have moved exactly twice since, deliberately, and each
+    move is recorded here rather than smoothed over. The first was the
+    currency fix (issues #346/#347/#386, PR #389), which grew what an
+    action case's fingerprint covers — the fixture material it feeds,
+    its action's catalog row, the recipe and type template files it
+    runs through, the bytes of workflow files it feeds. Every action
+    fingerprint moved; an entry recorded under a pre-currency
+    fingerprint reads stale and is owed one re-run under the new shape,
+    which is the designed read for a case whose definition changed
+    (the old-ask test in LedgerCoverageTests pins the same read on the
+    workflow path). The pre-currency values are kept below as
     PRE_CURRENCY_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The second move is one case's: action:i2v (issue #464, PR #471).
+    Its declaration lost the setup that generated a still on the body
+    step — a setup that could never run, because setups run after the
+    walk to the case's own step, and the walk finishes the body step on
+    its way, so the setup's job met the studio's step lock (409, "Body
+    is approved. Reopen it to change it.") the first time the body
+    build succeeded. Only i2v's fingerprint moved; the entry the laptop
+    holds under the old one — the 409 fail itself — reads stale and is
+    owed the re-run that proves the fix. The old value is kept below
+    as PRE_464_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -1352,7 +1382,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:smooth': '7521b86cd81075fe',
         'action:flatanim': 'e6263b64825c8627',
         'action:cutout': '332fcc2c16cf0ff8',
-        'action:i2v': '6dc55a25b9d434ee',
+        'action:i2v': '5c37927ba2d541d8',
         'action:pixel': '4217432b950d1b38',
         'action:frame': '3024faea9411eb7e',
         'action:majority-vote': 'b6d0727f6732a9e1',
@@ -1365,6 +1395,14 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:material-maps': 'ac6a51c64bd0d561',
         'action:correct': '2dcfa5d479bbb864',
         'action:proportion': '67000c0f9ab9cc4f',
+    }
+
+    # The fingerprint action:i2v carried until the #464 fix removed its
+    # self-conflicting setup: an entry the laptop recorded under it —
+    # the 409 fail itself — reads stale under the new derivation and is
+    # owed the re-run that proves the fix (see the class docstring).
+    PRE_464_ACTION_FINGERPRINTS = {
+        'action:i2v': '6dc55a25b9d434ee',
     }
 
     def setUp(self):
@@ -1483,6 +1521,19 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:generate"], "stale")
         self.assertEqual(cov["cases"]["action:tile"], "stale")
+
+    def test_the_i2v_entry_recorded_before_the_464_fix_reads_stale(self):
+        """The same designed read for the one-case move: the laptop's
+        action:i2v entry — the 409 fail the old declaration produced —
+        was recorded under the pre-#464 fingerprint, so under the new
+        derivation it reads stale and the case is owed the re-run that
+        proves the fix, rather than the fail standing as its state."""
+        old = self.PRE_464_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:i2v": self._entry(old["action:i2v"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:i2v"], "stale")
 
     def test_territory_rows_carry_notes_and_flags(self):
         notes_doc = {"schema": "dd.smoke-notes/1", "cases": {self.PIECE_ID: [
