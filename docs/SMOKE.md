@@ -214,7 +214,11 @@ Cases come from the catalogs, so coverage is automatic:
   vision-driver cases (review, tune, reference) are judged on the
   answer coming back and landing where it belongs — the review written,
   the tune loop's picture passing, the description stored on the
-  subject's record. A declaration may also name `reference:` (a fixture
+  subject's record. The edit case chains: its setup generates the front
+  picture, approves it and builds the body, and the judged run refines
+  the mesh that build produced — the suite's one refine exercised on a
+  generated mesh rather than the figure fixture the workflow refine
+  cases feed (issue #388). A declaration may also name `reference:` (a fixture
   uploaded as the subject's reference picture, through the same route a
   person's upload takes, before the walk), `color: false` (the output
   is not expected to be coloured — clay renders waive the saturation

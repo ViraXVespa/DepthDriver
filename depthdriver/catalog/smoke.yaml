@@ -370,16 +370,27 @@ actions:
     offer: true
     inputs: {glb: mesh}
   # Edit draws a change on a whole-body picture, then refines a copy of
-  # the kept model to match. The case feeds it the refine workflow
-  # case's own pair — the silhouette and the figure mesh of the same
-  # figure — so no setup run is needed: the args name both, the way
-  # the handler's own picks would. Its gates are the body case's: the
-  # refine is judged by the same ranges the body build is.
+  # the kept model to match. The case builds that model first: the
+  # setup generates the front picture, approves it as the front view,
+  # builds the body and approves the kept mesh — and the judged run
+  # names neither picture nor mesh, so the handler works from its own
+  # picks (the approved front picture, the approved mesh) and refines
+  # the mesh the build just produced, the way a person drives it.
+  # (Issue #388: refine used to be exercised only on the figure-mesh
+  # fixture, here and in the workflow cases — a refine that mangled
+  # real geometry passed on six boxes. The workflow cases keep their
+  # fixture; this case is the suite's real-mesh refine.) Its gates are
+  # the body case's: the setup build and the refine are judged by the
+  # same ranges. Against the fake the build is refused — the fake mesh
+  # fails those gates, the body case's own stop — so a practice run
+  # stops at the build; the live run refines the real build.
   - action: edit
     type: character
     step: body
-    inputs: {image: silhouette, glb: figure_mesh}
     args: {text: "Give the figure a long red cloak."}
+    setup:
+      - {run: generate, args: {count: 1}, approve: front}
+      - {run: body, args: {mesh: hunyuan}, approve: true}
     data:
       measures: [head, thigh, calf]
       bands:
