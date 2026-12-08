@@ -79,6 +79,62 @@ steps:
     - key: when
       label: Only when (optional)
       kind: text
+  - key: decisions
+    label: Decisions
+    kind: table
+    help: The points in this conversation where the player decides. Each decision is offered after a line, or stands on its own Only when. The options it offers are listed in the Options table below.
+    columns:
+    - key: id
+      label: Decision id
+      kind: text
+      help: A short name the options below point at, like join-the-guild.
+    - key: after
+      label: After line (optional)
+      kind: text
+      help: The id of the line this decision is offered right after. Leave blank when the decision stands on its own Only when instead.
+    - key: when
+      label: Only when (optional)
+      kind: text
+      help: A condition key for the decision as a whole, the same kind of key a line's Only when takes.
+  - key: options
+    label: Options
+    kind: table
+    help: The options a decision offers, in the order they are presented. An option's words are never written here — its text key is derived from the decision and option ids, the same way a line's is. A decision needs at least two options.
+    columns:
+    - key: decision
+      label: Decision id
+      kind: text
+      help: The id of the decision this option belongs to.
+    - key: id
+      label: Option id
+      kind: text
+      help: A short name for this option, like yes or not-yet. It only has to be unique inside its decision.
+    - key: when
+      label: Only when (optional)
+      kind: text
+      help: A condition key for this option. An option whose key does not hold is not offered.
+    - key: check
+      label: Skill check (optional)
+      kind: group
+      help: Marks this option as a skill check. What is checked is a name the game knows — a skill, an attribute — and the threshold is the number the game checks it against. DepthDriver records both; the game does the checking.
+      fields:
+      - key: what
+        label: What is checked
+        kind: text
+      - key: threshold
+        label: Threshold
+        kind: number
+        step: 1
+    - key: consequence
+      label: Consequence tag (optional)
+      kind: text
+      help: A short id the game maps to a UI treatment — how a weighty option is shown. It is a name, not words for the player; the option's text still comes from its derived text key.
+    - key: icon
+      label: Icon (optional)
+      kind: subject
+      of:
+      - ui
+      help: A UI subject whose picture shows beside this option. An adopted glyph set's marks are UI subjects, so a glyph names here the same way.
   - use: sounds
   actions:
   - sound

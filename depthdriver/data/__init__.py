@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 
 from depthdriver.config.host import who
@@ -660,3 +661,156 @@ def export_problems(store: Store) -> list[str]:
     if current != expected:
         return ["the data export is out of date: run dd data export"]
     return []
+
+
+# ---- dialog decisions ----------------------------------------------------------
+
+# A dialog id's shape: the ids feed the derived text keys, so an id is one
+# lower-case word — the same shape subject ids take (core/store.py's _ID).
+_DIALOG_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+def _dialog_data_of(doc: dict) -> list[dict]:
+    """The dialog data a record carries: its dialog section's data and its
+    dialog facet, whichever of them it holds. A type declares its dialog in
+    one of the two (the npc template's dialog step, the hero facet), and a
+    subject is judged on each container that carries the tables."""
+    out: list[dict] = []
+    section = (doc.get("sections") or {}).get("dialog")
+    if isinstance(section, dict) and isinstance(section.get("data"), dict):
+        out.append(section["data"])
+    facet = (doc.get("facets") or {}).get("dialog")
+    if isinstance(facet, dict):
+        out.append(facet)
+    return out
+
+
+def dialog_problems(store: Store) -> list[str]:
+    """Plain-words problems with authored dialog decisions, for `dd check`.
+
+    Any subject whose dialog carries the `decisions` / `options` tables is
+    judged on them (docs/design/dialogue-choices.md): ids well formed and
+    unique where they must be, every reference between the tables and the
+    lines resolving, each decision offering at least two options, and an
+    option's extras (a skill check, a consequence tag, an icon) the shapes
+    the game reads. What DepthDriver cannot judge it does not: `when` keys
+    stay the game's own, as everywhere; what a skill check names and what
+    a consequence tag maps to are the game's vocabulary; an icon is judged
+    only on naming a UI subject that exists — whether that subject's
+    picture suits the option is a person's call at review.
+    """
+    ui_ids = {entry["id"] for entry in store.list_subjects() if entry.get("type") == "ui"}
+    out: list[str] = []
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        for data in _dialog_data_of(doc):
+            if "decisions" not in data and "options" not in data:
+                continue
+            out += [f"{doc['type']}/{doc['id']}: dialog: {p}"
+                    for p in _dialog_table_problems(data, ui_ids)]
+    return out
+
+
+def _dialog_id_problem(value: object, what: str) -> str | None:
+    """Plain-words reason a dialog id is unusable, or None when it is fine."""
+    if not isinstance(value, str) or not value.strip():
+        return f"{what} has no id"
+    if not _DIALOG_ID.fullmatch(value):
+        return (f"{what} id {value!r} is malformed — an id is one lower-case word "
+                f"(letters, digits, - and _), because text keys derive from it")
+    return None
+
+
+def _dialog_table_problems(data: dict, ui_ids: set[str]) -> list[str]:
+    out: list[str] = []
+    lines = data.get("lines")
+    line_ids = ({row["key"] for row in lines
+                 if isinstance(row, dict) and isinstance(row.get("key"), str)}
+                if isinstance(lines, list) else set())
+    decisions = data.get("decisions")
+    if decisions is not None and not (isinstance(decisions, list)
+                                      and all(isinstance(r, dict) for r in decisions)):
+        out.append("decisions must be a list of rows")
+        decisions = []
+    options = data.get("options")
+    if options is not None and not (isinstance(options, list)
+                                    and all(isinstance(r, dict) for r in options)):
+        out.append("options must be a list of rows")
+        options = []
+    decision_ids: list[str] = []
+    for row in decisions or []:
+        bad = _dialog_id_problem(row.get("id"), "a decision")
+        if bad:
+            out.append(bad)
+            continue
+        did = row["id"]
+        if did in decision_ids:
+            out.append(f"decision {did!r} is listed twice")
+        decision_ids.append(did)
+        after = row.get("after")
+        if after not in (None, ""):
+            if not isinstance(after, str):
+                out.append(f"decision {did!r}: its after must name a line id")
+            elif after.strip() and after not in line_ids:
+                out.append(f"decision {did!r} is offered after line {after!r}, "
+                           f"which this dialog does not declare")
+    by_decision: dict[str, list[dict]] = {}
+    for row in options or []:
+        target = row.get("decision")
+        if not isinstance(target, str) or not target.strip():
+            out.append("an option does not say which decision it belongs to")
+            continue
+        if target not in decision_ids:
+            out.append(f"option {row.get('id')!r} belongs to decision {target!r}, "
+                       f"which this dialog does not declare")
+            continue
+        by_decision.setdefault(target, []).append(row)
+    for did in dict.fromkeys(decision_ids):
+        rows = by_decision.get(did, [])
+        if not rows:
+            out.append(f"decision {did!r} offers no options — a decision needs at least two")
+        elif len(rows) == 1:
+            out.append(f"decision {did!r} offers only one option — a decision needs at least two")
+        seen: set[str] = set()
+        for row in rows:
+            bad = _dialog_id_problem(row.get("id"), f"an option of decision {did!r}")
+            if bad:
+                out.append(bad)
+                continue
+            oid = row["id"]
+            if oid in seen:
+                out.append(f"option {oid!r} is listed twice under decision {did!r}")
+            seen.add(oid)
+            out += _option_extra_problems(row, did, oid, ui_ids)
+    return out
+
+
+def _option_extra_problems(row: dict, did: str, oid: str, ui_ids: set[str]) -> list[str]:
+    """The authored shapes of an option's extras. What the game does with
+    them — what a check names, what a tag maps to — is not judged here."""
+    where = f"option {oid!r} of decision {did!r}"
+    out: list[str] = []
+    check = row.get("check")
+    if check not in (None, "", {}):
+        if not isinstance(check, dict):
+            out.append(f"{where}: its skill check must name what is checked and a threshold")
+        else:
+            what = check.get("what")
+            if not isinstance(what, str) or not what.strip():
+                out.append(f"{where}: its skill check does not say what is checked")
+            threshold = check.get("threshold")
+            if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+                out.append(f"{where}: its skill check threshold must be a number")
+    consequence = row.get("consequence")
+    if consequence not in (None, ""):
+        if not isinstance(consequence, str) or not _DIALOG_ID.fullmatch(consequence):
+            out.append(f"{where}: consequence tag {consequence!r} is malformed — "
+                       f"a tag is a short id (one lower-case word: letters, digits, - and _)")
+    icon = row.get("icon")
+    if icon not in (None, ""):
+        if not isinstance(icon, str) or icon not in ui_ids:
+            out.append(f"{where}: icon {icon!r} names no UI subject in this game")
+    return out
