@@ -1080,7 +1080,21 @@ items:
   needs: none
   area: art
   priority: low
+  status: done
   want: >-
+    Done 2026-12-08 (issue #230, PR #304). The layered-panel convention is built: a panel
+    framed `slot` is authored on its row with a named slot and its placement (slot x/y in
+    panel pixels, slot scale), and made in full-canvas layers — behind, front, mask — each
+    generated, tagged and approved on its own (a run names the layer it makes; a variant
+    keeps its picture's layer; the behind layer is the default). The panels step cannot
+    finish until a slot panel's placement is filled in and its behind and mask layers are
+    approved. The export lifts the scene's panels: each panel's newest approved picture,
+    and for a slot panel the slot object — name, placement, and the layer file names — so
+    the game composites the player's character render into the slot from the export alone
+    (docs/EXPORT.md; schema-gated like every lift, both backends). Practice mode runs the
+    same rules. Tests pin the template columns, the layer runs and refusals, both finish
+    gates, and the export shape (tests/unit/test_story_scene.py, tests/unit/test_studio.py).
+    The original want follows.
     Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's
     own created character, who does not exist when the scene is authored. The design's answer
     is an anonymous framing grammar by default (back view, silhouette, hands,

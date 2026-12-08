@@ -66,11 +66,28 @@ steps:
         hooded: Hooded or shadowed
         slot: Character slot (layered panel)
       default: absent
-      help: How the player's character is framed, so no panel has to match a created character's face. A slot panel is drawn in layers and the game places the character in it.
+      help: How the player's character is framed, so no panel has to match a created character's face. A slot panel is drawn in layers and the game places the character in it — fill in the slot columns below for a slot panel.
     - key: framing
       label: Framing
       kind: text
       help: The shot, in your own words — a wide establishing shot, a close two-shot, a detail.
+    - key: slot
+      label: Slot name
+      kind: text
+      help: Only for a character-slot panel — the name the game knows this panel's character slot by. Left blank, the slot is called "player".
+    - key: slot_x
+      label: Slot X
+      kind: number
+      help: Only for a character-slot panel — where the character's feet anchor in the panel, in panel pixels from the left. The panel frame is the panels recipe's size (1280 by 720 to start with).
+    - key: slot_y
+      label: Slot Y
+      kind: number
+      help: Only for a character-slot panel — the anchor's distance in panel pixels from the top of the frame.
+    - key: slot_scale
+      label: Slot scale
+      kind: number
+      step: 0.05
+      help: Only for a character-slot panel — the size the game draws the character at, next to the panel's own art. Left blank, the character is drawn at 1.
   actions:
   - generate
   - variant
