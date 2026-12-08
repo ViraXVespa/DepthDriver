@@ -454,14 +454,14 @@ actions:
     args: {}
   # Preview-run is declared, not cased: its run films the subject's
   # picture inside a copy of the game, and that live proof is deferred
-  # by Vira's decision until after the WhatDwellsBelow checklist — a
+  # by Vira's decision until after the game's content checklist — a
   # smoke case would run exactly the deferred proof, on every sweep.
   # The declaration names the hole and its reason in coverage instead
   # of leaving the action to read uncovered forever.
   - action: preview-run
     type: item
     step: export
-    skip: "Its live proof — filming a change inside a copy of the game — is deferred until after the WhatDwellsBelow checklist (Vira's decision); a case would run that proof on every sweep."
+    skip: "Its live proof — filming a change inside a copy of the game — is deferred until after the game's content checklist (Vira's decision); a case would run that proof on every sweep."
     args: {}
   # Territory cases (issue #391, the coverage audit's gap 4): the body
   # pipelines of the other four body types. Each mirrors the character
