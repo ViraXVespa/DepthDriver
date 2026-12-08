@@ -267,6 +267,10 @@ branch can close without carrying code that would be deleted again soon. That as
 and delete first, behavior-neutral, rather than wait). Which approach is being worked out with her; this draft
 only records the wish. Nothing in the reference game is touched by this document.
 
+**Superseded (2026-12-06):** question 7 is decided and done — the old pipeline was ported into
+DepthDriver and deleted from the reference game, and new art goes through DepthDriver; see
+design-questions.md, question 7.
+
 ## 1.10 Other bricks worth shipping first (generic)
 
 | Brick | Steps | Needs |
