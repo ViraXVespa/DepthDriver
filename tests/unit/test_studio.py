@@ -2040,7 +2040,8 @@ class GuideRedraw(unittest.TestCase):
     def tearDown(self):
         cleanup(self.root)
 
-    def _run(self, failures):
+    def _run(self, failures, job_prompt=None, override_prompt="a knight in crimson armor",
+             facing="down"):
         from depthdriver.core.jobs import Job
 
         api = make_api(self.game, False)
@@ -2048,21 +2049,34 @@ class GuideRedraw(unittest.TestCase):
         fake = GuideComfy(failures=failures)
         backend.comfy_client = fake
         backend.create({"type": "hero", "name": "Hero"})
-        doc = backend.store.load("hero")
-        doc.setdefault("studio", {}).setdefault("overrides", {})["animation"] = \
-            {"prompt": "a knight in crimson armor"}
-        backend.store.save(doc, propagate=False)
+        if override_prompt is not None:
+            doc = backend.store.load("hero")
+            doc.setdefault("studio", {}).setdefault("overrides", {})["animation"] = \
+                {"prompt": override_prompt}
+            backend.store.save(doc, propagate=False)
         from tests.unit.test_guidecheck import _figure
 
         gen = backend.wip() / "gen"
         gen.mkdir(parents=True, exist_ok=True)
         guide_path = gen / "hero-guide.png"
         _figure(128).save(guide_path)
-        args = {"image": backend.rel(guide_path), "facing": "down"}
+        args = {"image": backend.rel(guide_path), "facing": facing}
+        if job_prompt is not None:
+            args["prompt"] = job_prompt
         job = Job("guide-redraw", "hero", args, gpu=True, simulated=False)
         job.step = "animation"
         res = backend.body_for("guide-redraw", "hero", args)(job)
         return backend, fake, res
+
+    @staticmethod
+    def _graph_text(graph):
+        """Every string the queued workflow graph carries — the prompt among them."""
+        texts = []
+        for node in graph.values():
+            for value in (node.get("inputs") or {}).values():
+                if isinstance(value, str):
+                    texts.append(value)
+        return "\n".join(texts)
 
     def test_redraw_keeps_the_drawing_that_keeps_its_guide(self):
         backend, fake, res = self._run(failures=1)
@@ -2098,6 +2112,34 @@ class GuideRedraw(unittest.TestCase):
         self.assertEqual(res["next"], "redraw")
         self.assertEqual(len(res["added"]), 1, res)
         self.assertEqual(len(fake.queued), 3)
+
+    def test_the_facing_is_spoken_in_the_runs_words(self):
+        # The stored panel words ride as before — and the facing the caller
+        # picked ("down") is named in the prompt that reaches the workflow.
+        # A prompt that never names the viewpoint lets the model draw its own
+        # favourite angle inside the guide's massing (issue #289).
+        _backend, fake, res = self._run(failures=0)
+        self.assertTrue(res["verify"]["ok"], res)
+        text = self._graph_text(fake.queued[0])
+        self.assertIn("a knight in crimson armor", text)
+        self.assertIn("seen from the front", text)
+
+    def test_a_jobs_own_prompt_wins_over_the_panel_words(self):
+        # One facing's words are per-run data: a driver redrawing four facings
+        # sends four prompts, and the job's words are the ones that run.
+        _backend, fake, res = self._run(failures=0, job_prompt="a brass golem, dented and old")
+        self.assertTrue(res["verify"]["ok"], res)
+        text = self._graph_text(fake.queued[0])
+        self.assertIn("a brass golem, dented and old", text)
+        self.assertNotIn("a knight in crimson armor", text)
+
+    def test_a_job_prompt_runs_with_no_panel_words_at_all(self):
+        _backend, fake, res = self._run(failures=0, job_prompt="a brass golem",
+                                        override_prompt=None, facing="up")
+        self.assertTrue(res["verify"]["ok"], res)
+        text = self._graph_text(fake.queued[0])
+        self.assertIn("a brass golem", text)
+        self.assertIn("seen from behind", text)
 
 
 class AnimationActions(unittest.TestCase):

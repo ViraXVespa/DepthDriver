@@ -33,6 +33,18 @@ from depthdriver.data import upload_lore as data_upload_lore
 from depthdriver.style import packs as packs_mod
 
 UI_KEY = "studio"
+# The guide-redraw action's words for each facing it can be asked for: the
+# viewpoint named the way a prompt needs it (docs/design/guide-redraw.md).
+_GUIDE_FACING_VIEWS = {
+    "down": "seen from the front",
+    "down_left": "seen from the front, turned three-quarters to the left",
+    "left": "seen in profile, facing left",
+    "up_left": "seen from behind, turned three-quarters to the left",
+    "up": "seen from behind",
+    "up_right": "seen from behind, turned three-quarters to the right",
+    "right": "seen in profile, facing right",
+    "down_right": "seen from the front, turned three-quarters to the right",
+}
 STILL_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 MESH_EXT = {".glb"}
 SOUND_EXT = {".wav", ".ogg", ".flac"}
@@ -2254,7 +2266,9 @@ class Backend:
         """Redraw one facing or frame over its guide render, then check the drawing against the guide.
 
         The guide-redraw workflow restyles the guide picture itself — the conditioning holds
-        the guide's geometry while the prompt decides the look — and the real guide checker
+        the guide's geometry while the prompt decides the look, so the words matter: they are
+        the job's own prompt when it carries one, else the step's stored panel words, and the
+        facing the caller picked is always spoken in them — and the real guide checker
         scores each drawing. A drawing that does not keep its guide is redrawn with a new
         seed; the better drawing is kept and the worse one discarded, never warped. Up to
         three drawings are tried, and the kept one is registered with the seed that made it
@@ -2281,6 +2295,22 @@ class Backend:
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
         settings = dict(over.get("settings") or {})
+        # One facing's words are per-run data, like the guide picture itself: a job
+        # may carry its own prompt (a driver redrawing four facings sends four
+        # different prompts), and those words win over the step's stored panel
+        # words, which stay the fallback. Before this was honoured, a job's prompt
+        # was silently dropped and the run fell back to the composed recipe words
+        # — no facing words, no background instruction — which is what failed the
+        # real-guide proof recorded on issue #289.
+        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
+        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
+        # The facing the caller picked is spoken in the run's words: the guide
+        # holds the geometry loosely, and a prompt that never names the viewpoint
+        # lets the model draw its own favourite angle inside the guide's massing.
+        view = _GUIDE_FACING_VIEWS.get(str(args.get("facing") or ""))
+        adjust = (f"Redraw the guide render as the finished subject, {view}, "
+                  "keeping the guide's pose, proportions and silhouette."
+                  if view else "")
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         attempts = 3
         best: tuple[Path, dict, dict] | None = None
@@ -2297,7 +2327,7 @@ class Backend:
                 plan = runner.run(self.game, "frames", workflow="guide-redraw", client=self.comfy_client,
                                   dest=folder, type_id=doc["type"], step=step, subject=subject_id,
                                   fields=fields, images=[guide_path],
-                                  prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                                  prompt=prompt, negative=negative, adjust=adjust,
                                   settings=run_settings, store=self.store,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
