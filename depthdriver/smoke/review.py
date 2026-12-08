@@ -568,12 +568,34 @@ def record_review(case_id: str, review: dict, ledger_file: Path | None = None) -
     """Write a review onto its case's ledger entry. The entry must
     still be the run the review judged — if the case ran again while
     the review was in flight, the review is about a run that is no
-    longer the freshest, and it is dropped rather than misfiled."""
+    longer the freshest, and it is dropped rather than misfiled. A
+    recorded review supersedes any review-failure record on the run:
+    the review ran, so the failure is history, not the state."""
     doc = ledger_mod.load(ledger_file)
     entry = (doc.get("cases") or {}).get(case_id)
     if entry is None or entry.get("fingerprint") != review.get("fingerprint"):
         return None
+    entry.pop("review_error", None)
     entry["review"] = review
+    return ledger_mod.record(case_id, entry, ledger_file)
+
+
+def record_review_error(case_id: str, fingerprint: str | None, problems: list[str],
+                        ledger_file: Path | None = None) -> dict | None:
+    """Write a review that could not run onto its case's ledger entry,
+    as `review_error`: the review was attempted, it failed, and here is
+    why, in plain words. The entry must still be the run the review
+    attempted (the same fingerprint guard as record_review). The case
+    stays owed — this record is the failure's trace where the state is
+    read (the entry the Smoke page and coverage read), not a verdict:
+    without it a failed review vanished into the watcher log and the
+    entry went on reading as merely unjudged."""
+    doc = ledger_mod.load(ledger_file)
+    entry = (doc.get("cases") or {}).get(case_id)
+    if entry is None or entry.get("fingerprint") != fingerprint:
+        return None
+    entry["review_error"] = {"at": ledger_mod.now_iso(), "fingerprint": fingerprint,
+                             "problems": list(problems)}
     return ledger_mod.record(case_id, entry, ledger_file)
 
 
@@ -630,8 +652,10 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
     the next starts, so a phase stopped halfway keeps every finished
     review. Cases that are not review-owed are reported, not reviewed.
     A review that errors is a finding about the review step, not about
-    the case: it is reported and nothing is recorded, so the case stays
-    owed. `cancelled` is the watch's yield hook, in the drivers' own
+    the case: it is reported, and the failure is recorded on the case's
+    entry (record_review_error) so the state shows the review was
+    attempted and why it failed — the case itself stays owed.
+    `cancelled` is the watch's yield hook, in the drivers' own
     shape: a review it interrupts is reported `interrupted` and the
     phase stops, the way a generation phase does.
 
@@ -679,8 +703,11 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 progress(f"STOPPED {case.id} — the review was interrupted; the case stays owed")
                 break
             except Exception as exc:  # a broken review must not sink the phase
+                problems = [f"{type(exc).__name__}: {exc}"]
                 results.append({"case": case.id, "outcome": "error",
-                                "problems": [f"{type(exc).__name__}: {exc}"]})
+                                "problems": problems})
+                record_review_error(case.id, (entry or {}).get("fingerprint"),
+                                    problems, ledger_file)
                 progress(f"ERROR {case.id} — the review could not run ({type(exc).__name__}: {exc})")
                 continue
             if review is None:
