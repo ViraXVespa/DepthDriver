@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**117 of 123 pieces of work are done (95%).**
+**118 of 123 pieces of work are done (96%).**
 
-███████████████████░ 95%
+███████████████████░ 96%
 
-- Spec items: 46 of 52 done (6 open).
+- Spec items: 47 of 52 done (5 open).
 - Workflows: 35 of 35 saved.
 - Actions: 36 of 36 wired.
 
@@ -27,7 +27,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 7 of 7 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (6)
+## What remains (5)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
@@ -45,7 +45,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 4. **Layered panels with a character slot (the player's own character in a scene)** — no hardware needed (`scene-character-slot`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's own created character, who does not exist when the scene is authored. The design's answer is an anonymous framing grammar by default (back view, silhouette, hands, over-the-shoulder — the character present but unreadable; that half is writing convention, carried by story-scene-type's panel table), plus this item for the panels that truly need the character visible: the panel is authored in layers with a named character slot and mask, exported with placement data kept close to the shapes that already exist (full-canvas aligned layers, as the paper-doll offsets and the cutout rig's layers use), so the game composites the player's actual character render into the slot when the scene plays. Runtime generation inside the game is rejected by the design: DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
 5. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (117)
+## What's done (118)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
