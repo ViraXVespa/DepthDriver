@@ -74,8 +74,12 @@ opens the studio on the tiny fake game. Use your browser's phone view (412 px wi
 
 ## Run the checks
 
-Run this before you push; it is the one local entry point for the PR-path
-checks, exactly what CI runs on a pull request:
+CI is the verification gate: a pull request runs the affected tests, the
+guards below and the e2e suites when the change needs them, and the full
+suite runs on pushes to main and nightly. Push and let CI verify.
+
+For a pre-push read, this is the one local entry point — the same PR-path
+checks CI runs on a pull request:
 
 ```
 python tools/check_pr.py
