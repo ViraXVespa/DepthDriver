@@ -66,6 +66,7 @@ Not fixed (bigger than a config default; questions 32 to 34):
   `pixels_per_metre` 128) and the starter config are pixel-art sized. **PENDING (question 34):** they stay as they
   are. Vira will test sizes in the reference game once the studio is running and decide then; no neutral larger
   defaults (such as 512/1024) are locked in. The pack's `sizes` still lets a game override them.
+  (Decided 2026-12-08: the defaults stay 128/256; see design-questions.md question 34 and docs/SIZES.md.)
 - **Field presets** (`depthdriver/catalog/fields.yaml`) describe tiles as "128 pixels per metre by default".
 - **Practice mode**'s fake `pixel` job says "Shrink to N and keep the palette"; follows whatever `pixel` becomes
   in signal-chain.md.

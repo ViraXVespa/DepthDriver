@@ -2,6 +2,10 @@
 
 Split from `docs/design/part-b.md` on 2026-12-06. Wording is unchanged except cross-references, which now name the doc they point to.
 
+> **Decided and shipped (2026-12-06):** the proposal framing below is history. S1–S10 are decided
+> (§7.7) and the chain is built (§7.8); the mark-key migration §7.3 leaves open is decided in S3.
+> The current truth is §7.7 and §7.8, with docs/decisions.md.
+
 This part replaces the first draft's "finish action" (questions 32 and 33 in the first draft). It is Vira's model,
 from her answer on 2026-12-05, written out so she can check it. **Everything here is a proposal for her review;
 the open questions are listed in 7.7.**
