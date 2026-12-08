@@ -1162,23 +1162,29 @@ items:
     step gains two flat tables beside `lines`: `decisions` (id — unique in the subject's
     dialog; after — an optional line id the decision is offered right after; when — an
     optional condition key, resolved exactly like a line's) and `options` (decision — the
-    decision's id; id — unique within its decision; when — an optional condition key;
+    decision's id; id — unique within its decision; text — the option's wording,
+    optional, authored like a line's (the option-wording amendment, issue #432);
+    when — an optional condition key;
     plus the optional extras Vira's ruling added: a `check` skill check marker naming
     what is checked and a numeric threshold, a `consequence` tag the game maps to a UI
     treatment, and an `icon` naming a UI subject — adopted glyphs are UI subjects, so a
     glyph names the same way). Row order within a decision is presentation order. An
-    option carries no text: its text key is derived from the decision and option ids by
-    the same junction rule that derives a line's text key from its line id — ids are
-    authored, text keys never are (the same rule the design item's "Line id" label fix
-    states). The tables are ordinary table facets, so the store, studio forms and export
+    option's wording rides its row in the `text` column; its text key is derived from
+    the decision and option ids by the same junction rule that derives a line's text
+    key from its line id — ids and wording are authored, text keys never are (the same
+    rule the design item's "Line id" label fix states). The original build carried no
+    wording on an option; the amendment (issue #432) added it after the game's
+    string-ingest work found the derived key had no lawful source in the export — the
+    game takes its subject.* strings from the export only. The tables are ordinary table facets, so the store, studio forms and export
     carry them with the existing machinery; the build pins that the decision data rides
     the export inside the dialog section exactly as authored (a compatible change, no
     contract bump; the lifted `dialog` key stays the lines list). `dd check` validates
     the authored shape in plain words: duplicate decision ids, duplicate option ids
     within a decision, an option naming no declared decision, a decision with fewer
     than two options, an `after` naming no line of the same subject, empty or malformed
-    ids, and the extras' shapes (a check marker missing what is checked or a numeric
-    threshold, a malformed consequence tag, an icon naming no UI subject). `when` keys
+    ids, an option's wording that is not words, and the extras' shapes (a check marker
+    missing what is checked or a numeric threshold, a malformed consequence tag, an
+    icon naming no UI subject). `when` keys
     are not validated — a key matching no defined condition is the game's own, as
     everywhere; what a check names and what a tag maps to are likewise the game's
     vocabulary. No runtime and no evaluator: presenting options, taking and recording
