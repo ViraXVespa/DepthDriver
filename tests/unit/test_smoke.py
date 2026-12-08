@@ -175,6 +175,8 @@ class DerivationTests(unittest.TestCase):
                 continue  # Krea's edit describes its target picture; see below
             if case.workflows[0] == "zimage-turbo":
                 continue  # Z-Image's still describes its control figure; see below
+            if case.workflows[0] in ("sdxl", "sd15"):
+                continue  # the SD stills name their reference's shapes; see below
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
@@ -919,15 +921,18 @@ class LedgerCoverageTests(unittest.TestCase):
         # picture, carrying a silhouette input recorded under a shape
         # that did feed one. The row's ask stays words-only and the
         # entry is marked not current, so nothing may present the
-        # silhouette as the still's — or its group's — input.
-        still = next(c for c in self.cases if c.id == "workflow:sdxl")
+        # silhouette as the still's — or its group's — input. (The
+        # exemplar is sd3: sdxl itself feeds the card as a reference
+        # since the IPAdapter wiring, so it can no longer play a still
+        # that feeds no picture.)
+        still = next(c for c in self.cases if c.id == "workflow:sd3")
         sfed = self._entry(still)
         sfed["inputs"] = [{"name": "silhouette.png", "kind": "image", "slot": "inputs",
-                           "path": "smoke-artifacts/workflow--sdxl/inputs/silhouette.png",
+                           "path": "smoke-artifacts/workflow--sd3/inputs/silhouette.png",
                            "role": "The picture it started from"}]
         sfed["fingerprint"] = "a-redefined-shape-from-elsewhere"
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {still.id: sfed}})
-        srow = next(r for r in cov["workflows"] if r["id"] == "sdxl")
+        srow = next(r for r in cov["workflows"] if r["id"] == "sd3")
         self.assertEqual(srow["ask"]["pictures"], [])
         self.assertFalse(srow["entry_current"])
 
@@ -1041,7 +1046,8 @@ class LedgerCoverageTests(unittest.TestCase):
         action rows (their ask is composed at run time) carry none."""
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
-        stills = [r for r in cov["workflows"] if r["kind"] == "still" and r["id"] != "zimage-turbo"]
+        stills = [r for r in cov["workflows"] if r["kind"] == "still"
+                  and r["id"] not in ("zimage-turbo", "sdxl", "sd15")]
         self.assertGreater(len(stills), 1)
         self.assertTrue(all(r["ask"] == stills[0]["ask"] for r in stills))
         self.assertEqual(stills[0]["ask"]["prompt"], cases_mod.STILL_PROMPT)
@@ -1054,6 +1060,16 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(zimage["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
         self.assertEqual(zimage["pictures"], ["silhouette"])
         self.assertNotEqual(zimage, stills[0]["ask"])
+        # The SD stills stand together apart from the text-only stills:
+        # their reference is the test card through IPAdapter, so their
+        # shared ask names the card's shapes and their rows carry the
+        # card they are fed.
+        for wid in ("sdxl", "sd15"):
+            sd = rows[wid]["ask"]
+            self.assertEqual(sd["prompt"], cases_mod.SD_REFERENCE_PROMPT)
+            self.assertEqual(sd["pictures"], ["card"])
+            self.assertNotEqual(sd, stills[0]["ask"])
+        self.assertEqual(rows["sdxl"]["ask"], rows["sd15"]["ask"])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
         # The edit kind carries three asks, one per mechanism: the

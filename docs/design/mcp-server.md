@@ -77,6 +77,7 @@ carry the argument and return detail; this table is the complete name list.
 | `suggest_tags` | Tags a local model proposes for one subject, for a person to accept. Read-only: it saves nothing; keep some with set on the tags facet. Not for the tags a subject already has, use tag_pool. |
 | `tag_pool` | The tags a prompt can reference for one subject: its own tags, then the tags of everything it links to. Not for proposing new tags, use suggest_tags. |
 | `export_data` | Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write. |
+| `export_dataset` | Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write. |
 | `catalog_actions` | The actions a step can offer: id, label, what it does, wired or not. Not for saved workflows, use catalog_workflows. |
 | `catalog_workflows` | The ComfyUI workflows in the catalog: id, label, kind, whether the workflow file is saved, fit for this machine. File presence only — marks are in status, run proof is in smoke_coverage. Not for step actions, use catalog_actions. |
 | `catalog_types` | The game's subject types: id, label, steps and facets. |
@@ -179,6 +180,7 @@ carry the argument and return detail; this table is the complete name list.
 | `suggest_tags` | `type`, `id` | `{suggestions: [...], tags: [...]}` — the tags a local model proposes for the subject, alongside the tags it already has. Read-only: nothing is saved; a person accepts by keeping some with `set` on the tags facet. |
 | `tag_pool` | `type`, `id` | `{tags: [{tag, from, name, rel}]}` — the subject's own tags first, then the tags of everything it links to in either direction, each named once with the subject it came from. |
 | `export_data` | — | `{path, subjects}` — regenerates the game's data export (subjects, facets and links) in the export folder and reports where it landed and how many subjects it holds. Needs `--write`. |
+| `export_dataset` | `name?`, `out?`, `resolution?`, `trigger?`, `no_trigger?` | `{path, pictures, left_out, trigger}` — builds a LoRA training dataset from the game's approved pictures only (rejected and unapproved pictures never enter it): matte squares at native buckets, a caption file per picture from its subject's record, alpha masks, and a manifest naming what was left out and why. The same call as `dd data export-dataset`. Needs `--write`. |
 
 **Picture tools.** One tool per `dd img` tool, named `img_<name>` (`img_info`, `img_crop`, `img_diff`, and so
 on). Its arguments are exactly that tool's CLI arguments, same names and meanings; the input shape is built
@@ -277,7 +279,7 @@ Working or Broken is `mark`.
 
 **Read-only (default) vs `--write`.** Without `--write`, the server refuses before anything runs, in plain
 words — for example "read-only: start `dd mcp --write` to change anything" — and nothing is written. The
-writes are: `set`, `set_many`, `link`, `upload_lore`, `export_data`, `apply_scenario`, `set_pack`,
+writes are: `set`, `set_many`, `link`, `upload_lore`, `export_data`, `export_dataset`, `apply_scenario`, `set_pack`,
 `mark`, `mark_note_delete`, `feedback_report`, `feedback_seen`, `job_start`, `job_cancel`, and
 every picture tool that writes a file. These tools only look, so they run read-only: `check`, `bricks`, `job`,
 `jobs`, `info`, `probe`,
