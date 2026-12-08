@@ -5,6 +5,7 @@ import { app, go, loadInfo, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
 import { loadMarks, markChipButton, markRow, stepNotes } from "./marks.js";
 import { faceOf, firstOpenStep, human, openEditSheet } from "./subject_ui.js";
+import { badge, stateWord } from "./states.js";
 
 const typeNote = (t) => ((app.info.type_meta || {})[t] || {}).note || "";
 
@@ -21,7 +22,7 @@ function subjectRow(s, face) {
     face ? h("img", { class: "row-face", src: fileUrl(face.path, face.mtime), alt: "", loading: "lazy" }) : null,
     h("div", { class: "grow" }, h("b", {}, s.name), h("small", {}, `${human(s.type)} - ${when(s.updated)}`)),
     s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
-    s.pending ? h("span", { class: "badge pending" }, `${s.pending} to OK`) : null);
+    s.pending ? badge("needs_ok", `${s.pending} to OK`) : null);
   // A long press offers Edit to the first step still open; a normal tap still opens the subject.
   return holdable(row, holdEdit(s));
 }
@@ -80,7 +81,7 @@ function galleryCard(s, data) {
     h("div", { class: "row" },
       steps.length ? h("span", { class: "meta" }, done === steps.length ? "Done" : `${done} of ${steps.length} steps done`) : null,
       s.hard ? h("span", { class: "chip hard" }, "Needs a redo") : s.soft ? h("span", { class: "chip soft" }, "Might need a look") : null,
-      s.pending ? h("span", { class: "badge pending" }, `${s.pending} to OK`) : null));
+      s.pending ? badge("needs_ok", `${s.pending} to OK`) : null));
   // Gallery cards take the same hold as the list rows: hold to jump to editing.
   return holdable(card, holdEdit(s));
 }
@@ -326,15 +327,13 @@ const fitWords = (id) => ((app.info.registry.setups[id] || {}).fit || {}).words 
 // A setup's smoke state, read by the backend from the smoke ledger — the
 // ledger is the only record of what was tested; the picker just shows it
 // next to the setup it belongs to. A setup with no case says so plainly.
-const SMOKE_WORDS = { pass: "Smoke passed", fail: "Smoke failed", unjudged: "Smoke ran, unjudged",
-  stale: "Smoke stale", never: "Smoke never run", skipped: "Smoke skipped",
-  missing: "No smoke case", interrupted: "Smoke interrupted" };
 
+const SMOKE_KEYS = ["pass", "fail", "unjudged", "stale", "never", "skipped", "missing", "interrupted"];
 function smokeBadge(st) {
   const s = st.smoke;
-  if (!s || !SMOKE_WORDS[s.state]) return null;
+  if (!s || !SMOKE_KEYS.includes(s.state)) return null;
   const ago = s.at && (s.state === "pass" || s.state === "fail") ? ` · ${when(s.at)}` : "";
-  return h("span", { class: "badge " + s.state }, SMOKE_WORDS[s.state] + ago);
+  return badge(s.state, stateWord(s.state) + ago);
 }
 
 // Rows speak plainly: the first clause only. The full catalog text rides along
@@ -654,7 +653,7 @@ export async function coverage({ query }) {
     listEl.replaceChildren(...[...rows.slice(0, 300).map((s) => h("a", {
       class: "item", href: s.subject ? `#/s/${s.id}` : `#/new/${s.type}?name=${encodeURIComponent(s.id)}&id=${encodeURIComponent(s.id)}`,
     }, h("div", { class: "grow" }, h("b", {}, human(s.id)), h("small", {}, human(s.type))),
-      s.subject ? h("span", { class: "badge pending" }, "In progress") : h("span", { class: "badge" }, "Start"))),
+      s.subject ? badge("in_progress") : h("span", { class: "badge" }, "Start"))),
     rows.length > 300 ? h("p", { class: "muted" }, `${rows.length - 300} more; search to narrow.`) : null].filter(Boolean));
   }
   // The live beat: slots fill in as subjects are sent to the game, so the
