@@ -209,6 +209,7 @@ items:
 - id: multi-angle-gen
   title: Multi-angle views in one generation
   needs: gpu
+  status: done
   want: >-
     One image generation produces the angles a turnaround needs (for example front, side
     and back) instead of one generation per angle, so the views match each other. The
@@ -233,7 +234,17 @@ items:
     variants, against the guide check's 0.80 bar; one facing in sixteen met the
     full bar), so the views cannot yet be trusted to share the guide's geometry.
     That gap is issue #289; this item closes when a redraw route meets the guide
-    check's grade on real mesh guides.
+    check's grade on real mesh guides. Done 2026-12-07 (issue #289): a redraw
+    route meets the grade — and the gap was the run's words, not the model's
+    conditioning. The action read its prompt only from the step's stored panel
+    override, so the proof's per-facing job prompts were silently dropped and
+    no run's words named the facing; with that fixed (a job's prompt honoured,
+    the facing always spoken, and the redraw instruction as the run's body
+    when nobody supplied words), the shipped Z-Image Turbo route passes all
+    four facings of the real mesh subject on the first try through the action
+    — IoU 0.91–0.97 with descriptive words, 0.88–0.98 with none — and the
+    action's best-of-3 loop stands behind any single try. Full record:
+    docs/design/guide-redraw.md.
   milestone: M5
   roadmap_only: true
 - id: guide-redraw
@@ -301,6 +312,9 @@ items:
     better drawing kept. Still open elsewhere, as designed: multi-angle-gen
     closes when real guide renders from the 3D route feed this workflow for
     a subject's facings end to end, and flatanim/i2v ride it in M7.
+    Postscript 2026-12-07: multi-angle-gen has since closed (issue #289 —
+    the adherence gap was the run's words, not the conditioning; see that
+    item's record).
   milestone: M5
   roadmap_only: true
 - id: cutout-rig
