@@ -119,17 +119,20 @@ def wait_for_idle(client, wait_s: float, progress) -> bool:
 # ---- what was asked: the request record ------------------------------------------------
 # A kept output can only be judged against the request that produced it, so
 # every run records what was actually sent — from the run driver's Plan (the
-# composed prompt, verbatim, and the settings that reached the workflow) or,
-# for an action, from the job result's `used` entries (the handler's own
-# record of the same facts). Nothing here reads a recipe or a workflow file
-# after the fact: if it was not captured at send time, it is not recorded.
+# prompt the filled workflow actually held, read back from the graph at plan
+# time, and the settings that reached the workflow) or, for an action, from
+# the job result's `used` entries (the handler's own record of the same
+# facts). Nothing here reads a recipe or a workflow file after the fact: if
+# it was not captured at send time, it is not recorded.
 
 def _request_from_plan(case, plan) -> dict:
     used = plan.used or {}
+    sent = plan.sent or {}
     size = None
     if used.get("width") is not None and used.get("height") is not None:
         size = [used["width"], used["height"]]
-    return {"prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
+    return {"prompt": sent.get("prompt", plan.composed.get("prompt")),
+            "negative": sent.get("negative", plan.composed.get("negative")),
             "seed": used.get("seed"), "size": size,
             "workflow": plan.workflow.get("id"),
             "models": list((plan.workflow.get("models") or {}).get("files") or []),
