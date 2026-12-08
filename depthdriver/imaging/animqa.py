@@ -31,8 +31,8 @@ The checks, over an ordered set of same-size frames:
   reported for a person to judge.
 * **Collage / grid** — a frame that is itself a grid of pictures (the
   contact-sheet failure shape) is detected by its separator lines:
-  straight, background-flat lines spanning the frame at regular fractions,
-  with different content on either side.
+  straight, near-uniform lines spanning the frame at regular fractions,
+  with silhouette in every cell the lines make.
 * **Gameplay-scale readability** — each frame is downscaled to the sizes
   it will actually be played at (64 and 128 px) and re-measured there:
   silhouette survival and contrast retention. Mushy art that looks fine at
@@ -82,10 +82,10 @@ MIN_STEP_IOU = 0.25
 ISLAND_MIN_PX = 6
 ISLAND_MAX_SHARE = 0.03
 # Collage: a separator line is at least this uniform (share of its pixels
-# at the line's own modal colour) with at least this mean colour step
-# across it (0-255 per channel) before it reads as a grid seam.
+# at the line's own modal colour), and every cell the grid makes holds at
+# least this share of silhouette, before the frame reads as a grid.
 GRID_MIN_UNIFORMITY = 0.92
-GRID_MIN_CONTRAST = 10.0
+GRID_MIN_CELL_SHARE = 0.01
 # Readability at game size: the downscaled silhouette share stays within
 # this multiple of the native share, and the contrast (luma spread inside
 # the silhouette's box) keeps at least this share of its native value.
@@ -401,36 +401,36 @@ def _line_stats(line: np.ndarray) -> tuple[float, float]:
 def _grid_of(arr: np.ndarray) -> tuple[int, int] | None:
     """The (cols, rows) grid a frame is divided into, if it is one: every
     internal seam at the grid's regular fractions must be a straight,
-    near-uniform line with a real colour step across it. Candidates are
+    near-uniform line (a separator or a background gap), and every cell
+    must hold silhouette — a lone centred figure fails the second test
+    wherever a seam line happens to cross only background, and fails the
+    first wherever a seam would have to cross the figure. Candidates are
     tried strongest first (fewest cells), so a 2x2 sheet is named 2x2,
     not also 4x4."""
-    rgb = arr[..., :3].astype(np.float64)
+    rgb = arr[..., :3]
     h, w = rgb.shape[:2]
+    mask = _mask_of(arr)
     for cols, rows in ((2, 2), (2, 1), (1, 2), (3, 3), (3, 1), (1, 3), (4, 4)):
         seams_ok = True
         for k in range(1, cols):
             x = round(k * w / cols)
-            if x < 2 or x > w - 3:
-                seams_ok = False
-                break
-            uniformity, _mode = _line_stats(rgb[:, x])
-            step = float(np.abs(rgb[:, x - 2:x] - rgb[:, x + 1:x + 3]).mean())
-            if uniformity < GRID_MIN_UNIFORMITY or step < GRID_MIN_CONTRAST:
+            if _line_stats(rgb[:, x])[0] < GRID_MIN_UNIFORMITY:
                 seams_ok = False
                 break
         if not seams_ok:
             continue
         for k in range(1, rows):
             y = round(k * h / rows)
-            if y < 2 or y > h - 3:
+            if _line_stats(rgb[y, :])[0] < GRID_MIN_UNIFORMITY:
                 seams_ok = False
                 break
-            uniformity, _mode = _line_stats(rgb[y, :])
-            step = float(np.abs(rgb[y - 2:y] - rgb[y + 1:y + 3]).mean())
-            if uniformity < GRID_MIN_UNIFORMITY or step < GRID_MIN_CONTRAST:
-                seams_ok = False
-                break
-        if seams_ok:
+        if not seams_ok:
+            continue
+        cells_ok = all(
+            float(mask[r * h // rows:(r + 1) * h // rows,
+                       c * w // cols:(c + 1) * w // cols].mean()) >= GRID_MIN_CELL_SHARE
+            for r in range(rows) for c in range(cols))
+        if cells_ok:
             return cols, rows
     return None
 
@@ -453,14 +453,29 @@ def check_collage(frames) -> dict:
 
 # ---------------------------------------------------------------- readability
 
+def _interior(mask: np.ndarray) -> np.ndarray:
+    """A mask eroded by one pixel (4-neighbour): the figure's interior,
+    without the boundary ring where a downscale blends figure into
+    background. Falls back to the mask itself when erosion empties it
+    (a figure only a pixel or two wide has no interior to speak of)."""
+    eroded = mask.copy()
+    eroded[1:] &= mask[:-1]
+    eroded[:-1] &= mask[1:]
+    eroded[:, 1:] &= mask[:, :-1]
+    eroded[:, :-1] &= mask[:, 1:]
+    return eroded if eroded.any() else mask
+
+
 def _contrast(arr: np.ndarray, mask: np.ndarray) -> float:
-    """The luma spread (std, 0-255) inside the silhouette's bounding box."""
-    ys, xs = np.nonzero(mask)
-    if not len(xs):
+    """The luma spread (std, 0-255) across the figure's interior pixels —
+    its internal contrast, kept apart from the figure/background step,
+    which survives any downscale and would hide the mush this check
+    looks for."""
+    inside = _interior(mask)
+    if not inside.any():
         return 0.0
-    box = arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    luma = box[..., :3].astype(np.float64) @ np.array([0.30, 0.59, 0.11])
-    return float(luma.std())
+    luma = arr[..., :3].astype(np.float64) @ np.array([0.30, 0.59, 0.11])
+    return float(luma[inside].std())
 
 
 def check_readability(frames, *, sizes=GAME_SIZES) -> dict:
@@ -478,8 +493,11 @@ def check_readability(frames, *, sizes=GAME_SIZES) -> dict:
             mask = _mask_of(arr)
             native_share = float(mask.mean())
             scale = size / max(arr.shape[:2])
+            # BOX is the exact area average — what a pixel at game size
+            # actually shows — so detail finer than the output grid is
+            # measured by what it averages to, not by aliasing luck.
             small = im.resize((max(1, round(arr.shape[1] * scale)),
-                               max(1, round(arr.shape[0] * scale))), Image.BILINEAR)
+                               max(1, round(arr.shape[0] * scale))), Image.BOX)
             small_arr = np.asarray(small)
             small_mask = _mask_of(small_arr)
             small_share = float(small_mask.mean())
