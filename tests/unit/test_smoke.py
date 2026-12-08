@@ -1230,6 +1230,207 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIsNone(row["ask"])
 
 
+class TerritoryCaseTests(unittest.TestCase):
+    """Territory cases (issue #353): an action may carry further cases on
+    other types and steps, with ids of their own —
+    `action:<name>@<type>/<step>` — beside the action's own case, whose
+    plain id `action:<name>` never changes. The first territory case is
+    generate on the customization type's piece step, the case PR #329 had
+    to land without: identity was one case per action, and a second
+    generate declaration would have shared `action:generate`'s ledger
+    entry with a different fingerprint, each reading the other's runs as
+    stale.
+
+    The migration discipline is the point: the laptop's ledger holds
+    entries under the pre-extension ids and fingerprints, and those
+    entries must keep meaning what they mean. The pins below were
+    recorded from the derivation at origin/main the moment before the
+    extension landed (aefbf52) — if a future change renames a case or
+    moves an action case's fingerprint, these tests fail, which is the
+    moment to stop and think about the ledger, not to update the pins.
+    """
+
+    PIECE_ID = "action:generate@customization/piece"
+
+    # Every case id the pre-extension derivation produced.
+    BASELINE_IDS = (
+        'action:body', 'action:correct', 'action:cutout',
+        'action:flatanim', 'action:frame', 'action:generate',
+        'action:i2v', 'action:icon', 'action:lone-cleanup',
+        'action:majority-vote', 'action:material-maps', 'action:normal-map',
+        'action:outline', 'action:palette-snap', 'action:pixel',
+        'action:preview', 'action:proportion', 'action:shade-steps',
+        'action:smooth', 'action:sound', 'action:tile',
+        'action:unfake', 'action:variant', 'action:wang',
+        'workflow:ace-step-1.5-turbo', 'workflow:direct3d-v3-1536', 'workflow:flux3-klein',
+        'workflow:flux3-klein-edit', 'workflow:frames-2d', 'workflow:guide-redraw',
+        'workflow:hi3d-int8', 'workflow:hunyuan-2.0-mv', 'workflow:hunyuan-2.0-mv-turbo',
+        'workflow:hunyuan-2.1', 'workflow:klein-base-4b', 'workflow:klein-base-4b-edit',
+        'workflow:krea2-turbo', 'workflow:krea2-turbo-edit', 'workflow:pixal3d-mv',
+        'workflow:proportion-fix', 'workflow:qwen-bf16', 'workflow:qwen-bf16-edit',
+        'workflow:qwen-int8', 'workflow:qwen-int8-edit', 'workflow:qwen3-vl-int8',
+        'workflow:sam3-segment', 'workflow:scunet-denoise', 'workflow:sd15',
+        'workflow:sd15-edit', 'workflow:sd3', 'workflow:sd3-edit',
+        'workflow:sdxl', 'workflow:sdxl-edit', 'workflow:sdxl-turbo',
+        'workflow:stable-audio-3', 'workflow:tile-seamless', 'workflow:wan2.2-ti2v-5b',
+        'workflow:wang-masked-edit', 'workflow:zimage-turbo', 'workflow:zimage-turbo-edit',
+    )
+
+    # The pre-extension fingerprint of every action case: an entry the
+    # laptop recorded under one of these must still read fresh.
+    BASELINE_ACTION_FINGERPRINTS = {
+        'action:generate': '943429d36711febf',
+        'action:icon': '779d78df55425db6',
+        'action:variant': 'dab70f8a3803c34d',
+        'action:tile': '162b69a438890bc7',
+        'action:wang': 'f0983764a27ad01b',
+        'action:body': '9ca6bfb45848412f',
+        'action:sound': 'a2d77bc4d557645d',
+        'action:preview': '8d5374cb1c94f76a',
+        'action:smooth': '5a2eadd6bf01ab71',
+        'action:flatanim': '5d6e9f94d367e269',
+        'action:cutout': '7bf33172c3e571f1',
+        'action:i2v': '624b45f627a31d0f',
+        'action:pixel': '35cfa77acbc1de84',
+        'action:frame': 'e816f503a78c0af5',
+        'action:majority-vote': 'f5cf8384ff5261f8',
+        'action:palette-snap': 'f19c2455ef2634cb',
+        'action:unfake': '9f5e4d09c3940c36',
+        'action:lone-cleanup': 'f8954eaf90e1471f',
+        'action:outline': '5ff860b9567ff62f',
+        'action:shade-steps': 'fd53a22e3970c936',
+        'action:normal-map': 'cef6d206aea17735',
+        'action:material-maps': '9e680204770660f4',
+        'action:correct': '279f5e118d1f158b',
+        'action:proportion': '86e8145998b70ec0',
+    }
+
+    def setUp(self):
+        self.cases = cases_mod.derive_cases()
+        self.by_id = {c.id: c for c in self.cases}
+
+    def _entry(self, fingerprint, verdict="pass", with_request=True):
+        entry = {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": verdict, "seconds": 12.5,
+                 "vram_mib": 8000, "fingerprint": fingerprint, "measurements": {},
+                 "problems": [], "notProven": []}
+        if with_request:
+            entry["request"] = {"prompt": "a brass compass", "negative": None,
+                                "seed": 4242, "size": [512, 512],
+                                "workflow": "klein-base-4b", "models": [], "settings": {}}
+        return entry
+
+    def test_the_piece_case_derives_with_its_territory_id(self):
+        piece = self.by_id[self.PIECE_ID]
+        self.assertEqual(piece.kind, "action")
+        self.assertEqual(piece.run["action"], "generate")
+        self.assertEqual(piece.run["type"], "customization")
+        self.assertEqual(piece.run["step"], "piece")
+        self.assertEqual(piece.judge, "picture")
+        self.assertIn("customization / piece", piece.label)
+        # The action's own case is untouched by the second declaration.
+        own = self.by_id["action:generate"]
+        self.assertEqual(own.run["type"], "item")
+        self.assertEqual(own.run["step"], "art")
+        # Lookup: the bare name is the action's own case; the territory is
+        # reached by its qualified name or its full id.
+        self.assertIs(cases_mod.case_by_id(self.cases, "generate"), own)
+        self.assertIs(cases_mod.case_by_id(self.cases, "generate@customization/piece"), piece)
+        self.assertIs(cases_mod.case_by_id(self.cases, self.PIECE_ID), piece)
+
+    def test_existing_ids_and_action_fingerprints_are_unchanged(self):
+        """The migration pin: every pre-extension case still derives,
+        under the same id, and every action case keeps the fingerprint
+        its recorded entries carry — so no entry on the laptop changed
+        meaning when the extension landed."""
+        for case_id in self.BASELINE_IDS:
+            self.assertIn(case_id, self.by_id, case_id)
+        for case_id, fingerprint in self.BASELINE_ACTION_FINGERPRINTS.items():
+            self.assertEqual(self.by_id[case_id].fingerprint, fingerprint, case_id)
+        # And the extension added exactly one case.
+        self.assertEqual(sorted(set(self.by_id) - set(self.BASELINE_IDS)), [self.PIECE_ID])
+
+    def test_a_real_shaped_ledger_reads_the_same_states(self):
+        """Entries recorded by the pre-extension code — keyed by the old
+        ids, carrying the old fingerprints — read through the new
+        coverage with exactly the states they had: a pass is a pass, a
+        fail is a fail, an entry under an older shape is stale, a pass
+        with no prompt on record is owed its redo. The territory case,
+        which no old ledger can hold an entry for, reads never run; and
+        when its own entry arrives, neither the action's row nor the
+        headline counts move."""
+        fp = self.BASELINE_ACTION_FINGERPRINTS
+        klein = self.by_id["workflow:klein-base-4b"]
+        entries = {
+            "action:generate": self._entry(fp["action:generate"], "pass"),
+            "action:tile": self._entry(fp["action:tile"], "fail"),
+            "action:sound": self._entry(fp["action:sound"], "unjudged"),
+            "action:pixel": self._entry(fp["action:pixel"], "pass", with_request=False),
+            "action:frame": self._entry("recorded-under-an-older-shape", "pass"),
+            "workflow:klein-base-4b": self._entry(klein.fingerprint, "pass"),
+        }
+        doc = {"schema": ledger_mod.SCHEMA, "cases": dict(entries)}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        states = cov["cases"]
+        self.assertEqual(states["action:generate"], "pass")
+        self.assertEqual(states["action:tile"], "fail")
+        self.assertEqual(states["action:sound"], "unjudged")
+        self.assertEqual(states["action:pixel"], "no-prompt")
+        self.assertEqual(states["action:frame"], "stale")
+        self.assertEqual(states["workflow:klein-base-4b"], "pass")
+        self.assertEqual(states[self.PIECE_ID], "never")
+        generate_row = next(r for r in cov["actions"] if r["id"] == "generate")
+        self.assertEqual(generate_row["case"], "action:generate")
+        self.assertEqual(generate_row["state"], "pass")
+        territory_row = next(r for r in cov["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(territory_row["state"], "never")
+        self.assertEqual(territory_row["action"], "generate")
+        self.assertEqual(territory_row["type"], "customization")
+        self.assertEqual(territory_row["step"], "piece")
+        self.assertEqual(cov["counts"]["pass"], 2)
+        self.assertEqual(cov["counts"]["fail"], 1)
+        # The territory case's own entry arrives: its row reads the new
+        # state, and nothing else in the report moves.
+        piece = self.by_id[self.PIECE_ID]
+        entries[self.PIECE_ID] = self._entry(piece.fingerprint, "pass")
+        cov2 = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": entries})
+        territory_row2 = next(r for r in cov2["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(territory_row2["state"], "pass")
+        self.assertEqual(cov2["counts"], cov["counts"])
+        generate_row2 = next(r for r in cov2["actions"] if r["id"] == "generate")
+        self.assertEqual(generate_row2["state"], "pass")
+        self.assertEqual(generate_row2["entry"]["fingerprint"], fp["action:generate"])
+
+    def test_territory_rows_carry_notes_and_flags(self):
+        notes_doc = {"schema": "dd.smoke-notes/1", "cases": {self.PIECE_ID: [
+            {"id": "n1", "at": "2026-12-07T01:00:00-06:00", "by": None,
+             "text": "the nose sits too low", "flagged": True, "run": None}]}}
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}}, notes_doc)
+        row = next(r for r in cov["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(row["flagged"], 1)
+        self.assertEqual(len(row["notes"]), 1)
+        self.assertEqual(cov["flagged"], 1)
+        text = coverage_mod.render_text(cov)
+        self.assertIn("Territory cases", text)
+        self.assertIn(self.PIECE_ID, text)
+
+    def test_two_declarations_with_one_id_are_refused(self):
+        """Two territory declarations for the same action, type and step
+        would derive one id twice — the ledger would hold one entry for
+        two cases. Derivation refuses, naming the shared id."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "generate", "type": "item", "step": "art"},
+            {"action": "generate", "type": "customization", "step": "piece"},
+            {"action": "generate", "type": "customization", "step": "piece"},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn(self.PIECE_ID, str(caught.exception))
+
+
 class FingerprintPrincipleTests(unittest.TestCase):
     """The staleness principle, pinned component by component (issue #344):
     a case goes stale exactly when what it tests changed. PR #340 pinned
@@ -1835,6 +2036,22 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("action:wang")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
+
+    def test_piece_territory_case_passes_and_ledgers(self):
+        """The first territory case end to end (issue #353): generate on
+        the customization type's piece step — the case PR #329 landed
+        without — runs and records under its own id, and the action's
+        own case gains no entry from its run."""
+        outcome = self._run("action:generate@customization/piece")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:generate@customization/piece"]
+        self.assertEqual(entry["verdict"], "pass")
+        self.assertNotIn("action:generate", doc["cases"])
+        # The recorded ask names the piece the case declares, in the
+        # composed prompt — not the walk's field filler.
+        self.assertIn("straight nose", entry["request"]["prompt"])
 
     def test_edit_case_records_the_card_it_was_given(self):
         outcome = self._run("workflow:qwen-int8-edit")

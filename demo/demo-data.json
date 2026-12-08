@@ -9606,6 +9606,7 @@
       "action:flatanim": "never",
       "action:frame": "never",
       "action:generate": "never",
+      "action:generate@customization/piece": "never",
       "action:i2v": "never",
       "action:icon": "never",
       "action:lone-cleanup": "never",
@@ -10055,6 +10056,23 @@
     ],
     "simulated": true,
     "skip_reasons": {},
+    "territory": [
+      {
+        "action": "generate",
+        "ask": null,
+        "case": "action:generate@customization/piece",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "action:generate@customization/piece",
+        "label": "Make pictures (studio action, customization / piece)",
+        "notes": [],
+        "state": "never",
+        "step": "piece",
+        "type": "customization"
+      }
+    ],
     "total": 74,
     "vl_flagged": 0,
     "workflows": [

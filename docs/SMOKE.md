@@ -165,6 +165,19 @@ Cases come from the catalogs, so coverage is automatic:
   Two cases cover handlers no workflow case reaches: flatanim (its strip ask
   is the handler's own composition, not the frames workflow's) and i2v (the
   video-seed preparation).
+- **An action may carry territory cases.** The first declaration for an
+  action is the action's own case, with the id `action:<name>`. A later
+  declaration for the same action — the same action exercised on another
+  type or step — is a territory case, with the id
+  `action:<name>@<type>/<step>` and a ledger entry of its own. (The first
+  territory case is generate on the customization type's piece step,
+  `action:generate@customization/piece`.) The action's own case keeps the
+  plain id however many territory cases follow, so a ledger entry recorded
+  under an existing id keeps meaning what it meant; two declarations that
+  would derive the same id are refused at derivation. On the command line
+  a territory case is named by its qualified name
+  (`dd smoke generate@customization/piece`); the bare action name is the
+  action's own case, as it always was.
 - **The programmatic picture operations get cases of their own** — pixel,
   frame, majority-vote, palette-snap, unfake, lone-cleanup, outline,
   shade-steps, normal-map, correct and proportion. Each feeds a picture
@@ -253,7 +266,13 @@ as it was (the principle is pinned per component in
 `tests/unit/test_smoke.py`, `FingerprintPrincipleTests`). `dd smoke --coverage` (and the MCP
 `smoke_coverage` tool) report, per workflow, per action and per model:
 covered, failed, unjudged, stale, never run, or no case — so implementing a
-new model and seeing exactly what is untested is the same screen.
+new model and seeing exactly what is untested is the same screen. Territory
+cases are reported as their own rows (in the text report, the studio page's
+Territory cases category, and the coverage `cases` map), with their own
+states, entries and notes; an action's own row always reads its own case,
+and the headline counts count workflows and actions exactly as they did
+before territory cases existed — a territory case is extra proof for an
+action already counted, not another unit in the total.
 
 One more state: **prompt not recorded — redo queued**. A run also records
 what was asked (see "Kept outputs"), and a fresh entry without that record
