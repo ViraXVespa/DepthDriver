@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://ddtbprev01" path="res://dd_testbed/dd_preview_stage.gd" id="1"]
+
+[node name="DDPreviewStage" type="Node2D"]
+script = ExtResource("1")

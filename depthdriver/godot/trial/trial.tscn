@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://ddtrialmain1" path="res://dd_trial/dd_trial.gd" id="1"]
+
+[node name="DDTrial" type="Node2D"]
+script = ExtResource("1")

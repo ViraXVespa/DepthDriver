@@ -47,6 +47,13 @@ same list the paperdoll acceptance checklist names:
   outside the export, a malformed export document — each is a
   plain-words problem, never a placeholder and never a silent
   skip.
+- **A change, filmed in the game.** `preview_stage.tscn` /
+  `DDPreviewStage` shows one subject on the stage while Godot's
+  movie writer records it. DepthDriver's preview run drives it:
+  a copy of the game is packed with the subject's fresh export
+  and the changed picture as its art, and the film comes back to
+  the studio. The camera pushes in slowly, so the film shows the
+  subject alive in the engine, not a still of it.
 
 ## The pieces
 
@@ -54,6 +61,7 @@ same list the paperdoll acceptance checklist names:
 |---|---|
 | `dd_export_loader.gd` | A small reader for a DepthDriver export folder (the contract in DepthDriver's `docs/EXPORT.md`). Corruption and incompleteness are reported apart, in plain words. A game with its own export reader can skip this class and feed the same dictionaries to the scenes from its own reader. |
 | `dd_subject_stage.gd` + `subject_stage.tscn` | One subject on a stage, at its exported size. |
+| `dd_preview_stage.gd` + `preview_stage.tscn` | One subject on the stage, filmed: the preview run's scene (subject, view, export and art folders as user arguments). |
 | `dd_paperdoll.gd` | The assembly described above; `describe()` reads the built nodes back into a canonical dictionary for comparison. |
 | `dd_testbed.gd` + `testbed.tscn` | The interactive scene: subject buttons for the stage, per-slot variant cycling, record save/load. |
 | `dd_self_check.gd` + `self_check.tscn` | A headless pass over every surface above against the bundled sample. Prints one line per check, then `TESTBED OK`, and quits with a matching exit code. |

@@ -130,6 +130,7 @@ class ShippedTestbedTests(unittest.TestCase):
     def test_core_files_ship(self):
         for rel in ("README.md", "dd_export_loader.gd", "dd_paperdoll.gd",
                     "dd_subject_stage.gd", "dd_testbed.gd", "dd_self_check.gd",
+                    "dd_preview_stage.gd", "preview_stage.tscn",
                     "subject_stage.tscn", "testbed.tscn", "self_check.tscn",
                     "sample/record.json", "sample/export/index.json",
                     "sample/export/data.json",
