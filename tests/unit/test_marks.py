@@ -158,9 +158,9 @@ class Marks(unittest.TestCase):
         self.assertIn("### Needs a GPU / ComfyUI (34)", untested)
         self.assertNotIn("### No hardware needed", untested)
         spec_sec = text[text.index("## Open spec items"):]
-        # preview-v2 was the fixture's one visible open spec item; Vira removed
-        # it from the roadmap on 2026-12-07 (its code merged in PR #271, its
-        # live proof deferred past the WDB checklist), so the section is empty.
+        # preview-v2 was the fixture's one visible open spec item; it was
+        # removed from the roadmap on 2026-12-07 (its code merged in PR #271,
+        # its live proof deferred), so the section is empty.
         self.assertIn("## Open spec items (0)", spec_sec)
         self.assertNotIn("preview-v2", spec_sec)
 
