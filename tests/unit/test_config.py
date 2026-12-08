@@ -323,18 +323,20 @@ class Catalogs(unittest.TestCase):
         self.assertEqual(heads, plan + (["Not scheduled"] if "Not scheduled" in heads else []))
         # M10 has no work left (normal-maps, its last open item, is done), so it gets
         # no group. M3 has no work left either (reference-tools, its last open item,
-        # is done), so it gets no group and M4's telemetry leads the remaining list.
+        # is done), so it gets no group. M4's telemetry has left the list too (the
+        # opt-in client shipped), so M4's benchmarks leads what remains.
         # scunet-denoise is done and its workflow saved, and starter-model
         # is done (Klein picked, 2026-12-07), so both have left the remaining list
         # entirely. studio-drivers has left it too: preview was the last unwired
         # action, so every studio action is wired now.
         self.assertNotIn("### M10", rest)
         self.assertNotIn("### M3", rest)
-        self.assertTrue(rows[0].startswith("1. **Opt-in anonymous telemetry (far future, after benchmarks)**"), rows[0])
+        self.assertTrue(rows[0].startswith("1. **Benchmarks for model setups**"), rows[0])
         self.assertNotIn("(`scunet-denoise`", rest)
         self.assertNotIn("(`starter-model`", rest)
         self.assertNotIn("(`studio-drivers`", rest)
         self.assertNotIn("(`reference-tools`", rest)
+        self.assertNotIn("(`telemetry`", rest)
 
     def test_roadmap_orders_unscheduled_items_high_first(self):
         import re
