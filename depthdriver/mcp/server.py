@@ -326,6 +326,13 @@ def _data_tools() -> list[_Tool]:
               lambda s, a: tag_pool(s.backend.store, a["type"], a["id"])),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",
               _args(), _h_export_data),
+        _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
+              _args(name=_opt(_str("the dataset's name (default: its trigger word)")),
+                    out=_opt(_str("the dataset folder (default: depthdriver/datasets/<name> in the game)")),
+                    resolution=_opt(_int("the largest square size: 512, 768 or 1024 (default 1024)")),
+                    trigger=_opt(_str("the trigger word that begins every caption (default: <game>_style)")),
+                    no_trigger=_opt(_bool("no trigger word in the captions"))),
+              _h_export_dataset),
     ]
 
 
@@ -371,6 +378,19 @@ def _h_export_data(server: "Server", args: dict) -> dict:
     server._need_write()
     path, doc = write_data_export(server.backend.store)
     return {"path": str(path), "subjects": len(doc["subjects"])}
+
+
+def _h_export_dataset(server: "Server", args: dict) -> dict:
+    server._need_write()
+    from pathlib import Path
+
+    from depthdriver.data.dataset import write_dataset
+    folder, doc = write_dataset(server.backend.store,
+                                Path(args["out"]) if args.get("out") else None,
+                                name=args.get("name"), resolution=args.get("resolution") or 1024,
+                                trigger=args.get("trigger"), no_trigger=bool(args.get("no_trigger")))
+    return {"path": str(folder), "pictures": len(doc["entries"]), "left_out": len(doc["excluded"]),
+            "trigger": doc["trigger"]}
 
 
 def _catalog_tools() -> list[_Tool]:
