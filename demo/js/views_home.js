@@ -173,11 +173,13 @@ async function homeContent() {
     h("div", { class: "home-side" },
       byRecent.length ? [h("h2", {}, "Your work"),
         h("div", { class: "gallery" }, byRecent.map((s) => workCard(s, docs.get(s.id))))] : null,
-      list.length
-        ? h("a", { class: "item start-row", href: "#/start" },
-            h("div", { class: "grow" }, h("b", {}, "Start something new"),
-              h("small", {}, `${app.info.types.length} kinds of thing — pick one to begin`)))
-        : null));
+      // The start row is Home's standard furniture (§7.1): it stands in
+      // every state, empty game included — the welcome card's button is
+      // the primary action there, and this row is the same door, stated
+      // the same way as everywhere else.
+      h("a", { class: "item start-row", href: "#/start" },
+        h("div", { class: "grow" }, h("b", {}, "Start something new"),
+          h("small", {}, `${app.info.types.length} kinds of thing — pick one to begin`)))));
   return node;
 }
 

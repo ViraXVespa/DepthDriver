@@ -253,7 +253,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".tabs a[data-tab='bench']").count() == 0
         assert pg.locator(".tabs a[data-tab='verify']").count() == 0
         assert pg.locator(".tabs a[data-tab='coverage']").count() == 0
-        assert tabs_one_row(pg)
+        assert_tabs_one_row(pg)
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
@@ -636,7 +636,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pool = r.api("/data/lore/the-fall/tags")[1]
         assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
         pg.locator("details.door[data-door='links'] > summary").click()
-        form = pg.locator("details:has(summary:has-text('Link to something'))")
+        form = pg.locator("details:has(> summary:has-text('Link to something'))")
         form.locator("summary").click()
         form.locator("select").nth(0).select_option(label="Describes")
         form.locator("select").nth(1).select_option(label=f"Test Subject ({deep})")
