@@ -994,7 +994,7 @@
   // spec sections never depend on marks, so they stay as snapshotted.
   function buildList() {
     var snap = S.build;
-    var counts = { working: 0, broken: 0, untested: 0, missing: 0, unwired: 0 };
+    var counts = { working: 0, broken: 0, unmarked: 0, missing: 0, unwired: 0 };
     var broken = [];
     var untested = [];
     var missing = [];
@@ -1004,8 +1004,8 @@
     function noteRow(row, mark) {
       return Object.assign({}, row, { state: mark.state || "untested", notes: mark.notes || [] });
     }
-    // Workflow rows: the snapshot's untested + missing sections hold them all.
-    ["untested", "missing"].forEach(function (secId) {
+    // Workflow rows: the snapshot's unmarked + missing sections hold them all.
+    ["unmarked", "missing"].forEach(function (secId) {
       (snap.sections.filter(function (s) { return s.id === secId; })[0] || { rows: [] }).rows.forEach(function (row) {
         var state = stateOf(row);
         var setup = (S.info.registry.setups || {})[row.key] || {};
@@ -1047,7 +1047,7 @@
       });
     });
     counts.broken = broken.length;
-    counts.untested = untested.length;
+    counts.unmarked = untested.length;
     counts.missing = missing.length;
     counts.unwired = ((snap.counts || {}).unwired) || 0;
     // The hardware subgroups, recomputed for the re-bucketed sections (the
@@ -1062,7 +1062,7 @@
     }
     var sections = snap.sections.map(function (sec) {
       if (sec.id === "broken") return Object.assign({}, sec, { rows: broken, groups: groupsOf(broken) });
-      if (sec.id === "untested") return Object.assign({}, sec, { rows: untested, groups: groupsOf(untested) });
+      if (sec.id === "unmarked") return Object.assign({}, sec, { rows: untested, groups: groupsOf(untested) });
       if (sec.id === "missing") return Object.assign({}, sec, { rows: missing, groups: groupsOf(missing) });
       if (sec.id === "notes") return Object.assign({}, sec, { rows: notes, groups: groupsOf(notes) });
       return sec;

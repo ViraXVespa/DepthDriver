@@ -11,6 +11,7 @@ import { missingMessage } from "./form_plan.js";
 import {
   actionLabel, details, gateText, guarded, human, loadSubject, MAP_WORD, notReady, PICTURE_STATE, pictureName, techRows, VIEW_WORD,
 } from "./subject_ui.js";
+import { badge } from "./states.js";
 
 const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
 const picHref = (sid, step, path) => (step ? `#/s/${sid}/step/${step}/pic?path=${encodeURIComponent(path)}` : `#/s/${sid}/pic?path=${encodeURIComponent(path)}`);
@@ -71,7 +72,7 @@ export async function picture({ params, query }) {
   const approvedN = pics.filter((x) => x.state === "approved").length;
   const toGo = pics.filter((x) => x.state === "pending").length;
   const node = h("div", { class: "pic-screen" },
-    h("div", { class: "row between" }, h("span", { class: "badge " + pic.state }, PICTURE_STATE[pic.state]), h("span", { class: "small muted" }, `${idx + 1} of ${pics.length}`)),
+    h("div", { class: "row between" }, badge(pic.state, PICTURE_STATE[pic.state]), h("span", { class: "small muted" }, `${idx + 1} of ${pics.length}`)),
     pic.clip ? h("p", {}, h("b", {}, "Animation: "), human(pic.clip)) : null,
     pic.map ? h("p", {}, h("b", {}, "Material map: "), MAP_WORD[pic.map] || pic.map) : null,
     pics.length > 1 ? h("div", { class: "pic-progress" },

@@ -144,6 +144,60 @@ def main() -> int:
 
             r.step("home renders with demo subjects and the practice banner", home)
 
+            def chrome() -> None:
+                # The chrome invariants (rebuild design §13 rules 1, 2, 8):
+                # the menu shows the whole map with the current place
+                # marked; section landings have no back button; the menu
+                # and bug buttons meet the 44px tap floor; the banner
+                # carries the design's exact words; the ticker is absent
+                # in practice mode (the banner owns that fact).
+                go("/#/")
+                pg.get_by_text("Sim Hero", exact=False).first.wait_for()
+                assert pg.locator("#sim-banner").inner_text().strip() == "Practice mode — nothing here is real."
+                assert not pg.locator("#back").is_visible(), "back button on a section landing"
+                assert not pg.locator("#comfy-ticker").is_visible(), "ticker visible in practice mode"
+                for sel in ("#menu-btn", "#feedback-btn"):
+                    box = pg.locator(sel).bounding_box()
+                    assert box and box["height"] >= 44 and box["width"] >= 44, f"{sel} under the tap floor: {box}"
+                pg.locator("#menu-btn").click()
+                labels = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()]
+                assert labels == ["Home", "Build", "Smoke", "Verify", "Coverage",
+                                  "Benchmarks", "Model setups", "Jobs", "Feedback"], labels
+                marked = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()
+                          if "on" in (a.get_attribute("class") or "")]
+                assert marked == ["Home"], marked
+                for a in pg.locator("#menu a").all():
+                    assert a.bounding_box()["height"] >= 48, "menu row under 48px"
+                pg.locator("#menu a[data-menu='smoke']").click()
+                pg.get_by_text("covered by a passing run", exact=False).first.wait_for()
+                assert "on" in (pg.locator(".tabs a[data-tab='smoke']").get_attribute("class") or "")
+                pg.locator("#menu-btn").click()
+                marked = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()
+                          if "on" in (a.get_attribute("class") or "")]
+                assert marked == ["Smoke"], marked
+                pg.keyboard.press("Escape")
+                r.check(pg, "chrome")
+
+            r.step("chrome: whole-map menu, current place marked, tap floors", chrome)
+
+            def bench() -> None:
+                # The Benchmarks page must render its designed states in
+                # the demo, never a raw router error (design §9, C6), and
+                # a run must land on scores.
+                go("/#/bench")
+                pg.get_by_text("Run a batch", exact=False).first.wait_for()
+                text = pg.locator("#view").inner_text()
+                assert "no route" not in text and "Something went wrong" not in text, text[:200]
+                pg.get_by_role("button", name="Run the batch").click()
+                pg.get_by_text("accuracy", exact=False).first.wait_for()
+                r.check(pg, "bench")
+                # Later steps assume the browser is on Home (the suite's
+                # standing convention), so leave it there.
+                go("/#/")
+                pg.get_by_text("Sim Hero", exact=False).first.wait_for()
+
+            r.step("benchmarks: page renders and a run produces scores", bench)
+
             def subject() -> None:
                 pg.get_by_text("Sim Hero", exact=True).first.click()
                 pg.locator('a[href="#/s/sim-hero/step/body"]').first.wait_for()

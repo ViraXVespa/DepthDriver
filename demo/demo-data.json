@@ -1,4 +1,602 @@
 {
+  "bench": {
+    "batch": {
+      "at": "2026-12-06T00:00",
+      "by": null,
+      "fingerprint": "practice",
+      "id": "bench-practice",
+      "machine": "practice",
+      "profile": "16gb",
+      "seeds": [
+        101,
+        202,
+        303
+      ],
+      "setups": {
+        "klein-base-4b": {
+          "make": {
+            "runs": [
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 13.0,
+                "seed": 101,
+                "verdict": "pass",
+                "vram_mib": 8730
+              },
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 16.0,
+                "seed": 202,
+                "verdict": "pass",
+                "vram_mib": 8730
+              },
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 12.0,
+                "seed": 303,
+                "verdict": "pass",
+                "vram_mib": 8730
+              }
+            ],
+            "scores": {
+              "accuracy": 1.0,
+              "consistency": {
+                "accent_retention": 0.9,
+                "off_palette_worst": 0.12
+              },
+              "judged": 3,
+              "median_seconds": 12.0,
+              "passed": 3,
+              "peak_vram_mib": 8730,
+              "runs": 3
+            }
+          },
+          "style": {
+            "runs": [
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 13.0,
+                "seed": 101,
+                "verdict": "pass",
+                "vram_mib": 8730
+              },
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 16.0,
+                "seed": 202,
+                "verdict": "pass",
+                "vram_mib": 8730
+              },
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 12.0,
+                "seed": 303,
+                "verdict": "pass",
+                "vram_mib": 8730
+              }
+            ],
+            "scores": {
+              "accuracy": 1.0,
+              "adherence": 0.61,
+              "judged": 3,
+              "median_seconds": 12.0,
+              "passed": 3,
+              "peak_vram_mib": 8730,
+              "runs": 3
+            }
+          }
+        },
+        "klein-base-4b-edit": {
+          "make": {
+            "runs": [
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 13.0,
+                "seed": 101,
+                "verdict": "pass",
+                "vram_mib": 8730
+              },
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 16.0,
+                "seed": 202,
+                "verdict": "pass",
+                "vram_mib": 8730
+              },
+              {
+                "artifacts": [],
+                "measurements": {
+                  "saturation": 0.42
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 12.0,
+                "seed": 303,
+                "verdict": "pass",
+                "vram_mib": 8730
+              }
+            ],
+            "scores": {
+              "accuracy": 1.0,
+              "judged": 3,
+              "median_seconds": 12.0,
+              "passed": 3,
+              "peak_vram_mib": 8730,
+              "runs": 3
+            }
+          },
+          "tune": {
+            "runs": [
+              {
+                "artifacts": [],
+                "measurements": {
+                  "tune_status": "pass",
+                  "tune_turns": 2
+                },
+                "notProven": [],
+                "problems": [],
+                "request": null,
+                "seconds": 13.0,
+                "seed": 101,
+                "verdict": "pass",
+                "vram_mib": 8730
+              }
+            ],
+            "scores": {
+              "limit": 4,
+              "status": "pass",
+              "turns": 2
+            }
+          }
+        }
+      }
+    },
+    "rows": [
+      {
+        "candidate": "Working",
+        "catalog_est_mib": null,
+        "catalog_mib": 8940,
+        "fit": {
+          "id": "12gb",
+          "label": "12 GB GPU (community)",
+          "vram_gb": 12
+        },
+        "id": "klein-base-4b",
+        "kind": "multi-ref-still",
+        "label": "Picture from a description (Flux 2 Klein)",
+        "tasks": {
+          "make": {
+            "accuracy": 1.0,
+            "consistency": {
+              "accent_retention": 0.9,
+              "off_palette_worst": 0.12
+            },
+            "judged": 3,
+            "median_seconds": 12.0,
+            "passed": 3,
+            "peak_vram_mib": 8730,
+            "runs": 3
+          },
+          "style": {
+            "accuracy": 1.0,
+            "adherence": 0.61,
+            "judged": 3,
+            "median_seconds": 12.0,
+            "passed": 3,
+            "peak_vram_mib": 8730,
+            "runs": 3
+          }
+        }
+      },
+      {
+        "candidate": "Working",
+        "catalog_est_mib": null,
+        "catalog_mib": 8940,
+        "fit": {
+          "id": "12gb",
+          "label": "12 GB GPU (community)",
+          "vram_gb": 12
+        },
+        "id": "klein-base-4b-edit",
+        "kind": "edit",
+        "label": "Change a picture (Flux 2 Klein)",
+        "tasks": {
+          "make": {
+            "accuracy": 1.0,
+            "judged": 3,
+            "median_seconds": 12.0,
+            "passed": 3,
+            "peak_vram_mib": 8730,
+            "runs": 3
+          },
+          "tune": {
+            "limit": 4,
+            "status": "pass",
+            "turns": 2
+          }
+        }
+      }
+    ],
+    "run": {
+      "batch": null,
+      "error": null,
+      "lines": [],
+      "running": false
+    },
+    "setups": [
+      {
+        "excluded": null,
+        "id": "qwen-int8",
+        "kind": "still",
+        "label": "Picture from a description (Qwen Image)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "qwen-int8-edit",
+        "kind": "edit",
+        "label": "Change a picture (Qwen Image)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "qwen-bf16",
+        "kind": "still",
+        "label": "Picture from a description (Qwen Image, full size)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "qwen-bf16-edit",
+        "kind": "edit",
+        "label": "Change a picture (Qwen Image, full size)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "klein-base-4b",
+        "kind": "multi-ref-still",
+        "label": "Picture from a description (Flux 2 Klein)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "klein-base-4b-edit",
+        "kind": "edit",
+        "label": "Change a picture (Flux 2 Klein)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "flux3-klein",
+        "kind": "still",
+        "label": "Picture from a description (Flux 3 Klein)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "flux3-klein-edit",
+        "kind": "edit",
+        "label": "Change a picture (Flux 3 Klein)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "zimage-turbo",
+        "kind": "still",
+        "label": "Picture from a description (Z-Image Turbo)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "zimage-turbo-edit",
+        "kind": "edit",
+        "label": "Change a picture (Z-Image Turbo)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "krea2-turbo",
+        "kind": "multi-ref-still",
+        "label": "Picture from a description (Krea 2 Turbo)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "krea2-turbo-edit",
+        "kind": "edit",
+        "label": "Change a picture (Krea 2 Turbo)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "sdxl",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion XL)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "sdxl-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion XL)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "sdxl-turbo",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion XL Turbo)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "sd15",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion 1.5)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "sd15-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion 1.5)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "sd3",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion 3.5)",
+        "tasks": [
+          "make",
+          "style"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "sd3-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion 3.5)",
+        "tasks": [
+          "make",
+          "tune"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "proportion-fix",
+        "kind": "inpaint",
+        "label": "Fix proportions with a masked change",
+        "tasks": [
+          "make"
+        ]
+      },
+      {
+        "excluded": "its output is judged as 'review', not a single picture",
+        "id": "qwen3-vl-int8",
+        "kind": "review",
+        "label": "Check a picture (Qwen3-VL)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'mesh', not a single picture",
+        "id": "hunyuan-2.1",
+        "kind": "mesh",
+        "label": "3D model from a front picture (Hunyuan3D 2.1)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'mesh', not a single picture",
+        "id": "hunyuan-2.0-mv",
+        "kind": "mesh",
+        "label": "3D model from four pictures (Hunyuan3D 2.0)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'mesh', not a single picture",
+        "id": "hunyuan-2.0-mv-turbo",
+        "kind": "mesh",
+        "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'mesh', not a single picture",
+        "id": "pixal3d-mv",
+        "kind": "mesh",
+        "label": "3D model from four pictures (Pixal3D)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'mesh', not a single picture",
+        "id": "hi3d-int8",
+        "kind": "refine",
+        "label": "Refine a 3D model from a picture (Hi3D)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'mesh', not a single picture",
+        "id": "direct3d-v3-1536",
+        "kind": "refine",
+        "label": "Refine a 3D model from a picture (Direct3D-V3)",
+        "tasks": []
+      },
+      {
+        "excluded": null,
+        "id": "scunet-denoise",
+        "kind": "denoise",
+        "label": "Clean noise and grain from a picture (SCUNet)",
+        "tasks": [
+          "make"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "tile-seamless",
+        "kind": "tile",
+        "label": "Seamless tile",
+        "tasks": [
+          "make"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "wang-masked-edit",
+        "kind": "wang-tile",
+        "label": "One Wang tile from two seamless materials and a mask",
+        "tasks": [
+          "make"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "frames-2d",
+        "kind": "frames",
+        "label": "Frames for a flat effect or object",
+        "tasks": [
+          "make"
+        ]
+      },
+      {
+        "excluded": null,
+        "id": "guide-redraw",
+        "kind": "frames",
+        "label": "Redraw a frame over its guide render",
+        "tasks": [
+          "make"
+        ]
+      },
+      {
+        "excluded": "its output is judged as 'video', not a single picture",
+        "id": "wan2.2-ti2v-5b",
+        "kind": "video",
+        "label": "Short video from a picture (Wan 2.2 5B)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'audio', not a single picture",
+        "id": "stable-audio-3",
+        "kind": "audio",
+        "label": "Sound effect (Stable Audio)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'audio', not a single picture",
+        "id": "ace-step-1.5-turbo",
+        "kind": "audio",
+        "label": "Music and ambience (ACE-Step 1.5 Turbo)",
+        "tasks": []
+      },
+      {
+        "excluded": "its output is judged as 'mask', not a single picture",
+        "id": "sam3-segment",
+        "kind": "segment",
+        "label": "Find a named part (SAM 3)",
+        "tasks": []
+      }
+    ],
+    "simulated": true
+  },
   "build": {
     "counts": {
       "broken": 0,
@@ -1113,6 +1711,11 @@
         "title": "Notes on steps and actions"
       }
     ]
+  },
+  "comfy": {
+    "comfy": {
+      "state": "practice"
+    }
   },
   "coverage": {
     "missing": [
