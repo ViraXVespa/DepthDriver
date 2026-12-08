@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PIL import Image, ImageDraw
 
@@ -3344,6 +3347,138 @@ class WatchTests(unittest.TestCase):
         watcher.run()
         self.assertIsNone(self.fake.first_queue_at)
         self.assertFalse(self.ledger_file.is_file())
+
+    def test_a_moved_checkout_head_restarts_the_watch_between_cases(self):
+        """The 2026-12-08 incident, pinned: the checkout moves WHILE a
+        case is running. The case in flight finishes and is recorded
+        exactly as it would have been — a reload never corrupts a run —
+        and the watch then stops for a restart instead of deriving one
+        more case with the old code."""
+        current = ["a" * 40]
+        watcher = self._make_watcher(stamp=lambda: current[0])
+        wanted = {"workflow:klein-base-4b", "workflow:qwen-int8"}
+        real_select = watch_mod.select
+
+        def narrow(cases, doc, names=None):
+            picked = real_select(cases, doc) if names is None else real_select(cases, doc, names=names)
+            return [c for c in (picked or []) if c.id in wanted]
+
+        real_run = runner_mod.run_cases
+        started = []
+
+        def flipping(selected, **kw):
+            started.append(selected[0].id)
+            current[0] = "b" * 40  # the pull lands mid-case
+            return real_run(selected, **kw)
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line or line.startswith("smoke watch: running workflow:qwen"):
+                watcher.stop()  # reached only if the restart did NOT happen
+
+        watcher.progress = progress
+        try:
+            watch_mod.select = narrow
+            runner_mod.run_cases = flipping
+            outcome = watcher.run()
+        finally:
+            watch_mod.select = real_select
+            runner_mod.run_cases = real_run
+        # Exactly one case ran; it completed and was recorded as a pass,
+        # not interrupted by the reload that followed it.
+        self.assertEqual(started, ["workflow:klein-base-4b"])
+        self.assertEqual(outcome["ran"], 1)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:klein-base-4b"]["verdict"], "pass")
+        self.assertNotIn("workflow:qwen-int8", doc["cases"])
+        # The outcome asks the caller to re-exec, naming both HEADs, and
+        # the log says why in plain words.
+        self.assertTrue(outcome.get("reload"))
+        self.assertEqual(outcome["from"], "a" * 40)
+        self.assertEqual(outcome["to"], "b" * 40)
+        stale_lines = [line for line in self.lines if "MY CODE IS STALE" in line]
+        self.assertEqual(len(stale_lines), 1, self.lines)
+        self.assertIn("a" * 12, stale_lines[0])
+        self.assertIn("b" * 12, stale_lines[0])
+
+    def test_an_unmoved_head_never_restarts(self):
+        watcher = self._make_watcher(stamp=lambda: "c" * 40)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("reload"))
+        self.assertFalse(any("STALE" in line for line in self.lines), self.lines)
+        self.assertTrue(any("my code is from checkout" in line
+                            for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+    def test_an_unreadable_head_is_announced_and_never_restarts(self):
+        """Installed code (or no git): the watch cannot check its own
+        currency, so it says so at startup — loudly, once — and then
+        just runs; unknowable must never read as stale."""
+        watcher = self._make_watcher(stamp=lambda: None)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if "nothing owed" in line:
+                watcher.stop()
+
+        watcher.progress = progress
+        outcome = watcher.run()
+        self.assertFalse(outcome.get("reload"))
+        self.assertTrue(any("cannot tell whether my code is current" in line
+                            for line in self.lines), self.lines)
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
+
+
+class CheckoutHeadTests(unittest.TestCase):
+    """The code-currency probe and the re-exec, against real git."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _git(self, *args: str) -> str:
+        done = subprocess.run(["git", "-C", str(self.base), *args],
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def test_checkout_head_reads_a_real_repo_and_moves_with_it(self):
+        self._git("init", "-q")
+        (self.base / "code.py").write_text("one\n", encoding="utf-8")
+        self._git("add", ".")
+        self._git("-c", "user.email=t@t", "-c", "user.name=t",
+                  "commit", "-q", "-m", "one")
+        first = watch_mod.checkout_head(self.base)
+        self.assertEqual(first, self._git("rev-parse", "HEAD"))
+        (self.base / "code.py").write_text("two\n", encoding="utf-8")
+        self._git("add", ".")
+        self._git("-c", "user.email=t@t", "-c", "user.name=t",
+                  "commit", "-q", "-m", "two")
+        moved = watch_mod.checkout_head(self.base)
+        self.assertEqual(moved, self._git("rev-parse", "HEAD"))
+        self.assertNotEqual(first, moved)
+
+    def test_checkout_head_is_none_where_there_is_no_checkout(self):
+        self.assertIsNone(watch_mod.checkout_head(self.base))
+        self.assertIsNone(watch_mod.checkout_head(self.base / "missing"))
+
+    def test_reexec_replays_the_same_command(self):
+        with mock.patch.object(watch_mod.os, "execv") as execv:
+            watch_mod.reexec()
+        execv.assert_called_once_with(sys.executable, [sys.executable, *sys.argv])
 
 
 class GuardTests(unittest.TestCase):
