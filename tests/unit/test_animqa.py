@@ -221,6 +221,33 @@ class WholeCheck(unittest.TestCase):
             animqa.check_animation([_figure(), _figure(size=64)])
 
 
+class OpSurface(unittest.TestCase):
+    """The checker is reachable where checkers live: the anim-qa op
+    (makes=data) over a strip picture, failing as a check on a defective
+    strip and refusing a strip that does not slice."""
+
+    def _strip(self, frames):
+        strip = Image.new("RGB", (128 * len(frames), 128), BG)
+        for i, frame in enumerate(frames):
+            strip.paste(frame, (i * 128, 0))
+        return strip
+
+    def test_op_registered_and_verdicts_flow(self):
+        from depthdriver.ops import chains, core
+
+        op = core.builtin_ops()["anim-qa"]
+        self.assertEqual(op.makes, "data")
+        good = chains.run_op(op, [self._strip(_clip())], core.Context(), {"frames": 4})
+        self.assertTrue(good.ok, good.data.get("message"))
+        bad = chains.run_op(op, [self._strip([_figure(arm_dy=0), _figure(arm_dy=6, foot_dx=14),
+                                              _figure(arm_dy=12, foot_dx=14), _figure(arm_dy=6)])],
+                            core.Context(), {"frames": 4})
+        self.assertFalse(bad.ok)
+        self.assertIn("ground contact jumps", bad.data["message"])
+        with self.assertRaises(core.OpError):
+            chains.run_op(op, [self._strip(_clip())], core.Context(), {"frames": 3})
+
+
 class SplitStrip(unittest.TestCase):
     def test_strip_slices_into_frames(self):
         strip = Image.new("RGB", (512, 256), BG)
