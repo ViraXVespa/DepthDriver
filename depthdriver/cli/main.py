@@ -143,14 +143,17 @@ def _godot(path: str) -> str | None:
     found = shutil.which("godot")
     if found:
         return found
-    for guess in (r"C:\Godot", r"C:\Program Files\Godot", "/Applications/Godot.app/Contents/MacOS/Godot",
+    for guess in (r"C:\Godot", r"C:\Program Files\Godot",
+                  r"C:\Program Files (x86)\Steam\steamapps\common\Godot Engine",
+                  r"C:\Program Files\Steam\steamapps\common\Godot Engine",
+                  "/Applications/Godot.app/Contents/MacOS/Godot",
                   "/usr/bin/godot", str(Path.home() / ".local" / "share" / "godot")):
         g = Path(guess)
         if g.is_file():
             return str(g)
         if g.is_dir():
-            hits = sorted(p for p in g.glob("Godot*.exe") if p.is_file()) \
-                or sorted(p for p in g.glob("Godot*") if p.is_file())
+            hits = sorted(p for pat in ("Godot*.exe", "godot*.exe", "Godot*", "godot*")
+                          for p in g.glob(pat) if p.is_file())
             if hits:
                 return str(hits[-1])
     return None
