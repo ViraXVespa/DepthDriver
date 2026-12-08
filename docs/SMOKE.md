@@ -18,6 +18,7 @@ dd smoke                # run every case that is missing or stale
 dd smoke --all          # run every case, fresh passes included
 dd smoke klein-base-4b tile   # named cases only (a workflow id, or an action name)
 dd smoke --coverage     # print the coverage report; run nothing
+dd smoke --why klein-base-4b   # for one case: which part of what it tests changed since its recorded run; run nothing
 dd smoke --vram         # print the catalog's peaks next to this machine's measured peaks; run nothing
 ```
 
@@ -165,6 +166,19 @@ Cases come from the catalogs, so coverage is automatic:
   Two cases cover handlers no workflow case reaches: flatanim (its strip ask
   is the handler's own composition, not the frames workflow's) and i2v (the
   video-seed preparation).
+- **An action may carry territory cases.** The first declaration for an
+  action is the action's own case, with the id `action:<name>`. A later
+  declaration for the same action — the same action exercised on another
+  type or step — is a territory case, with the id
+  `action:<name>@<type>/<step>` and a ledger entry of its own. (The first
+  territory case is generate on the customization type's piece step,
+  `action:generate@customization/piece`.) The action's own case keeps the
+  plain id however many territory cases follow, so a ledger entry recorded
+  under an existing id keeps meaning what it meant; two declarations that
+  would derive the same id are refused at derivation. On the command line
+  a territory case is named by its qualified name
+  (`dd smoke generate@customization/piece`); the bare action name is the
+  action's own case, as it always was.
 - **The programmatic picture operations get cases of their own** — pixel,
   frame, majority-vote, palette-snap, unfake, lone-cleanup, outline,
   shade-steps, normal-map, correct and proportion. Each feeds a picture
@@ -253,7 +267,26 @@ as it was (the principle is pinned per component in
 `tests/unit/test_smoke.py`, `FingerprintPrincipleTests`). `dd smoke --coverage` (and the MCP
 `smoke_coverage` tool) report, per workflow, per action and per model:
 covered, failed, unjudged, stale, never run, or no case — so implementing a
-new model and seeing exactly what is untested is the same screen.
+new model and seeing exactly what is untested is the same screen. Territory
+cases are reported as their own rows (in the text report, the studio page's
+Territory cases category, and the coverage `cases` map), with their own
+states, entries and notes; an action's own row always reads its own case,
+and the headline counts count workflows and actions exactly as they did
+before territory cases existed — a territory case is extra proof for an
+action already counted, not another unit in the total.
+
+When a case reads stale, `dd smoke --why <case>` says which part moved.
+Each entry also records the parts the case's fingerprint was made of —
+its declaration, the workflow file, the catalog row, the derived run (an
+action case: its declaration, the workflows it can pick, their models,
+its declared inputs, what its judge expects) — and the read compares the
+recorded parts against the case as it stands now, naming each part that
+differs, what it was and what it is, and the commits that touched the
+files behind the part since the run, where git can tell. A fresh case
+says so; a run recorded before parts were kept says that too, rather
+than guessing — re-running it records the parts, and from then on the
+read can name them. The read is read-only and needs no GPU, so it works
+against the laptop's ledger exactly like the coverage read.
 
 One more state: **prompt not recorded — redo queued**. A run also records
 what was asked (see "Kept outputs"), and a fresh entry without that record
@@ -458,13 +491,13 @@ answers and explanation in a fold on the entry.
 
 Reviews cost card time, so they are the lowest-priority owed work: a
 case is owed a review when its freshest run is fresh, judged, has its
-prompt on record and kept at least one picture — and carries no review
-of that run. Cases with no picture output (audio, meshes, the review
-case's own text answer) are skipped, plainly — and so are the
-programmatic picture operations, which are not generation results:
-their checkers judge exactly, against exact expectations. The denoise
-workflow is not one of those — its output is a model's rendering of
-the card, so it is reviewed like the other picture workflows. In the watch, reviews
+prompt on record and kept the result its judge produced — and carries
+no review of that run. Only the review case's own text answer is
+skipped, plainly — and so are the programmatic picture operations,
+which are not generation results: their checkers judge exactly,
+against exact expectations. The denoise workflow is not one of those
+— its output is a model's rendering of the card, so it is reviewed
+like the other picture workflows. In the watch, reviews
 run only when no generation is owed, under the same idle gate and
 yield. A manual `dd smoke` reviews what it just generated;
 `--no-review` skips that (the reviews stay owed), and `dd smoke
@@ -473,3 +506,39 @@ named cases; `--review --force` re-reviews results that already carry
 a review — the re-ask after the review step's own sheet or words
 change. A flagged review makes the command exit 1, like a failed
 case.
+
+### Meshes, video and audio
+
+The review model sees pictures and only pictures, so a result in
+another medium is reviewed through a picture the step makes of it
+(the smoke media module) — the sheet's result panels, captioned as what
+they are, under a scenario that says what the picture shows:
+
+- **A mesh** is drawn in plain grey clay from four sides — front,
+  left, back and above — flat-shaded from its own geometry. The
+  review can judge the body's shape against the reference: one
+  coherent body, the right form and proportions, nothing missing,
+  extra or melted. Clay has no colour, texture or fine surface, so
+  those stay unproven, and the case's `notProven` says so.
+- **A video** is sampled by difference: frames are pulled across the
+  clip, each compared against the last kept frame, and
+  near-duplicates — frames showing nothing new — are dropped; the
+  survivors are thinned evenly to at most six, so the set spans the
+  movement instead of clustering on a still stretch. The review can
+  judge what those frames show (the subject performing the asked
+  motion, whole and centred, no melted or blank frames); the motion
+  between sampled moments — smoothness, timing — and any sound stay
+  unproven. Sampling needs ffmpeg, the clip tools' optional program:
+  without it the review records itself as one that could not run and
+  the case stays owed. The shipped review graph takes one still, so
+  feeding it a clip natively is not a route the current workflow
+  offers; a native video review would need a video-capable graph and
+  a live proof, and is recorded as owed work, not claimed here.
+- **A sound** is drawn as one picture: its waveform (loudness over
+  time) over its spectrogram (pitch content over time, low pitches
+  at the bottom, levels absolute so silence draws white). The review
+  can catch gross faults — silence, a waveform pinned to its rails
+  (clipping), a stub. It cannot listen, so whether the sound matches
+  what was asked, or sounds any good, stays unproven: the audio
+  cases' machine verdict remains `unjudged` by design, and the
+  review is a second pair of eyes over the drawing, not a hearing.

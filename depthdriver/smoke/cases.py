@@ -9,6 +9,14 @@ overrides and skips, and the action cases.
 A case's fingerprint covers the workflow file's bytes, its catalog row and
 the case's own definition, so a case goes stale exactly when what it tests
 changed — never merely because time passed.
+
+Case identity: a workflow case is `workflow:<id>`; an action's own case is
+`action:<name>`. An action may carry further cases on other types and steps
+— territory cases, declared after the action's own in smoke.yaml — and a
+territory case's id names its territory: `action:<name>@<type>/<step>`.
+The action's own case keeps the plain id however many territory cases
+follow, so a ledger entry recorded under any existing id keeps meaning
+what it meant; territory cases get entries of their own.
 """
 from __future__ import annotations
 
@@ -280,16 +288,19 @@ def _card_fixture(w: dict) -> str:
 # a person would, and it can only judge against a statement of what the
 # test was — the case labels alone are too thin ("Change a picture (Qwen
 # Image)" says nothing about what success looks like). So every case
-# whose judged output is a picture carries a scenario: a few plain
+# whose output the review step judges carries a scenario: a few plain
 # sentences naming what the setup was given, what it was asked to do,
 # and what a successful result shows. The words live here, as data,
 # beside the asks they sit next to. They are review material, not run
 # material, so they are deliberately NOT part of a case's fingerprint —
 # rewording a scenario does not stale a run. Kinds whose output is not
-# a picture (mesh, refine, video, audio, the review case's own text
-# answer) get none: the review step skips them, plainly, so they need
-# nothing to judge against. A picture case with no words of its own
-# falls back to the generic scenario — honest, if thin.
+# a picture (mesh, refine, video, audio) are judged through pictures
+# the review step makes of them — clay renders, sampled frames, the
+# drawn sound — so their scenarios say what those pictures show and
+# what they cannot. Only the review case's own text answer gets none:
+# the review step skips it, plainly, so it needs nothing to judge
+# against. A case with no words of its own falls back to the generic
+# scenario — honest, if thin.
 
 GENERIC_SCENARIO = ("A content generation test: the setup was given the prompt below "
                     "and the attached reference media, if any. A successful result "
@@ -333,6 +344,43 @@ _KIND_SCENARIO = {
                "flat silhouette of a standing figure — and the description below. A "
                "successful result is a finished drawing of that figure in that pose, "
                "keeping the guide's outline and proportions."),
+    "mesh": ("A 3D mesh generation test: the setup was given the attached reference "
+             "media and asked to build a three-dimensional body of the subject it "
+             "shows. The attached results are that body drawn in plain grey clay "
+             "from four sides — front, left, back and above — with no colour or "
+             "texture, because what is being judged is the body's shape. A "
+             "successful result is one coherent solid body whose shape matches the "
+             "subject in the reference — the same overall form and proportions — "
+             "complete, with no missing parts, no extra bodies, and no collapsed, "
+             "melted or paper-thin geometry."),
+    "refine": ("A 3D mesh refinement test: the setup was given the attached reference "
+               "media and an existing three-dimensional body of its subject, and "
+               "asked to refine that body. The attached results are the refined "
+               "body drawn in plain grey clay from four sides — front, left, back "
+               "and above — with no colour or texture, because what is being "
+               "judged is the body's shape. A successful result is one coherent "
+               "solid body, cleaner and closer to the subject in the reference — "
+               "the same overall form and proportions, complete, with no missing "
+               "parts, no extra bodies, and no collapsed, melted or paper-thin "
+               "geometry."),
+    "video": ("A video generation test: the setup was given the attached first frame "
+              "and the prompt below, and asked to make a short clip of that subject "
+              "in motion. The attached results are frames sampled from across the "
+              "finished clip, picked to span its movement rather than cluster on a "
+              "still stretch. A successful result shows the first frame's subject "
+              "performing the motion the prompt names, staying centred and whole "
+              "in every sampled frame — no morphing into a different subject, no "
+              "melted or broken frames, no blank frames."),
+    "audio": ("A sound generation test: the setup was given the prompt below and asked "
+              "to make the sound it names. The result cannot be listened to here, "
+              "so the attached picture draws it: the top half is the sound's "
+              "waveform — how loud it is over time — and the bottom half its "
+              "spectrogram, its pitch content over time with low pitches at the "
+              "bottom. A successful result is a sound that is really there — not "
+              "silence, not a flat clipped block of noise, not a stub — with a "
+              "shape plausible for the named sound: it begins, sounds, and ends "
+              "within its length. Whether it truly sounds like the named thing "
+              "cannot be judged from this picture."),
 }
 
 _REPAINT_SCENARIO = ("A repaint test: the setup was given the attached test card and a "
@@ -416,7 +464,8 @@ _WORKFLOW_SCENARIO = {
 }
 
 # The action cases' scenarios, by action. Only the actions whose judged
-# output is a picture need one; the rest are skipped by the review step.
+# output the review step judges need one (a picture, or a mesh or sound
+# it shows the model as a picture); the rest are skipped by the step.
 _ACTION_SCENARIO = {
     "generate": ("A studio generation test: the generate action was asked, through a "
                  "subject's recipe, for the picture the prompt below describes. A "
@@ -455,12 +504,37 @@ _ACTION_SCENARIO = {
                 "on the right. A successful result is exactly that: both pictures "
                 "side by side in one sheet under their captions, each clear and "
                 "complete, with nothing else in the picture."),
+    "body": ("A studio body-building test: the body action built a three-dimensional "
+             "body for a subject from its approved picture, the attached reference. "
+             "The attached results are that body drawn in plain grey clay from four "
+             "sides — front, left, back and above — with no colour or texture, "
+             "because what is being judged is the body's shape. A successful result "
+             "is one coherent solid body matching the reference subject's form and "
+             "proportions, complete, with no missing parts, no extra bodies, and no "
+             "collapsed or melted geometry."),
+    "smooth": ("A studio mesh-smoothing test: the smooth action took a subject's "
+               "existing three-dimensional body and smoothed it. The attached "
+               "results are the smoothed body drawn in plain grey clay from four "
+               "sides — front, left, back and above — with no colour or texture, "
+               "because what is being judged is the body's shape. A successful "
+               "result is the same body with a cleaner, more even shape — its form "
+               "and proportions kept, nothing melted away, pinched or collapsed."),
+    "sound": ("A studio sound test: the sound action was asked, through a subject's "
+              "recipe, for the sound the prompt below names. The result cannot be "
+              "listened to here, so the attached picture draws it: the top half is "
+              "the sound's waveform — how loud it is over time — and the bottom "
+              "half its spectrogram, its pitch content over time with low pitches "
+              "at the bottom. A successful result is a sound that is really there "
+              "— not silence, not a flat clipped block of noise, not a stub — with "
+              "a shape plausible for the named sound. Whether it truly sounds like "
+              "the named thing cannot be judged from this picture."),
 }
 
 
 @dataclass
 class Case:
-    id: str                      # workflow:<id> or action:<name>
+    id: str                      # workflow:<id>, action:<name>, or a territory
+                                 # case's action:<name>@<type>/<step>
     kind: str                    # "workflow" | "action"
     label: str
     workflows: tuple[str, ...]   # catalog workflow ids the case exercises
@@ -472,6 +546,9 @@ class Case:
     base: str | None = None      # the base model/checkpoint among `models`, when one is known
                                  # (the catalog lists it first); the scheduler groups on it
     fingerprint: str = ""
+    parts: dict = field(default_factory=dict)  # the fingerprint's payload, by part name:
+                                 # what the fingerprint is made of, kept so a run can record
+                                 # it and `dd smoke --why` can name the part that changed
     scenario: str = ""           # what the case tests, in plain words, for the VL review
                                  # (see the scenario tables above); never fingerprinted
 
@@ -628,7 +705,7 @@ def _workflow_case(w: dict, decl: dict) -> Case:
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
                 judge=_WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture")),
                 skip=(decl.get("skip") or None),
-                run=run, fingerprint=_hash(payload),
+                run=run, fingerprint=_hash(payload), parts=payload,
                 scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""))
 
 
@@ -658,8 +735,12 @@ def _action_expect(action: str) -> dict:
     return {}
 
 
-def _action_case(decl: dict) -> Case:
+def _action_case(decl: dict, case_id: str | None = None) -> Case:
     action = str(decl["action"])
+    if case_id is None:
+        # A declaration built on its own is the action's own case;
+        # derive_cases passes a territory id for later declarations.
+        case_id = f"action:{action}"
     spec = catalog.actions().get(action) or {}
     # The workflows the action's kind can pick: coverage by family, so the case
     # names the models its runs may load (the pick depends on the profile).
@@ -700,32 +781,71 @@ def _action_case(decl: dict) -> Case:
     # unknown rather than guessed — the scheduler groups on what is known.
     bases = {(catalog.workflow(wid).get("models") or {}).get("files", [None])[0]
              for wid in workflows if catalog.workflow(wid)}
-    return Case(id=f"action:{action}", kind="action",
-                label=f"{spec.get('label', action)} (studio action)", workflows=workflows,
+    if case_id == f"action:{action}":
+        label = f"{spec.get('label', action)} (studio action)"
+    else:
+        # A territory case: the label names the territory it exercises, so
+        # a coverage line never reads as the action's own case.
+        label = (f"{spec.get('label', action)} (studio action, "
+                 f"{decl['type']} / {decl['step']})")
+    # The family is a set — the models beside it are already a
+    # sorted set — so the fingerprint names it sorted: the order
+    # workflows sit in the catalog file is layout, not part of
+    # what the case tests, and reordering the catalog must not
+    # stale every action case in the family (issue #344).
+    payload = {"decl": decl, "workflows": sorted(workflows), "models": models,
+               "inputs": run["inputs"], "expect": run["expect"]}
+    return Case(id=case_id, kind="action",
+                label=label, workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
                 judge=judge, run=run,
-                # The family is a set — the models beside it are already a
-                # sorted set — so the fingerprint names it sorted: the order
-                # workflows sit in the catalog file is layout, not part of
-                # what the case tests, and reordering the catalog must not
-                # stale every action case in the family (issue #344).
-                fingerprint=_hash({"decl": decl, "workflows": sorted(workflows), "models": models,
-                                   "inputs": run["inputs"], "expect": run["expect"]}),
+                fingerprint=_hash(payload), parts=payload,
                 scenario=_ACTION_SCENARIO.get(action, ""))
 
 
 def derive_cases() -> list[Case]:
     """Every smoke case: one per saved workflow, plus the declared action cases.
-    A workflow with no saved file gets no case — coverage reports it as missing."""
+    A workflow with no saved file gets no case — coverage reports it as missing.
+
+    Action declarations derive in file order: the first declaration for an
+    action is the action's own case (`action:<name>`); each later one is a
+    territory case (`action:<name>@<type>/<step>`). Two cases may never
+    share an id — the ledger keys its entries by id, so a shared id would
+    have two cases reading each other's runs as their own. A collision is
+    refused here, in plain words, rather than corrupting the record."""
     decls = declarations()
     out: list[Case] = []
     for w in catalog.workflows():
         if not w.get("file") or not (shared("workflows") / w["file"]).is_file():
             continue
         out.append(_workflow_case(w, dict(decls["workflows"].get(w["id"]) or {})))
+    seen_actions: set[str] = set()
     for decl in decls["actions"]:
-        out.append(_action_case(decl))
+        action = str(decl["action"])
+        if action in seen_actions:
+            case_id = f"action:{action}@{decl['type']}/{decl['step']}"
+        else:
+            seen_actions.add(action)
+            case_id = f"action:{action}"
+        out.append(_action_case(decl, case_id))
+    by_id: dict[str, Case] = {}
+    for case in out:
+        if case.id in by_id:
+            raise ValueError(
+                f"smoke case {case.id} is declared twice — two cases with one id "
+                "would share one ledger entry; give the second declaration a "
+                "different type or step, or remove it")
+        by_id[case.id] = case
     return out
+
+
+def fingerprint_parts(case: Case) -> dict:
+    """The case's fingerprint, part by part, in plain JSON shapes (tuples
+    become lists): the values a run records in the ledger so that a later
+    `dd smoke --why` can compare them against the case as it stands then
+    and name the part that moved. The parts together hash to the case's
+    fingerprint — they are the payload it was computed from."""
+    return json.loads(json.dumps(case.parts, default=str))
 
 
 def case_by_id(cases: list[Case], name: str) -> Case | None:

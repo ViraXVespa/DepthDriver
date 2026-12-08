@@ -119,17 +119,20 @@ def wait_for_idle(client, wait_s: float, progress) -> bool:
 # ---- what was asked: the request record ------------------------------------------------
 # A kept output can only be judged against the request that produced it, so
 # every run records what was actually sent — from the run driver's Plan (the
-# composed prompt, verbatim, and the settings that reached the workflow) or,
-# for an action, from the job result's `used` entries (the handler's own
-# record of the same facts). Nothing here reads a recipe or a workflow file
-# after the fact: if it was not captured at send time, it is not recorded.
+# prompt the filled workflow actually held, read back from the graph at plan
+# time, and the settings that reached the workflow) or, for an action, from
+# the job result's `used` entries (the handler's own record of the same
+# facts). Nothing here reads a recipe or a workflow file after the fact: if
+# it was not captured at send time, it is not recorded.
 
 def _request_from_plan(case, plan) -> dict:
     used = plan.used or {}
+    sent = plan.sent or {}
     size = None
     if used.get("width") is not None and used.get("height") is not None:
         size = [used["width"], used["height"]]
-    return {"prompt": plan.composed.get("prompt"), "negative": plan.composed.get("negative"),
+    return {"prompt": sent.get("prompt", plan.composed.get("prompt")),
+            "negative": sent.get("negative", plan.composed.get("negative")),
             "seed": used.get("seed"), "size": size,
             "workflow": plan.workflow.get("id"),
             "models": list((plan.workflow.get("models") or {}).get("files") or []),
@@ -320,7 +323,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         made = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
         if made:
             return done({"verdict": "unjudged", "measurements": {"bytes": made[0].stat().st_size},
-                         "problems": [], "notProven": ["Whether the video plays or looks right — no automatic check judges video yet."]}, made)
+                         "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}, made)
         return done({"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
                      "notProven": []}, [])
     return done(verdicts.judge_picture(out, expect_size=spec["size"]), [out])
@@ -794,7 +797,8 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         at = ledger_mod.now_iso()
         entry = {"at": at, **machine, "verdict": verdict["verdict"],
                  "seconds": round(time.time() - started, 1), "vram_mib": poll.peak_mib(),
-                 "fingerprint": case.fingerprint, "measurements": verdict.get("measurements") or {},
+                 "fingerprint": case.fingerprint, "parts": cases_mod.fingerprint_parts(case),
+                 "measurements": verdict.get("measurements") or {},
                  "problems": verdict.get("problems") or [], "notProven": verdict.get("notProven") or [],
                  "request": verdict.get("request")}
         # Keep the outputs the verdict was based on before the next sweep's

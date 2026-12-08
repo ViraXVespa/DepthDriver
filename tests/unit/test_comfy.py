@@ -217,6 +217,62 @@ class Splice(unittest.TestCase):
             W.splice([])
 
 
+class SentValues(unittest.TestCase):
+    """Reading a fill back: the values a filled workflow actually holds, and the
+    problems named when it does not hold the values it was filled with."""
+
+    @staticmethod
+    def _doc() -> dict:
+        nodes = [
+            {"id": 1, "type": "CLIPTextEncode", "title": "DD:prompt",
+             "inputs": [], "outputs": [],
+             "properties": {"dd_widgets": ["text"]}, "widgets_values": ["saved words"]},
+            {"id": 2, "type": "KSampler", "title": "Sampler",
+             "inputs": [], "outputs": [],
+             "properties": {"dd_widgets": ["seed", "_control", "steps"],
+                            "dd_inputs": {"DD:seed": "seed"}},
+             "widgets_values": [1, "fixed", 20]},
+            {"id": 3, "type": "SaveImage", "title": "DD:save",
+             "inputs": [], "outputs": [],
+             "properties": {"dd_widgets": ["filename_prefix"]}, "widgets_values": ["dd/x"]},
+        ]
+        return {"id": "w", "revision": 0, "last_node_id": 3, "last_link_id": 0,
+                "nodes": nodes, "links": [], "groups": [], "config": {}, "extra": {}, "version": 0.4}
+
+    def test_a_fill_reads_back_what_it_holds(self):
+        ui = self._doc()
+        api = W.to_api(ui, {"prompt": "job words", "seed": 42, "save": "dd/y"})
+        self.assertEqual(W.sent_values(ui, api), {"prompt": "job words", "seed": 42, "save": "dd/y"})
+        self.assertEqual(W.fill_problems(ui, api, {"prompt": "job words", "seed": 42, "save": "dd/y"}), [])
+
+    def test_a_value_changed_on_the_way_in_is_named(self):
+        ui = self._doc()
+        api = W.to_api(ui, {"prompt": "job words", "seed": 42, "save": "dd/y"})
+        _nid, node = W.by_title(api, "DD:prompt")
+        node["inputs"]["text"] = "the workflow's own saved words"
+        problems = W.fill_problems(ui, api, {"prompt": "job words", "seed": 42, "save": "dd/y"})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("DD:prompt reached the model changed", problems[0])
+        self.assertIn("job words", problems[0])
+
+    def test_a_value_whose_node_is_switched_off_is_named(self):
+        ui = self._doc()
+        ui["nodes"][0]["mode"] = 2  # the prompt node is muted in the saved file
+        api = W.to_api(ui, {"prompt": "job words", "seed": 42, "save": "dd/y"})
+        problems = W.fill_problems(ui, api, {"prompt": "job words", "seed": 42, "save": "dd/y"})
+        self.assertEqual(len(problems), 1)
+        self.assertIn("DD:prompt never reached the model", problems[0])
+        self.assertNotIn("prompt", W.sent_values(ui, api))
+
+    def test_a_set_widgets_override_is_the_callers_own_word(self):
+        ui = self._doc()
+        sets = {"DD:prompt": {"text": "the caller's override"}}
+        api = W.to_api(ui, {"prompt": "job words", "seed": 42, "save": "dd/y"}, set_widgets=sets)
+        self.assertEqual(W.fill_problems(ui, api, {"prompt": "job words", "seed": 42, "save": "dd/y"},
+                                         set_widgets=sets), [])
+        self.assertEqual(W.sent_values(ui, api)["prompt"], "the caller's override")
+
+
 class SavedWorkflows(unittest.TestCase):
     def test_every_catalog_file_loads_and_fills(self):
         for w in catalog.workflows():

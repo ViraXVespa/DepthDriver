@@ -322,6 +322,77 @@ class Plan(Base):
         self.assertEqual((sampler["inputs"]["steps"], sampler["inputs"]["denoise"]), (9, 0.6))
 
 
+class SentProof(Base):
+    """The plan proves its fill: `sent` is read back out of the filled workflow,
+    and a fill that does not hold the prepared values refuses the run."""
+
+    def test_plan_records_what_was_sent(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", seed=7)
+        self.assertEqual(p.sent["prompt"], p.composed["prompt"])
+        self.assertEqual(p.sent["negative"], p.composed["negative"])
+        self.assertEqual(p.sent["seed"], 7)
+        self.assertEqual(p.sent["save"], "dd/coin-art")
+
+    def _doctored_workflows(self, doctor) -> Path:
+        """A workflows folder holding one doctored copy of the still workflow's file."""
+        from depthdriver import shared as shared_mod
+
+        w = R.choose(self.game, "still")
+        doc = json.loads((shared_mod("workflows") / w["file"]).read_text(encoding="utf-8"))
+        doctor(doc)
+        tmp = Path(tempfile.mkdtemp())
+        out = tmp / w["file"]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(doc), encoding="utf-8")
+        return tmp
+
+    def test_a_fill_that_silently_replaces_the_prompt_fails(self):
+        # The planted defect: a fill that hands the model the workflow's own
+        # words instead of the ones the run prepared — the guide-redraw shape.
+        real = W.to_api
+
+        def tampered(ui, values=None, **kw):
+            api = real(ui, values, **kw)
+            for node in api.values():
+                for key, value in list(node["inputs"].items()):
+                    if isinstance(value, str) and values and value == values.get("prompt"):
+                        node["inputs"][key] = "front view, flat magenta background"
+            return api
+
+        from unittest import mock
+
+        with mock.patch.object(W, "to_api", tampered):
+            with self.assertRaisesRegex(R.RunError, "DD:prompt reached the model changed"):
+                R.plan(self.game, "still", type_id="coin", step="art", seed=7)
+
+    def test_a_prompt_node_switched_off_in_the_file_fails(self):
+        def mute(doc):
+            for node in doc["nodes"]:
+                if "DD:prompt" in ((node.get("properties") or {}).get("dd_inputs") or {}):
+                    node["mode"] = 2
+
+        from unittest import mock
+
+        tmp = self._doctored_workflows(mute)
+        with mock.patch.object(R, "shared", lambda name: tmp):
+            with self.assertRaisesRegex(R.RunError, "DD:prompt never reached the model"):
+                R.plan(self.game, "still", type_id="coin", step="art", seed=7)
+
+    def test_a_workflow_that_takes_no_prompt_refuses(self):
+        def unclaim(doc):
+            for node in doc["nodes"]:
+                props = node.get("properties") or {}
+                if "DD:prompt" in (props.get("dd_inputs") or {}):
+                    del props["dd_inputs"]["DD:prompt"]
+
+        from unittest import mock
+
+        tmp = self._doctored_workflows(unclaim)
+        with mock.patch.object(R, "shared", lambda name: tmp):
+            with self.assertRaisesRegex(R.RunError, "cannot take this run's prompt"):
+                R.plan(self.game, "still", type_id="coin", step="art", seed=7)
+
+
 class SizeWarning(Base):
     def test_sdxl_at_a_quarter_of_its_pool_warns_and_still_runs_at_that_size(self):
         p = R.plan(self.game, "still", type_id="coin", step="art", workflow="sdxl",

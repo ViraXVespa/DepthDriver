@@ -701,7 +701,7 @@ function smokePage(d, onNotes) {
   // exercised still moves a number here. The failed bar and the
   // filter row below are counted from this same set, so the three
   // always agree.
-  const caseRows = [...d.workflows, ...d.actions];
+  const caseRows = [...d.workflows, ...d.actions, ...(d.territory || [])];
   const casesFailed = caseRows.filter((r) => r.state === "fail").length;
   const failPct = caseRows.length ? Math.round((100 * casesFailed) / caseRows.length) : 0;
   const byKind = new Map();
@@ -721,6 +721,10 @@ function smokePage(d, onNotes) {
   }
   if (d.actions.length) {
     const cat = category("actions", "Studio actions", d.actions, d.skip_reasons || {}, !opened, onNotes);
+    if (cat) { cats.push(cat); opened = true; }
+  }
+  if ((d.territory || []).length) {
+    const cat = category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, onNotes);
     if (cat) { cats.push(cat); opened = true; }
   }
   if (!cats.length)
@@ -778,7 +782,8 @@ export async function smoke() {
   const updateCase = async (caseId) => {
     const res = await get("/smoke");
     if (!res.ok) return;
-    const fresh = [...res.data.workflows, ...res.data.actions].find((r) => r.case === caseId);
+    const fresh = [...res.data.workflows, ...res.data.actions, ...(res.data.territory || [])]
+      .find((r) => r.case === caseId);
     const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
     if (!fresh || !rowEl) return;
     const hadFocus = rowEl.contains(document.activeElement);
