@@ -106,6 +106,7 @@ prompts:
 - {prompt: "Make this picture tile without a seam", type: should, expect: [img_seamless]}
 - {prompt: "Check how visible the seam is when this picture repeats", type: should, expect: [img_seams]}
 - {prompt: "Fit this generated frame back onto its guide render and check whether the drawing kept the guide's pose and silhouette", type: should, expect: ["img_guide-check"]}
+- {prompt: "Check this walk cycle for foot-slide, a popping loop seam, stray islands, and colours drifting between frames", type: should, expect: ["img_anim-qa"]}
 - {prompt: "Find the cell grid of art made of cells, and read or clean that grid", type: should, expect: [img_pixelgrid]}
 - {prompt: "Find where a small picture appears inside a bigger picture", type: should, expect: [img_find]}
 - {prompt: "Measure the edge density of a picture", type: should, expect: [img_edges]}
