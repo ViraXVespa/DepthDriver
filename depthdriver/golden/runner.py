@@ -235,23 +235,32 @@ def run_flows(mode: str, base: Path, *, client=None, host: dict | None = None,
         from depthdriver.drivers import preview_run as preview_driver
 
         preview_driver.godot_bin(api.api.b.host)  # refuse early, before the long dance
-    progress(f"run  generate ({mode})")
-    sid, result, seconds = _run_generate(api)
-    shapes = {"generate": _generate_shape(api, sid, result, seconds)}
-    progress(f"run  preview ({mode})")
-    # The preview actions ride on the export step: approve the still the
-    # generate flow made and walk the subject there, the way a person
-    # would before previewing a change they mean to send to the game.
-    added = result.get("added") or []
-    if not added:
-        raise GoldenError("the generate flow registered no picture to preview")
-    api.call("POST", f"/subjects/{sid}/stills",
-             {"path": added[0]["path"], "state": "approved"})
-    api.open_through(sid, suite.PREVIEW_STEP)
-    started = time.time()
-    job = api.run_job(sid, "preview-run", suite.PREVIEW_STEP, {})
-    shapes["preview"] = _preview_shape(api, job.get("result") or {}, time.time() - started)
-    return shapes
+    try:
+        progress(f"run  generate ({mode})")
+        sid, result, seconds = _run_generate(api)
+        shapes = {"generate": _generate_shape(api, sid, result, seconds)}
+        progress(f"run  preview ({mode})")
+        # The preview actions ride on the export step: approve the still the
+        # generate flow made and walk the subject there, the way a person
+        # would before previewing a change they mean to send to the game.
+        added = result.get("added") or []
+        if not added:
+            raise GoldenError("the generate flow registered no picture to preview")
+        api.call("POST", f"/subjects/{sid}/stills",
+                 {"path": added[0]["path"], "state": "approved"})
+        api.open_through(sid, suite.PREVIEW_STEP)
+        started = time.time()
+        job = api.run_job(sid, "preview-run", suite.PREVIEW_STEP, {})
+        shapes["preview"] = _preview_shape(api, job.get("result") or {}, time.time() - started)
+        return shapes
+    finally:
+        # The store holds its database open; on Windows an open handle
+        # makes the scratch game undeletable, and everywhere it is a
+        # handle leaked into whatever runs next.
+        try:
+            api.api.b.store.close()
+        except Exception:  # noqa: BLE001 — closing is tidiness, not the run
+            pass
 
 
 # ---- capture and check ---------------------------------------------------------------------
