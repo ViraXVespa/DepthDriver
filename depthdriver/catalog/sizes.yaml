@@ -1,0 +1,13 @@
+# The size suite's candidate draw/make pairs — the Q34 question's data.
+#
+# Q34 (docs/design/design-questions.md) asks what default sizes DepthDriver
+# should use when a game has no style pack: the size a picture is drawn at
+# in the game (draw) and the size it is generated at before the finish steps
+# bring it down (make). The candidates below are the recorded ones — 128/256
+# is what DepthDriver does today; 512/1024 is the recorded recommendation,
+# held until testing settles it. The suite (`dd sizes`, docs/SIZES.md) runs
+# its fixed asks at each pair and records the evidence; it changes no
+# default. Adding a candidate pair is one line here.
+pairs:
+  - {draw: 128, make: 256}
+  - {draw: 512, make: 1024}
