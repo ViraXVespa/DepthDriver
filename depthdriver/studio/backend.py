@@ -3546,9 +3546,14 @@ class Backend:
 
     def _approved_row(self, doc: dict, kind: str, view: str | None = None) -> dict | None:
         """The subject's newest approved file of one kind (still, mesh, clip), optionally of one view."""
+        # stills() comes back newest first (it sorts by file time, descending),
+        # so the newest approved file is the first match — taking the last one
+        # here handed callers the OLDEST approved file instead (the cast feed
+        # kept lending a subject's first approved picture, never their current
+        # one; issue #229's live proof caught it).
         rows = [s for s in self.stills(doc) if s.get("kind") == kind and s.get("state") == "approved"
                 and (view is None or self._still_view(s) == view)]
-        return rows[-1] if rows else None
+        return rows[0] if rows else None
 
     def _run_body(self, job: Job, subject_id: str, step: str, pictures: list[Path], workflow: str,
                   gates: dict | None) -> tuple[dict, Path | None]:
