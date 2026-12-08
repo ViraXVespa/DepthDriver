@@ -90,9 +90,12 @@ def assert_tabs_one_row(pg) -> None:
     still declared four columns after Smoke became the fifth tab, so Smoke
     wrapped onto a row of its own and the bar stood two rows tall; the same
     trap when Benchmarks became the sixth — the count is read from the bar
-    itself now, so the next tab cannot silently re-break it)."""
+    itself now, so the next tab cannot silently re-break it. Since the
+    declutter (issue #422) the bar holds exactly the primary loop — Home,
+    Build, Smoke — so the count is pinned at three: a fourth tab coming
+    back is a deliberate act, not a drift.)"""
     tops = pg.evaluate("[...document.querySelectorAll('.tabs a')].map(a => Math.round(a.getBoundingClientRect().top))")
-    assert len(tops) >= 5 and len(set(tops)) == 1, f"the tabs are not on one row (tops: {tops})"
+    assert len(tops) == 3 and len(set(tops)) == 1, f"the tabs are not on one row (tops: {tops})"
     bar_h = pg.evaluate("document.querySelector('.tabs').getBoundingClientRect().height")
     assert bar_h < 70, f"the tab bar is {bar_h:.0f}px tall — more than one row of tabs"
 
@@ -244,17 +247,35 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.goto(base + "/")
         pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 6
+        assert pg.locator(".tabs a").count() == 3
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
         assert pg.locator(".tabs a[data-tab='smoke']").count() == 1
-        assert pg.locator(".tabs a[data-tab='bench']").count() == 1
-        assert_tabs_one_row(pg)
+        assert pg.locator(".tabs a[data-tab='bench']").count() == 0
+        assert pg.locator(".tabs a[data-tab='verify']").count() == 0
+        assert pg.locator(".tabs a[data-tab='coverage']").count() == 0
+        assert tabs_one_row(pg)
         assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
         assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
     r.step(f"home: {len(types)} types from config, practice banner, the tabs share one row", home)
+
+    def menu():
+        pg.click("#menu-btn")
+        pg.wait_for_selector("#menu:not([hidden])")
+        for key in ("verify", "coverage", "bench", "setups", "jobs", "feedback"):
+            assert pg.locator(f"#menu a[data-menu='{key}']").count() == 1, f"the menu is missing its {key} row"
+        pg.click("#menu a[data-menu='bench']")
+        pg.wait_for_function("() => location.hash.startsWith('#/bench')")
+        assert pg.is_hidden("#menu"), "the menu stayed open after choosing Benchmarks"
+        assert pg.inner_text("#title") == "Benchmarks"
+        pg.click("#menu-btn")
+        pg.wait_for_selector("#menu a[data-menu='bench'].on")
+        pg.keyboard.press("Escape")
+        assert pg.is_hidden("#menu"), "Escape did not close the menu"
+        go("/")
+    r.step("menu: the hamburger lists the moved sections, reaches Benchmarks, marks it, closes cleanly", menu)
 
     def create():
         pg.click(f".tile:has-text('{label(deep)}')")
