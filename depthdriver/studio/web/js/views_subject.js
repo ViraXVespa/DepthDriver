@@ -352,7 +352,10 @@ function stepsEditor(sid, data) {
 const doorOpen = {};
 
 function door(sid, id, summary, ...children) {
-  const el = h("details", { class: "card door", "data-door": id, open: doorOpen[`${sid}:${id}`] ? true : undefined },
+  // The record door also wears the plain "details" class: it holds the
+  // machine record (paths, ids), the one place machine text is allowed
+  // to sit folded away — the same class the old Details fold wore.
+  const el = h("details", { class: "card door" + (id === "record" ? " details" : ""), "data-door": id, open: doorOpen[`${sid}:${id}`] ? true : undefined },
     h("summary", {}, summary), h("div", { class: "door-body" }, ...children));
   el.addEventListener("toggle", () => { doorOpen[`${sid}:${id}`] = el.open; });
   return el;
