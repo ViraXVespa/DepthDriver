@@ -197,9 +197,17 @@ actions:
     args: {parts: "back arm, torso, head, front arm"}
     setup:
       - {run: generate, step: body, args: {count: 1}, approve: front}
-  # The i2v handler prepares a video seed from an approved still: the setup
-  # makes that still on the body step (the animation step has no picture
-  # action of its own) and approves it as the front view the seed fits.
+  # The i2v handler prepares a video seed from an approved still (the
+  # animation step has no picture action of its own, so the seed fits the
+  # body step's approved front still). No setup is declared: the runner's
+  # walk to the animation step builds the body the way a person does —
+  # generate a still, approve it as the front view, build the body,
+  # approve the mesh — and finishes the body step, so the approved front
+  # still the seed needs is already there when the handler runs. (The
+  # case used to declare that generate as a setup on the body step, but
+  # setups run after the walk, and the studio refuses a job on an
+  # approved step — "Body is approved. Reopen it to change it." — so the
+  # case conflicted with itself once the build succeeded; #464.)
   # Walking a character to the animation step crosses the body step, whose
   # build the walk judges against the scratch subject's sample-filled
   # measures: the sampler widens a band pair that samples to a single
@@ -209,8 +217,6 @@ actions:
     type: character
     step: animation
     args: {clip: walk, facing: down}
-    setup:
-      - {run: generate, step: body, args: {count: 1}, approve: front}
   # The programmatic picture operations (the finish family and friends):
   # each feeds a picture whose properties are known — a fixture, defined
   # with the case in depthdriver/smoke/fixtures.py — and is judged on the
