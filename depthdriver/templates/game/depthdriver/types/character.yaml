@@ -2,7 +2,7 @@
 schema: dd.type/1
 id: character
 label: Character
-note: Body first, then model, looks, animation
+note: Body first, then model, traits, animation
 steps:
 - id: details
   fields:
@@ -74,7 +74,8 @@ steps:
   - pixel
   needs:
   - pictures
-- id: looks
+- id: traits
+  label: Traits
   fields:
   - key: categories
     label: What the player can change
@@ -89,9 +90,13 @@ steps:
       - hair
       - eyes
       - mouth
+      - nose
+      - brows
+      - ears
+      - head adornment
       - skin tone
+      - bulk
       - body slider
-      - other
     - key: control
       label: Control
       kind: choice
@@ -102,6 +107,13 @@ steps:
     - key: options
       label: Options (comma separated)
       kind: text
+    - key: subject
+      label: Supplies it
+      kind: subject
+      of:
+      - customization
+      - equipment
+      help: The subject that supplies this category. Empty for a body sheet or a recolor.
     - key: 'on'
       label: On for this type
       kind: bool
@@ -115,12 +127,6 @@ steps:
     label: Palette
     kind: list
     help: Colours the finish pass keeps (for example a pixel-art palette).
-  actions:
-  - generate
-  - variant
-  - review
-  needs:
-  - pictures
 - id: equipment
   fields:
   - key: paperdoll
