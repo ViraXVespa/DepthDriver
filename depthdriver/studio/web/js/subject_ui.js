@@ -47,6 +47,7 @@ export function statusChip(step) {
 export function thumb(still, sid, step) {
   const inner = still.kind === "mesh" ? [h("div", { class: "glbmark" }, "3D")]
     : still.kind === "sound" ? [h("div", { class: "glbmark" }, "Sound")]
+    : still.kind === "video" ? [h("div", { class: "glbmark" }, "Video")]
     : [h("img", { src: fileUrl(still.path, still.mtime), alt: still.kind === "clip" ? "animation" : "picture", loading: "lazy" })];
   const where = step ? `#/s/${sid}/step/${step}/pic?path=${encodeURIComponent(still.path)}` : `#/s/${sid}/pic?path=${encodeURIComponent(still.path)}`;
   const el = h("a", { class: "thumb " + still.state, href: where, "aria-label": PICTURE_STATE[still.state] },

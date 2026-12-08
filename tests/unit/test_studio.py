@@ -1784,6 +1784,116 @@ class Preview(unittest.TestCase):
         self.assertIn("not one of this subject's pictures", job["error"])
 
 
+class PreviewRun(unittest.TestCase):
+    """M8 in real mode: the preview run packs the changed picture — picked
+    the same way the Preview sheet picks it — into a copy of the game,
+    films it there, and registers the film on the subject. The driver is
+    stubbed here (its own tests drive it against a stand-in Godot); what
+    is pinned is the studio half: the pick, the registration as a video,
+    and the plain-words refusals."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _coin_with_pair(self, api, w):
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        job = w.run("gold", "generate", "art", {"count": 2})
+        self.assertEqual(job["status"], "done", job)
+        made = [a["path"] for a in job["result"]["added"]]
+        for path in made:
+            self.assertEqual(w.judge("gold", path, "approved"), 200)
+        w.finish("gold", "art")
+        w.fill("gold", w.row("gold", "stats"))
+        w.finish("gold", "stats")
+        return made
+
+    def _fake_driver(self, calls):
+        def fake(game_root, subject_id, picture, view, dest, *, host=None, note=lambda msg: None):
+            calls.append({"game_root": game_root, "subject": subject_id, "picture": picture,
+                          "view": view, "dest": dest})
+            Path(dest).parent.mkdir(parents=True, exist_ok=True)
+            Path(dest).write_bytes(b"\x00" * 2048)
+            return {"video": Path(dest), "seconds": 5.0, "width": 1152, "height": 648}
+        return fake
+
+    def test_preview_run_films_the_newest_picture_and_registers_a_video(self):
+        from depthdriver.drivers import preview_run as driver
+
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        made = self._coin_with_pair(api, w)
+        self.assertNotIn("preview-run", [k for k, a in w.info["registry"]["actions"].items() if not a["wired"]])
+        self.assertNotIn("preview-run", w.row("gold", "export")["not_ready"])
+        calls = []
+        with mock.patch.object(driver, "run_preview", self._fake_driver(calls)):
+            job = w.run("gold", "preview-run", "export", {})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        result = job["result"]
+        self.assertTrue(result["ok"], job)
+        self.assertEqual(result["after"], made[1])
+        self.assertEqual(result["view"], "front")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["picture"], self.root / made[1])
+        self.assertEqual(calls[0]["game_root"], self.root)
+        films = [s for s in w.subject("gold")["stills"] if s.get("cmd") == "preview-run"]
+        self.assertEqual([s["path"] for s in films], [result["video"]])
+        self.assertEqual(films[0]["kind"], "video")
+        self.assertTrue((self.root / result["video"]).is_file())
+
+    def test_preview_run_with_a_picked_picture_films_that_one(self):
+        from depthdriver.drivers import preview_run as driver
+
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        made = self._coin_with_pair(api, w)
+        calls = []
+        with mock.patch.object(driver, "run_preview", self._fake_driver(calls)):
+            job = w.run("gold", "preview-run", "export", {"image": made[0]})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["after"], made[0])
+        self.assertEqual(calls[0]["picture"], self.root / made[0])
+
+    def test_preview_run_refuses_a_picture_that_is_not_the_subjects(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_with_pair(api, w)
+        w.call("POST", "/subjects", {"type": "coin", "name": "Silver"})
+        w.finish("silver", "start")
+        w.fill("silver", w.row("silver", "art"))
+        job = w.run("silver", "generate", "art", {"count": 1})
+        foreign = job["result"]["added"][0]["path"]
+        job = w.run("gold", "preview-run", "export", {"image": foreign})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("not one of this subject's pictures", job["error"])
+
+    def test_preview_run_driver_refusal_surfaces_and_registers_nothing(self):
+        from depthdriver.drivers import preview_run as driver
+
+        api = make_api(self.game, False)
+        api.b.comfy_client = FakeComfy()
+        w = Walk(api, "real")
+        self._coin_with_pair(api, w)
+
+        def refusing(*a, **kw):
+            raise driver.PreviewRunError("Godot is not set up: set [godot] path in the host file")
+
+        with mock.patch.object(driver, "run_preview", refusing):
+            job = w.run("gold", "preview-run", "export", {})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("Godot is not set up", job["error"])
+        self.assertEqual([s for s in w.subject("gold")["stills"] if s.get("cmd") == "preview-run"], [])
+
+
 class Tiles(unittest.TestCase):
     """M6 in real mode: the tile action runs the tile workflow and measures the seam; the
     wang action paints one masked-edit tile per mask from two approved materials and packs

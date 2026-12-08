@@ -147,7 +147,7 @@ class Game:
         if step == "start":
             return {"id": "start", "fields": [], "actions": ["reference"], "needs": [], "group": None, "open_question": None}
         if step == "export":
-            return {"id": "export", "fields": [], "actions": ["export", "preview"], "needs": [], "group": None, "open_question": None}
+            return {"id": "export", "fields": [], "actions": ["export", "preview", "preview-run"], "needs": [], "group": None, "open_question": None}
         for s in self.types[type_id]["steps"]:
             if s["id"] == step:
                 return s

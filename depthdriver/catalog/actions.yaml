@@ -862,6 +862,25 @@ actions:
     - name: image
       kind: still
       label: Changed picture
+  preview-run:
+    label: Preview run in the game
+    about: Packs what you changed into a copy of the game, runs the copy, and films the changed thing on stage. Your real game is never touched.
+    makes: clip
+    takes: picture
+    gpu: false
+    needs: gpu
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M8
+    inputs: a copy of the game, filmed
+    fields:
+    - name: image
+      kind: still
+      label: Changed picture
   export:
     label: Send to the game
     about: Writes everything approved into the game's files.
