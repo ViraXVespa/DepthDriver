@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**115 of 123 pieces of work are done (93%).**
+**116 of 123 pieces of work are done (94%).**
 
-███████████████████░ 93%
+███████████████████░ 94%
 
-- Spec items: 45 of 53 done (8 open).
+- Spec items: 46 of 53 done (7 open).
 - Workflows: 35 of 35 saved.
 - Actions: 35 of 35 wired.
 
@@ -19,7 +19,7 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M1 | Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI | Done | ██████████ 1 of 1 done |
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
 | M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 27 of 27 done |
-| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | ██████████ 32 of 33 done |
+| M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | ██████████ 33 of 33 done |
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ████████░░ 7 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
@@ -27,34 +27,30 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M8 | Sound, Godot export, Preview v1 | In Progress | █████████░ 6 of 7 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (8)
+## What remains (7)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
-### M3 (1)
-
-1. **Reference-image tools (IPAdapter and similar)** — needs a GPU / ComfyUI (`reference-tools`, roadmap only): Picture actions can take a reference picture through IPAdapter or similar tools where one applies, so a generated still can follow a reference for character, style or composition. This also fills the known gap that Klein, Krea and Z-Image stills are text-only by file today: reference support for those needs new saved graphs. Try klein's own reference inputs first (SpriteKiln audit 2026-12-06): klein is an edit model, so a klein still/edit workflow with reference inputs is the cheapest path — SpriteKiln's suite has no IPAdapter anywhere. Keep IPAdapter for models that genuinely need it. No weights or reference pictures are ever committed. Real confirmation needs the custom node and models in ComfyUI on a real card. Progress (2026-12-07): the native routes are landing first, as the want orders them — the Klein still took reference inputs in PR #240, and the Krea still (the edit file's text-encode reference wiring) and the Z-Image still (the edit file's Fun ControlNet chain) followed in the reference-tools slice (issue #246), each live-proven on the laptop. Deferred, still open: IPAdapter for the SD family (sd15, sdxl, sdxl-turbo, sd3 stills are text-only and genuinely need it). The laptop already carries ComfyUI_IPAdapter_plus, the SDXL ip-adapter-plus weights and CLIP-ViT-H, so the SDXL half is provisioned; SD 1.5 still needs its ip-adapter model downloaded, and IPAdapter has no real SD3/Turbo story.
-
 ### M4 (2)
 
-2. **Opt-in anonymous telemetry (far future, after benchmarks)** — no hardware needed (`telemetry`, roadmap only): Optional and off by default: a user who opts in shares anonymous numbers only (a hardware hash, which models ran and their VRAM, generation speed, tune iteration counts and pass / fail results) to feed the community hardware recommendations and benchmarks. Privacy first: no prompts, pictures, names or game content, easy to turn off, and every report readable before it is sent. Far future; comes after benchmarks; not designed yet.
-3. **Benchmarks for model setups** — needs a GPU / ComfyUI (`benchmarks`, roadmap only): A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Planned; design in progress.
+1. **Opt-in anonymous telemetry (far future, after benchmarks)** — no hardware needed (`telemetry`, roadmap only): Optional and off by default: a user who opts in shares anonymous numbers only (a hardware hash, which models ran and their VRAM, generation speed, tune iteration counts and pass / fail results) to feed the community hardware recommendations and benchmarks. Privacy first: no prompts, pictures, names or game content, easy to turn off, and every report readable before it is sent. Far future; comes after benchmarks; not designed yet.
+2. **Benchmarks for model setups** — needs a GPU / ComfyUI (`benchmarks`, roadmap only): A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Planned; design in progress.
 
 ### M5 (1)
 
-4. **Multi-angle views in one generation** — needs a GPU / ComfyUI (`multi-angle-gen`, roadmap only): One image generation produces the angles a turnaround needs (for example front, side and back) instead of one generation per angle, so the views match each other. The design is open: one workflow that emits all angles, or one call that runs the angles together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring the west views is a free consistency win for any per-angle approach. Feeds the turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a deterministic guide render per angle conditions the redraw, so the views share geometry; the one-pass LoRA candidates remain alternatives for the redraw step. This item stays open until the real workflow runs on a real card.
+3. **Multi-angle views in one generation** — needs a GPU / ComfyUI (`multi-angle-gen`, roadmap only): One image generation produces the angles a turnaround needs (for example front, side and back) instead of one generation per angle, so the views match each other. The design is open: one workflow that emits all angles, or one call that runs the angles together. Approach candidates (SpriteKiln audit 2026-12-06): one-pass multi-view LoRAs — fal 2x2 (4 views in one pass) and svntax 4-walk (4-direction sheet in one pass) — as the one-pass route, Qwen Multiple-Angles LoRA as the HQ route; mirroring the west views is a free consistency win for any per-angle approach. Feeds the turnaround and mesh steps in M5. Real confirmation needs a multi-view-capable model and workflow in ComfyUI on a real card. Design route decided 2026-12-06: the guide-render loop (docs/design/guide-redraw.md, spec item guide-redraw) — a deterministic guide render per angle conditions the redraw, so the views share geometry; the one-pass LoRA candidates remain alternatives for the redraw step. This item stays open until the real workflow runs on a real card.
 
 ### M8 (1)
 
-5. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
+4. **Preview, game run** — needs a GPU / ComfyUI (`preview-v2`): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
 
 ### Not scheduled (3)
 
-6. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
-7. **Layered panels with a character slot (the player's own character in a scene)** — no hardware needed (`scene-character-slot`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's own created character, who does not exist when the scene is authored. The design's answer is an anonymous framing grammar by default (back view, silhouette, hands, over-the-shoulder — the character present but unreadable; that half is writing convention, carried by story-scene-type's panel table), plus this item for the panels that truly need the character visible: the panel is authored in layers with a named character slot and mask, exported with placement data kept close to the shapes that already exist (full-canvas aligned layers, as the paper-doll offsets and the cutout rig's layers use), so the game composites the player's actual character render into the slot when the scene plays. Runtime generation inside the game is rejected by the design: DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
-8. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
+5. **Interaction history and progression conditions (later consideration)** — no hardware needed (`interaction-history`, roadmap only, low priority, area: foundations): Later consideration, after the game data store is in use, and not designed yet. The game can track what interactions different subjects have had: an authored history on subject links, global progression flags (for example main-quest stages), and compound conditions across linked subjects' storylines (this scene plays only if character A's story has reached these requirements and character B's has reached these other ones). Builds on typed links and the game data store; see docs/design/game-data.md.
+6. **Layered panels with a character slot (the player's own character in a scene)** — no hardware needed (`scene-character-slot`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #230). A story scene stars the player's own created character, who does not exist when the scene is authored. The design's answer is an anonymous framing grammar by default (back view, silhouette, hands, over-the-shoulder — the character present but unreadable; that half is writing convention, carried by story-scene-type's panel table), plus this item for the panels that truly need the character visible: the panel is authored in layers with a named character slot and mask, exported with placement data kept close to the shapes that already exist (full-canvas aligned layers, as the paper-doll offsets and the cutout rig's layers use), so the game composites the player's actual character render into the slot when the scene plays. Runtime generation inside the game is rejected by the design: DepthDriver is an authoring tool, and the game ships to platforms with no ComfyUI.
+7. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (115)
+## What's done (116)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -92,12 +88,13 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Shade steps** (`shade-steps`, action)
 - [x] **Recover the real pixel grid** (`unfake`, action)
 
-### M3 (32)
+### M3 (33)
 
 - [x] **Commercially usable starter model** (`starter-model`, roadmap only)
 - [x] **Mark the model too** (`mark-the-model`, roadmap only)
 - [x] **Neural denoise (SCUNet)** (`scunet-denoise`, roadmap only)
 - [x] **Studio actions on the drivers** (`studio-drivers`, roadmap only)
+- [x] **Reference-image tools (IPAdapter and similar)** (`reference-tools`, roadmap only)
 - [x] **Stable Diffusion available as a picture model** (`stable-diffusion`, roadmap only)
 - [x] **Model picker shows what fits** (`picker-fit`, roadmap only)
 - [x] **Measure the estimated peaks** (`measure-estimates`, roadmap only)
