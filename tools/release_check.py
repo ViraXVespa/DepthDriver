@@ -282,6 +282,9 @@ def main() -> int:
         print("  allowed  ", a)
     for b in bad:
         print("  FAIL     ", b)
+    if any("<hashed word" in b for b in bad):
+        print("  hint      a hashed game word names no phrase here (the list stays hashed); run "
+              "`python tools/find_flagged.py <file>` on the file to see the exact words in your own text that trip it")
     print("release_check: " + ("OK" if not bad else f"{len(bad)} problem(s)"))
     return 1 if bad else 0
 
