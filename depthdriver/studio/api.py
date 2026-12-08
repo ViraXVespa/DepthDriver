@@ -33,6 +33,7 @@ class Api:
         sid = r"(?P<sid>[a-z0-9_-]+)"
         self.routes = [
             ("GET", r"/info", self.info),
+            ("GET", r"/comfy", self.comfy),
             ("GET", r"/prompts", lambda q, body: self.b.prompts()),
             ("GET", r"/coverage", lambda q, body: self.b.coverage()),
             ("GET", r"/subjects", lambda q, body: {"subjects": self.b.list_subjects()}),
@@ -117,6 +118,16 @@ class Api:
     def info(self, q: dict, body: dict) -> dict:
         busy = self.jobs.busy_gpu()
         return {**self.b.info(), "busy": busy.row() if busy else None}
+
+    def comfy(self, q: dict, body: dict) -> dict:
+        """The header ticker's read: the backend's word on the server's queue,
+        plus what this studio's own running GPU job is doing, when there is
+        one — the queue alone cannot name it."""
+        status = dict(self.b.comfy_status())
+        busy = self.jobs.busy_gpu()
+        if busy is not None:
+            status["doing"] = flow.action_labels().get(busy.cmd, busy.cmd)
+        return {"comfy": status}
 
     def job(self, q: dict, body: dict, jid: str) -> dict:
         job = self.jobs.get(jid)

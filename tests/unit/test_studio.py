@@ -4620,5 +4620,73 @@ class SmokeNotes(unittest.TestCase):
         self.assertEqual(self._row(data)["notes"], [])
 
 
+class QueueFakeComfy:
+    """Just the queue read the header ticker uses: canned prompt ids, or
+    None for a server that does not answer."""
+
+    def __init__(self, ids):
+        self.ids = ids
+        self.calls = 0
+
+    def queue_ids(self):
+        self.calls += 1
+        return self.ids
+
+
+class ComfyTicker(unittest.TestCase):
+    """The header ticker's read: GET /comfy says what the generation server
+    is up to, in the states the header can show."""
+
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def read(self, api):
+        code, out = api.handle("GET", "/api/studio/comfy", {})
+        self.assertEqual(code, 200, out)
+        return out["comfy"]
+
+    def test_practice_mode_says_so(self):
+        api = make_api(load_game(self.root), True)
+        self.assertEqual(self.read(api), {"state": "practice"})
+
+    def test_a_silent_server_reads_as_not_connected(self):
+        api = make_api(load_game(self.root), False)
+        api.b.comfy_client = QueueFakeComfy(None)
+        self.assertEqual(self.read(api), {"state": "down"})
+
+    def test_an_empty_queue_reads_as_idle(self):
+        api = make_api(load_game(self.root), False)
+        api.b.comfy_client = QueueFakeComfy(([], []))
+        self.assertEqual(self.read(api), {"state": "idle", "waiting": 0})
+
+    def test_a_busy_queue_names_the_waiting_count(self):
+        api = make_api(load_game(self.root), False)
+        api.b.comfy_client = QueueFakeComfy((["p1"], ["p2", "p3"]))
+        self.assertEqual(self.read(api), {"state": "working", "waiting": 2})
+
+    def test_the_read_is_cached_for_a_few_seconds(self):
+        api = make_api(load_game(self.root), False)
+        fake = QueueFakeComfy(([], []))
+        api.b.comfy_client = fake
+        self.read(api)
+        self.read(api)
+        self.assertEqual(fake.calls, 1)
+
+    def test_the_studios_own_job_names_what_it_is_doing(self):
+        from depthdriver.core import flow
+        from depthdriver.core.jobs import Job
+
+        api = make_api(load_game(self.root), False)
+        api.b.comfy_client = QueueFakeComfy((["p1"], []))
+        job = Job("generate", None, {}, gpu=True, simulated=False)
+        api.jobs.jobs[job.id] = job
+        status = self.read(api)
+        self.assertEqual(status["state"], "working")
+        self.assertEqual(status["doing"], flow.action_labels()["generate"])
+
+
 if __name__ == "__main__":
     unittest.main()
