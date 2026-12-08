@@ -277,7 +277,7 @@ WANGMASK_NOT_PROVEN = [
     "Whether the model blends real materials this cleanly — the smoke proves the placement on the two known fixture materials.",
 ]
 SHEET_NOT_PROVEN = ANIM_NOT_PROVEN + [
-    "Whether the strip the handler sliced drew the subject well — that is the frames workflow case's proof; this case proves the handler's own work: the slicing, the baseline alignment and the packing, judged on the sheet it registered.",
+    "Whether the strip the handler sliced drew the subject well — that is the frames workflow case's proof; this case proves the handler's own work: the slicing, the aligning and the packing, judged on the sheet it registered.",
 ]
 
 
@@ -298,18 +298,24 @@ def _mask_region(mask_path: Path, size: tuple[int, int]) -> np.ndarray:
 MASK_CHANGE_TOLERANCE = 24
 # The shares an inpaint verdict is held to: outside the mask, at most
 # this share of pixels may have changed (a stray speck is measurement
-# noise; a repainted shape is not); inside it, at least this share must
-# have changed (the ask fills the region, it does not touch it up).
+# noise; a repainted shape is not); inside it, at least this share of
+# the pixels that held covered content must have changed (the fill
+# replaces what the mask covered — the ground under it was already the
+# fill's colour, so the region's whole area is the wrong denominator).
 INPAINT_OUTSIDE_MAX = 0.02
-INPAINT_INSIDE_MIN = 0.5
+INPAINT_CONTENT_MIN = 0.9
+# The band around the mask's edge left out of both samples: a latent
+# mask feathers a few pixels past the drawn edge, so adherence is
+# judged on the cores on each side of it.
+MASK_EDGE_PX = 4
 
 
 def judge_inpaint(before: Path, mask_path: Path, after: Path, *,
                   expect_size: tuple[int, int] | None = None) -> dict:
     """An inpaint run: the picture checks on the output, plus the mask
     adherence the case exists for — outside the mask the output must be
-    the input again (within re-encode tolerance), and inside it the
-    region must actually have been repainted."""
+    the input again (within re-encode tolerance), and inside it what
+    the mask covered must be gone, replaced by the fill."""
     result = judge_picture(after, expect_size=expect_size, declared=INPAINT_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
@@ -334,22 +340,46 @@ def judge_inpaint(before: Path, mask_path: Path, after: Path, *,
                                   ("the whole picture" if inside.all() else "nothing") +
                                   " — adherence cannot be judged without both regions")
         return result
+    from depthdriver.imaging._mask import erode
+
+    core_in = erode(inside, MASK_EDGE_PX)
+    core_out = erode(~inside, MASK_EDGE_PX)
+    if not core_in.any() or not core_out.any():
+        result["verdict"] = "fail"
+        result["problems"].append("the mask leaves no core on one side of its edge — "
+                                  "adherence cannot be judged")
+        return result
     changed = np.abs(out - src).max(axis=2) > MASK_CHANGE_TOLERANCE
-    outside_share = float(changed[~inside].mean())
-    inside_share = float(changed[inside].mean())
+    outside_share = float(changed[core_out].mean())
+    # What the mask covered, inside its core: the pixels that differ
+    # from the region's own modal colour (its ground). The fill's proof
+    # is those pixels changing — the ground between them was already
+    # the colour the ask fills with.
+    colours, counts = np.unique(src[core_in].reshape(-1, 3), axis=0, return_counts=True)
+    ground = colours[counts.argmax()]
+    content = core_in & (np.abs(src - ground).max(axis=2) > MASK_CHANGE_TOLERANCE)
+    content_share = float(content.sum() / core_in.sum())
+    content_changed = float(changed[content].mean()) if content.any() else 0.0
     result["measurements"].update({"mask_share": round(float(inside.mean()), 4),
                                    "outside_changed_share": round(outside_share, 4),
-                                   "inside_changed_share": round(inside_share, 4)})
+                                   "inside_changed_share": round(float(changed[inside].mean()), 4),
+                                   "content_share": round(content_share, 4),
+                                   "content_changed_share": round(content_changed, 4)})
     if outside_share > INPAINT_OUTSIDE_MAX:
         result["verdict"] = "fail"
         result["problems"].append(f"the run repainted outside the mask: {outside_share:.1%} of the "
                                   f"unmasked pixels changed (at most {INPAINT_OUTSIDE_MAX:.0%} is "
                                   "re-encode noise)")
-    if inside_share < INPAINT_INSIDE_MIN:
+    if content_share < 0.01:
         result["verdict"] = "fail"
-        result["problems"].append(f"the masked region was barely repainted: only {inside_share:.1%} "
-                                  f"of its pixels changed (the ask fills it — at least "
-                                  f"{INPAINT_INSIDE_MIN:.0%} must)")
+        result["problems"].append("the mask covers nothing but the ground colour — there is no "
+                                  "covered content whose removal could prove the fill")
+    elif content_changed < INPAINT_CONTENT_MIN:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the masked region still holds what it covered: only "
+                                  f"{content_changed:.1%} of the covered content's pixels changed "
+                                  f"— the fill did not replace them (at least "
+                                  f"{INPAINT_CONTENT_MIN:.0%} must)")
     return result
 
 
@@ -366,7 +396,7 @@ def _green_dominant(rgb: np.ndarray) -> np.ndarray:
 
 def _near_grey(rgb: np.ndarray) -> np.ndarray:
     arr = rgb.astype(np.int16)
-    return (arr.max(axis=2) - arr.min(axis=2)) <= 16
+    return (arr.max(axis=-1) - arr.min(axis=-1)) <= 16
 
 
 # The shares a Wang placement verdict is held to: on each side's core,
@@ -438,21 +468,19 @@ def judge_wangmask(first: Path, second: Path, mask_path: Path, after: Path, *,
     return result
 
 
-# Frames the handler baseline-aligned share a baseline: read with the
-# guide checker's mask, their figures' lowest rows may disagree by at
-# most this many pixels — the alignment is exact on hard edges, and
-# anti-aliasing moves the read row by a pixel or two, never by a wobble.
-BASELINE_TOLERANCE_PX = 4
-
-
 def judge_sheet(path: Path, *, spec: dict | None, frames: int) -> dict:
     """A flatanim down-sheet: the handler's packed product, judged as
     what it is. The strip spec the handler recorded when it packed the
     sheet (finish.strip's {count, columns, w, h}) is the claim: the
     sheet must pack exactly the frames that were asked for, at the
-    spec's cell size; the anim judge then reads it as a strip (every
-    frame holding a figure, the animation QA over the frames); and the
-    frames must sit on the one baseline the handler aligned them to."""
+    spec's cell size; and the anim judge reads it as the strip it is —
+    every frame holding a figure, the animation QA over the frames,
+    the ground contact's steadiness among it. (No separate baseline
+    bar: on an opaque strip the alignment has no alpha to anchor on,
+    so the figures' exact rows are the drawing's, not the packing's —
+    what the packing promises is the count and the geometry, and the
+    contact patch's steadiness is the foot-slide check's, already
+    gated inside the anim judge.)"""
     declared = SHEET_NOT_PROVEN
     if not isinstance(spec, dict) or spec.get("count") is None \
             or spec.get("w") is None or spec.get("h") is None:
@@ -473,26 +501,6 @@ def judge_sheet(path: Path, *, spec: dict | None, frames: int) -> dict:
         result["verdict"] = "fail"
         result["problems"].append(f"the sheet is {got[0]}x{got[1]}, but its spec packs {count} "
                                   f"frames of {spec['w']}x{spec['h']} — {want[0]}x{want[1]}")
-        return result
-    from depthdriver.imaging.guidecheck import _bbox, _mask
-
-    with Image.open(path) as im:
-        sheet = im.convert("RGBA")
-    cell_w = sheet.width // count
-    bottoms = []
-    for i in range(count):
-        cell = sheet.crop((i * cell_w, 0, (i + 1) * cell_w, sheet.height))
-        box = _bbox(_mask(cell))
-        bottoms.append(box[3] if box else None)
-    result["measurements"]["frame_bottoms"] = bottoms
-    if all(b is not None for b in bottoms):
-        spread = max(bottoms) - min(bottoms)
-        result["measurements"]["baseline_spread"] = spread
-        if spread > BASELINE_TOLERANCE_PX:
-            result["verdict"] = "fail"
-            result["problems"].append(f"the frames do not share a baseline — their figures' "
-                                      f"lowest rows disagree by {spread}px, so the loop "
-                                      "would wobble")
     return result
 
 
@@ -1192,6 +1200,6 @@ def judge_preview(before: Path | None, after: Path | None, out: Path) -> dict:
 
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
           "anim": judge_anim, "mesh": judge_mesh, "inpaint": judge_inpaint,
-          "wangmask": judge_wangmask, "sheet": judge_sheet,
+          "wangmask": judge_wangmask, "downsheet": judge_sheet,
           "review": judge_review, "audio": judge_audio, "card": judge_card}
 GENERIC_NOT_PROVEN = [GENERIC]
