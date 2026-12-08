@@ -1,0 +1,24 @@
+# Machine-readable index of the field notes. One entry per note; the README
+# in this folder is the human index. tools/docs_check.py fails when the
+# routes and the files disagree in either direction.
+version: 1
+
+notes:
+  - file: models.md
+    read_when: judging or comparing models, picking sizes, a setup that looks broken
+    status: current
+  - file: measuring.md
+    read_when: VRAM figures, hardware profiles, memory ceilings
+    status: current
+  - file: verification.md
+    read_when: verifying a change, merging, a red suite
+    status: current
+  - file: generated-files.md
+    read_when: generated files, staleness, fingerprints, seeded data
+    status: current
+  - file: traps.md
+    read_when: a check refusing something surprising, a client refused, odd data parsing
+    status: current
+  - file: working.md
+    read_when: planning or reviewing work — PR shape, audits, disagreements about what is true
+    status: current
