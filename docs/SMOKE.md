@@ -478,7 +478,7 @@ case.
 
 The review model sees pictures and only pictures, so a result in
 another medium is reviewed through a picture the step makes of it
-(`smoke/media.py`) — the sheet's result panels, captioned as what
+(the smoke media module) — the sheet's result panels, captioned as what
 they are, under a scenario that says what the picture shows:
 
 - **A mesh** is drawn in plain grey clay from four sides — front,

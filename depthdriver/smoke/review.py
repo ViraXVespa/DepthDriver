@@ -55,7 +55,7 @@ sheet — the model sees everything at once, and the prompt's
 attachment numbers are the sheet's panel numbers, results first.
 
 Results that are not pictures reach the model as pictures made of
-them (smoke/media.py): a mesh as clay renders from four sides, a
+them (the smoke media module): a mesh as clay renders from four sides, a
 video as frames sampled by difference across the clip, a sound as a
 drawing of itself — waveform over spectrogram. Each medium's
 scenario says what the sheet shows and what success looks like in
@@ -400,7 +400,7 @@ def summary_verdict(text: str | None) -> bool | None:
 # checker measures the card's flat-area noise exactly, but the picture
 # itself is a model's rendering and gets the VL look like the rest.
 # "mesh", "video" and "audio" are generation results in other media:
-# the step reviews them through the pictures media.py makes of them —
+# the step reviews them through the pictures the media module makes of them —
 # clay renders, sampled frames, the drawn sound.)
 REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "anim", "card", "mask", "preview",
                      "denoise", "mesh", "video", "audio"}
@@ -490,7 +490,7 @@ def result_panels(case, entry: dict, *, sheet_dir: Path,
                   ledger_file: Path | None = None) -> tuple[list[Path], list[str]] | None:
     """A run's results as the review shows them: (panel files, panel
     captions). A picture case's panels are its kept pictures; a media
-    case's are the pictures media.py makes of its kept result — clay
+    case's are the pictures the media module makes of its kept result — clay
     renders of the mesh, frames sampled across the video, the sound
     drawn as a waveform over a spectrogram. None when the run kept
     nothing the step can show: no result on record, the file gone, or
