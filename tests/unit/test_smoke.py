@@ -962,6 +962,27 @@ class LedgerCoverageTests(unittest.TestCase):
         doc = {"cases": {self.case.id: old}}
         self.assertEqual(coverage_mod.case_state(self.case, doc), "stale")
 
+    def test_a_skip_change_does_not_stale_a_case(self):
+        """The skip is scheduling state, not part of what a case tests, so
+        it is not part of the fingerprint (issue #339): a pass recorded
+        while a skip was still declared — PR #241's Qwen measurement runs
+        were exactly this — reads as a pass once the skip is removed, not
+        stale. Rewording the skip changes nothing either; a size override,
+        which changes what a run does, still moves the fingerprint."""
+        from depthdriver.core import catalog
+        row = next(w for w in catalog.workflows() if w["id"] == "klein-base-4b")
+        skipped = cases_mod._workflow_case(row, {"skip": "too big for the card"})
+        reworded = cases_mod._workflow_case(row, {"skip": "an entirely different reason"})
+        unskipped = cases_mod._workflow_case(row, {})
+        self.assertEqual(skipped.fingerprint, unskipped.fingerprint)
+        self.assertEqual(reworded.fingerprint, unskipped.fingerprint)
+        self.assertEqual(skipped.skip, "too big for the card")
+        self.assertIsNone(unskipped.skip)
+        doc = {"cases": {skipped.id: self._entry(skipped)}}
+        self.assertEqual(coverage_mod.case_state(unskipped, doc), "pass")
+        resized = cases_mod._workflow_case(row, {"size": [256, 256]})
+        self.assertNotEqual(resized.fingerprint, unskipped.fingerprint)
+
     def test_coverage_marks_an_entry_recorded_under_a_different_shape(self):
         """An entry's kept media only stands for the case when the entry
         was recorded under the case's current shape. Coverage marks each
