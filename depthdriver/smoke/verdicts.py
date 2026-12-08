@@ -29,6 +29,18 @@ VERDICTS = JUDGED + ("interrupted", "blocked", "skipped")
 SATURATION_FLOOR = 0.05
 # A picture whose brightness barely varies is blank, whatever its colour.
 BLANK_STD = 2.0
+# A picture can clear the brightness line and still be an empty field: a
+# model that draws nothing returns the background colour with a whisper of
+# VAE mottling over it, and the mottling alone can push brightness_std past
+# BLANK_STD (issue #467's empty magenta field measured 2.74 and passed).
+# The second line is about content, not variation: if fewer than this share
+# of a picture's pixels differ from its single most common colour by more
+# than FLAT_TOLERANCE on any channel, nothing was drawn on the field.
+# Measured on #467's evidence: empty fields put 0.3–1.1% of their pixels
+# elsewhere; the most background-heavy real generation measured (a figure
+# and flat shapes on magenta) still put 16.6% elsewhere.
+FLAT_TOLERANCE = 32
+FLAT_MIN_ELSEWHERE = 0.02
 
 PICTURE_NOT_PROVEN = [
     "Whether the picture looks right, reads at game size, or matches the subject it was meant to be.",
@@ -150,17 +162,28 @@ def picture_stats(path: Path) -> dict:
     from depthdriver.imaging.color import hsv
 
     _h, sat, val = hsv(rgb)
+    # The most common colour, and the share of pixels that differ from it
+    # by more than FLAT_TOLERANCE on some channel — the "anything was
+    # actually drawn" measure the flat-field check in judge_picture reads.
+    flat = rgb.reshape(-1, 3).astype(np.int64)
+    packed = (flat[:, 0] << 16) | (flat[:, 1] << 8) | flat[:, 2]
+    _vals, counts = np.unique(packed, return_counts=True)
+    top = int(_vals[counts.argmax()])
+    modal = np.array([(top >> 16) & 255, (top >> 8) & 255, top & 255])
+    elsewhere = float((np.abs(flat - modal).max(axis=1) > FLAT_TOLERANCE).mean())
     return {"width": size[0], "height": size[1],
             "saturation": round(float(sat.mean()), 4),
-            "brightness_std": round(float(val.std() * 255.0), 2)}
+            "brightness_std": round(float(val.std() * 255.0), 2),
+            "elsewhere_share": round(elsewhere, 4)}
 
 
 def judge_picture(path: Path, *, expect_size: tuple[int, int] | None = None, color: bool = True,
                   declared=PICTURE_NOT_PROVEN) -> dict:
-    """The picture checks: exists, decodes, the size asked for, not blank, and —
-    when colour is expected — not grayscale. The grayscale line is the founding
-    example: a seamless decode once cropped the channel axis away and every
-    tile came out at saturation 0.000 while every other check passed."""
+    """The picture checks: exists, decodes, the size asked for, not blank, not
+    one flat colour, and — when colour is expected — not grayscale. The
+    grayscale line is the founding example: a seamless decode once cropped
+    the channel axis away and every tile came out at saturation 0.000 while
+    every other check passed."""
     if not Path(path).is_file():
         return _out("fail", {}, [f"no picture was saved at {Path(path).name}"], declared)
     try:
@@ -172,6 +195,9 @@ def judge_picture(path: Path, *, expect_size: tuple[int, int] | None = None, col
         problems.append(f"the picture is {stats['width']}x{stats['height']}, but {expect_size[0]}x{expect_size[1]} was asked for")
     if stats["brightness_std"] < BLANK_STD:
         problems.append("the picture is blank (its brightness barely varies)")
+    if stats["elsewhere_share"] < FLAT_MIN_ELSEWHERE:
+        problems.append(f"the picture is one flat colour (only {stats['elsewhere_share']:.1%} of its "
+                        "pixels differ from its most common colour) — nothing was drawn on the field")
     if color and stats["saturation"] < SATURATION_FLOOR:
         problems.append(f"the picture is grayscale (mean saturation {stats['saturation']:.3f}, under the {SATURATION_FLOOR} floor) "
                         "— colour was expected, so something in the path dropped the colour channels")
