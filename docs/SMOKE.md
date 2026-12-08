@@ -458,13 +458,13 @@ answers and explanation in a fold on the entry.
 
 Reviews cost card time, so they are the lowest-priority owed work: a
 case is owed a review when its freshest run is fresh, judged, has its
-prompt on record and kept at least one picture — and carries no review
-of that run. Cases with no picture output (audio, meshes, the review
-case's own text answer) are skipped, plainly — and so are the
-programmatic picture operations, which are not generation results:
-their checkers judge exactly, against exact expectations. The denoise
-workflow is not one of those — its output is a model's rendering of
-the card, so it is reviewed like the other picture workflows. In the watch, reviews
+prompt on record and kept the result its judge produced — and carries
+no review of that run. Only the review case's own text answer is
+skipped, plainly — and so are the programmatic picture operations,
+which are not generation results: their checkers judge exactly,
+against exact expectations. The denoise workflow is not one of those
+— its output is a model's rendering of the card, so it is reviewed
+like the other picture workflows. In the watch, reviews
 run only when no generation is owed, under the same idle gate and
 yield. A manual `dd smoke` reviews what it just generated;
 `--no-review` skips that (the reviews stay owed), and `dd smoke
@@ -473,3 +473,39 @@ named cases; `--review --force` re-reviews results that already carry
 a review — the re-ask after the review step's own sheet or words
 change. A flagged review makes the command exit 1, like a failed
 case.
+
+### Meshes, video and audio
+
+The review model sees pictures and only pictures, so a result in
+another medium is reviewed through a picture the step makes of it
+(`smoke/media.py`) — the sheet's result panels, captioned as what
+they are, under a scenario that says what the picture shows:
+
+- **A mesh** is drawn in plain grey clay from four sides — front,
+  left, back and above — flat-shaded from its own geometry. The
+  review can judge the body's shape against the reference: one
+  coherent body, the right form and proportions, nothing missing,
+  extra or melted. Clay has no colour, texture or fine surface, so
+  those stay unproven, and the case's `notProven` says so.
+- **A video** is sampled by difference: frames are pulled across the
+  clip, each compared against the last kept frame, and
+  near-duplicates — frames showing nothing new — are dropped; the
+  survivors are thinned evenly to at most six, so the set spans the
+  movement instead of clustering on a still stretch. The review can
+  judge what those frames show (the subject performing the asked
+  motion, whole and centred, no melted or blank frames); the motion
+  between sampled moments — smoothness, timing — and any sound stay
+  unproven. Sampling needs ffmpeg, the clip tools' optional program:
+  without it the review records itself as one that could not run and
+  the case stays owed. The shipped review graph takes one still, so
+  feeding it a clip natively is not a route the current workflow
+  offers; a native video review would need a video-capable graph and
+  a live proof, and is recorded as owed work, not claimed here.
+- **A sound** is drawn as one picture: its waveform (loudness over
+  time) over its spectrogram (pitch content over time, low pitches
+  at the bottom, levels absolute so silence draws white). The review
+  can catch gross faults — silence, a waveform pinned to its rails
+  (clipping), a stub. It cannot listen, so whether the sound matches
+  what was asked, or sounds any good, stays unproven: the audio
+  cases' machine verdict remains `unjudged` by design, and the
+  review is a second pair of eyes over the drawing, not a hearing.
