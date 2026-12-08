@@ -158,7 +158,11 @@ class Marks(unittest.TestCase):
         self.assertIn("### Needs a GPU / ComfyUI (34)", untested)
         self.assertNotIn("### No hardware needed", untested)
         spec_sec = text[text.index("## Open spec items"):]
-        self.assertLess(spec_sec.index("### Needs a GPU / ComfyUI"), spec_sec.index("`preview-v2`"))
+        # preview-v2 was the fixture's one visible open spec item; Vira removed
+        # it from the roadmap on 2026-12-07 (its code merged in PR #271, its
+        # live proof deferred past the WDB checklist), so the section is empty.
+        self.assertIn("## Open spec items (0)", spec_sec)
+        self.assertNotIn("preview-v2", spec_sec)
 
     def test_cli_build_list_check(self):
         self.assertEqual(run("build-list", "--game", str(self.root), "--check")[0], 0, "fixture BUILD.md is current")

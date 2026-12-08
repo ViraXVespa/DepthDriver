@@ -83,13 +83,11 @@ Open questions written on this game's steps (`open_question` in the type files).
 
 Nothing here.
 
-## Open spec items (1)
+## Open spec items (0)
 
 DepthDriver features the plan still owes.
 
-### Needs a GPU / ComfyUI (1)
-
-- **Preview, game run** (`preview-v2`, M8): On demand, pack the changed resources into a separate copy of the game, run it, and capture video of the changed things in the game.
+Nothing here.
 
 ## Notes on steps and actions (0)
 
