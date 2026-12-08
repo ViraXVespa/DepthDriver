@@ -637,6 +637,36 @@ class PanelArt(unittest.TestCase):
         self.assertNotIn(portrait, self.fake.uploaded[before:])
         self.assertNotIn("note", job["result"]["used"][0])
 
+    def test_cast_feed_lends_the_newest_approved_picture(self):
+        """With two approved pictures, the panel borrows the newest one —
+        the subject's current identity picture (in the pipeline, the
+        portrait approved after the body sheet) — not the first picture
+        they ever approved (issue #229: the pick read the stills list
+        backwards, so the feed lent the oldest approved picture)."""
+        import os
+        sid = self._cast_scene(self.w, self.PANELS, [self.RECEPTIONIST])
+        first = self._approved_picture(self.w, "guild-receptionist")
+        first_row = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                         if s.get("state") == "approved")
+        job = self._job("guild-receptionist", "generate", "body", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        newer = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                     if s.get("state") == "pending")
+        self.assertEqual(self.w.judge("guild-receptionist", newer["path"], "approved"), 200)
+        newer_row = next(s for s in self.w.subject("guild-receptionist")["stills"]
+                         if s["path"] == newer["path"])
+        second = Path(newer_row.get("kept") or newer_row["path"]).name
+        self.assertNotEqual(first, second)
+        # Make the ordering the stills list sorts by unmistakable.
+        old = self.root / first_row["path"]
+        os.utime(old, (1_000_000_000, 1_000_000_000))
+        before = len(self.fake.uploaded)
+        job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        fed = self.fake.uploaded[before:]
+        self.assertIn(second, fed)        # the newest approved picture goes in
+        self.assertNotIn(first, fed)      # not the first one they ever approved
+
     def test_cast_without_an_approved_picture_lends_nothing(self):
         sid = self._cast_scene(self.w, self.PANELS, [self.RECEPTIONIST])  # words but no picture yet
         before = len(self.fake.uploaded)
