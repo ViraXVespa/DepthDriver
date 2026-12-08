@@ -44,6 +44,7 @@ prompts:
 - {prompt: "Which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale or never run?", type: should, expect: [smoke_coverage]}
 - {prompt: "Is the seamless tile workflow's smoke coverage stale, or has it passed a real run since it last changed?", type: near-miss, expect: [smoke_coverage]}
 - {prompt: "Mark this smoke note done — I fixed what it pointed at, and here is what was done", type: should, expect: [smoke_note_resolve]}
+- {prompt: "How do the model setups compare in the latest benchmark — accuracy, speed, peak VRAM, and which hardware profile does each one fit?", type: should, expect: [bench_report]}
 # ---- should: jobs -------------------------------------------------------
 - {prompt: "Start a run of one action on one subject, the same way the studio page starts it", type: should, expect: [job_start]}
 - {prompt: "Watch a single run and show its status, stage, progress and new events since a sequence number", type: should, expect: [job]}

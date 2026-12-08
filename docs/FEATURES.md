@@ -27,7 +27,7 @@ feature itself is in.
 | 📥 | Bring in art you already have: slice a sprite sheet into frames (or one picture), provenance recorded, reviewed and approved like made art (`dd ingest` or the studio) | works |
 | 🔊 | Sound, Godot export, Preview | works: Preview shows before/after, and a preview run packs the change into a copy of the game, runs it, and films it |
 | 🗃️ | One source of truth: lore, dialog, typed links between things, export into the game | works |
-| 📊 | Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio | planned |
+| 📊 | Benchmarks: scored model setups, side-by-side gallery, batch runs from the studio | works |
 | 🎨 | Art style packs: pixel art, painted, low-poly... as contributable presets | works |
 | 🧭 | Scenario routing: combine contributed types, bricks and workflows for what you ask for | works |
 

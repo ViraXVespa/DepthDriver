@@ -86,11 +86,13 @@ def start(game: Path, pin: str = "", simulate: bool = True):
 
 
 def assert_tabs_one_row(pg) -> None:
-    """All five bottom tabs must share one row (issue #184: the bar's grid
+    """All the bottom tabs must share one row (issue #184: the bar's grid
     still declared four columns after Smoke became the fifth tab, so Smoke
-    wrapped onto a row of its own and the bar stood two rows tall)."""
+    wrapped onto a row of its own and the bar stood two rows tall; the same
+    trap when Benchmarks became the sixth — the count is read from the bar
+    itself now, so the next tab cannot silently re-break it)."""
     tops = pg.evaluate("[...document.querySelectorAll('.tabs a')].map(a => Math.round(a.getBoundingClientRect().top))")
-    assert len(tops) == 5 and len(set(tops)) == 1, f"the five tabs are not on one row (tops: {tops})"
+    assert len(tops) >= 5 and len(set(tops)) == 1, f"the tabs are not on one row (tops: {tops})"
     bar_h = pg.evaluate("document.querySelector('.tabs').getBoundingClientRect().height")
     assert bar_h < 70, f"the tab bar is {bar_h:.0f}px tall — more than one row of tabs"
 
@@ -242,16 +244,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.goto(base + "/")
         pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
-        assert pg.locator(".tabs a").count() == 5
+        assert pg.locator(".tabs a").count() == 6
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
         assert pg.locator(".tabs a[data-tab='smoke']").count() == 1
+        assert pg.locator(".tabs a[data-tab='bench']").count() == 1
         assert_tabs_one_row(pg)
         assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
         assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
-    r.step(f"home: {len(types)} types from config, practice banner, the five tabs on one row", home)
+    r.step(f"home: {len(types)} types from config, practice banner, the tabs share one row", home)
 
     def create():
         pg.click(f".tile:has-text('{label(deep)}')")
@@ -1124,6 +1127,24 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     r.step("smoke save: scroll and focus stay put, the toast makes no leap", save_stays_put)
 
+    def bench_page():
+        # The Benchmarks page in practice mode shows the canned practice
+        # batch (labelled as made up) with its scores, and the run form
+        # offers the benchmarkable setups — running one is refused in plain
+        # words, since practice mode has no real ComfyUI behind it.
+        go("/bench")
+        pg.wait_for_selector("text=made-up practice batch")
+        text = pg.inner_text("#view")
+        assert "accuracy 100%" in text, "the practice batch's scores never showed"
+        assert "fits the 12 GB GPU (community) profile" in text, "the hardware-profile fit never showed"
+        assert "Mark candidate: Working" in text, "the mark candidate never showed"
+        assert "Run the batch" in text, "the run form never showed"
+        pg.get_by_role("button", name="Run the batch").click()
+        pg.wait_for_selector("text=Practice mode can't run a benchmark")
+        shot("56-bench", full=True)
+
+    r.step("benchmarks: the practice batch shows its scores, a run is refused plainly", bench_page)
+
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the
         # animation step with keyframes/rig/sheet on both games — hero on the minigame, boss on
@@ -1480,7 +1501,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert display == "none", f"banner computed display is {display!r}, not 'none'"
         assert_tabs_one_row(pg)
         pg.screenshot(path=str(shots / "42-real-home.png"))
-    r.step("real mode: home loads, the practice banner stays hidden, the five tabs share one row", real_home)
+    r.step("real mode: home loads, the practice banner stays hidden, the tabs share one row", real_home)
 
     def smoke_vl_review():
         # The VL review follow-up on the page, in real mode (practice mode
