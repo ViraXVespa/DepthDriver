@@ -554,6 +554,9 @@ class Case:
     base: str | None = None      # the base model/checkpoint among `models`, when one is known
                                  # (the catalog lists it first); the scheduler groups on it
     fingerprint: str = ""
+    parts: dict = field(default_factory=dict)  # the fingerprint's payload, by part name:
+                                 # what the fingerprint is made of, kept so a run can record
+                                 # it and `dd smoke --why` can name the part that changed
     scenario: str = ""           # what the case tests, in plain words, for the VL review
                                  # (see the scenario tables above); never fingerprinted
 
@@ -768,7 +771,7 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
                 judge=_WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture")),
                 skip=(decl.get("skip") or None),
-                run=run, fingerprint=_hash(payload),
+                run=run, fingerprint=_hash(payload), parts=payload,
                 scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""))
 
 
@@ -883,20 +886,21 @@ def _action_case(decl: dict, case_id: str | None = None,
     template = PKG_DIR / "templates" / "game" / "depthdriver"
     recipe_hash = _file_hash(template / "recipes" / str(decl["type"]) / f"{decl['step']}.yaml")
     type_hash = _file_hash(template / "types" / f"{decl['type']}.yaml")
+    # The family is a set — the models beside it are already a
+    # sorted set — so the fingerprint names it sorted: the order
+    # workflows sit in the catalog file is layout, not part of
+    # what the case tests, and reordering the catalog must not
+    # stale every action case in the family (issue #344).
+    payload = {"decl": decl, "workflows": sorted(workflows), "models": models,
+               "inputs": run["inputs"], "expect": run["expect"],
+               "fixtures": _fixture_hashes(material, fed_fixtures),
+               "input_files": fed_files, "action": row_part,
+               "recipe_file": recipe_hash, "type_file": type_hash}
     return Case(id=case_id, kind="action",
                 label=label, workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
                 judge=judge, run=run,
-                # The family is a set — the models beside it are already a
-                # sorted set — so the fingerprint names it sorted: the order
-                # workflows sit in the catalog file is layout, not part of
-                # what the case tests, and reordering the catalog must not
-                # stale every action case in the family (issue #344).
-                fingerprint=_hash({"decl": decl, "workflows": sorted(workflows), "models": models,
-                                   "inputs": run["inputs"], "expect": run["expect"],
-                                   "fixtures": _fixture_hashes(material, fed_fixtures),
-                                   "input_files": fed_files, "action": row_part,
-                                   "recipe_file": recipe_hash, "type_file": type_hash}),
+                fingerprint=_hash(payload), parts=payload,
                 scenario=_ACTION_SCENARIO.get(action, ""))
 
 
@@ -941,6 +945,15 @@ def derive_cases() -> list[Case]:
                 "different type or step, or remove it")
         by_id[case.id] = case
     return out
+
+
+def fingerprint_parts(case: Case) -> dict:
+    """The case's fingerprint, part by part, in plain JSON shapes (tuples
+    become lists): the values a run records in the ledger so that a later
+    `dd smoke --why` can compare them against the case as it stands then
+    and name the part that moved. The parts together hash to the case's
+    fingerprint — they are the payload it was computed from."""
+    return json.loads(json.dumps(case.parts, default=str))
 
 
 def case_by_id(cases: list[Case], name: str) -> Case | None:
