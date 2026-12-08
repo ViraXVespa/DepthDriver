@@ -244,7 +244,13 @@ existed — entries with no prompt record, no kept outputs — still loads.
 
 A case is **stale** when its fingerprint no longer matches what is on disk:
 the workflow changed, the catalog row changed, or the case definition
-changed since its last pass. `dd smoke --coverage` (and the MCP
+changed since its last pass. The fingerprint covers what the case tests —
+the workflow's bytes, the row's run-relevant parts, the run the case
+derives — so administrative edits do not stale a case: rewording a label,
+a display name or a skip reason, recording a VRAM figure, or reordering
+the catalog or the declarations file all leave a pass exactly as fresh
+as it was (the principle is pinned per component in
+`tests/unit/test_smoke.py`, `FingerprintPrincipleTests`). `dd smoke --coverage` (and the MCP
 `smoke_coverage` tool) report, per workflow, per action and per model:
 covered, failed, unjudged, stale, never run, or no case — so implementing a
 new model and seeing exactly what is untested is the same screen.
