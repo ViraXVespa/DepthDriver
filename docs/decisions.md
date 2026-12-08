@@ -2,6 +2,11 @@
 
 Short, dated, final. State lives in the game's marks, not here.
 
+- 2026-12-08: Default sizes without a pack (Q34) are settled: keep 128/256. Decided by Muse under
+  Vira's delegation, on the sizes suite's first live batch (`sizes-20261208-011830`): no failures at
+  either pair, 128/256 kept more contrast and detail at draw size on every ask, the tile seam was
+  effectively tied, and 512/1024 cost about 4× the time. The reading is model-dependent, and the
+  game's content-checklist phase could reopen it. See docs/SIZES.md.
 - 2026-12-07: The marks live behind the Store seam, in the game's configured backend — one storage
   system (Vira's call, overruling the assessment in issue #188; built as issue #193). In a file store
   the marks document is still `status.json`; in a SQLite store it is a document in the database and
