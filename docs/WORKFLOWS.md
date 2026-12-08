@@ -17,6 +17,8 @@ Every model run is a saved ComfyUI workflow. DepthDriver never builds a graph in
   | `DD:mesh` | an input 3D model |
   | `DD:seed`, `DD:steps` | run settings, from the adjust panel or `dd run --seed` / `--steps`; every saved sampler takes them |
   | `DD:strength` | edit strength (the sampler's denoise), from the adjust panel or `dd run --strength`; edit-kind workflows only — a still run denoises from an empty latent, so it takes no strength |
+  | `DD:lora` | the style lock's first LoRA, by name; only a workflow that declares it takes one — the lock's other LoRAs are dropped, never faked, and a workflow that takes none keeps its own saved default |
+  | `DD:lora_strength` | that LoRA's strength, from the style lock |
   | `DD:width`, `DD:height` | run size, from `--size` or the adjust panel; the tile workflow scales to them exactly, klein/krea/zimage size their latent with them, and a Qwen still takes a square size as its encode resolution instead |
   | `DD:seconds` | sound length, audio workflows only |
   | `DD:max_length` | review answer length, the review workflow only |
