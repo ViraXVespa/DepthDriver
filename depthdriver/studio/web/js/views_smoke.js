@@ -7,16 +7,9 @@ import { get, post } from "./api.js";
 import * as live from "./live.js";
 import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
+import { badge, stateWord } from "./states.js";
 import { viewer } from "./glb.js";
 
-const STATE_WORDS = {
-  pass: "Passed", fail: "Failed", unjudged: "Ran, unjudged", stale: "Stale",
-  never: "Never run", skipped: "Skipped", missing: "No workflow saved",
-  interrupted: "Interrupted", "workflow-only": "Workflows pass",
-  "no-prompt": "Prompt not recorded — redo queued",
-  uncovered: "Uncovered", "not-wired": "Not set up yet",
-};
-const stateWord = (s) => STATE_WORDS[s] || s;
 
 // Model rows name the workflows that load a file by their labels, like
 // everywhere else in the studio — ids are for the catalog, not the screen.
@@ -361,17 +354,17 @@ function notesBlock(row, refresh) {
 function vlBadge(e) {
   const r = e && e.review;
   if (!r) return null;
-  if (r.outcome === "fail") return h("span", { class: "badge fail" }, "VL review: needs a look");
-  if (r.outcome === "unparseable") return h("span", { class: "badge unjudged" }, "VL review: couldn't judge");
-  return h("span", { class: "badge pass" }, "VL review: passed");
+  if (r.outcome === "fail") return badge("needs_look", "VL review: needs a look");
+  if (r.outcome === "unparseable") return badge("couldnt_judge", "VL review: couldn't judge");
+  return badge("passed", "VL review: passed");
 }
 
 function rowHead(row) {
   return h("div", { class: "row between" }, h("b", {}, row.label),
     h("span", { class: "row" },
-      row.flagged ? h("span", { class: "badge flagged" }, "Flagged for a look") : null,
+      row.flagged ? badge("needs_look", "Flagged for a look") : null,
       vlBadge(row.entry),
-      h("span", { class: "badge " + row.state }, stateWord(row.state))));
+      badge(row.state)));
 }
 
 function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false) {
@@ -549,8 +542,8 @@ function compareCell(row) {
   const e = row.entry;
   const kids = [h("div", { class: "row between" }, h("b", {}, row.label),
     h("span", { class: "row" },
-      row.flagged ? h("span", { class: "badge flagged" }, "Flagged for a look") : null,
-      h("span", { class: "badge " + row.state }, stateWord(row.state))))];
+      row.flagged ? badge("needs_look", "Flagged for a look") : null,
+      badge(row.state)))];
   if (e) {
     const facts = [];
     if (e.seconds !== null && e.seconds !== undefined) facts.push(`took ${duration(e.seconds)}`);
@@ -795,7 +788,7 @@ function smokePage(d, onNotes) {
       h("summary", {}, `Model files · ${d.models.length}`),
       h("div", { class: "list" }, d.models.map((m) => h("div", { class: "card smoke-row" },
         h("div", { class: "row between" }, h("b", {}, m.file),
-          h("span", { class: "badge " + m.state }, stateWord(m.state))),
+          badge(m.state)),
         h("p", { class: "small muted" }, `Loaded by ${m.workflows.map(workflowLabel).join(", ")}`))))));
 }
 
