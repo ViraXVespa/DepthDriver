@@ -15,6 +15,7 @@ from PIL import Image
 
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
+from depthdriver.core import buildlist
 from depthdriver.data import add_link
 from depthdriver.mcp.server import Server, serve
 from depthdriver.studio.backend import Backend
@@ -402,19 +403,28 @@ class McpCase(unittest.TestCase):
         self.assertGreater(sec["total"], 2)
         self.assertEqual(self.call("build_section", {"section": "nope"})["error"]["code"], -32602)
         roadmap = self.call("roadmap", {"limit": 100})
-        self.assertTrue(all(i["milestone"] is None for i in roadmap["items"]))
-        # Every milestone is complete: M4 was the last with open work
-        # (benchmarks closed on Vira's ruling; telemetry shipped before
-        # it). The last two unscheduled items are done too —
-        # scene-cast-consistency (PR #338) and scene-decisions (issue
-        # #331) — so nothing remains at all.
-        self.assertEqual(roadmap["counts"]["by_milestone"], {})
-        # M3 is complete (reference-tools was its last open item), so it
-        # no longer appears among the remaining milestones at all. M4 is
-        # complete too (benchmarks, its last open item, closed on Vira's
-        # ruling 2026-12-07), so it has joined M3 off the remaining list.
-        self.assertNotIn("M3", roadmap["counts"]["by_milestone"])
-        self.assertNotIn("M4", roadmap["counts"]["by_milestone"])
+        # The roadmap read is the spec's open items with their counts.
+        # The expectations are derived from the spec here, through the
+        # same open-items read the tool itself serves, so a legitimate
+        # spec change (an item added, flipped done, rescheduled) cannot
+        # stale this test — only a broken reading can fail it. (The
+        # literal counts this replaced taxed three merges in one night:
+        # PRs #328, #337, and the last step of #365. Issue #350.)
+        open_items = buildlist.open_items(roadmap=True)
+        self.assertEqual(roadmap["total"], len(open_items))
+        self.assertEqual([i["id"] for i in roadmap["items"]], [i["id"] for i in open_items])
+        spec_items = {i["id"]: i for i in buildlist.spec()["items"]}
+        for i in roadmap["items"]:
+            self.assertEqual(i["milestone"], spec_items[i["id"]].get("milestone"), i["id"])
+            self.assertEqual(i["status"], spec_items[i["id"]].get("status", "open"), i["id"])
+        by_milestone, by_status = {}, {}
+        for i in open_items:
+            key = i.get("milestone") or "unscheduled"
+            by_milestone[key] = by_milestone.get(key, 0) + 1
+            state = i.get("status", "open")
+            by_status[state] = by_status.get(state, 0) + 1
+        self.assertEqual(roadmap["counts"]["by_milestone"], by_milestone)
+        self.assertEqual(roadmap["counts"]["by_status"], by_status)
         item = self.call("roadmap_item", {"id": "mcp-server"})
         self.assertIn("mcp-server.md", item["want"])
         self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
