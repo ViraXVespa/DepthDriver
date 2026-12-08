@@ -2403,12 +2403,21 @@ class PreviewPractice(unittest.TestCase):
         self.assertIsNone(job["result"]["before"])
 
     def test_practice_preview_refuses_a_subject_with_no_pictures(self):
+        # Through the API the step gates keep a picture-less subject from
+        # ever reaching the export step, so drive the job body directly:
+        # the shared pick refuses in the same plain words as a real run
+        # (the old simulator fabricated a still and answered ok instead).
+        from depthdriver.core.jobs import Job
+        from depthdriver.studio.backend import ApiError
+
         api = make_api(self.game, True)
         w = Walk(api, "practice")
         w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
-        job = w.run("gold", "preview", "export", {})
-        self.assertEqual(job["status"], "error", job)
-        self.assertIn("no pictures yet", job["error"])
+        body = api.b.body_for("preview", "gold", {})
+        job = Job("preview", "gold", {}, gpu=False, simulated=True)
+        with self.assertRaises(ApiError) as caught:
+            body(job)
+        self.assertIn("no pictures yet", caught.exception.message)
 
 
 class PreviewRun(unittest.TestCase):
