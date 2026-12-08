@@ -101,7 +101,7 @@ steps:
     label: Beats
     kind: table
     required: true
-    help: The scene as one ordered list — each beat is a panel plus what is said over it. Lines are dialogue keys; the words themselves live with the dialogue, never in the scene. A beat can instead name a decision from the Decisions table below: that beat IS the decision point, offered over its panel, and it speaks no lines of its own. A beat with an Only when plays only when that condition holds — the beats of the branch the player did not take name a condition on what was picked, so they simply never appear.
+    help: The scene as one ordered list — each beat is a panel plus what is said over it. Lines are dialogue keys; the words themselves live with the dialogue, never in the scene. A beat can instead name a decision from the Decisions table below — that beat IS the decision point, offered over its panel, and it speaks no lines of its own. A beat with an Only when plays only when that condition holds — the beats of the branch the player did not take name a condition on what was picked, so they simply never appear.
     columns:
     - key: panel
       label: Panel
