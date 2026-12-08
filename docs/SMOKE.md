@@ -80,7 +80,7 @@ fixture's own figure — the pattern the Batch 5 confirmation proved (a prompt
 describing the guide's subject scored 0.901 against it; the inherited
 still-life ask scored down at the no-conditioning baseline) — and the
 frames-2d case asks for a strip of frames the way the flatanim handler asks,
-and is judged as a strip. The generate and icon action subjects name the
+and is judged as an animation strip. The generate and icon action subjects name the
 same bottle in their Look, and the tile action's ask names the material it
 is making (the handler composes it in), so a subject's grass and stone are
 made from different asks. The wording lives in the case layer
@@ -205,9 +205,14 @@ was asked for, it is not blank, and its mean saturation clears a floor when
 colour is expected — the grayscale bug is the founding example. Tiles add the
 seam score, guide redraws add the guide checker, meshes are parsed and
 measured with the one-body judge's numbers recorded. A frames strip is
-judged as a strip: the picture checks on the whole canvas, then it must
-slice into the asked-for frames with a figure in every one — guide-keeping
-stays the guide-redraw case's proof, with the guide checker's bars unmoved.
+judged as a strip first: the picture checks on the whole canvas, then it
+must slice into the asked-for frames with a figure in every one — and then
+the deterministic animation QA runs over the frames themselves (foot-slide,
+palette and accent drift against the first frame, neighbour agreement,
+stray islands, collage grids, and readability downscaled to the 64/128 px
+sizes the art will be played at), the model-free complement to the VL
+review layer. Guide-keeping stays the guide-redraw case's proof, with the
+guide checker's bars unmoved.
 The review case's answer is checked against the test card's known content:
 a reply that never names the card's shapes and colours has not seen the
 card, however fluent it reads (the check reads the words named, not whether
