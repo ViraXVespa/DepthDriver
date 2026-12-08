@@ -14,6 +14,9 @@ notes:
   - file: practice/verification.md
     read_when: verifying a change, merging, a red suite
     status: current
+  - file: practice/checks.md
+    read_when: adding a check, wondering whether a check exists, planning verification that involves the reference PC
+    status: current
   - file: practice/generated-files.md
     read_when: generated files, staleness, fingerprints, seeded data
     status: current
