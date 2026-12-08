@@ -125,6 +125,52 @@
         }
       }
     },
+    "panels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "picture": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "scale": {
+                "type": "number"
+              },
+              "behind": {
+                "type": "string"
+              },
+              "front": {
+                "type": "string"
+              },
+              "mask": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
     "exported_at": {
       "type": "string"
     }
