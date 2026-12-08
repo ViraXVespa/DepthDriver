@@ -2019,11 +2019,12 @@ class Backend:
 
     def _panel_cast_words(self, panel: str, row: dict) -> str:
         """The identity words of a panel's cast: each cast subject's own
-        description (its details section's words), in cast order — the
-        reviewed-consistency practice the story-scene design names until
-        panels take cast pictures as references (issue #229). A cast id with
-        no subject behind it is refused in plain words: silently dropping a
-        named person would make a panel of the wrong people."""
+        description (its details section's words), in cast order — the words
+        a panel's prompt carries for its people, beside the reference
+        pictures their approved art lends the run (_panel_cast_references).
+        A cast id with no subject behind it is refused in plain words:
+        silently dropping a named person would make a panel of the wrong
+        people."""
         from depthdriver.style.compose import subject_words
 
         bits = []
@@ -2040,6 +2041,84 @@ class Backend:
             if words:
                 bits.append(words)
         return ". ".join(bits)
+
+    def _panel_cast_references(self, job: Job, doc: dict, step: str, panel: str,
+                               row: dict, fields: dict) -> tuple[list[Path], str | None]:
+        """(reference pictures, a note for the run's record) for a panel
+        generation: each cast subject's newest approved picture, in cast
+        order — the designed route to a fixed cast member staying
+        themselves across a scene's panels (docs/design/story-scenes.md,
+        issue #229).
+
+        The pictures go in ahead of the style lock's own references, as far
+        as the workflow the run will use has picture slots for them; the
+        lock's references keep the slots that are theirs. What cannot be
+        fed is said — in the job log, and in the note when some were fed —
+        never silently dropped: a cast member with no approved picture yet
+        lends nothing (their words in the prompt still carry them), a
+        workflow with no picture slots takes no references at all, and a
+        panel naming more cast than the workflow has room for feeds the
+        first in cast order and carries the rest by words. A workflow that
+        cannot even be chosen lends nothing: the run below raises that
+        refusal itself."""
+        from depthdriver import shared
+        from depthdriver.comfy import workflows as W
+        from depthdriver.drivers import run as runner
+        from depthdriver.style import compose as compose_mod
+        from depthdriver.style.compose import PICTURE_KINDS
+
+        cast = [str(c).strip() for c in row.get("cast") or [] if str(c).strip()]
+        if not cast:
+            return [], None
+        lend: list[tuple[str, Path]] = []
+        for cid in cast:
+            crow = self._approved_row(self.store.load(cid), "still")
+            if crow is None:
+                job.emit("log", f"panel {panel}: {cid} has no approved picture yet, so no "
+                                "reference picture goes in for them — their words in the "
+                                "prompt carry them.")
+            else:
+                lend.append((cid, self.resolve_file(crow.get("kept") or crow["path"])))
+        if not lend:
+            return [], None
+        recipe = self.game.recipe(doc["type"], step) or {}
+        try:
+            w = runner.choose(self.game, "still", recipe_model=recipe.get("model"))
+            ui = W.load(shared("workflows") / w["file"])
+            room = len(W.picture_slots(ui))
+        except Exception:
+            return [], None
+        slots = room
+        if w["kind"] in PICTURE_KINDS:
+            try:
+                lock_refs = [r for r in compose_mod.compose(
+                    self.game, doc["type"], step, kind=w["kind"], fields=fields)["refs"]
+                    if Path(r).is_file()]
+            except Exception:
+                lock_refs = []
+            slots = max(0, slots - len(lock_refs))
+        fed, unfed = lend[:slots], lend[slots:]
+        for cid, _path in fed:
+            job.emit("log", f"panel {panel}: {cid}'s approved picture goes in as a "
+                            "reference picture.")
+        if not fed:
+            if room == 0:
+                job.emit("log", f"panel {panel}: {w['label']} takes no reference pictures, "
+                                "so the cast is carried by their words in the prompt alone.")
+            else:
+                job.emit("log", f"panel {panel}: the style lock's reference pictures fill "
+                                f"the {room} picture slot(s) {w['label']} has, so the cast "
+                                "is carried by their words in the prompt alone.")
+            return [], None
+        if unfed:
+            names = ", ".join(cid for cid, _ in unfed)
+            job.emit("log", f"panel {panel}: {w['label']} has room for {slots} reference "
+                            f"picture(s) here, so {names} are carried by their words alone.")
+        who = ", ".join(cid for cid, _ in fed)
+        note = (f"Made with {who}'s approved picture as a reference picture."
+                if len(fed) == 1 else
+                f"Made with the approved pictures of {who} as reference pictures.")
+        return [path for _cid, path in fed], note
 
     def _picture(self, job: Job, subject_id: str, args: dict) -> dict:
         """Queue the step's picture workflow through the driver and keep what comes back.
@@ -2080,6 +2159,17 @@ class Backend:
                                         f"the {view_row['id']} view is made from it.",
                                    gate="approvals", needed=[base_id], missing=[base_id], cmd="generate")
                 images = [self.resolve_file(base.get("kept") or base["path"])]
+        # A story-scene panel's cast lend their approved pictures as
+        # references, so a fixed cast member stays themselves across the
+        # scene (issue #229). A view run keeps its own single base picture;
+        # a variant starts from its source picture, which already carries
+        # the panel's look.
+        cast_note = None
+        if panel is not None and job.cmd == "generate" and view_row is None:
+            refs, cast_note = self._panel_cast_references(
+                job, doc, step, panel, self._panel_row(fields, panel) or {}, fields)
+            if refs:
+                images = refs
         size = None
         if job.cmd == "icon":
             side = int(self.game.export.get("icon_px") or 128)
@@ -2126,7 +2216,7 @@ class Backend:
                     note = self._palette_note(images[0], p, str(args.get("text") or ""))
                     if note:
                         job.emit("log", f"variant: {note}")
-                used.append(self._used_entry(plan, p, note=note))
+                used.append(self._used_entry(plan, p, note=note or cast_note))
         job.check_cancel()
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
