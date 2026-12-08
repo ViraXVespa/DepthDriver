@@ -245,7 +245,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def home():
         pg.goto(base + "/")
-        pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
+        pg.wait_for_selector("a.start-row")
         assert pg.is_visible("#sim-banner"), "practice banner missing"
         assert pg.locator(".tabs a").count() == 3
         assert pg.locator(".tabs a[data-tab='build']").count() == 1
@@ -254,11 +254,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator(".tabs a[data-tab='verify']").count() == 0
         assert pg.locator(".tabs a[data-tab='coverage']").count() == 0
         assert_tabs_one_row(pg)
-        assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
-        assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
         assert pg.inner_text("#title") == info["game"]
         assert "Might need a look" not in pg.inner_text("#view"), "practice store starts with a flag"
         shot("01-home", full=True)
+        # The type catalogue is its own screen (design §7.1): Home's one
+        # row leads to it, and the tiles live there.
+        pg.click("a.start-row")
+        pg.wait_for_selector(f".tile:has-text('{label(types[-1])}')")
+        assert pg.locator(".tile[href^='#/type/']").count() == len(types), (pg.locator(".tile[href^='#/type/']").count(), len(types))
+        assert pg.locator(".tile[href='#/scenarios']").count() == 1, "the scenario door has no tile of its own"
+        go("/")
+        pg.wait_for_selector("a.start-row")
     r.step(f"home: {len(types)} types from config, practice banner, the tabs share one row", home)
 
     def menu():
@@ -278,6 +284,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     r.step("menu: the hamburger lists the moved sections, reaches Benchmarks, marks it, closes cleanly", menu)
 
     def create():
+        pg.click("a.start-row")
+        pg.wait_for_selector(f".tile:has-text('{label(deep)}')")
         pg.click(f".tile:has-text('{label(deep)}')")
         pg.wait_for_selector("a.btn.primary")
         shot("02-type-list")
@@ -295,7 +303,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def overview():
         go(f"/s/{sid}")
-        pg.wait_for_selector("text=Continue: Start")
+        pg.wait_for_selector("text=Step 1 of")
         assert pg.locator(".step-row").count() == len(plan), pg.locator(".step-row").count()
         assert pg.locator(".step-row.locked").count() == len(plan) - 1
         shot("05-subject-steps", full=True)
@@ -339,7 +347,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_url("**/step/start")
         # A long press on a linked subject offers Edit to that subject's first open step.
         go(f"/s/{sid}")
-        pg.get_by_role("button", name="Links", exact=True).click()
+        pg.locator("details.door[data-door='links'] > summary").click()
         pg.wait_for_selector(".chip.link")
         hold(pg.locator(".chip.link").first)
         shot("34-hold-link")
@@ -450,7 +458,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def needs_ok():
         go("/")
-        pg.wait_for_selector("h2:has-text('Needs your OK')")
+        pg.wait_for_selector(".attn-head")
         shot("14-home-needs-ok")
     r.step("home lists what needs your OK", needs_ok)
 
@@ -595,7 +603,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.click("details:has(summary:has-text('Upload a markdown file')) button:has-text('Upload')")
         pg.wait_for_url("**/s/the-fall")
         pg.wait_for_selector("text=About")
-        pg.get_by_role("button", name="About", exact=True).click()
+        pg.locator("details.door[data-door='about'] > summary").click()
         view = pg.inner_text("#view")
         # A textarea's value is not in innerText, so read the lore field itself.
         lore_text = pg.locator("div.card:has(b:has-text('About')) textarea").nth(1).input_value()
@@ -627,8 +635,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_timeout(600)
         pool = r.api("/data/lore/the-fall/tags")[1]
         assert [t["tag"] for t in pool["tags"]] == ["ash", "grey city"], pool
-        pg.get_by_role("button", name="Links", exact=True).click()
-        form = pg.locator("details:has(summary:has-text('Link to something'))")
+        pg.locator("details.door[data-door='links'] > summary").click()
+        form = pg.locator("details:has(> summary:has-text('Link to something'))")
         form.locator("summary").click()
         form.locator("select").nth(0).select_option(label="Describes")
         form.locator("select").nth(1).select_option(label=f"Test Subject ({deep})")
@@ -1348,7 +1356,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             st, out = r.api("/subjects", {"type": t, "name": f"Look {t}", "id": f"look-{t}"})
             assert st == 200, out
             go(f"/s/look-{t}")
-            pg.wait_for_selector("text=Continue: Start")
+            pg.wait_for_selector("text=Step 1 of")
             assert pg.locator(".step-row").count() == len(steps[t]), t
             shot(f"30-{i:02d}-{t}-steps", full=True)
             r.make(f"look-{t}", "start")
@@ -1404,7 +1412,7 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.wait_for_selector("text=That PIN is not right")
         pg.fill("input[type=password]", "2468")
         pg.click("button:has-text('Open the studio')")
-        pg.wait_for_selector(".tile")
+        pg.wait_for_selector("a.start-row")
         pg.screenshot(path=str(shots / "41-after-pin.png"))
     r.step("PIN: asked once, wrong PIN refused, right PIN opens the studio", pin)
     ctx.close()
@@ -1492,7 +1500,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         info = r.api("/info")[1]
         assert info["simulated"] is False, "real-mode server reports simulated"
         pg.goto(base + "/")
-        pg.wait_for_selector(".tile")
+        pg.wait_for_selector("a.start-row")
         pg.wait_for_timeout(400)
         assert pg.is_hidden("#sim-banner"), "practice banner visible in real mode"
         display = pg.evaluate("getComputedStyle(document.getElementById('sim-banner')).display")
@@ -1582,7 +1590,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # same-address no-op that would leave it reading this ledger's
             # render.
             pg.goto(base + "/")
-            pg.wait_for_selector(".tile")
+            pg.wait_for_selector("a.start-row")
         finally:
             # Put the scenario's seeded ledger back, not just out: the
             # steps after this one read it through the same env.
@@ -1692,7 +1700,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # from the Smoke page would not even reload it — the comparison
         # step would read this step's payload until the next live beat.
         pg.goto(base + "/")
-        pg.wait_for_selector(".tile")
+        pg.wait_for_selector("a.start-row")
     r.step("real mode: the Smoke page shows what each run was given, beside what it made", real_smoke_inputs)
 
     def real_smoke_compare():
@@ -1740,7 +1748,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # that keeps the old ledger's render on screen, and this step
             # would read that render instead of its own seeded one.
             pg.goto(base + "/")
-            pg.wait_for_selector(".tile")
+            pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
@@ -1843,7 +1851,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert rows[stills[0].workflows[0]]["entry_current"] is True, \
                 "a fresh entry is not marked current"
             pg.goto(base + "/")
-            pg.wait_for_selector(".tile")
+            pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
@@ -1919,7 +1927,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert rows[stills[0].workflows[0]]["entry"]["inputs"] == [], \
                 "an unfed member's entry does not record that it was fed nothing"
             pg.goto(base + "/")
-            pg.wait_for_selector(".tile")
+            pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
@@ -1976,7 +1984,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # no-op and would leave this step reading that ledger's render
         # (the trap the VL review step words for its own exit).
         pg.goto(base + "/")
-        pg.wait_for_selector(".tile")
+        pg.wait_for_selector("a.start-row")
         pg.goto(base + "/#/smoke")
         pg.wait_for_selector("text=covered by a passing run")
         pg.evaluate("""() => {
@@ -2058,7 +2066,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # (Home first, as in the note step: the browser is already on
         # the Smoke page, and a same-address goto would not reload it.)
         pg.goto(base + "/")
-        pg.wait_for_selector(".tile")
+        pg.wait_for_selector("a.start-row")
         pg.goto(base + "/#/smoke")
         pg.wait_for_selector("text=covered by a passing run")
         # The page updates itself on a beat, so an element can be

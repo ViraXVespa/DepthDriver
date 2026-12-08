@@ -427,6 +427,42 @@ ul.notes li.resolved { opacity: 0.62; }
   .picker-grid > .card { margin-bottom: 0; }
 }
 
+/* Home + subject page (rebuild slice 2, design §§7.1–7.2). The attention
+   card's heading is the list's own total in the Display step; a work card
+   speaks in a standing line and one quiet fraction — no bar, no chips
+   restating what the attention list already said. */
+.attn-head { margin-bottom: 10px; }
+.subject-card .stand { font-size: 13px; color: var(--ink-2); }
+.start-row { margin-top: 12px; }
+.home-hero { display: none; }
+.current-step .open-step { background: var(--panel-2); margin-top: 10px; }
+.current-step .eyebrow { color: var(--ink-2); margin-bottom: 2px; }
+/* Doors: the subject page's below-the-work folds (§7.2). The summary is
+   the reader's decision line; the body sits a breath below it. */
+.door > summary { font-weight: 600; color: var(--text); }
+.door .door-body { margin-top: 8px; }
+.door .door-body > .card:last-child { margin-bottom: 0; }
+
+@media (min-width: 1000px) {
+  /* Home at desktop (§7.1): attention + the continue hero on the left,
+     Your work as a card grid on the right. */
+  .home-cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+  .home-hero { display: block; margin-top: 12px; }
+  /* The subject page at desktop (§7.2): the step list becomes a pipeline
+     across the top — stage groups side by side — and the current step's
+     workbench sits below it, full width. Same facts, same order of
+     importance; only the drawing changes (§8). */
+  .subject-page { display: flex; flex-direction: column; }
+  .subject-page > * { order: 6; }
+  .subject-page .subj-head { order: 1; }
+  .subject-page .subj-banners { order: 2; }
+  .subject-page .steps-section { order: 3; }
+  .subject-page .current-step, .subject-page .ok-text { order: 4; }
+  .subject-page .unsorted-section { order: 5; }
+  .steps-groups { display: flex; gap: 18px; align-items: flex-start; }
+  .steps-groups .stage-group { flex: 1 1 0; min-width: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
 }
