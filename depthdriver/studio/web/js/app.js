@@ -2,7 +2,7 @@
 import * as jobs from "./jobs.js";
 import * as live from "./live.js";
 import * as notify from "./notify.js";
-import { post } from "./api.js";
+import { get, post } from "./api.js";
 import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
 import { buildPage, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
@@ -53,6 +53,7 @@ async function render() {
   const seq = ++renderSeq;
   live.clear();
   closeSheet();
+  closeMenu();
   if (app.beforeLeave) { const f = app.beforeLeave; app.beforeLeave = null; try { await f(); } catch (e) { /* the screen shows its own error */ } }
   if (app.cleanup) { const f = app.cleanup; app.cleanup = null; f(); }
   const raw = location.hash.slice(1) || "/";
@@ -83,10 +84,75 @@ async function render() {
   backTarget = out.back || "#/";
   back.hidden = path === "/";
   for (const a of document.querySelectorAll(".tabs a, .rail a")) a.classList.toggle("on", a.dataset.tab === (out.tab || ""));
+  markMenu(path, query);
   window.scrollTo(0, 0);
 }
 
 back.onclick = () => { location.hash = backTarget; };
+
+// The hamburger menu: the sections that are not in the bottom bar (the
+// bar keeps the primary loop — Home, Build, Smoke). It closes on a tap
+// away, on Escape, on choosing a destination, and on any navigation;
+// render() marks the row for the page being shown.
+const menuEl = document.getElementById("menu");
+const menuBack = document.getElementById("menu-back");
+const menuBtn = document.getElementById("menu-btn");
+function closeMenu() {
+  if (menuEl.hidden) return;
+  menuEl.hidden = true;
+  menuBack.hidden = true;
+  menuBtn.setAttribute("aria-expanded", "false");
+}
+menuBtn.onclick = () => {
+  const open = menuEl.hidden;
+  menuEl.hidden = !open;
+  menuBack.hidden = !open;
+  menuBtn.setAttribute("aria-expanded", String(open));
+};
+menuBack.onclick = closeMenu;
+menuEl.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+function markMenu(path, query) {
+  const key = path === "/verify" ? "verify"
+    : path === "/coverage" ? "coverage"
+    : path === "/bench" ? "bench"
+    : path === "/feedback" ? "feedback"
+    : path === "/jobs" || path.startsWith("/job/") ? "jobs"
+    : path === "/build" && query.show === "setups" ? "setups"
+    : "";
+  for (const a of menuEl.querySelectorAll("a")) a.classList.toggle("on", a.dataset.menu === key);
+}
+
+// The header's ComfyUI ticker: what the generation server is up to, read
+// from the backend on a slow beat (the backend caches its own read of the
+// server's queue, so the beat is cheap). The words only change when the
+// state changes, so the header never jitters; a failed read keeps the
+// last words and the next beat tries again, so nothing stale sits there
+// pretending — the state flips to "not connected" as soon as a read
+// actually lands and says so.
+const comfyEl = document.getElementById("comfy-ticker");
+const comfyText = document.getElementById("comfy-text");
+let comfyShown = "";
+function comfyWords(c) {
+  if (c.state === "practice") return "Practice mode";
+  if (c.state === "down") return "ComfyUI not connected";
+  const waiting = c.waiting ? ` · ${c.waiting} waiting` : "";
+  if (c.doing) return c.doing + waiting;
+  return (c.state === "working" ? "ComfyUI working" : "ComfyUI idle") + waiting;
+}
+async function comfyTick() {
+  if (document.hidden) return;
+  const res = await get("/comfy");
+  if (!res.ok || !res.data.comfy) return;
+  const c = res.data.comfy;
+  const words = comfyWords(c);
+  if (words !== comfyShown) { comfyShown = words; comfyText.textContent = words; }
+  comfyEl.dataset.state = c.state;
+  comfyEl.title = c.state === "practice" ? "Practice mode: made-up results; nothing reaches the real server"
+    : c.state === "down" ? "ComfyUI is not answering on the PC that runs it"
+    : `The generation server: ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+  comfyEl.hidden = false;
+}
 
 // After a run this phone started: "Did that work?" (the job page shows the same question in place).
 const asked = new Set();
@@ -153,6 +219,9 @@ async function boot() {
   await jobs.refresh();
   badges();
   setInterval(badges, 3000);
+  comfyTick();
+  setInterval(comfyTick, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) comfyTick(); });
   live.start();
 }
 
