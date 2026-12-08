@@ -1,0 +1,302 @@
+"""Benchmarks: suite derivation, scoring math, the store, the report, and
+a full batch run against a fake case runner (no ComfyUI, no model runs)."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from depthdriver.bench import measure, report as report_mod, runner, store as store_mod, suite
+from depthdriver.smoke import runner as smoke_runner
+
+
+def _setups():
+    return {s.id: s for s in suite.derive_setups()}
+
+
+class SuiteTests(unittest.TestCase):
+    def test_tasks_follow_the_setup_kind(self):
+        setups = _setups()
+        self.assertEqual(setups["klein-base-4b"].tasks, ("make", "style"))
+        self.assertEqual(setups["klein-base-4b-edit"].tasks, ("make", "tune"))
+        self.assertEqual(setups["tile-seamless"].tasks, ("make",))
+
+    def test_non_picture_outputs_are_excluded_with_a_reason(self):
+        setups = _setups()
+        for wid in ("qwen3-vl-int8", "hunyuan-2.1", "stable-audio-3", "wan2.2-ti2v-5b"):
+            self.assertIsNotNone(setups[wid].excluded, wid)
+            self.assertIn("not a single picture", setups[wid].excluded)
+
+    def test_fingerprint_moves_with_the_seed_set(self):
+        setups = [s for s in suite.derive_setups() if not s.excluded][:3]
+        a = suite.fingerprint(setups, suite.TASKS, suite.SEEDS)
+        b = suite.fingerprint(setups, suite.TASKS, (1, 2, 3))
+        self.assertNotEqual(a, b)
+        self.assertEqual(a, suite.fingerprint(setups, suite.TASKS, suite.SEEDS))
+
+    def test_tune_fixtures(self):
+        doc = suite.tune_checks()
+        role = doc["roles"][suite.TUNE_ROLE]
+        self.assertEqual([c["id"] for c in role["checks"]], ["one_thing"])
+        self.assertIn("one_thing", doc["fix_library"])
+        with tempfile.TemporaryDirectory() as td:
+            pic = suite.tune_start_picture(Path(td) / "start.png")
+            with Image.open(pic) as im:
+                self.assertEqual(im.size, (512, 512))
+
+
+class MeasureTests(unittest.TestCase):
+    def test_score_runs(self):
+        runs = [{"verdict": "pass", "seconds": 10.0, "vram_mib": 8000},
+                {"verdict": "pass", "seconds": 14.0, "vram_mib": 9000},
+                {"verdict": "fail", "seconds": 12.0, "vram_mib": 8500},
+                {"verdict": "unjudged", "seconds": 1.0, "vram_mib": None}]
+        scores = measure.score_runs(runs)
+        self.assertEqual(scores["runs"], 4)
+        self.assertEqual(scores["judged"], 3)
+        self.assertAlmostEqual(scores["accuracy"], 2 / 3, places=3)
+        self.assertEqual(scores["median_seconds"], 11.0)
+        self.assertEqual(scores["peak_vram_mib"], 9000)
+
+    def test_score_runs_with_no_judged_runs(self):
+        scores = measure.score_runs([{"verdict": "unjudged", "seconds": None, "vram_mib": None}])
+        self.assertIsNone(scores["accuracy"])
+        self.assertIsNone(scores["median_seconds"])
+        self.assertIsNone(scores["peak_vram_mib"])
+
+    def test_palette_adherence(self):
+        with tempfile.TemporaryDirectory() as td:
+            on = Path(td) / "on.png"
+            Image.new("RGB", (64, 64), (163, 59, 46)).save(on)  # the palette's first red
+            off = Path(td) / "off.png"
+            Image.new("RGB", (64, 64), (20, 200, 240)).save(off)  # a neon cyan, nowhere near
+            self.assertEqual(measure.palette_adherence(on, suite.STYLE_PALETTE), 1.0)
+            self.assertLess(measure.palette_adherence(off, suite.STYLE_PALETTE), 0.05)
+            self.assertIsNone(measure.palette_adherence(Path(td) / "missing.png",
+                                                        suite.STYLE_PALETTE))
+
+    def test_consistency_needs_two_pictures(self):
+        with tempfile.TemporaryDirectory() as td:
+            a = Path(td) / "a.png"
+            Image.new("RGB", (64, 64), (120, 40, 30)).save(a)
+            self.assertIsNone(measure.consistency([a]))
+            same = measure.consistency([a, a])
+            self.assertEqual(same["off_palette_worst"], 0.0)
+
+    def test_score_tune(self):
+        self.assertEqual(measure.score_tune({"status": "pass", "turns": 2, "limit": 4}),
+                         {"status": "pass", "turns": 2, "limit": 4})
+        self.assertIsNone(measure.score_tune({"status": "limit", "turns": 4, "limit": 4})["turns"])
+
+
+def _batch(make_scores: dict, setup_id: str = "klein-base-4b") -> dict:
+    return {"id": "bench-x", "at": "2026-12-08T00:00:00-06:00", "by": None,
+            "machine": "testbox", "profile": "16gb", "fingerprint": "f",
+            "seeds": [101], "setups": {setup_id: {"make": {"runs": [], "scores": make_scores}}}}
+
+
+class ReportTests(unittest.TestCase):
+    def test_fit_picks_the_smallest_profile_that_holds_the_peak(self):
+        self.assertEqual(report_mod.fit_for(8000)["id"], "8gb")
+        self.assertEqual(report_mod.fit_for(8730)["id"], "12gb")
+        self.assertEqual(report_mod.fit_for(20000)["id"], "24gb")
+        self.assertIsNone(report_mod.fit_for(30000)["id"])
+        self.assertIsNone(report_mod.fit_for(None))
+
+    def test_candidates(self):
+        self.assertEqual(report_mod.candidate_for({"judged": 3, "accuracy": 0.0}), "Broken")
+        self.assertEqual(report_mod.candidate_for({"judged": 3, "accuracy": 1.0}), "Working")
+        self.assertIsNone(report_mod.candidate_for({"judged": 3, "accuracy": 0.5}))
+        self.assertIsNone(report_mod.candidate_for({"judged": 0, "accuracy": None}))
+
+    def test_rows_and_render(self):
+        batch = _batch({"runs": 3, "judged": 3, "passed": 3, "accuracy": 1.0,
+                        "median_seconds": 12.0, "peak_vram_mib": 8730})
+        rows = report_mod.rows(batch)
+        self.assertEqual(rows[0]["candidate"], "Working")
+        self.assertEqual(rows[0]["fit"]["id"], "12gb")
+        text = report_mod.render_text(batch)
+        self.assertIn("klein-base-4b", text)
+        self.assertIn("Mark candidate: Working.", text)
+
+
+class StoreTests(unittest.TestCase):
+    def test_round_trip_and_latest(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "benchmarks.json"
+            self.assertIsNone(store_mod.latest(store_mod.load(path)))
+            store_mod.record(_batch({"runs": 0, "judged": 0, "passed": 0, "accuracy": None,
+                                     "median_seconds": None, "peak_vram_mib": None}), path)
+            doc = store_mod.load(path)
+            self.assertEqual(store_mod.latest(doc)["id"], "bench-x")
+
+    def test_a_bad_verdict_word_is_refused_at_the_write(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "benchmarks.json"
+            batch = _batch({"runs": 1, "judged": 1, "passed": 0, "accuracy": 0.0,
+                            "median_seconds": 1.0, "peak_vram_mib": 10})
+            batch["setups"]["klein-base-4b"]["make"]["runs"] = [
+                {"seed": 101, "verdict": "banana", "seconds": 1.0, "vram_mib": 10,
+                 "measurements": {}, "problems": [], "notProven": [], "request": None,
+                 "artifacts": []}]
+            with self.assertRaises(ValueError):
+                store_mod.record(batch, path)
+
+
+class StyleLockTests(unittest.TestCase):
+    def test_the_lock_lands_in_the_styled_game_only(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            styled = runner._scratch_game(base / "styled", styled=True)
+            style = styled.style_for("item")
+            self.assertIn("Hand-painted storybook look", style["prompt"])
+            self.assertIn("#a33b2e", style.get("palette") or "")
+            plain = runner._scratch_game(base / "plain")
+            self.assertNotIn("Hand-painted storybook look", plain.style_for("item")["prompt"])
+
+    def test_the_lock_edit_stays_inside_the_style_section(self):
+        text = ('[style]\nprompt = "old"\nnegative = ""\n\n'
+                '[style.types.item]\nmode = "extend"\nprompt = "keep me"\n')
+        out = runner._write_style_lock(text)
+        self.assertIn("keep me", out)
+        self.assertIn(suite.STYLE_PALETTE[0], out)
+
+
+class _FakeClient:
+    def queue_depth(self):
+        return 0
+
+    def device_vram(self):
+        return (16 * 1024 ** 3, 8 * 1024 ** 3)  # 8192 MiB used
+
+
+def _fake_case_run(case, game, client, fixture_paths, out_root, cancelled=None, seed=None):
+    folder = Path(out_root) / case.workflows[0]
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / "item-art_00001_.png"
+    Image.new("RGB", (64, 64), (163, 59, 46)).save(out)
+    verdict = {"verdict": "pass", "measurements": {"saturation": 0.5}, "problems": [],
+               "notProven": [], "request": {"prompt": "fixed ask", "negative": None,
+                                            "seed": seed, "size": [64, 64],
+                                            "workflow": case.workflows[0], "models": [],
+                                            "settings": {}}}
+    return verdict, [out]
+
+
+class RunnerTests(unittest.TestCase):
+    def test_a_batch_records_scores_and_keeps_every_picture(self):
+        original = smoke_runner._run_workflow_case
+        smoke_runner._run_workflow_case = _fake_case_run
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                store_file = Path(td) / "benchmarks.json"
+                batch = runner.run_batch(["klein-base-4b"], ("make", "style"), (101, 202),
+                                         client=_FakeClient(), store_file=store_file,
+                                         progress=lambda *a: None)
+                doc = store_mod.load(store_file)
+                self.assertEqual(store_mod.latest(doc)["id"], batch["id"])
+                tasks = batch["setups"]["klein-base-4b"]
+                for task in ("make", "style"):
+                    self.assertEqual(len(tasks[task]["runs"]), 2)
+                    scores = tasks[task]["scores"]
+                    self.assertEqual(scores["accuracy"], 1.0)
+                    self.assertEqual(scores["peak_vram_mib"], 8192)
+                    self.assertEqual(scores["consistency"]["off_palette_worst"], 0.0)
+                    for run in tasks[task]["runs"]:
+                        self.assertEqual(run["request"]["seed"], run["seed"])
+                        kept = Path(td) / run["artifacts"][0]["path"]
+                        self.assertTrue(kept.is_file(), kept)
+                self.assertEqual(tasks["style"]["scores"]["adherence"], 1.0)
+        finally:
+            smoke_runner._run_workflow_case = original
+
+    def test_an_unknown_setup_is_refused_in_plain_words(self):
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(runner.BenchError):
+                runner.run_batch(["no-such-setup"], ("make",), (101,),
+                                 client=_FakeClient(),
+                                 store_file=Path(td) / "benchmarks.json",
+                                 progress=lambda *a: None)
+
+    def test_an_excluded_setup_is_refused_with_its_reason(self):
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(runner.BenchError) as caught:
+                runner.run_batch(["hunyuan-2.1"], ("make",), (101,),
+                                 client=_FakeClient(),
+                                 store_file=Path(td) / "benchmarks.json",
+                                 progress=lambda *a: None)
+            self.assertIn("not benchmarked", str(caught.exception))
+
+
+class StudioTests(unittest.TestCase):
+    """The Benchmarks page's backend: the payload in real and practice
+    mode, and the practice refusal to run a real batch."""
+
+    def setUp(self):
+        import os
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old = os.environ.get("DD_BENCH_FILE")
+        os.environ["DD_BENCH_FILE"] = str(Path(self._tmp.name) / "benchmarks.json")
+        from depthdriver.config.load import load_game
+
+        self.game = load_game(Path(__file__).parent.parent / "fixtures" / "minigame")
+
+    def tearDown(self):
+        import os
+
+        if self._old is None:
+            os.environ.pop("DD_BENCH_FILE", None)
+        else:
+            os.environ["DD_BENCH_FILE"] = self._old
+        self._tmp.cleanup()
+
+    def test_real_backend_with_an_empty_store(self):
+        from depthdriver.studio.backend import Backend
+
+        payload = Backend(self.game).bench()
+        self.assertIsNone(payload["batch"])
+        self.assertEqual(payload["rows"], [])
+        self.assertTrue(any(s["id"] == "klein-base-4b" for s in payload["setups"]))
+        self.assertFalse(payload["run"]["running"])
+
+    def test_real_backend_attaches_kept_picture_state(self):
+        from depthdriver.studio.backend import ApiError, Backend
+
+        batch = _batch({"runs": 1, "judged": 1, "passed": 1, "accuracy": 1.0,
+                        "median_seconds": 1.0, "peak_vram_mib": 8730})
+        batch["setups"]["klein-base-4b"]["make"]["runs"] = [
+            {"seed": 101, "verdict": "pass", "seconds": 1.0, "vram_mib": 8730,
+             "measurements": {}, "problems": [], "notProven": [], "request": None,
+             "artifacts": [{"name": "seed-101.png",
+                            "path": "benchmark-artifacts/bench-x/klein-base-4b/make/seed-101.png"}]}]
+        store_mod.record(batch)
+        backend = Backend(self.game)
+        payload = backend.bench()
+        art = payload["batch"]["setups"]["klein-base-4b"]["make"]["runs"][0]["artifacts"][0]
+        self.assertFalse(art["exists"])  # the file was never written: a note, not a break
+        self.assertIn("/api/studio/bench-file?", art["url"])
+        self.assertEqual(payload["rows"][0]["candidate"], "Working")
+        with self.assertRaises(ApiError):
+            backend.resolve_bench_file("bench-x", "klein-base-4b", "make", "seed-101.png")
+        with self.assertRaises(ApiError):
+            backend.resolve_bench_file("..", "klein-base-4b", "make", "seed-101.png")
+
+    def test_practice_backend_shows_a_practice_batch_and_refuses_runs(self):
+        from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.sim import SimBackend
+
+        backend = SimBackend(self.game)
+        payload = backend.bench()
+        self.assertTrue(payload["simulated"])
+        self.assertEqual(payload["batch"]["id"], "bench-practice")
+        with self.assertRaises(ApiError):
+            backend.bench_run({})
+        with self.assertRaises(ApiError):
+            backend.resolve_bench_file("bench-practice", "klein-base-4b", "make", "seed-101.png")
+
+
+if __name__ == "__main__":
+    unittest.main()

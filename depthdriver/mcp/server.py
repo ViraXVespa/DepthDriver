@@ -627,6 +627,8 @@ def _check_tools() -> list[_Tool]:
                     resolution=_str("what was done about it"),
                     by=_opt(_str("who resolved it"))),
               _h_smoke_note_resolve),
+        _Tool("bench_report", "The latest benchmark batch's scores per model setup: accuracy, median seconds, peak VRAM, consistency and style-lock adherence, tune turns to approval for editors, the smallest hardware profile each measured peak fits, and the Working/Broken mark each setup is a candidate for. Benchmarks measure performance against fixed seeds and prompts; they are not the smoke rigging record — for whether a setup works at all, use smoke_coverage. Not for running a batch, use the dd bench command or the studio's Benchmarks page.",
+              _args(), _h_bench_report),
     ]
 
 
@@ -651,6 +653,22 @@ def _h_smoke_coverage(server: "Server", args: dict) -> dict:
     for row in cov["workflows"] + cov["actions"]:
         row.pop("entry", None)
     return cov
+
+
+def _h_bench_report(server: "Server", args: dict) -> dict:
+    """The latest benchmark batch read as report rows (depthdriver.bench).
+    Machine state, not game state, like smoke_coverage — the store lives
+    beside this machine's smoke ledger."""
+    from depthdriver.bench import report as bench_report
+    from depthdriver.bench import store as bench_store
+
+    try:
+        doc = bench_store.load()
+    except ValueError:
+        doc = {}
+    batch = bench_store.latest(doc)
+    return {"batch": None if batch is None else {k: batch.get(k) for k in ("id", "at", "machine", "profile", "seeds")},
+            "rows": bench_report.rows(batch)}
 
 
 def _h_smoke_note_resolve(server: "Server", args: dict) -> dict:

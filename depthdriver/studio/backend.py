@@ -699,6 +699,127 @@ class Backend:
         except ValueError as exc:
             raise ApiError(404, str(exc)) from None
 
+    # ---- benchmarks -------------------------------------------------------------
+    def _bench_doc(self) -> dict:
+        """The benchmark store document. One source for every surface that
+        reads it, the way _smoke_doc is for the ledger. Machine-level, not
+        game-level: benchmarks measure this PC's model setups."""
+        from depthdriver.bench import store as bench_store
+
+        return bench_store.load()
+
+    def _bench_state(self) -> dict:
+        """The in-flight batch's state, held on the backend (never in the
+        store — the store holds finished batches only)."""
+        if not hasattr(self, "_bench_run_state"):
+            self._bench_run_state = {"running": False, "lines": [], "error": None,
+                                     "batch": None, "cancel": False}
+        return self._bench_run_state
+
+    def bench(self) -> dict:
+        """The Benchmarks page: the latest batch's scores, fits and mark
+        candidates with every kept picture attached, the setups a new batch
+        can pick, and the in-flight batch's progress when one is running."""
+        from depthdriver.bench import artifacts as bench_artifacts
+        from depthdriver.bench import report as bench_report
+        from depthdriver.bench import suite as bench_suite
+
+        try:
+            doc = self._bench_doc()
+        except ValueError as exc:
+            raise ApiError(500, f"The benchmark store is damaged: {exc}") from None
+        from depthdriver.bench import store as bench_store
+
+        batch = bench_store.latest(doc)
+        payload_batch = None
+        if batch is not None:
+            payload_batch = dict(batch)
+            setups_payload = {}
+            for setup_id, tasks in (batch.get("setups") or {}).items():
+                tasks_payload = {}
+                for task, entry in (tasks or {}).items():
+                    runs = []
+                    for run in (entry or {}).get("runs") or []:
+                        runs.append({**run, "artifacts": [
+                            {**ref, "exists": bench_artifacts.locate(ref) is not None,
+                             "url": bench_artifacts.file_url(ref)}
+                            for ref in run.get("artifacts") or []]})
+                    tasks_payload[task] = {"runs": runs, "scores": (entry or {}).get("scores") or {}}
+                setups_payload[setup_id] = tasks_payload
+            payload_batch["setups"] = setups_payload
+        state = self._bench_state()
+        return {"batch": payload_batch,
+                "rows": bench_report.rows(batch) if batch else [],
+                "setups": [{"id": s.id, "label": s.label, "kind": s.kind,
+                            "tasks": list(s.tasks), "excluded": s.excluded}
+                           for s in bench_suite.derive_setups()],
+                "run": {"running": state["running"], "lines": state["lines"][-30:],
+                        "error": state["error"], "batch": state["batch"]},
+                "simulated": self.simulated}
+
+    def bench_run(self, body: dict) -> dict:
+        """Start a benchmark batch on a background thread. A batch in flight
+        refuses a second start; the page follows progress through bench()."""
+        import threading
+
+        from depthdriver.bench import runner as bench_runner
+        from depthdriver.bench import suite as bench_suite
+        from depthdriver.comfy.client import ComfyCancelled
+
+        state = self._bench_state()
+        if state["running"]:
+            raise ApiError(409, "A benchmark batch is already running — wait for it to finish.")
+        setups = [str(s) for s in body.get("setups") or []]
+        tasks = tuple(str(t) for t in body.get("tasks") or bench_suite.TASKS)
+        bad = [t for t in tasks if t not in bench_suite.TASKS]
+        if bad:
+            raise ApiError(400, f"Unknown benchmark task(s): {', '.join(bad)}. "
+                                f"Tasks are: {', '.join(bench_suite.TASKS)}.")
+        state.update({"running": True, "lines": [], "error": None,
+                      "batch": None, "cancel": False})
+
+        def progress(line: str) -> None:
+            state["lines"].append(str(line))
+
+        def work() -> None:
+            try:
+                client = self.comfy_client
+                if client is None:
+                    from depthdriver.comfy.client import Client
+
+                    client = Client.from_host(self.host, None)
+                batch = bench_runner.run_batch(setups or None, tasks, bench_suite.SEEDS,
+                                               client=client, progress=progress,
+                                               cancelled=lambda: state["cancel"])
+                state["batch"] = batch["id"]
+            except ComfyCancelled:
+                state["error"] = "The batch was cancelled; nothing was recorded."
+            except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
+                state["error"] = f"{type(exc).__name__}: {exc}"
+            finally:
+                state["running"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"started": True}
+
+    def bench_cancel(self) -> dict:
+        """Ask the in-flight batch to stop: the run in flight is interrupted
+        at the server and nothing is recorded, the way a tune cancel works."""
+        state = self._bench_state()
+        if state["running"]:
+            state["cancel"] = True
+        return {"cancelling": state["running"]}
+
+    def resolve_bench_file(self, batch: str, setup: str, task: str, name: str) -> Path:
+        """A kept benchmark picture the page may read, named by its batch,
+        setup, task and file name; anything outside the kept store is refused."""
+        from depthdriver.bench import artifacts as bench_artifacts
+
+        try:
+            return bench_artifacts.resolve(batch, setup, task, name)
+        except ValueError as exc:
+            raise ApiError(404, str(exc)) from None
+
     # ---- feedback ------------------------------------------------------------
     def feedback_dir(self) -> Path:
         """Where reports live: the game content folder in real mode, the practice store in practice mode,
