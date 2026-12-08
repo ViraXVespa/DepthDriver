@@ -1041,7 +1041,8 @@ class LedgerCoverageTests(unittest.TestCase):
         action rows (their ask is composed at run time) carry none."""
         cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
         rows = {r["id"]: r for r in cov["workflows"]}
-        stills = [r for r in cov["workflows"] if r["kind"] == "still" and r["id"] != "zimage-turbo"]
+        stills = [r for r in cov["workflows"] if r["kind"] == "still"
+                  and r["id"] not in ("zimage-turbo", "sdxl", "sd15")]
         self.assertGreater(len(stills), 1)
         self.assertTrue(all(r["ask"] == stills[0]["ask"] for r in stills))
         self.assertEqual(stills[0]["ask"]["prompt"], cases_mod.STILL_PROMPT)
@@ -1054,6 +1055,16 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(zimage["prompt"], cases_mod.ZIMAGE_CONTROL_PROMPT)
         self.assertEqual(zimage["pictures"], ["silhouette"])
         self.assertNotEqual(zimage, stills[0]["ask"])
+        # The SD stills stand together apart from the text-only stills:
+        # their reference is the test card through IPAdapter, so their
+        # shared ask names the card's shapes and their rows carry the
+        # card they are fed.
+        for wid in ("sdxl", "sd15"):
+            sd = rows[wid]["ask"]
+            self.assertEqual(sd["prompt"], cases_mod.SD_REFERENCE_PROMPT)
+            self.assertEqual(sd["pictures"], ["card"])
+            self.assertNotEqual(sd, stills[0]["ask"])
+        self.assertEqual(rows["sdxl"]["ask"], rows["sd15"]["ask"])
         edits = [r for r in cov["workflows"] if r["kind"] == "edit"]
         self.assertGreater(len(edits), 1)
         # The edit kind carries three asks, one per mechanism: the
