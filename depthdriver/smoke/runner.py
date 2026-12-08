@@ -842,7 +842,8 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
         at = ledger_mod.now_iso()
         entry = {"at": at, **machine, "verdict": verdict["verdict"],
                  "seconds": round(time.time() - started, 1), "vram_mib": poll.peak_mib(),
-                 "fingerprint": case.fingerprint, "measurements": verdict.get("measurements") or {},
+                 "fingerprint": case.fingerprint, "parts": cases_mod.fingerprint_parts(case),
+                 "measurements": verdict.get("measurements") or {},
                  "problems": verdict.get("problems") or [], "notProven": verdict.get("notProven") or [],
                  "request": verdict.get("request")}
         # Keep the outputs the verdict was based on before the next sweep's

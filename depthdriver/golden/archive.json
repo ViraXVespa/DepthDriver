@@ -1,0 +1,96 @@
+{
+  "captured": {
+    "at": "2026-12-08T02:02:47-06:00",
+    "by": null,
+    "machine": "VINCENTV-LAPTOP",
+    "profile": "16gb"
+  },
+  "flows": {
+    "generate": {
+      "fingerprint": "866dbfcde2385a41",
+      "flow": "generate",
+      "notes": [
+        "The still's pixel size comes from the setup that served it; it is recorded as a fact of the capture, not held against a practice replay."
+      ],
+      "outputs": [
+        {
+          "format": "png",
+          "height": 256,
+          "kind": "still",
+          "seconds": null,
+          "width": 256
+        }
+      ],
+      "request": {
+        "action": "generate",
+        "args": {
+          "count": 1
+        },
+        "look": "A single red glass potion bottle with a round body and a cork stopper.",
+        "setup": "klein-base-4b",
+        "step": "art",
+        "type": "item"
+      },
+      "result": {
+        "keys": [
+          "added",
+          "ok",
+          "outs",
+          "used"
+        ],
+        "ok": true
+      },
+      "seconds_band": "10 seconds to a minute",
+      "used_keys": [
+        "negative",
+        "path",
+        "prompt",
+        "seed",
+        "settings",
+        "workflow"
+      ]
+    },
+    "preview": {
+      "fingerprint": "866dbfcde2385a41",
+      "flow": "preview",
+      "notes": [
+        "The film's frame size is the capture game's window (in the request); the film's length is the preview driver's own frame count and rate, so the length is compared and the frame size is recorded."
+      ],
+      "outputs": [
+        {
+          "format": "mp4",
+          "height": 648,
+          "kind": "clip",
+          "seconds": 5.0,
+          "width": 1152
+        }
+      ],
+      "request": {
+        "action": "preview-run",
+        "fps": 30,
+        "frames": 150,
+        "step": "export",
+        "type": "item",
+        "view": "front",
+        "window": [
+          1152,
+          648
+        ]
+      },
+      "result": {
+        "keys": [
+          "added",
+          "after",
+          "ok",
+          "seconds",
+          "video",
+          "view"
+        ],
+        "ok": true
+      },
+      "seconds_band": "under 10 seconds",
+      "used_keys": null
+    }
+  },
+  "schema": "dd.golden/1"
+}

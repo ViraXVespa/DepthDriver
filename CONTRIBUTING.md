@@ -66,6 +66,12 @@ python -m playwright install chromium              # or pass --chrome /path/to/c
 
 Python 3.11 or newer. No GPU, ComfyUI or Blender is needed for development: practice mode fakes every job.
 
+Not sure the machine in front of you is set up — or an agent brief sent you here?
+`python tools/env_check.py` reports each setup fact (the venv and its Python,
+Playwright and its browser, git, gh, your worktree, the shared checkout's state)
+as found or missing, in plain words, with the fix for every miss. It only
+reports; it never installs or repairs anything.
+
 ```
 python dd.py studio --game tests/fixtures/minigame --simulate --host 127.0.0.1
 ```
@@ -314,3 +320,17 @@ Every workflow and every action on a step is **Working**, **Broken** or **Untest
 - Say what you ran (`dd` checks, e2e, a real ComfyUI run and on which card).
 - Generic only: nothing from a specific game, no outputs, no weights, no host files.
 - By contributing you agree your work is released under the [Apache-2.0 license](LICENSE).
+
+## Superseded docs say so
+
+Decisions land over time, and the doc they replace is not rewritten — it is signposted, so nobody
+(human or agent) acts on stale authority by accident.
+
+- Whoever lands the replacing change adds the signpost in the same PR.
+- A superseded doc (or section) carries a note at its top: **Superseded (YYYY-MM-DD):** what
+  replaced it, and where the current truth lives. The old text stays as written below the note.
+  A question that was open and is now settled gets the same treatment, worded **Decided**.
+- In [docs/decisions.md](docs/decisions.md) the old entry keeps its text and gains
+  "(Superseded YYYY-MM-DD: …; see …)" at its end — the form that file already uses.
+- A superseded issue or PR gets a comment naming its replacement, and is closed if nothing
+  else keeps it open.
