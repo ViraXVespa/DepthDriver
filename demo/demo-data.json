@@ -1788,7 +1788,7 @@
         ],
         "gpu": true,
         "id": "required",
-        "inputs": "a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. Real mode runs the workflow over the guide, checks the drawing with the real guide checker, and redraws on failure (new seed, better drawing kept, never warped); practice mode runs the same loop with faked pictures",
+        "inputs": "a guide render picture, a facing or frame name. Real mode runs the workflow over the guide, checks the drawing with the real guide checker, and redraws on failure (new seed, better drawing kept, never warped); practice mode runs the same loop with faked pictures",
         "label": "Redraw over a guide render",
         "makes": "still",
         "port": "M7",
@@ -2899,7 +2899,7 @@
           "wired": true
         },
         "guide-redraw": {
-          "inputs": "a guide render picture (the DD:image of the guide-redraw workflow), a facing or frame name. Real mode runs the workflow over the guide, checks the drawing with the real guide checker, and redraws on failure (new seed, better drawing kept, never warped); practice mode runs the same loop with faked pictures",
+          "inputs": "a guide render picture, a facing or frame name. Real mode runs the workflow over the guide, checks the drawing with the real guide checker, and redraws on failure (new seed, better drawing kept, never warped); practice mode runs the same loop with faked pictures",
           "label": "Redraw over a guide render",
           "port": "M7",
           "recipe": false,
