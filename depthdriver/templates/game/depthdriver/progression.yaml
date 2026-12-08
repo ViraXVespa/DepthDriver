@@ -1,0 +1,7 @@
+# Progression flags and compound conditions for this game. DepthDriver holds the
+# definitions; which flags a playthrough has set, and whether a condition holds,
+# are the game's save state and its runtime work. Edit freely; `dd check` validates
+# this file and every reference a condition makes. See docs/design/interaction-history.md.
+schema: dd.progression/1
+flags: []
+conditions: []
