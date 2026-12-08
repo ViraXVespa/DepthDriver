@@ -848,38 +848,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "the edit cases are not in one comparison group"
         assert pg.locator('details[data-group="kind:inpaint"] details.smoke-group').count() == 0, \
             "a case with a unique ask was grouped anyway"
-        # A note with a flag, left on a result: practice notes live in memory
-        # only, but the flow is the real one — write, flag, see it counted.
-        # (Done before the full-page screenshot below: stitching a screenshot
-        # of this very tall page scrolls it end to end, and a tap that lands
-        # while the page is still settling from that is swallowed.)
-        block = pg.locator(".smoke-notes").first
-        block.locator("textarea").fill("The checks passed this, but the pose is wrong.")
-        block.locator("input[type=checkbox]").check()
-        save = block.get_by_role("button", name="Save the note")
-        # The button sits deep in a long page: bring it into view and let the
-        # scroll come to rest first, like a person who has stopped scrolling —
-        # a tap mid-scroll is swallowed by the browser and the note never saves.
-        save.scroll_into_view_if_needed()
-        last_y = None
-        for _ in range(40):
-            y = pg.evaluate("window.scrollY")
-            if y == last_y:
-                break
-            last_y = y
-            pg.wait_for_timeout(100)
-        save.click()
-        # Wait for the redrawn page, not the toast: the toast also says
-        # "flagged for a look" and fades in 2 seconds, while this tall page
-        # takes longer than that to rebuild — so wait on the note itself
-        # and on the header's count, which only the redrawn page carries.
-        pg.wait_for_selector("text=The checks passed this, but the pose is wrong.")
-        pg.wait_for_selector("text=1 flagged for a look")
-        page_text = pg.inner_text("#view").lower()
-        assert "the checks passed this, but the pose is wrong." in page_text, "the saved note is not on the page"
-        assert "1 flagged for a look" in page_text, "the header does not count the flag"
+        # No case here has a result (practice mode), so no row offers the
+        # note/flag form: a note is written about a run, and the flag's
+        # words ("the checks passed this, but it is wrong") would state
+        # something untrue on a row where no check has run — the form
+        # waits for a run (UX audit F1). The write/flag/count flow itself
+        # is exercised in real mode, on a case with a run on record.
+        assert pg.locator('.smoke-notes [data-field="note-new"]').count() == 0, \
+            "a row with no result offers the note form"
+        assert pg.locator('.smoke-notes button:text("Save the note")').count() == 0, \
+            "a row with no result offers the note form's save button"
         shot("52-smoke", full=True)
-        shot("52b-smoke-note", full=True)
         go("/build?show=setups")
         pg.wait_for_selector("text=Model picker")
         picker_text = pg.inner_text("#view").lower()
@@ -916,8 +895,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # several round trips keeps landing on elements the last redraw
         # threw away — the click runs, on a detached line, and nothing
         # shows. So the exchange — find this note's own line among the
-        # row's notes (the smoke page step's flag can share the row),
-        # open its form, write the account, confirm — runs as one script
+        # row's notes (a row can carry more than one note), open its
+        # form, write the account, confirm — runs as one script
         # in a single turn, which no redraw can cut into. The API poll
         # is the arbiter, and the whole exchange retries if it missed.
         words = "Looked again at game size: the pose reads fine — answered, not a fault."
@@ -1003,30 +982,14 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert actions.evaluate("d => d.open"), "the update closed a fold the person had opened"
         assert grp.evaluate("d => d.open"), "the update closed a comparison group the person had opened"
         # Words half-typed no longer hold an update back — and are never
-        # redrawn over either: a draft typed into a case's note box stays
-        # exactly as typed, focus and caret included, while the update
-        # lands around it, and typing carries on through the refresh.
+        # redrawn over either: a note open in its editor reopens across
+        # the redraw with the edited words, focus and caret intact, and
+        # typing carries on through the refresh. (The new-note box's own
+        # draft rides the same machinery and is exercised in real mode:
+        # since the F1 fix a practice row has no result and so carries
+        # no new-note box — the editor is the draft surface here.)
         row = pg.locator(f'[data-case="{case}"]')
         row.evaluate("el => { let d = el.closest('details'); while (d) { d.open = true; d = d.parentElement.closest('details'); } }")
-        box = row.locator('[data-field="note-new"]')
-        box.click()
-        box.fill("A draft that must not be lost")
-        box.evaluate("el => el.setSelectionRange(el.value.length, el.value.length)")
-        caret = box.evaluate("el => el.selectionStart")
-        st, out = r.api("/smoke/notes", {"case": case, "text": "A second note, posted while a draft was being typed.", "flagged": False})
-        assert st == 200, out
-        pg.wait_for_selector("text=A second note, posted while a draft was being typed.", timeout=20000)
-        assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
-        assert box.input_value() == "A draft that must not be lost", "an update overwrote a half-typed note"
-        assert box.evaluate("el => document.activeElement === el"), "the update stole focus from the note box"
-        assert box.evaluate("el => el.selectionStart") == caret, "the update moved the caret in the note box"
-        pg.keyboard.type(" — still typing")
-        assert box.input_value() == "A draft that must not be lost — still typing", \
-            "typing through the refresh lost or reordered words"
-        # The same protection covers a note open in its editor: the
-        # editor reopens across the redraw with the edited words and
-        # focus intact.
-        box.fill("")
         row.locator("li button", has_text="Edit").first.click()
         ebox = row.locator('[data-field="note-edit"]')
         ebox.evaluate("el => { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }")
@@ -1052,90 +1015,6 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector(f"text={before['checked'] + 1} of {before['total']} marked", timeout=20000)
         assert pg.evaluate("window.__liveMark") == 1, "the Verify page reloaded instead of updating in place"
     r.step("live updates: pages show changes from elsewhere on their own, drafts and folds untouched", live_updates)
-
-    def save_stays_put():
-        # Saving a smoke note used to redraw the whole page (focus fell to
-        # the page body) while the toast's room-making padded the view by
-        # the scroll depth — the page leapt away and snapped back. Scroll
-        # deep, save, and watch scroll, focus and the view's padding for
-        # the toast's whole life. The leap is what is measured: the
-        # sampled scroll may not wander (a leap away and a snap back is
-        # a wide spread) nor end displaced by more than the toast's own
-        # room (the padding allowance below). The raw scroll number
-        # itself is not asserted to the pixel: the toast's room-making
-        # (a few pixels of padding, itself asserted here) plus the
-        # browser's scroll anchoring can settle it a few pixels from
-        # where it started while the view the person is looking at
-        # never moves — a constant few-pixel offset is that arithmetic,
-        # not a leap.
-        go("/smoke")
-        pg.wait_for_selector("text=covered by a passing run")
-        # The page updates itself on a beat, so an element can be replaced
-        # mid-gesture; locate and fill again if one lands in the way. The
-        # row this step drives is the last workflow row, reached by
-        # opening every fold on the page through the folds' own state:
-        # which fold a row happens to sit in — and whether that fold
-        # starts open — is the grouping machinery's business, not this
-        # step's. (It used to fill the first category's last row as
-        # rendered, and broke when the SD stills' IPAdapter
-        # redefinition moved that row into a second comparison group
-        # that starts closed: the note box was on the page but not
-        # visible, and the fill timed out. The live beat preserves
-        # folds a person has opened, so folds opened here stay open
-        # for the save. A workflow row, not the page's final row: the
-        # final rows are the Model files section's, which wear the row
-        # class but carry no note box to save from.)
-        save = None
-        for attempt in range(3):
-            pg.evaluate("""() => {
-              document.querySelectorAll("details.verify-group:not([data-group='models']), details.smoke-group")
-                .forEach(d => { d.open = true; });
-            }""")
-            rows = pg.locator('.smoke-row[data-case^="workflow:"]')
-            block = rows.nth(rows.count() - 1).locator(".smoke-notes")
-            box = block.locator("textarea")
-            save = block.get_by_role("button", name="Save the note")
-            try:
-                box.scroll_into_view_if_needed()
-                box.fill("A note saved without the page jumping")
-                save.scroll_into_view_if_needed()
-                break
-            except Exception:
-                if attempt == 2:
-                    raise
-                pg.wait_for_timeout(300)
-        last_y = None
-        for _ in range(40):
-            y = pg.evaluate("window.scrollY")
-            if y == last_y:
-                break
-            last_y = y
-            pg.wait_for_timeout(100)
-        y0 = last_y
-        assert y0 and y0 > 200, f"the page is not scrolled deep enough to prove anything ({y0})"
-        save.click()
-        ys, worst_pad, focus_lost = [], 0, False
-        for _ in range(35):
-            s = pg.evaluate("({y: window.scrollY,"
-                            " pad: parseInt(document.getElementById('view').style.paddingTop || '0'),"
-                            " ae: document.activeElement ? document.activeElement.tagName : 'none'})")
-            ys.append(s["y"])
-            worst_pad = max(worst_pad, s["pad"])
-            if s["ae"] in ("BODY", "none"):
-                focus_lost = True
-            pg.wait_for_timeout(100)
-        spread = max(ys) - min(ys)
-        assert spread <= 4, f"the scroll wandered while saving — a leap and a snap back: {sorted(set(ys))} around {y0}"
-        assert all(abs(y - y0) <= 90 for y in ys), \
-            f"the scroll ended displaced while saving: {sorted(set(ys))} around {y0}"
-        assert worst_pad <= 90, f"the toast made {worst_pad}px of room — the page leapt"
-        assert not focus_lost, "focus fell off the controls while saving"
-        assert "A note saved without the page jumping" in pg.inner_text("#view"), "the saved note never showed"
-        ae = pg.evaluate("document.activeElement && document.activeElement.tagName")
-        assert ae == "TEXTAREA", f"focus ended on {ae}, not back in the row's note box"
-        shot("55-smoke-save", full=True)
-
-    r.step("smoke save: scroll and focus stay put, the toast makes no leap", save_stays_put)
 
     def bench_page():
         # The Benchmarks page in practice mode shows the canned practice
@@ -1957,6 +1836,152 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         finally:
             os.environ.pop("DD_SMOKE_FILE", None)
     r.step("real mode: one member's auto-attached input is that member's, never the group's", real_smoke_mixed_inputs)
+
+    def real_smoke_note():
+        # A note with a flag, left through the page on a case with a run
+        # on record (the seeded guide-redraw pass): write, flag, see it
+        # counted. This is the flow the practice page cannot offer —
+        # since the F1 fix its rows have no result, so they carry no
+        # note form; the form lives where a result does. The second half
+        # is the draft the practice live-updates step used to type into
+        # a never-run row's box: words half-typed in the new-note box
+        # survive the live beat, focus and caret included.
+        case = "workflow:guide-redraw"
+        data = r.api("/smoke")[1]
+        before = data["flagged"]
+        pg.goto(base + "/#/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        pg.evaluate("""() => {
+          document.querySelectorAll("details.verify-group:not([data-group='models']), details.smoke-group")
+            .forEach(d => { d.open = true; });
+        }""")
+        row = pg.locator(f'.smoke-row[data-case="{case}"]')
+        block = row.locator(".smoke-notes")
+        box = block.locator('[data-field="note-new"]')
+        assert box.count() == 1, "a row with a result does not offer the note form"
+        box.scroll_into_view_if_needed()
+        box.fill("The checks passed this, but the pose is wrong.")
+        block.locator("input[type=checkbox]").check()
+        save = block.get_by_role("button", name="Save the note")
+        # The button sits deep in a long page: bring it into view and let
+        # the scroll come to rest first, like a person who has stopped
+        # scrolling — a tap mid-scroll is swallowed by the browser and
+        # the note never saves.
+        save.scroll_into_view_if_needed()
+        last_y = None
+        for _ in range(40):
+            y = pg.evaluate("window.scrollY")
+            if y == last_y:
+                break
+            last_y = y
+            pg.wait_for_timeout(100)
+        save.click()
+        # Wait for the note itself on the redrawn row, and count the flag
+        # through the API — the toast also says "flagged for a look" and
+        # fades, so it is not the arbiter.
+        pg.wait_for_selector("text=The checks passed this, but the pose is wrong.")
+        for _ in range(20):
+            data = r.api("/smoke")[1]
+            if data["flagged"] == before + 1:
+                break
+            pg.wait_for_timeout(500)
+        assert data["flagged"] == before + 1, "the header does not count the flag"
+        # A draft in the fresh note box, typed while another note lands
+        # through the API: the live beat rebuilds the row around it and
+        # the words, the focus and the caret stay exactly as typed.
+        box = row.locator('[data-field="note-new"]')
+        box.click()
+        box.fill("A draft that must not be lost")
+        box.evaluate("el => el.setSelectionRange(el.value.length, el.value.length)")
+        caret = box.evaluate("el => el.selectionStart")
+        st, out = r.api("/smoke/notes", {"case": case, "text": "A second note, posted while a draft was being typed.", "flagged": False})
+        assert st == 200, out
+        pg.wait_for_selector("text=A second note, posted while a draft was being typed.", timeout=20000)
+        assert box.input_value() == "A draft that must not be lost", "an update overwrote a half-typed note"
+        assert box.evaluate("el => document.activeElement === el"), "the update stole focus from the note box"
+        assert box.evaluate("el => el.selectionStart") == caret, "the update moved the caret in the note box"
+        pg.keyboard.type(" — still typing")
+        assert box.input_value() == "A draft that must not be lost — still typing", \
+            "typing through the refresh lost or reordered words"
+        pg.screenshot(path=str(shots / "57-real-smoke-note.png"), full_page=True)
+    r.step("real mode: a note left on a result writes, flags and counts; a draft survives the live beat", real_smoke_note)
+
+    def real_smoke_save_stays_put():
+        # Saving a smoke note used to redraw the whole page (focus fell
+        # to the page body) while the toast's room-making padded the view
+        # by the scroll depth — the page leapt away and snapped back.
+        # Scroll deep, save, and watch scroll, focus and the view's
+        # padding for the toast's whole life. The leap is what is
+        # measured: the sampled scroll may not wander (a leap away and a
+        # snap back is a wide spread) nor end displaced by more than the
+        # toast's own room (the padding allowance below). The raw scroll
+        # number itself is not asserted to the pixel: the toast's
+        # room-making (a few pixels of padding, itself asserted here)
+        # plus the browser's scroll anchoring can settle it a few pixels
+        # from where it started while the view the person is looking at
+        # never moves — a constant few-pixel offset is that arithmetic,
+        # not a leap.
+        # This step lives in real mode since the F1 fix: the note box
+        # it saves from exists only on a row with a result, so it drives
+        # one of the seeded rows — the qwen edit case, inside its
+        # comparison group — reached by opening every fold on the page
+        # through the folds' own state: which fold a row happens to sit
+        # in is the grouping machinery's business, not this step's.
+        pg.goto(base + "/#/smoke")
+        pg.wait_for_selector("text=covered by a passing run")
+        # The page updates itself on a beat, so an element can be
+        # replaced mid-gesture; locate and fill again if one lands in
+        # the way. The live beat preserves folds a person has opened,
+        # so folds opened here stay open for the save.
+        save = None
+        for attempt in range(3):
+            pg.evaluate("""() => {
+              document.querySelectorAll("details.verify-group:not([data-group='models']), details.smoke-group")
+                .forEach(d => { d.open = true; });
+            }""")
+            block = pg.locator('.smoke-row[data-case="workflow:qwen-int8-edit"]').locator(".smoke-notes")
+            box = block.locator("textarea")
+            save = block.get_by_role("button", name="Save the note")
+            try:
+                box.scroll_into_view_if_needed()
+                box.fill("A note saved without the page jumping")
+                save.scroll_into_view_if_needed()
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                pg.wait_for_timeout(300)
+        last_y = None
+        for _ in range(40):
+            y = pg.evaluate("window.scrollY")
+            if y == last_y:
+                break
+            last_y = y
+            pg.wait_for_timeout(100)
+        y0 = last_y
+        assert y0 and y0 > 200, f"the page is not scrolled deep enough to prove anything ({y0})"
+        save.click()
+        ys, worst_pad, focus_lost = [], 0, False
+        for _ in range(35):
+            s = pg.evaluate("({y: window.scrollY,"
+                            " pad: parseInt(document.getElementById('view').style.paddingTop || '0'),"
+                            " ae: document.activeElement ? document.activeElement.tagName : 'none'})")
+            ys.append(s["y"])
+            worst_pad = max(worst_pad, s["pad"])
+            if s["ae"] in ("BODY", "none"):
+                focus_lost = True
+            pg.wait_for_timeout(100)
+        spread = max(ys) - min(ys)
+        assert spread <= 4, f"the scroll wandered while saving — a leap and a snap back: {sorted(set(ys))} around {y0}"
+        assert all(abs(y - y0) <= 90 for y in ys), \
+            f"the scroll ended displaced while saving: {sorted(set(ys))} around {y0}"
+        assert worst_pad <= 90, f"the toast made {worst_pad}px of room — the page leapt"
+        assert not focus_lost, "focus fell off the controls while saving"
+        assert "A note saved without the page jumping" in pg.inner_text("#view"), "the saved note never showed"
+        ae = pg.evaluate("document.activeElement && document.activeElement.tagName")
+        assert ae == "TEXTAREA", f"focus ended on {ae}, not back in the row's note box"
+        pg.screenshot(path=str(shots / "58-real-smoke-save.png"), full_page=True)
+    r.step("real mode: smoke save — scroll and focus stay put, the toast makes no leap", real_smoke_save_stays_put)
     ctx.close()
     server.shutdown()
     server.server_close()
