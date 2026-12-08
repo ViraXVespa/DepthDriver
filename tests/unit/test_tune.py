@@ -104,6 +104,30 @@ class Tune(unittest.TestCase):
         self.assertEqual(rep["status"], "hold")
         self.assertEqual(self.edits, [])
 
+    def test_unjudged_review_holds_without_editing(self):
+        # Issue #279: the reviewer never answered the check. No edit is
+        # computed from a verdict nobody gave; the tune holds, the starting
+        # picture is the result, and the gap is on the record.
+        rep = T.run_tune(DOC, self.pic, "side", self.root / "t",
+                         lambda _p: {"verdict": "fail", "failed": [], "unjudged": ["no_nose"], "checks": []},
+                         self.edit)
+        self.assertEqual(rep["status"], "hold")
+        self.assertEqual(self.edits, [])
+        self.assertEqual(rep["image"], "turn-0.png")
+        step = rep["steps"][0]
+        self.assertEqual(step["unjudged"], ["no_nose"])
+        self.assertIn("no_nose", step["note"])
+        self.assertIn("Not judged: no_nose", (self.root / "t" / "report.md").read_text(encoding="utf-8"))
+
+    def test_a_judged_failure_still_acts_beside_an_unjudged_check(self):
+        answers = iter([{"verdict": "fail", "failed": ["no_nose"], "unjudged": ["other"],
+                         "checks": [{"id": "no_nose", "pass": False, "reason": "nose"}]},
+                        fake([])])
+        rep = T.run_tune(DOC, self.pic, "side", self.root / "t", lambda _p: next(answers), self.edit)
+        self.assertEqual(rep["status"], "pass")
+        self.assertEqual(len(self.edits), 1)
+        self.assertEqual(rep["steps"][0]["unjudged"], ["other"])
+
     def test_proportion_sentence_replaces_the_fix(self):
         gates = {"measures": [{"id": "thigh", "view": "front", "kind": "ratio", "max": 0.5, "field": "thigh_ratio",
                                "high": "thigh_thick", "low": "thigh_thin"}], "deltas": {}}

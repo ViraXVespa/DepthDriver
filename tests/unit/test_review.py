@@ -233,6 +233,88 @@ class Loop(unittest.TestCase):
         self.assertEqual(calls[0], ["a", "b"])
 
 
+class Unjudged(unittest.TestCase):
+    """Issue #279: a reply that never covers an asked check — the live runs
+    omitted `attachment`, then `no_text`, and the whole job died on it. The
+    check is now recorded as not judged: never a pass, never a failure,
+    never fatal. Only the ask returning no reply at all still raises."""
+
+    def ask_for(self, answers):
+        """answers maps a check id to its ask's reply; a list is consumed in order."""
+        calls = []
+
+        def ask(pic, text):
+            cid = [line.split(":")[0][2:] for line in text.splitlines() if line.startswith("- ")][0]
+            calls.append(cid)
+            got = answers[cid]
+            return got.pop(0) if isinstance(got, list) else got
+
+        return ask, calls
+
+    def picture(self, tmp):
+        pic = Path(tmp) / "p.png"
+        Image.new("RGB", (8, 8)).save(pic)
+        return pic
+
+    def test_the_issue_shape_a_single_check_omitted(self):
+        spec = {"checks": [{"id": "attachment", "fail_if": "The held item is not attached."}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            out = R._review_spec(lambda _p, _t: reply({}), self.picture(tmp), spec,
+                                 "check attachment", lambda _m: None)
+        self.assertEqual(out["unjudged"], ["attachment"])
+        self.assertEqual(out["failed"], [])
+        self.assertEqual(out["checks"], [])
+        self.assertEqual(out["verdict"], "fail")
+
+    def test_omitted_check_is_unjudged_not_fatal(self):
+        ask, calls = self.ask_for({"one_thing": reply({"one_thing": True}),
+                                   "magenta": reply({})})
+        with tempfile.TemporaryDirectory() as tmp:
+            got = R.review_image(DOC, self.picture(tmp), "isolated", ask, log=lambda _m: None)
+        self.assertEqual(got["unjudged"], ["magenta"])
+        self.assertEqual(got["failed"], [])
+        self.assertEqual(got["verdict"], "fail")  # fail-closed: not judged is not a pass
+        self.assertEqual([c["id"] for c in got["checks"]], ["one_thing"])
+        self.assertEqual(calls.count("magenta"), 2)  # asked once more before giving up on it
+
+    def test_garbled_label_is_unjudged(self):
+        # The reply answers under a label that cannot be read as the asked id
+        # (a decoration the straightening cannot map, not a near miss).
+        ask, calls = self.ask_for({"one_thing": reply({"one_thing": True}),
+                                   "magenta": reply({"magneta": True})})
+        with tempfile.TemporaryDirectory() as tmp:
+            got = R.review_image(DOC, self.picture(tmp), "isolated", ask, log=lambda _m: None)
+        self.assertEqual(got["unjudged"], ["magenta"])
+        self.assertEqual(got["failed"], [])
+        self.assertEqual(calls.count("magenta"), 2)
+
+    def test_a_garbled_first_reply_is_rescued_by_the_retry(self):
+        ask, calls = self.ask_for({"one_thing": reply({"one_thing": True}),
+                                   "magenta": ["I cannot make out the background.",
+                                               reply({"magenta": False})]})
+        with tempfile.TemporaryDirectory() as tmp:
+            got = R.review_image(DOC, self.picture(tmp), "isolated", ask, log=lambda _m: None)
+        self.assertEqual(got["failed"], ["magenta"])  # the retry's verdict is a real, judged failure
+        self.assertNotIn("unjudged", got)
+        self.assertEqual(calls.count("magenta"), 2)
+
+    def test_complete_reply_carries_no_unjudged(self):
+        ask, _calls = self.ask_for({"one_thing": reply({"one_thing": True}),
+                                    "magenta": reply({"magenta": True})})
+        with tempfile.TemporaryDirectory() as tmp:
+            got = R.review_image(DOC, self.picture(tmp), "isolated", ask, log=lambda _m: None)
+        self.assertEqual(got["verdict"], "pass")
+        self.assertNotIn("unjudged", got)
+
+    def test_no_reply_text_still_raises(self):
+        def ask(pic, text):
+            raise ValueError("review returned no review text")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                R.review_image(DOC, self.picture(tmp), "isolated", ask, log=lambda _m: None)
+
+
 if __name__ == "__main__":
     unittest.main()
 
