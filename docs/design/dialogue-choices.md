@@ -374,10 +374,10 @@ testable as authored content.
    validation of the authored shape (the table half of the
    validation list above). No GPU, no runtime.
 2. **`choice-pick-conditions`** (issue #314) — the `picked` leaf in
-   progression conditions: the loader and validator take the new
-   node, `dd check` validates its references against authored
-   dialog data, the exported condition schema widens additively,
-   and the read surfaces (`dd data conditions`, the MCP
+   progression conditions, **built**. The loader and validator take
+   the new node, `dd check` validates its references against
+   authored dialog data, the exported condition schema widens
+   additively, and the read surfaces (`dd data conditions`, the MCP
    `conditions` tool) carry it as authored. Follows item 1, whose
    authored tables are what its references point at.
 

@@ -1170,6 +1170,7 @@ items:
 - id: choice-pick-conditions
   title: "What was picked as a first-class condition leaf ({picked: …})"
   needs: none
+  status: done
   area: foundations
   priority: medium
   want: >-
