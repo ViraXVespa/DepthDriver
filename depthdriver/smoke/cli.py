@@ -74,7 +74,10 @@ def select(all_cases: list, doc: dict, *, names=(), all_: bool = False,
 def _cmd_watch(a) -> int:
     """`dd smoke --watch`: the resident idle-time mode (watch.py). Runs until
     SIGINT/SIGTERM; the stop interrupts the case in flight the same way a
-    yield does, and the lock beside the ledger keeps it single-instance."""
+    yield does, and the lock beside the ledger keeps it single-instance.
+    When the watcher finds its own code stale (the checkout moved under
+    it), it stops between cases and this entry point re-execs the same
+    command so the watch continues on current code."""
     import signal
 
     from depthdriver.comfy.client import Client
@@ -103,9 +106,17 @@ def _cmd_watch(a) -> int:
         except (ValueError, OSError):
             pass  # not the main thread, or the platform has no such signal
     try:
-        watcher.run()
+        outcome = watcher.run()
     finally:
         lock.release()
+    if outcome.get("reload"):
+        # The watcher found its own code stale and stopped between
+        # cases; the lock is already released, so the replacement
+        # process re-acquires it as its own. This never returns.
+        print("smoke watch: restarting into the current code now "
+              f"(checkout {str(outcome.get('from'))[:12]} → "
+              f"{str(outcome.get('to'))[:12]})")
+        watch_mod.reexec()
     return 0
 
 
