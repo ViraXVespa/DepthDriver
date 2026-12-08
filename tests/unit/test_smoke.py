@@ -2588,19 +2588,35 @@ class RunnerFakeTests(unittest.TestCase):
         ids = ("action:generate@decoration/art", "action:generate@projectile/art",
                "action:generate@resource/art", "action:generate@ui/art",
                "action:generate@biome/art")
-        # One call per case, the watch's shape: a call shares one
-        # scratch game, and every generate case names its subject
-        # "Smoke generate", so two in one call would collide on the
-        # name (a pre-existing runner limitation, not these cases').
+        # All five in one call, a sweep's shape: a call shares one
+        # scratch game, and the runner names each case's subject for
+        # the case (issue #469), so same-action cases no longer
+        # collide on the name.
+        outcome = self._run(*ids)
+        rows = {r["case"]: r for r in outcome["results"]}
         for cid in ids:
-            row = self._run(cid)["results"][0]
-            self.assertEqual(row["verdict"], "pass", row)
+            self.assertEqual(rows[cid]["verdict"], "pass", rows[cid])
         doc = ledger_mod.load(self.ledger_file)
         for cid in ids:
             self.assertEqual(doc["cases"][cid]["verdict"], "pass", cid)
         self.assertNotIn("action:generate", doc["cases"])
         entry = doc["cases"]["action:generate@decoration/art"]
         self.assertIn("barrel", entry["request"]["prompt"])
+
+    def test_same_action_cases_share_one_call(self):
+        """Two cases for one action in ONE run_cases call (issue #469):
+        the action's own case and its piece territory case. A call
+        shares one scratch game, and the runner used to name every
+        action case's subject "Smoke <action>", so the second case's
+        subject creation was refused as a duplicate and that case
+        failed. Both now run and ledger under their own ids."""
+        outcome = self._run("action:generate", "action:generate@customization/piece")
+        rows = {r["case"]: r for r in outcome["results"]}
+        for cid in ("action:generate", "action:generate@customization/piece"):
+            self.assertEqual(rows[cid]["verdict"], "pass", rows[cid])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["action:generate"]["verdict"], "pass")
+        self.assertEqual(doc["cases"]["action:generate@customization/piece"]["verdict"], "pass")
 
     def test_edit_case_records_the_card_it_was_given(self):
         outcome = self._run("workflow:qwen-int8-edit")
