@@ -1095,6 +1095,24 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     r.step("smoke save: scroll and focus stay put, the toast makes no leap", save_stays_put)
 
+    def bench_page():
+        # The Benchmarks page in practice mode shows the canned practice
+        # batch (labelled as made up) with its scores, and the run form
+        # offers the benchmarkable setups — running one is refused in plain
+        # words, since practice mode has no real ComfyUI behind it.
+        go("/bench")
+        pg.wait_for_selector("text=made-up practice batch")
+        text = pg.inner_text("#view")
+        assert "accuracy 100%" in text, "the practice batch's scores never showed"
+        assert "fits the 16 GB profile" in text, "the hardware-profile fit never showed"
+        assert "Mark candidate: Working" in text, "the mark candidate never showed"
+        assert "Run the batch" in text, "the run form never showed"
+        pg.get_by_role("button", name="Run the batch").click()
+        pg.wait_for_selector("text=Practice mode can't run a benchmark")
+        shot("56-bench", full=True)
+
+    r.step("benchmarks: the practice batch shows its scores, a run is refused plainly", bench_page)
+
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the
         # animation step with keyframes/rig/sheet on both games — hero on the minigame, boss on

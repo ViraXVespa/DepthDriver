@@ -8,6 +8,7 @@ import { closeSheet, errorBox, h } from "./ui.js";
 import { buildPage, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
 import { verify } from "./views_verify.js";
 import { smoke } from "./views_smoke.js";
+import { bench } from "./views_bench.js";
 import { feedback, feedbackSheet } from "./views_feedback.js";
 import { step, subject } from "./views_subject.js";
 import { action, adjust, picture } from "./views_picture.js";
@@ -36,6 +37,7 @@ const ROUTES = [
   [/^\/build$/, buildPage],
   [/^\/verify$/, verify],
   [/^\/smoke$/, smoke],
+  [/^\/bench$/, bench],
   [/^\/feedback$/, feedback],
   [/^\/jobs$/, jobsView],
   [/^\/job\/([a-f0-9]+)$/, jobView],
@@ -72,7 +74,7 @@ async function render() {
   title.textContent = app.info && t === app.info.game ? t.replace(/^\w/, (c) => c.toUpperCase()) : t;
   // Two registers: setup screens (Build, Coverage, Verify, Smoke) wear the calm
   // console tint; everything else is a making screen.
-  view.dataset.register = ["build", "coverage", "verify", "smoke"].includes(out.tab) ? "console" : "making";
+  view.dataset.register = ["build", "coverage", "verify", "smoke", "bench"].includes(out.tab) ? "console" : "making";
   view.replaceChildren(out.node);
   // A screen that returns a refresh keeps its own data up to date while it
   // is open (live.js); the registration goes away with the next navigation.

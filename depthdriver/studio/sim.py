@@ -48,6 +48,45 @@ class SimBackend(Backend):
     def resolve_smoke_file(self, key: str, slot: str, name: str) -> Path:
         raise ApiError(404, "practice mode keeps no smoke outputs")
 
+    def _bench_doc(self) -> dict:
+        """Practice mode never reads the machine's real benchmark store: the
+        Benchmarks page shows a canned practice batch (made-up scores, no
+        pictures) so the page can be tried out, and the demo snapshot stays
+        deterministic — no builder machine's results leak into it."""
+        def run(seed: int) -> dict:
+            return {"seed": seed, "verdict": "pass", "seconds": 10.0 + seed % 7,
+                    "vram_mib": 8730, "measurements": {"saturation": 0.42},
+                    "problems": [], "notProven": [], "request": None, "artifacts": []}
+
+        def task(seeds, **scores) -> dict:
+            base = {"runs": len(seeds), "judged": len(seeds), "passed": len(seeds),
+                    "accuracy": 1.0, "median_seconds": 12.0, "peak_vram_mib": 8730}
+            base.update(scores)
+            return {"runs": [run(s) for s in seeds], "scores": base}
+
+        return {"schema": "dd.benchmarks/1", "batches": [{
+            "id": "bench-practice", "at": "2026-01-01T00:00:00+00:00", "by": None,
+            "machine": "practice", "profile": "16gb", "fingerprint": "practice",
+            "seeds": [101, 202, 303],
+            "setups": {
+                "klein-base-4b": {
+                    "make": task([101, 202, 303], consistency={"off_palette_worst": 0.12,
+                                                               "accent_retention": 0.9}),
+                    "style": task([101, 202, 303], adherence=0.61)},
+                "klein-base-4b-edit": {
+                    "make": task([101, 202, 303]),
+                    "tune": {"runs": [{**run(101), "measurements": {"tune_status": "pass",
+                                                                    "tune_turns": 2}}],
+                             "scores": {"status": "pass", "turns": 2, "limit": 4}}},
+            }}]}
+
+    def bench_run(self, body: dict) -> dict:
+        raise ApiError(400, "Practice mode can't run a benchmark — a batch needs a real "
+                            "ComfyUI. The scores above are a made-up practice batch.")
+
+    def resolve_bench_file(self, batch: str, setup: str, task: str, name: str) -> Path:
+        raise ApiError(404, "practice mode keeps no benchmark pictures")
+
     def _smoke_notes_doc(self) -> dict:
         """Practice comments live in memory only: the note-taking on the
         Smoke page can be tried out, but nothing reaches the machine's

@@ -125,6 +125,18 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self._raw(200, mimetypes.guess_type(path.name)[0] or "application/octet-stream", path.read_bytes())
 
+    def _bench_file(self) -> None:
+        q = parse_qs(urlparse(self.path).query)
+        try:
+            path = self.api.b.resolve_bench_file((q.get("batch") or [""])[-1],
+                                                 (q.get("setup") or [""])[-1],
+                                                 (q.get("task") or [""])[-1],
+                                                 (q.get("name") or [""])[-1])
+        except ApiError as exc:
+            self._json(exc.status, {"error": exc.message})
+            return
+        self._raw(200, mimetypes.guess_type(path.name)[0] or "application/octet-stream", path.read_bytes())
+
     def do_GET(self) -> None:
         route = urlparse(self.path).path
         if route.startswith("/api/studio/"):
@@ -136,6 +148,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._file()
             elif route == "/api/studio/smoke-file":
                 self._smoke_file()
+            elif route == "/api/studio/bench-file":
+                self._bench_file()
             else:
                 status, payload = self.api.handle("GET", self.path, {})
                 self._json(status, payload)
