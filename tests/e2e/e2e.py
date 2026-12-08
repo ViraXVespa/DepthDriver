@@ -1050,23 +1050,24 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=covered by a passing run")
         # The page updates itself on a beat, so an element can be replaced
         # mid-gesture; locate and fill again if one lands in the way. The
-        # row this step drives is the page's last one, reached by opening
-        # every fold on the page through the folds' own state: which
-        # fold a row happens to sit in — and whether that fold starts
-        # open — is the grouping machinery's business, not this step's.
-        # (It used to fill the first category's last row as rendered,
-        # and broke when the SD stills' IPAdapter redefinition moved
-        # that row into a second comparison group that starts closed:
-        # the note box was on the page but not visible, and the fill
-        # timed out. The live beat preserves folds a person has opened,
-        # so folds opened here stay open for the save.)
+        # row this step drives is the page's last case row, reached by
+        # opening every fold on the page through the folds' own state:
+        # which fold a row happens to sit in — and whether that fold
+        # starts open — is the grouping machinery's business, not this
+        # step's. (It used to fill the first category's last row as
+        # rendered, and broke when the SD stills' IPAdapter
+        # redefinition moved that row into a second comparison group
+        # that starts closed: the note box was on the page but not
+        # visible, and the fill timed out. The live beat preserves
+        # folds a person has opened, so folds opened here stay open
+        # for the save.)
         save = None
         for attempt in range(3):
             pg.evaluate("""() => {
               document.querySelectorAll("details.verify-group, details.smoke-group")
                 .forEach(d => { d.open = true; });
             }""")
-            rows = pg.locator(".smoke-row")
+            rows = pg.locator(".smoke-row[data-case]")
             block = rows.nth(rows.count() - 1).locator(".smoke-notes")
             box = block.locator("textarea")
             save = block.get_by_role("button", name="Save the note")
