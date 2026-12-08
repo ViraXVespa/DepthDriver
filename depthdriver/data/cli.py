@@ -301,6 +301,27 @@ def cmd_export(args) -> int:
     return 0
 
 
+def cmd_export_dataset(args) -> int:
+    from pathlib import Path as _Path
+
+    from depthdriver.data.dataset import write_dataset
+    try:
+        folder, doc = write_dataset(_store(args), _Path(args.out) if args.out else None,
+                                    name=args.name, resolution=args.resolution,
+                                    trigger=args.trigger, no_trigger=args.no_trigger)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"wrote {folder} ({len(doc['entries'])} approved picture(s), "
+              f"{len(doc['excluded'])} left out — see manifest.md for what and why)")
+        if not doc["entries"]:
+            print("no subject has an approved picture yet, so the dataset holds no pictures")
+    return 0
+
+
 def add_parser(sub) -> None:
     s = sub.add_parser("data", help="read and write game data: facets, tags and typed links")
     s.add_argument("--game", help="the game folder (default: this folder or its parents)")
@@ -360,6 +381,16 @@ def add_parser(sub) -> None:
     x.add_argument("--game", default=argparse.SUPPRESS)
     x.add_argument("--json", action="store_true", help="print the export document")
     x.set_defaults(fn=cmd_export)
+    ds = d.add_parser("export-dataset", help="build a LoRA training dataset from the game's approved pictures only (matte squares, captions, manifest)")
+    ds.add_argument("--out", help="the dataset folder (default: depthdriver/datasets/<name> in the game)")
+    ds.add_argument("--name", help="the dataset's name (default: its trigger word)")
+    ds.add_argument("--resolution", type=int, default=1024, choices=(512, 768, 1024),
+                    help="the largest square size pictures are rendered at (default 1024)")
+    ds.add_argument("--trigger", help="the trigger word that begins every caption (default: <game>_style)")
+    ds.add_argument("--no-trigger", action="store_true", help="no trigger word in the captions")
+    ds.add_argument("--game", default=argparse.SUPPRESS)
+    ds.add_argument("--json", action="store_true", help="print the dataset manifest")
+    ds.set_defaults(fn=cmd_export_dataset)
     m = d.add_parser("migrate-store", help="copy every subject record and the marks between the files store and the SQLite store (the target must be empty)")
     m.add_argument("--to", choices=("files", "sqlite"), required=True, help="which store to copy into")
     m.add_argument("--game", default=argparse.SUPPRESS)
