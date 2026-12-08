@@ -371,20 +371,36 @@ function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false
     kids.push(h("p", { class: "small muted" }, skipReasons[row.case]));
   else if (STATE_NOTES[row.state])
     kids.push(h("p", { class: "small muted" }, STATE_NOTES[row.state]));
+  // Everything past the head is the row's detail. A row standing on its
+  // own shows it all, as it always has. A member of a comparison group
+  // keeps only its head and its state note on show: the record sits
+  // behind the member's own fold, opened on demand, with the notes
+  // inside it — the group's grid above is the comparison surface, and
+  // the page stays a list of heads until a member is opened.
+  const detail = [];
   if (e) {
-    const meta = [`Last run ${when(e.at)}`];
-    if (e.by) meta.push(`by ${e.by}`);
-    if (e.machine) meta.push(`on ${e.machine}`);
-    if (e.seconds !== null && e.seconds !== undefined) meta.push(`took ${duration(e.seconds)}`);
-    if (e.vram_mib) meta.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
-    kids.push(h("p", { class: "small muted" }, meta.join(" · ")));
+    if (inGroup) {
+      // The member's grid cell carries this run's last-run time, its
+      // machine, how long it took and its peak card memory — each of
+      // those facts lives there and nowhere else. Who ran it is the
+      // one meta fact the cell does not carry, so that is all the
+      // row's own meta line keeps.
+      if (e.by) detail.push(h("p", { class: "small muted" }, `Run by ${e.by}`));
+    } else {
+      const meta = [`Last run ${when(e.at)}`];
+      if (e.by) meta.push(`by ${e.by}`);
+      if (e.machine) meta.push(`on ${e.machine}`);
+      if (e.seconds !== null && e.seconds !== undefined) meta.push(`took ${duration(e.seconds)}`);
+      if (e.vram_mib) meta.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
+      detail.push(h("p", { class: "small muted" }, meta.join(" · ")));
+    }
     if (row.state === "stale" && e.verdict)
-      kids.push(h("p", { class: "small" }, `That run ${e.verdict === "pass" ? "passed" : e.verdict === "fail" ? "failed" : "ran unjudged"}.`));
+      detail.push(h("p", { class: "small" }, `That run ${e.verdict === "pass" ? "passed" : e.verdict === "fail" ? "failed" : "ran unjudged"}.`));
     if ((e.problems || []).length)
-      kids.push(h("ul", { class: "small" }, e.problems.map((p) => h("li", {}, p))));
+      detail.push(h("ul", { class: "small" }, e.problems.map((p) => h("li", {}, p))));
     const measures = Object.entries(e.measurements || {}).filter(([, v]) => v !== null && typeof v !== "object");
     if (measures.length)
-      kids.push(h("div", { class: "smoke-measures" },
+      detail.push(h("div", { class: "smoke-measures" },
         measures.map(([k, v]) => h("div", { class: "smoke-measure" },
           h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
     // What it was given sits beside what it made, so the output can be
@@ -404,26 +420,26 @@ function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false
     if (!inGroup || !groupShared) {
       const given = row.entry_current
         ? inputsBlock(inGroup ? "What this one was given" : "What it was given", e.inputs) : null;
-      if (given) kids.push(given);
+      if (given) detail.push(given);
       else if (!inGroup && !row.entry_current && (e.inputs || []).length)
-        kids.push(h("p", { class: "small muted" },
+        detail.push(h("p", { class: "small muted" },
           "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run."));
       else if (!inGroup && row.expects_inputs && e.inputs === undefined)
-        kids.push(h("p", { class: "small muted" },
+        detail.push(h("p", { class: "small muted" },
           "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
     }
     // In a comparison group the latest outputs are already side by side
     // in the grid above; the row keeps the rest of the record (and the
     // failing run's kept outputs, which the grid does not show).
     if (inGroup && (e.artifacts || []).length)
-      kids.push(h("p", { class: "small muted" }, "What it made is in the comparison grid above."));
-    else kids.push(artifactBlock("What it made", e.artifacts));
+      detail.push(h("p", { class: "small muted" }, "What it made is in the comparison grid above."));
+    else detail.push(artifactBlock("What it made", e.artifacts));
     const reqBlock = requestBlock("What was asked", e.request);
-    if (reqBlock) kids.push(reqBlock);
-    else kids.push(h("p", { class: "small muted" },
+    if (reqBlock) detail.push(reqBlock);
+    else detail.push(h("p", { class: "small muted" },
       "The prompt wasn't recorded for this run — only runs since prompts started being kept carry one."));
     const revBlock = reviewBlock(e);
-    if (revBlock) kids.push(revBlock);
+    if (revBlock) detail.push(revBlock);
     // The failing run's inputs stay with its row even in a group — like
     // its kept outputs, they are that run's own record, not the group's.
     // The same currency rule as the latest run's inputs applies: a
@@ -432,19 +448,27 @@ function caseRow(row, skipReasons, onNotes, inGroup = false, groupShared = false
     const failGiven = row.entry_current
       ? inputsBlock("What it was given (the failing run)", e.fail_inputs) : null;
     if (e.fail_at && e.fail_at !== e.at && ((e.fail_artifacts || []).length || failGiven)) {
-      if (failGiven) kids.push(failGiven);
+      if (failGiven) detail.push(failGiven);
       if ((e.fail_artifacts || []).length)
-        kids.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
+        detail.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
       const failReqBlock = requestBlock("What was asked (the failing run)", e.fail_request);
-      if (failReqBlock) kids.push(failReqBlock);
+      if (failReqBlock) detail.push(failReqBlock);
       else if ((e.fail_artifacts || []).length)
-        kids.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
+        detail.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
     }
     if ((e.notProven || []).length)
-      kids.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
+      detail.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
         h("ul", { class: "small" }, e.notProven.map((t) => h("li", {}, t)))));
   }
-  if (row.case) kids.push(notesBlock(row, () => onNotes(row.case)));
+  if (row.case) detail.push(notesBlock(row, () => onNotes(row.case)));
+  if (!inGroup)
+    return h("div", { class: "card smoke-row", "data-case": row.case || "" }, [...kids, ...detail]);
+  // A group member: the head and the state note are the row; the rest
+  // of the record — and the notes, so a note is left from inside the
+  // expanded view without leaving the group — sits behind the fold.
+  if (detail.length)
+    kids.push(h("details", { class: "details smoke-member" },
+      h("summary", {}, "Full record and notes"), detail));
   return h("div", { class: "card smoke-row", "data-case": row.case || "" }, kids);
 }
 
@@ -531,10 +555,36 @@ function compareCell(row) {
   return h("div", { class: "compare-cell" }, kids);
 }
 
-function compareGroup(key, ask, rows, skipReasons, open, onNotes) {
+// ---- state filters -------------------------------------------------------------
+// The header's filter row narrows the whole page to one kind of case —
+// just the failures for a review session, just the passes, everything
+// still short of a pass, or the flagged ones — so a state can be
+// reviewed as its own organised set of groups instead of one mixed
+// scroll. The filter lives here, not in the page data, so it rides
+// through the live beat's redraws like the reader's place does. Its
+// counts are counted from the same rows the header's case counts are,
+// so what a filter offers is what it shows.
+const SMOKE_FILTERS = [
+  ["all", "Everything", () => true],
+  ["fail", "Failed", (r) => r.state === "fail"],
+  ["pass", "Passed", (r) => r.state === "pass"],
+  ["notpass", "Not passed yet", (r) => r.state !== "pass"],
+  ["flagged", "Flagged for a look", (r) => !!r.flagged],
+];
+let smokeFilter = "all";
+let smokeRedraw = null;
+const filterDef = () => SMOKE_FILTERS.find(([k]) => k === smokeFilter) || SMOKE_FILTERS[0];
+
+function pickFilter(key) {
+  if (key === smokeFilter) return;
+  smokeFilter = key;
+  if (smokeRedraw) smokeRedraw();
+}
+
+function compareGroup(key, ask, rows, skipReasons, open, onNotes, total = null) {
   const passed = rows.filter((r) => r.state === "pass").length;
   const failed = rows.filter((r) => r.state === "fail").length;
-  const bits = [`Same ask · ${rows.length} models`];
+  const bits = [`Same ask · ${total && total !== rows.length ? `${rows.length} of ${total} models` : `${rows.length} models`}`];
   if (passed) bits.push(`${passed} passed`);
   if (failed) bits.push(`${failed} failed`);
   const askKids = [];
@@ -588,8 +638,14 @@ function compareGroup(key, ask, rows, skipReasons, open, onNotes) {
 
 // A category's contents: comparison groups and single rows, in the order
 // the rows arrive — a group renders where its first member sits, and the
-// first group of an open-by-default category starts open with it.
-function categoryKids(key, rows, skipReasons, openCategory, onNotes) {
+// first group of an open-by-default category starts open with it. The
+// rows handed in are the ones the state filter lets through; a group
+// forms from the members on show (two or more), and a member left on
+// its own by the filter stands as a plain row with its full record —
+// for a review of one state, that is the row wanted anyway. The group's
+// own heading keeps the whole group's size, so a filtered group says
+// how much of it is being shown.
+function categoryKids(key, rows, totals, skipReasons, openCategory, onNotes) {
   const byKey = new Map();
   for (const r of rows) {
     const k = askKey(r);
@@ -610,27 +666,44 @@ function categoryKids(key, rows, skipReasons, openCategory, onNotes) {
       const open = openCategory && !openedGroup;
       openedGroup = true;
       kids.push(compareGroup(`${key}/compare:${groups}`, byKey.get(k)[0].ask,
-        byKey.get(k), skipReasons, open, onNotes));
+        byKey.get(k), skipReasons, open, onNotes, totals.get(k)));
     } else kids.push(caseRow(r, skipReasons, onNotes));
   }
   return kids;
 }
 
 function category(key, label, rows, skipReasons, open, onNotes) {
-  const passed = rows.filter((r) => r.state === "pass").length;
-  const failed = rows.filter((r) => r.state === "fail").length;
-  const bits = [`${label} · ${rows.length}`];
+  const [, , matches] = filterDef();
+  const shown = rows.filter(matches);
+  if (!shown.length) return null;
+  const passed = shown.filter((r) => r.state === "pass").length;
+  const failed = shown.filter((r) => r.state === "fail").length;
+  const bits = [`${label} · ${shown.length !== rows.length ? `${shown.length} of ${rows.length}` : `${rows.length}`}`];
   if (passed) bits.push(`${passed} passed`);
   if (failed) bits.push(`${failed} failed`);
+  const totals = new Map();
+  for (const r of rows) {
+    const k = askKey(r);
+    if (k) totals.set(k, (totals.get(k) || 0) + 1);
+  }
   return h("details", { class: "card verify-group", "data-group": key, open: open || undefined },
     h("summary", {}, bits.join(" · ")),
-    h("div", { class: "list" }, categoryKids(key, rows, skipReasons, open, onNotes)));
+    h("div", { class: "list" }, categoryKids(key, shown, totals, skipReasons, open, onNotes)));
 }
 
 function smokePage(d, onNotes) {
   const pct = d.total ? Math.round((100 * d.covered) / d.total) : 100;
   const chipFor = (state, word) => (d.counts[state]
     ? h("span", { class: "chip" }, `${d.counts[state]} ${word}`) : null);
+  // The case counts: every workflow and action case on the page, by
+  // state. The covered line above counts what is exercised; these
+  // count the cases themselves, so a case added to something already
+  // exercised still moves a number here. The failed bar and the
+  // filter row below are counted from this same set, so the three
+  // always agree.
+  const caseRows = [...d.workflows, ...d.actions, ...(d.territory || [])];
+  const casesFailed = caseRows.filter((r) => r.state === "fail").length;
+  const failPct = caseRows.length ? Math.round((100 * casesFailed) / caseRows.length) : 0;
   const byKind = new Map();
   for (const row of d.workflows) {
     const k = kindOf(row);
@@ -642,30 +715,37 @@ function smokePage(d, onNotes) {
   const cats = [];
   let opened = false;
   for (const k of kinds) {
-    cats.push(category(`kind:${k || "other"}`, KIND_WORDS[k] || "Other workflows",
-      byKind.get(k), d.skip_reasons || {}, !opened, onNotes));
-    opened = true;
+    const cat = category(`kind:${k || "other"}`, KIND_WORDS[k] || "Other workflows",
+      byKind.get(k), d.skip_reasons || {}, !opened, onNotes);
+    if (cat) { cats.push(cat); opened = true; }
   }
   if (d.actions.length) {
-    cats.push(category("actions", "Studio actions", d.actions, d.skip_reasons || {}, !opened, onNotes));
-    opened = true;
+    const cat = category("actions", "Studio actions", d.actions, d.skip_reasons || {}, !opened, onNotes);
+    if (cat) { cats.push(cat); opened = true; }
   }
   if ((d.territory || []).length) {
-    cats.push(category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, onNotes));
-    opened = true;
+    const cat = category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, onNotes);
+    if (cat) { cats.push(cat); opened = true; }
   }
+  if (!cats.length)
+    cats.push(h("div", { class: "card" },
+      h("p", { class: "small muted" }, "No cases match this filter.")));
   return h("div", {},
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, `${d.covered} of ${d.total} covered by a passing run`),
         d.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
       h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${pct}%` } })),
+      h("div", { class: "row between", style: { marginTop: "10px" } },
+        h("b", {}, `${casesFailed} of ${caseRows.length} cases failed`)),
+      h("div", { class: "bar fail", style: { marginTop: "8px" } }, h("div", { style: { width: `${failPct}%` } })),
       h("p", { class: "small muted" },
         "Smoke runs are real generations on this PC, one workflow or action at a time, judged by the studio's own checkers. " +
         "They run from the PC with dd smoke, or in the background when the card is idle. " +
         "Each run keeps what it was given and what it made, below, so a verdict can be checked by eye " +
         "against both — and, folded beside it, " +
         "what was asked, so the result can be judged against its prompt. Cases that were asked the same " +
-        "thing sit together in a comparison group, so the models can be judged against each other. Picture results also get a " +
+        "thing sit together in a comparison group, so the models can be judged against each other. Inside a group, " +
+        "a case's full record — and its notes — sit behind its own fold, opened on demand. Picture results also get a " +
         "second opinion from the review model — its fold on a row — and when it answers No it flags " +
         "the result itself. If your eye disagrees " +
         "with a verdict, leave a note on the result, or flag it for a look."),
@@ -675,7 +755,11 @@ function smokePage(d, onNotes) {
         chipFor("fail", "failed"), chipFor("stale", "stale"), chipFor("never", "never run"),
         chipFor("no-prompt", "prompt not recorded, redo queued"),
         chipFor("unjudged", "ran, unjudged"), chipFor("interrupted", "interrupted"),
-        chipFor("skipped", "skipped"), chipFor("missing", "no workflow saved"))),
+        chipFor("skipped", "skipped"), chipFor("missing", "no workflow saved")),
+      h("div", { class: "chips-pick smoke-filters" },
+        SMOKE_FILTERS.map(([k, word, fn]) => h("button",
+          { class: "chip" + (smokeFilter === k ? " on" : ""), onclick: () => pickFilter(k) },
+          `${word} · ${caseRows.filter(fn).length}`)))),
     cats,
     h("details", { class: "card verify-group", "data-group": "models" },
       h("summary", {}, `Model files · ${d.models.length}`),
@@ -715,12 +799,15 @@ export async function smoke() {
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's
   // place — open folds, focus, the scroll and any half-typed note stay
-  // put (live.js); a draft never holds the beat back.
+  // put (live.js); a draft never holds the beat back. The state filter's
+  // buttons redraw through this same path, so a filter change keeps the
+  // reader's place too.
   const liveRefresh = async () => {
     const res = await get("/smoke");
     if (!res.ok) return;
     await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, updateCase)));
   };
+  smokeRedraw = liveRefresh;
   const res = await get("/smoke");
   if (!res.ok) return { title: "Smoke", node: errorBox(res.data), tab: "smoke", back: "#/" };
   holder.append(smokePage(res.data, updateCase));
