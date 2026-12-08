@@ -813,6 +813,7 @@ items:
 - id: telemetry
   title: Opt-in anonymous telemetry (far future, after benchmarks)
   needs: none
+  status: done
   area: hardware
   priority: low
   want: >-
