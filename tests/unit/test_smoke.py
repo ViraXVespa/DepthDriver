@@ -2878,19 +2878,28 @@ class RunnerFakeTests(unittest.TestCase):
             self.assertNotIn("measures[0] needs an id", text, row)
             self.assertNotIn("no step called", text, row)
 
-    def test_edit_case_reaches_its_refine(self):
-        """Edit's judged run draws on the seeded silhouette and refines
-        the seeded figure mesh, and the handler's own proportion judge
-        is what stops it against the fake: the fake's drawn pattern
-        measures head, thigh and calf all at 1.00, so the declared
-        gates fail it and the job ends failed on its own judging —
-        downstream of the wiring, the seeded inputs and the cable,
-        never a refusal on the way in."""
+    def test_edit_case_chains_its_body_build(self):
+        """Edit's case builds the mesh it refines (issue #388): the
+        declaration feeds no fixture — its setup generates the front
+        picture, approves it as the front view, builds the body and
+        approves the kept mesh, and the judged run names neither
+        picture nor mesh, so the handler refines the build's mesh
+        through its own picks. Against the fake the build is what
+        stops the case: the fake mesh fails the declared gates, so
+        the body job ends failed on its own judging — the body case's
+        own stop, downstream of the generation, the approval and the
+        build dispatch, never a refusal on the way in. The live run
+        refines the real build the same chain produces."""
+        case = self.cases["action:edit"]
+        self.assertEqual(case.run["inputs"], {}, case.run)
+        self.assertEqual([(s["run"], s.get("approve")) for s in case.run["setup"]],
+                         [("generate", "front"), ("body", True)], case.run)
         outcome = self._run("action:edit")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "fail", row)
         text = " ".join(row.get("problems") or [])
-        self.assertIn("the edit job ended failed", text, row)
+        self.assertIn("the body job ended failed", text, row)
+        self.assertNotIn("Approve a front picture first", text, row)
         self.assertNotIn("no 3D model to change yet", text, row)
         self.assertNotIn("no whole-body picture", text, row)
         self.assertNotIn("no step called", text, row)
