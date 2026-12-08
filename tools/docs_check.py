@@ -22,10 +22,12 @@ tools/vram_check.py, and the CLI table its generator, tools/cli_doc.py):
   claim in the docs must match the templates, and the template config's
   [types] order must name exactly the type files on disk.
 - **Field-notes routes.** docs/field-notes/routes.yaml is the machine-readable
-  index of the field notes. A note file with no route is one a fresh worker
-  never finds, and a route naming no file is a broken promise, so the routes
-  and the folder must agree in both directions, and every note must carry
-  the Status / Read-when header its route mirrors.
+  index of the field notes, and docs/field-notes/README.md is the human one.
+  A note file with no route is one a fresh worker never finds, and a route
+  naming no file is a broken promise, so the routes, the index, and the
+  folder must agree in every direction, and every note must carry the
+  Status / Read-when header its route mirrors. (The routes pattern and this
+  bidirectional check follow GameRight's load-graph check.)
 
 Run by tools/check_pr.py; run it by hand with `python tools/docs_check.py`.
 """
@@ -152,24 +154,41 @@ def check_starters() -> list[str]:
 
 
 def check_field_notes() -> list[str]:
-    """docs/field-notes/routes.yaml is the machine-readable index of the
-    field notes: every note file must be routed, every route must name a
-    note that exists, and every note must open with the Status / Read-when
-    header its routes entry mirrors. An unrouted note is one a fresh
-    worker never finds; a route to nothing is a broken promise."""
+    """The field-notes load graph: docs/field-notes/routes.yaml is the
+    machine-readable index of the field notes and the folder's README.md is
+    the human index, so the three must agree in every direction — every
+    note file (in its area subfolder) is routed, every route names a note
+    that exists, the index's tables list exactly the routed notes, and
+    every note opens with the Status / Read-when header its routes entry
+    mirrors. An unrouted note is one a fresh worker never finds; a route
+    to nothing is a broken promise."""
     problems: list[str] = []
     notes_dir = REPO / "docs" / "field-notes"
     routes_path = notes_dir / "routes.yaml"
     if not routes_path.is_file():
-        return [f"{routes_path.relative_to(REPO)}: the field-notes index is missing"]
+        return [f"{routes_path.relative_to(REPO)}: the field-notes routes are missing"]
+    index_path = notes_dir / "README.md"
+    if not index_path.is_file():
+        return [f"{index_path.relative_to(REPO)}: the field-notes index is missing"]
     routes = yamlio.load(routes_path)
     entries = routes.get("notes") or []
     routed = {entry.get("file") for entry in entries if isinstance(entry, dict)}
-    on_disk = {p.name for p in notes_dir.glob("*.md")} - {"README.md"}
+    on_disk = {
+        p.relative_to(notes_dir).as_posix()
+        for p in notes_dir.rglob("*.md")
+    } - {"README.md"}
     for name in sorted(on_disk - routed):
         problems.append(f"docs/field-notes/{name}: no entry in routes.yaml")
     for name in sorted(routed - on_disk):
         problems.append(f"docs/field-notes/routes.yaml: routes {name}, which is not in the folder")
+    # The index names each note as a backticked area path in its tables;
+    # the set it names must be the routed set, so the human index and the
+    # machine index cannot drift apart.
+    indexed = set(re.findall(r"`([\w.-]+/[\w./-]+\.md)`", index_path.read_text(encoding="utf-8")))
+    for name in sorted(routed - indexed):
+        problems.append(f"docs/field-notes/README.md: the index does not list {name}")
+    for name in sorted(indexed - routed):
+        problems.append(f"docs/field-notes/README.md: the index lists {name}, which has no route")
     for name in sorted(on_disk & routed):
         head = (notes_dir / name).read_text(encoding="utf-8").splitlines()[:6]
         if not any(line.startswith("Status:") for line in head):
@@ -189,7 +208,8 @@ def main() -> int:
     total, with_pixel = starter_facts()
     print(f"docs_check: workflow notes carry no run status, every catalog model family has a "
           f"license row, the starter-type counts agree with the templates "
-          f"({total} types, pixel in {with_pixel}), and the field-notes routes match their folder")
+          f"({total} types, pixel in {with_pixel}), and the field-notes routes, index, "
+          f"and folder agree")
     return 0
 
 
