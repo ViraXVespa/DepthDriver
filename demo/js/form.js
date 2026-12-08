@@ -54,7 +54,7 @@ function control(p, ctx) {
 
 // A whole action form from the action's catalog fields: {plan, visible, advanced, read}.
 // ctx: {prefill, from: {path, kind} | null, fromView, roles, clips, firstMissingClip,
-//       pools: {still, mesh}, wip, subject, stamp}
+//       views, firstMissingView, pools: {still, mesh}, wip, subject, stamp}
 export function buildForm(fields, ctx = {}) {
   const plan = planForm(fields, { ...ctx, word: human });
   const visible = [], advanced = [], read = {};

@@ -52,7 +52,7 @@ export function thumb(still, sid, step) {
   const where = step ? `#/s/${sid}/step/${step}/pic?path=${encodeURIComponent(still.path)}` : `#/s/${sid}/pic?path=${encodeURIComponent(still.path)}`;
   const el = h("a", { class: "thumb " + still.state, href: where, "aria-label": PICTURE_STATE[still.state] },
     ...inner,
-    still.clip ? h("span", { class: "view-tag" }, human(still.clip)) : still.view ? h("span", { class: "view-tag" }, VIEW_WORD[still.view] || still.view) : null,
+    still.clip ? h("span", { class: "view-tag" }, human(still.clip)) : still.view_for ? h("span", { class: "view-tag" }, human(still.view_for)) : still.view ? h("span", { class: "view-tag" }, VIEW_WORD[still.view] || still.view) : null,
     h("span", { class: "tag badge " + still.state }, still.state === "pending" ? "Your OK" : PICTURE_STATE[still.state]));
   // A long press offers Edit to the step this picture is on (or to the picture itself when it has no step yet);
   // a normal tap still opens the picture.
