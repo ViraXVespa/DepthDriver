@@ -656,6 +656,105 @@ actions:
         - {id: threshold, description: "The gatehouse doorway from inside, lamplight spilling out onto the step.", cast: [], player: slot, framing: "A medium shot.", slot: player, slot_x: 640, slot_y: 620, slot_scale: 1}
     setup:
       - {run: generate, args: {panel: arrival, count: 1}}
+  # Territory cases, second wave (gap audit 2, issues #450–#454): the
+  # five starter types no case touched. A type with no case never runs
+  # its own recipes, prompt layers or step fields live — the actions
+  # are proven on other types' recipes, which is what a territory case
+  # exists to catch. Each mirrors the item generate case: the step's
+  # Look names a concrete thing, so the composed prompt a run records
+  # names what a person checks the picture against.
+  - action: generate
+    type: decoration
+    step: art
+    args: {count: 1}
+    data:
+      look: A wooden barrel bound with two iron hoops.
+  - action: generate
+    type: projectile
+    step: art
+    args: {count: 1}
+    data:
+      look: A glowing blue energy bolt with a bright core and a short sparkling trail.
+  - action: generate
+    type: resource
+    step: art
+    args: {count: 1}
+    data:
+      look: A rocky outcrop veined with copper ore.
+  - action: generate
+    type: ui
+    step: art
+    args: {count: 1}
+    data:
+      look: A rectangular wooden panel with carved corners and a small brass name plate.
+  # The biome's art step carries no Look — its recipe asks for one
+  # seamless material — so the case pins the step's required tiles
+  # field to the floor tile, the material the run makes, instead of
+  # leaving the field to the walk's sample fill.
+  - action: generate
+    type: biome
+    step: art
+    args: {count: 1}
+    data:
+      tiles: [floor]
+  # The body action's multi-view axis (gap audit 2, issue #455): every
+  # body case so far builds from the single front picture (mesh:
+  # hunyuan); the multi-view choices take four pictures and wire them
+  # into a different saved workflow, and that wiring is what this case
+  # runs. The handler reads the four views from the action's own view
+  # fields — approvals feed only the single-view layout's front
+  # default — so the case feeds the four drawn view fixtures (the same
+  # figure drawn front, left, back and right; the multi-view workflow
+  # cases feed the same four) through `inputs`. Its gates are the body
+  # case's own ranges, declared on this step: the handler reads the
+  # running step's data, and the model step's own form carries no
+  # measures — the enemy/sub-boss/boss model territories declare
+  # theirs the same way. The case also walks the character type's
+  # model step — its pieces field and its needs: mesh gate — which no
+  # case did before (issue #457).
+  - action: body
+    type: character
+    step: model
+    args: {mesh: hunyuan-mv}
+    inputs: {front: view_front, left: view_left, back: view_back, right: view_right}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+  # The edit action's refiner axis (gap audit 2, issue #456): the own
+  # case refines with the default refiner (Hi3D); this one names the
+  # direct3d choice, routing the kept mesh through the Direct3D
+  # workflow instead. It mirrors the own case on the model step — the
+  # setup generates the front picture and builds the kept mesh on
+  # this step first, and the handler reads the subject's newest
+  # approvals, so the refine works on the mesh this step's build just
+  # produced. Its gates are the body case's ranges, declared here the
+  # same way. (Also a second walk of the model step, issue #457.)
+  - action: edit
+    type: character
+    step: model
+    args: {text: "Give the figure a long red cloak.", refiner: direct3d}
+    setup:
+      - {run: generate, args: {count: 1}, approve: front}
+      - {run: body, args: {mesh: hunyuan}, approve: true}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
 ops:
   # The layout bricks, one case each (the coverage gap audit's brick layer:
   # the bricks ran only inside other things' runs, so a brick could break
