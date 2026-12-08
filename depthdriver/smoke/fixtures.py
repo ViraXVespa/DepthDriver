@@ -449,3 +449,216 @@ def write_fixture(name: str, folder: Path) -> Path:
 def build(folder: Path) -> dict[str, Path]:
     """Every fixture, written under `folder`; returns them by name."""
     return {name: write_fixture(name, folder) for name in _FILES}
+
+
+# ---- the planted grids (the op cases' material) ------------------------------
+# The op cases (smoke/cases.py) feed grids, not pictures: a planted grid and
+# the grid it must become, written in brick notation — `#` a filled cell, `.`
+# an empty one. The ops under test are deterministic from their recorded
+# seed, so the expected grid is exact, cell for cell; each pair below was
+# derived from the brick's own rules and is pinned by the smoke tests, so a
+# rules change that moves a result moves the case's fingerprint with it (the
+# grids ride in the case's run record, which is fingerprinted).
+#
+# What each grid is planted to prove:
+#   connect  one-cell gaps — vertical, horizontal and diagonal — are
+#            bridged, and nothing else in the grid changes.
+#   grow     a cell with three filled neighbours fills, and so does a cell
+#            with a filled opposite pair; cells with two adjacent or one
+#            filled neighbour stay empty, and a solid block is untouched.
+#   retract  one-cell-wide spurs on a solid body retract tip-first over the
+#            brick's repeats; every body cell has two or more filled
+#            neighbours and survives.
+#   smooth   a lone cell and a tip are removed; a one-cell hole and a notch
+#            are filled. The tip sits on the grid's last rows, where the
+#            notch rule cannot reach the cell under it first.
+#   sprinkle from the smoke seed: two new cells land beside a planted cell
+#            (the beside-a-filled-cell rule) and one lands alone (the rare
+#            anywhere rule); the rest of the field stays empty.
+#   cleanup  the whole recipe over one planted layout, one shared seed:
+#            connect bridges a gap; sprinkle's fills then give grow two
+#            cells no earlier stage could take (a three-neighbour cell
+#            beside the feeder, an opposite pair completed by a stray);
+#            smooth squares the connected column and marches its notch
+#            fills along the spur's flanks; retract prunes the dead ends
+#            the earlier stages left, the spur's tip among them. Every
+#            stage changes the grid — a stage passing through silently
+#            is the failure this fixture exists to catch.
+#   marching a 5x5 point grid whose sixteen 2x2 neighbourhoods are exactly
+#            the sixteen marching-squares masks, each once; the expected
+#            grid is those masks, one hex digit per tile.
+GRIDS = {
+    "connect": {
+        "planted": ("..............",
+                    ".#............",
+                    "..............",
+                    ".#............",
+                    "..............",
+                    "....#.#.......",
+                    "..............",
+                    "..........#...",
+                    "..............",
+                    "............#."),
+        "expect": ("..............",
+                   ".#............",
+                   ".#............",
+                   ".#............",
+                   "..............",
+                   "....###.......",
+                   "..............",
+                   "..........#...",
+                   "...........#..",
+                   "............#."),
+    },
+    "grow": {
+        "planted": ("...............",
+                    "..#....#....#..",
+                    ".#.#.......#...",
+                    ".......#.......",
+                    "...............",
+                    "...............",
+                    "...........###.",
+                    ".#.........###.",
+                    "...........###.",
+                    "...............",
+                    "..............."),
+        "expect": ("...............",
+                   "..#....#....#..",
+                   ".###...#...#...",
+                   ".......#.......",
+                   "...............",
+                   "...............",
+                   "...........###.",
+                   ".#.........###.",
+                   "...........###.",
+                   "...............",
+                   "..............."),
+    },
+    "retract": {
+        "planted": ("..........",
+                    "...#......",
+                    "...#......",
+                    "..###.....",
+                    "..######..",
+                    "..###.....",
+                    "...#......",
+                    "..........",
+                    ".........."),
+        "expect": ("..........",
+                   "..........",
+                   "..........",
+                   "..###.....",
+                   "..###.....",
+                   "..###.....",
+                   "..........",
+                   "..........",
+                   ".........."),
+    },
+    "smooth": {
+        "planted": ("................",
+                    "......###..##...",
+                    "..#...#.#..#....",
+                    "......###.......",
+                    "................",
+                    "................",
+                    "................",
+                    "................",
+                    "...##...........",
+                    "....#..........."),
+        "expect": ("................",
+                   "......###..##...",
+                   "......###..##...",
+                   "......###.......",
+                   "................",
+                   "................",
+                   "................",
+                   "................",
+                   "....#...........",
+                   "....#..........."),
+    },
+    "sprinkle": {
+        "planted": ("...................",
+                    "...................",
+                    "..#.....#.....#....",
+                    "...................",
+                    "...................",
+                    "...................",
+                    ".....#.....#.......",
+                    "...................",
+                    "...................",
+                    "..................."),
+        "expect": ("...................",
+                   "..............#....",
+                   "..#.....#.....#....",
+                   "............#.#....",
+                   "...................",
+                   "...................",
+                   ".....#.....#.......",
+                   "...................",
+                   "...................",
+                   "..................."),
+    },
+    "cleanup": {
+        "planted": (".....#................",
+                    "..##..................",
+                    "....#.................",
+                    "......................",
+                    "......................",
+                    "........#.............",
+                    "......................",
+                    "........#.............",
+                    ".................#....",
+                    "......................",
+                    "........###...........",
+                    "........#######.......",
+                    "........###...........",
+                    "......................",
+                    "......................"),
+        "expect": (".....#................",
+                   "..###.................",
+                   "..###.................",
+                   "......................",
+                   "......................",
+                   ".......##.............",
+                   ".......##.............",
+                   ".......##.............",
+                   "................#.....",
+                   "......................",
+                   "........#####.........",
+                   "........######........",
+                   "........######........",
+                   "......................",
+                   "...............#......"),
+    },
+    "marching": {
+        "planted": ("###..",
+                    ".#.#.",
+                    "...##",
+                    ".##..",
+                    "###.."),
+        # The dressed tiles are corner masks 0-15, written one hex digit
+        # per tile — the only fixture whose expected grid is not binary.
+        "expect": ("7b58",
+                   "216d",
+                   "4ca3",
+                   "ef90"),
+        "expect_hex": True,
+    },
+}
+
+
+def _parse_grid(rows, *, hex_digits: bool = False) -> list[list[int]]:
+    if hex_digits:
+        return [[int(ch, 16) for ch in row] for row in rows]
+    return [[1 if ch == "#" else 0 for ch in row] for row in rows]
+
+
+def grid_fixture(name: str) -> tuple[list[list[int]], list[list[int]]]:
+    """A planted grid and the grid it must become, as lists of int rows.
+    The pair is a case definition (see GRIDS): both halves ride in the op
+    case's run record, so redrawing either re-proves the case."""
+    entry = GRIDS.get(name)
+    if entry is None:
+        raise ValueError(f"no grid fixture named {name}")
+    return (_parse_grid(entry["planted"]),
+            _parse_grid(entry["expect"], hex_digits=bool(entry.get("expect_hex"))))
