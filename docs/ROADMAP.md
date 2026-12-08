@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**125 of 127 pieces of work are done (98%).**
+**126 of 127 pieces of work are done (99%).**
 
-████████████████████ 98%
+████████████████████ 99%
 
-- Spec items: 52 of 54 done (2 open).
+- Spec items: 53 of 54 done (1 open).
 - Workflows: 35 of 35 saved.
 - Actions: 38 of 38 wired.
 
@@ -20,26 +20,22 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
 | M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 28 of 28 done |
 | M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | ██████████ 33 of 33 done |
-| M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | █████████░ 8 of 9 done |
+| M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ██████████ 9 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | ██████████ 14 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
 | M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
 | M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 8 of 8 done |
 | M9 | Switch-over for existing users | Planned | — |
 
-## What remains (2)
+## What remains (1)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
-### M4 (1)
-
-1. **Benchmarks for model setups** — needs a GPU / ComfyUI (`benchmarks`, roadmap only): A benchmark system that reliably tests and scores model setups: accuracy, speed, VRAM peak, iterations to approval, style-lock adherence and consistency across views, with fixed seeds and prompts. It saves every result picture for side-by-side comparison of models and settings, and lets you set up and run batch tests from the studio. Results feed the hardware profile recommendations and the Working / Broken marks. Built 2026-12-07 (PR #306, design in docs/BENCHMARKS.md): the suite is the smoke workflow cases repeated with fixed seeds, scored into a machine-level store, with a studio Benchmarks page, a `dd bench` CLI and an MCP report tool; the report's profile fits and Working / Broken candidates are read-only. Live proof 2026-12-07 on the laptop: a three-setup batch (Flux Klein still + edit, SDXL Turbo) scored 100% machine accuracy with measured peaks and a one-turn tune approval, every picture kept and viewed. It stays open on one named gap: consistency is measured across repeated generations of one ask (animqa drift over the batch's outputs); consistency across camera views rides the mesh path, which this suite does not benchmark — whether that reading closes the item is Vira's call.
-
 ### Not scheduled (1)
 
-2. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
+1. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (125)
+## What's done (126)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -114,10 +110,11 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Turn into pixel art** (`pixel`, action)
 - [x] **Make a variant** (`variant`, action)
 
-### M4 (8)
+### M4 (9)
 
 - [x] **Auto-tune matches a source picture** (`tune-source-match`, roadmap only)
 - [x] **Seed tracking on generations** (`seed-tracking`, roadmap only)
+- [x] **Benchmarks for model setups** (`benchmarks`, roadmap only)
 - [x] **Opt-in anonymous telemetry (far future, after benchmarks)** (`telemetry`, roadmap only)
 - [x] **Check a picture (Qwen3-VL)** (`qwen3-vl-int8`, workflow, review)
 - [x] **Correct** (`correct`, action)
