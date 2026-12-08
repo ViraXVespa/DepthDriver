@@ -496,20 +496,21 @@ class PanelArt(unittest.TestCase):
     def tearDown(self):
         cleanup(self.root)
 
-    def _job(self, sid, cmd, step, args):
-        code, job = self.w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
-                                                  "args": args, "ack_soft": True})
+    def _job(self, sid, cmd, step, args, w=None):
+        w = w or self.w
+        code, job = w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                             "args": args, "ack_soft": True})
         self.assertEqual(code, 200, job)
         end = time.time() + 30
         while time.time() < end:
-            job = self.w.call("GET", f"/jobs/{job['id']}")[1]
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
             if job.get("status") not in ("queued", "running"):
                 break
             time.sleep(0.02)
         return job
 
-    def _scene(self, panels, sid="caught-at-the-bins"):
-        w = self.w
+    def _scene(self, panels, sid="caught-at-the-bins", w=None):
+        w = w or self.w
         code, out = w.call("POST", "/subjects", {"type": "npc", "name": "Guild Receptionist",
                                                  "id": "guild-receptionist"})
         self.assertEqual(code, 200, out)
@@ -560,6 +561,134 @@ class PanelArt(unittest.TestCase):
         self.assertIn("close two-shot", prompt)
         self.assertIn("silver-streaked dark hair", prompt)  # the cast subject's own words
         self.assertIn("over a cast member's shoulder", prompt)
+
+    def _cast_scene(self, w, panels, cast, sid="caught-at-the-bins"):
+        """A scene whose cast are characters (their body step is wired, so
+        they can hold approved pictures): `cast` is (id, name, summary)
+        triples. Mirrors _scene's scene half."""
+        for cid, name, summary in cast:
+            code, out = w.call("POST", "/subjects", {"type": "character", "name": name, "id": cid})
+            self.assertEqual(code, 200, out)
+            w.finish(cid, "start")
+            code, out = w.call("POST", f"/subjects/{cid}/sections/details",
+                               {"data": {"summary": summary, "body_type": "default"}})
+            self.assertEqual(code, 200, out)
+        code, out = w.call("POST", "/subjects", {"type": "story-scene", "name": "Caught at the Bins", "id": sid})
+        self.assertEqual(code, 200, out)
+        w.finish(sid, "start")
+        w.call("POST", f"/subjects/{sid}/sections/details",
+               {"data": {"summary": "Caught at the bins and talked into delving.",
+                         "plays_once": True, "skippable": True, "trigger": "after_creation"}})
+        w.finish(sid, "details")
+        w.call("POST", f"/subjects/{sid}/sections/cast", {"data": {"player_character": True}})
+        w.finish(sid, "cast")
+        w.call("POST", f"/subjects/{sid}/sections/panels", {"data": {"panels": panels}})
+        self.assertEqual(w.bad, [])
+        return sid
+
+    RECEPTIONIST = ("guild-receptionist", "Guild Receptionist",
+                    "A stern guild receptionist, silver-streaked dark hair in a tight bun, green tabard.")
+
+    def _approved_picture(self, w, sid):
+        """Give a subject an approved picture (made on its body step): the
+        identity picture a panel borrows as its reference. Returns the
+        picture's file name."""
+        w.finish(sid, "details")
+        job = self._job(sid, "generate", "body", {"count": 1}, w=w)
+        self.assertEqual(job["status"], "done", job)
+        still = next(s for s in w.subject(sid)["stills"] if s.get("step") == "body")
+        self.assertEqual(w.judge(sid, still["path"], "approved"), 200)
+        row = next(s for s in w.subject(sid)["stills"] if s.get("state") == "approved")
+        return Path(row.get("kept") or row["path"]).name
+
+    def _pinned_game(self, wid):
+        """A template game whose stills are pinned to one workflow, so a
+        test can choose how many reference pictures a panel run may take."""
+        root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "Panels") + f"\n[models]\nstill = \"{wid}\"\n")
+        api = make_api(load_game(root), False)
+        fake = FakeComfy()
+        api.b.comfy_client = fake
+        return root, Walk(api, "panels"), fake
+
+    def _image_inputs(self, graph):
+        return {v for n in graph.values() if isinstance(n, dict)
+                for k, v in (n.get("inputs") or {}).items()
+                if k.startswith("image") and isinstance(v, str)}
+
+    def test_cast_approved_picture_feeds_the_panel_run(self):
+        sid = self._cast_scene(self.w, self.PANELS, [self.RECEPTIONIST])
+        portrait = self._approved_picture(self.w, "guild-receptionist")
+        before = len(self.fake.uploaded)
+        job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        self.assertIn(portrait, self.fake.uploaded[before:])       # the run uploaded it
+        self.assertIn(portrait, self._image_inputs(self.fake.queued[-1]))
+        used = job["result"]["used"][0]
+        self.assertIn("guild-receptionist", used["note"])          # the record says so
+        self.assertIn("reference picture", used["note"])
+        logs = [e["msg"] for e in job["events"] if e["kind"] == "log"]
+        self.assertTrue(any("reference picture" in m for m in logs), logs)
+        # A panel with no cast borrows nothing.
+        before = len(self.fake.uploaded)
+        job = self._job(sid, "generate", "panels", {"panel": "bins", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        self.assertNotIn(portrait, self.fake.uploaded[before:])
+        self.assertNotIn("note", job["result"]["used"][0])
+
+    def test_cast_without_an_approved_picture_lends_nothing(self):
+        sid = self._cast_scene(self.w, self.PANELS, [self.RECEPTIONIST])  # words but no picture yet
+        before = len(self.fake.uploaded)
+        job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(self.fake.uploaded[before:], [])
+        self.assertNotIn("note", job["result"]["used"][0])
+        logs = [e["msg"] for e in job["events"] if e["kind"] == "log"]
+        self.assertTrue(any("no approved picture yet" in m for m in logs), logs)
+        prompt = _queued_prompt(self.fake.queued[-1])
+        self.assertIn("silver-streaked dark hair", prompt)  # her words still carry her
+
+    def test_cast_feed_fills_one_slot_and_names_the_rest(self):
+        root, w, fake = self._pinned_game("sdxl")  # one reference slot (IPAdapter)
+        try:
+            panels = [{"id": "caught", "description": "The receptionist and the porter, arms folded.",
+                       "cast": ["guild-receptionist", "night-porter"], "player": "over-shoulder",
+                       "framing": "close two-shot"}]
+            porter = ("night-porter", "Night Porter",
+                      "A gaunt night porter with a lantern jaw and a grey cap.")
+            sid = self._cast_scene(w, panels, [self.RECEPTIONIST, porter])
+            first = self._approved_picture(w, "guild-receptionist")
+            second = self._approved_picture(w, "night-porter")
+            before = len(fake.uploaded)
+            job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1}, w=w)
+            self.assertEqual(job["status"], "done", job)
+            fed = fake.uploaded[before:]
+            self.assertIn(first, fed)          # cast order: the first member goes in
+            self.assertNotIn(second, fed)      # the one slot is spent
+            self.assertIn("guild-receptionist", job["result"]["used"][0]["note"])
+            self.assertNotIn("night-porter", job["result"]["used"][0]["note"])
+            logs = [e["msg"] for e in job["events"] if e["kind"] == "log"]
+            self.assertTrue(any("night-porter" in m and "words alone" in m for m in logs), logs)
+        finally:
+            cleanup(root)
+
+    def test_cast_feed_words_only_when_the_model_takes_no_pictures(self):
+        root, w, fake = self._pinned_game("flux3-klein")  # a still with no picture slots
+        try:
+            sid = self._cast_scene(w, self.PANELS, [self.RECEPTIONIST])
+            portrait = self._approved_picture(w, "guild-receptionist")
+            before = len(fake.uploaded)
+            job = self._job(sid, "generate", "panels", {"panel": "caught", "count": 1}, w=w)
+            self.assertEqual(job["status"], "done", job)
+            self.assertNotIn(portrait, fake.uploaded[before:])
+            self.assertNotIn("note", job["result"]["used"][0])
+            logs = [e["msg"] for e in job["events"] if e["kind"] == "log"]
+            self.assertTrue(any("takes no reference pictures" in m for m in logs), logs)
+            prompt = job["result"]["used"][0]["prompt"]  # the composed prompt, verbatim
+            self.assertIn("silver-streaked dark hair", prompt)  # words alone, as the log said
+        finally:
+            cleanup(root)
 
     def test_generate_refusals_are_plain_words(self):
         sid = self._scene(self.PANELS + [
