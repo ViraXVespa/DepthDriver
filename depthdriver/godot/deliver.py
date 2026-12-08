@@ -63,8 +63,8 @@ def _source_files(source: Path) -> dict[str, Path]:
     return out
 
 
-def _read_manifest(dest: Path) -> dict:
-    path = dest / MANIFEST_NAME
+def _read_manifest(dest: Path, manifest_name: str = MANIFEST_NAME) -> dict:
+    path = dest / manifest_name
     if not path.is_file():
         return {}
     try:
@@ -88,15 +88,19 @@ def _place(src: Path | None, target: Path, data: bytes, link: bool, notes: list[
 
 
 def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
-            force: bool = False, source: Path = SOURCE) -> dict:
-    """Deliver the testbed into <into>/<dest_name> and report what happened.
+            force: bool = False, source: Path = SOURCE,
+            manifest_name: str = MANIFEST_NAME, manifest_schema: str = MANIFEST_SCHEMA) -> dict:
+    """Deliver a shipped folder (the testbed by default) into <into>/<dest_name>
+    and report what happened.
 
     The report's lists hold project-relative paths in plain groups:
     placed, updated, current (already exactly right), removed,
     refused (hand-edited or unknown files the step would not
     overwrite, each with its reason), kept (files that are not the
-    testbed's, left alone) and notes. ok is False when anything was
-    refused.
+    deliverable's, left alone) and notes. ok is False when anything was
+    refused. A second deliverable sharing the same folder (the trial
+    kit beside the testbed) passes its own manifest_name/manifest_schema
+    so the two never mistake each other's files for their own.
     """
     into = Path(into)
     if not into.is_dir():
@@ -109,7 +113,7 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
     if not (into / "project.godot").is_file():
         report["notes"].append(f"{into} has no project.godot — it does not look like a Godot "
                                "project yet; the testbed was placed anyway")
-    old = _read_manifest(dest).get("files", {})
+    old = _read_manifest(dest, manifest_name).get("files", {})
     files = _source_files(source)
     # rel -> (bytes to place, source path to link to, or None for drawn files)
     entries: dict[str, tuple[bytes, Path | None]] = {
@@ -172,14 +176,14 @@ def deliver(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
             if not path.is_file() and not path.is_symlink():
                 continue
             rel = path.relative_to(dest).as_posix()
-            if rel in entries or rel in new_manifest or rel in refused_rels or rel == MANIFEST_NAME:
+            if rel in entries or rel in new_manifest or rel in refused_rels or rel == manifest_name:
                 continue
             if any(rel == f + suffix for f in entries for suffix in _COMPANIONS):
                 continue
             report["kept"].append(rel)
-    manifest = {"schema": MANIFEST_SCHEMA, "dd_version": __version__,
+    manifest = {"schema": manifest_schema, "dd_version": __version__,
                 "mode": "link" if link else "copy", "files": new_manifest}
-    (dest / MANIFEST_NAME).write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n",
+    (dest / manifest_name).write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n",
                                       encoding="utf-8")
     report["ok"] = not report["refused"]
     return report
