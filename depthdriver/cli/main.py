@@ -484,6 +484,50 @@ def cmd_run(args) -> int:
     return 0
 
 
+def cmd_telemetry(args) -> int:
+    """Opt-in anonymous telemetry: status, preview what would be sent, send it, or drop it."""
+    from depthdriver import telemetry
+
+    cfg = telemetry.settings()
+    action = args.action or "status"
+    if action == "status":
+        state = "on" if cfg["enabled"] else "off"
+        print(f"telemetry is {state} (host file [telemetry] enabled)")
+        print(f"endpoint: {cfg['endpoint']}")
+        print(f"pending reports: {len(telemetry.pending())} in {telemetry.spool_path()}")
+        if not cfg["enabled"]:
+            print("nothing is sent while telemetry is off; reports are only spooled after you turn it on")
+        return 0
+    if action == "preview":
+        bodies = telemetry.pending()
+        if not bodies:
+            print("no pending reports")
+            return 0
+        for body in bodies:
+            print(json.dumps(body, indent=1))
+        print(f"{len(bodies)} report(s) above — exactly what a send would post")
+        return 0
+    if action == "send":
+        if not cfg["enabled"]:
+            print("telemetry is off; turn it on in the host file ([telemetry] enabled = true) to send")
+            return 1
+        sent, kept = telemetry.flush()
+        print(f"sent {sent} report(s); {kept} still pending")
+        return 0
+    if action == "clear":
+        print(f"dropped {telemetry.clear()} pending report(s), unsent")
+        return 0
+    if action == "test":
+        if not cfg["enabled"]:
+            print("telemetry is off; turn it on in the host file ([telemetry] enabled = true) to send a test report")
+            return 1
+        telemetry.report("test", {"marked": "dd telemetry test"}, kick=False)
+        sent, kept = telemetry.flush()
+        print(f"test report sent: {sent == 1 and kept == 0}" + ("" if sent else " (it stays pending; the endpoint did not answer 204)"))
+        return 0 if sent else 1
+    return 1
+
+
 def cmd_version(args) -> int:
     print(f"{NAME} {__version__}")
     return 0
@@ -571,6 +615,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_glyphs_parser(sub)
     from depthdriver.godot.cli import add_parser as add_godot_parser
     add_godot_parser(sub)
+    s = sub.add_parser("telemetry", help="opt-in anonymous telemetry: status, preview, send or drop pending reports")
+    s.add_argument("action", nargs="?", choices=["status", "preview", "send", "clear", "test"],
+                   help="status (default), preview, send, clear, or test (send one marked test report)")
+    s.set_defaults(fn=cmd_telemetry)
     s = sub.add_parser("version", help="print the version")
     s.set_defaults(fn=cmd_version)
     return p

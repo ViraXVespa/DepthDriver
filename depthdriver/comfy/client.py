@@ -235,6 +235,22 @@ class Client:
             return None
         return total, free
 
+    def device_name(self) -> str | None:
+        """The GPU's model name from /system_stats (e.g. 'cuda:0 NVIDIA
+        GeForce RTX 3080 Laptop GPU : cudaMallocAsync'), or None when the
+        server does not answer with one. A model name is a hardware class
+        shared by every machine with that card — never a serial or any
+        per-machine identity."""
+        try:
+            stats = self._request("/system_stats", timeout=8)
+        except ComfyError:
+            return None
+        devices = stats.get("devices")
+        if not isinstance(devices, list) or not devices or not isinstance(devices[0], dict):
+            return None
+        name = devices[0].get("name")
+        return name if isinstance(name, str) and name else None
+
     def queue_depth(self) -> int | None:
         """How many prompts are running or waiting, or None when the server
         does not answer. A caller that must not disturb a busy server (the
