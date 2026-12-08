@@ -173,6 +173,7 @@ steps:
   - i2v
   - pixel
   - sheet
+  - ingest
   - review
   needs:
   - clips

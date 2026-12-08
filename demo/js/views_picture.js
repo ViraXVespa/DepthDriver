@@ -9,7 +9,7 @@ import { checkerMissSheet } from "./views_feedback.js";
 import { adjustControl, buildForm } from "./form.js";
 import { missingMessage } from "./form_plan.js";
 import {
-  actionLabel, details, gateText, guarded, human, loadSubject, notReady, PICTURE_STATE, pictureName, techRows, VIEW_WORD,
+  actionLabel, details, gateText, guarded, human, loadSubject, MAP_WORD, notReady, PICTURE_STATE, pictureName, techRows, VIEW_WORD,
 } from "./subject_ui.js";
 
 const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -73,6 +73,7 @@ export async function picture({ params, query }) {
   const node = h("div", { class: "pic-screen" },
     h("div", { class: "row between" }, h("span", { class: "badge " + pic.state }, PICTURE_STATE[pic.state]), h("span", { class: "small muted" }, `${idx + 1} of ${pics.length}`)),
     pic.clip ? h("p", {}, h("b", {}, "Animation: "), human(pic.clip)) : null,
+    pic.map ? h("p", {}, h("b", {}, "Material map: "), MAP_WORD[pic.map] || pic.map) : null,
     pics.length > 1 ? h("div", { class: "pic-progress" },
       h("div", { class: "row between" }, h("span", { class: "small" }, `${approvedN} approved`), h("span", { class: "small muted" }, toGo ? `${toGo} to go` : "None to go")),
       h("div", { class: "bar", style: { marginTop: "6px" } }, h("div", { style: { width: `${Math.round((100 * approvedN) / pics.length)}%` } }))) : null,
@@ -106,6 +107,9 @@ export async function picture({ params, query }) {
           pic.state === "rejected" ? h("button", { class: "btn full", onclick: () => setState("hidden") }, "Hide it") : null,
           pic.state !== "pending" ? h("button", { class: "btn ghost full", onclick: () => setState("pending") }, pic.state === "hidden" ? "Show it again" : "Undo") : null] : null)),
     details("Details", techRows([["file", pic.path], pic.cmd ? ["made by", `${pic.cmd} (job ${pic.job})`] : null,
+      pic.ingested ? ["brought in from", pic.ingested.frame != null
+        ? `${pic.ingested.file} (frame ${pic.ingested.frame + 1} of the ${pic.ingested.grid[0]}×${pic.ingested.grid[1]} grid)`
+        : pic.ingested.file] : null,
       pic.seed != null ? ["Variation number", String(pic.seed)] : null,
       pic.settings && Object.keys(pic.settings).length ? ["Settings used", pic.settings] : null,
       pic.args ? ["settings", pic.args] : null,

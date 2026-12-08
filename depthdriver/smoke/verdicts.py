@@ -88,6 +88,9 @@ SHADES_NOT_PROVEN = [
 NORMAL_NOT_PROVEN = [
     "Whether the relief reads well under the game's lights — the check proves the flat areas carry the flat normal, the alpha survived, and the edges slope, not that the shading looks right.",
 ]
+MATERIAL_NOT_PROVEN = [
+    "Whether the materials feel right — the check proves the set is complete (height, roughness, emissive and the lit preview), that the maps match the picture's size and alpha, and that the preview is lit, not that the roughness suits the metal or the glow suits the gem.",
+]
 FRAME_NOT_PROVEN = [
     "Whether the framed picture sits well in the game's layout — the check proves it is centred on the canvas at canvas size, not that the size suits the subject.",
 ]
@@ -659,6 +662,53 @@ def judge_normal(before: Path, after: Path) -> dict:
     if share >= 1.0:
         problems.append("the whole map is flat — the figure's edges should slope")
     return _out("fail" if problems else "pass", measurements, problems, NORMAL_NOT_PROVEN)
+
+
+def judge_material(before: Path, kept: list, roles: list) -> dict:
+    """A material-map set: every companion present with its role recorded,
+    each map the picture's own size with the picture's alpha, and the lit
+    preview a row of lit panels the picture's size. (No picture floors: the
+    maps are grey or black by design, so only the preview is asked to be
+    visibly lit.)"""
+    from depthdriver.imaging import material as material_mod
+
+    try:
+        with Image.open(before) as im:
+            barr = np.asarray(im.convert("RGBA"))
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the input is not a readable picture ({exc})"], MATERIAL_NOT_PROVEN)
+    want = ["height", "roughness", "emissive", "lit"]
+    problems = []
+    if sorted(r for r in roles if r) != want:
+        problems.append(f"the set's roles read {roles} — the full set is {want}")
+    measurements = {"width": int(barr.shape[1]), "height": int(barr.shape[0])}
+    by_role = dict(zip(roles, kept))
+    for role in want:
+        path = by_role.get(role)
+        if path is None or not Path(path).is_file():
+            problems.append(f"the {role} map was not saved")
+            continue
+        try:
+            with Image.open(path) as im:
+                arr = np.asarray(im.convert("RGBA"))
+        except (OSError, ValueError) as exc:
+            problems.append(f"the {role} map is not a readable picture ({exc})")
+            continue
+        if role == "lit":
+            want_w = barr.shape[1] * 3 + material_mod.PREVIEW_GAP * 2
+            if arr.shape[1] != want_w or arr.shape[0] != barr.shape[0]:
+                problems.append(f"the lit preview is {arr.shape[1]}x{arr.shape[0]} — "
+                                f"three panels of the picture's size is {want_w}x{barr.shape[0]}")
+            bright = arr[..., :3].astype(np.float64).mean(axis=-1)
+            measurements["preview_brightness_std"] = round(float(bright.std()), 3)
+            if float(bright.std()) < BLANK_STD:
+                problems.append("the lit preview is blank (its brightness barely varies) — the lights lit nothing")
+        else:
+            if arr.shape != barr.shape:
+                problems.append(f"the {role} map changed size — a material map matches its picture")
+            elif not np.array_equal(arr[..., 3], barr[..., 3]):
+                problems.append(f"the {role} map's alpha differs from the picture's — the layout must survive")
+    return _out("fail" if problems else "pass", measurements, problems, MATERIAL_NOT_PROVEN)
 
 
 def judge_frame(after: Path, *, canvas: tuple[int, int]) -> dict:

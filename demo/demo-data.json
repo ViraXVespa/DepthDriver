@@ -1238,9 +1238,11 @@
       "guide-redraw": "Redraw over a guide render",
       "i2v": "Prepare a video seed",
       "icon": "Make the inventory icon",
+      "ingest": "Bring in outside art",
       "keyframes": "Make reference frames",
       "lone-cleanup": "Clean lone pixels",
       "majority-vote": "Downscale by majority vote",
+      "material-maps": "Make material maps",
       "mesh": "Check the 3D model",
       "normal-map": "Make a normal map",
       "outline": "Add a derived outline",
@@ -1873,6 +1875,63 @@
         "wired": true,
         "workflow_kind": "still"
       },
+      "ingest": {
+        "about": "Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.",
+        "family": null,
+        "fields": [
+          {
+            "default": null,
+            "kind": "sheet",
+            "label": "Sprite sheet or picture",
+            "name": "source",
+            "options": null,
+            "required": true
+          },
+          {
+            "ask": "How many frames across",
+            "default": 1,
+            "kind": "int",
+            "label": "Columns",
+            "max": 64,
+            "min": 1,
+            "name": "cols",
+            "options": null,
+            "required": false
+          },
+          {
+            "ask": "How many frames down",
+            "default": 1,
+            "kind": "int",
+            "label": "Rows",
+            "max": 64,
+            "min": 1,
+            "name": "rows",
+            "options": null,
+            "required": false
+          },
+          {
+            "ask": "Name the animation (optional \u2014 the frames become this clip; leave it empty to bring them in as pictures)",
+            "default": null,
+            "kind": "text",
+            "label": "Clip name",
+            "name": "clip",
+            "options": null,
+            "required": false
+          }
+        ],
+        "gpu": false,
+        "id": "required",
+        "inputs": "an uploaded sprite sheet or picture, the grid it slices by, an optional clip name",
+        "label": "Bring in outside art",
+        "makes": "still",
+        "port": "M8",
+        "prompt": false,
+        "recipe": false,
+        "subject": "required",
+        "takes": "none",
+        "wired": true,
+        "workflow_kind": null
+      },
       "keyframes": {
         "about": "Picks a few key poses for an animation.",
         "family": null,
@@ -1949,6 +2008,37 @@
         "makes": "still",
         "ops": [
           "majority-vote"
+        ],
+        "port": "M10",
+        "prompt": false,
+        "recipe": false,
+        "subject": "optional",
+        "takes": "picture",
+        "wired": true,
+        "workflow_kind": null
+      },
+      "material-maps": {
+        "about": "Makes the normal map's companions from the picture itself \u2014 a height map, a roughness map and an emissive map \u2014 plus a lit preview of the sprite under a few point lights so the set can be judged before it is approved. No model is used.",
+        "family": null,
+        "fields": [
+          {
+            "default": null,
+            "kind": "still",
+            "label": "Picture",
+            "name": "image",
+            "options": null,
+            "required": true
+          }
+        ],
+        "gpu": false,
+        "id": "optional",
+        "inputs": "picture",
+        "label": "Make material maps",
+        "makes": "still",
+        "ops": [
+          "height-map",
+          "roughness-map",
+          "emissive-map"
         ],
         "port": "M10",
         "prompt": false,
@@ -2814,6 +2904,14 @@
           "setup": "klein-base-4b",
           "wired": true
         },
+        "ingest": {
+          "inputs": "an uploaded sprite sheet or picture, the grid it slices by, an optional clip name",
+          "label": "Bring in outside art",
+          "port": "M8",
+          "recipe": false,
+          "setup": null,
+          "wired": true
+        },
         "keyframes": {
           "inputs": "clip frames already on disk",
           "label": "Make reference frames",
@@ -2833,6 +2931,14 @@
         "majority-vote": {
           "inputs": "picture",
           "label": "Downscale by majority vote",
+          "port": "M10",
+          "recipe": false,
+          "setup": null,
+          "wired": true
+        },
+        "material-maps": {
+          "inputs": "picture",
+          "label": "Make material maps",
           "port": "M10",
           "recipe": false,
           "setup": null,
@@ -3993,6 +4099,13 @@
                   "recipe": null,
                   "seam": null,
                   "wired": true
+                },
+                {
+                  "id": "ingest",
+                  "ok": true,
+                  "recipe": null,
+                  "seam": null,
+                  "wired": true
                 }
               ],
               "id": "art",
@@ -4168,6 +4281,13 @@
                 },
                 {
                   "id": "rig",
+                  "ok": true,
+                  "recipe": null,
+                  "seam": null,
+                  "wired": true
+                },
+                {
+                  "id": "ingest",
                   "ok": true,
                   "recipe": null,
                   "seam": null,
@@ -4425,7 +4545,8 @@
             "icon",
             "tile",
             "wang",
-            "pixel"
+            "pixel",
+            "ingest"
           ],
           "as": null,
           "brick": null,
@@ -4703,7 +4824,8 @@
             "animate",
             "pixel",
             "sheet",
-            "rig"
+            "rig",
+            "ingest"
           ],
           "as": null,
           "brick": null,
@@ -5262,7 +5384,8 @@
               "icon",
               "tile",
               "wang",
-              "pixel"
+              "pixel",
+              "ingest"
             ],
             "as": null,
             "brick": null,
@@ -5457,6 +5580,15 @@
           },
           {
             "actions": [
+              "ingest"
+            ],
+            "gives": "picture",
+            "id": "ingest",
+            "label": "Bring in outside art",
+            "takes": []
+          },
+          {
+            "actions": [
               "keyframes"
             ],
             "gives": "picture",
@@ -5484,6 +5616,17 @@
             "gives": "picture",
             "id": "majority-vote",
             "label": "Downscale by majority vote",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "material-maps"
+            ],
+            "gives": "picture",
+            "id": "material-maps",
+            "label": "Make material maps",
             "takes": [
               "picture"
             ]
@@ -5819,7 +5962,8 @@
             "icon",
             "tile",
             "wang",
-            "pixel"
+            "pixel",
+            "ingest"
           ],
           "approved": 0,
           "as": null,
@@ -6202,7 +6346,8 @@
               "animate",
               "pixel",
               "sheet",
-              "rig"
+              "rig",
+              "ingest"
             ],
             "as": null,
             "brick": null,
@@ -6383,6 +6528,15 @@
           },
           {
             "actions": [
+              "ingest"
+            ],
+            "gives": "picture",
+            "id": "ingest",
+            "label": "Bring in outside art",
+            "takes": []
+          },
+          {
+            "actions": [
               "keyframes"
             ],
             "gives": "picture",
@@ -6410,6 +6564,17 @@
             "gives": "picture",
             "id": "majority-vote",
             "label": "Downscale by majority vote",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "material-maps"
+            ],
+            "gives": "picture",
+            "id": "material-maps",
+            "label": "Make material maps",
             "takes": [
               "picture"
             ]
@@ -6984,7 +7149,8 @@
             "animate",
             "pixel",
             "sheet",
-            "rig"
+            "rig",
+            "ingest"
           ],
           "approved": 0,
           "as": null,
@@ -7405,6 +7571,15 @@
           },
           {
             "actions": [
+              "ingest"
+            ],
+            "gives": "picture",
+            "id": "ingest",
+            "label": "Bring in outside art",
+            "takes": []
+          },
+          {
+            "actions": [
               "keyframes"
             ],
             "gives": "picture",
@@ -7432,6 +7607,17 @@
             "gives": "picture",
             "id": "majority-vote",
             "label": "Downscale by majority vote",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "material-maps"
+            ],
+            "gives": "picture",
+            "id": "material-maps",
+            "label": "Make material maps",
             "takes": [
               "picture"
             ]
@@ -8154,6 +8340,15 @@
           },
           {
             "actions": [
+              "ingest"
+            ],
+            "gives": "picture",
+            "id": "ingest",
+            "label": "Bring in outside art",
+            "takes": []
+          },
+          {
+            "actions": [
               "keyframes"
             ],
             "gives": "picture",
@@ -8181,6 +8376,17 @@
             "gives": "picture",
             "id": "majority-vote",
             "label": "Downscale by majority vote",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "material-maps"
+            ],
+            "gives": "picture",
+            "id": "material-maps",
+            "label": "Make material maps",
             "takes": [
               "picture"
             ]
@@ -9021,6 +9227,18 @@
         "entry_current": false,
         "expects_inputs": false,
         "flagged": 0,
+        "id": "ingest",
+        "label": "Bring in outside art",
+        "notes": [],
+        "state": "uncovered"
+      },
+      {
+        "ask": null,
+        "case": null,
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
         "id": "keyframes",
         "label": "Make reference frames",
         "notes": [],
@@ -9047,6 +9265,18 @@
         "flagged": 0,
         "id": "majority-vote",
         "label": "Downscale by majority vote",
+        "notes": [],
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "case": "action:material-maps",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "material-maps",
+        "label": "Make material maps",
         "notes": [],
         "state": "never"
       },
@@ -9314,6 +9544,7 @@
       "action:icon": "never",
       "action:lone-cleanup": "never",
       "action:majority-vote": "never",
+      "action:material-maps": "never",
       "action:normal-map": "never",
       "action:outline": "never",
       "action:palette-snap": "never",
@@ -9364,8 +9595,8 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 58,
-      "uncovered": 13
+      "never": 59,
+      "uncovered": 14
     },
     "covered": 0,
     "flagged": 0,
@@ -9750,7 +9981,7 @@
     ],
     "simulated": true,
     "skip_reasons": {},
-    "total": 71,
+    "total": 73,
     "vl_flagged": 0,
     "workflows": [
       {
@@ -11107,6 +11338,15 @@
         "title": "Probe the rigger on Hero > Animation"
       },
       {
+        "about": "Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.",
+        "group": "Hero > Animation",
+        "how": "Run it from the step (an uploaded sprite sheet or picture, the grid it slices by, an optional clip name) and check the result looks right.",
+        "key": "hero/animation/ingest",
+        "kind": "action",
+        "scope": "actions",
+        "title": "Bring in outside art on Hero > Animation"
+      },
+      {
         "about": "Writes everything approved into the game's files.",
         "group": "Hero > Send to the game",
         "how": "Run it from the step (every approved step) and check the result looks right.",
@@ -11269,6 +11509,15 @@
         "title": "Turn into pixel art on Coin > Art"
       },
       {
+        "about": "Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.",
+        "group": "Coin > Art",
+        "how": "Run it from the step (an uploaded sprite sheet or picture, the grid it slices by, an optional clip name) and check the result looks right.",
+        "key": "coin/art/ingest",
+        "kind": "action",
+        "scope": "actions",
+        "title": "Bring in outside art on Coin > Art"
+      },
+      {
         "about": "Makes a sound effect from a description.",
         "group": "Coin > Stats",
         "how": "Run it from the step (cue name, description) and check the result looks right.",
@@ -11402,6 +11651,15 @@
         "kind": "kind",
         "scope": "kinds",
         "title": "Make the inventory icon"
+      },
+      {
+        "about": "Used on Hero > Animation, Coin > Art",
+        "group": "Step kinds",
+        "how": "Run a step that uses Bring in outside art once, look at what it makes, then say if it worked.",
+        "key": "ingest",
+        "kind": "kind",
+        "scope": "kinds",
+        "title": "Bring in outside art"
       },
       {
         "about": "Used on Hero > Animation",
@@ -11549,6 +11807,6 @@
       }
     ],
     "plan": [],
-    "total": 99
+    "total": 102
   }
 }
