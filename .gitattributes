@@ -1,0 +1,12 @@
+# Generated files are never merged as text: their correct merged content is
+# whatever their generator produces from the merged sources. The `generated`
+# merge driver refuses mid-merge (loudly) and points at the resolver; run
+# tools/setup_merge_drivers.py once per clone to wire the driver into the
+# clone's git config, and tools/resolve_generated.py after any merge that
+# stops on one of these paths.
+docs/ROADMAP.md merge=generated
+tests/fixtures/minigame/depthdriver/BUILD.md merge=generated
+demo/** merge=generated
+docs/CLI.md merge=generated
+docs/design/mcp-server.md merge=generated
+workflows/api/** merge=generated

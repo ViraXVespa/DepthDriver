@@ -129,6 +129,16 @@ and the nightly exist for exactly that case.
 - **Generated files.** `docs/ROADMAP.md` and `tests/fixtures/minigame/depthdriver/BUILD.md` are generated. If a
   check says one is stale, run `python dd.py build-list --roadmap` or
   `python dd.py build-list --game tests/fixtures/minigame` and commit the result. Never edit them by hand.
+  `python tools/resolve_generated.py --list` prints every generated path and its generator.
+- **Merge conflicts in generated files** resolve by regeneration, never by hand-merging generated text: a
+  generated file's correct merged content is whatever its generator produces from the merged sources. When a
+  merge stops on one, resolve any *source* conflicts by hand, then run `python tools/resolve_generated.py` —
+  it regenerates every conflicted generated file from the tree's current sources and stages the results, and
+  refuses (loudly, changing nothing) any whose sources are themselves conflicted or that one side deleted.
+  To keep git from text-merging these files in the first place, run `python tools/setup_merge_drivers.py`
+  once per clone: it wires the `generated` merge driver named in `.gitattributes`, which refuses mid-merge
+  and points at the resolver (a driver runs before the merged sources are in the tree, so regenerating there
+  would bake in one side's sources).
 - **The e2e run** fails on page errors, console errors, technical words on screen (`.png`, `null`, `{`...),
   sideways scrolling and tap targets under 36 px. Screens are for people, not for debugging.
 - **The release check** refuses model weights, `.env` files, absolute machine paths, anything over 1 MB, and
