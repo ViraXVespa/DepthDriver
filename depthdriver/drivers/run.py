@@ -23,6 +23,16 @@ workflow (seed, steps, strength, width, height — only the ones the workflow ta
 style lock's LoRA (name and strength) when the workflow takes DD:lora, so a run can be
 repeated from the record, and the seed is never lost when it was rolled.
 
+The plan also proves the fill: every value it prepared is read back out of the filled
+workflow (``sent``), and the plan refuses — before anything is queued — when the graph
+does not hold a prepared value, holds it changed, or lost the node that takes it. A
+prompt-kind run whose workflow takes no DD:prompt refuses the same way: the composed
+words would never reach the model, and the run would silently generate from the
+workflow's saved text instead — the failure that once let guide-redraw run for weeks
+on recipe boilerplate while its record claimed the job's prompt was sent. ``sent`` is
+read from the filled graph before the node-family rules (Qwen references, Hi3D passes)
+reshape it; those rules are the workflow families' own documented mechanisms.
+
 A size the caller asked for is also checked against the model's native pool (the catalog's
 ``native_px``): far below it, the plan carries a plain-words warning in ``warnings``. The
 warning only informs — the run still goes ahead at the requested size.
@@ -54,6 +64,7 @@ class Plan:
     uploads: list[Path] = field(default_factory=list)
     dest: Path | None = None
     used: dict = field(default_factory=dict)  # the settings that actually reached the workflow
+    sent: dict = field(default_factory=dict)  # the prepared values read back out of the filled workflow
     warnings: list[str] = field(default_factory=list)  # plain-words notices for the caller; never blocks
 
 
@@ -257,10 +268,20 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         values["lora"] = str(loras[0]["name"])
         values["lora_strength"] = float(loras[0]["strength"])
     have = {n[3:] for n in W.inputs(ui)}
+    if w["kind"] in PROMPT_KINDS and composed["prompt"] and "prompt" not in have:
+        # The one prepared value that may never be dropped quietly: a workflow that
+        # takes no prompt would generate from its saved text while the record
+        # claimed the composed words were sent.
+        raise RunError(f"{w['label']} cannot take this run's prompt: its workflow has no "
+                       "DD:prompt input, so the words the run composed would never reach the model")
     values = {k: v for k, v in values.items() if k in have}
     used = {k: v for k, v in values.items() if k in SETTING_KEYS or k in ("lora", "lora_strength")}
     warning = size_warning(w, values)
     api = W.to_api(ui, values, set_widgets=set_widgets)
+    problems = W.fill_problems(ui, api, values, set_widgets=set_widgets)
+    if problems:
+        raise RunError("; ".join(problems))
+    sent = {k: v for k, v in W.sent_values(ui, api).items() if k in values}
     if any(n.get("class_type") == "TextEncodeQwenImage21" for n in api.values()):
         qwen_size = width if width is not None and width == height else int(game.export.get("source_px") or 0) or None
         W.qwen_references(api, len(pictures), negative=composed["negative"], match_size=bool(pictures),
@@ -275,7 +296,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         uploads = uploads + [Path(mesh)]
     if mask is not None and "mask" in have:
         uploads = uploads + [Path(mask)]
-    return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used,
+    return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used, sent=sent,
                 warnings=[warning] if warning else [])
 
 

@@ -477,7 +477,8 @@ def cmd_run(args) -> int:
         print(f"{NAME}: {warning}", file=sys.stderr)
     w = plan.workflow
     if args.dry_run:
-        print(json.dumps({"workflow": w["id"], "prompt": plan.composed["prompt"], "negative": plan.composed["negative"],
+        print(json.dumps({"workflow": w["id"], "prompt": plan.sent.get("prompt", plan.composed["prompt"]),
+                          "negative": plan.sent.get("negative", plan.composed["negative"]),
                           "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}, indent=1))
         return 0
     print(f"{w['label']}: saved {plan.dest}")
