@@ -230,5 +230,73 @@ class RunnerTests(unittest.TestCase):
             self.assertIn("not benchmarked", str(caught.exception))
 
 
+class StudioTests(unittest.TestCase):
+    """The Benchmarks page's backend: the payload in real and practice
+    mode, and the practice refusal to run a real batch."""
+
+    def setUp(self):
+        import os
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old = os.environ.get("DD_BENCH_FILE")
+        os.environ["DD_BENCH_FILE"] = str(Path(self._tmp.name) / "benchmarks.json")
+        from depthdriver.config.load import load_game
+
+        self.game = load_game(Path(__file__).parent.parent / "fixtures" / "minigame")
+
+    def tearDown(self):
+        import os
+
+        if self._old is None:
+            os.environ.pop("DD_BENCH_FILE", None)
+        else:
+            os.environ["DD_BENCH_FILE"] = self._old
+        self._tmp.cleanup()
+
+    def test_real_backend_with_an_empty_store(self):
+        from depthdriver.studio.backend import Backend
+
+        payload = Backend(self.game).bench()
+        self.assertIsNone(payload["batch"])
+        self.assertEqual(payload["rows"], [])
+        self.assertTrue(any(s["id"] == "klein-base-4b" for s in payload["setups"]))
+        self.assertFalse(payload["run"]["running"])
+
+    def test_real_backend_attaches_kept_picture_state(self):
+        from depthdriver.studio.backend import ApiError, Backend
+
+        batch = _batch({"runs": 1, "judged": 1, "passed": 1, "accuracy": 1.0,
+                        "median_seconds": 1.0, "peak_vram_mib": 8730})
+        batch["setups"]["klein-base-4b"]["make"]["runs"] = [
+            {"seed": 101, "verdict": "pass", "seconds": 1.0, "vram_mib": 8730,
+             "measurements": {}, "problems": [], "notProven": [], "request": None,
+             "artifacts": [{"name": "seed-101.png",
+                            "path": "benchmark-artifacts/bench-x/klein-base-4b/make/seed-101.png"}]}]
+        store_mod.record(batch)
+        backend = Backend(self.game)
+        payload = backend.bench()
+        art = payload["batch"]["setups"]["klein-base-4b"]["make"]["runs"][0]["artifacts"][0]
+        self.assertFalse(art["exists"])  # the file was never written: a note, not a break
+        self.assertIn("/api/studio/bench-file?", art["url"])
+        self.assertEqual(payload["rows"][0]["candidate"], "Working")
+        with self.assertRaises(ApiError):
+            backend.resolve_bench_file("bench-x", "klein-base-4b", "make", "seed-101.png")
+        with self.assertRaises(ApiError):
+            backend.resolve_bench_file("..", "klein-base-4b", "make", "seed-101.png")
+
+    def test_practice_backend_shows_a_practice_batch_and_refuses_runs(self):
+        from depthdriver.studio.backend import ApiError
+        from depthdriver.studio.sim import SimBackend
+
+        backend = SimBackend(self.game)
+        payload = backend.bench()
+        self.assertTrue(payload["simulated"])
+        self.assertEqual(payload["batch"]["id"], "bench-practice")
+        with self.assertRaises(ApiError):
+            backend.bench_run({})
+        with self.assertRaises(ApiError):
+            backend.resolve_bench_file("bench-practice", "klein-base-4b", "make", "seed-101.png")
+
+
 if __name__ == "__main__":
     unittest.main()
