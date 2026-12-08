@@ -62,13 +62,27 @@ TOKEN_VIEWS = {"front": "front", "side": "side", "left": "side", "right": "side"
 # How a story-scene panel's player-character framing is said in the panel's
 # prompt (docs/design/story-scenes.md): the anonymous framings, in words a
 # picture model can stage. "absent" says nothing; "slot" is not said at all —
-# a slot panel is layered work and the panel run refuses it (see _panel_for).
+# a slot panel is made in layers, and the layer being made has its own words
+# instead (PANEL_LAYER_WORDS, below).
 PANEL_PLAYER_WORDS = {
     "from-behind": "the newcomer is seen from behind, face hidden",
     "silhouette": "the newcomer is a silhouette against the light, features hidden",
     "hands": "only the newcomer's hands and arms are in frame",
     "over-shoulder": "the newcomer is seen over a cast member's shoulder, face turned away",
     "hooded": "the newcomer is a hooded figure, face in shadow",
+}
+# The layers a character-slot panel is made in (docs/design/story-scenes.md):
+# the scene art behind the character, the art in front of them, and the mask
+# that says where in the frame they may show. A slot panel's pictures are
+# full-canvas and tagged with the layer they are; the game stacks behind,
+# the player's character, front, clipped by the mask. The words say each
+# layer's job in terms a picture model can stage — the mask's words ask for
+# the mask itself, not for a scene.
+PANEL_SLOT_LAYERS = ("behind", "front", "mask")
+PANEL_LAYER_WORDS = {
+    "behind": "the scene is drawn behind where the character will stand, and that place is left empty, with no person in it",
+    "front": "only the foreground pieces that stand in front of where the character will stand, the rest of the frame empty",
+    "mask": "a plain black and white mask of the scene: a solid white silhouette of a standing figure where the character will stand, solid black everywhere else",
 }
 # How the 3D body is built: which approved pictures each layout needs.
 MESH_LAYOUTS = {
@@ -1839,6 +1853,13 @@ class Backend:
         row = next((s for s in self.stills(doc) if s["path"] == path), None)
         return (row or {}).get("panel") or None
 
+    def _panel_layer_of(self, doc: dict, path: str | None) -> str | None:
+        """The layer a subject's picture belongs to, from its stills record."""
+        if not path:
+            return None
+        row = next((s for s in self.stills(doc) if s["path"] == path), None)
+        return (row or {}).get("layer") or None
+
     def _step_needs(self, doc: dict, step: str) -> list:
         try:
             return list(self.game.step_spec(doc["type"], step).get("needs") or [])
@@ -1849,52 +1870,81 @@ class Backend:
         rows = [r for r in (fields or {}).get("panels") or [] if isinstance(r, dict)]
         return next((r for r in rows if str(r.get("id") or "") == panel), None)
 
-    def _panel_for(self, job: Job, doc: dict, step: str, fields: dict, args: dict) -> tuple[str | None, str | None]:
-        """(panel id, prompt words) for a picture run on a panels step.
+    def _panel_for(self, job: Job, doc: dict, step: str, fields: dict, args: dict) -> tuple[str | None, str | None, str | None]:
+        """(panel id, prompt words, layer) for a picture run on a panels step.
 
         The panel comes from the run's own pick, or — for a variant of an
         existing picture — from the picture it changes, so the new picture
         stays the same panel. A step that declares `needs: panels` makes one
         picture per panel row, so a generate that names no panel is refused
-        in plain words, as are a panel id the table does not hold, a cast id
-        with no subject behind it, and a character-slot panel (its layered
-        art is the scene-character-slot work, issue #230 — not faked here).
+        in plain words, as are a panel id the table does not hold and a cast
+        id with no subject behind it.
+
+        A character-slot panel is made in layers (behind, front, mask): the
+        run names the layer it makes, and the picture is tagged with it —
+        see _panel_layer_for for how the layer is picked. An ordinary panel
+        has no layer, and its tag stays off the picture.
 
         The prompt words are the row's own: its framing, its description as
-        the core, the player-character framing in words, and each cast
-        subject's own description words, so the model draws the people the
-        row names. They take the recipe text's place; the step's style lock
-        still goes in front of them (a caller's prompt never replaces the
-        lock — compose joins the lock first)."""
+        the core, the player-character framing in words (or, for a slot
+        panel, the layer's own words), and each cast subject's own
+        description words, so the model draws the people the row names.
+        They take the recipe text's place; the step's style lock still goes
+        in front of them (a caller's prompt never replaces the lock —
+        compose joins the lock first)."""
         panel = str(args.get("panel") or "").strip() or None
         if panel is None and job.cmd == "variant" and args.get("image"):
             panel = self._panel_of(doc, str(args["image"]))
         if panel is None:
             if job.cmd == "generate" and "panels" in self._step_needs(doc, step):
                 raise ApiError(400, "Pick a panel first — this step makes one picture per panel row.")
-            return None, None
+            return None, None, None
         row = self._panel_row(fields, panel)
         if row is None:
             ids = ", ".join(str(r.get("id")) for r in (fields.get("panels") or [])
                             if isinstance(r, dict) and r.get("id")) or "none yet"
             raise ApiError(400, f"There is no panel called {panel} on this step. Its panels are: {ids}.")
-        if str(row.get("player") or "absent") == "slot":
-            raise ApiError(400, f"Panel {panel} is a character-slot panel: it is drawn in layers, with a "
-                                "place left for the player's character, which is separate work (the "
-                                "scene-character-slot item). Frame the character anonymously in the "
-                                "panel's row, or leave this panel until that work lands.")
+        layer = self._panel_layer_for(job, doc, panel, row, args)
         bits: list[str] = []
         for key in ("framing", "description"):
             text = str(row.get(key) or "").strip().rstrip(".")
             if text:
                 bits.append(text)
-        phrase = PANEL_PLAYER_WORDS.get(str(row.get("player") or "absent"))
-        if phrase:
-            bits.append(phrase)
+        if layer:
+            bits.append(PANEL_LAYER_WORDS[layer])
+        else:
+            phrase = PANEL_PLAYER_WORDS.get(str(row.get("player") or "absent"))
+            if phrase:
+                bits.append(phrase)
         cast_words = self._panel_cast_words(panel, row)
         if cast_words:
             bits.append(cast_words)
-        return panel, (". ".join(bits) + "." if bits else None)
+        return panel, (". ".join(bits) + "." if bits else None), layer
+
+    def _panel_layer_for(self, job: Job, doc: dict, panel: str, row: dict, args: dict) -> str | None:
+        """The layer a panel run makes, or None for an ordinary panel.
+
+        Only a character-slot panel has layers. The run's own pick names
+        the layer; a variant that names none takes the layer of the picture
+        it changes; a generate that names none makes the behind layer, the
+        scene art the rest of the panel hangs on. A layer named for a panel
+        that is not a slot panel, and a layer name the convention does not
+        hold, are refused in plain words."""
+        named = str(args.get("layer") or "").strip() or None
+        if str(row.get("player") or "absent") != "slot":
+            if named:
+                raise ApiError(400, f"Panel {panel} is not a character-slot panel, so it has no layers "
+                                    "to make. Clear the layer pick — or frame the character as a slot "
+                                    "in the panel's row, if the character must be placed into the panel.")
+            return None
+        if named is None and job.cmd == "variant" and args.get("image"):
+            named = self._panel_layer_of(doc, str(args["image"]))
+        if named is None:
+            named = "behind"
+        if named not in PANEL_SLOT_LAYERS:
+            raise ApiError(400, f"There is no layer called {named} on a slot panel. "
+                                "Its layers are: behind, front and mask.")
+        return named
 
     def _panel_cast_words(self, panel: str, row: dict) -> str:
         """The identity words of a panel's cast: each cast subject's own
@@ -1933,7 +1983,7 @@ class Backend:
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
-        panel, panel_words = self._panel_for(job, doc, step, fields, args)
+        panel, panel_words, layer = self._panel_for(job, doc, step, fields, args)
         kind = "edit" if job.cmd == "variant" else "still"
         count = 1
         if job.cmd == "generate":
@@ -2011,6 +2061,7 @@ class Backend:
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(subject_id, made, job,
                                        extra={**({"panel": panel} if panel else {}),
+                                              **({"layer": layer} if layer else {}),
                                               **({"view_for": str(view_row["id"])} if view_row is not None else {})} or None,
                                        extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
                 "used": used}
@@ -2884,6 +2935,7 @@ class Backend:
         doc = self._load(subject_id) if subject_id else None
         step = job.step or ""
         panel = self._panel_of(doc, str(args["image"])) if doc else None
+        layer = self._panel_layer_of(doc, str(args["image"])) if doc else None
         seed = self._tune_seed(subject_id, args, step)
         gates = self._measure_gates(subject_id, step) if subject_id else None
         ask = self._asker(job, args.get("workflow") or None)
@@ -2931,7 +2983,9 @@ class Backend:
                 "status": report["status"], "turns": report["turns"],
                 "review": self.rel(dest / "report.json"), "match": match,
                 "seed": seed,
-                "added": self.register(subject_id, made, job, extra={"panel": panel} if panel else None,
+                "added": self.register(subject_id, made, job,
+                                       extra={**({"panel": panel} if panel else {}),
+                                              **({"layer": layer} if layer else {})} or None,
                                        extras=[{"seed": seed + step_row["turn"]} if seed is not None and "seed" in step_row
                                                else {} for step_row in report["steps"] if step_row["turn"] > 0])}
 
