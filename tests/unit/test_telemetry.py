@@ -1,0 +1,223 @@
+"""Telemetry: off by default, spooled verbatim, fire-and-forget."""
+import io
+import json
+import unittest
+import urllib.error
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import mock
+
+from depthdriver import telemetry
+from depthdriver.config.host import TEMPLATE, load_host
+
+
+def _host(folder: Path, *, enabled: bool, endpoint: str = "http://127.0.0.1:9") -> dict:
+    path = folder / "host.toml"
+    body = f'[telemetry]\nenabled = {"true" if enabled else "false"}\nendpoint = "{endpoint}"\n'
+    path.write_text(body, encoding="utf-8")
+    return load_host({"DD_HOST_FILE": str(path)})
+
+
+class _Resp:
+    def __init__(self, status: int = 204) -> None:
+        self.status = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class _Client:
+    """A ComfyUI client stand-in with one named device."""
+
+    def __init__(self, name: str = "cuda:0 NVIDIA GeForce RTX 3080 Laptop GPU : cudaMallocAsync",
+                 total: int = 16 * 1024**3, free: int = 4 * 1024**3) -> None:
+        self._name, self._vram = name, (total, free)
+
+    def device_name(self):
+        return self._name
+
+    def device_vram(self):
+        return self._vram
+
+
+class TelemetryCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.folder = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    # -- the switch ------------------------------------------------------
+
+    def test_off_by_default_and_nothing_spools(self) -> None:
+        host = load_host({"DD_HOST_FILE": str(self.folder / "absent.toml")})
+        self.assertFalse(telemetry.enabled(host))
+        self.assertFalse(telemetry.report("model_run", {"model": "x"}, host=host, kick=False))
+        self.assertEqual(telemetry.pending(host), [])
+        self.assertFalse(telemetry.spool_path(host).exists())
+
+    def test_host_template_offers_the_switch_off(self) -> None:
+        self.assertIn("[telemetry]", TEMPLATE)
+        self.assertIn("enabled = false", TEMPLATE)
+
+    # -- spooling ----------------------------------------------------------
+
+    def test_report_spools_the_exact_body(self) -> None:
+        host = _host(self.folder, enabled=True)
+        self.assertTrue(telemetry.report("model_run", {"model": "klein", "ok": True},
+                                         host=host, kick=False))
+        (body,) = telemetry.pending(host)
+        self.assertEqual(body["event"], "model_run")
+        self.assertEqual(body["props"], {"model": "klein", "ok": True})
+        self.assertTrue(body["app_version"])
+
+    def test_oversize_report_is_dropped_not_truncated(self) -> None:
+        host = _host(self.folder, enabled=True)
+        self.assertFalse(telemetry.report("model_run", {"blob": "x" * 5000}, host=host, kick=False))
+        self.assertFalse(telemetry.report("e" * 65, {}, host=host, kick=False))
+        self.assertEqual(telemetry.pending(host), [])
+
+    def test_clear_drops_pending_unsent(self) -> None:
+        host = _host(self.folder, enabled=True)
+        telemetry.report("a", host=host, kick=False)
+        telemetry.report("b", host=host, kick=False)
+        self.assertEqual(telemetry.clear(host), 2)
+        self.assertEqual(telemetry.pending(host), [])
+
+    # -- sending -------------------------------------------------------------
+
+    def test_flush_posts_and_empties_the_spool(self) -> None:
+        host = _host(self.folder, enabled=True)
+        telemetry.report("a", {"n": 1}, host=host, kick=False)
+        telemetry.report("b", {"n": 2}, host=host, kick=False)
+        seen: list[dict] = []
+
+        def opener(req, timeout=None):
+            seen.append(json.loads(req.data.decode("utf-8")))
+            return _Resp()
+
+        self.assertEqual(telemetry.flush(host, opener=opener), (2, 0))
+        self.assertEqual([b["event"] for b in seen], ["a", "b"])
+        self.assertEqual(telemetry.pending(host), [])
+
+    def test_flush_failure_keeps_everything_and_never_raises(self) -> None:
+        host = _host(self.folder, enabled=True)
+        telemetry.report("a", host=host, kick=False)
+
+        def dead(req, timeout=None):
+            raise urllib.error.URLError("no route")
+
+        self.assertEqual(telemetry.flush(host, opener=dead), (0, 1))
+        self.assertEqual(len(telemetry.pending(host)), 1)
+
+    def test_flush_stops_at_the_first_failure(self) -> None:
+        host = _host(self.folder, enabled=True)
+        for name in ("a", "b", "c"):
+            telemetry.report(name, host=host, kick=False)
+        calls = {"n": 0}
+
+        def flaky(req, timeout=None):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise urllib.error.URLError("down mid-flush")
+            return _Resp()
+
+        sent, kept = telemetry.flush(host, opener=flaky)
+        self.assertEqual((sent, kept), (1, 2))
+        self.assertEqual([b["event"] for b in telemetry.pending(host)], ["b", "c"])
+
+    def test_flush_while_off_sends_nothing(self) -> None:
+        host = _host(self.folder, enabled=True)
+        telemetry.report("a", host=host, kick=False)
+        off = _host(self.folder, enabled=False)
+
+        def opener(req, timeout=None):  # pragma: no cover - must not be called
+            raise AssertionError("posted while off")
+
+        self.assertEqual(telemetry.flush(off, opener=opener), (0, 1))
+
+    # -- hardware hash ---------------------------------------------------------
+
+    def test_hardware_hash_is_a_stable_class_hash(self) -> None:
+        a = telemetry.hardware_hash(_Client())
+        b = telemetry.hardware_hash(_Client())
+        self.assertEqual(a, b)
+        self.assertEqual(len(a), 16)
+        other = telemetry.hardware_hash(_Client(name="cuda:0 NVIDIA GeForce RTX 4090 : cudaMallocAsync",
+                                                total=24 * 1024**3, free=1))
+        self.assertNotEqual(a, other)
+        self.assertIsNone(telemetry.hardware_hash(None))
+        self.assertIsNone(telemetry.hardware_hash(object()))
+
+    # -- measuring a run ---------------------------------------------------------
+
+    def test_measure_run_spools_model_run_with_outcome(self) -> None:
+        host = _host(self.folder, enabled=True)
+        with telemetry.measure_run(_Client(), model="klein-base-4b", kind="still", host=host) as state:
+            state["ok"] = True
+        (body,) = telemetry.pending(host)
+        props = body["props"]
+        self.assertEqual(body["event"], "model_run")
+        self.assertEqual(props["model"], "klein-base-4b")
+        self.assertEqual(props["kind"], "still")
+        self.assertIs(props["ok"], True)
+        self.assertEqual(props["vram_mib"], 12 * 1024)
+        self.assertIn("hw", props)
+        self.assertGreaterEqual(props["seconds"], 0)
+
+    def test_measure_run_records_failure_and_reraises(self) -> None:
+        host = _host(self.folder, enabled=True)
+        with self.assertRaises(RuntimeError):
+            with telemetry.measure_run(_Client(), model="m", kind="still", host=host):
+                raise RuntimeError("boom")
+        (body,) = telemetry.pending(host)
+        self.assertIs(body["props"]["ok"], False)
+
+    def test_measure_run_is_a_passthrough_when_off(self) -> None:
+        host = _host(self.folder, enabled=False)
+        with telemetry.measure_run(_Client(), model="m", kind="still", host=host) as state:
+            state["ok"] = True
+        self.assertEqual(telemetry.pending(host), [])
+
+
+class TelemetryCliCase(unittest.TestCase):
+    def test_status_preview_clear_through_the_cli(self) -> None:
+        from depthdriver.cli.main import cmd_telemetry
+
+        class Args:
+            action = None
+
+        with TemporaryDirectory() as tmp:
+            host_file = Path(tmp) / "host.toml"
+            host_file.write_text('[telemetry]\nenabled = true\nendpoint = "http://127.0.0.1:9"\n',
+                                 encoding="utf-8")
+            with mock.patch.dict("os.environ", {"DD_HOST_FILE": str(host_file)}):
+                host = load_host()
+                telemetry.report("model_run", {"model": "m", "ok": True}, host=host, kick=False)
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(cmd_telemetry(Args()), 0)
+                self.assertIn("telemetry is on", out.getvalue())
+                self.assertIn("pending reports: 1", out.getvalue())
+
+                Args.action = "preview"
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(cmd_telemetry(Args()), 0)
+                self.assertIn('"model_run"', out.getvalue())
+
+                Args.action = "clear"
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    self.assertEqual(cmd_telemetry(Args()), 0)
+                self.assertIn("dropped 1", out.getvalue())
+                self.assertEqual(telemetry.pending(host), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
