@@ -275,8 +275,11 @@ Each case ends in one of these verdicts:
   goes back to owed. Only a watch run can end this way.
 
 Picture checks reuse what exists: the output decodes, its dimensions are what
-was asked for, it is not blank, and its mean saturation clears a floor when
-colour is expected — the grayscale bug is the founding example. Tiles add the
+was asked for, it is not blank, it is not one flat colour (a field a model
+returned empty can shimmer enough to clear the blank line — if almost every
+pixel sits at the single most common colour, nothing was drawn), and its mean
+saturation clears a floor when colour is expected — the grayscale bug is the
+founding example. Tiles add the
 seam score, guide redraws add the guide checker, meshes are parsed and
 measured with the one-body judge's numbers recorded — and on the
 workflow mesh/refine cases the one-body result is part of the verdict:
