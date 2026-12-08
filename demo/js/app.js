@@ -202,9 +202,10 @@ function badges() {
     pill.hidden = false;
     pill.className = "jobs-ind";
     const ring = h("span", { class: "ring", "aria-hidden": "true" });
-    pill.replaceChildren(ring, act.length === 1
-      ? h("span", {}, h("span", { class: "pill-pct" }, `${Math.round(act[0].pct)}%`), ` ${actionLabel(act[0].cmd).split(" ").slice(0, 2).join(" ")}`)
-      : h("span", {}, `${act.length} running`));
+    pill.title = act.length === 1 ? actionLabel(act[0].cmd) : `${act.length} jobs running`;
+    pill.replaceChildren(ring,
+      h("span", { class: "pill-pct" }, act.length === 1 ? `${Math.round(act[0].pct)}%` : `${act.length} running`),
+      h("span", { class: "pill-count" }, `${act.length}`));
     pill.onclick = () => { location.hash = act.length === 1 ? `#/job/${act[0].id}` : "#/jobs"; };
   } else if (unacked.size) {
     pill.hidden = false;

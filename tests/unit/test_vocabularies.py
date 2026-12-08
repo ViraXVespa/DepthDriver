@@ -25,6 +25,14 @@ def _js_object_keys(filename: str, marker: str) -> set:
     return set(re.findall(r'"?([a-z][a-z0-9-]*)"?\s*:', body))
 
 
+def _states_table_keys() -> set:
+    """Every key the studio's semantics table (states.js) can resolve: the
+    canonical STATES entries plus the ALIASES that map data keys onto them."""
+    text = (WEB_JS / "states.js").read_text(encoding="utf-8")
+    canonical = set(re.findall(r"^  ([a-z_]+): \{ word:", text, re.M))
+    return canonical | _js_object_keys("states.js", "const ALIASES = {")
+
+
 def _js_set_words(filename: str, marker: str) -> set:
     text = (WEB_JS / filename).read_text(encoding="utf-8")
     start = text.index(marker) + len(marker)
@@ -77,7 +85,10 @@ class Smoke(unittest.TestCase):
         self.assertEqual(set(coverage._STATE_WORDS), set(coverage.STATES))
 
     def test_studio_smoke_words_are_the_coverage_states(self):
-        self.assertEqual(_js_object_keys("views_smoke.js", "const STATE_WORDS = {"), set(coverage.STATES))
+        # The studio's state words live in states.js now (the rebuild's one
+        # semantics table): every coverage state must resolve through it —
+        # as a canonical state of its own or as an alias onto one.
+        self.assertTrue(set(coverage.STATES) <= _states_table_keys())
         self.assertTrue(_js_object_keys("views_smoke.js", "const STATE_NOTES = {") <= set(coverage.STATES))
 
 
@@ -91,7 +102,8 @@ class Jobs(unittest.TestCase):
 
     def test_studio_js_job_words_are_the_vocabulary(self):
         self.assertEqual(_js_set_words("jobs.js", "const ACTIVE = new Set(["), set(jobs.ACTIVE))
-        self.assertEqual(_js_object_keys("views_subject.js", "jobWord = (s) => ({"),
+        # Job statuses resolve through the states.js table's JOB_KEYS map.
+        self.assertEqual(_js_object_keys("states.js", "const JOB_KEYS = {"),
                          set(jobs.STATUSES))
 
 
