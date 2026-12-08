@@ -80,6 +80,7 @@ GENERATED = [
         "command": ["tools/build_pages_demo.py", "--out", "demo"],
         "display": "python tools/build_pages_demo.py --out demo",
         "sources": ["depthdriver/studio/", "depthdriver/core/",
+                    "depthdriver/catalog/",
                     "tools/pages_demo/", "tools/build_pages_demo.py",
                     "tests/fixtures/minigame/"],
         "kind": "whole",
@@ -260,27 +261,22 @@ def resolve_table(root: Path, entry: dict, path: str,
 
 
 def resolve(root: Path) -> int:
-    stages = unmerged(root)
-    if not stages:
+    if not unmerged(root):
         print("resolve_generated: no merge conflicts in this tree — nothing to do")
         return 0
-    paths = sorted(stages)
-    by_entry: dict[int, list[str]] = {}
-    by_hand = []
-    for path in paths:
-        entry = entry_for(path)
-        if entry is None:
-            by_hand.append(path)
-        else:
-            by_entry.setdefault(id(entry), []).append(path)
 
     problems: list[str] = []
     resolved: list[str] = []
+    # Registry order is resolution order: an entry whose source is another
+    # entry's generated file (the demo snapshots the fixture's BUILD.md)
+    # sees that file already resolved when its turn comes, because the
+    # conflict state is re-read for every entry.
     for entry in GENERATED:
-        files = by_entry.get(id(entry))
+        stages = unmerged(root)
+        files = [p for p in sorted(stages) if entry_for(p) is entry]
         if not files:
             continue
-        blockers = blocked_by(entry, paths)
+        blockers = blocked_by(entry, sorted(stages))
         if blockers:
             problems.append(
                 f"{entry['name']}: NOT resolved — its sources are themselves "
@@ -297,6 +293,7 @@ def resolve(root: Path) -> int:
         else:
             resolved.extend(files)
 
+    by_hand = [p for p in sorted(unmerged(root)) if entry_for(p) is None]
     for path in resolved:
         print(f"resolved by regenerating: {path}")
     for line in problems:
