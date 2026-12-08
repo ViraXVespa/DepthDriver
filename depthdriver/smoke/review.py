@@ -382,8 +382,12 @@ def summary_verdict(text: str | None) -> bool | None:
 # audio. ("card" and "mask" name the repaint and segmentation judges
 # on their own branches; a case carrying one is a generation result.
 # "preview" is a generation result of a different kind: the sheet it
-# composes out of two generated pictures, judged as a picture.)
-REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "anim", "card", "mask", "preview"}
+# composes out of two generated pictures, judged as a picture.
+# "denoise" is a model workflow's picture, not a programmatic op: its
+# checker measures the card's flat-area noise exactly, but the picture
+# itself is a model's rendering and gets the VL look like the rest.)
+REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "anim", "card", "mask", "preview",
+                     "denoise"}
 
 
 def review_owed(case, doc: dict, *, force: bool = False) -> bool:
