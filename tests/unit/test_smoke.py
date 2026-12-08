@@ -18,6 +18,7 @@ from depthdriver.smoke import artifacts as artifacts_mod
 from depthdriver.smoke import cases as cases_mod
 from depthdriver.smoke import coverage as coverage_mod
 from depthdriver.smoke import fixtures, ledger as ledger_mod
+from depthdriver.smoke import media as media_mod
 from depthdriver.smoke import notes as notes_mod
 from depthdriver.smoke import review as review_mod
 from depthdriver.smoke import runner as runner_mod
@@ -1229,6 +1230,207 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertIsNone(row["ask"])
 
 
+class TerritoryCaseTests(unittest.TestCase):
+    """Territory cases (issue #353): an action may carry further cases on
+    other types and steps, with ids of their own —
+    `action:<name>@<type>/<step>` — beside the action's own case, whose
+    plain id `action:<name>` never changes. The first territory case is
+    generate on the customization type's piece step, the case PR #329 had
+    to land without: identity was one case per action, and a second
+    generate declaration would have shared `action:generate`'s ledger
+    entry with a different fingerprint, each reading the other's runs as
+    stale.
+
+    The migration discipline is the point: the laptop's ledger holds
+    entries under the pre-extension ids and fingerprints, and those
+    entries must keep meaning what they mean. The pins below were
+    recorded from the derivation at origin/main the moment before the
+    extension landed (aefbf52) — if a future change renames a case or
+    moves an action case's fingerprint, these tests fail, which is the
+    moment to stop and think about the ledger, not to update the pins.
+    """
+
+    PIECE_ID = "action:generate@customization/piece"
+
+    # Every case id the pre-extension derivation produced.
+    BASELINE_IDS = (
+        'action:body', 'action:correct', 'action:cutout',
+        'action:flatanim', 'action:frame', 'action:generate',
+        'action:i2v', 'action:icon', 'action:lone-cleanup',
+        'action:majority-vote', 'action:material-maps', 'action:normal-map',
+        'action:outline', 'action:palette-snap', 'action:pixel',
+        'action:preview', 'action:proportion', 'action:shade-steps',
+        'action:smooth', 'action:sound', 'action:tile',
+        'action:unfake', 'action:variant', 'action:wang',
+        'workflow:ace-step-1.5-turbo', 'workflow:direct3d-v3-1536', 'workflow:flux3-klein',
+        'workflow:flux3-klein-edit', 'workflow:frames-2d', 'workflow:guide-redraw',
+        'workflow:hi3d-int8', 'workflow:hunyuan-2.0-mv', 'workflow:hunyuan-2.0-mv-turbo',
+        'workflow:hunyuan-2.1', 'workflow:klein-base-4b', 'workflow:klein-base-4b-edit',
+        'workflow:krea2-turbo', 'workflow:krea2-turbo-edit', 'workflow:pixal3d-mv',
+        'workflow:proportion-fix', 'workflow:qwen-bf16', 'workflow:qwen-bf16-edit',
+        'workflow:qwen-int8', 'workflow:qwen-int8-edit', 'workflow:qwen3-vl-int8',
+        'workflow:sam3-segment', 'workflow:scunet-denoise', 'workflow:sd15',
+        'workflow:sd15-edit', 'workflow:sd3', 'workflow:sd3-edit',
+        'workflow:sdxl', 'workflow:sdxl-edit', 'workflow:sdxl-turbo',
+        'workflow:stable-audio-3', 'workflow:tile-seamless', 'workflow:wan2.2-ti2v-5b',
+        'workflow:wang-masked-edit', 'workflow:zimage-turbo', 'workflow:zimage-turbo-edit',
+    )
+
+    # The pre-extension fingerprint of every action case: an entry the
+    # laptop recorded under one of these must still read fresh.
+    BASELINE_ACTION_FINGERPRINTS = {
+        'action:generate': '943429d36711febf',
+        'action:icon': '779d78df55425db6',
+        'action:variant': 'dab70f8a3803c34d',
+        'action:tile': '162b69a438890bc7',
+        'action:wang': 'f0983764a27ad01b',
+        'action:body': '9ca6bfb45848412f',
+        'action:sound': 'a2d77bc4d557645d',
+        'action:preview': '8d5374cb1c94f76a',
+        'action:smooth': '5a2eadd6bf01ab71',
+        'action:flatanim': '5d6e9f94d367e269',
+        'action:cutout': '7bf33172c3e571f1',
+        'action:i2v': '624b45f627a31d0f',
+        'action:pixel': '35cfa77acbc1de84',
+        'action:frame': 'e816f503a78c0af5',
+        'action:majority-vote': 'f5cf8384ff5261f8',
+        'action:palette-snap': 'f19c2455ef2634cb',
+        'action:unfake': '9f5e4d09c3940c36',
+        'action:lone-cleanup': 'f8954eaf90e1471f',
+        'action:outline': '5ff860b9567ff62f',
+        'action:shade-steps': 'fd53a22e3970c936',
+        'action:normal-map': 'cef6d206aea17735',
+        'action:material-maps': '9e680204770660f4',
+        'action:correct': '279f5e118d1f158b',
+        'action:proportion': '86e8145998b70ec0',
+    }
+
+    def setUp(self):
+        self.cases = cases_mod.derive_cases()
+        self.by_id = {c.id: c for c in self.cases}
+
+    def _entry(self, fingerprint, verdict="pass", with_request=True):
+        entry = {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox",
+                 "profile": "rtx3080-16gb", "verdict": verdict, "seconds": 12.5,
+                 "vram_mib": 8000, "fingerprint": fingerprint, "measurements": {},
+                 "problems": [], "notProven": []}
+        if with_request:
+            entry["request"] = {"prompt": "a brass compass", "negative": None,
+                                "seed": 4242, "size": [512, 512],
+                                "workflow": "klein-base-4b", "models": [], "settings": {}}
+        return entry
+
+    def test_the_piece_case_derives_with_its_territory_id(self):
+        piece = self.by_id[self.PIECE_ID]
+        self.assertEqual(piece.kind, "action")
+        self.assertEqual(piece.run["action"], "generate")
+        self.assertEqual(piece.run["type"], "customization")
+        self.assertEqual(piece.run["step"], "piece")
+        self.assertEqual(piece.judge, "picture")
+        self.assertIn("customization / piece", piece.label)
+        # The action's own case is untouched by the second declaration.
+        own = self.by_id["action:generate"]
+        self.assertEqual(own.run["type"], "item")
+        self.assertEqual(own.run["step"], "art")
+        # Lookup: the bare name is the action's own case; the territory is
+        # reached by its qualified name or its full id.
+        self.assertIs(cases_mod.case_by_id(self.cases, "generate"), own)
+        self.assertIs(cases_mod.case_by_id(self.cases, "generate@customization/piece"), piece)
+        self.assertIs(cases_mod.case_by_id(self.cases, self.PIECE_ID), piece)
+
+    def test_existing_ids_and_action_fingerprints_are_unchanged(self):
+        """The migration pin: every pre-extension case still derives,
+        under the same id, and every action case keeps the fingerprint
+        its recorded entries carry — so no entry on the laptop changed
+        meaning when the extension landed."""
+        for case_id in self.BASELINE_IDS:
+            self.assertIn(case_id, self.by_id, case_id)
+        for case_id, fingerprint in self.BASELINE_ACTION_FINGERPRINTS.items():
+            self.assertEqual(self.by_id[case_id].fingerprint, fingerprint, case_id)
+        # And the extension added exactly one case.
+        self.assertEqual(sorted(set(self.by_id) - set(self.BASELINE_IDS)), [self.PIECE_ID])
+
+    def test_a_real_shaped_ledger_reads_the_same_states(self):
+        """Entries recorded by the pre-extension code — keyed by the old
+        ids, carrying the old fingerprints — read through the new
+        coverage with exactly the states they had: a pass is a pass, a
+        fail is a fail, an entry under an older shape is stale, a pass
+        with no prompt on record is owed its redo. The territory case,
+        which no old ledger can hold an entry for, reads never run; and
+        when its own entry arrives, neither the action's row nor the
+        headline counts move."""
+        fp = self.BASELINE_ACTION_FINGERPRINTS
+        klein = self.by_id["workflow:klein-base-4b"]
+        entries = {
+            "action:generate": self._entry(fp["action:generate"], "pass"),
+            "action:tile": self._entry(fp["action:tile"], "fail"),
+            "action:sound": self._entry(fp["action:sound"], "unjudged"),
+            "action:pixel": self._entry(fp["action:pixel"], "pass", with_request=False),
+            "action:frame": self._entry("recorded-under-an-older-shape", "pass"),
+            "workflow:klein-base-4b": self._entry(klein.fingerprint, "pass"),
+        }
+        doc = {"schema": ledger_mod.SCHEMA, "cases": dict(entries)}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        states = cov["cases"]
+        self.assertEqual(states["action:generate"], "pass")
+        self.assertEqual(states["action:tile"], "fail")
+        self.assertEqual(states["action:sound"], "unjudged")
+        self.assertEqual(states["action:pixel"], "no-prompt")
+        self.assertEqual(states["action:frame"], "stale")
+        self.assertEqual(states["workflow:klein-base-4b"], "pass")
+        self.assertEqual(states[self.PIECE_ID], "never")
+        generate_row = next(r for r in cov["actions"] if r["id"] == "generate")
+        self.assertEqual(generate_row["case"], "action:generate")
+        self.assertEqual(generate_row["state"], "pass")
+        territory_row = next(r for r in cov["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(territory_row["state"], "never")
+        self.assertEqual(territory_row["action"], "generate")
+        self.assertEqual(territory_row["type"], "customization")
+        self.assertEqual(territory_row["step"], "piece")
+        self.assertEqual(cov["counts"]["pass"], 2)
+        self.assertEqual(cov["counts"]["fail"], 1)
+        # The territory case's own entry arrives: its row reads the new
+        # state, and nothing else in the report moves.
+        piece = self.by_id[self.PIECE_ID]
+        entries[self.PIECE_ID] = self._entry(piece.fingerprint, "pass")
+        cov2 = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": entries})
+        territory_row2 = next(r for r in cov2["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(territory_row2["state"], "pass")
+        self.assertEqual(cov2["counts"], cov["counts"])
+        generate_row2 = next(r for r in cov2["actions"] if r["id"] == "generate")
+        self.assertEqual(generate_row2["state"], "pass")
+        self.assertEqual(generate_row2["entry"]["fingerprint"], fp["action:generate"])
+
+    def test_territory_rows_carry_notes_and_flags(self):
+        notes_doc = {"schema": "dd.smoke-notes/1", "cases": {self.PIECE_ID: [
+            {"id": "n1", "at": "2026-12-07T01:00:00-06:00", "by": None,
+             "text": "the nose sits too low", "flagged": True, "run": None}]}}
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}}, notes_doc)
+        row = next(r for r in cov["territory"] if r["id"] == self.PIECE_ID)
+        self.assertEqual(row["flagged"], 1)
+        self.assertEqual(len(row["notes"]), 1)
+        self.assertEqual(cov["flagged"], 1)
+        text = coverage_mod.render_text(cov)
+        self.assertIn("Territory cases", text)
+        self.assertIn(self.PIECE_ID, text)
+
+    def test_two_declarations_with_one_id_are_refused(self):
+        """Two territory declarations for the same action, type and step
+        would derive one id twice — the ledger would hold one entry for
+        two cases. Derivation refuses, naming the shared id."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "generate", "type": "item", "step": "art"},
+            {"action": "generate", "type": "customization", "step": "piece"},
+            {"action": "generate", "type": "customization", "step": "piece"},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn(self.PIECE_ID, str(caught.exception))
+
+
 class FingerprintPrincipleTests(unittest.TestCase):
     """The staleness principle, pinned component by component (issue #344):
     a case goes stale exactly when what it tests changed. PR #340 pinned
@@ -1825,6 +2027,15 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual(doc["cases"]["workflow:qwen-int8"]["verdict"], "pass")
         self.assertEqual(outcome["changes"], {"base": 0, "aux": 0})
 
+    def test_a_run_records_the_fingerprints_parts(self):
+        """The entry carries the parts the case's fingerprint is made of,
+        recorded at run time, so `dd smoke --why` can later name the part
+        that changed instead of leaving it a hand diff (issue #356)."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        self.assertEqual(entry["parts"],
+                         cases_mod.fingerprint_parts(self.cases["workflow:qwen-int8"]))
+
     def test_tile_action_case_passes(self):
         outcome = self._run("action:tile")
         row = outcome["results"][0]
@@ -1834,6 +2045,22 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("action:wang")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
+
+    def test_piece_territory_case_passes_and_ledgers(self):
+        """The first territory case end to end (issue #353): generate on
+        the customization type's piece step — the case PR #329 landed
+        without — runs and records under its own id, and the action's
+        own case gains no entry from its run."""
+        outcome = self._run("action:generate@customization/piece")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        doc = ledger_mod.load(self.ledger_file)
+        entry = doc["cases"]["action:generate@customization/piece"]
+        self.assertEqual(entry["verdict"], "pass")
+        self.assertNotIn("action:generate", doc["cases"])
+        # The recorded ask names the piece the case declares, in the
+        # composed prompt — not the walk's field filler.
+        self.assertIn("straight nose", entry["request"]["prompt"])
 
     def test_edit_case_records_the_card_it_was_given(self):
         outcome = self._run("workflow:qwen-int8-edit")
@@ -2693,9 +2920,19 @@ class ReviewTests(unittest.TestCase):
             _checker(kept / "out.png", size=(128, 128))
             entry["artifacts"] = [{"name": "out.png", "kind": "image", "slot": "latest",
                                    "path": f"smoke-artifacts/{artifacts_mod.case_key(case_id)}/latest/out.png"}]
-        elif artifacts == "audio":
-            entry["artifacts"] = [{"name": "out.flac", "kind": "audio", "slot": "latest",
-                                   "path": "smoke-artifacts/x/latest/out.flac"}]
+        elif artifacts in ("mesh", "video", "sound"):
+            kept = self.base / "smoke-artifacts" / artifacts_mod.case_key(case_id) / "latest"
+            kept.mkdir(parents=True, exist_ok=True)
+            name, kind = {"mesh": ("out.glb", "mesh"), "video": ("out.mp4", "video"),
+                          "sound": ("out.wav", "sound")}[artifacts]
+            if artifacts == "mesh":
+                (kept / name).write_bytes(self.made["mesh"].read_bytes())
+            elif artifacts == "sound":
+                _tone_wav(kept / name)
+            else:  # a video's bytes: owed-ness reads only the reference
+                (kept / name).write_bytes(b"\x00" * 2048)
+            entry["artifacts"] = [{"name": name, "kind": kind, "slot": "latest",
+                                   "path": f"smoke-artifacts/{artifacts_mod.case_key(case_id)}/latest/{name}"}]
         if inputs is not None:
             entry["inputs"] = inputs
         ledger_mod.record(case_id, entry, self.ledger_file)
@@ -2853,9 +3090,11 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
         self._record(still.id, request=None)
         self.assertFalse(review_mod.review_owed(still, ledger_mod.load(self.ledger_file)))
-        audio = self.cases["workflow:stable-audio-3"]
-        self._record(audio.id, artifacts="audio")
-        self.assertFalse(review_mod.review_owed(audio, ledger_mod.load(self.ledger_file)))
+        # A media case that kept the wrong kind of result — a picture
+        # where its judge produced a mesh — has nothing to show.
+        mesh = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(mesh.id, artifacts="image")
+        self.assertFalse(review_mod.review_owed(mesh, ledger_mod.load(self.ledger_file)))
         # A programmatic picture operation is judged exactly by its own
         # checker; it is not a generation result and is never owed one.
         imgop = self.cases["action:palette-snap"]
@@ -2873,6 +3112,128 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("denoise", review_mod.REVIEWABLE_JUDGES)
         self.assertTrue(case.scenario)
         self._record(case.id, request={"prompt": None, "workflow": "scunet-denoise"})
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
+    # -- the media judges: meshes, video and audio are owed, and are
+    # reviewed through the pictures the review step makes of them
+    def test_review_owed_includes_the_media_judges(self):
+        """A mesh, video or audio case whose freshest run is judged and
+        kept its result is owed the VL review like a picture case —
+        the review sees the result through the pictures the media module makes
+        of it. The video and audio machine verdicts are `unjudged`,
+        which is a judged word: the case ran, and its result is
+        exactly what the review exists to look at."""
+        mesh = self.cases["workflow:hunyuan-2.0-mv"]
+        self.assertEqual(mesh.judge, "mesh")
+        self.assertTrue(mesh.scenario)
+        self._record(mesh.id, artifacts="mesh")
+        self.assertTrue(review_mod.review_owed(mesh, ledger_mod.load(self.ledger_file)))
+        video = self.cases["workflow:wan2.2-ti2v-5b"]
+        self.assertEqual(video.judge, "video")
+        self._record(video.id, verdict="unjudged", artifacts="video")
+        self.assertTrue(review_mod.review_owed(video, ledger_mod.load(self.ledger_file)))
+        audio = self.cases["workflow:stable-audio-3"]
+        self.assertEqual(audio.judge, "audio")
+        self._record(audio.id, verdict="unjudged", artifacts="sound")
+        self.assertTrue(review_mod.review_owed(audio, ledger_mod.load(self.ledger_file)))
+        for judge in ("mesh", "video", "audio"):
+            self.assertIn(judge, review_mod.REVIEWABLE_JUDGES)
+
+    def test_mesh_review_asks_over_clay_renders(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            seen["sheet_exists"] = Path(picture).is_file()
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # the four clay views went up as one numbered sheet, captioned
+        # as what they are, under the mesh scenario's words
+        self.assertTrue(seen["sheet_exists"])
+        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
+        self.assertIn("plain grey clay", seen["prompt"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+
+    def test_mesh_review_no_flags_like_a_picture_no(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertEqual(notes[0]["by"], "VL review")
+
+    def test_audio_review_asks_over_the_drawn_sound(self):
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, verdict="unjudged", artifacts="sound")
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        # one result panel and no references: the drawn sound itself
+        # is the picture sent, and the prompt carries the audio
+        # scenario's own statement of what cannot be judged from it
+        self.assertEqual(seen["picture"].name, "audio.png")
+        self.assertIn("cannot be listened to here", seen["prompt"])
+        self.assertIn("cannot be judged from this picture", seen["prompt"])
+
+    def test_video_review_asks_over_sampled_frames(self):
+        """End to end, with ffmpeg's own moving test source as the
+        clip: the review is asked over a sheet of frames the sampler
+        picked from across the clip, under the video scenario."""
+        from depthdriver.clip import have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        from depthdriver.clip import ffmpeg_path
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video")
+        kept = (self.base / "smoke-artifacts" / artifacts_mod.case_key(case.id)
+                / "latest" / "out.mp4")
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(kept)], check=True)
+        seen = {}
+
+        def ask(picture, prompt):
+            seen["picture"], seen["prompt"] = picture, prompt
+            return self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertTrue(seen["picture"].name.endswith("-sheet.png"))
+        self.assertIn("frames sampled from across the finished clip", seen["prompt"])
+
+    def test_a_video_review_that_cannot_sample_is_an_error_and_stays_owed(self):
+        """Sampling needs ffmpeg; without it the review could not run —
+        an error about the review step, recorded as such, with the
+        case still owed. Never a silent pass."""
+        from unittest import mock
+
+        from depthdriver.clip import NeedsFFmpeg
+
+        case = self.cases["workflow:wan2.2-ti2v-5b"]
+        self._record(case.id, verdict="unjudged", artifacts="video")
+        with mock.patch("depthdriver.clip.probe", return_value={"format": {"duration": "2.0"}}), \
+                mock.patch("depthdriver.clip.edit.frames",
+                           side_effect=NeedsFFmpeg("ffmpeg is not installed")):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry)
         self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
 
     # -- references: recorded inputs win; fixtures fill the gap
@@ -3108,6 +3469,143 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(broken._run_one_review(case))
         self.assertIn(case.id, broken.session_review_failed)
         self.assertNotIn(case.id, [c.id for c in broken.review_owed_cases()])
+
+
+class MediaTests(unittest.TestCase):
+    """The pictures the review step makes of non-picture results
+    (the smoke media module): clay renders of a known body, the frame-diff
+    sampler's picking, the drawn sound of a tone and of silence."""
+
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.base = Path(self.td.name)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def _two_box_glb(self) -> Path:
+        """A tall body with a smaller block stuck on its right side:
+        asymmetric, so its views cannot all read the same."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        def box(cx, cy, cz, sx, sy, sz):
+            x0, x1 = cx - sx / 2, cx + sx / 2
+            y0, y1 = cy - sy / 2, cy + sy / 2
+            z0, z1 = cz - sz / 2, cz + sz / 2
+            v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+                 (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+            f = [(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6), (0, 4, 1), (1, 4, 5),
+                 (1, 5, 2), (2, 5, 6), (2, 6, 3), (3, 6, 7), (3, 7, 0), (0, 7, 4)]
+            return v, f
+
+        v1, f1 = box(0, 1.0, 0, 0.6, 2.0, 0.4)
+        v2, f2 = box(0.55, 1.4, 0, 0.5, 0.5, 0.4)
+        points = np.array(v1 + v2, dtype=np.float64)
+        faces = np.array(f1 + [(a + 8, b + 8, c + 8) for a, b, c in f2], dtype=np.int64)
+        return glb.write_glb(self.base / "body.glb", points, faces)
+
+    def test_clay_views_of_a_known_body(self):
+        import numpy as np
+
+        views = media_mod.mesh_views(self._two_box_glb(), self.base / "views")
+        self.assertEqual([c for _p, c in views],
+                         ["the mesh from the front", "the mesh from the left",
+                          "the mesh from the back", "the mesh from above"])
+        arrays = []
+        for path, _c in views:
+            with Image.open(path) as im:
+                self.assertEqual(im.size, (512, 512))
+                arrays.append(np.asarray(im.convert("L"), dtype=float))
+            self.assertGreater(arrays[-1].std(), 1.0)  # a body, not a blank field
+        # the asymmetric body reads differently from the front and the side
+        self.assertGreater(float(np.abs(arrays[0] - arrays[1]).mean()), 1.0)
+
+    def test_clay_views_of_an_unloadable_mesh_are_none(self):
+        bad = self.base / "bad.glb"
+        bad.write_bytes(b"this is not a glb")
+        self.assertEqual(media_mod.mesh_views(bad, self.base / "views"), [])
+
+    def test_pick_frames_drops_the_still_stretch(self):
+        import numpy as np
+
+        base = np.zeros((48, 48), dtype=np.float32)
+        sigs = [base.copy() for _ in range(5)]
+        for i in range(5, 12):
+            s = base.copy()
+            s[10:30, 5 + i:15 + i] = 200.0
+            sigs.append(s)
+        picked = media_mod.pick_frames(sigs, max_frames=12)
+        # the four still duplicates after the first are dropped; every
+        # moved frame is a survivor
+        self.assertEqual(picked, [0, 5, 6, 7, 8, 9, 10, 11])
+
+    def test_pick_frames_thins_evenly_and_keeps_the_ends(self):
+        import numpy as np
+
+        sigs = []
+        for i in range(20):
+            s = np.zeros((48, 48), dtype=np.float32)
+            s[:, :i + 1] = 200.0
+            sigs.append(s)
+        picked = media_mod.pick_frames(sigs, max_frames=5)
+        self.assertEqual(len(picked), 5)
+        self.assertEqual(picked[0], 0)
+        self.assertEqual(picked[-1], 19)
+        gaps = [b - a for a, b in zip(picked, picked[1:])]
+        self.assertLessEqual(max(gaps) - min(gaps), 1)
+
+    def test_drawn_sound_shows_a_tone_and_flat_silence(self):
+        import numpy as np
+
+        tone = media_mod.audio_picture(_tone_wav(self.base / "tone.wav"),
+                                       self.base / "tone.png")
+        silent_wav = self.base / "silent.wav"
+        import wave as wave_mod
+
+        with wave_mod.open(str(silent_wav), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(22050)
+            w.writeframes(b"\x00\x00" * 11025)
+        silence = media_mod.audio_picture(silent_wav, self.base / "silence.png")
+        for path in (tone, silence):
+            with Image.open(path) as im:
+                self.assertEqual(im.size, (1024, 640))
+        with Image.open(tone) as im:
+            tone_arr = np.asarray(im.convert("L"), dtype=float)
+        with Image.open(silence) as im:
+            sil_arr = np.asarray(im.convert("L"), dtype=float)
+        # the waveform band (rows 52..300): the tone fills it, the
+        # silence leaves it flat — the gross fault the picture exists
+        # to show
+        self.assertGreater(tone_arr[52:300].std(), sil_arr[52:300].std() + 5)
+        # and the spectrogram band: absolute levels, so the tone draws
+        # its pitch dark somewhere while the silence stays white
+        # throughout — a low tone on a full-range axis is a thin band,
+        # so this reads the darkest pixel, not the band's mean
+        self.assertLess(tone_arr[348:612].min(), 128)
+        self.assertEqual(sil_arr[348:612].min(), 255)
+
+    def test_video_frames_sample_a_moving_clip(self):
+        from depthdriver.clip import ffmpeg_path, have_ffmpeg
+
+        if not have_ffmpeg():
+            self.skipTest("ffmpeg not installed")
+        import subprocess
+
+        clip = self.base / "clip.mp4"
+        subprocess.run([ffmpeg_path(), "-hide_banner", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=duration=2:size=128x128:rate=10",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)], check=True)
+        frames = media_mod.video_frames(clip, self.base / "frames")
+        self.assertGreaterEqual(len(frames), 2)
+        self.assertLessEqual(len(frames), 6)
+        for path, caption in frames:
+            self.assertTrue(path.is_file())
+            self.assertIn("seconds into the clip", caption)
+        self.assertIn("0.0 seconds", frames[0][1])
 
 
 if __name__ == "__main__":

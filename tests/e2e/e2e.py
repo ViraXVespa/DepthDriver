@@ -1632,8 +1632,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # expand the member first, the way a person reading the
             # review has, or the review fold is not on show to open.
             row.evaluate("el => el.querySelectorAll('details.smoke-member').forEach(d => { d.open = true; })")
-            fold = row.locator("details", has_text="VL review — flagged for a recheck")
-            fold.locator("summary").click()
+            row.locator("summary", has_text="VL review — flagged for a recheck").click()
             text = row.inner_text()
             assert "Does the result look correct?" in text, "the review's questions are not on the row"
             assert "The bottle is completely black, not red glass." in text, \

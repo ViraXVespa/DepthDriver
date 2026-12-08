@@ -41,9 +41,10 @@ per failed review: re-reviewing the same run adds no second note.
 
 Scheduling treats reviews as the lowest-priority owed work: a case is
 review-owed when its freshest run is fresh, judged, has its prompt on
-record, kept at least one picture, and carries no review of that run.
+record, kept the result its judge produced (a picture, a mesh, a
+video, a sound), and carries no review of that run.
 The programmatic picture operations are not generation results — their
-checkers judge exactly — and are skipped as plainly as audio.
+checkers judge exactly — and are skipped as plainly as ever.
 In the watch, generation is worked through first and reviews only run
 when nothing is owed there; a manual `dd smoke` reviews what it just
 generated, and `dd smoke --review` runs only this step.
@@ -52,6 +53,17 @@ The shipped review workflow takes one picture per ask, so the step
 composes a run's results and references into one numbered contact
 sheet — the model sees everything at once, and the prompt's
 attachment numbers are the sheet's panel numbers, results first.
+
+Results that are not pictures reach the model as pictures made of
+them (the smoke media module): a mesh as clay renders from four sides, a
+video as frames sampled by difference across the clip, a sound as a
+drawing of itself — waveform over spectrogram. Each medium's
+scenario says what the sheet shows and what success looks like in
+it, and each case's notProven carries the limit in plain words: the
+clay shows shape, not surface; sampled frames span the movement
+without showing the motion between them; the drawn sound shows
+gross faults — silence, clipping, a stub — and cannot say whether
+the sound matches what was asked, because the model cannot listen.
 """
 from __future__ import annotations
 
@@ -69,6 +81,7 @@ from . import artifacts as artifacts_mod
 from . import cases as cases_mod
 from . import fixtures as fixtures_mod
 from . import ledger as ledger_mod
+from . import media as media_mod
 from . import notes as notes_mod
 from . import verdicts as verdicts_mod
 
@@ -373,33 +386,46 @@ def summary_verdict(text: str | None) -> bool | None:
 
 # ---- owed-ness ----------------------------------------------------------------------------
 
-# The judges whose output is a generated picture — the results this
+# The judges whose output is a generation result — the results this
 # step exists for. The programmatic picture operations (the img
 # judges: pixel, palette, majority, unfake, lone, outline, shades,
 # normal, frame, check, correct) are judged exactly by their own
 # checkers against exact expectations; they are not generation
-# results, and the review step skips them as plainly as it skips
-# audio. ("card" and "mask" name the repaint and segmentation judges
-# on their own branches; a case carrying one is a generation result.
+# results, and the review step skips them as plainly as ever.
+# ("card" and "mask" name the repaint and segmentation judges on
+# their own branches; a case carrying one is a generation result.
 # "preview" is a generation result of a different kind: the sheet it
 # composes out of two generated pictures, judged as a picture.
 # "denoise" is a model workflow's picture, not a programmatic op: its
 # checker measures the card's flat-area noise exactly, but the picture
-# itself is a model's rendering and gets the VL look like the rest.)
+# itself is a model's rendering and gets the VL look like the rest.
+# "mesh", "video" and "audio" are generation results in other media:
+# the step reviews them through the pictures the media module makes of them —
+# clay renders, sampled frames, the drawn sound.)
 REVIEWABLE_JUDGES = {"picture", "tile", "wang", "guide", "strip", "anim", "card", "mask", "preview",
-                     "denoise"}
+                     "denoise", "mesh", "video", "audio"}
+
+# The kept-artifact kind each judge's run must have kept for the step
+# to have something to show the model. The picture judges keep
+# pictures; the media judges keep their own kind.
+_KEPT_KIND = {"mesh": "mesh", "video": "video", "audio": "sound"}
+
+
+def kept_kind(case) -> str:
+    """The artifact kind a case's run keeps for its judge."""
+    return _KEPT_KIND.get(case.judge, "image")
 
 
 def review_owed(case, doc: dict, *, force: bool = False) -> bool:
     """A case is owed a review when its freshest run could be reviewed
     and has not been: the run is fresh (the case's own fingerprint),
-    judged, has its prompt on record, and kept at least one picture —
-    and no review of that run is on the entry. A declared skip is never
-    owed; a run that recorded no prompt is owed a generation redo
-    first, and that redo is what gets reviewed. `force` (a manual
-    `dd smoke --review --force`) also counts a run that already carries
-    its review: re-asking after the review step itself changed — its
-    sheet, its words — is the point of forcing."""
+    judged, has its prompt on record, and kept the result its judge
+    produced — and no review of that run is on the entry. A declared
+    skip is never owed; a run that recorded no prompt is owed a
+    generation redo first, and that redo is what gets reviewed.
+    `force` (a manual `dd smoke --review --force`) also counts a run
+    that already carries its review: re-asking after the review step
+    itself changed — its sheet, its words — is the point of forcing."""
     if case.skip:
         return False
     if case.judge not in REVIEWABLE_JUDGES:
@@ -413,7 +439,7 @@ def review_owed(case, doc: dict, *, force: bool = False) -> bool:
         return False
     if not isinstance(entry.get("request"), dict):
         return False
-    if not any(ref.get("kind") == "image" for ref in entry.get("artifacts") or []):
+    if not any(ref.get("kind") == kept_kind(case) for ref in entry.get("artifacts") or []):
         return False
     if force:
         return True
@@ -450,22 +476,73 @@ def _reviewer(game) -> tuple[str | None, str | None]:
     return row["id"], (files[0] if files else None)
 
 
+def _kept_result(case, entry: dict, ledger_file: Path | None) -> Path | None:
+    """The kept result file of the kind this case's judge produces —
+    the mesh, the video, the sound — or None when it is not on record
+    or the file is gone (a person may clean the store by hand)."""
+    for ref in entry.get("artifacts") or []:
+        if ref.get("kind") == kept_kind(case):
+            return artifacts_mod.locate(ref, ledger_file)
+    return None
+
+
+def result_panels(case, entry: dict, *, sheet_dir: Path,
+                  ledger_file: Path | None = None) -> tuple[list[Path], list[str]] | None:
+    """A run's results as the review shows them: (panel files, panel
+    captions). A picture case's panels are its kept pictures; a media
+    case's are the pictures the media module makes of its kept result — clay
+    renders of the mesh, frames sampled across the video, the sound
+    drawn as a waveform over a spectrogram. None when the run kept
+    nothing the step can show: no result on record, the file gone, or
+    a mesh that no longer loads (its machine judge already failed it
+    on exactly that). A video whose frames cannot be sampled and a
+    sound that cannot be decoded raise instead — the phase records
+    the review as one that could not run, and the case stays owed."""
+    if case.judge == "mesh":
+        source = _kept_result(case, entry, ledger_file)
+        if source is None:
+            return None
+        views = media_mod.mesh_views(source, sheet_dir / "mesh")
+        if not views:
+            return None
+        return [p for p, _c in views], [f"RESULT — {c}" for _p, c in views]
+    if case.judge == "video":
+        source = _kept_result(case, entry, ledger_file)
+        if source is None:
+            return None
+        frames = media_mod.video_frames(source, sheet_dir / "video")
+        if not frames:
+            return None
+        return [p for p, _c in frames], [f"RESULT — {c}" for _p, c in frames]
+    if case.judge == "audio":
+        source = _kept_result(case, entry, ledger_file)
+        if source is None:
+            return None
+        picture = media_mod.audio_picture(source, sheet_dir / "audio.png")
+        return [picture], ["RESULT — the sound, drawn as a waveform over a spectrogram"]
+    images = result_images(entry, ledger_file)
+    if not images:
+        return None
+    return images, ["RESULT"] * len(images)
+
+
 def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
                  fixture_paths: dict | None = None, ledger_file: Path | None = None,
                  workflow: str | None = None, model: str | None = None) -> dict | None:
     """Review one case's freshest run. Returns the review record, or
-    None when the run kept no pictures to review. The caller records
-    the review and raises any flag; this only asks and parses."""
-    images = result_images(entry, ledger_file)
-    if not images:
+    None when the run kept nothing the step can show. The caller
+    records the review and raises any flag; this only asks and parses."""
+    shown = result_panels(case, entry, sheet_dir=sheet_dir, ledger_file=ledger_file)
+    if shown is None:
         return None
+    images, result_captions = shown
     references = reference_images(case, entry, ledger_file=ledger_file,
                                   fixture_paths=fixture_paths)
     panels = images + [path for path, _desc in references]
     if len(panels) == 1:
         picture = panels[0]
     else:
-        captions = (["RESULT"] * len(images)
+        captions = (result_captions
                     + [f"REFERENCE — {desc.rstrip('.')}" for _path, desc in references])
         picture = build_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png",
                               captions=captions)
@@ -608,7 +685,7 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 continue
             if review is None:
                 results.append({"case": case.id, "outcome": "not-reviewable"})
-                progress(f"skip {case.id} — its kept results hold no picture to review")
+                progress(f"skip {case.id} — its kept results hold nothing the review can show")
                 continue
             record_review(case.id, review, ledger_file)
             note = flag_review(case, entry, review, notes_file=notes_path)
