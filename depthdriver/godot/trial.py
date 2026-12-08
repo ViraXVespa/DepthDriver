@@ -1,0 +1,324 @@
+"""The trial path: DepthDriver inside a game that is not built on it.
+
+`dd godot testbed` places the testbed in a Godot project; the trial
+goes one step further for a person who has not adopted DepthDriver
+at all. `dd godot trial --into <project>` builds ONE folder in the
+project (dd_trial/ by default) holding everything the trial needs:
+
+- the testbed, placed by its own setup step (deliver.py);
+- the trial kit — a pre-wired scene that stages the trial subjects
+  and assembles the paperdoll, plus a headless check scene;
+- a small, real DepthDriver game (game/) with a handful of generic
+  subjects whose practice pictures are drawn by the step
+  (trial_art.py), already approved and exported;
+- the export of that game, and its art laid out the way the
+  testbed reads it (art/<type>/<id>/front.png, layer-<slot>.png).
+
+Nothing lands outside that folder: the host project gets no
+DepthDriver store, no types, no config of its own, and removing
+the trial is deleting the folder. The trial game is a genuine DD
+game in miniature, so the loop a person tries is the real one:
+open the studio on game/, change something, re-run this command
+(the export and art refresh; the game itself is never rebuilt),
+run the scene again.
+
+Re-running is careful the way the testbed step is: placed files
+are hash-tracked (two manifests — the testbed's and the kit's),
+hand edits are refused rather than overwritten, and a trial game
+that already exists is left exactly as its owner left it.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from depthdriver import CONFIG_NAME, PKG_DIR
+from depthdriver.godot import deliver as _deliver
+
+TRIAL_SOURCE = PKG_DIR / "godot" / "trial"
+DEFAULT_DEST = "dd_trial"
+GAME_NAME = "DepthDriver Trial"
+TRIAL_TYPES = ["character", "customization", "enemy"]
+KIT_MANIFEST = ".dd-trial.json"
+KIT_SCHEMA = "dd.trial-kit/1"
+TRIAL_JSON = "trial.json"
+TRIAL_SCHEMA = "dd.trial/1"
+
+# The trial cast: generic subjects in the sample's shapes (a hero,
+# two worn pieces, a slime), so the stage and the paperdoll both
+# have something to show the moment the folder lands. "step" is the
+# step each subject's picture belongs to in its type's flow;
+# "steps_done" are the steps the builder genuinely completes.
+CAST = [
+    {"id": "trial-hero", "type": "character", "name": "Trial Hero", "step": "portrait",
+     "steps_done": ["details", "portrait"],
+     "summary": "The trial's hero: a plain figure to stand on the stage and wear the pieces."},
+    {"id": "trial-red-hair", "type": "customization", "name": "Trial Red Hair", "step": "details",
+     "steps_done": ["details"], "slot": "hair",
+     "summary": "A hair piece for the hero's paperdoll, drawn full-canvas as layer art."},
+    {"id": "trial-cape", "type": "customization", "name": "Trial Cape", "step": "details",
+     "steps_done": ["details"], "slot": "cape",
+     "summary": "A cape piece for the hero's paperdoll, drawn full-canvas as layer art."},
+    {"id": "trial-slime", "type": "enemy", "name": "Trial Slime", "step": "model",
+     "steps_done": ["details"],
+     "summary": "The trial's enemy: a plain slime to stand on the stage.",
+     "stats": {"hp": 3}},
+]
+HERO_ID = "trial-hero"
+PAPERDOLL = [{"slot": "cape", "layer": -1, "x": 0, "y": 2, "scale": 1, "rotation": 0},
+             {"slot": "hair", "layer": 2, "x": 0, "y": -4, "scale": 1, "rotation": 0}]
+
+
+def _choices() -> dict[str, str]:
+    return {c["slot"]: c["id"] for c in CAST if c.get("slot")}
+
+
+def _init_game(game_dir: Path) -> None:
+    """Copy the starter template into game_dir the way `dd init` does,
+    limited to the trial's types, with the game's name set."""
+    from depthdriver.cli.main import TEMPLATE_DIR
+
+    types = list(TRIAL_TYPES)
+    for src in sorted(TEMPLATE_DIR.rglob("*")):
+        if src.is_dir():
+            continue
+        rel = src.relative_to(TEMPLATE_DIR)
+        if rel.parts[:2] == ("depthdriver", "types") and src.stem not in types:
+            continue
+        if rel.parts[:2] == ("depthdriver", "recipes") and rel.parts[2] not in types:
+            continue
+        out = game_dir / rel
+        if out.exists():
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        text = src.read_text(encoding="utf-8")
+        if rel.as_posix() == CONFIG_NAME:
+            text = text.replace("{name}", GAME_NAME)
+            text = re.sub(r"^order = .*$", "order = " + json.dumps(types),
+                          text, count=1, flags=re.M)
+            # Drop the style sections of types this init did not pick,
+            # whatever their shape (the same rule as `dd init`).
+            text = re.sub(r"\[style\.types\.([a-z0-9_-]+)\]\n(?:(?:[a-z_]+ = .*|#.*)\n)+\n",
+                          lambda m: m.group(0) if m.group(1) in types else "", text)
+        out.write_text(text, encoding="utf-8")
+    _trim_relations(game_dir, types)
+
+
+def _trim_relations(game_dir: Path, types: list[str]) -> None:
+    """Drop copied relations that name types the trial did not pick.
+
+    A subset init copies the template's relations.yaml whole (the
+    standing wart `dd init` has too), and a relation naming an absent
+    type is a check problem — the trial promises a game that checks
+    clean, so its relations are filtered to the picked types. With
+    the trial's types none of the template's relations survive; the
+    file is rewritten with the reason on it, in the template's own
+    flow style.
+    """
+    from depthdriver import yamlio
+
+    path = game_dir / "depthdriver" / "relations.yaml"
+    if not path.is_file():
+        return
+    doc = yamlio.load(path)
+    relations = doc.get("relations") if isinstance(doc, dict) else None
+    if not isinstance(relations, list):
+        return
+    picked = set(types)
+    kept = [r for r in relations if isinstance(r, dict)
+            and set(r.get("from") or []) <= picked and set(r.get("to") or []) <= picked]
+    if len(kept) == len(relations):
+        return
+    lines = ["# Typed links for this game. A link is stored once, on the `from` record; "
+             "the inverse is computed when reading.",
+             "# The trial's relations were trimmed to its types when the trial was built: "
+             "the starter template's",
+             "# relations name types the trial did not pick, and a relation naming an absent "
+             "type is a check problem.",
+             "# Add relations here as the game grows; `dd check` validates this file.",
+             "schema: dd.relations/1"]
+    if not kept:
+        lines.append("relations: []")
+    else:
+        lines.append("relations:")
+        for r in kept:
+            lines.append("- {id: %s, from: [%s], to: [%s], inverse: %s}"
+                         % (r["id"], ", ".join(r.get("from") or []),
+                            ", ".join(r.get("to") or []), r.get("inverse", "")))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _build_game(game_dir: Path) -> list[str]:
+    """Create the trial game and its cast; returns the subject ids."""
+    from depthdriver.config.load import load_game
+    from depthdriver.core.store import Layout, Store, now
+    from depthdriver.data import write_data_export
+    from depthdriver.godot import trial_art
+
+    _init_game(game_dir)
+    game = load_game(game_dir)
+    if game.problems:
+        raise ValueError("the trial game does not load: " + "; ".join(game.problems))
+    store = Store(game, Layout.real(game))
+    stamp = now()
+    try:
+        for spec in CAST:
+            doc = store.create(spec["type"], spec["name"], spec["id"])
+            doc["sections"]["details"]["data"] = {"summary": spec["summary"]}
+            if spec["id"] == HERO_ID:
+                doc["sections"]["equipment"]["data"] = {"paperdoll": [dict(r) for r in PAPERDOLL]}
+            if spec.get("stats"):
+                doc["sections"]["stats"]["data"] = dict(spec["stats"])
+            folder = store.lay.subjects / spec["type"] / spec["id"]
+            folder.mkdir(parents=True, exist_ok=True)
+            png = folder / "front.png"
+            png.write_bytes(trial_art.PICTURES[spec["id"]])
+            rel = png.resolve().relative_to(game.root.resolve()).as_posix()
+            doc["studio"] = {
+                "schema": "dd.studio/1",
+                "stills": [{"path": rel, "cmd": "trial", "job": "godot-trial", "at": stamp,
+                            "simulated": False, "step": spec["step"], "kind": "still",
+                            "state": "approved", "args": {"trial": True}}],
+                "approvals": {rel: {"state": "approved", "kept": rel}},
+                "history": [{"job": "godot-trial", "cmd": "trial", "at": stamp, "status": "done"}],
+                "steps": {s: {"done_at": stamp} for s in spec["steps_done"]},
+                "overrides": {},
+            }
+            store.save(doc, propagate=False)
+        for spec in CAST:
+            store.export(spec["id"])
+        write_data_export(store)
+    finally:
+        store.close()
+    return [c["id"] for c in CAST]
+
+
+def _approved_picture(game, doc: dict) -> Path | None:
+    """The file of a subject's newest approved picture, or None."""
+    ui = doc.get("studio") or {}
+    approvals = ui.get("approvals") or {}
+    best: tuple[str, Path] | None = None
+    for row in ui.get("stills") or []:
+        if not isinstance(row, dict) or not row.get("path"):
+            continue
+        appr = approvals.get(row["path"]) or {}
+        if appr.get("state") == "approved" and appr.get("kept"):
+            cand = (str(row.get("at") or ""), game.root / str(appr["kept"]))
+            if best is None or cand[0] >= best[0]:
+                best = cand
+    return best[1] if best else None
+
+
+def _refresh(game_dir: Path, dest: Path) -> dict:
+    """Re-export the trial game's subjects and re-lay their art under
+    dest/art/. The game itself is never touched beyond its export —
+    this is the loop after a studio session. A subject that will not
+    export (a redo flag, say) is noted and keeps its last export."""
+    from depthdriver.config.load import load_game
+    from depthdriver.core.store import Layout, Store
+    from depthdriver.data import write_data_export
+
+    game = load_game(game_dir)
+    if game.problems:
+        raise ValueError("the trial game does not load: " + "; ".join(game.problems))
+    store = Store(game, Layout.real(game))
+    out: dict = {"subjects": [], "art": [], "notes": []}
+    try:
+        for row in store.list_subjects():
+            sid = row["id"]
+            try:
+                store.export(sid)
+            except ValueError as exc:
+                out["notes"].append(f"{sid}: not re-exported ({exc}); its last export stands")
+                continue
+            out["subjects"].append(sid)
+        try:
+            write_data_export(store)
+        except ValueError as exc:
+            out["notes"].append(f"the data export was not rewritten ({exc})")
+        art_root = dest / "art"
+        types: dict[str, str] = {}
+        for sid in out["subjects"]:
+            doc = store.load(sid)
+            types[sid] = doc["type"]
+            src = _approved_picture(game, doc)
+            if src is None or not src.is_file():
+                out["notes"].append(f"{sid}: no approved picture to lay out as art yet")
+                continue
+            target = art_root / doc["type"] / sid / "front.png"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            _copy_picture(src, target)
+            out["art"].append(target.relative_to(dest).as_posix())
+        trial_doc = _read_trial_json(dest)
+        for slot, piece_id in (trial_doc.get("choices") or {}).items():
+            front = art_root / (types.get(piece_id) or "") / piece_id / "front.png"
+            if not front.is_file():
+                continue
+            layer = front.with_name(f"layer-{slot}.png")
+            layer.write_bytes(front.read_bytes())
+            out["art"].append(layer.relative_to(dest).as_posix())
+    finally:
+        store.close()
+    return out
+
+
+def _copy_picture(src: Path, target: Path) -> None:
+    try:
+        from PIL import Image
+
+        with Image.open(src) as im:
+            im.convert("RGBA").save(target)
+    except Exception:
+        target.write_bytes(src.read_bytes())
+
+
+def _read_trial_json(dest: Path) -> dict:
+    path = dest / TRIAL_JSON
+    if not path.is_file():
+        return {}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _write_trial_json(dest: Path, subject_ids: list[str]) -> None:
+    doc = {"schema": TRIAL_SCHEMA, "hero": HERO_ID,
+           "choices": {s: p for s, p in _choices().items() if p in subject_ids}}
+    (dest / TRIAL_JSON).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n",
+                                   encoding="utf-8")
+
+
+def build_trial(into: Path, dest_name: str = DEFAULT_DEST, *, link: bool = False,
+                force: bool = False) -> dict:
+    """Build (or refresh) the trial in <into>/<dest_name> and report.
+
+    The report groups: testbed and kit (the two deliver reports),
+    game_built (True only when this run created the trial game),
+    subjects (the ids exported by the refresh), art (the art files
+    laid out, trial-relative), notes, refused (both steps' refusals
+    together) and ok (False when anything was refused).
+    """
+    into = Path(into)
+    if not into.is_dir():
+        raise ValueError(f"no such folder: {into} — give the Godot project's folder")
+    dest = into / dest_name
+    testbed = _deliver.deliver(into, dest_name, link=link, force=force)
+    kit = _deliver.deliver(into, dest_name, link=link, force=force, source=TRIAL_SOURCE,
+                           manifest_name=KIT_MANIFEST, manifest_schema=KIT_SCHEMA)
+    game_dir = dest / "game"
+    built = False
+    if not (game_dir / CONFIG_NAME).is_file():
+        _build_game(game_dir)
+        built = True
+        _write_trial_json(dest, [c["id"] for c in CAST])
+    refreshed = _refresh(game_dir, dest)
+    if not (dest / TRIAL_JSON).is_file():
+        _write_trial_json(dest, refreshed["subjects"])
+    refused = testbed["refused"] + kit["refused"]
+    return {"dest": str(dest), "testbed": testbed, "kit": kit, "game_built": built,
+            "subjects": refreshed["subjects"], "art": refreshed["art"],
+            "notes": testbed["notes"] + kit["notes"] + refreshed["notes"],
+            "refused": refused, "ok": not refused}
