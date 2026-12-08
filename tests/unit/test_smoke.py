@@ -153,17 +153,20 @@ class DerivationTests(unittest.TestCase):
         and is refused (409), the self-conflict #464 fixed in i2v: the
         case declares no setup at all, because the walk already leaves
         the approved front still its handler seeds from. Every case's
-        setups must name the case's own step; action:cutout is the one
-        known exception, filed as #472 — when it is fixed, its line
-        comes out of the exception set."""
-        known = {"action:cutout"}
+        setups must name the case's own step. action:cutout carried the
+        identical setup and stood as the one known exception while #472
+        was open; it is fixed — its setup is gone, there are no
+        exceptions left, and derivation itself now refuses an off-step
+        setup (cases.py), so the next case written that way fails at
+        derivation instead of 200+ seconds into a live run."""
         for case in self.cases:
-            if case.kind != "action" or case.id in known:
+            if case.kind != "action":
                 continue
             for setup in case.run["setup"]:
                 self.assertEqual(setup.get("step") or case.run["step"],
                                  case.run["step"], case.id)
         self.assertEqual(self.by_id["action:i2v"].run["setup"], [])
+        self.assertEqual(self.by_id["action:cutout"].run["setup"], [])
 
     def test_declared_size_and_skip(self):
         self.assertEqual(self.by_id["workflow:tile-seamless"].run["size"], (256, 256))
@@ -1511,8 +1514,8 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly twice since, deliberately, and each
-    move is recorded here rather than smoothed over. The first was the
+    The pins have moved exactly three times since, deliberately, and
+    each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
     its action's catalog row, the recipe and type template files it
@@ -1534,6 +1537,27 @@ class TerritoryCaseTests(unittest.TestCase):
     holds under the old one — the 409 fail itself — reads stale and is
     owed the re-run that proves the fix. The old value is kept below
     as PRE_464_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The third move is the same fix on the one other case that carried
+    the defect: action:cutout (issue #472). Its declaration lost the
+    identical setup — generate a still on the body step, approve it as
+    front — which could never run for the same reason: setups run
+    after the walk, and the walk finishes the body step on its way to
+    the animation step. There the 409 stayed latent rather than
+    observed: the case records an earlier walk finding on its way in,
+    so its runs never reached the setup; i2v's live failure
+    demonstrates the mechanism, and the code path proves the rest. The
+    _cutout handler reads the subject's approved still — front first,
+    then side, then back, then any still — which the walk already
+    leaves behind (its _make_mesh approves the front still before the
+    body step can finish), so the setup was redundant as well as
+    conflicting. Only cutout's fingerprint moved; the entry the laptop
+    holds under the old one reads stale and is owed the re-run that
+    proves the fix. The old value is kept below as
+    PRE_472_ACTION_FINGERPRINTS so that read is pinned too. With this
+    fix, derivation itself refuses an action case whose setup names a
+    step other than the case's own, so a fourth move of this kind
+    cannot be written.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -1607,7 +1631,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:preview': '83b9c2c82fcdc6c4',
         'action:smooth': '7521b86cd81075fe',
         'action:flatanim': 'e6263b64825c8627',
-        'action:cutout': '332fcc2c16cf0ff8',
+        'action:cutout': 'c81097ae8685a431',
         'action:i2v': '5c37927ba2d541d8',
         'action:pixel': '4217432b950d1b38',
         'action:frame': '3024faea9411eb7e',
@@ -1629,6 +1653,16 @@ class TerritoryCaseTests(unittest.TestCase):
     # owed the re-run that proves the fix (see the class docstring).
     PRE_464_ACTION_FINGERPRINTS = {
         'action:i2v': '6dc55a25b9d434ee',
+    }
+
+    # The fingerprint action:cutout carried until the #472 fix removed
+    # its self-conflicting setup — the same defect as i2v's #464, there
+    # latent behind the walk finding the case records on its way in:
+    # an entry the laptop recorded under it reads stale under the new
+    # derivation and is owed the re-run that proves the fix (see the
+    # class docstring).
+    PRE_472_ACTION_FINGERPRINTS = {
+        'action:cutout': '332fcc2c16cf0ff8',
     }
 
     def setUp(self):
@@ -1761,6 +1795,21 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:i2v"], "stale")
 
+    def test_the_cutout_entry_recorded_before_the_472_fix_reads_stale(self):
+        """The same designed read for cutout's move: the laptop's
+        action:cutout entry — the walk finding its runs record on
+        their way in, under the declaration whose setup could never
+        have run — was recorded under the pre-#472 fingerprint, so
+        under the new derivation it reads stale and the case is owed
+        the re-run that proves the fix, rather than the old state
+        standing."""
+        old = self.PRE_472_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:cutout": self._entry(old["action:cutout"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:cutout"], "stale")
+
     def test_territory_rows_carry_notes_and_flags(self):
         notes_doc = {"schema": "dd.smoke-notes/1", "cases": {self.PIECE_ID: [
             {"id": "n1", "at": "2026-12-07T01:00:00-06:00", "by": None,
@@ -1788,6 +1837,29 @@ class TerritoryCaseTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 cases_mod.derive_cases()
         self.assertIn(self.PIECE_ID, str(caught.exception))
+
+    def test_a_setup_on_another_step_is_refused(self):
+        """A setup naming a step other than the case's own can never
+        run: setups run after the walk to the case's own step, and the
+        walk finishes every earlier step, so the setup's job would be
+        refused by the step lock — the self-conflict #464 fixed in i2v
+        and #472 in cutout. Derivation refuses the declaration, naming
+        the case and both steps, instead of the case failing 200+
+        seconds into a live run. The declaration below is cutout's old
+        shape, restored for the refusal."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "cutout", "type": "character", "step": "animation",
+             "args": {"parts": "back arm, torso, head, front arm"},
+             "setup": [{"run": "generate", "step": "body",
+                        "args": {"count": 1}, "approve": "front"}]},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn("action:cutout", str(caught.exception))
+        self.assertIn("body", str(caught.exception))
+        self.assertIn("animation", str(caught.exception))
 
 
 class CaselessWaveTests(unittest.TestCase):
@@ -2727,19 +2799,35 @@ class RunnerFakeTests(unittest.TestCase):
         ids = ("action:generate@decoration/art", "action:generate@projectile/art",
                "action:generate@resource/art", "action:generate@ui/art",
                "action:generate@biome/art")
-        # One call per case, the watch's shape: a call shares one
-        # scratch game, and every generate case names its subject
-        # "Smoke generate", so two in one call would collide on the
-        # name (a pre-existing runner limitation, not these cases').
+        # All five in one call, a sweep's shape: a call shares one
+        # scratch game, and the runner names each case's subject for
+        # the case (issue #469), so same-action cases no longer
+        # collide on the name.
+        outcome = self._run(*ids)
+        rows = {r["case"]: r for r in outcome["results"]}
         for cid in ids:
-            row = self._run(cid)["results"][0]
-            self.assertEqual(row["verdict"], "pass", row)
+            self.assertEqual(rows[cid]["verdict"], "pass", rows[cid])
         doc = ledger_mod.load(self.ledger_file)
         for cid in ids:
             self.assertEqual(doc["cases"][cid]["verdict"], "pass", cid)
         self.assertNotIn("action:generate", doc["cases"])
         entry = doc["cases"]["action:generate@decoration/art"]
         self.assertIn("barrel", entry["request"]["prompt"])
+
+    def test_same_action_cases_share_one_call(self):
+        """Two cases for one action in ONE run_cases call (issue #469):
+        the action's own case and its piece territory case. A call
+        shares one scratch game, and the runner used to name every
+        action case's subject "Smoke <action>", so the second case's
+        subject creation was refused as a duplicate and that case
+        failed. Both now run and ledger under their own ids."""
+        outcome = self._run("action:generate", "action:generate@customization/piece")
+        rows = {r["case"]: r for r in outcome["results"]}
+        for cid in ("action:generate", "action:generate@customization/piece"):
+            self.assertEqual(rows[cid]["verdict"], "pass", rows[cid])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["action:generate"]["verdict"], "pass")
+        self.assertEqual(doc["cases"]["action:generate@customization/piece"]["verdict"], "pass")
 
     def test_edit_case_records_the_card_it_was_given(self):
         outcome = self._run("workflow:qwen-int8-edit")

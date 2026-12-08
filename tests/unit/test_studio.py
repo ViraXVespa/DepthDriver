@@ -1705,6 +1705,35 @@ class Guards(unittest.TestCase):
         stills = [s for s in w.subject("hero")["stills"] if s.get("step") == "animation"]
         self.assertEqual(len(stills), 3)
 
+    def test_keyframes_never_picks_the_sheet(self):
+        # Issue #465: render_clip leaves the packed down-sheet.png in the clip
+        # folder beside the frames. The keyframes run must not read it as a
+        # frame: no pick may be the sheet itself.
+        from PIL import Image
+
+        from depthdriver.drivers import finish
+
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        folder = self._clip_frames(api, "walk")
+        frames = []
+        for i in range(4):
+            with Image.open(folder / f"down-{i:02d}.png") as im:
+                frames.append(im.convert("RGBA"))
+        sheet, _spec = finish.strip(frames)
+        sheet.save(folder / "down-sheet.png")
+        job = w.run("hero", "keyframes", "animation", {"clip": "walk"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual(len(job["result"]["added"]), 3)
+        self.assertTrue(all(0 <= i < 4 for i in job["result"]["picked"]), job)
+        sheet_bytes = (folder / "down-sheet.png").read_bytes()
+        for row in job["result"]["added"]:
+            self.assertNotEqual((self.root / row["path"]).read_bytes(), sheet_bytes, job)
+            with Image.open(self.root / row["path"]) as im:
+                self.assertEqual(im.size, (64, 64), job)
+
     def test_keyframes_refuses_without_frames(self):
         api = make_api(self.game, False)
         w = Walk(api, "real")
