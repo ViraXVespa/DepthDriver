@@ -121,3 +121,36 @@ class Keyframes(unittest.TestCase):
         self.assertEqual(A.pick_keyframes(frames), [0, 3, 2])
         with self.assertRaises(ValueError):
             A.pick_keyframes(frames[:2])
+
+    def test_pick_never_picks_the_sheet(self):
+        # Issue #465: a packed sheet read as a frame (8x a frame's width) used
+        # to be crowned the "most different" pick on a shape sentinel, so a
+        # keyframe artifact could be the whole source sheet. A sheet in the
+        # list must change nothing: the picks are the frames' own picks.
+        from depthdriver.drivers import finish
+
+        frames = []
+        for i in range(8):
+            im = Image.new("RGBA", (16, 16), (200, 190, 170, 255))
+            if i not in (1, 5):
+                im.paste((180, 60, 60, 255), (4 + (i % 3), 3, 8 + (i % 3), 13))
+            frames.append(im)
+        sheet, _spec = finish.strip(frames)
+        self.assertEqual(sheet.size, (128, 16))
+        picked = A.pick_keyframes(frames + [sheet])
+        self.assertEqual(picked, A.pick_keyframes(frames))
+        self.assertNotIn(8, picked)
+        sheet_bytes = sheet.tobytes()
+        for i in picked:
+            self.assertEqual(frames[i].size, (16, 16))
+            self.assertNotEqual(frames[i].tobytes(), sheet_bytes)
+
+    def test_pick_refuses_when_genuine_frames_run_short(self):
+        # Two frames and a sheet are not three frames: the sheet cannot make
+        # up the count.
+        from depthdriver.drivers import finish
+
+        frames = [Image.new("RGBA", (16, 16), (v, 0, 0, 255)) for v in (0, 200)]
+        sheet, _spec = finish.strip(frames * 4)
+        with self.assertRaises(ValueError):
+            A.pick_keyframes(frames + [sheet])
