@@ -650,6 +650,10 @@ function smokePage(d, onNotes) {
     cats.push(category("actions", "Studio actions", d.actions, d.skip_reasons || {}, !opened, onNotes));
     opened = true;
   }
+  if ((d.territory || []).length) {
+    cats.push(category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, onNotes));
+    opened = true;
+  }
   return h("div", {},
     h("div", { class: "card" },
       h("div", { class: "row between" }, h("b", {}, `${d.covered} of ${d.total} covered by a passing run`),
@@ -694,7 +698,8 @@ export async function smoke() {
   const updateCase = async (caseId) => {
     const res = await get("/smoke");
     if (!res.ok) return;
-    const fresh = [...res.data.workflows, ...res.data.actions].find((r) => r.case === caseId);
+    const fresh = [...res.data.workflows, ...res.data.actions, ...(res.data.territory || [])]
+      .find((r) => r.case === caseId);
     const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
     if (!fresh || !rowEl) return;
     const hadFocus = rowEl.contains(document.activeElement);

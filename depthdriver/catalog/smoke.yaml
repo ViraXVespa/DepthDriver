@@ -8,6 +8,10 @@
 #     a Wang run writes, the mesh keep rules) is never exercised by a workflow case, so these are
 #     declared by hand: the studio type and step to run on, the job args, any step data to set
 #     first, and any setup jobs (with `approve` for the picture a later job needs approved).
+#     The FIRST declaration for an action is the action's own case (id `action:<name>`); a later
+#     declaration for the same action is a territory case for another type/step, with the id
+#     `action:<name>@<type>/<step>` and a ledger entry of its own. Declare the action's own case
+#     first — moving it after a territory declaration would rename both.
 schema: dd.smoke/1
 workflows:
   tile-seamless: {size: [256, 256]}
@@ -31,6 +35,22 @@ actions:
     args: {}
     data:
       look: A single red glass potion bottle with a round body and a cork stopper.
+  # The first territory case: generate again, on the customization type's
+  # piece step — the case PR #329 had to land without, because case identity
+  # was one case per action and generate already had its own (on item/art
+  # above). Its id is action:generate@customization/piece. The piece step's
+  # own field is its notes, so the case's data names the piece it asks for
+  # there — the design's own example piece — the way the item cases name
+  # the bottle in their Look: the composed prompt a run records names a
+  # concrete thing, not the walk's field filler. (The walk fills the
+  # details step the way it fills every earlier step; the piece step is
+  # the one under test.)
+  - action: generate
+    type: customization
+    step: piece
+    args: {count: 1}
+    data:
+      notes: A straight nose, medium bridge, drawn to sit on the face's front view.
   # The variant action's own case: the test card at the SDXL edit
   # workflow's working size, asked for the one colour change the card
   # judge can hold a run to by name. `model:` names the workflow the
