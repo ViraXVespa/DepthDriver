@@ -241,6 +241,11 @@ actions:
     step: art
     offer: true
     inputs: {image: guide}
+  - action: material-maps
+    type: item
+    step: art
+    offer: true
+    inputs: {image: guide}
   # Correct patches a missed check's prompt fix into a copy of a saved
   # workflow: the seeded review names the starter checks' `magenta` miss
   # (role `isolated`), and the setup's approved generation satisfies the

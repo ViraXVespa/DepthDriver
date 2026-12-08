@@ -1499,10 +1499,11 @@ class Backend:
             out.append(row)
         by_path = {r["path"]: r for r in out}
         for row in out:
-            if not row["view"] and row.get("cmd") == "normal-map":
-                # A normal map is made from one picture and belongs to that
-                # picture's view — its own file name carries no view, so
-                # without this the picture page demands a label it has already.
+            if not row["view"] and row.get("cmd") in ("normal-map", "material-maps"):
+                # A normal map (and each of its material-map companions) is made
+                # from one picture and belongs to that picture's view — its own
+                # file name carries no view, so without this the picture page
+                # demands a label it has already.
                 source = by_path.get((row.get("args") or {}).get("image"))
                 if source is not None and source.get("view"):
                     row["view"] = source["view"]
@@ -1768,6 +1769,8 @@ class Backend:
             return lambda job: self._palette_snap(job, subject_id, args)
         if cmd == "normal-map":
             return lambda job: self._normal_map(job, subject_id, args)
+        if cmd == "material-maps":
+            return lambda job: self._material_maps(job, subject_id, args)
         if cmd == "unfake":
             return lambda job: self._unfake(job, subject_id, args)
         if cmd == "majority-vote":
@@ -2508,6 +2511,62 @@ class Backend:
         job.emit("log", f"normal map {out.width}x{out.height} from {src.name}")
         job.check_cancel()  # a cancel asked during the work keeps the result unregistered
         return {"ok": True, "out": self.rel(dest), "added": self.register(subject_id, [dest], job)}
+
+    def _material_maps(self, job: Job, subject_id: str, args: dict) -> dict:
+        """Make the normal map's companions from a picture itself — height, roughness
+        and emissive maps — plus a lit preview of the sprite under a few point
+        lights, so the set can be judged the way an engine's 2D lights will use
+        it. Every picture of the set is registered with its map role."""
+        from PIL import Image
+
+        from depthdriver.imaging import imgio, material
+
+        job.emit("stage", "Making the material maps", 30)
+        if not args.get("image"):
+            raise ApiError(400, "pick a picture to make material maps from first")
+        src = self.resolve_file(str(args.get("image")))
+        try:
+            with Image.open(src) as im:
+                picture = im.convert("RGBA")
+                picture.load()
+        except (OSError, ValueError):
+            raise ApiError(400, f"{src.name} is not a picture DepthDriver can open") from None
+
+        def number(key, default, words):
+            try:
+                return float(args.get(key) or default)
+            except (TypeError, ValueError):
+                raise ApiError(400, f"{words} must be a number") from None
+
+        color = None
+        if args.get("emissive_color"):
+            try:
+                color = imgio.parse_color(args["emissive_color"])
+            except ValueError:
+                raise ApiError(400, f"{args['emissive_color']} is not a colour — "
+                                    "write it as #rrggbb or r,g,b") from None
+        kw = {"base": number("base", 0.85, "Base roughness"),
+              "gloss": number("gloss", 1.0, "Gloss"),
+              "emissive_color": color,
+              "emissive_strength": number("emissive_strength", 1.0, "Emissive strength")}
+        try:
+            maps = material.material_maps(picture, **kw)
+            maps["lit"] = material.lit_preview(picture, strength=number("strength", 2.0, "Strength"), **kw)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        gen = self.wip() / "gen"
+        gen.mkdir(parents=True, exist_ok=True)
+        paths, extras = [], []
+        for role in ("height", "roughness", "emissive", "lit"):
+            dest = gen / f"{subject_id or 'material'}-{role}-{job.id[:6]}.png"
+            maps[role].save(dest)
+            paths.append(dest)
+            extras.append({"map": role})
+        job.emit("log", f"material maps {picture.width}x{picture.height} from {src.name}: "
+                        "height, roughness, emissive and a lit preview")
+        job.check_cancel()  # a cancel asked during the work keeps the results unregistered
+        added = self.register(subject_id, paths, job, extras=extras)
+        return {"ok": True, "out": self.rel(paths[-1]), "added": added}
 
     def _unfake(self, job: Job, subject_id: str, args: dict) -> dict:
         """Recover the real pixel grid of a fake pixel-art picture and rebuild it at its native size."""

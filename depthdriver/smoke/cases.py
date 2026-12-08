@@ -589,6 +589,7 @@ def _action_case(decl: dict) -> Case:
              "pixel": "pixel", "frame": "frame", "majority-vote": "majority",
              "palette-snap": "palette", "unfake": "unfake", "lone-cleanup": "lone",
              "outline": "outline", "shade-steps": "shades", "normal-map": "normal",
+             "material-maps": "material",
              "proportion": "check", "correct": "correct", "preview": "preview",
              "variant": "card",
              "sound": "audio"}.get(action, "picture")
