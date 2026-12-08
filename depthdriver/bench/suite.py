@@ -49,7 +49,7 @@ STYLE_PALETTE: tuple[str, ...] = ("#a33b2e", "#c97b2d", "#d9a441", "#7a8450",
 
 # The judges whose output is a single comparable picture — the benchmark's
 # unit of comparison. Mirrors the picture family of verdicts.JUDGES.
-PICTURE_JUDGES = ("picture", "tile", "card", "guide", "strip", "anim", "denoise")
+PICTURE_JUDGES = ("picture", "tile", "card", "guide", "anim", "denoise")
 
 TASKS = ("make", "style", "tune")
 
