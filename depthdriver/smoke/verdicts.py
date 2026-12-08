@@ -108,6 +108,24 @@ FRAME_NOT_PROVEN = [
 CHECK_NOT_PROVEN = [
     "Whether the subject actually looks right — the check measures the silhouette's ratios against the gates the case declared, and nothing else.",
 ]
+MESH_CHECK_NOT_PROVEN = [
+    "Whether the model looks like the subject it belongs to — the check proves the file is one clean piece of the right height and, when the subject lists measures, inside them, and nothing else.",
+]
+REPORT_NOT_PROVEN = [
+    "Whether a rigger is actually installed and ready on this machine — the report says that itself, and a blocked report is the action working as designed; the case proves the probe runs and reports, not what it reports.",
+]
+TUNE_NOT_PROVEN = [
+    "Whether the loop can fix a picture that fails — the case tunes a picture drawn to pass, so a healthy loop passes it on the first review; the fixing is the benchmarks' tune task's measure, not this case's.",
+]
+REVIEWED_NOT_PROVEN = [
+    "Whether the model's answers are right — the case proves the check job runs through the studio and the model answers the checklist for a real picture; the answers' correctness is the review workflow case's and a person's business, not this case's.",
+]
+DESCRIBE_NOT_PROVEN = [
+    "Whether the description is accurate — the case proves the describe job runs and stores what the model said about the picture; no machine check grades the words against the picture.",
+]
+EXPORT_NOT_PROVEN = [
+    "Whether the game loads and plays the exported document — the case proves the send wrote the subject's document in the export shape; loading it is the game's own tests' business.",
+]
 CORRECT_NOT_PROVEN = [
     "Whether the patched prompt makes the next generation pass — the check proves the missed check's fix reached the workflow's prompt and negative, not that the model will obey it.",
 ]
@@ -777,6 +795,82 @@ def judge_check(result: dict) -> dict:
     measurements = {k: result[k] for k in ("head_ratio", "thigh_ratio", "calf_ratio", "aspect_ratio")
                     if isinstance(result.get(k), (int, float))}
     return _out("pass", measurements, [], CHECK_NOT_PROVEN)
+
+
+def judge_mesh_check(result: dict) -> dict:
+    """The mesh check action's verdict: the handler's own ok is the gate
+    (a model that is not one clean piece, or is out of its measures,
+    reports not-ok and _action_verdict fails it before this is called),
+    so a pass here records the checker's numbers — pieces, the largest
+    piece's share, the vertex count."""
+    measurements = {k: result[k] for k in ("verts", "share", "pieces")
+                    if isinstance(result.get(k), (int, float))}
+    return _out("pass", measurements, [], MESH_CHECK_NOT_PROVEN)
+
+
+def judge_report(result: dict) -> dict:
+    """The rigger probe's verdict: the probe is a report, never an
+    error — a blocked rigger is a finding about the machine, delivered
+    the same way as a ready one — so a completed report passes, and the
+    verdict records what it said."""
+    measurements = {"status": str(result.get("status") or "")}
+    for k in ("mia", "skin", "bones"):
+        if isinstance(result.get(k), bool):
+            measurements[k] = result[k]
+    return _out("pass", measurements, [], REPORT_NOT_PROVEN)
+
+
+def judge_tune(result: dict) -> dict:
+    """The tune action's verdict: the handler's ok is the gate — it is
+    true only when the loop's own reading ended in a pass — so a pass
+    here records how the loop ended and how many edits it took."""
+    measurements = {"status": str(result.get("status") or ""),
+                    "turns": int(result.get("turns") or 0)}
+    return _out("pass", measurements, [], TUNE_NOT_PROVEN)
+
+
+def judge_reviewed(result: dict) -> dict:
+    """The picture check action's verdict: the handler's ok is the
+    gate — it is true only when the checklist review itself passed —
+    so a pass here records that the review ran and was answered."""
+    measurements = {"verdict": str(result.get("verdict") or ""),
+                    "failed": len(result.get("failed") or [])}
+    return _out("pass", measurements, [], REVIEWED_NOT_PROVEN)
+
+
+def judge_describe(result: dict) -> dict:
+    """The reference action's verdict: a description came back from the
+    model and was stored on the subject's record. The handler raises
+    when no description can be read, so an ok result always carries
+    one; an empty one here would mean the record was written wrong."""
+    description = str(result.get("description") or "").strip()
+    if not description:
+        return _out("fail", {}, ["the run stored no description"], DESCRIBE_NOT_PROVEN)
+    measurements = {"description_chars": len(description),
+                    "body_notes": len(result.get("base") or []),
+                    "traits": len(result.get("traits") or [])}
+    return _out("pass", measurements, [], DESCRIBE_NOT_PROVEN)
+
+
+def judge_export(path: Path) -> dict:
+    """An export: the document the send wrote exists, parses, and is the
+    game's export shape — it names the subject it exports and carries
+    its areas list."""
+    import json
+
+    if not Path(path).is_file():
+        return _out("fail", {}, [f"no export was written at {Path(path).name}"], EXPORT_NOT_PROVEN)
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return _out("fail", {}, [f"the export does not parse ({exc})"], EXPORT_NOT_PROVEN)
+    problems = []
+    if not isinstance(doc, dict) or not doc.get("id"):
+        problems.append("the export names no subject")
+    if not isinstance((doc or {}).get("areas"), list):
+        problems.append("the export carries no areas list")
+    measurements = {"areas": len(doc["areas"])} if not problems else {}
+    return _out("fail" if problems else "pass", measurements, problems, EXPORT_NOT_PROVEN)
 
 
 def judge_correct(path: Path, *, gain: str, negative_gain: str) -> dict:

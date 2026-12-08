@@ -177,7 +177,11 @@ Cases come from the catalogs, so coverage is automatic:
   would derive the same id are refused at derivation. On the command line
   a territory case is named by its qualified name
   (`dd smoke generate@customization/piece`); the bare action name is the
-  action's own case, as it always was.
+  action's own case, as it always was. The body pipelines carry territory
+  cases on every body type — body and smooth on npc, enemy, sub-boss and
+  boss beside the character's own cases — and generate carries them on
+  the building's views step and the story-scene's panels step, the linked
+  sets those steps exist to make.
 - **The programmatic picture operations get cases of their own** — pixel,
   frame, majority-vote, palette-snap, unfake, lone-cleanup, outline,
   shade-steps, normal-map, correct and proportion. Each feeds a picture
@@ -198,6 +202,27 @@ Cases come from the catalogs, so coverage is automatic:
   their own (see their declarations), and a walk that merely crosses the
   step (i2v) is judged against the sample fill — whose band pairs the
   sampler widens into real ranges rather than pinning both ends to 1.
+- **Every action carries a case.** The last actions without one —
+  animate, overlay, rig, keyframes, sheet, mesh, edit, guide-redraw,
+  tune, review, reference, export, ingest — are declared in the same
+  file, each at the level its action honestly runs at. Some are judged
+  on what they make: the animation family's sheets, the mesh checker's
+  numbers, the document an export writes. Some are judged on a report
+  rather than a file: rig only probes the host and never rigs anything,
+  so a completed report is its pass, a blocked rigger included. The
+  vision-driver cases (review, tune, reference) are judged on the
+  answer coming back and landing where it belongs — the review written,
+  the tune loop's picture passing, the description stored on the
+  subject's record. A declaration may also name `reference:` (a fixture
+  uploaded as the subject's reference picture, through the same route a
+  person's upload takes, before the walk), `color: false` (the output
+  is not expected to be coloured — clay renders waive the saturation
+  floor) and `skip:` with its reason (the case is declared but not run,
+  and the coverage report shows it as skipped rather than owed). One
+  action is declared as a skip: preview-run films the running game on a
+  person's machine, and its live filming proof is deferred until after
+  the game's content checklist — its case records that disposition
+  instead of running.
 
 ## Verdicts
 

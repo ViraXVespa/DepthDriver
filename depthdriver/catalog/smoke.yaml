@@ -12,6 +12,13 @@
 #     declaration for the same action is a territory case for another type/step, with the id
 #     `action:<name>@<type>/<step>` and a ledger entry of its own. Declare the action's own case
 #     first — moving it after a territory declaration would rename both.
+#     An action declaration may also carry {skip: "reason"} — the action is declared
+#     deliberately untested, with the reason coverage shows (the same disposition a
+#     workflow skip declares; like a workflow's, the skip is scheduling state and is
+#     not part of the case's fingerprint) — `reference: <fixture>` (the fixture is
+#     uploaded as the subject's reference picture before the run, the way a person
+#     adds one), and `color: false` (the case's output is legitimately near-grayscale,
+#     so the picture judge's colour floor is waived for it).
 schema: dd.smoke/1
 workflows:
   tile-seamless: {size: [256, 256]}
@@ -291,3 +298,341 @@ actions:
       measures:
         - {id: head, view: front, min: 0.5, max: 1.2}
         - {id: aspect, view: front, min: 0.3, max: 0.9}
+  # The animation family (issue #391, the coverage audit's gap 2). These
+  # run on the character's animation step, which the walk reaches the way
+  # the cutout and i2v cases do — across the body step, whose approved
+  # mesh is also what animate's cable asks for. The smoke subject has no
+  # posed blend of its own, so animate poses the block mannequin and
+  # renders it: the sheets and frames are that clay figure, palette-snapped
+  # to the game canvas, and read near-grayscale honestly — each case
+  # declares `color: false`, waiving the picture judge's colour floor,
+  # which exists for outputs where colour is expected.
+  - action: animate
+    type: character
+    step: animation
+    color: false
+    args: {clip: walk}
+  # Keyframes picks three frames of a clip the setup's animate run left
+  # on disk — the same clip name, so the frames it reads are the ones
+  # the animate case above proves the render writes.
+  - action: keyframes
+    type: character
+    step: animation
+    color: false
+    args: {clip: walk}
+    setup:
+      - {run: animate, args: {clip: walk}}
+  # Sheet packs an approved clip's frames for the game: the setup's
+  # animate run makes the clip and one of its sheets is approved, which
+  # is what names the clip as ready to pack.
+  - action: sheet
+    type: character
+    step: animation
+    color: false
+    args: {}
+    setup:
+      - {run: animate, args: {clip: walk}, approve: true}
+  # Rig only probes: it reports whether an auto-rigger can run on this
+  # machine and never rigs anything — a blocked rigger is a report, not
+  # an error — so its case is judged on the report coming back, not on
+  # any file. The probe is of the host and ignores the subject entirely,
+  # so the case lends it to the item's art step (`offer`): what is under
+  # test is the probe's own path, not the long walk to an animation step
+  # the probe never looks at.
+  - action: rig
+    type: item
+    step: art
+    offer: true
+    args: {}
+  # Overlay's plain path: a subject with an approved picture gets the
+  # picture fitted to the canvas and placed for the four facings. The
+  # setup makes and approves that picture on the skin step itself; the
+  # body named is the catalog's own fallback body type, and the scratch
+  # subject lists no offsets rows, so the placements are the defaults.
+  - action: overlay
+    type: equipment
+    step: skin
+    args: {body: default}
+    data:
+      look: A single red glass potion bottle with a round body and a cork stopper.
+    setup:
+      - {run: generate, args: {count: 1}, approve: true}
+  # Mesh is the standalone checker: one clean piece, the right height,
+  # and proportions only when the subject lists measures. The case feeds
+  # it the strip fixture — the mesh the test suites built to pass the
+  # mesh checks — on a step that lists no measures, so the verdict is
+  # the checker's own. The starter template offers mesh only on body
+  # steps, whose subjects all list measures, so the case lends it to
+  # the item's art step (`offer`).
+  - action: mesh
+    type: item
+    step: art
+    offer: true
+    inputs: {glb: mesh}
+  # Edit draws a change on a whole-body picture, then refines a copy of
+  # the kept model to match. The case feeds it the refine workflow
+  # case's own pair — the silhouette and the figure mesh of the same
+  # figure — so no setup run is needed: the args name both, the way
+  # the handler's own picks would. Its gates are the body case's: the
+  # refine is judged by the same ranges the body build is.
+  - action: edit
+    type: character
+    step: body
+    inputs: {image: silhouette, glb: figure_mesh}
+    args: {text: "Give the figure a long red cloak."}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+  # Guide-redraw redraws a guide render and keeps the drawing that
+  # holds the guide best. The case feeds it the guide fixture — the
+  # same guide the workflow case is judged against — and names the
+  # front facing, which is the facing the guide draws. The step offers
+  # the action since PR #343, so no `offer` is needed.
+  - action: guide-redraw
+    type: character
+    step: body
+    inputs: {image: guide}
+    args: {facing: down}
+  # Tune reviews a picture against a checklist role and edits it until
+  # it passes. The case tunes the silhouette — the canonical isolated
+  # subject, drawn to pass the isolated checklist — so a healthy loop
+  # passes it on the first review and the case proves the studio tune
+  # job's wiring end to end; whether the loop can fix a failing picture
+  # is the benchmarks' tune task's measure, not this case's. Two turns
+  # bound the run when the first review does not pass.
+  - action: tune
+    type: item
+    step: art
+    inputs: {image: silhouette}
+    args: {role: isolated, turns: 2}
+  # Review is the subject-facing checklist check: the same silhouette
+  # against the same isolated role. The verdict the model returns is
+  # the result — the case proves the check job runs and is answered,
+  # on a picture drawn to pass it.
+  - action: review
+    type: item
+    step: art
+    inputs: {image: silhouette}
+    args: {role: isolated}
+  # Reference reads the subject's reference picture with the vision
+  # model and keeps what it shows on the subject's record. The case
+  # uploads the silhouette as the reference (`reference:`), the way a
+  # person adds one, and the verdict is the description coming back
+  # and being stored. The action is offered on no step — it belongs
+  # to the subject, not a step — so the case lends it to the item's
+  # art step, on the simplest subject whose walk reaches it.
+  - action: reference
+    type: item
+    step: art
+    offer: true
+    reference: silhouette
+    args: {}
+  # Ingest brings outside art in: the case feeds it the test card as
+  # the outside sheet, sliced 2 by 2 and brought in as a clip — the
+  # frames land in the clip layout the sheet action packs from, behind
+  # the one registered sheet the verdict judges.
+  - action: ingest
+    type: vfx
+    step: art
+    inputs: {source: card}
+    args: {cols: 2, rows: 2, clip: brought}
+  # Export writes the subject's document for the game. The walk to the
+  # export step finishes every earlier step — which is the export's
+  # own gate — so the case runs the real send, and the verdict reads
+  # the file it wrote.
+  - action: export
+    type: item
+    step: export
+    args: {}
+  # Preview-run is declared, not cased: its run films the subject's
+  # picture inside a copy of the game, and that live proof is deferred
+  # by Vira's decision until after the WhatDwellsBelow checklist — a
+  # smoke case would run exactly the deferred proof, on every sweep.
+  # The declaration names the hole and its reason in coverage instead
+  # of leaving the action to read uncovered forever.
+  - action: preview-run
+    type: item
+    step: export
+    skip: "Its live proof — filming a change inside a copy of the game — is deferred until after the WhatDwellsBelow checklist (Vira's decision); a case would run that proof on every sweep."
+    args: {}
+  # Territory cases (issue #391, the coverage audit's gap 4): the body
+  # pipelines of the other four body types. Each mirrors the character
+  # body case — the same declared gates, the same setup — because what
+  # differs is the territory under test: the type's own recipe and step
+  # wiring (npc's body step; the model step of enemy, sub-boss and
+  # boss). A broken type-specific flow is exactly what these exist to
+  # catch; the character's cases cannot see it.
+  - action: body
+    type: npc
+    step: body
+    args: {mesh: hunyuan}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+    setup:
+      - {run: generate, args: {count: 1}, approve: front}
+  - action: body
+    type: enemy
+    step: model
+    args: {mesh: hunyuan}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+    setup:
+      - {run: generate, args: {count: 1}, approve: front}
+  - action: body
+    type: sub-boss
+    step: model
+    args: {mesh: hunyuan}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+    setup:
+      - {run: generate, args: {count: 1}, approve: front}
+  - action: body
+    type: boss
+    step: model
+    args: {mesh: hunyuan}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+    setup:
+      - {run: generate, args: {count: 1}, approve: front}
+  # Smooth on the same four territories: each type's recipe carries
+  # the views block smooth reads (PR #343), and these cases are the
+  # deferred half of that landing — the views existed with nothing
+  # recurring running them. The gates are the body cases' own.
+  - action: smooth
+    type: npc
+    step: body
+    args: {}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+  - action: smooth
+    type: enemy
+    step: model
+    args: {}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+  - action: smooth
+    type: sub-boss
+    step: model
+    args: {}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+  - action: smooth
+    type: boss
+    step: model
+    args: {}
+    data:
+      measures: [head, thigh, calf]
+      bands:
+        front_head_min: 0.5
+        front_head_max: 1.5
+        front_thigh_max: 0.8
+        front_calf_max: 0.6
+        side_head_min: 0.75
+        side_head_max: 2.2
+        side_thigh_max: 1.1
+        side_calf_max: 0.9
+  # The building's linked view set (PR #273): the views step's table
+  # declares an outside view and a hall made from it. The setup makes
+  # the outside view and approves its picture; the judged run makes
+  # the hall from that approved picture, the way a person builds the
+  # set — so the case proves the link, not just two separate pictures.
+  - action: generate
+    type: building
+    step: views
+    args: {view: hall, count: 1}
+    data:
+      views:
+        - {id: outside, role: exterior, shows: "A timber gatehouse with a steep shingled roof and a stone step, seen straight on from the lane."}
+        - {id: hall, role: interior, shows: "The gatehouse hall inside: timber walls, a long bench, a lantern on a hook by the door.", based_on: outside}
+      entries:
+        - {name: Lane door, at: The street face, view: hall}
+    setup:
+      - {run: generate, args: {view: outside, count: 1}, approve: true}
+  # The story-scene type's panels (the audit's gap 4: the whole type
+  # had no case). The step's table declares two panels: a plain
+  # establishing panel, which the setup makes, and a character-slot
+  # panel — the judged run makes its behind layer, the scene art the
+  # game places the character into. The cast lists stay empty: a cast
+  # member's reference feeding is the cast-consistency proof's ground
+  # (issue #229); this case proves the type's own panel flow.
+  - action: generate
+    type: story-scene
+    step: panels
+    args: {panel: threshold, count: 1}
+    data:
+      panels:
+        - {id: arrival, description: "A stone gatehouse at dawn, the road empty, mist lying on the fields.", cast: [], player: absent, framing: "A wide establishing shot."}
+        - {id: threshold, description: "The gatehouse doorway from inside, lamplight spilling out onto the step.", cast: [], player: slot, framing: "A medium shot.", slot: player, slot_x: 640, slot_y: 620, slot_scale: 1}
+    setup:
+      - {run: generate, args: {panel: arrival, count: 1}}

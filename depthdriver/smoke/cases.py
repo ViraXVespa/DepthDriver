@@ -528,6 +528,60 @@ _ACTION_SCENARIO = {
               "— not silence, not a flat clipped block of noise, not a stub — with "
               "a shape plausible for the named sound. Whether it truly sounds like "
               "the named thing cannot be judged from this picture."),
+    "animate": ("A studio animation test: the animate action rendered a walk clip of "
+                "the block mannequin — the plain clay figure a subject without a "
+                "posed model of its own is animated with — and the attached results "
+                "are the clip's per-facing sheets, each a strip of the clip's frames "
+                "in order. A successful result is that figure, whole and the same "
+                "in every frame, mid-stride in the walking frames, on a plain "
+                "background. The figure is untextured clay, so flat pale colour is "
+                "correct here, not a defect."),
+    "keyframes": ("A keyframe-picking test: the keyframes action picked three "
+                  "reference frames of a walk clip — the first, a middle one and "
+                  "the one most different from the first. The attached results are "
+                  "the picked frames. A successful result shows the block "
+                  "mannequin — the plain clay figure a subject without a posed "
+                  "model is animated with — whole in each frame, in clearly "
+                  "different walk poses across the three. The figure is "
+                  "untextured clay, so flat pale colour is correct here."),
+    "sheet": ("A sprite-sheet packing test: the sheet action packed an approved "
+              "walk clip's frames into one sheet for the game. The attached result "
+              "is that sheet: a grid of frames of the block mannequin — the plain "
+              "clay figure a subject without a posed model is animated with — "
+              "walking in place, in order. A successful result is that grid, "
+              "every cell holding the whole figure at the same size, no cell "
+              "empty, doubled or cut off. The figure is untextured clay, so "
+              "flat pale colour is correct here."),
+    "overlay": ("A worn-picture test: the overlay action fitted a subject's "
+                "approved picture to the game canvas and placed it for the four "
+                "facings. The attached results are the four placed pictures. A "
+                "successful result is the same one object in each — the red "
+                "glass potion bottle the subject's Look names — whole, centred "
+                "low on the canvas the way a worn item sits, with nothing else "
+                "in the picture."),
+    "ingest": ("An outside-art test: the ingest action brought in a sheet made "
+               "elsewhere — the flat test card, a red square, a blue circle, a "
+               "yellow triangle and a purple rectangle on a green background — "
+               "sliced it into frames and registered the packed sheet. A "
+               "successful result is that same card, whole: the four shapes in "
+               "their colours on the green background, in their places, with "
+               "nothing redrawn, moved or recoloured."),
+    "edit": ("A studio mesh-edit test: the edit action drew the change the prompt "
+             "below names on a subject's whole-body picture, then refined a copy "
+             "of its three-dimensional body to match. The attached results are "
+             "that refined body drawn in plain grey clay from four sides — "
+             "front, left, back and above — with no colour or texture, because "
+             "what is being judged is the body's shape. A successful result is "
+             "one coherent solid body, the same figure the picture showed, "
+             "complete, with no missing parts, no extra bodies, and no "
+             "collapsed or melted geometry."),
+    "guide-redraw": ("A studio guide-redraw test: the guide-redraw action redrew "
+                     "a guide render — a flat silhouette of a standing figure, "
+                     "one arm raised and one arm lowered — as a finished drawing "
+                     "and kept the drawing that held the guide best. A successful "
+                     "result is a finished drawing of that figure in that pose, "
+                     "facing the camera, full body, keeping the guide's outline "
+                     "and proportions."),
 }
 
 
@@ -752,6 +806,16 @@ def _action_case(decl: dict, case_id: str | None = None) -> Case:
              "material-maps": "material",
              "proportion": "check", "correct": "correct", "preview": "preview",
              "variant": "card",
+             # The report actions: their results are reports, not files —
+             # the mesh checker's reading, the rigger probe's report, the
+             # tune loop's and the checklist check's own verdicts, the
+             # reference description, the exported document. Each gets
+             # the judge that reads its report (see verdicts.py).
+             "mesh": "mesh-check", "rig": "report", "tune": "tune",
+             "review": "reviewed", "reference": "describe", "export": "export",
+             # Edit's kept product is the refined model copy; guide-redraw
+             # is judged against the guide it was fed, like its workflow.
+             "edit": "mesh", "guide-redraw": "guide",
              "sound": "audio"}.get(action, "picture")
     # Declared inputs: an argument fed from a fixture, or from a saved
     # workflow file ("workflow:<id>", resolved to its file here so the
@@ -772,6 +836,7 @@ def _action_case(decl: dict, case_id: str | None = None) -> Case:
            "setup": list(decl.get("setup") or []), "inputs": inputs,
            "offer": bool(decl.get("offer")), "palette": [list(c) for c in decl.get("palette") or []],
            "model": str(decl["model"]) if decl.get("model") else None,
+           "reference": str(decl["reference"]) if decl.get("reference") else None,
            "expect": _action_expect(action)}
     # The base model is known only when the action's whole family shares one
     # (tile, wang); a family spanning several bases (generate, body) leaves it
@@ -789,12 +854,22 @@ def _action_case(decl: dict, case_id: str | None = None) -> Case:
                 label=label, workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
                 judge=judge, run=run,
+                # A declared colour waiver: the case's output is legitimately
+                # near-grayscale (the animation family's clay mannequin), so
+                # the picture judge's colour floor does not apply to it.
+                color=bool(decl.get("color", True)),
+                # The skip is scheduling state, not part of what the case
+                # tests — the workflow cases' rule (issue #339) applies to
+                # action declarations the same way, so it stays out of the
+                # fingerprinted declaration below.
+                skip=(str(decl["skip"]) if decl.get("skip") else None),
                 # The family is a set — the models beside it are already a
                 # sorted set — so the fingerprint names it sorted: the order
                 # workflows sit in the catalog file is layout, not part of
                 # what the case tests, and reordering the catalog must not
                 # stale every action case in the family (issue #344).
-                fingerprint=_hash({"decl": decl, "workflows": sorted(workflows), "models": models,
+                fingerprint=_hash({"decl": {k: v for k, v in decl.items() if k != "skip"},
+                                   "workflows": sorted(workflows), "models": models,
                                    "inputs": run["inputs"], "expect": run["expect"]}),
                 scenario=_ACTION_SCENARIO.get(action, ""))
 
