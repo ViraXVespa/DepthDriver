@@ -348,8 +348,9 @@ class Catalogs(unittest.TestCase):
         # shipped, and benchmarks closed on Vira's ruling (2026-12-07 — the
         # cross-seed consistency reading satisfies the item; mesh benchmarking is
         # a known gap, deferred). choice-pick-conditions has left the list too
-        # (the picked leaf shipped), so the one remaining item is unscheduled:
-        # scene-cast-consistency leads — and ends — what remains.
+        # (the picked leaf shipped). What remains is unscheduled: the
+        # scene-decisions build (medium, designed 2026-12-07 in issue #318)
+        # leads it, ahead of scene-cast-consistency (low).
         # scunet-denoise is done and its workflow saved, and starter-model
         # is done (Klein picked, 2026-12-07), so both have left the remaining list
         # entirely. studio-drivers has left it too: preview was the last unwired
@@ -358,7 +359,7 @@ class Catalogs(unittest.TestCase):
         self.assertNotIn("### M3", rest)
         self.assertNotIn("### M4", rest)
         self.assertTrue(rows[0].startswith(
-            "1. **Fixed-cast consistency for scene panels (reference-driven)**"), rows[0])
+            "1. **Scene-native decision points (decisions in a story scene's script)**"), rows[0])
         self.assertNotIn("(`scunet-denoise`", rest)
         self.assertNotIn("(`starter-model`", rest)
         self.assertNotIn("(`studio-drivers`", rest)
