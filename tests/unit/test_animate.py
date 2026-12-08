@@ -54,6 +54,28 @@ class Pure(unittest.TestCase):
         self.assertIn('spec["ortho_scale"]', stand)
         self.assertIn("save_as_mainfile", (A.SCRIPTS / "pose.py").read_text())
 
+    def test_capture_clay_is_lit(self):
+        # Issue #486, Variant A: the capture render is a lit Principled clay
+        # under a raking key sun with a soft world ambient. The flat emission
+        # clay it replaced left front-facing motion unreadable (~0.17%
+        # finished frame difference; the lit render measured ~2.70% at peak
+        # in the #486 prototype). These pins hold the prototype's proven
+        # parameters so the behaviour cannot silently drift back to flat.
+        cap = (A.SCRIPTS / "capture.py").read_text()
+        self.assertIn("ShaderNodeBsdfPrincipled", cap)
+        self.assertIn("(0.72, 0.64, 0.55, 1.0)", cap)
+        self.assertIn('"Roughness"].default_value = 0.92', cap)
+        self.assertIn('bpy.data.lights.new("KeySun", "SUN")', cap)
+        self.assertIn("_sun_data.energy = 3.0", cap)
+        self.assertIn("Vector((-0.30, 0.72, -0.62))", cap)
+        self.assertIn("(0.45, 0.45, 0.48, 1.0)", cap)
+        self.assertIn("_bg.inputs[1].default_value = 0.35", cap)
+        self.assertNotIn("ShaderNodeEmission", cap)
+        pose = (A.SCRIPTS / "pose.py").read_text()
+        self.assertIn("ShaderNodeBsdfPrincipled", pose)
+        self.assertIn("(0.72, 0.64, 0.55, 1.0)", pose)
+        self.assertNotIn("ShaderNodeEmission", pose)
+
 
 class WithGame(unittest.TestCase):
     def setUp(self):
