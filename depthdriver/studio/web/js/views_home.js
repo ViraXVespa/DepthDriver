@@ -395,15 +395,19 @@ function modelPicker(onChange) {
       };
       // The picked row stays on show; the rest fold behind one line, so a
       // kind with nine setups reads as its pick plus a count (audit F7).
-      // With nothing picked, choosing is the task, so every row stays out.
-      const others = rows.filter(([id]) => id !== pick.id);
+      // With nothing picked, choosing is the task, so every row stays out —
+      // and a pick can also live in another kind's section (a multi-ref
+      // setup picked for plain pictures), in which case this kind's rows
+      // are all unpicked and likewise stay out.
+      const pickRow = rows.find(([id]) => id === pick.id);
+      const others = pickRow ? rows.filter(([id]) => id !== pick.id) : [];
       return h("section", { class: "card", "data-kind": kind },
         h("div", { class: "row between" }, h("b", {}, SETUP_KIND[kind] || human(kind)),
           picked ? h("span", { class: "small" }, `Picked: ${picked.label} (${PICK_BY[pick.by] || pick.by || ""})`) : null),
         picked ? h("p", { class: "small" }, (picked.fit || {}).words || "") : null,
         tooBig ? h("p", { class: "small" }, "Too big for this PC. The game still uses this pick — it may run out of memory.") : null,
-        h("div", { class: "list" }, picked ? rows.filter(([id]) => id === pick.id).map(rowFor) : rows.map(rowFor)),
-        picked && others.length ? h("details", { class: "more-setups" },
+        h("div", { class: "list" }, pickRow ? [rowFor(pickRow)] : rows.map(rowFor)),
+        others.length ? h("details", { class: "more-setups" },
           h("summary", {}, `${others.length} more setup${others.length === 1 ? "" : "s"}`),
           h("div", { class: "list" }, others.map(rowFor))) : null,
         pick.by === "game" ? h("button", { class: "btn ghost full", onclick: async (ev) => {
