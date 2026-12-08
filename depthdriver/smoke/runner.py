@@ -300,7 +300,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
     if case.judge == "card":
         return done(verdicts.judge_card(out, expect=spec.get("expect")), [out])
     if case.judge == "guide":
-        return done(verdicts.judge_guide(fixture_paths["guide"], out), [out])
+        return done(verdicts.judge_guide(fixture_paths["guide"], out, color=case.color), [out])
     if case.judge == "denoise":
         return done(verdicts.judge_denoise(images[0], out), [out])
     if case.judge == "anim":
@@ -323,7 +323,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
                          "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}, made)
         return done({"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
                      "notProven": []}, [])
-    return done(verdicts.judge_picture(out, expect_size=spec["size"]), [out])
+    return done(verdicts.judge_picture(out, expect_size=spec["size"], color=case.color), [out])
 
 
 # ---- action cases (through the studio API, the way a person drives it) ---------------
@@ -622,7 +622,7 @@ def _action_verdict(case, studio: _Studio, result: dict,
             return {"verdict": "fail", "measurements": {},
                     "problems": ["the case fed no guide to judge the drawing against"],
                     "notProven": []}, kept
-        return verdicts.judge_guide(source, first), kept
+        return verdicts.judge_guide(source, first, color=case.color), kept
     return verdicts.judge_picture(first, color=case.color), kept
 
 
