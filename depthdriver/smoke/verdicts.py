@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from depthdriver.core.notproven import GENERIC, not_proven
+from depthdriver.core.notproven import ANIM_QA_NOT_PROVEN, GENERIC, not_proven
 
 # Every word a smoke run can end with. The judges in this module produce
 # JUDGED; the runner adds the rest (a run stopped on purpose, a run that
@@ -56,6 +56,7 @@ REVIEW_NOT_PROVEN = [
 STRIP_NOT_PROVEN = PICTURE_NOT_PROVEN + [
     "Whether each frame keeps the guide's pose — guide-keeping is the guide-redraw case's proof, with the guide checker; this case proves the strip's shape: the asked-for frames, side by side, each holding a figure.",
 ]
+ANIM_NOT_PROVEN = STRIP_NOT_PROVEN + ANIM_QA_NOT_PROVEN
 AUDIO_NOT_PROVEN = [
     "Whether the sound is any good, or even audible as intended — no automatic check judges sound yet, so this case is unjudged by design.",
 ]
@@ -366,6 +367,46 @@ def judge_strip(path: Path, *, frames: int, expect_size: tuple[int, int] | None 
         result["verdict"] = "fail"
         result["problems"].append("frame(s) " + ", ".join(map(str, filled)) +
                                   " are filled edge to edge — a frame of a strip holds a figure, not a texture")
+    return result
+
+
+def judge_anim(path: Path, *, frames: int, expect_size: tuple[int, int] | None = None,
+               loop: bool = False) -> dict:
+    """An animation strip: the strip judge's shape checks first (the
+    asked-for frames, each holding a figure), then the deterministic
+    animation QA over the sliced frames — foot-slide, loop seam, palette
+    and accent drift, neighbour agreement, stray islands, collage grids
+    and gameplay-scale readability (imaging/animqa). The strip is not
+    declared a loop, so the wrap is measured, not gated."""
+    result = judge_strip(path, frames=frames, expect_size=expect_size)
+    if result["verdict"] == "fail":
+        result["notProven"] = not_proven(ANIM_NOT_PROVEN)
+        return result
+    from depthdriver.imaging import animqa
+
+    with Image.open(path) as im:
+        strip_frames = animqa.split_strip(im, frames)
+    qa = animqa.check_animation(strip_frames, loop=loop)
+    checks = qa["checks"]
+    m = result["measurements"]
+    foot, seam, drift = checks["foot_slide"]["measurements"], checks["loop_seam"]["measurements"], \
+        checks["drift"]["measurements"]
+    m.update({"anim_contact_steps": foot["contact_steps"],
+              "anim_max_contact_drift_px": foot["max_contact_drift_px"],
+              "anim_wrap_change": seam["wrap_change"],
+              "anim_off_palette_shares": drift["off_palette_shares"],
+              "anim_accent_colour": drift["accent_colour"],
+              "anim_accent_retention": drift["accent_retention"],
+              "anim_step_ious": drift["step_ious"],
+              "anim_max_island_share": checks["islands"]["measurements"]["max_island_share"],
+              "anim_grids": checks["collage"]["measurements"]["grids"]})
+    for size, per in checks["readability"]["measurements"]["sizes"].items():
+        m[f"anim_readability_{size}_share"] = per["share_ratios"]
+        m[f"anim_readability_{size}_contrast"] = per["contrast_ratios"]
+    result["problems"].extend(p for c in checks.values() for p in c["problems"])
+    if result["problems"]:
+        result["verdict"] = "fail"
+    result["notProven"] = not_proven(ANIM_NOT_PROVEN)
     return result
 
 
@@ -794,6 +835,6 @@ def judge_preview(before: Path | None, after: Path | None, out: Path) -> dict:
 
 
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
-          "strip": judge_strip, "mesh": judge_mesh, "review": judge_review,
-          "audio": judge_audio, "card": judge_card}
+          "strip": judge_strip, "anim": judge_anim, "mesh": judge_mesh,
+          "review": judge_review, "audio": judge_audio, "card": judge_card}
 GENERIC_NOT_PROVEN = [GENERIC]
