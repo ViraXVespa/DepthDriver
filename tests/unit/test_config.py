@@ -90,9 +90,9 @@ class Loading(unittest.TestCase):
     def test_template_steps_have_their_recipes(self):
         # A step whose actions read a recipe is unwired in the studio until
         # recipes/<type>/<step>.yaml exists (flow.available's recipe gap).
-        # The starter template must ship every such recipe; the one known
-        # exception is character/looks, whose pictures are still undecided
-        # (#323) — when that lands, its recipe joins and this pin empties.
+        # The starter template must ship every such recipe — no exceptions:
+        # #323 made character's traits step declaration-only (no recipe-reading
+        # actions) and gave customization its piece recipe, emptying this pin.
         from depthdriver.core import flow
         game = fresh_game(TEMPLATE)
         try:
@@ -104,7 +104,7 @@ class Loading(unittest.TestCase):
                        for a in st["actions"]
                        if (acts.get(a) or {}).get("wired") and (acts.get(a) or {}).get("recipe")
                        and g.recipe(t, st["id"]) is None}
-            self.assertEqual(missing, {("character", "looks")})
+            self.assertEqual(missing, set())
         finally:
             cleanup(game)
 

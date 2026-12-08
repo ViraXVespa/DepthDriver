@@ -18,6 +18,14 @@ steps:
     - mouth
     - ears
     required: true
+- id: piece
+  label: Piece art
+  actions:
+  - generate
+  - variant
+  - review
+  needs:
+  - pictures
 - id: place
   label: Placement
   fields:
