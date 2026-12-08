@@ -487,6 +487,43 @@ class _Studio:
         self.call("POST", f"/subjects/{sid}/stills", body)
 
 
+def _judge_picture_spread(case, kept: list[Path], outs: list) -> dict:
+    """Judge every picture a pick case's run made and keep the best
+    (issue #487): the case declares `pick: best`, so its verdict is the
+    best variant's, not the first one's. Best is ranked on the picture
+    judge's own readings — a pass before a fail, then the most actually
+    drawn (elsewhere_share, the share of the picture that differs from
+    its most common colour: the flat-field measure of issue #485, where
+    an empty field reads under a percent or two and a real drawing far
+    above it), then the widest brightness spread, then the earliest —
+    so the pick is a fact about the pictures, not about the order they
+    happened to be made in beyond the last tiebreak. The whole spread
+    is recorded in the verdict's measurements — how many variants, each
+    one's verdict and drawn share, and which was picked — and the
+    picked picture's own path rides on the verdict as `picked`, for
+    the runner to approve on the subject the way a person's pick does."""
+    judged = [verdicts.judge_picture(p, color=case.color) for p in kept]
+
+    def rank(i: int) -> tuple:
+        m = judged[i].get("measurements") or {}
+        return (0 if judged[i]["verdict"] == "pass" else 1,
+                -float(m.get("elsewhere_share") or 0.0),
+                -float(m.get("brightness_std") or 0.0),
+                i)
+
+    best = min(range(len(judged)), key=rank)
+    verdict = judged[best]
+    verdict["measurements"] = {**verdict["measurements"],
+                               "spread_candidates": len(judged),
+                               "spread_verdicts": [j["verdict"] for j in judged],
+                               "spread_elsewhere_share": [
+                                   (j.get("measurements") or {}).get("elsewhere_share")
+                                   for j in judged],
+                               "spread_picked": best}
+    verdict["picked"] = outs[best] if best < len(outs) else None
+    return verdict
+
+
 def _action_verdict(case, studio: _Studio, result: dict,
                     seeded: dict | None = None) -> tuple[dict, list[Path]]:
     """Judge an action case's result; returns the verdict and the output
@@ -623,6 +660,11 @@ def _action_verdict(case, studio: _Studio, result: dict,
                     "problems": ["the case fed no guide to judge the drawing against"],
                     "notProven": []}, kept
         return verdicts.judge_guide(source, first, color=case.color), kept
+    if case.run.get("pick") == "best":
+        # A pick case runs a spread of variants in one pass and is
+        # judged on the best of them (issue #487) — every variant is
+        # judged, and the first one's luck decides nothing.
+        return _judge_picture_spread(case, kept, outs), kept
     return verdicts.judge_picture(first, color=case.color), kept
 
 
@@ -803,6 +845,12 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
         job = studio.run_job(sid, spec["action"], spec["step"], args)
         result = job.get("result") or {}
         verdict, outs = _action_verdict(case, studio, result, seeded)
+        if spec.get("pick") and verdict.get("picked"):
+            # The pick is a real pick, not only a judging choice: the
+            # winning variant is approved on the subject, the way a
+            # person picking from the same spread approves theirs
+            # (issue #487).
+            studio.approve(sid, verdict["picked"])
         verdict["request"] = _request_from_result(spec, result, setup_requests)
         given = [(("The saved workflow it was fed" if str(source).startswith("workflow-file:")
                    else _fixture_role(case.kind, source)), seeded[arg])
