@@ -10,6 +10,9 @@
     "blender": {
       "type": "object"
     },
+    "godot": {
+      "type": "object"
+    },
     "ollama": {
       "type": "object"
     },
