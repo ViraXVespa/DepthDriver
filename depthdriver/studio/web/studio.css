@@ -57,8 +57,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* The collapse order (design §5.2), tested at 360px and 412px: ticker
    words shed first, then the jobs percent, then the eyebrow. The menu
    button, the bug button and the title's 40% floor never shed. */
+.jobs-ind .pill-count { display: none; }
 @media (max-width: 560px) { .eyebrow { display: none; } }
-@media (max-width: 480px) { .comfy-ticker .ticker-words { display: none; } .jobs-ind .pill-pct { display: none; } }
+@media (max-width: 480px) {
+  .top { gap: 6px; padding: 0 8px; }
+  .activity { gap: 6px; }
+  .comfy-ticker .ticker-words { display: none; }
+  .jobs-ind .pill-pct { display: none; }
+  .jobs-ind .pill-count { display: inline; }
+}
 .icon-btn { width: var(--tap); height: var(--tap); flex: none; border: 0; border-radius: var(--r-ctl); background: var(--panel); font-size: 26px; line-height: 1; cursor: pointer; }
 .jobs-ind { display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap); border: 0; border-radius: 999px; padding: 6px 12px; background: var(--panel-2); color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; }
 .jobs-ind .ring { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--run); border-right-color: transparent; animation: spin .9s linear infinite; }
