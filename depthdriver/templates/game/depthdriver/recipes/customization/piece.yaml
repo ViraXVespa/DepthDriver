@@ -4,3 +4,9 @@ role: isolated
 prompt: This piece, drawn alone at full canvas, in the position and at the scale it sits on the body, with nothing else drawn around it. Flat magenta background, even light, no text, no border.
 negative: body, person, character, head, extra pieces, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry
 model: null
+# A piece is drawn alone at full canvas, so the canvas has to be big enough
+# for the model to draw a lone piece on: at the still workflows' saved 256x256
+# the ask comes back as the empty magenta field (proven live, issue #467 —
+# three of three runs blank, while the same ask drew at 1024x1024). A run's
+# own size or settings win over this; see drivers/run.py.
+size: 1024x1024
