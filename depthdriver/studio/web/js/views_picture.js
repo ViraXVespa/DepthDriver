@@ -224,7 +224,7 @@ export async function adjust({ params, query }) {
         if (!r.ok) return showError(r);
         toast("Back to standard"); refresh();
       } }, "Reset to standard")] : h("div", { class: "note-box small" }, "This step is not open right now."),
-    details("Details", techRows([["standard description", std.prompt], ["saved", mine.at || "-"], ["saved values", mine]])));
+    details("Details", techRows([["standard description", std.prompt], ["saved", mine.at ? when(mine.at) : "-"], ["saved values", mine]])));
   return { title: `${doc.name}: Adjust ${s.label}`, node, back, tab: "home" };
 }
 
@@ -295,9 +295,15 @@ export async function action({ params, query }) {
     run.disabled = false;
     if (job) go(`#/job/${job.id}`);
   };
+  // The run form is the decision point, so it always says which words the
+  // run will use and offers the way to change them — not only after the
+  // step has been adjusted once (audit F4). The Adjust screen itself only
+  // exists for picture steps and the word-driven actions.
+  const steered = s.kind === "pictures" && ["generate", "tune", "smooth", "body", "edit", "variant", "icon", "tile"].includes(cmd);
   const node = h("div", {},
     visible, blocked ? h("div", { class: "note-box small" }, gateText(gate)) : null,
-    adjusted ? h("p", { class: "small" }, "Uses your adjusted settings for this step. ", h("a", { href: `#/s/${sid}/step/${stepId}/adjust` }, "Change them")) : null,
+    steered ? h("p", { class: "small" }, adjusted ? "Uses your adjusted settings for this step. " : "Uses the standard words for this step. ",
+      h("a", { href: `#/s/${sid}/step/${stepId}/adjust` }, "Change them")) : null,
     advanced.length ? h("details", { class: "card details", open: needsAdvanced }, h("summary", {}, "Details"), advanced) : null,
     err, run,
     app.info.simulated ? h("p", { class: "small muted" }, "Practice mode: shows made-up results.") : null);

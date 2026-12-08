@@ -15,6 +15,15 @@ const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
 const typeWord = (t) => human(t).toLowerCase();
 const sectionData = (doc, id) => ((doc.sections || {})[id] || {}).data || {};
 
+// The Details fold speaks plainly: how much of the section is filled in,
+// never the raw record (the record itself is one tap away in Edit as text).
+const sectionSummary = (doc, s) => {
+  if (s.kind === "start" || s.kind === "export") return "-";
+  const filled = Object.values(sectionData(doc, s.id))
+    .filter((v) => v !== "" && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).length;
+  return filled ? `${filled} field${filled === 1 ? "" : "s"} filled in` : "-";
+};
+
 // One facet (About, Lines, Tags) on a subject: edit its fields, save only what changed.
 function facetBlock(doc, spec, sourceFile) {
   const current = (doc.facets || {})[spec.id];
@@ -400,7 +409,7 @@ export async function subject({ params }) {
       links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
     details("Details", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
-      ...(doc.scenario ? [["from scenario", res.data.scenario_label ? `${res.data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at || "never"], ["redo flags", doc.dirty.hard], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
+      ...(doc.scenario ? [["from scenario", res.data.scenario_label ? `${res.data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at ? when(doc.exported_at) : "never"], ["redo flags", doc.dirty.hard.length ? doc.dirty.hard.map((r) => human(r)).join(", ") : "none"], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };
 }
 
@@ -436,7 +445,7 @@ export async function step({ params }) {
   if (s.kind === "start") body = startPanel(data, s);
   else if (s.kind === "export") body = exportPanel(data, s);
   if (s.kind === "fields" || s.kind === "pictures") {
-    const ed = sectionEditor(doc, s, readOnly);
+    const ed = sectionEditor(doc, s, readOnly, data.stills.some((x) => x.step === s.id && x.state === "pending"));
     beforeFinish = ed.save;
     body = [s.open_question ? h("div", { class: "note-box small" }, h("b", {}, "Still to decide: "), s.open_question) : null,
       s.kind === "pictures" || data.stills.some((x) => x.step === s.id) ? picturesPanel(data, s, readOnly) : null, ed.node];
@@ -474,8 +483,9 @@ export async function step({ params }) {
     s.preview ? h("div", { class: "card" }, h("b", {}, "Picture after this step"), h("img", { class: "big-img", src: fileUrl(s.preview) })) : null,
     marksCard(doc, s, data, primary, readOnly),
     next ? h("a", { class: "btn ghost full", href: `#/s/${sid}/step/${next.id}`, style: { marginTop: "12px" } }, `Next: ${next.label}`) : null,
-    details("Details", techRows([["step", s.id], ["kind", s.kind], ["actions", s.actions.join(", ") || "-"], ["not set up", (s.not_ready || []).join(", ") || "-"], ["status", s.status],
-      ["approved", s.done_at || "-"], ["section data", s.kind === "start" || s.kind === "export" ? "-" : sectionData(doc, s.id)]])));
+    details("Details", techRows([["step", s.id], ["kind", s.kind], ["actions", s.actions.map(actionLabel).join(", ") || "-"],
+      ["not set up", (s.not_ready || []).map(actionLabel).join(", ") || "-"], ["status", STATUS[s.status] || s.status],
+      ["approved", s.done_at ? when(s.done_at) : "-"], ["section data", sectionSummary(doc, s)]])));
   return { title: `${doc.name}: ${s.label}`, node, back: `#/s/${sid}`, tab: "home" };
 }
 
@@ -534,7 +544,7 @@ function autotuneRow(sid, s) {
     h("small", { class: "help" }, " After a job makes pictures here, each new one is checked and retried until it passes. Off: pictures come straight to you.")));
 }
 
-function sectionEditor(doc, s, readOnly) {
+function sectionEditor(doc, s, readOnly, foldWhileWaiting = false) {
   const sid = doc.id;
   const nameIn = h("input", { type: "text", value: doc.name, disabled: readOnly });
   let lastSaved = JSON.stringify({ d: sectionData(doc, s.id), n: doc.name });
@@ -569,12 +579,17 @@ function sectionEditor(doc, s, readOnly) {
     app.cleanup = () => document.removeEventListener("visibilitychange", onHide);
     if (s.id === "details") nameIn.addEventListener("change", save);
   }
-  const node = h("div", {},
-    s.kind === "pictures" ? h("h3", {}, "What the game needs") : null,
+  const inner = [
     s.id === "details" ? h("label", { class: "field" }, h("span", {}, "Name"), nameIn) : null,
     ed.node, err,
     h("details", { class: "card details" }, h("summary", {}, "Edit as text"), ed.details),
-    readOnly ? null : h("p", { class: "small muted" }, "Changes save on their own."));
+    readOnly ? null : h("p", { class: "small muted" }, "Changes save on their own.")];
+  // While a picture waits for its OK, the waiting picture and the actions are
+  // the step's work and the form is its settings: the form folds behind its
+  // own heading, so it stops standing between the two.
+  const node = foldWhileWaiting
+    ? h("details", { class: "card" }, h("summary", {}, "What the game needs"), ...inner)
+    : h("div", {}, s.kind === "pictures" ? h("h3", {}, "What the game needs") : null, ...inner);
   return { node, save };
 }
 
