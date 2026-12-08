@@ -3,6 +3,13 @@
 Status: **DRAFT. Design only: nothing here is built.** First written 2026-12-05; revised the same day with
 Vira's answers to the 40 design questions (see "Decisions (2026-12-05)" in design-questions.md). Items still waiting on her are marked **PENDING**. Nothing marked PENDING is decided.
 
+> **Superseded (2026-12-08):** the status above is history. The seven parts are designed, decided
+> and built — the roadmap is complete (docs/ROADMAP.md) — and nothing this draft left PENDING is
+> still open (design-questions.md). Where the ground rules below describe the early store (one JSON
+> record per subject, links mirrored on both records), the current truth is docs/decisions.md and
+> docs/STORAGE.md: links are stored once, and records live behind the store seam (files or SQLite).
+> This page stays as the index it became in the 2026-12-06 split.
+
 Scope: seven parts, each its own doc.
 
 1. [Bricks](bricks.md): reusable step pieces a subject type includes.
