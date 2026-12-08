@@ -29,6 +29,25 @@
         }
       }
     },
+    "picked": {
+      "type": "object",
+      "required": [
+        "subject",
+        "decision",
+        "option"
+      ],
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "option": {
+          "type": "string"
+        }
+      }
+    },
     "node": {
       "type": "object",
       "anyOf": [
@@ -93,6 +112,16 @@
           "properties": {
             "history": {
               "$ref": "#/$defs/history"
+            }
+          }
+        },
+        {
+          "required": [
+            "picked"
+          ],
+          "properties": {
+            "picked": {
+              "$ref": "#/$defs/picked"
             }
           }
         },
@@ -182,6 +211,9 @@
           },
           "history": {
             "$ref": "#/$defs/history"
+          },
+          "picked": {
+            "$ref": "#/$defs/picked"
           },
           "key": {
             "type": "string"

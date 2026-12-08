@@ -714,6 +714,44 @@ def dialog_problems(store: Store) -> list[str]:
     return out
 
 
+def dialog_decisions(store: Store) -> dict[tuple[str, str], dict[str, list[str]]]:
+    """The authored decisions of every subject's dialog, by (type, id):
+    {decision id: [option id, ...]}, each in authored order.
+
+    The reference index a progression condition's picked checks resolve
+    against (docs/design/dialogue-choices.md): a picked check names a
+    subject, a decision on its dialog, and one of that decision's
+    options. Only well-formed rows are indexed — the tables' own shape
+    is dialog_problems' to judge. A subject whose record cannot be read
+    contributes nothing; its problems are reported by the checks that
+    read it.
+    """
+    out: dict[tuple[str, str], dict[str, list[str]]] = {}
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        decisions: dict[str, list[str]] = {}
+        for data in _dialog_data_of(doc):
+            rows = data.get("decisions")
+            if isinstance(rows, list):
+                for row in rows:
+                    if isinstance(row, dict) and isinstance(row.get("id"), str):
+                        decisions.setdefault(row["id"], [])
+            rows = data.get("options")
+            if isinstance(rows, list):
+                for row in rows:
+                    if (isinstance(row, dict)
+                            and isinstance(row.get("decision"), str)
+                            and isinstance(row.get("id"), str)
+                            and row["decision"] in decisions):
+                        decisions[row["decision"]].append(row["id"])
+        if decisions:
+            out[(entry["type"], entry["id"])] = decisions
+    return out
+
+
 def _dialog_id_problem(value: object, what: str) -> str | None:
     """Plain-words reason a dialog id is unusable, or None when it is fine."""
     if not isinstance(value, str) or not value.strip():
