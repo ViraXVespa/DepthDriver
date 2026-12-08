@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The PR-path checks, exactly as CI runs them on a pull request.
 
-    python tools/check_pr.py [--base REF] [--full]
+    python tools/check_pr.py [--base REF] [--full] [--e2e]
 
 --base REF  diff base for the affected tests (default: merge-base with origin/main)
 --full      run the whole unit suite instead of the affected tests (what CI
             runs on a push to main)
+--e2e       also run the two e2e suites locally, when this change needs them
 
 Runs the affected unit tests (or the full suite with --full) plus the fast
 cross-cutting guards that are never skipped: release check, generated lists,
@@ -14,10 +15,13 @@ model license rows, starter-type counts), the generated CLI table and the
 generated MCP tool inventory, dd check on the fake game and a fresh dd
 init, and the wheel build + install smoke. Stops at the first failing step.
 
-The e2e runs are a separate CI job: they run on a PR only when the studio or
-the e2e run itself changed. This script prints that decision at the end
-(tools/affected_tests.py --e2e-needed is the same gate CI uses); run the two
-e2e commands yourself when it says yes.
+The e2e suites are opt-in locally: they run here only with --e2e, as the
+last steps, and only when the change needs them (the studio or the e2e run
+itself changed). Without --e2e they never run locally; when the change
+needs them the script says so in plain words at the end instead of staying
+silent. CI's own gate is unchanged (tools/affected_tests.py --e2e-needed
+is the same gate CI uses): CI runs the e2e jobs on a PR exactly when this
+script says they are needed.
 """
 from __future__ import annotations
 
@@ -71,10 +75,40 @@ def wheel_smoke(tmp: Path) -> int:
     return 0
 
 
+E2E_NOTICE = ("check_pr: e2e: needed for this change but not run — "
+              "pass --e2e to run it locally, or CI will run it")
+
+
+def plan_e2e(files: list[str], want_e2e: bool, starter: Path, host: Path
+             ) -> tuple[list[tuple[str, list[str], dict[str, str] | None]], str | None]:
+    """The local e2e steps for this change, and a notice to print instead.
+
+    E2e runs locally only when it is both needed (the studio or the e2e run
+    itself changed) and asked for (--e2e). Needed but not asked for is never
+    a silent skip: the caller prints the returned notice. Not needed means
+    no steps and no notice, whatever was asked for."""
+    if not affected_tests.e2e_needed(files):
+        return [], None
+    if not want_e2e:
+        return [], E2E_NOTICE
+    steps: list[tuple[str, list[str], dict[str, str] | None]] = [
+        ("e2e, practice mode, fake game",
+         [VENV, "tests/e2e/e2e.py", "--shots", "e2e-shots/minigame"], None),
+        ("e2e starter game, from a fresh dd init",
+         [VENV, "dd.py", "init", str(starter), "--name", "Starter"],
+         {"DD_HOST_FILE": str(host)}),
+        ("e2e, practice mode, starter types",
+         [VENV, "tests/e2e/e2e.py", "--game", str(starter), "--shots", "e2e-shots/starter"], None),
+    ]
+    return steps, None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="PR-path checks, as CI runs them.")
     ap.add_argument("--base", default=None, help="diff base (default: merge-base with origin/main)")
     ap.add_argument("--full", action="store_true", help="run the whole unit suite, not the affected tests")
+    ap.add_argument("--e2e", action="store_true",
+                    help="also run the e2e suites locally, when this change needs them")
     args = ap.parse_args(argv)
     try:
         files = affected_tests.changed_files(args.base)
@@ -120,13 +154,17 @@ def main(argv: list[str] | None = None) -> int:
         if wheel_smoke(tmp_path):
             print("check_pr: FAILED at: wheel build + install smoke")
             return 1
+        e2e_steps, e2e_notice = plan_e2e(files, args.e2e,
+                                         tmp_path / "starter", tmp_path / "starter-host.toml")
+        for name, cmd, env in e2e_steps:
+            print(f"== {name}", flush=True)
+            if run(cmd, env=env):
+                print(f"check_pr: FAILED at: {name}")
+                return 1
     needed = affected_tests.e2e_needed(files)
     print(f"check_pr: OK — e2e needed on this change: {'yes' if needed else 'no'}")
-    if needed:
-        print("check_pr: run the e2e job yourself:")
-        print("  python tests/e2e/e2e.py --shots e2e-shots/minigame")
-        print("  DD_HOST_FILE=$(mktemp) python dd.py init /tmp/starter --name Starter "
-              "&& python tests/e2e/e2e.py --game /tmp/starter --shots e2e-shots/starter")
+    if e2e_notice:
+        print(e2e_notice)
     return 0
 
 

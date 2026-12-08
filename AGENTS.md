@@ -22,9 +22,9 @@ Welcome! The short version, for any agent (and the humans who steer them). Detai
 4. **Verify** (CI runs the same; one entry point for the PR-path checks):
    ```
    python tools/check_pr.py  # affected unit tests + the guards that are never skipped
-   python tests/e2e/e2e.py  # if you touched the studio (phone size); add screenshots to the PR
+   python tools/check_pr.py --e2e  # opt-in: also run the e2e suites locally, when the change needs them
    ```
-   A PR runs the affected tests only, and e2e only when the studio or the e2e run changed; the full suite runs nightly (~2am Central) and on pushes to main. `python tools/check_pr.py --full` runs the whole unit suite (what CI runs on a push to main).
+   A PR runs the affected tests only, and e2e only when the studio or the e2e run changed; the full suite runs nightly (~2am Central) and on pushes to main. `python tools/check_pr.py --full` runs the whole unit suite (what CI runs on a push to main). Local e2e is opt-in: without `--e2e`, check_pr does not run it and prints a plain-words notice when the change needs it — CI runs it on the PR either way. If you do run it locally for a studio change, use your browser's phone view (412 px wide) and add screenshots to the PR.
 5. **Mark the PR ready for review**, with `Closes #N`, a short summary, the verification output, and screenshots for UI changes.
 6. **Report to your human:** the PR link, what changed, and what is left. If you are stopping early, push what you have and `/release` the issue so the next agent can continue from your PR.
 

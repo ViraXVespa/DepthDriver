@@ -23,7 +23,8 @@ Work on DepthDriver (https://github.com/ViraXVespa/DepthDriver). Follow these st
    Tests never need a real model run.
 6. Verify it, and fix anything red: `python -m unittest discover -s tests/unit -t .`, `python dd.py check --game
    tests/fixtures/minigame`, `python tools/release_check.py`, `python dd.py build-list --roadmap --check`, and
-   `python tests/e2e/e2e.py` if you touched the studio (take phone-size screenshots).
+   and, if you touched the studio, the e2e suites via `python tools/check_pr.py --e2e` (local e2e is
+   opt-in; CI runs it on the PR either way — take phone-size screenshots when you run it).
 7. Mark the PR ready for review (`gh pr ready`), with a short summary of what and why, the output of your
    verification commands, and screenshots for anything visual.
 8. Report back to me: the PR link, what changed, what you verified, and what is left or unclear.
