@@ -525,6 +525,145 @@ class DerivationTests(unittest.TestCase):
                          {"front_head_min": 0.75, "front_head_max": 1.2})
 
 
+class OpCaseTests(unittest.TestCase):
+    """The op cases (gap audit 2, issues #443-#449): the layout bricks and
+    the marching-squares step had no case, and case identity could not name
+    an op. Each case derives from its smoke.yaml declaration, runs its op
+    on a planted grid, and is judged by exact grid equality."""
+
+    OP_IDS = ["op:layout-rules@layout-connect", "op:layout-rules@layout-grow",
+              "op:layout-rules@layout-retract", "op:layout-rules@layout-smooth",
+              "op:layout-rules@layout-sprinkle", "op:layout-rules@layout-cleanup",
+              "op:marching-squares"]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_op_cases_derive_with_their_ids(self):
+        for case_id in self.OP_IDS:
+            case = self.cases[case_id]
+            self.assertEqual(case.kind, "op")
+            self.assertEqual(case.judge, "grid")
+            self.assertEqual(case.workflows, ())
+            self.assertEqual(case.models, ())
+            self.assertIsNone(case.skip)
+            self.assertTrue(case.scenario, case_id)
+
+    def test_derivation_is_deterministic(self):
+        again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
+        for case_id in self.OP_IDS:
+            self.assertEqual(again[case_id], self.cases[case_id].fingerprint)
+
+    def test_a_changed_declaration_changes_the_fingerprint(self):
+        decl = {"op": "layout-rules", "brick": "layout-connect", "grid": "connect"}
+        base = cases_mod._op_case(decl)
+        reseeded = cases_mod._op_case({**decl, "seed": 7})
+        self.assertNotEqual(base.fingerprint, reseeded.fingerprint)
+        other_grid = cases_mod._op_case({**decl, "grid": "grow"})
+        self.assertNotEqual(base.fingerprint, other_grid.fingerprint)
+
+    def test_brick_files_ride_in_the_fingerprint(self):
+        """A brick case's payload names its brick's own files by hash — the
+        workflow-file analog: editing a brick's rules re-proves its case."""
+        for case_id in self.OP_IDS:
+            case = self.cases[case_id]
+            if case.run["brick"] is None:
+                continue
+            brick = case.parts["brick"]
+            self.assertEqual(brick["id"], case.run["brick"])
+            self.assertNotEqual(brick["brick_file"], "missing")
+            self.assertNotEqual(brick["rules_file"], "missing")
+
+    def test_each_brick_case_proves_its_brick(self):
+        """The planted grid, run through the brick itself at the recorded
+        seed, comes back as exactly the expected grid — and changed, so a
+        brick that stopped working fails here even before a sweep runs."""
+        from depthdriver.imaging import rewrite
+
+        for case_id in self.OP_IDS:
+            case = self.cases[case_id]
+            if case.run["op"] != "layout-rules":
+                continue
+            got, report = rewrite.apply_brick(case.run["planted"], case.run["brick"],
+                                              seed=case.run["seed"])
+            self.assertEqual(got, case.run["expect"], case_id)
+            self.assertGreater(report["changed"], 0, case_id)
+
+    def test_cleanup_case_proves_every_stage(self):
+        """The composition's named failure is a stage passing through: the
+        cleanup report names each stage's changed count, and every one of
+        the five bricks must have changed the grid in the chain."""
+        from depthdriver.imaging import rewrite
+
+        case = self.cases["op:layout-rules@layout-cleanup"]
+        got, report = rewrite.apply_brick(case.run["planted"], "layout-cleanup",
+                                          seed=case.run["seed"])
+        self.assertEqual(got, case.run["expect"])
+        stages = {p["brick"]: p["changed"] for p in report["passes"]}
+        self.assertEqual(set(stages), {"layout-connect", "layout-sprinkle", "layout-grow",
+                                       "layout-smooth", "layout-retract"})
+        for brick, changed in stages.items():
+            self.assertGreater(changed, 0, brick)
+
+    def test_marching_case_covers_all_sixteen_neighbourhoods(self):
+        from depthdriver.imaging import marching
+
+        case = self.cases["op:marching-squares"]
+        self.assertEqual(marching.dress(case.run["planted"]), case.run["expect"])
+        flat = [m for row in case.run["expect"] for m in row]
+        self.assertEqual(sorted(flat), list(range(16)))
+
+    def test_grid_judge(self):
+        expect = [[1, 0], [0, 1]]
+        self.assertEqual(verdicts.judge_grid(expect, expect)["verdict"], "pass")
+        wrong = verdicts.judge_grid([[1, 1], [0, 1]], expect, planted=[[0, 0], [0, 0]])
+        self.assertEqual(wrong["verdict"], "fail")
+        self.assertIn("(1, 0) is 1, expected 0", wrong["problems"][0])
+        self.assertEqual(wrong["measurements"]["differing"], 1)
+        self.assertEqual(verdicts.judge_grid(None, expect)["verdict"], "fail")
+        self.assertEqual(verdicts.judge_grid([[1, 0]], expect)["verdict"], "fail")
+
+    def test_op_cases_run_through_the_runner_and_ledger(self):
+        """Whole op cases through the runner against the fake: every one
+        passes, the ledger entry carries a request (so coverage reads the
+        run as judged, not as a prompt-less redo), no VRAM peak is claimed
+        for a run that loaded no model, and the marching case's kept
+        outputs include the TileSet file."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        outcome = runner_mod.run_cases([self.cases[i] for i in self.OP_IDS],
+                                       client=fake, ledger_file=ledger_file, wait_s=0,
+                                       progress=lambda s: None, scratch_base=base / "run")
+        rows = {r["case"]: r for r in outcome["results"]}
+        for case_id in self.OP_IDS:
+            self.assertEqual(rows[case_id]["verdict"], "pass", rows[case_id])
+            self.assertIsNone(rows[case_id]["vram_mib"])
+        doc = ledger_mod.load(ledger_file)
+        cov = coverage_mod.coverage(doc)
+        states = {r["id"]: r["state"] for r in cov["ops"]}
+        self.assertEqual(states, {i: "pass" for i in self.OP_IDS})
+        entry = doc["cases"]["op:marching-squares"]
+        self.assertEqual(entry["measurements"]["tileset_tiles"], 16)
+        kept = [a["name"] for a in entry["artifacts"]]
+        self.assertIn("tileset.tres", kept)
+
+    def test_op_cases_are_owed_on_a_fresh_ledger_and_counted_in_coverage(self):
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        self.assertEqual({r["id"] for r in cov["ops"]}, set(self.OP_IDS))
+        self.assertTrue(all(r["state"] == "never" for r in cov["ops"]))
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Op cases (a programmatic op on a planted grid):", text)
+        self.assertIn("Op cases covered: 0 of 7", text)
+        # The headline counts keep their meaning: workflows and actions only.
+        self.assertEqual(sum(cov["counts"].values()),
+                         len(cov["workflows"]) + len(cov["actions"]))
+
+
 class VerdictTests(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()

@@ -193,6 +193,24 @@ Cases come from the catalogs, so coverage is automatic:
   boss beside the character's own cases — and generate carries them on
   the building's views step and the story-scene's panels step, the linked
   sets those steps exist to make.
+- **Ops no workflow or action reaches get op cases.** The layout bricks
+  behind the `layout-rules` op and the marching-squares dressing are
+  exercised by no saved workflow and no studio action, so derivation from
+  those catalogs could never case them; they are declared by hand in the
+  same file's `ops:` list. An op case's id names the op — `op:<op-id>` —
+  and a case that runs the op on one named thing carries that name as the
+  territory cases' `@` qualifier: `op:layout-rules@<brick>`, one case per
+  brick, plus `op:marching-squares`. An op case runs in-process (no model,
+  no ComfyUI job): the runner feeds the case's planted grid
+  (`smoke/fixtures.py`'s GRIDS, in brick notation) to the op as a
+  one-pixel-per-cell region map and judges the returned grid by exact
+  grid equality — the ops are deterministic from the recorded seed, so
+  the expected grid is part of the case's definition and its fingerprint,
+  alongside the declaration, the op's registry row and, for a brick case,
+  the brick's own files. The marching-squares case also writes the wang
+  TileSet file the dressed grid feeds. Coverage reports op cases as
+  their own rows in their own section, with their own covered count,
+  under the headline counts' rule for territory cases.
 - **The programmatic picture operations get cases of their own** — pixel,
   frame, majority-vote, palette-snap, unfake, lone-cleanup, outline,
   shade-steps, normal-map, correct and proportion. Each feeds a picture
