@@ -3825,11 +3825,14 @@ class Backend:
     def _clip_frames(self, subject_id: str, clip: str) -> list[Path]:
         """A clip's rendered frames on disk: <wip>/review/<subject>-<clip>/down-<nn>.png,
         the layout `drivers/animate.render_clip` writes, one strip per facing. The down facing
-        is the clip's main facing; every facing holds the same frames."""
+        is the clip's main facing; every facing holds the same frames. Only the numbered
+        frame files count: render_clip also leaves the packed down-sheet.png in this folder,
+        and a sheet is not a frame."""
         folder = self.wip() / "review" / f"{subject_id}-{clip}"
         if not folder.is_dir():
             return []
-        return sorted(p for p in folder.glob("down-*.png") if p.is_file())
+        return sorted(p for p in folder.glob("down-*.png")
+                      if p.is_file() and p.stem.rsplit("-", 1)[-1].isdigit())
 
     def _keyframes(self, job: Job, subject_id: str, args: dict) -> dict:
         """Pick three reference frames of a clip: the first, the median and the most different."""
