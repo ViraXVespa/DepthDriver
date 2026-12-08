@@ -268,6 +268,234 @@ def judge_mask(path: Path, *, expect_size: tuple[int, int] | None = None) -> dic
     return _out("fail" if problems else "pass", measurements, problems, MASK_NOT_PROVEN)
 
 
+INPAINT_NOT_PROVEN = [
+    "Whether the repaint inside the mask looks right, or matches the ask's words — the check proves the change stayed inside the mask and the masked region was repainted, not what it was repainted with.",
+    "Whether the model honours a mask on a real picture this exactly — the smoke proves the rigging on the test card, whose pixels are known.",
+]
+WANGMASK_NOT_PROVEN = [
+    "Whether the blend across the mask edge is seamless, or either material looks right — the check proves each material landed on its own side of the mask, read in the fixtures' colour families, not that the join is invisible.",
+    "Whether the model blends real materials this cleanly — the smoke proves the placement on the two known fixture materials.",
+]
+SHEET_NOT_PROVEN = ANIM_NOT_PROVEN + [
+    "Whether the strip the handler sliced drew the subject well — that is the frames workflow case's proof; this case proves the handler's own work: the slicing, the baseline alignment and the packing, judged on the sheet it registered.",
+]
+
+
+def _mask_region(mask_path: Path, size: tuple[int, int]) -> np.ndarray:
+    """A mask fixture read the way the masked workflows read it: the red
+    channel at the picture's size, white (≥128) marking the inside."""
+    with Image.open(mask_path) as im:
+        rgb = im.convert("RGB")
+        if rgb.size != tuple(size):
+            rgb = rgb.resize(tuple(size), Image.NEAREST)
+        red = np.asarray(rgb)[..., 0]
+    return red >= 128
+
+
+# A pixel counts as changed when its largest per-channel move from the
+# input passes this: a codec round-trip shifts values by a few points,
+# never by this much, so a move past it is a repaint, not noise.
+MASK_CHANGE_TOLERANCE = 24
+# The shares an inpaint verdict is held to: outside the mask, at most
+# this share of pixels may have changed (a stray speck is measurement
+# noise; a repainted shape is not); inside it, at least this share must
+# have changed (the ask fills the region, it does not touch it up).
+INPAINT_OUTSIDE_MAX = 0.02
+INPAINT_INSIDE_MIN = 0.5
+
+
+def judge_inpaint(before: Path, mask_path: Path, after: Path, *,
+                  expect_size: tuple[int, int] | None = None) -> dict:
+    """An inpaint run: the picture checks on the output, plus the mask
+    adherence the case exists for — outside the mask the output must be
+    the input again (within re-encode tolerance), and inside it the
+    region must actually have been repainted."""
+    result = judge_picture(after, expect_size=expect_size, declared=INPAINT_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    try:
+        with Image.open(before) as im:
+            src = np.asarray(im.convert("RGB"), dtype=np.int16)
+        with Image.open(after) as im:
+            out = np.asarray(im.convert("RGB"), dtype=np.int16)
+    except (OSError, ValueError) as exc:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the input picture does not decode ({exc})")
+        return result
+    if out.shape != src.shape:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the output is {out.shape[1]}x{out.shape[0]} but the input was "
+                                  f"{src.shape[1]}x{src.shape[0]} — a masked edit keeps the frame")
+        return result
+    inside = _mask_region(mask_path, (src.shape[1], src.shape[0]))
+    if not inside.any() or inside.all():
+        result["verdict"] = "fail"
+        result["problems"].append("the mask covers " +
+                                  ("the whole picture" if inside.all() else "nothing") +
+                                  " — adherence cannot be judged without both regions")
+        return result
+    changed = np.abs(out - src).max(axis=2) > MASK_CHANGE_TOLERANCE
+    outside_share = float(changed[~inside].mean())
+    inside_share = float(changed[inside].mean())
+    result["measurements"].update({"mask_share": round(float(inside.mean()), 4),
+                                   "outside_changed_share": round(outside_share, 4),
+                                   "inside_changed_share": round(inside_share, 4)})
+    if outside_share > INPAINT_OUTSIDE_MAX:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the run repainted outside the mask: {outside_share:.1%} of the "
+                                  f"unmasked pixels changed (at most {INPAINT_OUTSIDE_MAX:.0%} is "
+                                  "re-encode noise)")
+    if inside_share < INPAINT_INSIDE_MIN:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the masked region was barely repainted: only {inside_share:.1%} "
+                                  f"of its pixels changed (the ask fills it — at least "
+                                  f"{INPAINT_INSIDE_MIN:.0%} must)")
+    return result
+
+
+# The two Wang fixtures' colour families, as predicates over RGB pixels:
+# the grass reads green-dominant (its green channel clears the other two
+# by a margin, in the base and in every stroke), the stone reads
+# near-grey (its channels within a few points of each other, flagstones
+# and gaps alike). A repaint of either material stays in its family
+# unless something else was drawn in its place.
+def _green_dominant(rgb: np.ndarray) -> np.ndarray:
+    arr = rgb.astype(np.int16)
+    return (arr[..., 1] - np.maximum(arr[..., 0], arr[..., 2])) >= 16
+
+
+def _near_grey(rgb: np.ndarray) -> np.ndarray:
+    arr = rgb.astype(np.int16)
+    return (arr.max(axis=2) - arr.min(axis=2)) <= 16
+
+
+# The shares a Wang placement verdict is held to: on each side's core,
+# at least this share of pixels must read as that side's material family.
+WANG_INSIDE_MIN = 0.5
+WANG_OUTSIDE_MIN = 0.5
+
+
+def judge_wangmask(first: Path, second: Path, mask_path: Path, after: Path, *,
+                   expect_size: tuple[int, int] | None = None) -> dict:
+    """A masked Wang blend: the picture checks on the output, plus the
+    placement the case exists for — the second material (the stone
+    fixture, near-grey) present inside the mask, the first (the grass,
+    green-dominant) holding outside it. The band around the mask's edge
+    is left out of both samples: the workflow blends across the edge, so
+    placement is judged on the cores on each side of it."""
+    result = judge_picture(after, expect_size=expect_size, declared=WANGMASK_NOT_PROVEN)
+    if result["verdict"] == "fail":
+        return result
+    try:
+        with Image.open(first) as im:
+            mat1 = np.asarray(im.convert("RGB"))
+        with Image.open(second) as im:
+            mat2 = np.asarray(im.convert("RGB"))
+        with Image.open(after) as im:
+            out = np.asarray(im.convert("RGB"))
+    except (OSError, ValueError) as exc:
+        result["verdict"] = "fail"
+        result["problems"].append(f"a picture the case fed does not decode ({exc})")
+        return result
+    if out.shape != mat1.shape:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the output is {out.shape[1]}x{out.shape[0]} but the first "
+                                  f"material was {mat1.shape[1]}x{mat1.shape[0]} — a blend "
+                                  "keeps the frame")
+        return result
+    inside = _mask_region(mask_path, (out.shape[1], out.shape[0]))
+    from depthdriver.imaging._mask import erode
+
+    margin = max(2, round(min(out.shape[:2]) * 0.04))
+    core_in = erode(inside, margin)
+    core_out = erode(~inside, margin)
+    if not core_in.any() or not core_out.any():
+        result["verdict"] = "fail"
+        result["problems"].append("the mask leaves no core on one side of its edge — "
+                                  "placement cannot be judged")
+        return result
+    grass_share = float(_green_dominant(mat1).mean())
+    stone_share = float(_near_grey(mat2).mean())
+    grey_in = float(_near_grey(out[core_in]).mean())
+    green_out = float(_green_dominant(out[core_out]).mean())
+    result["measurements"].update({"mask_share": round(float(inside.mean()), 4),
+                                   "grass_fixture_green_share": round(grass_share, 4),
+                                   "stone_fixture_grey_share": round(stone_share, 4),
+                                   "inside_grey_share": round(grey_in, 4),
+                                   "outside_green_share": round(green_out, 4)})
+    if grey_in < WANG_INSIDE_MIN:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the second material did not land inside the mask: only "
+                                  f"{grey_in:.1%} of the masked core reads as its near-grey "
+                                  f"family (the stone fixture itself reads {stone_share:.1%}; "
+                                  f"at least {WANG_INSIDE_MIN:.0%} must)")
+    if green_out < WANG_OUTSIDE_MIN:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the first material did not hold outside the mask: only "
+                                  f"{green_out:.1%} of the outside core reads as its "
+                                  f"green-dominant family (the grass fixture itself reads "
+                                  f"{grass_share:.1%}; at least {WANG_OUTSIDE_MIN:.0%} must)")
+    return result
+
+
+# Frames the handler baseline-aligned share a baseline: read with the
+# guide checker's mask, their figures' lowest rows may disagree by at
+# most this many pixels — the alignment is exact on hard edges, and
+# anti-aliasing moves the read row by a pixel or two, never by a wobble.
+BASELINE_TOLERANCE_PX = 4
+
+
+def judge_sheet(path: Path, *, spec: dict | None, frames: int) -> dict:
+    """A flatanim down-sheet: the handler's packed product, judged as
+    what it is. The strip spec the handler recorded when it packed the
+    sheet (finish.strip's {count, columns, w, h}) is the claim: the
+    sheet must pack exactly the frames that were asked for, at the
+    spec's cell size; the anim judge then reads it as a strip (every
+    frame holding a figure, the animation QA over the frames); and the
+    frames must sit on the one baseline the handler aligned them to."""
+    declared = SHEET_NOT_PROVEN
+    if not isinstance(spec, dict) or spec.get("count") is None \
+            or spec.get("w") is None or spec.get("h") is None:
+        return _out("fail", {}, ["the run recorded no sheet spec — what the handler packed "
+                                 "cannot be checked against what was asked"], declared)
+    count = int(spec["count"])
+    if count != int(frames):
+        return _out("fail", {"sheet_frames": count},
+                    [f"the sheet packs {count} frames, but {frames} were asked for"], declared)
+    result = judge_anim(path, frames=count)
+    result["notProven"] = not_proven(declared)
+    if result["verdict"] == "fail":
+        return result
+    want = (int(spec["w"]) * count, int(spec["h"]))
+    got = (result["measurements"]["width"], result["measurements"]["height"])
+    result["measurements"]["sheet_cell"] = [int(spec["w"]), int(spec["h"])]
+    if got != want:
+        result["verdict"] = "fail"
+        result["problems"].append(f"the sheet is {got[0]}x{got[1]}, but its spec packs {count} "
+                                  f"frames of {spec['w']}x{spec['h']} — {want[0]}x{want[1]}")
+        return result
+    from depthdriver.imaging.guidecheck import _bbox, _mask
+
+    with Image.open(path) as im:
+        sheet = im.convert("RGBA")
+    cell_w = sheet.width // count
+    bottoms = []
+    for i in range(count):
+        cell = sheet.crop((i * cell_w, 0, (i + 1) * cell_w, sheet.height))
+        box = _bbox(_mask(cell))
+        bottoms.append(box[3] if box else None)
+    result["measurements"]["frame_bottoms"] = bottoms
+    if all(b is not None for b in bottoms):
+        spread = max(bottoms) - min(bottoms)
+        result["measurements"]["baseline_spread"] = spread
+        if spread > BASELINE_TOLERANCE_PX:
+            result["verdict"] = "fail"
+            result["problems"].append(f"the frames do not share a baseline — their figures' "
+                                      f"lowest rows disagree by {spread}px, so the loop "
+                                      "would wobble")
+    return result
+
+
 def judge_tile(path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
     """A tile: the picture checks plus the seam score. A visible seam fails;
     a faint one passes with the score recorded, the way the tile action reports it."""
@@ -963,6 +1191,7 @@ def judge_preview(before: Path | None, after: Path | None, out: Path) -> dict:
 
 
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
-          "anim": judge_anim, "mesh": judge_mesh,
+          "anim": judge_anim, "mesh": judge_mesh, "inpaint": judge_inpaint,
+          "wangmask": judge_wangmask, "sheet": judge_sheet,
           "review": judge_review, "audio": judge_audio, "card": judge_card}
 GENERIC_NOT_PROVEN = [GENERIC]

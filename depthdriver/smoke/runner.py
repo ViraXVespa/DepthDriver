@@ -303,6 +303,14 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
         return done(verdicts.judge_guide(fixture_paths["guide"], out), [out])
     if case.judge == "denoise":
         return done(verdicts.judge_denoise(images[0], out), [out])
+    if case.judge == "inpaint":
+        # The input card and the mask fixture are the verdict's material
+        # alongside the output: adherence is a comparison, not a look.
+        return done(verdicts.judge_inpaint(images[0], fixture_paths[spec["mask"]], out,
+                                           expect_size=spec["size"]), [out])
+    if case.judge == "wangmask":
+        return done(verdicts.judge_wangmask(images[0], images[1], fixture_paths[spec["mask"]],
+                                            out, expect_size=spec["size"]), [out])
     if case.judge == "anim":
         return done(verdicts.judge_anim(out, frames=int(spec.get("frames") or 4),
                                         expect_size=spec["size"]), [out])
@@ -578,6 +586,11 @@ def _action_verdict(case, studio: _Studio, result: dict,
             elif (root / tres) not in kept:
                 kept.append(root / tres)
         return judged, kept
+    if case.judge == "sheet":
+        # The flatanim sheet: judged as the strip the handler packed,
+        # against the strip spec the handler recorded in its result.
+        return verdicts.judge_sheet(first, spec=result.get("sheet_spec"),
+                                    frames=int(case.run["args"].get("frames") or 0)), kept
     # The programmatic picture operations: each is judged on its own
     # effect, against the known input the runner seeded (see cases.py).
     expect = case.run.get("expect") or {}
