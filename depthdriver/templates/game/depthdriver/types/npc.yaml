@@ -107,6 +107,7 @@ steps:
   - animate
   - pixel
   - sheet
+  - ingest
   - review
   needs:
   - clips

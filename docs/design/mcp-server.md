@@ -132,6 +132,7 @@ carry the argument and return detail; this table is the complete name list.
 | `img_palette` | dominant colours and how many colours are used. Not for repainting to a palette, use snap |
 | `img_snap` | repaint to a palette, or reduce to N colours. Not for listing colours, use palette; not for a frame sequence, use snap-seq |
 | `img_normal-map` | make a normal map from the picture itself (silhouette pillow plus shading relief) |
+| `img_material-maps` | make the normal map's companions from the picture itself (height, roughness, emissive) plus a lit preview under a few point lights |
 | `img_snap-seq` | quantize a frame sequence to one shared palette, holding each pixel's previous colour within an OKLab margin so it does not flicker |
 | `img_colour-lock` | remove only the chroma drift between frames, banded by body height; lightness never changes |
 | `img_unfake` | recover the real pixel grid of fake pixel art and rebuild it at its true native size |
