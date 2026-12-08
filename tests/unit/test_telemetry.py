@@ -105,6 +105,21 @@ class TelemetryCase(unittest.TestCase):
         self.assertEqual([b["event"] for b in seen], ["a", "b"])
         self.assertEqual(telemetry.pending(host), [])
 
+    def test_posts_name_the_client_in_the_user_agent(self) -> None:
+        # Cloudflare refuses the default Python-urllib agent; the client
+        # must identify itself or no report ever lands.
+        host = _host(self.folder, enabled=True)
+        telemetry.report("a", host=host, kick=False)
+        agents: list[str] = []
+
+        def opener(req, timeout=None):
+            agents.append(req.headers.get("User-agent", ""))
+            return _Resp()
+
+        telemetry.flush(host, opener=opener)
+        self.assertEqual(len(agents), 1)
+        self.assertTrue(agents[0].startswith("DepthDriver/"))
+
     def test_flush_failure_keeps_everything_and_never_raises(self) -> None:
         host = _host(self.folder, enabled=True)
         telemetry.report("a", host=host, kick=False)

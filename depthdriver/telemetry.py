@@ -165,8 +165,13 @@ def clear(host: dict | None = None) -> int:
 
 def _post(endpoint: str, body: dict, opener) -> bool:
     data = json.dumps(body).encode("utf-8")
+    # The User-Agent names the client honestly (the collector stores no
+    # user agent; it is transport only) — and Cloudflare refuses the
+    # default Python-urllib agent outright, so an unnamed client would
+    # never get a report through.
     req = urllib.request.Request(endpoint + "/", data=data,
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Content-Type": "application/json",
+                                          "User-Agent": f"DepthDriver/{__version__}"})
     try:
         with opener(req, timeout=_TIMEOUT_S) as resp:
             return resp.status == 204
