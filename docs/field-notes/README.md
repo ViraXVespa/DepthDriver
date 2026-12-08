@@ -47,6 +47,7 @@ Rules that apply to every note here:
 | Doc | Covers | Status |
 |---|---|---|
 | `practice/verification.md` | Verifying a change, merging, a red suite. | current |
+| `practice/checks.md` | Adding a check, wondering whether a check exists, planning verification that involves the reference PC. | current |
 | `practice/generated-files.md` | Generated files, staleness, fingerprints, seeded data. | current |
 | `practice/traps.md` | A check refusing something surprising, a client refused, odd data parsing. | current |
 | `practice/working.md` | Planning or reviewing work: PR shape, audits, disagreements about what is true. | current |
