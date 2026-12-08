@@ -79,6 +79,11 @@ function planField(f, ctx) {
     p = { ...base, control: "choice", label,
       options: views.map((v) => ({ value: String(v.id), label: v.role ? `${word(v.id)} (${word(v.role)})` : word(v.id) })),
       value: views.some((v) => String(v.id) === String(ctx.firstMissingView || "")) ? String(ctx.firstMissingView) : "" };
+  } else if (f.kind === "sheet") {
+    // An outside file the run brings in (a sprite sheet or a single picture):
+    // the control uploads it to the subject's ingest folder and can show the
+    // slicing before the run commits it. Its value is the stored file's path.
+    p = { ...base, control: "sheet", label: optSuffix(label), value: "" };
   } else if (f.kind === "path" || f.kind === "str") {
     p = { ...base, control: "text", label: f.label + (f.required ? " (needed)" : ""),
       value: expandTemplate(start(f, ctx), ctx), placeholder: "" };
@@ -102,7 +107,7 @@ export function planForm(fields, ctx = {}) {
 export function missingMessage(fields, args) {
   const missing = (fields || []).filter((f) => f.required && !f.fill && !args[f.name]);
   if (!missing.length) return null;
-  if (missing.some((f) => ["still", "glb", "choice", "clip", "view"].includes(f.kind))) return "Pick one first.";
+  if (missing.some((f) => ["still", "glb", "choice", "clip", "view", "sheet"].includes(f.kind))) return "Pick one first.";
   if (missing.some((f) => f.kind === "role")) return "Pick what to check it against.";
   if (missing.some((f) => f.kind === "text")) return `Fill in ${missing.filter((f) => f.kind === "text").map((f) => f.label.toLowerCase()).join(" and ")}.`;
   return "Something is missing. Open Details.";

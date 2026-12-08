@@ -719,6 +719,26 @@ actions:
       kind: still
       label: Picture
       required: true
+  material-maps:
+    label: Make material maps
+    about: Makes the normal map's companions from the picture itself — a height map, a roughness map and an emissive map — plus a lit preview of the sprite under a few point lights so the set can be judged before it is approved. No model is used.
+    makes: still
+    takes: picture
+    gpu: false
+    subject: optional
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M10
+    ops: [height-map, roughness-map, emissive-map]
+    inputs: picture
+    fields:
+    - name: image
+      kind: still
+      label: Picture
+      required: true
   unfake:
     label: Recover the real pixel grid
     about: Rebuilds fake pixel art (off-grid, drifting, anti-aliased or JPEG-damaged) at its true native size, one real pixel per cell. No model is used.
@@ -835,6 +855,43 @@ actions:
     ops: [sheet, align]
     inputs: approved clips
     fields: []
+  ingest:
+    label: Bring in outside art
+    about: Slices a sprite sheet made elsewhere into frames, or brings in one picture, and puts them in review like anything made here.
+    makes: still
+    takes: none
+    gpu: false
+    subject: required
+    recipe: false
+    prompt: false
+    workflow_kind: null
+    family: null
+    wired: true
+    port: M8
+    inputs: an uploaded sprite sheet or picture, the grid it slices by, an optional clip name
+    fields:
+    - name: source
+      kind: sheet
+      label: Sprite sheet or picture
+      required: true
+    - name: cols
+      kind: int
+      label: Columns
+      ask: How many frames across
+      default: 1
+      min: 1
+      max: 64
+    - name: rows
+      kind: int
+      label: Rows
+      ask: How many frames down
+      default: 1
+      min: 1
+      max: 64
+    - name: clip
+      kind: text
+      label: Clip name
+      ask: Name the animation (optional — the frames become this clip; leave it empty to bring them in as pictures)
   sound:
     label: Make a sound
     about: Makes a sound effect from a description.

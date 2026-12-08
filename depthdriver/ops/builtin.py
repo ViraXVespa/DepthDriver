@@ -147,6 +147,31 @@ def _normal_map(ctx, im, strength, pillow, relief):
     return normal.normal_map(im, strength, pillow, relief)
 
 
+@op("height-map", "Make a height map", "Make a height map from the picture itself: the same silhouette pillow plus shading relief the normal map is built from, as a grey picture. No model is used.", G, [
+    P("pillow", "float", 1.0, "how much the silhouette's rounded pillow counts (0 = none)"),
+    P("relief", "float", 1.0, "how much the picture's own shading counts (0 = none)")])
+def _height_map(ctx, im, pillow, relief):
+    from depthdriver.imaging import material
+    return material.height_map(im, pillow, relief)
+
+
+@op("roughness-map", "Make a roughness map", "Make a roughness map from the picture itself: matte at the base roughness, polished where the art shows bright washed-out highlights. White in the map is rough, black is polished. No model is used.", G, [
+    P("base", "float", 0.85, "the matte roughness most of the picture keeps (0 to 1)"),
+    P("gloss", "float", 1.0, "how far a highlight's roughness falls (0 = everything stays at base)")])
+def _roughness_map(ctx, im, base, gloss):
+    from depthdriver.imaging import material
+    return material.roughness_map(im, base, gloss)
+
+
+@op("emissive-map", "Make an emissive map", "Make an emissive map from the picture itself: pixels near the chosen colour glow with it, or with no colour chosen the picture's own brightest pixels glow with their own colour. Black where nothing glows. No model is used.", G, [
+    P("color", "color", None, "the colour that glows (default: the picture's own brightest pixels)"),
+    P("strength", "float", 1.0, "how strong the glow is"),
+    P("threshold", "float", 0.75, "with no colour chosen: how bright a pixel must be to glow (0 to 1)")])
+def _emissive_map(ctx, im, color, strength, threshold):
+    from depthdriver.imaging import material
+    return material.emissive_map(im, color, strength, threshold)
+
+
 @op("unfake", "Recover the real pixel grid", "Rebuild fake pixel art (off-grid, drifting, anti-aliased or JPEG-damaged) at its true native size: the real cell grid is detected, then each cell is rebuilt from the original pixels. No model is used.", G, [
     P("colors", "int", 0, "structure colours for the rebuild (0 = pick from the picture; clamped to 16-48)")])
 def _unfake(ctx, im, colors):

@@ -555,6 +555,13 @@ class SimBackend(Backend):
         self._step(job, "Make the normal map", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-normal")], job), "simulated": True}
 
+    def _sim_material_maps(self, job: Job, sid: str, args: dict) -> dict:
+        self._step(job, "Make the material maps", 50)
+        roles = ("height", "roughness", "emissive", "lit")
+        paths = [self._still(job, sid, "front", f"{job.step}-{role}") for role in roles]
+        added = self.register(sid, paths, job, extras=[{"map": role} for role in roles])
+        return {"ok": True, "added": added, "simulated": True}
+
     def _sim_unfake(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, "Recover the real pixel grid", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-unfake")], job), "simulated": True}
@@ -574,6 +581,49 @@ class SimBackend(Backend):
     def _sim_shade_steps(self, job: Job, sid: str, args: dict) -> dict:
         self._step(job, "Make the shade steps", 50)
         return {"ok": True, "added": self.register(sid, [self._still(job, sid, "front", f"{job.step}-shades")], job), "simulated": True}
+
+    def _sim_ingest(self, job: Job, sid: str, args: dict) -> dict:
+        """Practice ingest: the slicing and registering are the real ones (they
+        are file work, not model work — the same split as the guide-redraw
+        fake); only the sheet is made up when the run names no stored upload,
+        as a grid of flat colours, one per cell."""
+        from PIL import Image
+
+        from depthdriver import ingest as ingest_mod
+
+        try:
+            cols, rows = ingest_mod.check_grid(int(args.get("cols") or 1), int(args.get("rows") or 1))
+        except (TypeError, ValueError) as exc:
+            raise ApiError(400, str(exc)) from None
+        clip = str(args.get("clip") or "").strip()
+        if clip and not self._CLIP_NAME.match(clip):
+            raise ApiError(400, "clip name is letters, digits, - and _")
+        self._step(job, "Reading the sheet", 30)
+        picture, name = None, "practice-sheet.png"
+        if args.get("source"):
+            try:
+                src = self.resolve_file(str(args["source"]))
+                with Image.open(src) as im:
+                    picture = im.convert("RGBA")
+                    picture.load()
+                name = src.name
+            except (ApiError, OSError, ValueError):
+                picture = None
+        if picture is None:
+            cell = 64
+            picture = Image.new("RGBA", (cols * cell, rows * cell), (0, 0, 0, 0))
+            px = picture.load()
+            for i in range(cols * rows):
+                colour = (60 + (i * 53) % 180, 80 + (i * 31) % 150, 160, 255)
+                for x in range((i % cols) * cell, (i % cols + 1) * cell):
+                    for y in range((i // cols) * cell, (i // cols + 1) * cell):
+                        px[x, y] = colour
+        try:
+            out = ingest_mod.slice_grid(picture, cols, rows)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._step(job, f"Slicing into {len(out['frames'])} frames", 60)
+        return {**self._register_ingested(job, sid, name, cols, rows, clip, out), "simulated": True}
 
     def _sim_sheet(self, job: Job, sid: str, args: dict) -> dict:
         size = int(self.game.export.get("canvas_px") or 128)

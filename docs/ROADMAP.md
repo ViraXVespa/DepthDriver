@@ -6,25 +6,25 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**119 of 123 pieces of work are done (97%).**
+**121 of 125 pieces of work are done (97%).**
 
 ███████████████████░ 97%
 
 - Spec items: 48 of 52 done (4 open).
 - Workflows: 35 of 35 saved.
-- Actions: 36 of 36 wired.
+- Actions: 38 of 38 wired.
 
 | Milestone | Brings | State | Progress |
 |---|---|---|---|
 | M1 | Skeleton: package, config, host file, `dd init/check/doctor`, schemas, starter types, practice-mode studio, release check, CI | Done | ██████████ 1 of 1 done |
 | M2 | Subject store in the game repo, step gates, Working/Broken marks and notes, `status.json`, `dd build-list` | Done | — |
-| M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 27 of 27 done |
+| M10 | Current work that does not need a GPU: the game-data store slices, the signal chain, style packs, scenario routing, and tag work | Done | ██████████ 28 of 28 done |
 | M3 | ComfyUI client, titled-input workflows, pictures, style lock, model picker. The model picker also adds a "Mark the model too" checkbox on "Did that work?" (default on), so one answer can mark the action alone or the action and the workflow. | In Progress | ██████████ 33 of 33 done |
 | M4 | Picture checks, auto-tune, and benchmark scoring | In Progress | ████████░░ 7 of 9 done |
 | M5 | 3D: mesh from pictures, refine, proportion checks, viewer | In Progress | █████████░ 13 of 14 done |
 | M6 | Seamless tiles and Wang tilesets | Done | ██████████ 5 of 5 done |
 | M7 | Animation, rigging, 2D frames, image-to-video | In Progress | ██████████ 13 of 13 done |
-| M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 7 of 7 done |
+| M8 | Sound, Godot export, Preview v1 | In Progress | ██████████ 8 of 8 done |
 | M9 | Switch-over for existing users | Planned | — |
 
 ## What remains (4)
@@ -44,7 +44,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 4. **Fixed-cast consistency for scene panels (reference-driven)** — needs a GPU / ComfyUI (`scene-cast-consistency`, roadmap only, low priority, area: art): Designed in docs/design/story-scenes.md (issue #229). A fixed character who appears across a scene's panels stays recognisably the same person because each panel generation takes that cast subject's approved pictures — the portrait and locked views the character/npc type locks already call the identity — as reference inputs. This depends on the reference-tools roadmap item (M3, reference-image support) landing first; it is sequenced after it rather than pretending the problem is solved. Until then the standing practice is reviewed consistency: the style lock, per-panel prompts naming the character's fixed traits, and a human reviewing every panel against the cast subject's approved art before approving it. Confirmation needs a real card.
 
-## What's done (119)
+## What's done (121)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
@@ -52,7 +52,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 
 - [x] **Send to the game** (`export`, action)
 
-### M10 (27)
+### M10 (28)
 
 - [x] **Sprite normal maps** (`normal-maps`, roadmap only)
 - [x] **Grid recovery for fake pixel art** (`grid-recovery`, roadmap only)
@@ -76,6 +76,7 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **New games start with [models] commented out** (`starter-models-comment`, roadmap only)
 - [x] **Clean lone pixels** (`lone-cleanup`, action)
 - [x] **Downscale by majority vote** (`majority-vote`, action)
+- [x] **Make material maps** (`material-maps`, action)
 - [x] **Make a normal map** (`normal-map`, action)
 - [x] **Add a derived outline** (`outline`, action)
 - [x] **Snap to a palette** (`palette-snap`, action)
@@ -168,11 +169,12 @@ Finished work, checked off, grouped by milestone: spec items done, workflows sav
 - [x] **Make the worn pictures** (`overlay`, action)
 - [x] **Probe the rigger** (`rig`, action)
 
-### M8 (7)
+### M8 (8)
 
 - [x] **Preview, first version** (`preview-v1`)
 - [x] **Studio audio review (audition + approve/mark)** (`studio-audio-review`)
 - [x] **Sound effect (Stable Audio)** (`stable-audio-3`, workflow, audio)
+- [x] **Bring in outside art** (`ingest`, action)
 - [x] **Preview in the game** (`preview`, action)
 - [x] **Preview run in the game** (`preview-run`, action)
 - [x] **Pack the frames for the game** (`sheet`, action)
