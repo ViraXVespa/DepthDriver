@@ -401,9 +401,13 @@ class McpCase(unittest.TestCase):
         self.assertEqual(len(sec["rows"]), 2)
         self.assertGreater(sec["total"], 2)
         self.assertEqual(self.call("build_section", {"section": "nope"})["error"]["code"], -32602)
-        roadmap = self.call("roadmap", {"milestone": "M4", "limit": 100})
-        self.assertTrue(all(i["milestone"] == "M4" for i in roadmap["items"]))
-        self.assertIn("M4", roadmap["counts"]["by_milestone"])
+        roadmap = self.call("roadmap", {"limit": 100})
+        self.assertTrue(all(i["milestone"] is None for i in roadmap["items"]))
+        # Every milestone is complete: M4 was the last with open work
+        # (benchmarks closed on Vira's ruling; telemetry shipped before
+        # it), so what remains is the one unscheduled item.
+        self.assertEqual(roadmap["counts"]["by_milestone"], {"unscheduled": 1})
+        self.assertNotIn("M4", roadmap["counts"]["by_milestone"])
         # M3 is complete (reference-tools was its last open item), so it
         # no longer appears among the remaining milestones at all.
         self.assertNotIn("M3", roadmap["counts"]["by_milestone"])
