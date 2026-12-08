@@ -226,7 +226,10 @@ fieldset.group { border: 1px solid var(--line); border-radius: 10px; margin: 0 0
 fieldset.group legend { color: var(--muted); font-size: 13px; padding: 0 4px; }
 .thumbs.pick .thumb { border: 2px solid var(--line); padding: 0; }
 .thumbs.pick .thumb.chosen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-.pic-screen .big-img { max-height: 62vh; object-fit: contain; }
+/* The picture sits in a stage of one shape (the mesh viewer's rule too):
+   the box is the same size before the picture loads as after, so the
+   buttons under it never ride the loading and shift under a tap. */
+.pic-screen .big-img { aspect-ratio: 1; max-height: 62vh; object-fit: contain; }
 .help { display: block; color: var(--muted); font-size: 12.5px; margin: 2px 0 4px; font-weight: 400; }
 .chips-pick { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips-pick .chip { min-height: 40px; min-width: 44px; justify-content: center; cursor: pointer; }
