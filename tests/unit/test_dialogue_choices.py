@@ -3,7 +3,11 @@
 The npc type's dialog step carries two tables beside `lines`: `decisions`
 (the points where the player decides) and `options` (the alternatives a
 decision offers, with a skill check, a consequence tag and an icon as
-optional extras). These tests pin the template's shape, the write-time
+optional extras). An option's wording rides its row in a `text` column,
+authored like a line's — issue #432's amendment to the design: the
+original build carried no wording, so the derived option text key the
+game files strings under (`subject.<id>.dialog.<decision>.<option>`)
+had no lawful source in the export. These tests pin the template's shape, the write-time
 refusals the table machinery already gives, the `dd check` validation of
 the authored shape, and the export carrying the tables exactly as
 authored — in the subject document's dialog section and in data.json.
@@ -30,11 +34,12 @@ DECISIONS = [
     {"id": "join-the-guild", "after": "pitch", "when": "guild-recruiting"},
 ]
 OPTIONS = [
-    {"decision": "join-the-guild", "id": "yes",
+    {"decision": "join-the-guild", "id": "yes", "text": "Count me in.",
      "check": {"what": "persuasion", "threshold": 12},
      "consequence": "guild-bound", "icon": "guild-mark"},
     {"decision": "join-the-guild", "id": "not-yet"},
-    {"decision": "join-the-guild", "id": "never", "when": "heard-the-rumour"},
+    {"decision": "join-the-guild", "id": "never", "text": "Never. Not for any price.",
+     "when": "heard-the-rumour"},
 ]
 DIALOG = {"lines": LINES, "decisions": DECISIONS, "options": OPTIONS}
 
@@ -94,8 +99,9 @@ class TemplateShape(unittest.TestCase):
         field = dialog_field(self.game, "options")
         self.assertEqual(field["kind"], "table")
         self.assertEqual([c["key"] for c in field["columns"]],
-                         ["decision", "id", "when", "check", "consequence", "icon"])
+                         ["decision", "id", "text", "when", "check", "consequence", "icon"])
         by_key = {c["key"]: c for c in field["columns"]}
+        self.assertEqual(by_key["text"]["kind"], "text")
         self.assertEqual(by_key["check"]["kind"], "group")
         self.assertEqual([f["key"] for f in by_key["check"]["fields"]], ["what", "threshold"])
         self.assertEqual(by_key["check"]["fields"][1]["kind"], "number")
@@ -126,6 +132,11 @@ class WriteTime(unittest.TestCase):
         bad = [{"decision": "join-the-guild", "id": "yes",
                 "check": {"what": "persuasion", "threshold": "high"}}]
         with self.assertRaisesRegex(ValueError, "want a number"):
+            check_value(dialog_field(self.game, "options"), bad, "options")
+
+    def test_wording_must_be_words(self):
+        bad = [{"decision": "join-the-guild", "id": "yes", "text": 42}]
+        with self.assertRaisesRegex(ValueError, "want words"):
             check_value(dialog_field(self.game, "options"), bad, "options")
 
 
@@ -231,6 +242,20 @@ class Validation(unittest.TestCase):
         self.assertTrue(any("consequence tag" in p and "malformed" in p
                             for p in self.problems(dialog)))
 
+    def test_wording_that_is_a_number(self):
+        dialog = dict(DIALOG, options=[
+            {"decision": "join-the-guild", "id": "yes", "text": 42},
+            {"decision": "join-the-guild", "id": "no"}])
+        self.assertTrue(any("its text is not words" in p and "'yes'" in p
+                            for p in self.problems(dialog)))
+
+    def test_wording_that_is_a_list(self):
+        dialog = dict(DIALOG, options=[
+            {"decision": "join-the-guild", "id": "yes", "text": ["Count", "me", "in."]},
+            {"decision": "join-the-guild", "id": "no"}])
+        self.assertTrue(any("its text is not words" in p and "'yes'" in p
+                            for p in self.problems(dialog)))
+
     def test_icon_naming_no_subject(self):
         dialog = dict(DIALOG, options=[
             {"decision": "join-the-guild", "id": "yes", "icon": "missing-mark"},
@@ -315,6 +340,19 @@ class ExportPins(unittest.TestCase):
         self.assertEqual(data["decisions"], DECISIONS)
         self.assertEqual(data["options"], OPTIONS)
         self.assertEqual(exported["dialog"], LINES)
+
+    def test_option_wording_rides_the_export(self):
+        # The game's ingest derives an option's string key as
+        # subject.<subject>.dialog.<decision>.<option> and files under
+        # it the wording the export carries on the option's row (issue
+        # #432). The row must therefore carry its wording beside the
+        # two ids the key derives from; an option with no wording
+        # authored yet rides without one.
+        exported = self.run_export("sqlite")
+        rows = {(r["decision"], r["id"]): r
+                for r in exported["sections"]["dialog"]["data"]["options"]}
+        self.assertEqual(rows[("join-the-guild", "yes")]["text"], "Count me in.")
+        self.assertNotIn("text", rows[("join-the-guild", "not-yet")])
 
 
 if __name__ == "__main__":

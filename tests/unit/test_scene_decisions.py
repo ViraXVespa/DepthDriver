@@ -51,7 +51,7 @@ DECISIONS = [
     {"id": "caught", "when": ""},
 ]
 OPTIONS = [
-    {"decision": "caught", "id": "run"},
+    {"decision": "caught", "id": "run", "text": "Run for it."},
     {"decision": "caught", "id": "stay-quiet",
      "check": {"what": "nerve", "threshold": 10},
      "consequence": "bold", "icon": "guild-mark"},
@@ -117,8 +117,9 @@ class TemplateShape(unittest.TestCase):
         field = script_field(self.game, "options")
         self.assertEqual(field["kind"], "table")
         self.assertEqual([c["key"] for c in field["columns"]],
-                         ["decision", "id", "when", "check", "consequence", "icon"])
+                         ["decision", "id", "text", "when", "check", "consequence", "icon"])
         by_key = {c["key"]: c for c in field["columns"]}
+        self.assertEqual(by_key["text"]["kind"], "text")
         self.assertEqual(by_key["check"]["kind"], "group")
         self.assertEqual([f["key"] for f in by_key["check"]["fields"]], ["what", "threshold"])
         self.assertEqual(by_key["check"]["fields"][1]["kind"], "number")
@@ -219,6 +220,15 @@ class Validation(unittest.TestCase):
             {"decision": "caught", "id": "run", "consequence": "A big deal!"},
             {"decision": "caught", "id": "stay-quiet"}])
         self.assertTrue(any("consequence tag" in p and "malformed" in p
+                            for p in self.problems(script)))
+
+    def test_wording_that_is_not_words(self):
+        # The dialog list widened to the script section judges a scene
+        # option's wording shape too (issue #432's amendment).
+        script = dict(SCRIPT, options=[
+            {"decision": "caught", "id": "run", "text": 42},
+            {"decision": "caught", "id": "stay-quiet"}])
+        self.assertTrue(any("its text is not words" in p and "'run'" in p
                             for p in self.problems(script)))
 
     def test_icon_naming_no_subject(self):
