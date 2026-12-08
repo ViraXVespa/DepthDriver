@@ -1771,6 +1771,44 @@ class Guards(unittest.TestCase):
         self.assertTrue((self.root / job["result"]["sheets"]["walk"]).is_file(), job)
         self.assertEqual(len(job["result"]["added"]), 1)
 
+    def test_sheet_packs_the_frames_not_the_facing_strip(self):
+        # The clip folder render_clip and flatanim write holds the frames
+        # AND the facing's packed strip (down-sheet.png) side by side. The
+        # sheet action must pack the frames only: when the strip was taken
+        # for a frame, its width set the packer's cell and the sheet came
+        # out as one irregular strip — the real frames spread at the
+        # strip's pitch, the strip itself embedded as the last cell (#468).
+        from PIL import Image
+
+        from depthdriver.imaging import stack
+
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        folder = self._clip_frames(api, "walk")
+        strip = Image.new("RGBA", (256, 64), (0, 0, 0, 0))
+        for i in range(4):
+            with Image.open(folder / f"down-{i:02d}.png") as frame:
+                strip.paste(frame.convert("RGBA"), (i * 64, 0))
+        strip.save(folder / "down-sheet.png")
+        self._approved_clip(api, w, "walk")
+        self.assertEqual([p.name for p in api.b._clip_frames("hero", "walk")],
+                         [f"down-{i:02d}.png" for i in range(4)])
+        job = w.run("hero", "sheet", "animation", {})
+        self.assertEqual(job["status"], "done", job)
+        frames = job["result"]["frames"]["walk"]
+        self.assertEqual(frames["count"], 4)
+        self.assertEqual(frames["columns"], 4)
+        self.assertEqual((frames["w"], frames["h"]), (64, 64))
+        sheet_path = self.root / job["result"]["sheets"]["walk"]
+        with Image.open(sheet_path) as sheet:
+            self.assertEqual(sheet.size, (256, 64))
+            back = stack.unpack_sheet(sheet.convert("RGBA"), 4, 1)
+        for i, frame in enumerate(back):
+            with Image.open(folder / f"down-{i:02d}.png") as src:
+                self.assertEqual(frame.tobytes(), src.convert("RGBA").tobytes(),
+                                 f"cell {i} is frame {i}, whole and unaltered")
+
     def test_sheet_refuses_without_approved_clips(self):
         # The cable check refuses it at job start now (S4), instead of starting
         # a job that finds no clips and fails.
