@@ -28,6 +28,7 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd smoke` | live generation smoke: run the rigging checks against ComfyUI, or print coverage |
 | `dd bench` | benchmarks for model setups: run the fixed suite with fixed seeds and score each setup, or print the latest batch's scores |
 | `dd sizes` | size-configuration tests for Q34: run the fixed asks at each candidate draw/make pair with fixed seeds and score them, or print the latest batch's decision table |
+| `dd golden` | golden live runs: capture the fixed flows live on the reference PC into the checked-in archive, print it, or check practice mode's shapes against it |
 | `dd ingest` | bring art made elsewhere into a subject: slice a sprite sheet into frames, in review like made art |
 | `dd glyphs` | controller button glyph sets: list, render, add to a game |
 | `dd godot` | set up Godot projects (the portable testbed) |
