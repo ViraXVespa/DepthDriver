@@ -29,6 +29,7 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd ingest` | bring art made elsewhere into a subject: slice a sprite sheet into frames, in review like made art |
 | `dd glyphs` | controller button glyph sets: list, render, add to a game |
 | `dd godot` | set up Godot projects (the portable testbed) |
+| `dd telemetry` | opt-in anonymous telemetry: status, preview, send or drop pending reports |
 | `dd version` | print the version |
 
 Flags worth knowing: `dd studio --simulate` is practice mode; `dd build-list --check`

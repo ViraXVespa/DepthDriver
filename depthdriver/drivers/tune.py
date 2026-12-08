@@ -120,6 +120,12 @@ def run_tune(checks_doc: dict, image: Path, role: str, dest: Path, review: Calla
             shutil.copy2(got, target)
         current = target
     _write_report(dest, report)
+    from depthdriver import telemetry
+
+    # The tune's own numbers for opt-in telemetry: how many turns it took
+    # and whether it passed. A no-op when telemetry is off.
+    telemetry.report("tune_run", {"turns": report["turns"], "ok": report["status"] == "pass",
+                                  "result": report["status"]})
     return report
 
 
