@@ -521,6 +521,30 @@ def _action_verdict(case, studio: _Studio, result: dict,
         before = root / result["before"] if result.get("before") else None
         after = root / result["after"] if result.get("after") else None
         return verdicts.judge_preview(before, after, root / out), [root / out]
+    # The report actions: the result itself is the verdict's material —
+    # a checker's reading, a probe's report, a loop's own outcome, a
+    # stored description, the exported file. The handler's ok above is
+    # each one's gate, the way it is for the proportion check.
+    if case.judge == "mesh-check":
+        return verdicts.judge_mesh_check(result), []
+    if case.judge == "report":
+        return verdicts.judge_report(result), []
+    if case.judge == "tune":
+        # A tune that passes on the first review registers nothing —
+        # no edit was needed — so an empty kept list is a pass shape
+        # here, not the missing-output failure below.
+        kept = [root / a["path"] for a in result.get("added") or [] if a.get("path")]
+        return verdicts.judge_tune(result), kept
+    if case.judge == "reviewed":
+        return verdicts.judge_reviewed(result), []
+    if case.judge == "describe":
+        return verdicts.judge_describe(result), []
+    if case.judge == "export":
+        out = result.get("export")
+        if not out:
+            return {"verdict": "fail", "measurements": {},
+                    "problems": ["the action wrote no export"], "notProven": []}, []
+        return verdicts.judge_export(root / out), [root / out]
     if case.judge == "mesh":
         glb = result.get("glb")
         if not glb:
@@ -591,7 +615,15 @@ def _action_verdict(case, studio: _Studio, result: dict,
     if case.judge == "material":
         roles = [a.get("map") for a in result.get("added") or []]
         return verdicts.judge_material(source, kept, roles), kept
-    return verdicts.judge_picture(first), kept
+    if case.judge == "guide":
+        # A guide redraw is judged against the guide it was fed — the
+        # seeded input — the way its workflow case is.
+        if source is None:
+            return {"verdict": "fail", "measurements": {},
+                    "problems": ["the case fed no guide to judge the drawing against"],
+                    "notProven": []}, kept
+        return verdicts.judge_guide(source, first), kept
+    return verdicts.judge_picture(first, color=case.color), kept
 
 
 def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, list[Path], list]:
@@ -650,6 +682,17 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
         name = f"Smoke {spec['action']}"
         doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]
         sid = doc["id"]
+        if spec.get("reference"):
+            # The case declares the subject's reference picture: a fixture,
+            # uploaded through the same route a person's upload takes, so
+            # the subject carries a reference the way a real one would —
+            # from the start, before its steps are walked.
+            import base64
+
+            src = fixture_paths[spec["reference"]]
+            studio.call("POST", f"/subjects/{sid}/reference",
+                        {"kind": "upload", "filename": src.name,
+                         "data": base64.b64encode(src.read_bytes()).decode("ascii")})
         studio.open_through(sid, spec["step"])
         if spec["data"]:
             stored = studio.api.b.store.load(sid)
@@ -704,6 +747,8 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
         given = [(("The saved workflow it was fed" if str(source).startswith("workflow-file:")
                    else _fixture_role(case.kind, source)), seeded[arg])
                  for arg, source in (spec.get("inputs") or {}).items()]
+        if spec.get("reference"):
+            given.append(("The reference picture it read", fixture_paths[spec["reference"]]))
         return verdict, outs, given + _action_inputs(studio, fed)
     finally:
         for undo in reversed(restores):
