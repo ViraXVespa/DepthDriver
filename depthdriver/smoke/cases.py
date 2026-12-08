@@ -9,6 +9,14 @@ overrides and skips, and the action cases.
 A case's fingerprint covers the workflow file's bytes, its catalog row and
 the case's own definition, so a case goes stale exactly when what it tests
 changed — never merely because time passed.
+
+Case identity: a workflow case is `workflow:<id>`; an action's own case is
+`action:<name>`. An action may carry further cases on other types and steps
+— territory cases, declared after the action's own in smoke.yaml — and a
+territory case's id names its territory: `action:<name>@<type>/<step>`.
+The action's own case keeps the plain id however many territory cases
+follow, so a ledger entry recorded under any existing id keeps meaning
+what it meant; territory cases get entries of their own.
 """
 from __future__ import annotations
 
@@ -460,7 +468,8 @@ _ACTION_SCENARIO = {
 
 @dataclass
 class Case:
-    id: str                      # workflow:<id> or action:<name>
+    id: str                      # workflow:<id>, action:<name>, or a territory
+                                 # case's action:<name>@<type>/<step>
     kind: str                    # "workflow" | "action"
     label: str
     workflows: tuple[str, ...]   # catalog workflow ids the case exercises
@@ -658,7 +667,7 @@ def _action_expect(action: str) -> dict:
     return {}
 
 
-def _action_case(decl: dict) -> Case:
+def _action_case(decl: dict, case_id: str) -> Case:
     action = str(decl["action"])
     spec = catalog.actions().get(action) or {}
     # The workflows the action's kind can pick: coverage by family, so the case
@@ -700,8 +709,15 @@ def _action_case(decl: dict) -> Case:
     # unknown rather than guessed — the scheduler groups on what is known.
     bases = {(catalog.workflow(wid).get("models") or {}).get("files", [None])[0]
              for wid in workflows if catalog.workflow(wid)}
-    return Case(id=f"action:{action}", kind="action",
-                label=f"{spec.get('label', action)} (studio action)", workflows=workflows,
+    if case_id == f"action:{action}":
+        label = f"{spec.get('label', action)} (studio action)"
+    else:
+        # A territory case: the label names the territory it exercises, so
+        # a coverage line never reads as the action's own case.
+        label = (f"{spec.get('label', action)} (studio action, "
+                 f"{decl['type']} / {decl['step']})")
+    return Case(id=case_id, kind="action",
+                label=label, workflows=workflows,
                 models=models, base=bases.pop() if len(bases) == 1 else None,
                 judge=judge, run=run,
                 # The family is a set — the models beside it are already a
@@ -716,15 +732,37 @@ def _action_case(decl: dict) -> Case:
 
 def derive_cases() -> list[Case]:
     """Every smoke case: one per saved workflow, plus the declared action cases.
-    A workflow with no saved file gets no case — coverage reports it as missing."""
+    A workflow with no saved file gets no case — coverage reports it as missing.
+
+    Action declarations derive in file order: the first declaration for an
+    action is the action's own case (`action:<name>`); each later one is a
+    territory case (`action:<name>@<type>/<step>`). Two cases may never
+    share an id — the ledger keys its entries by id, so a shared id would
+    have two cases reading each other's runs as their own. A collision is
+    refused here, in plain words, rather than corrupting the record."""
     decls = declarations()
     out: list[Case] = []
     for w in catalog.workflows():
         if not w.get("file") or not (shared("workflows") / w["file"]).is_file():
             continue
         out.append(_workflow_case(w, dict(decls["workflows"].get(w["id"]) or {})))
+    seen_actions: set[str] = set()
     for decl in decls["actions"]:
-        out.append(_action_case(decl))
+        action = str(decl["action"])
+        if action in seen_actions:
+            case_id = f"action:{action}@{decl['type']}/{decl['step']}"
+        else:
+            seen_actions.add(action)
+            case_id = f"action:{action}"
+        out.append(_action_case(decl, case_id))
+    by_id: dict[str, Case] = {}
+    for case in out:
+        if case.id in by_id:
+            raise ValueError(
+                f"smoke case {case.id} is declared twice — two cases with one id "
+                "would share one ledger entry; give the second declaration a "
+                "different type or step, or remove it")
+        by_id[case.id] = case
     return out
 
 
