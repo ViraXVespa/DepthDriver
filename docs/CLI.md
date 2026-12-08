@@ -26,6 +26,7 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd mcp` | MCP server for agents: the whole system over one local stdio connection (read-only unless --write) |
 | `dd scenarios` | list, show, find and apply scenario routes |
 | `dd smoke` | live generation smoke: run the rigging checks against ComfyUI, or print coverage |
+| `dd bench` | benchmarks for model setups: run the fixed suite with fixed seeds and score each setup, or print the latest batch's scores |
 | `dd glyphs` | controller button glyph sets: list, render, add to a game |
 | `dd godot` | set up Godot projects (the portable testbed) |
 | `dd version` | print the version |
