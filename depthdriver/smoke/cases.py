@@ -1122,7 +1122,7 @@ def derive_cases() -> list[Case]:
                 seen_actions.add(action)
                 case_id = f"action:{action}"
             out.append(_action_case(decl, case_id, material))
-        for decl in decls["ops"]:
+        for decl in decls.get("ops") or []:
             out.append(_op_case(decl))
     finally:
         material.close()
