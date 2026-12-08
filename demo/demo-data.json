@@ -9195,7 +9195,7 @@
         "case": "action:edit",
         "entry": null,
         "entry_current": false,
-        "expects_inputs": false,
+        "expects_inputs": true,
         "flagged": 0,
         "id": "edit",
         "label": "Change something",
