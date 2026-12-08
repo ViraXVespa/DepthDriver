@@ -81,7 +81,10 @@ class SimBackend(Backend):
             }}]}
 
     def bench_run(self, body: dict) -> dict:
-        raise ApiError(400, "Practice mode can't run a benchmark — a batch needs a real "
+        # 409, not 400: a deliberate refusal the page asks for on purpose,
+        # the status the studio's other on-purpose refusals use (a 400 is
+        # treated as a defect by the e2e harness's response watch).
+        raise ApiError(409, "Practice mode can't run a benchmark — a batch needs a real "
                             "ComfyUI. The scores above are a made-up practice batch.")
 
     def resolve_bench_file(self, batch: str, setup: str, task: str, name: str) -> Path:
