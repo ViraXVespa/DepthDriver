@@ -168,6 +168,21 @@ class Registry:
             try:
                 job.result = body(job) or {}
                 job.status = "done" if job.result.get("ok", True) else "failed"
+                if job.status == "failed" and not job.error and ("reason" in job.result or "error" in job.result):
+                    # The reason rides the job itself, not only the result's
+                    # own keys: the build/check jobs (body, smooth, edit,
+                    # mesh, proportion) carry theirs as the result's
+                    # `reason` — the mesh report's last try saying why
+                    # nothing was kept, a ComfyUI failure included — and a
+                    # job's readers — the studio page, the smoke sweep —
+                    # read `error`. A result that carries a reason field
+                    # but leaves it empty says so in words rather than
+                    # leaving the job blank. Verdict results (a review's
+                    # fail) carry no reason field: they speak through
+                    # their verdict and stay error-free, as designed.
+                    job.error = (str(job.result.get("reason") or job.result.get("error") or "").strip()
+                                 or "the job reported a failure without giving a reason")
+                    job.emit("log", f"failed: {job.error}")
                 job.emit("stage", "Done" if job.status == "done" else "Finished with a fail", 100)
             except Cancelled:
                 job.status = "cancelled"

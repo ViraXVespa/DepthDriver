@@ -4019,6 +4019,82 @@ class JobRegistry(unittest.TestCase):
             # straggler so cleanup never fails the test for it.
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def _finished_job(self, reg, result):
+        import time
+
+        from depthdriver.core.jobs import Job
+
+        job = Job("body", "hero-1", {}, gpu=False, simulated=True)
+        reg.start(job, lambda j: result)
+        end = time.time() + 10
+        while time.time() < end and job.finished is None:
+            time.sleep(0.02)
+        self.assertIsNotNone(job.finished)
+        return job
+
+    def test_a_failed_jobs_reason_is_recorded_on_the_job(self):
+        """Issue #462: the build/check jobs carry their failure reason as
+        the result's `reason` (a body build's last try says why nothing
+        was kept) — the registry lifts it onto job.error, the field a
+        job's readers (the studio page, the smoke sweep) actually read,
+        and the jobs file keeps it after the run is gone."""
+        import shutil
+        import tempfile
+
+        from depthdriver.core.jobs import Registry
+
+        tmp = tempfile.mkdtemp()
+        try:
+            reg = Registry(Path(tmp) / "jobs.json")
+            job = self._finished_job(reg, {"ok": False,
+                                           "reason": "planted: the mesh came back in two pieces"})
+            self.assertEqual(job.status, "failed")
+            self.assertEqual(job.error, "planted: the mesh came back in two pieces")
+            reg.save()
+            saved = json.loads((Path(tmp) / "jobs.json").read_text(encoding="utf-8"))
+            row = next(r for r in saved["jobs"] if r["id"] == job.id)
+            self.assertEqual(row["error"], "planted: the mesh came back in two pieces")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_a_failed_job_with_an_empty_reason_still_explains_itself(self):
+        """A result that carries the reason field but leaves it empty
+        must not leave the job blank: the job says in words that no
+        reason was given, so a failed case never reads as a bare
+        status with nothing behind it."""
+        import shutil
+        import tempfile
+
+        from depthdriver.core.jobs import Registry
+
+        tmp = tempfile.mkdtemp()
+        try:
+            reg = Registry(Path(tmp) / "jobs.json")
+            job = self._finished_job(reg, {"ok": False, "reason": ""})
+            self.assertEqual(job.status, "failed")
+            self.assertEqual(job.error, "the job reported a failure without giving a reason")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_a_verdict_result_stays_error_free(self):
+        """A review's fail is a verdict, not a job error (the design the
+        API-level test of the same name states): a result carrying no
+        reason field — it speaks through its verdict — keeps job.error
+        None even though the job's status is failed."""
+        import shutil
+        import tempfile
+
+        from depthdriver.core.jobs import Registry
+
+        tmp = tempfile.mkdtemp()
+        try:
+            reg = Registry(Path(tmp) / "jobs.json")
+            job = self._finished_job(reg, {"ok": False, "verdict": "fail", "failed": ["magenta"]})
+            self.assertEqual(job.status, "failed")
+            self.assertIsNone(job.error)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 class Pin(unittest.TestCase):
     def setUp(self):
