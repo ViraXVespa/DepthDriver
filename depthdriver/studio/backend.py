@@ -3822,14 +3822,24 @@ class Backend:
                 "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
                 "tuned": tuned, "used": used, "added": self.register(subject_id, paths, job)}
 
+    # A frame file is down-<number>.png. The same folder also holds the
+    # facing's packed strip, down-sheet.png (render_clip and flatanim both
+    # write it there), which a loose down-*.png glob would mistake for a
+    # frame — the sheet action then packed the strip as a ninth frame and
+    # its width became the cell width (#468).
+    _FRAME_NAME = re.compile(r"^down-\d+\.png$")
+
     def _clip_frames(self, subject_id: str, clip: str) -> list[Path]:
         """A clip's rendered frames on disk: <wip>/review/<subject>-<clip>/down-<nn>.png,
         the layout `drivers/animate.render_clip` writes, one strip per facing. The down facing
-        is the clip's main facing; every facing holds the same frames."""
+        is the clip's main facing; every facing holds the same frames. Only the numbered
+        frame files count — the facing's own strip (down-sheet.png) lives in the same
+        folder and is not a frame."""
         folder = self.wip() / "review" / f"{subject_id}-{clip}"
         if not folder.is_dir():
             return []
-        return sorted(p for p in folder.glob("down-*.png") if p.is_file())
+        return sorted(p for p in folder.glob("down-*.png")
+                      if p.is_file() and self._FRAME_NAME.match(p.name))
 
     def _keyframes(self, job: Job, subject_id: str, args: dict) -> dict:
         """Pick three reference frames of a clip: the first, the median and the most different."""
