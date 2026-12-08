@@ -210,8 +210,11 @@ function badges() {
   } else if (unacked.size) {
     pill.hidden = false;
     pill.className = "jobs-ind";
+    // The design's finished form is the dot with the count — no words;
+    // anything wider overflows the header's fixed inventory at 412px.
+    pill.title = `${unacked.size} job${unacked.size === 1 ? "" : "s"} finished — tap to see them`;
     pill.replaceChildren(h("span", { class: "warn-dot", "aria-hidden": "true" }),
-      h("span", {}, `${unacked.size} finished`));
+      h("span", {}, `${unacked.size}`));
     pill.onclick = () => { location.hash = "#/jobs"; };
   } else {
     pill.hidden = true;
