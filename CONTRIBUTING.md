@@ -118,6 +118,10 @@ python dd.py init /tmp/starter --name Starter --no-host && python tests/e2e/e2e.
 
 Add `--chrome /path/to/chrome` to the e2e runs if Playwright's own Chromium is not installed.
 
+If the release check fails on a hashed game word, it cannot name the phrase (the list stays
+hashed, so the words are never published). `python tools/find_flagged.py <file>` names the exact
+words in your own text that trip the list, with line and columns.
+
 **What CI runs when.** A PR runs the affected unit tests, the always-run
 cross-cutting set (`ALWAYS_RUN` in `tools/affected_tests.py`: the tests
 whose verdict depends on the tree as a whole — the spec/roadmap rendering,
