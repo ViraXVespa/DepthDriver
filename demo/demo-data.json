@@ -1723,6 +1723,15 @@
             "required": false
           },
           {
+            "ask": "Which layer (slot panels)",
+            "default": null,
+            "kind": "layer",
+            "label": "Layer",
+            "name": "layer",
+            "options": null,
+            "required": false
+          },
+          {
             "ask": "Which view is this for",
             "default": null,
             "kind": "view",
@@ -2586,6 +2595,15 @@
             "kind": "view",
             "label": "View this belongs to",
             "name": "view",
+            "options": null,
+            "required": false
+          },
+          {
+            "ask": "Which layer (slot panels)",
+            "default": null,
+            "kind": "layer",
+            "label": "Layer",
+            "name": "layer",
             "options": null,
             "required": false
           }
