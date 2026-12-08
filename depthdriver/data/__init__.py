@@ -714,6 +714,44 @@ def dialog_problems(store: Store) -> list[str]:
     return out
 
 
+def dialog_decisions(store: Store) -> dict[tuple[str, str], dict[str, list[str]]]:
+    """The authored decisions of every subject's dialog, by (type, id):
+    {decision id: [option id, ...]}, each in authored order.
+
+    The reference index a progression condition's picked checks resolve
+    against (docs/design/dialogue-choices.md): a picked check names a
+    subject, a decision on its dialog, and one of that decision's
+    options. Only well-formed rows are indexed — the tables' own shape
+    is dialog_problems' to judge. A subject whose record cannot be read
+    contributes nothing; its problems are reported by the checks that
+    read it.
+    """
+    out: dict[tuple[str, str], dict[str, list[str]]] = {}
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        decisions: dict[str, list[str]] = {}
+        for data in _dialog_data_of(doc):
+            rows = data.get("decisions")
+            if isinstance(rows, list):
+                for row in rows:
+                    if isinstance(row, dict) and isinstance(row.get("id"), str):
+                        decisions.setdefault(row["id"], [])
+            rows = data.get("options")
+            if isinstance(rows, list):
+                for row in rows:
+                    if (isinstance(row, dict)
+                            and isinstance(row.get("decision"), str)
+                            and isinstance(row.get("id"), str)
+                            and row["decision"] in decisions):
+                        decisions[row["decision"]].append(row["id"])
+        if decisions:
+            out[(entry["type"], entry["id"])] = decisions
+    return out
+
+
 def _dialog_id_problem(value: object, what: str) -> str | None:
     """Plain-words reason a dialog id is unusable, or None when it is fine."""
     if not isinstance(value, str) or not value.strip():
@@ -814,3 +852,95 @@ def _option_extra_problems(row: dict, did: str, oid: str, ui_ids: set[str]) -> l
         if not isinstance(icon, str) or icon not in ui_ids:
             out.append(f"{where}: icon {icon!r} names no UI subject in this game")
     return out
+
+
+# ---- subject references --------------------------------------------------------
+
+def subject_reference_problems(store: Store) -> list[str]:
+    """Plain-words problems with named subject references, for `dd check`.
+
+    A field or table column of kind `subject` with an `of:` type list names
+    another subject — the supplier pattern: a character's traits row names
+    the customization or equipment that supplies a category, a projectile
+    names its trail effect. Field validation only ever checked the value's
+    shape (words), so a name pointing at nothing, or at a subject of the
+    wrong type, passed silently and failed later, where the value is used.
+    This sweep judges every such name as written: the subject exists, and
+    its type is one of the column's `of:` types. A subject column without
+    an `of:` list makes no promise about what it names, so it is not judged
+    here; an empty value names nobody and is fine. A record's dialog data
+    is not walked — `dialog_problems` judges it, option icons included.
+    Values whose shape is wrong are the write-time checks' to refuse; what
+    cannot be judged here is skipped, as in the other sweeps.
+    """
+    by_id = {entry["id"]: entry.get("type") for entry in store.list_subjects()}
+    out: list[str] = []
+    for entry in store.list_subjects():
+        try:
+            doc = store.load_raw(entry["id"])
+        except (ValueError, OSError):
+            continue
+        spec = store.game.types.get(doc.get("type") or "")
+        if spec is None:
+            continue
+        prefix = f"{doc['type']}/{doc['id']}: "
+        for step in spec.get("steps") or []:
+            fields = step.get("fields") or []
+            if not fields or step["id"] == "dialog":
+                continue
+            data = ((doc.get("sections") or {}).get(step["id"]) or {}).get("data")
+            if isinstance(data, dict):
+                out += [prefix + p for p in _field_references(fields, data, step["id"], by_id)]
+        for facet in spec.get("facets") or []:
+            fields = facet.get("fields") or []
+            if not fields or facet["id"] == "dialog":
+                continue
+            data = (doc.get("facets") or {}).get(facet["id"])
+            if isinstance(data, dict):
+                out += [prefix + p for p in _field_references(fields, data, facet["id"], by_id)]
+    return out
+
+
+def _field_references(fields: list[dict], data: dict, where: str,
+                      by_id: dict[str, str | None]) -> list[str]:
+    """Problems in one container's values, walked the way `check_value` walks shapes."""
+    out: list[str] = []
+    specs = {f["key"]: f for f in fields if f.get("key")}
+    for key, field in specs.items():
+        if key in data:
+            out += _value_references(field, data[key], f"{where}.{key}", by_id)
+    return out
+
+
+def _value_references(field: dict, value: object, where: str,
+                      by_id: dict[str, str | None]) -> list[str]:
+    kind = field.get("kind") or "text"
+    if kind == "subject":
+        of = [t for t in field.get("of") or [] if isinstance(t, str)]
+        if not of or not isinstance(value, str) or not value.strip():
+            return []
+        if value not in by_id:
+            return [f"{where}: {value!r} names no subject in this game"]
+        actual = by_id[value]
+        if actual not in of:
+            want = f"a {of[0]}" if len(of) == 1 else f"one of {' or '.join(of)}"
+            return [f"{where}: {value!r} is a {actual}, not {want}"]
+        return []
+    if kind == "table" and isinstance(value, list):
+        columns = {c["key"]: c for c in field.get("columns") or [] if c.get("key")}
+        out: list[str] = []
+        for i, item in enumerate(value):
+            if not isinstance(item, dict):
+                continue
+            for key, col in columns.items():
+                if key in item:
+                    out += _value_references(col, item[key], f"{where} row {i + 1} {key}", by_id)
+        return out
+    if kind == "group" and isinstance(value, dict):
+        subs = {f["key"]: f for f in field.get("fields") or [] if f.get("key")}
+        out = []
+        for key, sub in subs.items():
+            if key in value:
+                out += _value_references(sub, value[key], f"{where}.{key}", by_id)
+        return out
+    return []

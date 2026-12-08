@@ -87,6 +87,85 @@ class Loading(unittest.TestCase):
         finally:
             cleanup(game)
 
+    def test_template_steps_have_their_recipes(self):
+        # A step whose actions read a recipe is unwired in the studio until
+        # recipes/<type>/<step>.yaml exists (flow.available's recipe gap).
+        # The starter template must ship every such recipe — no exceptions:
+        # #323 made character's traits step declaration-only (no recipe-reading
+        # actions) and gave customization its piece recipe, emptying this pin.
+        from depthdriver.core import flow
+        game = fresh_game(TEMPLATE)
+        try:
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            g = load_game(game)
+            acts = catalog.actions()
+            missing = {(t, st["id"]) for t in g.type_ids() for st in flow.plan(g, t)
+                       for a in st["actions"]
+                       if (acts.get(a) or {}).get("wired") and (acts.get(a) or {}).get("recipe")
+                       and g.recipe(t, st["id"]) is None}
+            self.assertEqual(missing, set())
+        finally:
+            cleanup(game)
+
+    def test_template_smooth_steps_have_views(self):
+        # smooth reads its per-view prompts from the step recipe's `views:`
+        # block and refuses in plain words without one (drivers/views).
+        # Every starter step that offers smooth must ship a recipe whose
+        # views compose into the four body pictures — #278: the enemy, boss
+        # and sub-boss model recipes shipped without a block, so smooth
+        # could never run for those types in a fresh game.
+        from depthdriver.core import flow
+        from depthdriver.drivers import views
+        game = fresh_game(TEMPLATE)
+        try:
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            g = load_game(game)
+            bad = []
+            for t in g.type_ids():
+                for st in flow.plan(g, t):
+                    if "smooth" not in st["actions"]:
+                        continue
+                    recipe = g.recipe(t, st["id"])
+                    if recipe is None:
+                        bad.append(f"{t}/{st['id']}: no recipe")
+                        continue
+                    try:
+                        rows = views.view_rows(recipe)
+                    except ValueError as e:
+                        bad.append(f"{t}/{st['id']}: {e}")
+                        continue
+                    if [r["slot"] for r in rows] != ["front", "left", "right", "back"]:
+                        bad.append(f"{t}/{st['id']}: views do not make the four body pictures")
+            self.assertEqual(bad, [])
+        finally:
+            cleanup(game)
+
+    def test_template_reaches_every_wired_action(self):
+        # A wired action no step offers is a dead end in the studio: every
+        # wired action must be offered on some step of a fresh template
+        # game's plans (type steps plus the synthetic start and export
+        # steps), run on pictures through the finish chain, or be named
+        # here as deliberately step-less. #286: guide-redraw was wired but
+        # offered on no starter step, so the guide loop's redraw half was
+        # unreachable out of the box.
+        from depthdriver.core import chain, flow
+        game = fresh_game(TEMPLATE)
+        try:
+            cfg = game / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            g = load_game(game)
+            offered = {a for t in g.type_ids() for st in flow.plan(g, t) for a in st["actions"]}
+            # correct is a prepare action for the review flow: it takes a
+            # review (not a step's fields) and makes no picture of its own.
+            step_less = {"correct"}
+            unreachable = {a for a, s in catalog.actions().items() if s.get("wired")}
+            unreachable -= offered | set(chain.FINISH_ACTIONS) | step_less
+            self.assertEqual(unreachable, set())
+        finally:
+            cleanup(game)
+
     def test_problems_are_listed_not_raised(self):
         game = fresh_game()
         try:
@@ -323,20 +402,29 @@ class Catalogs(unittest.TestCase):
         self.assertEqual(heads, plan + (["Not scheduled"] if "Not scheduled" in heads else []))
         # M10 has no work left (normal-maps, its last open item, is done), so it gets
         # no group. M3 has no work left either (reference-tools, its last open item,
-        # is done), so it gets no group. M4's telemetry has left the list too (the
-        # opt-in client shipped), so M4's benchmarks leads what remains.
+        # is done), so it gets no group. M4 has no work left either: telemetry
+        # shipped, and benchmarks closed on Vira's ruling (2026-12-07 — the
+        # cross-seed consistency reading satisfies the item; mesh benchmarking is
+        # a known gap, deferred). choice-pick-conditions has left the list too
+        # (the picked leaf shipped). What remains is unscheduled: the
+        # scene-decisions build (medium, designed 2026-12-07 in issue #318)
+        # leads it, ahead of scene-cast-consistency (low).
         # scunet-denoise is done and its workflow saved, and starter-model
         # is done (Klein picked, 2026-12-07), so both have left the remaining list
         # entirely. studio-drivers has left it too: preview was the last unwired
         # action, so every studio action is wired now.
         self.assertNotIn("### M10", rest)
         self.assertNotIn("### M3", rest)
-        self.assertTrue(rows[0].startswith("1. **Benchmarks for model setups**"), rows[0])
+        self.assertNotIn("### M4", rest)
+        self.assertTrue(rows[0].startswith(
+            "1. **Scene-native decision points (decisions in a story scene's script)**"), rows[0])
         self.assertNotIn("(`scunet-denoise`", rest)
         self.assertNotIn("(`starter-model`", rest)
         self.assertNotIn("(`studio-drivers`", rest)
         self.assertNotIn("(`reference-tools`", rest)
         self.assertNotIn("(`telemetry`", rest)
+        self.assertNotIn("(`benchmarks`", rest)
+        self.assertNotIn("(`choice-pick-conditions`", rest)
 
     def test_roadmap_orders_unscheduled_items_high_first(self):
         import re

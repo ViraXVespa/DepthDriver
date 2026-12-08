@@ -91,7 +91,8 @@ tools/depthdriver`, then `python tools/depthdriver/dd.py ...` from the game repo
 Full command reference: [docs/CLI.md](docs/CLI.md).
 
 References: commands in [docs/CLI.md](docs/CLI.md), config in [docs/CONFIG.md](docs/CONFIG.md), architecture in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), models in [docs/MODELS.md](docs/MODELS.md).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), models in [docs/MODELS.md](docs/MODELS.md), and the operational
+lessons learned running it in [docs/field-notes/](docs/field-notes/README.md).
 
 ## The questions it answers
 

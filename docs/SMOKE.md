@@ -204,7 +204,12 @@ Picture checks reuse what exists: the output decodes, its dimensions are what
 was asked for, it is not blank, and its mean saturation clears a floor when
 colour is expected — the grayscale bug is the founding example. Tiles add the
 seam score, guide redraws add the guide checker, meshes are parsed and
-measured with the one-body judge's numbers recorded. A frames strip is
+measured with the one-body judge's numbers recorded — and on the
+workflow mesh/refine cases the one-body result is part of the verdict:
+a mesh that comes back in pieces fails, the largest piece holding under
+60% of it, because nothing else judges those routes' output. (The
+body/smooth action cases keep the numbers as measurements; their
+drivers already gate the shape they build.) A frames strip is
 judged as a strip first: the picture checks on the whole canvas, then it
 must slice into the asked-for frames with a figure in every one — and then
 the deterministic animation QA runs over the frames themselves (foot-slide,
@@ -239,7 +244,13 @@ existed — entries with no prompt record, no kept outputs — still loads.
 
 A case is **stale** when its fingerprint no longer matches what is on disk:
 the workflow changed, the catalog row changed, or the case definition
-changed since its last pass. `dd smoke --coverage` (and the MCP
+changed since its last pass. The fingerprint covers what the case tests —
+the workflow's bytes, the row's run-relevant parts, the run the case
+derives — so administrative edits do not stale a case: rewording a label,
+a display name or a skip reason, recording a VRAM figure, or reordering
+the catalog or the declarations file all leave a pass exactly as fresh
+as it was (the principle is pinned per component in
+`tests/unit/test_smoke.py`, `FingerprintPrincipleTests`). `dd smoke --coverage` (and the MCP
 `smoke_coverage` tool) report, per workflow, per action and per model:
 covered, failed, unjudged, stale, never run, or no case — so implementing a
 new model and seeing exactly what is untested is the same screen.
@@ -451,7 +462,9 @@ prompt on record and kept at least one picture — and carries no review
 of that run. Cases with no picture output (audio, meshes, the review
 case's own text answer) are skipped, plainly — and so are the
 programmatic picture operations, which are not generation results:
-their checkers judge exactly, against exact expectations. In the watch, reviews
+their checkers judge exactly, against exact expectations. The denoise
+workflow is not one of those — its output is a model's rendering of
+the card, so it is reviewed like the other picture workflows. In the watch, reviews
 run only when no generation is owed, under the same idle gate and
 yield. A manual `dd smoke` reviews what it just generated;
 `--no-review` skips that (the reviews stay owed), and `dd smoke

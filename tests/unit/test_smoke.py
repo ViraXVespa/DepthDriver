@@ -5,6 +5,7 @@ case runs against a fake ComfyUI in the studio tests' style. No test here
 touches a real server; the live runs are Vira's `dd smoke` sweeps."""
 from __future__ import annotations
 
+import copy
 import json
 import tempfile
 import unittest
@@ -558,6 +559,37 @@ class VerdictTests(unittest.TestCase):
         self.assertGreater(got["measurements"]["verts"], 0)
         self.assertEqual(verdicts.judge_mesh(self.dir / "nope.glb")["verdict"], "fail")
 
+    def test_mesh_one_body_verdicts(self):
+        """The planted-defect pair for the workflow mesh reading: a GLB in
+        two disconnected pieces fails judge_mesh with one_body on — the
+        largest piece holds half of it, under the one-body line — and a
+        one-piece GLB passes. The same fragmented file under the default
+        (action-case) reading still passes: there the one-body numbers
+        stay measurements, because the body/smooth drivers gate shape."""
+        import numpy as np
+
+        from depthdriver.mesh import glb
+
+        tet = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
+        tet_faces = [(0, 2, 1), (0, 1, 3), (1, 2, 3), (2, 0, 3)]
+        whole = glb.write_glb(self.dir / "whole.glb", np.array(tet), np.array(tet_faces))
+        got = verdicts.judge_mesh(whole, one_body=True)
+        self.assertEqual(got["verdict"], "pass", got)
+        self.assertEqual(got["measurements"]["pieces"], 1)
+        # The suite's own mesh fixture is one body, and passes the strict
+        # reading the workflow cases now get.
+        made = fixtures.build(self.dir / "fx")
+        self.assertEqual(verdicts.judge_mesh(made["mesh"], one_body=True)["verdict"], "pass")
+
+        two = [(x + 5.0, y, z) for x, y, z in tet]
+        frag = glb.write_glb(self.dir / "frag.glb", np.array(tet + two),
+                             np.array(tet_faces + [(a + 4, b + 4, c + 4) for a, b, c in tet_faces]))
+        got = verdicts.judge_mesh(frag, one_body=True)
+        self.assertEqual(got["verdict"], "fail", got)
+        self.assertEqual(got["measurements"]["pieces"], 2)
+        self.assertTrue(any("pieces" in p for p in got["problems"]), got["problems"])
+        self.assertEqual(verdicts.judge_mesh(frag)["verdict"], "pass")
+
     def test_review_and_audio_verdicts(self):
         self.assertEqual(verdicts.judge_review("")["verdict"], "fail")
         self.assertEqual(verdicts.judge_review("a red square on green")["verdict"], "pass")
@@ -931,6 +963,27 @@ class LedgerCoverageTests(unittest.TestCase):
         doc = {"cases": {self.case.id: old}}
         self.assertEqual(coverage_mod.case_state(self.case, doc), "stale")
 
+    def test_a_skip_change_does_not_stale_a_case(self):
+        """The skip is scheduling state, not part of what a case tests, so
+        it is not part of the fingerprint (issue #339): a pass recorded
+        while a skip was still declared — PR #241's Qwen measurement runs
+        were exactly this — reads as a pass once the skip is removed, not
+        stale. Rewording the skip changes nothing either; a size override,
+        which changes what a run does, still moves the fingerprint."""
+        from depthdriver.core import catalog
+        row = next(w for w in catalog.workflows() if w["id"] == "klein-base-4b")
+        skipped = cases_mod._workflow_case(row, {"skip": "too big for the card"})
+        reworded = cases_mod._workflow_case(row, {"skip": "an entirely different reason"})
+        unskipped = cases_mod._workflow_case(row, {})
+        self.assertEqual(skipped.fingerprint, unskipped.fingerprint)
+        self.assertEqual(reworded.fingerprint, unskipped.fingerprint)
+        self.assertEqual(skipped.skip, "too big for the card")
+        self.assertIsNone(unskipped.skip)
+        doc = {"cases": {skipped.id: self._entry(skipped)}}
+        self.assertEqual(coverage_mod.case_state(unskipped, doc), "pass")
+        resized = cases_mod._workflow_case(row, {"size": [256, 256]})
+        self.assertNotEqual(resized.fingerprint, unskipped.fingerprint)
+
     def test_coverage_marks_an_entry_recorded_under_a_different_shape(self):
         """An entry's kept media only stands for the case when the entry
         was recorded under the case's current shape. Coverage marks each
@@ -1159,6 +1212,279 @@ class LedgerCoverageTests(unittest.TestCase):
         self.assertEqual(row["state"], "missing")
         self.assertIsNone(row["case"])
         self.assertIsNone(row["ask"])
+
+
+class FingerprintPrincipleTests(unittest.TestCase):
+    """The staleness principle, pinned component by component (issue #344):
+    a case goes stale exactly when what it tests changed. PR #340 pinned
+    the one instance that bit — the declaration's `skip`, scheduling state
+    hashed as if it were test content. This class audits every component
+    that feeds a fingerprint — the workflow file's bytes, the catalog
+    row's hashed subset, the case declaration, the derived run dict — and
+    pins, per component, the changes that MUST stale the case (they change
+    what a run does or what it is judged against) and the changes that
+    MUST NOT (administrative edits: display wording, measurements,
+    estimates, notes, file layout). Two components the audit found missing
+    rather than wrong — the fixture material a case feeds, and the action
+    row / fed workflow bytes on the action path — are filed as issues
+    #346 and #347 and deliberately not pinned here."""
+
+    def setUp(self):
+        from depthdriver.core import catalog
+        self.catalog = catalog
+        self.row = next(w for w in catalog.workflows() if w["id"] == "klein-base-4b")
+        self.base = cases_mod._workflow_case(self.row, {})
+
+    def _row_with(self, **changes):
+        row = copy.deepcopy(self.row)
+        row.update(changes)
+        return row
+
+    def _entry(self, case, verdict="pass"):
+        return {"at": "2026-12-07T00:00:00-06:00", "machine": "testbox", "profile": "rtx3080-16gb",
+                "verdict": verdict, "seconds": 12.5, "vram_mib": 8000,
+                "fingerprint": case.fingerprint, "measurements": {}, "problems": [], "notProven": [],
+                "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                            "size": [512, 512], "workflow": "klein-base-4b",
+                            "models": [], "settings": {}}}
+
+    def test_workflow_row_fields_that_change_the_run_stale_the_case(self):
+        """The hashed row subset is the parts that change what a run does
+        or loads: the kind (a different driver and judge), the file (a
+        different graph), the inputs (different fixtures fed), the native
+        size (a different run size), and the weight files (different
+        models loaded). Each one, changed alone, moves the fingerprint."""
+        models = {**self.row["models"], "files": ["a-different-checkpoint.safetensors"]}
+        for changes in ({"kind": "still"}, {"file": "still/another-graph.json"},
+                        {"inputs": ["DD:prompt"]}, {"native_px": 777}, {"models": models}):
+            case = cases_mod._workflow_case(self._row_with(**changes), {})
+            self.assertNotEqual(case.fingerprint, self.base.fingerprint, changes)
+
+    def test_workflow_row_display_and_bookkeeping_fields_do_not_stale(self):
+        """The rest of the row is presentation and bookkeeping: the label,
+        the milestone port, the family grouping, the GPU need, the VRAM
+        figures a measurement recorded (PR #241's edits were exactly
+        these, and its passes stayed fresh), a free-text note, a heavy
+        flag. None of it reaches a run, so none of it moves the
+        fingerprint — including the models dict's `plain`, the display
+        name the studio and the build list show for the setup's weights:
+        it was hashed as part of the whole dict until issue #344, so
+        rewording it staled the case it merely labelled."""
+        for changes in ({"label": "A totally different label"}, {"needs": "cpu"},
+                        {"port": "M9"}, {"family": "another-family"}, {"vram_mib": 1},
+                        {"vram_est_mib": 12345}, {"note": "a brand new note"}, {"heavy": True}):
+            case = cases_mod._workflow_case(self._row_with(**changes), {})
+            self.assertEqual(case.fingerprint, self.base.fingerprint, changes)
+        plain = {**self.row["models"], "plain": "The same weights, renamed for display"}
+        renamed = cases_mod._workflow_case(self._row_with(models=plain), {})
+        self.assertEqual(renamed.fingerprint, self.base.fingerprint)
+        doc = {"cases": {self.base.id: self._entry(self.base)}}
+        self.assertEqual(coverage_mod.case_state(renamed, doc), "pass")
+
+    def test_workflow_decl_size_stales_but_declaration_layout_does_not(self):
+        """A declared size override changes the run, so it stales the
+        case (the #340 test pins the skip the same way from the other
+        side). Layout does not: the same declaration or row written with
+        its keys in another order — a reformatted smoke.yaml, a regrouped
+        catalog file — is the same case."""
+        resized = cases_mod._workflow_case(self.row, {"size": [256, 256]})
+        self.assertNotEqual(resized.fingerprint, self.base.fingerprint)
+        reordered_row = {k: self.row[k] for k in reversed(list(self.row.keys()))}
+        self.assertEqual(cases_mod._workflow_case(reordered_row, {}).fingerprint,
+                         self.base.fingerprint)
+        sized = cases_mod._workflow_case(self.row, {"size": [512, 512], "skip": "a reason"})
+        reordered_decl = cases_mod._workflow_case(self.row, {"skip": "a reason", "size": [512, 512]})
+        self.assertEqual(reordered_decl.fingerprint, sized.fingerprint)
+        self.assertNotEqual(sized.fingerprint, self.base.fingerprint)
+
+    def test_the_ask_is_fingerprinted_but_the_scenario_is_not(self):
+        """The prompt is run material — the model works from it, so a new
+        ask re-proves the case. The scenario is review material — the
+        words the VL review judges a kept result against, kept beside the
+        asks in cases.py under a header saying they are deliberately not
+        fingerprinted — so rewording one leaves every run it describes
+        exactly as fresh as it was."""
+        from unittest import mock
+        prompt, negative = cases_mod._KIND_ASK["multi-ref-still"]
+        with mock.patch.dict(cases_mod._KIND_ASK,
+                             {"multi-ref-still": ("An entirely different ask.", negative)}):
+            self.assertNotEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                                self.base.fingerprint)
+        with mock.patch.dict(cases_mod._KIND_SCENARIO,
+                             {"multi-ref-still": "Entirely reworded review words."}):
+            self.assertEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                             self.base.fingerprint)
+
+    def test_fixture_constants_the_judges_hold_are_fingerprinted(self):
+        """Where a judge's expectation is derived from a fixture, the
+        expectation rides in the run dict, so retuning the fixture
+        re-proves the case: the card's region colours for the repaint
+        cases, the noise level for the denoise case. (The fixture
+        drawings themselves are named, not hashed — that gap is issue
+        #346, not pinned here.)"""
+        from unittest import mock
+        repaint_row = next(w for w in self.catalog.workflows() if w["id"] == "sdxl-edit")
+        repaint = cases_mod._workflow_case(repaint_row, {})
+        colours = {**fixtures.CARD_REGION_COLOURS, "circle": "green"}
+        with mock.patch.object(fixtures, "CARD_REGION_COLOURS", colours):
+            self.assertNotEqual(cases_mod._workflow_case(repaint_row, {}).fingerprint,
+                                repaint.fingerprint)
+        denoise_row = next(w for w in self.catalog.workflows() if w["id"] == "scunet-denoise")
+        denoise = cases_mod._workflow_case(denoise_row, {})
+        with mock.patch.object(fixtures, "NOISE_SIGMA", fixtures.NOISE_SIGMA + 1.0):
+            self.assertNotEqual(cases_mod._workflow_case(denoise_row, {}).fingerprint,
+                                denoise.fingerprint)
+
+    def test_workflow_file_bytes_are_fingerprinted(self):
+        """The graph itself is the largest part of what a workflow case
+        tests: rewriting the saved file with the same bytes (a touch, a
+        re-save) keeps the fingerprint, and changing one byte moves it.
+        A path with no file hashes as the plain word `missing`."""
+        import shutil
+        from unittest import mock
+
+        from depthdriver import shared
+        self.assertEqual(cases_mod._file_hash(Path("/nonexistent/nothing.json")), "missing")
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "workflows"
+            shutil.copytree(shared("workflows"), tree)
+            real = cases_mod.shared
+            patched = lambda name: tree if name == "workflows" else real(name)
+            with mock.patch.object(cases_mod, "shared", patched):
+                before = cases_mod._workflow_case(self.row, {})
+                target = tree / self.row["file"]
+                target.write_bytes(target.read_bytes())
+                self.assertEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                                 before.fingerprint)
+                target.write_bytes(target.read_bytes() + b" ")
+                self.assertNotEqual(cases_mod._workflow_case(self.row, {}).fingerprint,
+                                    before.fingerprint)
+
+    def _action_decl(self, action):
+        return next(d for d in cases_mod.declarations()["actions"] if d["action"] == action)
+
+    def test_action_decl_fields_stale_the_case(self):
+        """Every field an action declaration carries feeds its run — the
+        studio type and step it runs on, the job args, the step data set
+        first, the setup jobs, the fixture inputs, the model steer, the
+        offer that lends the action to a step, the palette a snap holds
+        to — so changing any one of them, on the declarations that carry
+        it, moves the fingerprint."""
+        tile = self._action_decl("tile")
+        base = cases_mod._action_case(copy.deepcopy(tile))
+        for changes in ({"type": "item"}, {"step": "other-step"}, {"args": {"kind": "wall"}},
+                        {"data": {"tiles": []}}):
+            decl = copy.deepcopy(tile)
+            decl.update(changes)
+            self.assertNotEqual(cases_mod._action_case(decl).fingerprint, base.fingerprint, changes)
+        wang = self._action_decl("wang")
+        wang_base = cases_mod._action_case(copy.deepcopy(wang))
+        decl = copy.deepcopy(wang)
+        decl["setup"] = list(decl["setup"]) + [dict(decl["setup"][0])]
+        self.assertNotEqual(cases_mod._action_case(decl).fingerprint, wang_base.fingerprint)
+        variant = self._action_decl("variant")
+        variant_base = cases_mod._action_case(copy.deepcopy(variant))
+        for changes in ({"offer": False}, {"model": "sd15-edit"}, {"inputs": {"image": "card512"}},
+                        {"args": {"text": "Change the red square to a blue square."}}):
+            decl = copy.deepcopy(variant)
+            decl.update(changes)
+            self.assertNotEqual(cases_mod._action_case(decl).fingerprint,
+                                variant_base.fingerprint, changes)
+        snap = self._action_decl("palette-snap")
+        snap_base = cases_mod._action_case(copy.deepcopy(snap))
+        decl = copy.deepcopy(snap)
+        decl["palette"] = [[1, 2, 3]] + list(decl["palette"][1:])
+        self.assertNotEqual(cases_mod._action_case(decl).fingerprint, snap_base.fingerprint)
+
+    def test_action_decl_layout_does_not_stale_the_case(self):
+        """The same declaration with its keys in another order — a
+        reformatted smoke.yaml — is the same case."""
+        tile = self._action_decl("tile")
+        base = cases_mod._action_case(copy.deepcopy(tile))
+        reordered = {k: tile[k] for k in reversed(list(tile.keys()))}
+        self.assertEqual(cases_mod._action_case(reordered).fingerprint, base.fingerprint)
+
+    def test_action_family_is_a_set_not_a_list(self):
+        """An action case covers its workflow family as a set: a new
+        workflow joining the family changes what the case may run, so it
+        stales the case — but the order the family sits in the catalog
+        file is layout, and reordering it stales nothing (the models
+        beside the family were always a sorted set; the workflow ids
+        were hashed in file order until issue #344)."""
+        from unittest import mock
+        variant = self._action_decl("variant")
+        base = cases_mod._action_case(copy.deepcopy(variant))
+        real = self.catalog.workflows
+        with mock.patch.object(self.catalog, "workflows", lambda: list(reversed(real()))):
+            self.assertEqual(cases_mod._action_case(copy.deepcopy(variant)).fingerprint,
+                             base.fingerprint)
+        member = copy.deepcopy(next(w for w in real() if w["id"] == "sdxl-edit"))
+        member["id"] = "a-new-edit-workflow"
+        with mock.patch.object(self.catalog, "workflows", lambda: real() + [member]):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(variant)).fingerprint,
+                                base.fingerprint)
+
+    def test_action_family_models_are_a_set(self):
+        """The family's weight files are hashed as a sorted set: the same
+        files listed in another order within their rows changes nothing,
+        and a file joining or leaving the set re-proves the case."""
+        from unittest import mock
+        variant = self._action_decl("variant")
+        base = cases_mod._action_case(copy.deepcopy(variant))
+        real = self.catalog.workflows
+
+        def flipped():
+            rows = copy.deepcopy(real())
+            for w in rows:
+                files = (w.get("models") or {}).get("files")
+                if files:
+                    w["models"]["files"] = list(reversed(files))
+            return rows
+        with mock.patch.object(self.catalog, "workflows", flipped):
+            self.assertEqual(cases_mod._action_case(copy.deepcopy(variant)).fingerprint,
+                             base.fingerprint)
+
+        def grown():
+            rows = copy.deepcopy(real())
+            row = next(w for w in rows if w["id"] == "sdxl-edit")
+            row["models"]["files"] = list(row["models"]["files"]) + ["an-extra-lora.safetensors"]
+            return rows
+        with mock.patch.object(self.catalog, "workflows", grown):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(variant)).fingerprint,
+                                base.fingerprint)
+
+    def test_action_expect_constants_are_fingerprinted(self):
+        """An ops case's expectation is derived from the fixture it
+        feeds, so retuning the fixture re-proves the case — here the
+        speckle blocks the majority-vote judge holds a run to."""
+        from unittest import mock
+        decl = self._action_decl("majority-vote")
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        with mock.patch.object(fixtures, "BLOCKS_SPECKLE", [(0, 0), (9, 9)]):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                base.fingerprint)
+
+    def test_action_workflow_inputs_name_the_file_they_feed(self):
+        """A `workflow:<id>` input resolves to that workflow's saved
+        file, and the resolved name is fingerprinted: pointing the
+        workflow at a different file re-proves the case that feeds it.
+        (The file's bytes are not hashed on the action path — that gap
+        is issue #347, not pinned here.)"""
+        from unittest import mock
+        decl = {"action": "tile", "type": "area", "step": "art",
+                "inputs": {"graph": "workflow:tile-seamless"}}
+        base = cases_mod._action_case(copy.deepcopy(decl))
+        self.assertEqual(base.run["inputs"], {"graph": "workflow-file:tile/tile-seamless.json"})
+        real_workflow = self.catalog.workflow
+
+        def renamed(wid):
+            row = real_workflow(wid)
+            if wid == "tile-seamless" and row:
+                return {**row, "file": "tile/a-renamed-graph.json"}
+            return row
+        with mock.patch.object(self.catalog, "workflow", renamed):
+            self.assertNotEqual(cases_mod._action_case(copy.deepcopy(decl)).fingerprint,
+                                base.fingerprint)
 
 
 class NotesTests(unittest.TestCase):
@@ -2416,6 +2742,63 @@ class ReviewTests(unittest.TestCase):
         answers, _ = review_mod.parse_reply("")
         self.assertIsNone(answers)
 
+    # The recorded explanation of the FLUX 3 edit case's review (issue
+    # #254), recovered verbatim from the laptop's smoke ledger: the
+    # tail of a reply whose parsed answers recorded No, No, Yes while
+    # the reply itself states Yes to every question it reaches and
+    # concludes with its final answer. Parsed whole, the final answer
+    # is the verdict.
+    FLUX3_TAIL = ("2. Does the result look correct? — Yes.\n"
+                  "3. Is the image clear of any generation errors and evidence of model failures? — Yes.\n"
+                  "\n"
+                  "The result image is a clean, clear redraw of the reference card with only the "
+                  "requested change: the blue circle is now yellow. All other elements are "
+                  "identical. There are no generation errors or model failures visible.\n"
+                  "\n"
+                  "Final Answer: Yes, Yes, Yes.")
+
+    def test_parse_final_answer_overrides_deliberation(self):
+        # The deliberation's own words, read in order, give No, Yes, No;
+        # the reply's stated final answer gives Yes three times, and
+        # the stated answer is the one recorded.
+        answers, _ = review_mod.parse_reply(
+            "No, the circle is not blue any more — wait, let me look again. "
+            "Yes, the requested change was made. No smearing or melting anywhere.\n\n"
+            "Final Answer: Yes, Yes, Yes")
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+
+    def test_parse_recovered_flux3_tail(self):
+        answers, _ = review_mod.parse_reply(self.FLUX3_TAIL)
+        self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+
+    def test_parse_final_answer_variants(self):
+        for text in ("final answer: yes, no, yes",
+                     "**Final Answer:** Yes, No, Yes",
+                     "Final Answers — Yes / No / Yes",
+                     "Final Answer: 1. Yes 2. No 3. Yes",
+                     "Final Answer:\nYes, No, Yes",
+                     "Final Answer:\n1. Yes\n2. No\n3. Yes"):
+            answers, _ = review_mod.parse_reply(text)
+            self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True}, text)
+
+    def test_parse_final_answer_no_keeps_the_prose_as_its_explanation(self):
+        answers, explanation = review_mod.parse_reply(
+            "The circle is still blue, so the requested change did not happen.\n\n"
+            "Final Answer: No, No, Yes")
+        self.assertEqual(answers, {"performed": False, "looks_correct": False, "clear": True})
+        self.assertIn("circle is still blue", explanation)
+
+    def test_parse_unreadable_final_answer_is_not_a_prose_guess(self):
+        # A labelled final answer that does not carry three answers is
+        # a failure to judge — even when the prose before it holds
+        # three Yes/No words a scan could have harvested.
+        answers, _ = review_mod.parse_reply(
+            "Yes, the change was attempted. Yes, it resembles the card. "
+            "No errors are visible.\n\nFinal Answer: Yes, Yes")
+        self.assertIsNone(answers)
+        answers, _ = review_mod.parse_reply("It went fine.\n\nFinal Answer: see above.")
+        self.assertIsNone(answers)
+
     # -- the contact sheet
     def test_sheet_composes_numbered_panels(self):
         panels = []
@@ -2464,6 +2847,18 @@ class ReviewTests(unittest.TestCase):
         self.assertNotEqual(imgop.judge, "picture")
         self._record(imgop.id)
         self.assertFalse(review_mod.review_owed(imgop, ledger_mod.load(self.ledger_file)))
+
+    def test_review_owed_includes_denoise(self):
+        """The denoise case's output is a model workflow's picture, so a
+        fresh judged run of it is owed the VL review like the other
+        picture workflows — the review machinery already carries its
+        scenario and its no-prompt wording (see the template tests)."""
+        case = self.cases["workflow:scunet-denoise"]
+        self.assertEqual(case.judge, "denoise")
+        self.assertIn("denoise", review_mod.REVIEWABLE_JUDGES)
+        self.assertTrue(case.scenario)
+        self._record(case.id, request={"prompt": None, "workflow": "scunet-denoise"})
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
 
     # -- references: recorded inputs win; fixtures fill the gap
     def test_recorded_inputs_are_the_references(self):

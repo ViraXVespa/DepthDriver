@@ -1,0 +1,17 @@
+# Default prompt for character / model. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: isolated
+prompt: One character body with its features in place, front view, full body, neutral pose, plain proportions. One subject, flat magenta background, even light, no text,
+  no border.
+negative: extra subject, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry
+model: null
+# The matched views the smooth action makes its four body pictures from:
+# each view's own words go first, then the shared body text above, with the
+# view's `replace` swapping the front-view words that would contradict it.
+# A recipe without this block cannot run smooth — the handler reads its
+# per-view prompts from here and refuses in plain words when there are none.
+views:
+  front: {prompt: "Facing the camera."}
+  left: {prompt: "In profile, facing left.", replace: {"front view": "left side view"}}
+  right: {prompt: "In profile, facing right.", replace: {"front view": "right side view"}}
+  back: {prompt: "Facing away from the camera.", replace: {"front view": "back view"}}

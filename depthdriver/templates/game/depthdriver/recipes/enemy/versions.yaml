@@ -1,0 +1,6 @@
+# Default prompt for enemy / versions. The style lock in depthdriver.toml goes in front of it.
+schema: dd.recipe/1
+role: isolated
+prompt: The same creature, recoloured and changed as its version describes. One subject, flat magenta background, even light, no text, no border.
+negative: extra subject, crowd, collage, scenery, white background, text, letters, watermark, border, frame, blurry
+model: null

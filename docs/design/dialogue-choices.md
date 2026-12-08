@@ -265,10 +265,148 @@ interaction-history made for conditions generally.
 
 Story scenes bind to decisions the way they already bind to
 dialogue: a beat names dialogue keys, and where a scene's branch
-begins, the beat names the dialogue that carries it. Decisions live
-with the dialogue, not in the scene record — the scene model is
-untouched by this item (scene-native decisions are a separate,
-later question; see the settlements below).
+begins, the beat names the dialogue that carries it. That route
+stands — and it is no longer the only one. Vira settled that
+scenes get decision points of their own, native to the scene
+record; the section after this one is that design, and it leaves
+the dialogue route exactly as usable as it is today.
+
+## Decisions in story scenes
+
+Settled by Vira (2026-12-07): a story scene gets decision points
+of its own. Until now a scene whose script branches reached the
+branch through the dialogue a beat names — the decision lived on
+an npc's dialog, and the scene pointed at it. That works, and it
+stays working. What it cannot say is the thing a scene sometimes
+is: a beat where the player decides *over the panel*, as part of
+the scene's own script, with no conversation underneath it. This
+section gives that beat an authored home, in the scene record,
+using the machinery above without growing a second dialect of it.
+
+**Where the tables live.** On the story-scene type's **script
+step, beside the beats table** — the direct parallel of the rule
+above: decisions live with the lines they belong to, so scene
+decisions live with the script they interrupt. The two tables are
+the dialog tables' shape, unchanged: a `decisions` table and an
+`options` table, the options carrying the same columns as dialog
+options — `decision`, `id`, `when`, and the extras (`check`,
+`consequence`, `icon`) in their settled shapes, judged the same
+way. A scene option's words are resolved by key at runtime like a
+dialog option's: the text key is *derived, never authored*, from
+the scene's id, the decision id and the option id — the same
+derivation rule, with the scene standing in the subject position.
+
+The one column that differs is the dialog decision's `after`, and
+it differs because the containers differ. Dialog lines are a pool
+the game selects from by eligibility, so a dialog decision needs
+an anchor: the line it is offered right after. A scene's script is
+*ordered* — the beats are the sequence — so a scene decision
+needs no anchor column. Its position is a beat.
+
+**The beat is the decision point.** The beats table gains a
+`decision` column: a beat that names a decision **is** that
+decision point. When playback reaches the beat and the decision's
+own `when` holds, the decision is offered over the beat's panel —
+the panel column works as it does for any beat, a blank panel
+holding the picture from the beat before. A beat that names a
+decision speaks no lines of its own: its content is its options,
+and the speaker and player columns do not apply to it. Its
+`variant` column works as any beat's does, so a decision can
+belong to one variant of a scene, and a decision shared by every
+version is carried by a beat that plays in every version.
+
+**What an option means when the script resumes.** The script
+continues at the next beat. There is no jump, and an option
+carries no target: beats have no ids to name, and a resume column
+would grow a second flow language beside `when`. Instead the
+beats table gains the column every other content row already
+carries — a **`when`** of its own. A branch in a scene is a run of
+beats whose `when` names a condition that tests what was picked,
+composed exactly as a line's is: content names a condition by key,
+one layer deep, and the condition uses the `picked` leaf. The
+game skips a beat whose key does not hold — the scene analogue of
+a gated line not playing — so the beats of the untaken branch
+simply never appear, and the script rejoins where the branches'
+beats end. Eligibility narrowing is the game's presentation
+business here as in dialogue, down to a decision whose eligible
+options run out entirely: the game passes the beat by and the
+script continues, the way it already decides for a line pool that
+comes up empty.
+
+**`picked` names a scene exactly as it names a dialog.** The leaf
+does not grow a second dialect. A scene decision is tested by the
+same leaf, with the scene in the subject position:
+
+```yaml
+conditions:
+- id: took-the-bread
+  picked: {subject: story-scene/caught-at-the-bins, decision: caught, option: run}
+```
+
+The subject is a `type/id` reference, as it already is; what
+changes is only where the named subject's decisions are declared
+— the script section instead of the dialog section. The build
+widens the one validator and the one decision index to judge the
+tables wherever a record carries them, so `dd check` validates a
+scene leaf's references with the same plain-words refusals as a
+dialog leaf's. Game-side nothing moves at all: a pick is recorded
+under the same identity — subject, decision, option — whichever
+surface offered it, so the game's evaluator walks a scene pick
+exactly as it walks a dialog pick, and a condition cannot tell
+the difference. That is the point of one leaf: the identity of a
+taken option does not depend on where the player was standing
+when they took it.
+
+**Validation.** The dialog tables' list applies to the scene
+tables unchanged — one validator, both containers: duplicate
+decision ids, duplicate option ids within a decision, an option
+naming a decision the same record does not declare, a decision
+with fewer than two options, malformed ids, the extras in their
+settled shapes. The scene adds its own rules, all refused in
+plain words:
+
+- a beat naming a decision the scene does not declare;
+- a decision no beat names — it would never be offered, so the
+  authored point is dead on the record;
+- a decision named by two beats — a decision is one point in the
+  script; two beats naming it would leave which offering a pick
+  belongs to ambiguous on the record itself;
+- a beat that names a decision and also carries lines — the beat
+  offers options; it does not also speak.
+
+The honest limits carry over unchanged: `when` keys are not
+validated, the extras' meanings are not validated, and whether a
+scene option's derived text key has a translation is the
+localization layer's business, as it is for a line.
+
+**Delivery.** No new ask of the export contract, and no version
+bump: the scene's `decisions` and `options` are data of the script
+section, carried verbatim in `data.json` and in the scene's
+subject document, the way all section data is. No lifted key is
+added for them — the position story-scenes took on scene scripts
+stands (a lifted key is a reader-convenience question for when a
+game reader wants one, and a compatible change if it ever
+happens). A `picked` leaf naming a scene subject rides inside
+exported condition trees exactly as authored; the node shape is
+the one the leaf's own build already admitted.
+
+**What stays game-side.** Presenting the options over the panel
+(how they are shown, how ineligible ones are hidden or greyed);
+taking the pick; recording it in the same save-side store that
+holds dialog picks; skipping beats whose `when` fails; all
+playback, timing and skipping of the scene itself; and evaluating
+the `picked` leaf and every other condition at runtime.
+DepthDriver authors the scene's decision points and validates
+their references; it never knows what a playthrough picked in a
+scene, the same as it never knows in a conversation.
+
+**The build is one item** — `scene-decisions` (issue #331). The
+tables machinery, the validator, the index and the leaf all
+exist; the build is the story-scene type's two tables and the
+beats table's two new columns, the validator and index widened
+to the script section, and the tests that pin the scene rules
+above. It follows this design, and nothing in it waits on further
+machinery.
 
 ## Delivery
 
@@ -374,10 +512,10 @@ testable as authored content.
    validation of the authored shape (the table half of the
    validation list above). No GPU, no runtime.
 2. **`choice-pick-conditions`** (issue #314) — the `picked` leaf in
-   progression conditions: the loader and validator take the new
-   node, `dd check` validates its references against authored
-   dialog data, the exported condition schema widens additively,
-   and the read surfaces (`dd data conditions`, the MCP
+   progression conditions, **built**. The loader and validator take
+   the new node, `dd check` validates its references against
+   authored dialog data, the exported condition schema widens
+   additively, and the read surfaces (`dd data conditions`, the MCP
    `conditions` tool) carry it as authored. Follows item 1, whose
    authored tables are what its references point at.
 
@@ -399,8 +537,12 @@ which is the game's pace, not a DepthDriver item.
   picks over a panel — currently reaches the decision through the
   dialogue the beat names. **Settled by Vira (2026-12-07): yes,
   scenes get their own** — filed as issue #318, design-first,
-  sequenced behind both build items above. Until then the dialogue
-  route works, and the scene record stays untouched.
+  sequenced behind both build items above. **Designed** in the
+  "Decisions in story scenes" section above: the tables live on
+  the scene's script step, the beat is the decision point, and
+  the same `picked` leaf names a scene. The build is the spec
+  item `scene-decisions` (issue #331). Until it lands the
+  dialogue route works, and the scene record stays untouched.
 - **The names.** **Settled by Vira (2026-12-07): decision /
   option / picked** — the vocabulary at the head of this document.
   One term per concept, three distinct roots, applied everywhere

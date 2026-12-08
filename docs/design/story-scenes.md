@@ -94,6 +94,17 @@ but the tree is not copied into the scene. This keeps one source of
 truth for every line: change a line in the dialogue and every scene
 that speaks it changes; translate once, and scenes are translated.
 
+*Amendment (2026-12-07, issue #318):* a scene may also carry a
+decision point of its own — a beat that *is* the point where the
+player decides, native to the scene record rather than reached
+through dialogue it names. Vira settled that scenes get their own;
+the design is in
+[dialogue-choices.md](dialogue-choices.md) ("Decisions in story
+scenes"), and the build is the spec item `scene-decisions`. The
+dialogue route above stands unchanged, and a scene's spoken lines
+still bind by key exactly as this section describes — what the
+amendment adds is the decision point, not a second home for lines.
+
 **Variants.** Alternate versions of a scene (the stretch goal) live
 on the same record: a variant is a named alternate set of panel rows
 plus the beats that differ, sharing the beats and panels that don't.
