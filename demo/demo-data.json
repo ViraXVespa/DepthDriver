@@ -3322,11 +3322,11 @@
           "family": "audio",
           "file_state": "saved",
           "fit": {
-            "peak_mib": 12288,
-            "source": "estimate",
+            "peak_mib": 14012,
+            "source": "measured",
             "state": "tight",
             "why": "",
-            "words": "Tight fit on this PC (estimate)"
+            "words": "Tight fit on this PC"
           },
           "heavy": false,
           "kind": "audio",
