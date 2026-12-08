@@ -1,0 +1,702 @@
+{
+ "id": "ace-step-1.5-turbo",
+ "revision": 0,
+ "last_node_id": 9000,
+ "last_link_id": 10,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "CheckpointLoaderSimple",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "ckpt_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "ckpt_name"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "slot_index": 2,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CheckpointLoaderSimple",
+    "dd_widgets": [
+     "ckpt_name"
+    ]
+   },
+   "widgets_values": [
+    "ace_step_1.5_turbo_aio.safetensors"
+   ],
+   "title": "CheckpointLoaderSimple"
+  },
+  {
+   "id": 2,
+   "type": "ModelSamplingAuraFlow",
+   "pos": [
+    380,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 1
+    },
+    {
+     "name": "shift",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "shift"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ModelSamplingAuraFlow",
+    "dd_widgets": [
+     "shift"
+    ]
+   },
+   "widgets_values": [
+    3.0
+   ],
+   "title": "ModelSamplingAuraFlow"
+  },
+  {
+   "id": 3,
+   "type": "TextEncodeAceStepAudio1.5",
+   "pos": [
+    720,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 2
+    },
+    {
+     "name": "tags",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "tags"
+     }
+    },
+    {
+     "name": "lyrics",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "lyrics"
+     }
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "bpm",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "bpm"
+     }
+    },
+    {
+     "name": "duration",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "duration"
+     }
+    },
+    {
+     "name": "timesignature",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "timesignature"
+     }
+    },
+    {
+     "name": "language",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "language"
+     }
+    },
+    {
+     "name": "keyscale",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "keyscale"
+     }
+    },
+    {
+     "name": "generate_audio_codes",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "generate_audio_codes"
+     }
+    },
+    {
+     "name": "cfg_scale",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg_scale"
+     }
+    },
+    {
+     "name": "temperature",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "temperature"
+     }
+    },
+    {
+     "name": "top_p",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "top_p"
+     }
+    },
+    {
+     "name": "top_k",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "top_k"
+     }
+    },
+    {
+     "name": "min_p",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "min_p"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "TextEncodeAceStepAudio1.5",
+    "dd_widgets": [
+     "tags",
+     "lyrics",
+     "seed",
+     "bpm",
+     "duration",
+     "timesignature",
+     "language",
+     "keyscale",
+     "generate_audio_codes",
+     "cfg_scale",
+     "temperature",
+     "top_p",
+     "top_k",
+     "min_p"
+    ],
+    "dd_inputs": {
+     "DD:prompt": "tags",
+     "DD:seconds": "duration",
+     "DD:seed": "seed"
+    }
+   },
+   "widgets_values": [
+    "",
+    "",
+    0,
+    120,
+    120.0,
+    "4",
+    "en",
+    "C major",
+    true,
+    2.0,
+    0.85,
+    0.9,
+    0,
+    0.0
+   ],
+   "title": "DD:prompt"
+  },
+  {
+   "id": 4,
+   "type": "ConditioningZeroOut",
+   "pos": [
+    1060,
+    40
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ConditioningZeroOut",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "ConditioningZeroOut"
+  },
+  {
+   "id": 5,
+   "type": "EmptyAceStep1.5LatentAudio",
+   "pos": [
+    40,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "seconds",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "seconds"
+     }
+    },
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "batch_size"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "EmptyAceStep1.5LatentAudio",
+    "dd_widgets": [
+     "seconds",
+     "batch_size"
+    ],
+    "dd_inputs": {
+     "DD:seconds": "seconds"
+    }
+   },
+   "widgets_values": [
+    120.0,
+    1
+   ],
+   "title": "EmptyAceStep1.5LatentAudio"
+  },
+  {
+   "id": 6,
+   "type": "KSampler",
+   "pos": [
+    380,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 4
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 5
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 6
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 7
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": null,
+     "widget": {
+      "name": "denoise"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "KSampler",
+    "dd_widgets": [
+     "seed",
+     "_control",
+     "steps",
+     "cfg",
+     "sampler_name",
+     "scheduler",
+     "denoise"
+    ],
+    "dd_inputs": {
+     "DD:seed": "seed",
+     "DD:steps": "steps"
+    }
+   },
+   "widgets_values": [
+    1,
+    "fixed",
+    8,
+    1.0,
+    "euler",
+    "simple",
+    1.0
+   ],
+   "title": "DD:seed"
+  },
+  {
+   "id": 7,
+   "type": "VAEDecodeAudio",
+   "pos": [
+    720,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "samples",
+     "type": "LATENT",
+     "link": 8
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "name": "AUDIO",
+     "type": "AUDIO",
+     "slot_index": 0,
+     "links": []
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEDecodeAudio",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "VAEDecodeAudio"
+  },
+  {
+   "id": 8,
+   "type": "SaveAudio",
+   "pos": [
+    1060,
+    320
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 10
+    },
+    {
+     "name": "filename_prefix",
+     "type": "STRING",
+     "link": null,
+     "widget": {
+      "name": "filename_prefix"
+     }
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveAudio",
+    "dd_widgets": [
+     "filename_prefix"
+    ],
+    "dd_inputs": {
+     "DD:save": "filename_prefix"
+    }
+   },
+   "widgets_values": [
+    "dd/ace-step-1.5-turbo"
+   ],
+   "title": "DD:save"
+  },
+  {
+   "id": 9000,
+   "type": "MarkdownNote",
+   "pos": [
+    40,
+    880
+   ],
+   "size": [
+    640,
+    180
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "MarkdownNote"
+   },
+   "widgets_values": [
+    "Music and ambience from ACE-Step 1.5 Turbo, the all-in-one checkpoint. DD:prompt (the style tags on the encoder), DD:seed (the sampler, and the encoder's planner too, so one seed names the whole take), DD:steps, DD:save, and DD:seconds (the length, on the encoder and the empty latent \u2014 the two must agree, and this file keeps them the same; saved at 120). Writes FLAC.\n\nThe graph is ComfyUI's own ACE-Step 1.5 AIO template: the checkpoint through ModelSamplingAuraFlow (shift 3), the encoder's conditioning zeroed for the negative, 8 steps, cfg 1, euler / simple \u2014 the turbo model's settings, with the planner (generate_audio_codes) on, as the template ships it. The lyrics box is saved empty, like every text box in this repo: with no lyrics the model makes an instrumental piece, and this setup's asks are descriptions of music and ambience that say so \u2014 not songs with words."
+   ],
+   "title": "How this workflow runs"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "MODEL"
+  ],
+  [
+   2,
+   1,
+   1,
+   3,
+   0,
+   "CLIP"
+  ],
+  [
+   3,
+   3,
+   0,
+   4,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   4,
+   2,
+   0,
+   6,
+   0,
+   "MODEL"
+  ],
+  [
+   5,
+   3,
+   0,
+   6,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   6,
+   4,
+   0,
+   6,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   7,
+   5,
+   0,
+   6,
+   8,
+   "LATENT"
+  ],
+  [
+   8,
+   6,
+   0,
+   7,
+   0,
+   "LATENT"
+  ],
+  [
+   9,
+   1,
+   2,
+   7,
+   1,
+   "VAE"
+  ],
+  [
+   10,
+   7,
+   0,
+   8,
+   0,
+   "AUDIO"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "dd_workflow": "ace-step-1.5-turbo"
+ },
+ "version": 0.4
+}
