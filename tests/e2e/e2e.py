@@ -446,8 +446,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 shot("16-picture-3d")
             if pg.locator(".seg button.on").count() == 0 and pg.locator(".seg").count():
                 pg.click(".seg button:has-text('Other')")
+            before = pg.url
             pg.click("button.good:has-text('Approve')")
-            pg.wait_for_timeout(600)
+            # Approving deals in the next picture (or goes back to the step
+            # after the last one) once the verdict stamp has had its beat.
+            # Wait for that move itself, not a fixed sleep: when the server
+            # answered slowly, the sleep ran out first and the next click
+            # landed on a screen that was about to be replaced — the button
+            # detached mid-click and the click timed out (issue #325).
+            try:
+                pg.wait_for_url(lambda u: u != before, timeout=5000)
+            except PlaywrightTimeoutError:
+                pass  # no move (a refusal toast, say): the loop's own checks decide what happens next
         pg.wait_for_url(f"**/step/{pic_step['id']}")
         if mesh_step:  # a mesh step wants the 3D model approved too; make it from the API if the page has not
             if pg.locator("button.primary:has-text('Approve this step')").count() == 0:
