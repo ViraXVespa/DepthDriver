@@ -21,7 +21,8 @@ relation itself (`interactions` in relations.yaml); the game's log of
 what has actually happened is likewise the game's, never stored here.
 
 A picked leaf names a decision and one of its options, authored on a
-subject's dialog (docs/design/dialogue-choices.md): it holds when the
+subject — on its dialog, or on a story scene's script, the leaf does
+not distinguish (docs/design/dialogue-choices.md): it holds when the
 game's records say the player picked that option at that decision.
 What was picked is recorded by the game, never here — the leaf only
 gives the pick an authored, checkable identity.
@@ -244,8 +245,8 @@ def check_condition(game: Game, definition: dict, progression: dict, relations: 
     subjects themselves. When `dialogs` (each subject's authored
     decisions and their options, as `dialog_decisions` indexes them) is
     given, a picked check's decision and option resolve against the
-    named subject's dialog as well. Raises ValueError in plain words at
-    the first problem; nothing is written by checking.
+    named subject's authored decisions as well. Raises ValueError in
+    plain words at the first problem; nothing is written by checking.
     """
     if not isinstance(definition, dict) or not definition.get("id"):
         raise ValueError("a condition is an object with an id and one check tree")

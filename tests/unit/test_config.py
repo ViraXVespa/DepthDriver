@@ -406,9 +406,10 @@ class Catalogs(unittest.TestCase):
         # shipped, and benchmarks closed on Vira's ruling (2026-12-07 — the
         # cross-seed consistency reading satisfies the item; mesh benchmarking is
         # a known gap, deferred). choice-pick-conditions has left the list too
-        # (the picked leaf shipped). What remains is unscheduled: the
-        # scene-decisions build (medium, designed 2026-12-07 in issue #318)
-        # leads it, ahead of scene-cast-consistency (low).
+        # (the picked leaf shipped). The last two unscheduled items are done:
+        # scene-cast-consistency (PR #338) and the scene-decisions build
+        # (issue #331). Nothing remains: the list is empty and no milestone
+        # gets a group.
         # scunet-denoise is done and its workflow saved, and starter-model
         # is done (Klein picked, 2026-12-07), so both have left the remaining list
         # entirely. studio-drivers has left it too: preview was the last unwired
@@ -416,8 +417,7 @@ class Catalogs(unittest.TestCase):
         self.assertNotIn("### M10", rest)
         self.assertNotIn("### M3", rest)
         self.assertNotIn("### M4", rest)
-        self.assertTrue(rows[0].startswith(
-            "1. **Scene-native decision points (decisions in a story scene's script)**"), rows[0])
+        self.assertEqual(rows, [])
         self.assertNotIn("(`scunet-denoise`", rest)
         self.assertNotIn("(`starter-model`", rest)
         self.assertNotIn("(`studio-drivers`", rest)
@@ -426,35 +426,11 @@ class Catalogs(unittest.TestCase):
         self.assertNotIn("(`benchmarks`", rest)
         self.assertNotIn("(`choice-pick-conditions`", rest)
 
-    def test_roadmap_orders_unscheduled_items_high_first(self):
-        import re
-
-        from depthdriver.core import buildlist
-
-        road = buildlist.roadmap_markdown()
-        rest = road.split("## What remains")[1].split("## What's done")[0].split("### Not scheduled")[1]
-        rows = [ln for ln in rest.splitlines() if re.match(r"\d+\. \*\*", ln)]
-        self.assertTrue(rows)
-        # No-hardware rows come before GPU rows; inside each, high priority
-        # comes before medium before low.
-        rank = {"high": 0, "medium": 1, "low": 2}
-        clauses = ["gpu" if "needs a GPU / ComfyUI" in ln else "none" for ln in rows]
-        self.assertEqual(clauses, sorted(clauses, key=lambda c: c != "none"))
-        for clause in ("none", "gpu"):
-            prios = [next(p for p in rank if f"{p} priority" in ln)
-                     for ln, c in zip(rows, clauses) if c == clause]
-            self.assertEqual(prios, sorted(prios, key=rank.get), prios)
-        self.assertIn("area: ", rows[0])
-        # The expected order is derived from the spec data, not pinned: unscheduled
-        # items sorted high-first (catalog order inside a priority), no-hardware
-        # before GPU, as the roadmap lists them.
-        items = buildlist.open_items(roadmap=True)
-        nulls = sorted([i for i in items if i.get("milestone") is None],
-                       key=lambda i: buildlist.PRIORITY_ORDER.get(i.get("priority"), 1))
-        expected = ([i["id"] for i in nulls if buildlist.needs_of(i, "spec item", i["id"]) == "none"]
-                    + [i["id"] for i in nulls if buildlist.needs_of(i, "spec item", i["id"]) == "gpu"])
-        got = [ln.split("(`")[1].split("`")[0] for ln in rows]
-        self.assertEqual(got, expected)
+    # The unscheduled-ordering test that stood here retired with the last
+    # unscheduled item: it derived its expectations from the live remaining
+    # list, which is now empty, so there is no order left to pin. If
+    # unscheduled items reopen, the ordering rule (no-hardware before GPU,
+    # high priority first) is buildlist's to re-pin then.
 
     def test_roadmap_progress_and_done_match_the_catalogs(self):
         from depthdriver.core import buildlist
