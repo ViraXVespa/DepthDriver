@@ -288,16 +288,19 @@ def _card_fixture(w: dict) -> str:
 # a person would, and it can only judge against a statement of what the
 # test was — the case labels alone are too thin ("Change a picture (Qwen
 # Image)" says nothing about what success looks like). So every case
-# whose judged output is a picture carries a scenario: a few plain
+# whose output the review step judges carries a scenario: a few plain
 # sentences naming what the setup was given, what it was asked to do,
 # and what a successful result shows. The words live here, as data,
 # beside the asks they sit next to. They are review material, not run
 # material, so they are deliberately NOT part of a case's fingerprint —
 # rewording a scenario does not stale a run. Kinds whose output is not
-# a picture (mesh, refine, video, audio, the review case's own text
-# answer) get none: the review step skips them, plainly, so they need
-# nothing to judge against. A picture case with no words of its own
-# falls back to the generic scenario — honest, if thin.
+# a picture (mesh, refine, video, audio) are judged through pictures
+# the review step makes of them — clay renders, sampled frames, the
+# drawn sound — so their scenarios say what those pictures show and
+# what they cannot. Only the review case's own text answer gets none:
+# the review step skips it, plainly, so it needs nothing to judge
+# against. A case with no words of its own falls back to the generic
+# scenario — honest, if thin.
 
 GENERIC_SCENARIO = ("A content generation test: the setup was given the prompt below "
                     "and the attached reference media, if any. A successful result "
@@ -341,6 +344,43 @@ _KIND_SCENARIO = {
                "flat silhouette of a standing figure — and the description below. A "
                "successful result is a finished drawing of that figure in that pose, "
                "keeping the guide's outline and proportions."),
+    "mesh": ("A 3D mesh generation test: the setup was given the attached reference "
+             "media and asked to build a three-dimensional body of the subject it "
+             "shows. The attached results are that body drawn in plain grey clay "
+             "from four sides — front, left, back and above — with no colour or "
+             "texture, because what is being judged is the body's shape. A "
+             "successful result is one coherent solid body whose shape matches the "
+             "subject in the reference — the same overall form and proportions — "
+             "complete, with no missing parts, no extra bodies, and no collapsed, "
+             "melted or paper-thin geometry."),
+    "refine": ("A 3D mesh refinement test: the setup was given the attached reference "
+               "media and an existing three-dimensional body of its subject, and "
+               "asked to refine that body. The attached results are the refined "
+               "body drawn in plain grey clay from four sides — front, left, back "
+               "and above — with no colour or texture, because what is being "
+               "judged is the body's shape. A successful result is one coherent "
+               "solid body, cleaner and closer to the subject in the reference — "
+               "the same overall form and proportions, complete, with no missing "
+               "parts, no extra bodies, and no collapsed, melted or paper-thin "
+               "geometry."),
+    "video": ("A video generation test: the setup was given the attached first frame "
+              "and the prompt below, and asked to make a short clip of that subject "
+              "in motion. The attached results are frames sampled from across the "
+              "finished clip, picked to span its movement rather than cluster on a "
+              "still stretch. A successful result shows the first frame's subject "
+              "performing the motion the prompt names, staying centred and whole "
+              "in every sampled frame — no morphing into a different subject, no "
+              "melted or broken frames, no blank frames."),
+    "audio": ("A sound generation test: the setup was given the prompt below and asked "
+              "to make the sound it names. The result cannot be listened to here, "
+              "so the attached picture draws it: the top half is the sound's "
+              "waveform — how loud it is over time — and the bottom half its "
+              "spectrogram, its pitch content over time with low pitches at the "
+              "bottom. A successful result is a sound that is really there — not "
+              "silence, not a flat clipped block of noise, not a stub — with a "
+              "shape plausible for the named sound: it begins, sounds, and ends "
+              "within its length. Whether it truly sounds like the named thing "
+              "cannot be judged from this picture."),
 }
 
 _REPAINT_SCENARIO = ("A repaint test: the setup was given the attached test card and a "
@@ -424,7 +464,8 @@ _WORKFLOW_SCENARIO = {
 }
 
 # The action cases' scenarios, by action. Only the actions whose judged
-# output is a picture need one; the rest are skipped by the review step.
+# output the review step judges need one (a picture, or a mesh or sound
+# it shows the model as a picture); the rest are skipped by the step.
 _ACTION_SCENARIO = {
     "generate": ("A studio generation test: the generate action was asked, through a "
                  "subject's recipe, for the picture the prompt below describes. A "
@@ -463,6 +504,30 @@ _ACTION_SCENARIO = {
                 "on the right. A successful result is exactly that: both pictures "
                 "side by side in one sheet under their captions, each clear and "
                 "complete, with nothing else in the picture."),
+    "body": ("A studio body-building test: the body action built a three-dimensional "
+             "body for a subject from its approved picture, the attached reference. "
+             "The attached results are that body drawn in plain grey clay from four "
+             "sides — front, left, back and above — with no colour or texture, "
+             "because what is being judged is the body's shape. A successful result "
+             "is one coherent solid body matching the reference subject's form and "
+             "proportions, complete, with no missing parts, no extra bodies, and no "
+             "collapsed or melted geometry."),
+    "smooth": ("A studio mesh-smoothing test: the smooth action took a subject's "
+               "existing three-dimensional body and smoothed it. The attached "
+               "results are the smoothed body drawn in plain grey clay from four "
+               "sides — front, left, back and above — with no colour or texture, "
+               "because what is being judged is the body's shape. A successful "
+               "result is the same body with a cleaner, more even shape — its form "
+               "and proportions kept, nothing melted away, pinched or collapsed."),
+    "sound": ("A studio sound test: the sound action was asked, through a subject's "
+              "recipe, for the sound the prompt below names. The result cannot be "
+              "listened to here, so the attached picture draws it: the top half is "
+              "the sound's waveform — how loud it is over time — and the bottom "
+              "half its spectrogram, its pitch content over time with low pitches "
+              "at the bottom. A successful result is a sound that is really there "
+              "— not silence, not a flat clipped block of noise, not a stub — with "
+              "a shape plausible for the named sound. Whether it truly sounds like "
+              "the named thing cannot be judged from this picture."),
 }
 
 

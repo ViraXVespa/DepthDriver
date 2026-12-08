@@ -41,11 +41,11 @@ GUIDE_NOT_PROVEN = PICTURE_NOT_PROVEN + [
     "Whether the drawing's details are right beyond where its silhouette sits against the guide's.",
 ]
 MESH_NOT_PROVEN = [
-    "Whether the mesh looks like the subject, or is fit to rig and use — the smoke proves a parseable body came back, not a good one.",
+    "Whether the mesh is fit to rig and use, or right in its surface detail — the smoke proves a parseable body came back; the VL review that follows sees untextured clay renders of it, so texture, colour and fine surface stay unproven there too.",
     "Whether the one-body judge passing or failing on a synthetic input says anything about real subjects.",
 ]
 MESH_ONE_BODY_NOT_PROVEN = [
-    "Whether the mesh looks like the subject, or is fit to rig and use — the smoke proves one connected body came back, not a good one.",
+    "Whether the mesh is fit to rig and use, or right in its surface detail — the smoke proves one connected body came back; the VL review that follows sees untextured clay renders of it, so texture, colour and fine surface stay unproven there too.",
     "Whether the one piece is shaped like the subject — the check counts connected pieces and their sizes, not the body's proportions.",
 ]
 # The one-body line for workflow mesh cases: the largest connected piece
@@ -68,7 +68,8 @@ STRIP_NOT_PROVEN = PICTURE_NOT_PROVEN + [
 ]
 ANIM_NOT_PROVEN = STRIP_NOT_PROVEN + ANIM_QA_NOT_PROVEN
 AUDIO_NOT_PROVEN = [
-    "Whether the sound is any good, or even audible as intended — no automatic check judges sound yet, so this case is unjudged by design.",
+    "Whether the sound matches what was asked, or sounds any good — this check proves a sound file came back, nothing about its content, so the case is unjudged by design.",
+    "Whether the VL review's drawn picture of the sound shows more than gross faults — a waveform over a spectrogram can show silence, clipping or a stub, but the model cannot listen, so the sound's content, tuning and quality stay unproven there too.",
 ]
 DENOISE_NOT_PROVEN = [
     "Whether the denoised picture kept its fine detail — the check measures noise in the card's flat areas only, and a run that blurred everything would also quiet them; the card's shapes surviving is checked only by the picture checks (not blank, colour kept).",
