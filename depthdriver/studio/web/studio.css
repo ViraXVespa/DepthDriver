@@ -155,6 +155,14 @@ body.preview-crisp .thumb img, body.preview-crisp .big-img, body.preview-crisp .
 .bar > div { height: 100%; background: linear-gradient(90deg, #c9962e, var(--accent)); width: 0; transition: width var(--dur-3) var(--ease-out); }
 .bar.celebrate > div { animation: bar-grow var(--dur-bar) var(--ease-out); }
 @keyframes bar-grow { from { width: 0; } }
+/* The Smoke header's one combined bar: the completed share of the cases,
+   split by outcome — green passed, yellow warn, red failed — on the same
+   track; what has not completed is the track showing through. */
+.smoke-bar { display: flex; height: 10px; background: #141118; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+.smoke-bar > .seg { height: 100%; transition: width var(--dur-3) var(--ease-out); }
+.smoke-bar > .seg.pass { background: var(--good); }
+.smoke-bar > .seg.warn { background: var(--warn); }
+.smoke-bar > .seg.fail { background: var(--bad); }
 pre.log { max-height: 280px; overflow: auto; background: #0f0d13; padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
 table.checks { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.checks td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-align: top; }

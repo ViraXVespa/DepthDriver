@@ -574,9 +574,12 @@ function compareCell(row) {
 // everything with a current run on record, passes and failures
 // together (the after-a-run review), and Queued is everything still
 // owed one. The filter lives here, not in the page data, so it rides
-// through the live beat's redraws like the reader's place does. Its
-// counts are counted from the same rows the header's case counts are,
-// so what a filter offers is what it shows.
+// through the live beat's redraws like the reader's place does. The
+// chips are the page's only numeric accounting of case state — a fact
+// appears once per page, in the place it's used — and the combined
+// progress bar above them is drawn from this same set of rows, so
+// what a filter offers is what it shows, and what the bar shows is
+// what the chips count.
 // The states a case is owed a run in — the smoke CLI's own default
 // selection (OWED in depthdriver/smoke/cli.py), which is the set the
 // watcher works through: never run, stale, failed, interrupted, or a
@@ -714,21 +717,35 @@ function category(key, label, rows, skipReasons, open, onNotes) {
 }
 
 function smokePage(d, onNotes) {
-  const chipFor = (state, word) => (d.counts[state]
-    ? h("span", { class: "chip" }, `${d.counts[state]} ${word}`) : null);
-  // The case counts: every workflow and action case on the page, by
-  // state. The covered line above counts what is exercised; these
-  // count the cases themselves, so a case added to something already
-  // exercised still moves a number here. The counts are stated as
-  // numbers, here and in the filter row below, counted from this same
-  // set so they always agree — there are no progress bars: two fills
-  // encoding two different proportions (share of the catalogue
-  // exercised, share of cases failed) read as one scale and mapped to
-  // no decision, which is why Vira called them nonsensical and they
-  // came out (2026-12-08; the failed bar from #245 goes with them —
-  // her current word overrides that older ask).
+  // One accounting of case state, stated where it's used: the filter
+  // chips below carry every count as a number, and the header's one
+  // combined progress bar (Vira's design, 2026-12-08) is the same
+  // accounting drawn as a shape — green for passed, yellow for warn
+  // (a result that ran but is neither a clean pass nor a fail: flagged
+  // for a look, or unjudged), red for failed — over the cases that can
+  // hold a result. The bar fills as cases complete; a case with no
+  // current result is the track showing through. Skipped cases (set
+  // aside on purpose) and missing ones (no workflow saved) can't hold
+  // a result, so they sit outside the bar's denominator; the split
+  // the bar's title names still counts them, so the bar, its title
+  // and the chips' Everything reconcile. The header used to state all
+  // this two more times — a "covered" line on a workflows-and-actions
+  // denominator, a "cases failed" line and a state pills row on this
+  // one — and three accountings of one state could not be reconciled
+  // at a glance, which is why the lines came out.
   const caseRows = [...d.workflows, ...d.actions, ...(d.territory || [])];
-  const casesFailed = caseRows.filter((r) => r.state === "fail").length;
+  const barRows = caseRows.filter((r) => r.state !== "skipped" && r.state !== "missing");
+  const ranRows = barRows.filter((r) => r.entry_current && r.entry);
+  const barFail = ranRows.filter((r) => r.state === "fail").length;
+  const barPass = ranRows.filter((r) => r.state === "pass" && !r.flagged).length;
+  const barWarn = ranRows.length - barPass - barFail;
+  const barSkipped = caseRows.filter((r) => r.state === "skipped").length;
+  const barMissing = caseRows.filter((r) => r.state === "missing").length;
+  const barSplit = `${barPass} passed, ${barWarn} to look at, ${barFail} failed, ` +
+    `${barRows.length - ranRows.length} not run yet` +
+    (barSkipped ? `, ${barSkipped} skipped` : "") +
+    (barMissing ? `, ${barMissing} with no workflow saved` : "");
+  const barPct = (n) => (barRows.length ? `${(100 * n / barRows.length).toFixed(2)}%` : "0%");
   const byKind = new Map();
   for (const row of d.workflows) {
     const k = kindOf(row);
@@ -757,10 +774,6 @@ function smokePage(d, onNotes) {
       h("p", { class: "small muted" }, "No cases match this filter.")));
   return h("div", {},
     h("div", { class: "card" },
-      h("div", { class: "row between" }, h("b", {}, `${d.covered} of ${d.total} covered by a passing run`),
-        d.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
-      h("div", { class: "row between", style: { marginTop: "10px" } },
-        h("b", {}, `${casesFailed} of ${caseRows.length} cases failed`)),
       h("p", { class: "small muted" }, d.simulated
         ? "Practice results — made up by the studio, so nothing here ran on a PC."
         : "Smoke runs are real generations on this PC, judged by the studio's own checkers."),
@@ -779,13 +792,10 @@ function smokePage(d, onNotes) {
           "second opinion from the review model — its fold on a row — and when it answers No it flags " +
           "the result itself. If your eye disagrees " +
           "with a verdict, leave a note on the result, or flag it for a look.")),
-      h("div", { class: "count-pills" },
-        (d.flagged - (d.vl_flagged || 0)) ? h("span", { class: "chip" }, `${d.flagged - (d.vl_flagged || 0)} flagged for a look`) : null,
-        d.vl_flagged ? h("span", { class: "chip" }, `${d.vl_flagged} flagged by VL review`) : null,
-        chipFor("fail", "failed"), chipFor("stale", "stale"), chipFor("never", "never run"),
-        chipFor("no-prompt", "prompt not recorded, redo queued"),
-        chipFor("unjudged", "ran, unjudged"), chipFor("interrupted", "interrupted"),
-        chipFor("skipped", "skipped"), chipFor("missing", "no workflow saved")),
+      h("div", { class: "smoke-bar", role: "img", "aria-label": barSplit, title: barSplit },
+        h("div", { class: "seg pass", style: { width: barPct(barPass) } }),
+        h("div", { class: "seg warn", style: { width: barPct(barWarn) } }),
+        h("div", { class: "seg fail", style: { width: barPct(barFail) } })),
       h("div", { class: "chips-pick smoke-filters" },
         SMOKE_FILTERS.map(([k, word, fn]) => h("button",
           { class: "chip" + (smokeFilter === k ? " on" : ""), onclick: () => pickFilter(k) },
