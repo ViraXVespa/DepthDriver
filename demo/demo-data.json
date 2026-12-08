@@ -1241,6 +1241,7 @@
       "keyframes": "Make reference frames",
       "lone-cleanup": "Clean lone pixels",
       "majority-vote": "Downscale by majority vote",
+      "material-maps": "Make material maps",
       "mesh": "Check the 3D model",
       "normal-map": "Make a normal map",
       "outline": "Add a derived outline",
@@ -1949,6 +1950,37 @@
         "makes": "still",
         "ops": [
           "majority-vote"
+        ],
+        "port": "M10",
+        "prompt": false,
+        "recipe": false,
+        "subject": "optional",
+        "takes": "picture",
+        "wired": true,
+        "workflow_kind": null
+      },
+      "material-maps": {
+        "about": "Makes the normal map's companions from the picture itself \u2014 a height map, a roughness map and an emissive map \u2014 plus a lit preview of the sprite under a few point lights so the set can be judged before it is approved. No model is used.",
+        "family": null,
+        "fields": [
+          {
+            "default": null,
+            "kind": "still",
+            "label": "Picture",
+            "name": "image",
+            "options": null,
+            "required": true
+          }
+        ],
+        "gpu": false,
+        "id": "optional",
+        "inputs": "picture",
+        "label": "Make material maps",
+        "makes": "still",
+        "ops": [
+          "height-map",
+          "roughness-map",
+          "emissive-map"
         ],
         "port": "M10",
         "prompt": false,
@@ -2833,6 +2865,14 @@
         "majority-vote": {
           "inputs": "picture",
           "label": "Downscale by majority vote",
+          "port": "M10",
+          "recipe": false,
+          "setup": null,
+          "wired": true
+        },
+        "material-maps": {
+          "inputs": "picture",
+          "label": "Make material maps",
           "port": "M10",
           "recipe": false,
           "setup": null,
@@ -5490,6 +5530,17 @@
           },
           {
             "actions": [
+              "material-maps"
+            ],
+            "gives": "picture",
+            "id": "material-maps",
+            "label": "Make material maps",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
               "mesh"
             ],
             "gives": null,
@@ -6410,6 +6461,17 @@
             "gives": "picture",
             "id": "majority-vote",
             "label": "Downscale by majority vote",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "material-maps"
+            ],
+            "gives": "picture",
+            "id": "material-maps",
+            "label": "Make material maps",
             "takes": [
               "picture"
             ]
@@ -7438,6 +7500,17 @@
           },
           {
             "actions": [
+              "material-maps"
+            ],
+            "gives": "picture",
+            "id": "material-maps",
+            "label": "Make material maps",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
               "mesh"
             ],
             "gives": null,
@@ -8181,6 +8254,17 @@
             "gives": "picture",
             "id": "majority-vote",
             "label": "Downscale by majority vote",
+            "takes": [
+              "picture"
+            ]
+          },
+          {
+            "actions": [
+              "material-maps"
+            ],
+            "gives": "picture",
+            "id": "material-maps",
+            "label": "Make material maps",
             "takes": [
               "picture"
             ]
@@ -9052,6 +9136,18 @@
       },
       {
         "ask": null,
+        "case": "action:material-maps",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "material-maps",
+        "label": "Make material maps",
+        "notes": [],
+        "state": "never"
+      },
+      {
+        "ask": null,
         "case": null,
         "entry": null,
         "entry_current": false,
@@ -9314,6 +9410,7 @@
       "action:icon": "never",
       "action:lone-cleanup": "never",
       "action:majority-vote": "never",
+      "action:material-maps": "never",
       "action:normal-map": "never",
       "action:outline": "never",
       "action:palette-snap": "never",
@@ -9364,7 +9461,7 @@
       "workflow:zimage-turbo-edit": "never"
     },
     "counts": {
-      "never": 58,
+      "never": 59,
       "uncovered": 13
     },
     "covered": 0,
@@ -9722,7 +9819,7 @@
     ],
     "simulated": true,
     "skip_reasons": {},
-    "total": 71,
+    "total": 72,
     "vl_flagged": 0,
     "workflows": [
       {
