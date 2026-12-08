@@ -22,7 +22,7 @@ wall clock or the locale, that is a bug in the generator, not a fact about the s
 
 ## A fingerprint covers what a case tests — nothing else
 
-The smoke ledger's rule is stated in [docs/SMOKE.md](../SMOKE.md): a case goes stale exactly when
+The smoke ledger's rule is stated in [docs/SMOKE.md](../../SMOKE.md): a case goes stale exactly when
 what it tests changed. The lesson that bought the rule: a fingerprint once hashed a case's whole
 declaration, including its skip note. A measurement change removed a skip that measurement had
 just proven false — and instantly reclassified the fresh passes as stale, because an

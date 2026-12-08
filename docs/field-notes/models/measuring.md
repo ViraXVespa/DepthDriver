@@ -24,7 +24,7 @@ An estimated figure once claimed a model's weights alone were over 16 GB. Measur
 build's transformer is about 13.25 GiB, and with its text encoder on the CPU the whole setup runs
 on the 16 GB card at a measured peak just under it. The catalog keeps the distinction visible:
 `vram_mib` is measured, `vram_est_mib` is a guess awaiting a run, and
-[docs/VRAM.md](../VRAM.md) restates them under a check that fails on disagreement.
+[docs/VRAM.md](../../VRAM.md) restates them under a check that fails on disagreement.
 
 Ceilings derived from measurements inherit their honesty: the tune ceiling was set from measured
 peaks, so a suggested size never promises memory the card does not have.
