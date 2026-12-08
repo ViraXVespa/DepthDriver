@@ -403,10 +403,12 @@ class McpCase(unittest.TestCase):
         self.assertEqual(self.call("build_section", {"section": "nope"})["error"]["code"], -32602)
         roadmap = self.call("roadmap", {"milestone": "M4", "limit": 100})
         self.assertTrue(all(i["milestone"] == "M4" for i in roadmap["items"]))
-        self.assertIn("M4", roadmap["counts"]["by_milestone"])
         # M3 is complete (reference-tools was its last open item), so it
-        # no longer appears among the remaining milestones at all.
+        # no longer appears among the remaining milestones at all. M4 is
+        # complete too (benchmarks, its last open item, closed on Vira's
+        # ruling 2026-12-07), so it has joined M3 off the remaining list.
         self.assertNotIn("M3", roadmap["counts"]["by_milestone"])
+        self.assertNotIn("M4", roadmap["counts"]["by_milestone"])
         item = self.call("roadmap_item", {"id": "mcp-server"})
         self.assertIn("mcp-server.md", item["want"])
         self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
