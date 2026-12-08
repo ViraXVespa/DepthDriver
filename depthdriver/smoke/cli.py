@@ -7,6 +7,8 @@ flagged by its VL review, 2 = usage trouble or ComfyUI unreachable.
 """
 from __future__ import annotations
 
+import sys
+
 from . import cases as cases_mod
 from . import coverage as coverage_mod
 from . import ledger as ledger_mod
@@ -19,6 +21,28 @@ from . import vram as vram_mod
 # last run recorded no prompt is owed a redo (state "no-prompt") — the
 # scheduler puts those at the back of the queue, behind never-run cases.
 OWED = ("never", "stale", "fail", "interrupted", "no-prompt")
+
+
+def _encode_safe_streams() -> None:
+    """Make the console streams proof against text they cannot encode.
+
+    The smoke tool prints model prose — VL review explanations above
+    all, but also flag notes and checker problems — and model prose
+    leaves any given console encoding sooner or later (an arrow, a
+    curly quote). On the reference PC the console is cp1252, and a
+    progress print raising UnicodeEncodeError there killed a finished
+    run's job after every review had been recorded: the exit state
+    lied about the runs. With errors backslash-replaced at the stream
+    level, an unencodable character prints as its escape and no print
+    in this tool — the CLI's own lines, the runner's, the review
+    phase's, the watcher's — can sink a run. Streams that cannot be
+    reconfigured (a test double, an already-wrapped stream) are left
+    as they are."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, ValueError, OSError):
+            pass
 
 
 def select(all_cases: list, doc: dict, *, names=(), all_: bool = False,
@@ -86,6 +110,7 @@ def _cmd_watch(a) -> int:
 
 
 def cmd_smoke(a) -> int:
+    _encode_safe_streams()
     all_cases = cases_mod.derive_cases()
     doc = ledger_mod.load()
     if a.coverage:
