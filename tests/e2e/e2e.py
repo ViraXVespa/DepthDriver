@@ -2621,17 +2621,21 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             edit.locator("input[data-field^='group-issue-']").first.fill("608")
             edit.locator("button", has_text="Attach to all 2").click()
             members = ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")
+            # A member may already carry the issue attached one at a
+            # time above (whichever case stood first in the queue):
+            # the group attach joins its record, so 608 stands among
+            # each member's issues, not necessarily alone.
             for _ in range(24):
                 rows = rows_by_case()
                 if all(rows[c]["known"] and
-                       [i["number"] for i in rows[c]["known"]["issues"]] == [608]
+                       608 in [i["number"] for i in rows[c]["known"]["issues"]]
                        for c in members):
                     break
                 pg.wait_for_timeout(250)
             rows = rows_by_case()
             for cid in members:
                 assert rows[cid]["known"] and \
-                    [i["number"] for i in rows[cid]["known"]["issues"]] == [608], rows[cid]
+                    608 in [i["number"] for i in rows[cid]["known"]["issues"]], rows[cid]
             edit.locator("button", has_text="Park the group").click()
             for _ in range(24):
                 rows = rows_by_case()
