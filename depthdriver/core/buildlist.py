@@ -5,7 +5,11 @@
            Each section's rows are split by hardware need (the same split as the roadmap: no hardware
            needed vs needs a GPU / ComfyUI); every row carries its `needs`, and each section carries
            `groups` so the studio's Build page renders the same subgroups.
-  roadmap  DepthDriver's docs/ROADMAP.md from the catalogs alone (no game marks).
+  roadmap  DepthDriver's docs/ROADMAP.md from the catalogs alone (no game marks). The roadmap
+           covers the current line only: a workflow or action is a roadmap piece while the
+           milestone it arrived in (its port) is declared in spec.yaml. When a completed line
+           is cleaned out of the spec, its pieces leave the roadmap with it; the port stays on
+           the catalog entry as history, and the line's frozen archive in docs/ keeps its list.
 Output is deterministic (no clock), so `dd build-list --check` can fail CI when a file is stale.
 """
 from __future__ import annotations
@@ -79,6 +83,14 @@ def _group_order(keys: list) -> list:
     miles = list(spec().get("milestones") or {})
     extra = sorted({k for k in keys if k is not None and k not in miles})
     return miles + extra + [None]
+
+
+def _on_roadmap(entry: dict) -> bool:
+    """Whether a workflow or action is a piece of the current roadmap: its port (the milestone
+    it arrived in) is one of the milestones spec.yaml declares. Ports of cleaned-out lines stay
+    on their catalog entries as history — the MCP server and the studio still show them — but
+    their pieces no longer count or list here; the line's archive in docs/ keeps them."""
+    return entry.get("port") in (spec().get("milestones") or {})
 
 
 def _milestone_units(milestone: str | None) -> tuple[int, int]:
@@ -157,14 +169,14 @@ def _remaining_entries() -> list[tuple[str | None, str]]:
         entries.append((i.get("milestone"), 0, 0 if needs == "none" else 1, seq,
                         f"**{i['title']}** — {_needs_clause(needs)} ({_spec_paren(i)}): {i['want']}"))
     for seq, w in enumerate(catalog.workflows()):
-        if catalog.workflow_file_state(w) != "missing":
+        if catalog.workflow_file_state(w) != "missing" or not _on_roadmap(w):
             continue
         needs = needs_of(w, "workflow", w["id"])
         entries.append((w.get("port"), 1, 0 if needs == "none" else 1, seq,
                         f"**{w['label']}** — workflow not saved yet, {_needs_clause(needs)} "
                         f"(`{w['id']}`, {w['kind']})"))
     for seq, (a, s) in enumerate(sorted(catalog.actions().items())):
-        if s.get("wired"):
+        if s.get("wired") or not _on_roadmap(s):
             continue
         needs = needs_of(s, "action", a)
         entries.append((s.get("port"), 2, 0 if needs == "none" else 1, seq,
@@ -190,11 +202,11 @@ def _done_entries() -> list[tuple[str | None, str]]:
         paren = f"`{i['id']}`" + (f", {', '.join(bits)}" if bits else "")
         entries.append((i.get("milestone"), 0, seq, f"- [x] **{i['title']}** ({paren})"))
     for seq, w in enumerate(catalog.workflows()):
-        if catalog.workflow_file_state(w) == "missing":
+        if catalog.workflow_file_state(w) == "missing" or not _on_roadmap(w):
             continue
         entries.append((w.get("port"), 1, seq, f"- [x] **{w['label']}** (`{w['id']}`, workflow, {w['kind']})"))
     for seq, (a, s) in enumerate(sorted(catalog.actions().items())):
-        if not s.get("wired"):
+        if not s.get("wired") or not _on_roadmap(s):
             continue
         entries.append((s.get("port"), 2, seq, f"- [x] **{s['label']}** (`{a}`, action)"))
     by_milestone: dict[str | None, list[tuple[int, int, str]]] = {}
@@ -457,8 +469,8 @@ def roadmap_markdown() -> str:
     sp = spec()
     miles = sp.get("milestones") or {}
     items = sp.get("items") or []
-    workflows = catalog.workflows()
-    actions = catalog.actions()
+    workflows = [w for w in catalog.workflows() if _on_roadmap(w)]
+    actions = {a: s for a, s in catalog.actions().items() if _on_roadmap(s)}
     spec_done = sum(1 for i in items if i.get("status", "open") == "done")
     wf_saved = sum(1 for w in workflows if catalog.workflow_file_state(w) != "missing")
     act_wired = sum(1 for s in actions.values() if s.get("wired"))
@@ -474,12 +486,18 @@ def roadmap_markdown() -> str:
              "`depthdriver/BUILD.md`. Do not edit by hand; CI fails when it is stale.", "",
              "Work that needs hardware beyond the 16 GB baseline card is not counted here; it is kept in "
              "[Future work](FUTURE-WORK.md) until someone with that hardware can do it.", "",
+             "This roadmap carries the current version's line only. A completed line is cleaned out "
+             "when the next version opens, and its frozen archive stays in docs/: the 0.2.0 line "
+             "(129 pieces, M1–M10) is in [ROADMAP-0.2.0.md](ROADMAP-0.2.0.md).", "",
              "## Progress", "",
              f"**{done_total} of {total} pieces of work are done ({pct}%).**", "",
              f"{_progress_bar(done_total, total, 20)} {pct}%", "",
-             f"- Spec items: {spec_done} of {len(items)} done ({', '.join(state_counts)}).",
-             f"- Workflows: {wf_saved} of {len(workflows)} saved.",
-             f"- Actions: {act_wired} of {len(actions)} wired.", "",
+             f"- Spec items: {spec_done} of {len(items)} done ({', '.join(state_counts)})."]
+    if workflows:
+        lines.append(f"- Workflows: {wf_saved} of {len(workflows)} saved.")
+    if actions:
+        lines.append(f"- Actions: {act_wired} of {len(actions)} wired.")
+    lines += ["",
              "| Milestone | Brings | State | Progress |", "|---|---|---|---|"]
     for m, text in miles.items():
         done, count = _milestone_units(m)
