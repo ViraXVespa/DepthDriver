@@ -54,6 +54,10 @@
       "type": "boolean",
       "description": "Send the original picture as well as the views (default true)."
     },
+    "lock": {
+      "type": "boolean",
+      "description": "Whether the game's style lock is composed in front of this step's ask (default true). false stands the ask without the style layer — no lock prompt or negative, no lock reference pictures — for a step whose ask fills the whole frame (a seamless material), which the lock's subject demand contradicts."
+    },
     "views": {
       "type": "object",
       "description": "Matched views (front, left, right, back): each {prompt, role, seed, pose, replace, negative_drop, negative_add}. See depthdriver/drivers/views.py.",

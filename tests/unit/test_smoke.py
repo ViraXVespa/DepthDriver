@@ -607,15 +607,16 @@ class DerivationTests(unittest.TestCase):
         # carry it — it is part of the definition, so those cases'
         # fingerprints moved and they re-run under it. The texture
         # kinds (tile, wang-tile) carry it too, under their own test
-        # below (issue #623), and the frames-2d workflow carries it
-        # under its own test below that (issue #627 — scoped to the
+        # below (issue #623), and so does the multi-ref-still kind
+        # (issue #625), and the frames-2d workflow carries it under
+        # its own test below that (issue #627 — scoped to the
         # workflow, not the frames kind, so guide-redraw does not),
         # and so do the SD reference stills, under theirs (issue
         # #626); no other workflow case does.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
-            if (case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile")
+            if (case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile", "multi-ref-still")
                     or case.id == "workflow:frames-2d"
                     or case.workflows[0] in cases_mod.SD_REFERENCE_STILLS):
                 self.assertIs(case.run.get("solo"), True, case.id)
@@ -810,6 +811,163 @@ class DerivationTests(unittest.TestCase):
             self.assertTrue(redraw.composed["prompt"].endswith(
                 cases_mod.GUIDE_REDRAW_PROMPT), redraw.composed["prompt"])
             self.assertIn("collage", redraw.composed["negative"])
+
+    def test_action_texture_cases_ask_without_the_lock(self):
+        """The composition each action texture case's run actually sends
+        (issue #628, the smoke prompt audit — the #572 family): the tile,
+        Wang and biome generate cases run through steps whose recipes ask
+        for one seamless material filling the whole frame, no objects —
+        and composition stacked the game style lock in front of them
+        ("one clear subject, clean readable silhouette"), a subject the
+        ask forbids. The workflow texture pair shed the same lock by
+        travelling solo (#623), but an action run's ask lives in its
+        step's recipe, not in a case definition, so the recipe declares
+        it: `lock: false` on the starter's two material recipes
+        (area/art, biome/art), and compose stands those asks without the
+        style layer — the recipe's words and the run's adjust words, the
+        recipe's own negative, no lock and no type extension in front.
+        A generate run on a step whose recipe declares no such thing
+        (item/art) keeps the lock: one clear subject is its point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            # The declarations themselves, on the files the action cases
+            # fingerprint — so the three cases stale once and re-run
+            # under the new composition. The item recipe declares none.
+            area = game.recipe("area", "art")
+            biome = game.recipe("biome", "art")
+            self.assertIs(area.get("lock"), False)
+            self.assertIs(biome.get("lock"), False)
+            self.assertNotIn("lock", game.recipe("item", "art") or {})
+            for cid in ("action:tile", "action:wang", "action:generate@biome/art"):
+                self.assertIn(cid, self.by_id)
+
+            # action:tile, composed the way its handler composes it: the
+            # recipe ask plus the material's name as the adjust words.
+            tile = run_driver.plan(game, "tile", type_id="area", step="art",
+                                   seed=cases_mod.SEED,
+                                   adjust="The material is smoke grass.")
+            ask = area["prompt"] + " The material is smoke grass."
+            self.assertEqual(tile.composed["prompt"], ask)
+            self.assertEqual(tile.sent.get("prompt"), ask)
+            self.assertEqual(tile.composed["negative"], area["negative"])
+            self.assertNotIn("one clear subject", tile.composed["prompt"])
+            self.assertNotIn("One environment view", tile.composed["prompt"])
+
+            # action:wang: the same recipe, the mask words as adjust.
+            wang = run_driver.plan(game, "wang-tile", type_id="area", step="art",
+                                   seed=cases_mod.SEED,
+                                   images=[made["card"], made["card"]],
+                                   mask=made["mask"],
+                                   adjust="Where the mask is white the material is "
+                                          "smoke stone; everywhere else it is "
+                                          "smoke grass.")
+            ask = (area["prompt"] + " Where the mask is white the material is "
+                   "smoke stone; everywhere else it is smoke grass.")
+            self.assertEqual(wang.composed["prompt"], ask)
+            self.assertEqual(wang.sent.get("prompt"), ask)
+            self.assertEqual(wang.composed["negative"], area["negative"])
+            self.assertNotIn("one clear subject", wang.composed["prompt"])
+
+            # action:generate@biome/art: the biome recipe's ask stands
+            # alone — no lock, no type extension in front of it.
+            gen = run_driver.plan(game, "still", type_id="biome", step="art",
+                                  seed=cases_mod.SEED)
+            self.assertEqual(gen.composed["prompt"], biome["prompt"])
+            self.assertEqual(gen.sent.get("prompt"), biome["prompt"])
+            self.assertEqual(gen.composed["negative"], biome["negative"])
+            self.assertNotIn("one clear subject", gen.composed["prompt"])
+            self.assertNotIn("One environment and its materials",
+                              gen.composed["prompt"])
+
+            # The control: a generate run on the item step composes as it
+            # always has — the lock and the item extension in front of
+            # the recipe's ask and the subject's Look.
+            item = run_driver.plan(game, "still", type_id="item", step="art",
+                                   seed=cases_mod.SEED,
+                                   fields={"look": "A single red glass potion "
+                                                   "bottle with a round body "
+                                                   "and a cork stopper."})
+            self.assertTrue(item.composed["prompt"].startswith(
+                "Game art, one clear subject"), item.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          item.composed["prompt"])
+            self.assertTrue(item.composed["prompt"].endswith(
+                "A single red glass potion bottle with a round body and "
+                "a cork stopper."), item.composed["prompt"])
+
+    def test_multi_ref_cases_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each multi-reference case's run actually
+        sends (issue #625, the smoke prompt audit — the #572 family):
+        the multi-ref stills run composed as type `item`, so the
+        still-life lock ("one clear subject … One object, centered,
+        plain background") was stacked in front of an ask that arranges
+        five subjects by design — the standing figure from the first
+        reference with the second reference's four named shapes around
+        it — and the still negative the kind carried negated "extra
+        subject" and "collage" against the arrangement the positive
+        asks for (the lock's "plain background" even stood in front of
+        the ask's own magenta ground). An arrangement ask is not an
+        item ask, so it travels alone the way the edit and texture
+        asks do; the still cases keep the lock and their negative —
+        one clear subject is their point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            for cid in ("workflow:klein-base-4b", "workflow:krea2-turbo"):
+                case = self.by_id[cid]
+                self.assertIs(case.run.get("solo"), True, cid)
+                # The kind carries no negative of its own any more:
+                # the still negative was the contradiction's other
+                # half, and it stays the still kind's alone.
+                self.assertNotIn("negative", case.run, cid)
+                plan = planned(case)
+                # The final prompt is the case's ask, exactly: no style
+                # lock in front of it, no one-object instruction
+                # anywhere in it, and the words that reached the filled
+                # workflow are the ask unchanged.
+                self.assertEqual(plan.composed["prompt"], cases_mod.MULTI_REF_PROMPT, cid)
+                self.assertNotIn("One object", plan.composed["prompt"], cid)
+                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                self.assertEqual(plan.sent.get("prompt"), cases_mod.MULTI_REF_PROMPT, cid)
+                # No negative travels: "extra subject" and "collage"
+                # no longer negate the figure-plus-four-shapes
+                # arrangement the ask asks for.
+                self.assertEqual(plan.composed["negative"], "", cid)
+                self.assertNotIn("extra subject", plan.composed["negative"], cid)
+                self.assertNotIn("collage", plan.composed["negative"], cid)
+            # An ordinary still case's composition is unchanged: the
+            # game's lock and the item extension still stand in front
+            # of the canonical still ask, with the still negative
+            # intact alongside it.
+            still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
+            self.assertTrue(still.composed["prompt"].startswith(
+                "Game art, one clear subject"), still.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          still.composed["prompt"])
+            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                            still.composed["prompt"])
+            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
 
     def test_sd_reference_stills_ask_alone_still_cases_keep_the_lock(self):
         """The composition each SD reference still's run actually sends
@@ -2088,7 +2246,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly eight times since, deliberately, and
+    The pins have moved exactly ten times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2195,6 +2353,40 @@ class TerritoryCaseTests(unittest.TestCase):
     the old one — the grayscale fail itself — reads stale and is
     owed the re-run that proves the fix. The old value is kept below
     as PRE_611_WORKFLOW_FINGERPRINTS so that read is pinned too.
+
+    The ninth move is two cases', and it is the recipe that moved,
+    not a declaration: action:tile and action:wang (issue #683).
+    Both base cases run through the biome art step, whose fill
+    recipe asked for "one seamless material" and nothing else — no
+    content words reach that ask from the step's data, and Klein
+    answered it with flat fields at the correct size. The recipe
+    (and its area twin, which no base case runs through) now asks
+    for a seamless texture with a named surface, so tile's and
+    wang's fingerprints moved; the entries the laptop holds under
+    the old ones read stale and are owed the re-runs that prove the
+    fix — tile's and wang's own runs ride the same new ask, and the
+    generate territory case on the same step already re-proved
+    itself live under it. The old values are kept below as
+    PRE_683_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The tenth move is three cases', and it is the same recipe files
+    that moved again: action:tile, action:wang and the biome
+    territory case (issue #628). The starter's two material recipes
+    — area/art and biome/art — gained a declaration (`lock: false`)
+    on top of the ninth move's rewording: their asks demand a
+    material filling the whole frame, no objects, and composition
+    had stacked the game style lock's subject demand ("one clear
+    subject, clean readable silhouette") in front of them. An
+    action case's fingerprint hashes the recipe file of the step it
+    runs through, so the two cases on area/art (tile, wang) and the
+    one on biome/art (generate@biome/art, a territory case outside
+    the baseline table below) moved, and nothing else did. The
+    entries the laptop holds under the old fingerprints read stale
+    and are owed one re-run under the lock-free composition. The
+    old values of the two baseline-pinned cases are kept below as
+    PRE_628_ACTION_FINGERPRINTS so that read is pinned too — the
+    same values PRE_683 keeps, since both fixes forked from the
+    same main and either alone suffices to stale them.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2291,14 +2483,17 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded once more on the merged tree when this branch took
     # in the main that had moved action:cutout's inputs again under
     # it; the three card-feeding cases were re-recorded again for the
-    # #618 card redraw): an entry the laptop records under one of
-    # these reads fresh.
+    # #618 card redraw; tile and wang were re-recorded twice more —
+    # for the #683 recipe rewording and the #628 lock declaration,
+    # which landed on the same two recipe files and are pinned here
+    # as the one merged derivation): an entry the laptop records
+    # under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
-        'action:tile': '7aabcf1aafaa7457',
-        'action:wang': 'd1102014447b2f79',
+        'action:tile': 'd99a3a1087a9c4f6',
+        'action:wang': '889d5c9175ca41ef',
         'action:body': 'eea25b6f0094893a',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
@@ -2377,6 +2572,32 @@ class TerritoryCaseTests(unittest.TestCase):
     # and is owed the re-run that proves the fix.
     PRE_611_WORKFLOW_FINGERPRINTS = {
         'workflow:frames-2d': '7a2b3e3402f56f95',
+    }
+
+    # The fingerprints action:tile and action:wang carried until
+    # the #683 fix rewrote the biome art step's fill recipe (a
+    # seamless texture with a named surface in place of "one
+    # seamless material"): entries the laptop recorded under these
+    # read stale under the new derivation and are owed the re-runs
+    # that prove the fix.
+    PRE_683_ACTION_FINGERPRINTS = {
+        'action:tile': '7aabcf1aafaa7457',
+        'action:wang': 'd1102014447b2f79',
+    }
+
+    # The fingerprints the two area/art action cases carried until
+    # the #628 fix declared `lock: false` on the starter's material
+    # recipes: entries the laptop recorded under one of these (runs
+    # composed under the style lock's subject demand) read stale
+    # under the new derivation and are owed one re-run under the
+    # lock-free composition (see the class docstring). The biome
+    # territory case moved by the same recipe change; it is not one
+    # of the baseline-pinned action cases, so it is not kept here.
+    # The values are PRE_683's — both fixes forked from the same
+    # main, so the pre-move fingerprints are one set of values.
+    PRE_628_ACTION_FINGERPRINTS = {
+        'action:tile': '7aabcf1aafaa7457',
+        'action:wang': 'd1102014447b2f79',
     }
 
     def setUp(self):
@@ -2543,6 +2764,21 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:cutout"], "stale")
+
+    def test_entries_recorded_before_the_628_lock_declaration_read_stale(self):
+        """The same designed read for the ninth move: entries the
+        laptop recorded for the two area/art action cases under their
+        pre-#628 fingerprints — runs composed under the style lock's
+        subject demand — read stale under the new derivation, so each
+        case is owed one re-run under the lock-free composition rather
+        than the old state standing."""
+        old = self.PRE_628_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_the_piece_entry_recorded_before_the_487_shape_reads_stale(self):
         """The same designed read for the piece case's move: the
@@ -3991,6 +4227,69 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
                          [("The picture it refined from", "silhouette.png"),
                           ("The mesh it worked on", "figure-mesh.glb")])
+
+    def test_no_prompt_cases_record_that_they_sent_no_prompt(self):
+        """The denoise, mesh and refine kinds take no text prompt, so
+        plan() sends none — and the ledger record must say so (issue
+        #629). Before the fix the recording fell back to the composed
+        text, so these entries carried the full item composition
+        ("Game art, one clear subject … This object, centered,
+        three-quarter view …") as if a model had been sent it."""
+        for cid in ("workflow:scunet-denoise", "workflow:hi3d-int8",
+                    "workflow:hunyuan-2.1"):
+            with self.subTest(case=cid):
+                self._run(cid)
+                entry = ledger_mod.load(self.ledger_file)["cases"][cid]
+                request = entry["request"]
+                self.assertIn("prompt", request)
+                self.assertIsNone(request["prompt"])
+                self.assertIsNone(request["negative"])
+                self.assertNotIn("Game art", json.dumps(request))
+
+    def test_a_prompt_case_records_exactly_what_it_sent(self):
+        """The other side of #629: a prompt-carrying kind's record is
+        the prompt the filled workflow actually held — the style lock
+        in front of the case's ask, the case's negative alongside —
+        unchanged by the no-prompt fix."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        request = entry["request"]
+        self.assertTrue(request["prompt"].startswith("Game art, one clear subject"))
+        self.assertIn(cases_mod.STILL_PROMPT, request["prompt"])
+        self.assertEqual(request["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_request_record_keeps_a_sent_empty_prompt_distinct(self):
+        """None and "" are different facts (issue #629): a run whose
+        workflow took no prompt records None; a run that sent an empty
+        prompt records the empty string it sent. Neither falls back to
+        the composed text."""
+        from types import SimpleNamespace
+
+        def plan(sent):
+            return SimpleNamespace(
+                used={}, sent=sent,
+                composed={"prompt": "composed words", "negative": "composed avoid"},
+                workflow={"id": "fake", "models": {"files": []}})
+
+        req = runner_mod._request_from_plan(None, plan({}))
+        self.assertIsNone(req["prompt"])
+        self.assertIsNone(req["negative"])
+        req = runner_mod._request_from_plan(None, plan({"prompt": "", "negative": ""}))
+        self.assertEqual(req["prompt"], "")
+        self.assertEqual(req["negative"], "")
+
+    def test_a_no_prompt_runs_review_prompt_says_no_prompt_was_sent(self):
+        """End to end for #629: a real recorded denoise entry reaches
+        the VL review assembly, which must present its NO_PROMPT text —
+        never the composed words no model saw, under a template line
+        claiming they were sent."""
+        self._run("workflow:scunet-denoise")
+        case = self.cases["workflow:scunet-denoise"]
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn(review_mod.NO_PROMPT, text)
+        self.assertNotIn("This object, centered, three-quarter view", text)
+        self.assertNotIn("One object, centered, plain background", text)
 
     def test_failing_case_keeps_what_it_was_given(self):
         # The fake's output does not follow the guide, so the guide judge
@@ -5622,6 +5921,93 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(len(notes), 1)
         self.assertEqual(notes[0]["by"], "VL review")
 
+    # The opening of the hunyuan-2.1 mesh review's recorded reply
+    # (issue #709), trimmed: all three questions answered, in prose
+    # sentences, with no Final Answer statement — the shape that
+    # recorded as "couldn't judge" on a run the model had plainly
+    # judged. The parser still refuses it (no guessing from prose,
+    # issue #559); the review step's answer is to ask once more.
+    ESSAY_NO = ("No, the test did not successfully perform the requested work.\n\n"
+                "The result does not look correct, and the image contains generation "
+                "errors and evidence of model failures.\n\n"
+                "Explanation:\n\n"
+                "1. The model failed to generate a coherent, single 3D body. Instead, "
+                "it produced four separate, disconnected views that are not part of a "
+                "single, unified mesh.")
+
+    def test_parse_essay_answers_stay_unread(self):
+        answers, _ = review_mod.parse_reply(self.ESSAY_NO)
+        self.assertIsNone(answers)
+
+    def test_unreadable_reply_is_asked_once_more(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.ESSAY_NO if len(seen) == 1 else self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertEqual(len(seen), 2)
+        # the second ask is the same review, with the note that the
+        # first reply could not be read, carried before /no_think
+        self.assertIn("could not be read", seen[1])
+        self.assertIn("Final Answer", seen[1])
+        self.assertTrue(seen[1].endswith("/no_think"))
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    def test_a_second_unreadable_reply_records_unparseable(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.ESSAY_NO
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 2)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    def test_a_bare_overall_no_is_not_asked_again(self):
+        # The bare-No exception stands on the first reply: it is a
+        # failed review on its face, and the retry is only for a
+        # reply that stated nothing readable at all.
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return "No.\n\nThe body is wrong in every view."
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertEqual(len(seen), 1)
+
+    def test_mesh_scenarios_carry_the_clay_views_note(self):
+        # Every mesh-judged case's review prompt carries the words
+        # that preempt the three recorded misreads (issue #709): the
+        # four panels are one body, a view shows only its side, and
+        # the clay has no face or features to miss.
+        for case_id in ("workflow:hunyuan-2.1", "workflow:hi3d-int8",
+                        "action:body", "action:smooth", "action:edit"):
+            case = self.cases[case_id]
+            entry = self._record(case.id)
+            text = review_mod.assemble_prompt(case, entry, [], result_count=4)
+            self.assertIn("ONE single body", text, case_id)
+            self.assertIn("not separate results", text, case_id)
+            self.assertIn("front three-quarter", text, case_id)
+            self.assertIn("never a face", text, case_id)
+            self.assertIn("pose done right", text, case_id)
+            self.assertIn("no face, no features", text, case_id)
+
     def test_a_new_shape_no_flags_with_the_defect_not_the_recitation(self):
         # The flag a new-shape No raises (#559): its Why line is the
         # short defect explanation — the scenario and the verbatim
@@ -6014,16 +6400,17 @@ class MediaTests(unittest.TestCase):
 
         views = media_mod.mesh_views(self._two_box_glb(), self.base / "views")
         self.assertEqual([c for _p, c in views],
-                         ["the mesh from the front", "the mesh from the left",
+                         ["the mesh from the front three-quarter",
+                          "the mesh from the front", "the mesh from the left",
                           "the mesh from the back", "the mesh from above"])
         arrays = []
         for path, _c in views:
             with Image.open(path) as im:
-                self.assertEqual(im.size, (512, 512))
+                self.assertEqual(im.size, (768, 768))
                 arrays.append(np.asarray(im.convert("L"), dtype=float))
             self.assertGreater(arrays[-1].std(), 1.0)  # a body, not a blank field
         # the asymmetric body reads differently from the front and the side
-        self.assertGreater(float(np.abs(arrays[0] - arrays[1]).mean()), 1.0)
+        self.assertGreater(float(np.abs(arrays[1] - arrays[2]).mean()), 1.0)
 
     def test_clay_views_of_an_unloadable_mesh_are_none(self):
         bad = self.base / "bad.glb"

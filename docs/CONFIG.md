@@ -107,6 +107,7 @@ checklist role of `style/checks.yaml` its pictures are checked against), `model`
 | Key | What it does |
 |---|---|
 | `ops` | a chain of [ops](TOOLS.md#ops-pipeline-steps-made-of-the-tools) run on the pictures the step's action makes, e.g. `[{op: key}, {op: fit, size: canvas, anchor: bottom}]` |
+| `lock` | `false` keeps the game's style lock out of this step's composition: the recipe's ask stands with only the subject's own words and the adjust text behind it, its own negative alone, and no lock reference pictures (the palette and LoRAs still apply). For a step whose ask fills the whole frame — a seamless material — that the lock's "one clear subject" would contradict. Default `true` |
 | `prepare` | the views a vision-language review gets: filter preset names, `{preset, set, name}`, or `{name, ops: [...]}` |
 | `prepare_original` | send the original picture as well as the views (default `true`). A review is sent the original and each view as **separate images**, not as one sheet |
 | `views` | matched views (`front`, `left`, `right`, `back`), each `{prompt, role, seed, pose, replace, negative_drop, negative_add}`; the recipe's `prompt` is the shared text (`depthdriver/drivers/views.py`) |

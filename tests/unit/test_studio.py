@@ -12,7 +12,8 @@ from unittest import mock
 from depthdriver.config.load import load_game
 from depthdriver.studio import fakes
 from depthdriver.studio.backend import Backend
-from depthdriver.studio.server import make_api, make_server, simulate_on
+from depthdriver.studio.fastapi_server import make_fastapi_server
+from depthdriver.studio.server import WEB_DIR, make_api, make_server, simulate_on
 from tests.helpers import REPO, cleanup, fresh_game
 from tests.walk import Walk
 
@@ -4496,9 +4497,16 @@ class JobRegistry(unittest.TestCase):
 
 
 class Pin(unittest.TestCase):
+    """The PIN gate, run against both serving shells (stdlib here, the
+    FastAPI shell in PinFastAPI below — #713): the gate is part of the
+    serving contract, so it must behave identically on each."""
+
+    shell = "stdlib"
+
     def setUp(self):
         self.root = fresh_game()
-        self.server = make_server(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
+        factory = make_fastapi_server if self.shell == "fastapi" else make_server
+        self.server = factory(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.port = self.server.server_address[1]
 
@@ -4531,6 +4539,153 @@ class Pin(unittest.TestCase):
         self.assertEqual(json.loads(data)["game"], "Minigame")
         self.assertEqual(self.req("GET", "/api/studio/info", cookie="dd_pin=forged")[0], 401)
         self.assertEqual(self.req("GET", "/api/studio/file?path=x", cookie="dd_pin=forged")[0], 401)
+
+
+class PinFastAPI(Pin):
+    shell = "fastapi"
+
+
+class ShellParity(unittest.TestCase):
+    """Serving migration slice 1 (#713): the FastAPI shell is a pure
+    serving-layer substitution for the stdlib handler — one matrix of
+    requests, both servers, identical answers (status, content type, body).
+    The single named divergence is the SPA fallback (#714): a path that is
+    nothing on disk gets the entry page from the FastAPI shell and the 404
+    page from the stdlib one; test_spa_fallback_is_the_one_divergence pins
+    exactly that and nothing else."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.servers = []
+        for factory in (make_server, make_fastapi_server):
+            server = factory(load_game(self.root), host="127.0.0.1", port=0, simulate=True, pin="2468")
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.servers.append(server)
+
+    def tearDown(self):
+        for server in self.servers:
+            server.shutdown()
+            server.server_close()
+        cleanup(self.root)
+
+    def req(self, which, method, path, body=None, cookie=None, headers=None, raw=None):
+        c = HTTPConnection("127.0.0.1", self.servers[which].server_address[1], timeout=10)
+        h = {"Content-Type": "application/json"}
+        if cookie:
+            h["Cookie"] = cookie
+        if headers:
+            h.update(headers)
+        payload = raw if raw is not None else (json.dumps(body) if body is not None else None)
+        c.request(method, path, payload, h)
+        r = c.getresponse()
+        data = r.read()
+        return r.status, {k.lower(): v for k, v in r.getheaders()}, data
+
+    def both(self, method, path, **kw):
+        a, b = self.req(0, method, path, **kw), self.req(1, method, path, **kw)
+        self.assertEqual(a[0], b[0], f"{method} {path}: status {a[0]} != {b[0]}")
+        self.assertEqual(a[1].get("content-type"), b[1].get("content-type"),
+                         f"{method} {path}: content type differs")
+        self.assertEqual(a[1].get("cache-control"), "no-cache")
+        self.assertEqual(b[1].get("cache-control"), "no-cache")
+        self.assertEqual(a[2], b[2], f"{method} {path}: body differs")
+        return a
+
+    def login_jars(self):
+        jars = []
+        for which in (0, 1):
+            status, headers, data = self.req(which, "POST", "/api/studio/login", body={"pin": "2468"})
+            self.assertEqual((status, data), (200, b'{"ok": true}'))
+            jar = headers.get("set-cookie") or ""
+            self.assertTrue(jar.startswith("dd_pin="), jar)
+            for attr in ("Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=2592000"):
+                self.assertIn(attr, jar)
+            jars.append(jar.split(";")[0])
+        return jars
+
+    def test_static_files_match(self):
+        for path in ("/", "/index.html", "/studio.css", "/js/app.js",
+                     "/js/views_smoke.js", "/icon.svg", "/sw.js"):
+            self.both("GET", path)
+        status, headers, _ = self.both("GET", "/js")
+        self.assertEqual((status, headers.get("location")), (301, "/js/"))
+        self.both("GET", "/js/")  # the directory listing
+        for which in (0, 1):  # HEAD: the file's headers, no body
+            status, headers, data = self.req(which, "HEAD", "/studio.css")
+            self.assertEqual(status, 200)
+            self.assertEqual(data, b"")
+            self.assertEqual(int(headers["content-length"]),
+                             len((WEB_DIR / "studio.css").read_bytes()))
+        for which in (0, 1):  # an unmodified file answers 304, no body
+            status, _, data = self.req(which, "GET", "/studio.css",
+                                       headers={"If-Modified-Since": "Wed, 01 Jan 2042 00:00:00 GMT"})
+            self.assertEqual((status, data), (304, b""))
+
+    def test_pin_gate_and_login_match(self):
+        self.both("GET", "/api/studio/pin")
+        self.both("GET", "/api/studio/info")  # 401 before the gate
+        self.both("POST", "/api/studio/login", body={"pin": "0000"})
+        jars = self.login_jars()
+        answers = []
+        for which, jar in enumerate(jars):
+            status, _, data = self.req(which, "GET", "/api/studio/info", cookie=jar)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(data)["game"], "Minigame")
+            answers.append((status, data))
+        self.assertEqual(answers[0], answers[1])  # the delegated answer, byte for byte
+
+    def test_api_and_file_routes_match(self):
+        jars = self.login_jars()
+        self.both("GET", "/api/studio/nope")  # unauthed: 401 precedes routing, both shells
+        file_answers = []
+        for which, jar in enumerate(jars):
+            for path in ("/api/studio/nope",
+                         "/api/studio/smoke-file?case=..--..&slot=latest&name=x.png"):
+                status, _, _ = self.req(which, "GET", path, cookie=jar)
+                self.assertEqual(status, 404, f"shell {which} {path}")
+            file_answers.append(self.req(which, "GET", "/api/studio/file?path=x", cookie=jar))
+        a, b = file_answers  # the backend's refusal, identical on both shells
+        self.assertEqual((a[0], a[1].get("content-type"), a[2]),
+                         (b[0], b[1].get("content-type"), b[2]))
+        # A malformed body is answered before the PIN is checked (stdlib order).
+        self.both("POST", "/api/studio/info", raw=b"not json")
+        self.both("POST", "/api/studio/info", body={})  # well-formed, unauthed: 401
+        for which, jar in enumerate(jars):  # a POST to a GET-only route: Api's own 404
+            status, _, data = self.req(which, "POST", "/api/studio/info", body={}, cookie=jar)
+            self.assertEqual((status, json.loads(data)["error"]),
+                             (404, "no route POST /api/studio/info"))
+        self.both("POST", "/")  # outside the API: the stdlib 404 page
+        self.both("PUT", "/index.html")  # and its 501 page
+
+    def test_spa_fallback_is_the_one_divergence(self):
+        index = (WEB_DIR / "index.html").read_bytes()
+        for path in ("/some/future/page", "/js/nope.js"):
+            status, headers, data = self.req(1, "GET", path)
+            self.assertEqual((status, data), (200, index), path)
+            self.assertEqual(headers.get("content-type"), "text/html")
+            status, _, _ = self.req(0, "GET", path)
+            self.assertEqual(status, 404, path)  # the stdlib shell keeps its 404 page
+
+    def test_no_pin_pair_matches(self):
+        root = fresh_game()
+        servers = []
+        try:
+            for factory in (make_server, make_fastapi_server):
+                server = factory(load_game(root), host="127.0.0.1", port=0, simulate=True)
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                servers.append(server)
+            answers = []
+            for server in servers:
+                c = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+                c.request("GET", "/api/studio/info")
+                r = c.getresponse()
+                answers.append((r.status, r.getheader("Content-Type"), r.read()))
+            self.assertEqual(answers[0], answers[1])
+        finally:
+            for server in servers:
+                server.shutdown()
+                server.server_close()
+            cleanup(root)
 
 
 class PlainWordsAndGroups(unittest.TestCase):
@@ -4737,26 +4892,29 @@ class SmokePage(unittest.TestCase):
     def test_kept_file_is_served_and_paths_are_guarded(self):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         url = self._row(data)["entry"]["artifacts"][0]["url"]
-        server = make_server(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            port = server.server_address[1]
+        # Both serving shells (#713): the file route is part of the serving
+        # contract, so the kept file and the guards behave the same on each.
+        for factory in (make_server, make_fastapi_server):
+            server = factory(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                port = server.server_address[1]
 
-            def get(path):
-                c = HTTPConnection("127.0.0.1", port, timeout=10)
-                c.request("GET", path)
-                r = c.getresponse()
-                return r.status, r.read()
+                def get(path):
+                    c = HTTPConnection("127.0.0.1", port, timeout=10)
+                    c.request("GET", path)
+                    r = c.getresponse()
+                    return r.status, r.read()
 
-            status, body = get(url)
-            self.assertEqual(status, 200)
-            self.assertEqual(body, (Path(self.td) / self.fields["artifacts"][0]["path"]).read_bytes())
-            self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=missing.png")[0], 404)
-            self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=..%2F..%2Fsmoke.json")[0], 404)
-            self.assertEqual(get("/api/studio/smoke-file?case=..--..&slot=latest&name=x.png")[0], 404)
-        finally:
-            server.shutdown()
-            server.server_close()
+                status, body = get(url)
+                self.assertEqual(status, 200)
+                self.assertEqual(body, (Path(self.td) / self.fields["artifacts"][0]["path"]).read_bytes())
+                self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=missing.png")[0], 404)
+                self.assertEqual(get("/api/studio/smoke-file?case=workflow--klein-base-4b&slot=latest&name=..%2F..%2Fsmoke.json")[0], 404)
+                self.assertEqual(get("/api/studio/smoke-file?case=..--..&slot=latest&name=x.png")[0], 404)
+            finally:
+                server.shutdown()
+                server.server_close()
 
     def test_practice_mode_shows_no_machine_results(self):
         sim = make_api(load_game(self.root), True)
