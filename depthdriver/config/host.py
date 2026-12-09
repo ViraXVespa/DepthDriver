@@ -109,8 +109,12 @@ def load_host(env: dict | None = None) -> dict:
     out["_path"] = str(path)
     out["_exists"] = path.is_file()
     if path.is_file():
-        with open(path, "rb") as fh:
-            doc = tomllib.load(fh)
+        # utf-8-sig: the host file is the user's own, and ordinary Windows
+        # editors (Notepad, PowerShell's Set-Content) write a byte-order
+        # mark into it. tomllib rejects a leading BOM ("Invalid statement
+        # (at line 1, column 1)"), which once broke every studio save that
+        # reads the name from this file (#579) — tolerate the mark.
+        doc = tomllib.loads(path.read_bytes().decode("utf-8-sig"))
         for section, values in doc.items():
             if isinstance(values, dict):
                 out.setdefault(section, {}).update(values)
@@ -141,7 +145,10 @@ def update_host(path: Path, values: dict[tuple[str, str], object]) -> Path:
     the file stays the user's, so nothing but the named values changes."""
     if not path.exists():
         write_template(path)
-    lines = path.read_text(encoding="utf-8").splitlines()
+    # utf-8-sig on the way in (see load_host): a BOM an outside editor left
+    # is dropped here, and the write below goes out without one — an update
+    # heals the file instead of carrying the mark forward (#579).
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
     pending = dict(values)
     section: str | None = None
     out: list[str] = []
