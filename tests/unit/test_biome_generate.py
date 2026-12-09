@@ -10,11 +10,15 @@ field at the correct 1024x1024, run after run, while every generate
 case whose ask named its content passed on the same setup. A generate
 run now names the materials the step's tiles data declares, the way
 the tile action names its one material — and the fill recipes ask for
-a texture with a surface (fine grain, cracks and speckles), the half
-that makes the model draw one: on the rig, the name alone only
-changed the flat field's colour, and the surface words alone still
-dropped a run to grayscale; the composed ask passed three seeds in a
-row. The naming half is what these tests pin.
+a texture with a surface, the half that makes the model draw one: on
+the rig, the name alone only changed the flat field's colour, and the
+surface words alone still dropped a run to grayscale; the composed
+ask passed three seeds in a row. (The surface words first shipped as
+a fixed prescription — fine grain, cracks and speckles — which named
+one pale gritty surface whatever material was asked for, until two
+materials made from it came back indistinguishable and a Wang blend
+of them read flat; they now name the material's own fine surface
+detail, issue #752.) The naming half is what these tests pin.
 
 Generation here runs through the real backend with a fake ComfyUI, so
 what is asserted is the prompt text the run actually queues.
