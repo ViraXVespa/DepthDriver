@@ -444,6 +444,7 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     # No docs/openapi routes: /docs is a static path here, and the stdlib
     # server 404s it. The shell must not invent pages the old one never had.
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.api = api  # the handle FastAPIServer.api exposes (below)
 
     def authed(request: Request) -> bool:
         if not pin:
@@ -651,9 +652,10 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
 
 class FastAPIServer:
     """uvicorn behind the stdlib server's handle — serve_forever / shutdown /
-    server_close / server_address — so `dd studio` and the test suite drive
-    either shell the same way. One worker, always: the jobs registry lives in
-    this process (see the module docstring)."""
+    server_close / server_address, and the Api itself as `.api` (the stdlib
+    handle's is `RequestHandlerClass.api`) — so `dd studio` and the test
+    suite drive either shell the same way. One worker, always: the jobs
+    registry lives in this process (see the module docstring)."""
 
     def __init__(self, app: FastAPI, *, host: str, port: int):
         verbose = bool(os.environ.get("DD_STUDIO_VERBOSE"))
@@ -662,6 +664,11 @@ class FastAPIServer:
             access_log=verbose, log_level="info" if verbose else "warning",
             proxy_headers=False, server_header=False, date_header=False)
         self._uvicorn = uvicorn.Server(config)
+        self._app = app
+
+    @property
+    def api(self) -> Api:
+        return self._app.state.api
 
     def serve_forever(self) -> None:
         self._uvicorn.run()
