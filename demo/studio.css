@@ -480,6 +480,17 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-input { max-width: 240px; }
 .smoke-input p { margin: 0 0 4px; }
 .smoke-input .smoke-img { max-height: 240px; }
+/* The item view (issue #583): given and made as one pair — side by
+   side or top and bottom — with its controls standing above it, and
+   the pictures sized the same while same-sizing is on: one height,
+   each picture contained whole on the image ground. */
+.smoke-item-controls { margin-top: 10px; align-items: center; }
+.smoke-pair { display: grid; gap: 6px 14px; margin-top: 8px; }
+.smoke-pair.side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.smoke-pair > .smoke-fold { margin-top: 0; }
+.smoke-pair.eq .smoke-img { width: 100%; height: 230px; object-fit: contain; }
+.smoke-pair.eq .smoke-input { max-width: none; flex: 1 1 0; }
+.smoke-run-details { margin-top: 8px; }
 /* Comparison groups: one shared ask, the members' outputs side by side. */
 .smoke-group { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 10px 0; }
 .smoke-group > summary { font-weight: 600; color: var(--text); }
