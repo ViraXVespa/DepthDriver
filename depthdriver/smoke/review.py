@@ -46,6 +46,27 @@ agents', carrying the answers and the explanation. It lands in the
 same triage flow as a person's flag and leaves the same way. One flag
 per failed review: re-reviewing the same run adds no second note.
 
+Mesh cases are the one exception, and the exception is the point of
+issue #791: a mesh review's No is a *suspicion*, not a flag. The
+recorded mesh readings (#709/#718) show the reviewer manufacturing
+defect claims about sound meshes — a detached arm on a one-piece
+body, a missing head on a headed one — so between the review record
+and the flag path sits corroboration (mesh/corroborate.py): the
+fail's explanation is decomposed into claims, each claim is settled
+against the judged mesh itself, and a flagged note is written only
+when at least one claim is corroborated — authored "Mesh
+corroboration", its text the claim plus the measurement that backs
+it. A second, deterministic suspicion source runs on every mesh
+review, pass or fail: the reference-relative structural profile,
+which may author a flag on its own for the gross classes (a declared
+part missing or duplicated, a gross occupancy break) — the cleanly
+missing head neither the machine gates nor a silent reviewer can be
+trusted to catch. Every suspicion, corroborated or not, is recorded
+on the review record with its measurements: the unverified ones are
+the audit trail and the reviewer-reliability evidence (presented in
+the queue by #800), and a machine-failed case gains no flag from
+corroboration — its fail already stands on the machine verdict.
+
 Scheduling treats reviews as the lowest-priority owed work: a case is
 review-owed when its freshest run is fresh, judged, has its prompt on
 record, kept the result its judge produced (a picture, a mesh, a
@@ -83,6 +104,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from depthdriver.core import catalog
+from depthdriver.drivers import proportion
+from depthdriver.mesh import corroborate as corroborate_mod
 
 from . import artifacts as artifacts_mod
 from . import cases as cases_mod
@@ -95,6 +118,10 @@ from . import verdicts as verdicts_mod
 # The author the review step's flags carry in the notes store: not the
 # person, not an agent — the model that reviewed the result.
 AUTHOR = "VL review"
+
+# The author a corroborated mesh flag carries: not the model — the
+# measurement step that settled its claim against the mesh itself.
+CORROBORATION_AUTHOR = "Mesh corroboration"
 
 QUESTIONS = ("Did the test successfully perform the requested work?",
              "Does the result look correct?",
@@ -714,6 +741,164 @@ def flag_review(case, entry: dict, review: dict, *, notes_file: Path | None = No
     return note
 
 
+# ---- mesh corroboration: between the review record and the flag (#791) ------------------------
+
+def _mesh_expectations(case) -> tuple[dict | None, list[str]]:
+    """The structure a mesh case declares, as (proportion gates, declared
+    parts). A case declares structure the way it declares its subject's
+    measures — the body/smooth/edit actions and their territories carry
+    `measures` + `bands` in their run data, read as gates by the same
+    path the studio reads a subject's. The declared parts are the
+    corroboration parts those measures name (head, thigh→leg, calf,
+    ears→ear). A case that declares no measures — the workflow mesh
+    routes — declares no structure: its gates are None and its part
+    list empty, so part claims on it are indeterminate and the
+    structural source stays silent (the opt-in rule: no declared
+    structure, no part verdict)."""
+    data = case.run.get("data")
+    if not isinstance(data, dict) or not data.get("measures"):
+        return None, []
+    try:
+        gates = proportion.gates_for(data)
+    except ValueError:
+        return None, []
+    declared_ids = {row["id"] for row in gates["measures"]}
+    declared = [part for part, spec in corroborate_mod.PARTS.items()
+                if spec.get("measures") in declared_ids]
+    return gates, declared
+
+
+def corroborate_review(case, entry: dict, review: dict, *, ledger_file: Path | None = None,
+                       fixture_paths: dict | None = None) -> dict:
+    """Settle a mesh review's suspicions against the judged mesh itself.
+
+    Two suspicion sources, one court. The VL source speaks only on a
+    failed review: its explanation decomposes into claims, each settled
+    by the claim's own geometry check (corroborate.py) — corroborated,
+    refuted or indeterminate, with the measurements behind the outcome.
+    A failed review that names no checkable defect is recorded as one
+    claim-free suspicion, unverified by construction. The structural
+    source speaks on every mesh review, pass or fail: the
+    reference-relative structural profile raises its gross-class
+    suspicions already corroborated by the fine check that settles
+    them, so a reviewer that stays silent about a missing head does
+    not let it through.
+
+    Returns the corroboration block the review record gains:
+    {"state", "suspicions", "flag_written"} — the state is "flagged"
+    when at least one suspicion is corroborated (the note itself is
+    flag_corroborated's call, and a machine-failed case gains none),
+    "unverified" when suspicions stand with none corroborated,
+    "clean" when a passed review raised nothing, "no_suspicions" when
+    a review that did not pass raised nothing either, and "not_run"
+    (with "problems") when the mesh or its measurements could not be
+    read at all — in which case no flag is written either: a flag
+    requires a measurement, not a fallback."""
+    glb_path = _kept_result(case, entry, ledger_file)
+    if glb_path is None:
+        return {"state": "not_run", "suspicions": [], "flag_written": False,
+                "problems": ["the run's kept mesh is not on record, so no claim could be checked"]}
+    references = reference_images(case, entry, ledger_file=ledger_file,
+                                  fixture_paths=fixture_paths)
+    reference_path = references[0][0] if references else None
+    gates, declared = _mesh_expectations(case)
+    try:
+        ctx = corroborate_mod.load_context(glb_path, reference_path)
+        suspicions: list[dict] = []
+        if review.get("outcome") == "fail":
+            settled = corroborate_mod.corroborate(
+                review.get("explanation") or "", ctx, declared_parts=declared,
+                gates=gates, one_body=case.kind == "workflow")
+            suspicions.extend({**claim, "source": "vl"} for claim in settled)
+            if not settled:
+                suspicions.append({
+                    "source": "vl", "class": None, "part": None, "side": None,
+                    "direction": None, "view": None, "text": "",
+                    "outcome": corroborate_mod.INDETERMINATE,
+                    "reason": "the review answered No but named no defect a check can settle",
+                    "measurements": {}})
+        for suspicion in corroborate_mod.structural_suspicions(ctx, declared_parts=declared):
+            suspicions.append({"text": "", "side": None, "direction": None, "view": None,
+                               **suspicion})
+    except Exception as exc:  # a broken measurement must not sink the phase
+        return {"state": "not_run", "suspicions": [], "flag_written": False,
+                "problems": [f"corroboration could not run ({type(exc).__name__}: {exc})"]}
+    if any(s["outcome"] == corroborate_mod.CORROBORATED for s in suspicions):
+        state = "flagged"
+    elif suspicions:
+        state = "unverified"
+    elif review.get("outcome") == "pass":
+        state = "clean"
+    else:
+        state = "no_suspicions"
+    return {"state": state, "suspicions": suspicions, "flag_written": False}
+
+
+def _measurement_words(measurements: dict) -> str:
+    """A suspicion's measurements as one compact line of numbers."""
+    words = []
+    for key, value in (measurements or {}).items():
+        if isinstance(value, float):
+            value = round(value, 3)
+        words.append(f"{key} {value}")
+    return ", ".join(words)
+
+
+def _corroborated_flag_text(review: dict) -> str:
+    """A corroborated flag's text: each backed claim, and the
+    measurement that backs it — a flag readable at reading speed,
+    because the number is in it."""
+    block = review.get("corroboration") or {}
+    lines = ["A mesh defect claim was checked against the mesh itself, "
+             "and the measurement backs it."]
+    for suspicion in block.get("suspicions") or []:
+        if suspicion.get("outcome") != corroborate_mod.CORROBORATED:
+            continue
+        if suspicion.get("source") == "structural":
+            what = suspicion.get("class") or "structural break"
+            if suspicion.get("part"):
+                what += f" ({suspicion['part']})"
+            head = f"Structural check — {what}"
+        else:
+            head = f"VL review said: {(suspicion.get('text') or '').strip()}"
+        line = f"{head} — {suspicion.get('reason') or ''}".rstrip()
+        measured = _measurement_words(suspicion.get("measurements") or {})
+        if measured:
+            line += f" [{measured}]"
+        lines.append(line)
+    text = "\n".join(lines)
+    if len(text) > notes_mod.MAX_TEXT:
+        text = text[: notes_mod.MAX_TEXT - 1].rstrip() + "…"
+    return text
+
+
+def flag_corroborated(case, entry: dict, review: dict, *,
+                      notes_file: Path | None = None) -> dict | None:
+    """Flag a mesh review whose suspicions corroboration backed, in the
+    notes store, authored by the corroboration step. One flag per
+    corroborated review of a run, as with the VL flags. A
+    machine-failed case gains no flag here: its fail already stands in
+    the queue on the machine verdict, and corroboration's agreement or
+    disagreement is recorded on the review, not double-reported.
+    Returns the note, or None when no flag is owed or one stands."""
+    block = review.get("corroboration") or {}
+    if block.get("state") != "flagged":
+        return None
+    if entry.get("verdict") == "fail":
+        return None
+    path = notes_file or (artifacts_mod.home(None) / "smoke-notes.json")
+    doc = notes_mod.load(path)
+    for note in notes_mod.for_case(doc, case.id):
+        run = note.get("run") or {}
+        if (note.get("by") == CORROBORATION_AUTHOR and run.get("fingerprint") == review.get("fingerprint")
+                and run.get("at") == entry.get("at")):
+            return None
+    note = notes_mod.add(doc, case.id, _corroborated_flag_text(review), flagged=True,
+                         by=CORROBORATION_AUTHOR, entry=entry)
+    notes_mod.save(doc, path)
+    return note
+
+
 # ---- the phase --------------------------------------------------------------------------------
 
 def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
@@ -721,9 +906,9 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 scratch_base: Path | None = None, cancelled=None, ask=None,
                 force: bool = False) -> dict:
     """Review the selected cases' freshest runs, one at a time, in the
-    order given. Each review is recorded (and flagged, on a No) before
-    the next starts, so a phase stopped halfway keeps every finished
-    review. Cases that are not review-owed are reported, not reviewed.
+    order given. Each review is recorded (and flagged, on a No — on a
+    corroborated claim, for a mesh case) before the next starts, so a
+    phase stopped halfway keeps every finished review. Cases that are not review-owed are reported, not reviewed.
     A review that errors is a finding about the review step, not about
     the case: it is reported, and the failure is recorded on the case's
     entry (record_review_error) so the state shows the review was
@@ -787,13 +972,37 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
                 results.append({"case": case.id, "outcome": "not-reviewable"})
                 progress(f"skip {case.id} — its kept results hold nothing the review can show")
                 continue
-            record_review(case.id, review, ledger_file)
-            note = flag_review(case, entry, review, notes_file=notes_path)
-            results.append({"case": case.id, "outcome": review["outcome"],
-                            "review": review, "flagged": note is not None})
+            if case.judge == "mesh":
+                # Corroboration stands between the record and the flag:
+                # the block rides on the review record, and the only
+                # note a mesh review can raise is a corroborated one.
+                block = corroborate_review(case, entry, review, ledger_file=ledger_file,
+                                           fixture_paths=fixture_paths)
+                review["corroboration"] = block
+                note = flag_corroborated(case, entry, review, notes_file=notes_path)
+                block["flag_written"] = note is not None
+                record_review(case.id, review, ledger_file)
+            else:
+                record_review(case.id, review, ledger_file)
+                note = flag_review(case, entry, review, notes_file=notes_path)
+            row = {"case": case.id, "outcome": review["outcome"],
+                   "review": review, "flagged": note is not None}
+            if case.judge == "mesh":
+                row["corroboration"] = review["corroboration"]["state"]
+            results.append(row)
             words = {"pass": "VL PASS", "fail": "VL FLAG", "unparseable": "VL NO VERDICT"}
             detail = ""
-            if review["outcome"] == "fail" and review.get("explanation"):
+            if case.judge == "mesh" and note is not None:
+                backed = next(s for s in review["corroboration"]["suspicions"]
+                              if s["outcome"] == corroborate_mod.CORROBORATED)
+                words = {**words, review["outcome"]: "MESH FLAG"}
+                detail = f" — corroborated: {backed.get('reason') or ''}"[:140]
+            elif case.judge == "mesh" and review["outcome"] == "fail":
+                if review["corroboration"]["state"] == "unverified":
+                    detail = " — no claim corroborated; recorded as unverified suspicions, no flag"
+                elif review.get("explanation"):
+                    detail = f" — {review['explanation'].splitlines()[0][:120]}"
+            elif review["outcome"] == "fail" and review.get("explanation"):
                 detail = f" — {review['explanation'].splitlines()[0][:120]}"
             elif review["outcome"] == "unparseable":
                 detail = " — the reply held no three answers; recorded as failed to judge"
