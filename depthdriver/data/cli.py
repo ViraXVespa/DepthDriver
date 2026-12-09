@@ -74,12 +74,12 @@ def _emit(lines: list[str], prefix: str, value: object) -> None:
 # The record keys `_show` presents in their own blocks. Anything else a
 # record carries is named on the closing line instead of going unseen —
 # the CLI read must not silently hold less than the MCP read returns.
-_SHOWN_KEYS = ("id", "type", "name", "facets", "sections", "prompts", "links", "chain", "assets")
+_SHOWN_KEYS = ("id", "type", "name", "facets", "sections", "prompts", "links", "chain")
 
 
 def _show(doc: dict) -> None:
     """The whole record in plain words — the same record the MCP `get`
-    returns: facets, every step's section data, prompts, links and assets,
+    returns: facets, every step's section data, prompts and links,
     each under its own heading, and every other key named at the end with
     the way to see it (`--json`)."""
     print(f"{doc['type']}/{doc['id']}: {doc['name']}")
@@ -128,15 +128,6 @@ def _show(doc: dict) -> None:
         print(f"  chain edits: {len(edits)} (see them with --json, or set them with dd data set chain.edits)")
     else:
         shown.discard("chain")
-    assets = doc.get("assets") or {}
-    if assets:
-        print("Assets:")
-        asset_lines: list[str] = []
-        for key, item in assets.items():
-            _emit(asset_lines, key, item)
-        print("\n".join(asset_lines))
-    else:
-        shown.discard("assets")
     if not doc.get("prompts"):
         shown.discard("prompts")
     rest = sorted(k for k in doc if k not in shown)
@@ -575,7 +566,7 @@ def add_parser(sub) -> None:
     s = sub.add_parser("data", help="read and write game data: create subjects, facets, tags and typed links")
     s.add_argument("--game", help="the game folder (default: this folder or its parents)")
     d = s.add_subparsers(dest="data_cmd", required=True)
-    g = d.add_parser("get", help="show one subject, whole: facets, sections, prompts, links and assets")
+    g = d.add_parser("get", help="show one subject, whole: facets, sections, prompts and links")
     g.add_argument("subject", help="the subject, as type/id")
     g.add_argument("--game", default=argparse.SUPPRESS)
     g.add_argument("--exclude", action="append", metavar="STREAM",
