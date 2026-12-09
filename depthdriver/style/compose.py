@@ -3,6 +3,11 @@
 Order (docs/CONFIG.md): ``[style].prompt``, then ``[style.types.<type>]`` (extended or replaced), then the
 recipe prompt, then the subject's own words, then the adjust-panel text. Negatives combine the same way.
 Workflow prompt nodes are saved empty, so this is the only place prompt text comes from.
+
+One exception, declared by the recipe itself: a recipe carrying ``lock: false`` composes without the
+style layer — its ask stands with only the subject's own words and the adjust text behind it, and its
+own negative alone. That is for a step whose ask fills the whole frame (a seamless material), which
+the lock's subject demand contradicts word for word.
 """
 from __future__ import annotations
 
@@ -70,6 +75,11 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     `use_refs` says otherwise (More settings). `loras` is the style lock's LoRA list, in order: the first
     one reaches a workflow that takes DD:lora, the rest are dropped, never faked.
 
+    A recipe declaring `lock: false` stands its ask without the style layer (see the module note): no
+    lock prompt in front, no lock negative, no lock reference pictures. The palette and the LoRAs still
+    come from the style — they are the game's look machinery, not subject words, the same split the
+    run driver's solo makes (drivers/run.py).
+
     Tag-pool names (`{tags}`, `{tags: <relation>}`) in the recipe text — or in a `prompt` /
     `negative` written in its place — are filled in from `tags_pool` (the subject's pool, as
     `data.tag_pool` returns it); the style lock's prompt and the subject's own words are not
@@ -78,11 +88,22 @@ def compose(game, type_id: str, step: str, *, kind: str = "still", fields: dict 
     recipe = game.recipe(type_id, step) or {}
     body = expand_tags(prompt if prompt is not None else recipe.get("prompt"), tags_pool, known_rels)
     avoid = expand_tags(negative if negative is not None else recipe.get("negative"), tags_pool, known_rels)
-    refs_on = (kind in (style.get("apply_refs_to") or [])) if use_refs is None else use_refs
+    # The recipe's own declaration that its ask stands without the style lock
+    # (issue #628, the smoke prompt audit — the #572 family): the tile, Wang
+    # and biome-material asks demand a material filling the whole frame, no
+    # objects, and the lock in front of them demands "one clear subject,
+    # clean readable silhouette" — a subject the ask forbids. The workflow
+    # texture cases shed the same lock by travelling solo (#623); an action
+    # run's ask lives in its step's recipe rather than in a case definition,
+    # so the recipe is where the declaration belongs. Only the lock's words
+    # and pictures stand down; the ask keeps its own negative, and the
+    # palette and LoRAs still apply.
+    locked = recipe.get("lock") is not False
+    refs_on = ((kind in (style.get("apply_refs_to") or [])) if use_refs is None else use_refs) if locked else False
     refs = [str((game.content / r).resolve()) if not Path(r).is_absolute() else r for r in style.get("refs") or []] if refs_on else []
     return {
-        "prompt": _join(style.get("prompt"), body, subject_words(fields, field_keys), adjust),
-        "negative": _join(style.get("negative"), avoid),
+        "prompt": _join(style.get("prompt") if locked else "", body, subject_words(fields, field_keys), adjust),
+        "negative": _join(style.get("negative") if locked else "", avoid),
         "refs": refs,
         "palette": style.get("palette") or "",
         "model": recipe.get("model"),
