@@ -147,7 +147,9 @@ class TemplateShape(unittest.TestCase):
         rel = relation_for(load_relations(self.game), "features")
         self.assertIsNotNone(rel)
         self.assertEqual(rel["from"], ["story-scene"])
-        self.assertEqual(rel["to"], ["character", "npc"])
+        self.assertEqual(rel["to"], ["character", "npc", "boss", "sub-boss", "enemy",
+                                     "equipment", "item", "decoration", "area",
+                                     "building", "projectile", "vfx"])
         self.assertEqual(rel["inverse"], "appears_in")
 
     def test_panels_recipe_declares_the_cinematic_size(self):
@@ -333,8 +335,12 @@ class Links(unittest.TestCase):
         cleanup(self.root)
 
     def test_features_refuses_a_subject_that_cannot_appear(self):
-        with self.assertRaisesRegex(ValueError, "does not point at item"):
-            add_link(self.store, "story-scene", "caught-at-the-bins", "features", "item/loaf")
+        # Items can appear in a scene since the starter vocabulary widened
+        # (relation-model slice 1); lore still cannot — it documents scenes,
+        # it is not in them.
+        self.store.create("lore", "Company Bible", "company-bible")
+        with self.assertRaisesRegex(ValueError, "does not point at lore"):
+            add_link(self.store, "story-scene", "caught-at-the-bins", "features", "lore/company-bible")
 
     def test_graph_reads_the_inverse_from_the_cast_side(self):
         g = graph(self.store, "npc", "guild-receptionist")
