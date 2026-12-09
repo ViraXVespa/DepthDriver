@@ -867,6 +867,25 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # Declared here, in the definition, so the changed composition
         # stales the two texture cases once and they re-run under it.
         run["solo"] = True
+    if w["id"] == "frames-2d":
+        # The frames-2d case's ask is a strip ask, not an item ask: it
+        # draws the same subject four times, side by side in one
+        # horizontal strip — the arrangement the item recipe's negative
+        # negates twice over ("extra subject" against the subject
+        # repeated in every frame, "collage" against the multi-panel
+        # strip itself), under a lock whose "One object, centered"
+        # contradicts a subject deliberately spread across the frame
+        # (issue #627, the smoke prompt audit — the #572 family). So
+        # this ask travels alone too, and with no negative of its own
+        # the recipe's does not ride along. Scoped to this workflow,
+        # not the frames kind: guide-redraw shares the kind, and its
+        # ask — one standing figure, centred — is what the lock
+        # describes, so its composition stands as it is. Declared
+        # here, in the definition, so the changed composition stales
+        # the frames-2d case once and it re-runs under it. Production
+        # frames runs keep the lock: solo is the smoke case's
+        # declaration, not the kind's.
+        run["solo"] = True
     # The skip is not part of the fingerprint: it is scheduling state (whether
     # the case runs, and why not), not part of what the case tests — the rest
     # of the declaration (size, model steer) changes what a run does and
