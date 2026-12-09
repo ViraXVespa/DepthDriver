@@ -3,6 +3,10 @@
 # Cast relations are cast-wide: a verb is open to every animate type (character, npc, boss, sub-boss, enemy)
 # unless its meaning forbids it — a boss deploys his enemies, an enemy wears a character's shape, an npc drives.
 # Cast links carry `note`/`source` props by convention: say what the link rests on, in the note, and cite it.
+# The cast dynamics relations also carry `stance`: the link's shades as data — a choice prop that takes
+# several values at once, so one link can hold opposed shades ([dutiful, lethal]: "it's my job", and
+# "shoot you"). The stance words are PROVISIONAL — a researched recommendation, not yet ruled on; they
+# live in one `values` list per relation, and a game changes them by editing that list.
 # Edit freely; `dd check` validates this file.
 schema: dd.relations/1
 relations:
@@ -53,22 +57,47 @@ relations:
   from: [character, npc, boss, sub-boss, enemy]
   to: [character, npc, boss, sub-boss, enemy, equipment]
   inverse: driven_by
-  props: {note: text, source: text}
+  props:
+    note: text
+    source: text
+    stance:
+      kind: choice
+      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      many: true
 - id: dispatches
   from: [character, npc, boss, sub-boss, enemy]
   to: [character, npc, boss, sub-boss, enemy]
   inverse: dispatched_by
-  props: {note: text, source: text, register: text}
+  props:
+    note: text
+    source: text
+    register: text
+    stance:
+      kind: choice
+      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      many: true
 - id: protects
   from: [character, npc, boss, sub-boss, enemy]
   to: [character, npc, boss, sub-boss, enemy]
   inverse: protected_by
-  props: {note: text, source: text}
+  props:
+    note: text
+    source: text
+    stance:
+      kind: choice
+      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      many: true
 - id: hunts
   from: [character, npc, boss, sub-boss, enemy]
   to: [character, npc, boss, sub-boss, enemy]
   inverse: hunted_by
-  props: {note: text, source: text}
+  props:
+    note: text
+    source: text
+    stance:
+      kind: choice
+      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      many: true
 - id: deploys
   from: [character, npc, boss, sub-boss, enemy]
   to: [character, npc, boss, sub-boss, enemy]
@@ -78,7 +107,13 @@ relations:
   from: [character, npc, boss, sub-boss, enemy]
   to: [character, npc, boss, sub-boss, enemy]
   inverse: opposed_by
-  props: {note: text, source: text}
+  props:
+    note: text
+    source: text
+    stance:
+      kind: choice
+      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      many: true
 - id: impersonates
   from: [character, npc, boss, sub-boss, enemy]
   to: [character, npc, boss, sub-boss, enemy]
@@ -93,7 +128,13 @@ relations:
   from: [lore, character, npc, boss, sub-boss]
   to: [character, npc, boss, sub-boss, enemy, lore]
   inverse: employed_by
-  props: {note: text, source: text}
+  props:
+    note: text
+    source: text
+    stance:
+      kind: choice
+      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      many: true
 - id: builds
   from: [character, npc, boss, sub-boss, enemy]
   to: [decoration, equipment, item, building, projectile, customization]

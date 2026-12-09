@@ -35,10 +35,45 @@
           },
           "props": {
             "additionalProperties": {
-              "enum": [
-                "text",
-                "number",
-                "bool"
+              "anyOf": [
+                {
+                  "enum": [
+                    "text",
+                    "number",
+                    "bool",
+                    "choice"
+                  ]
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "text",
+                        "number",
+                        "bool",
+                        "choice"
+                      ]
+                    },
+                    "many": {
+                      "type": "boolean"
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "values": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                }
               ]
             },
             "type": "object"
