@@ -273,8 +273,9 @@ class TestNoSubflowNames(unittest.TestCase):
             Path(__file__).resolve(),  # this test must spell the old name to test the alias
         }
         # The done spec item's title names the rename itself; it is history, not a live name.
-        # The generated roadmap's What's done list carries that same title, so it is
-        # filtered there too.
+        # The generated roadmap's What's done list carried that same title, so it was
+        # filtered there too; since the 0.2.0 cleanout (issue #513) the title's home is
+        # the frozen archive, docs/ROADMAP-0.2.0.md, filtered the same way.
         spec_title = "title: Rename subflows to bricks in code"
         bad = []
         for path in repo_files(root):
@@ -286,7 +287,7 @@ class TestNoSubflowNames(unittest.TestCase):
                 continue
             if path == root / "depthdriver" / "catalog" / "spec.yaml":
                 text = "\n".join(ln for ln in text.splitlines() if spec_title not in ln)
-            if path == root / "docs" / "ROADMAP.md":
+            if path in (root / "docs" / "ROADMAP.md", root / "docs" / "ROADMAP-0.2.0.md"):
                 text = "\n".join(ln for ln in text.splitlines()
                                  if "Rename subflows to bricks in code" not in ln)
             if "subflow" in text.lower():

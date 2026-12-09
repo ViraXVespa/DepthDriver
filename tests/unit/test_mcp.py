@@ -425,8 +425,8 @@ class McpCase(unittest.TestCase):
             by_status[state] = by_status.get(state, 0) + 1
         self.assertEqual(roadmap["counts"]["by_milestone"], by_milestone)
         self.assertEqual(roadmap["counts"]["by_status"], by_status)
-        item = self.call("roadmap_item", {"id": "mcp-server"})
-        self.assertIn("mcp-server.md", item["want"])
+        item = self.call("roadmap_item", {"id": "pin-move-support"})
+        self.assertIn("issue #502", item["want"])
         self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
 
     # ---- status, verify, feedback --------------------------------------------
