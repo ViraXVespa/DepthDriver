@@ -297,4 +297,11 @@ def run_batch(setup_ids: list[str] | None = None, task_names: tuple[str, ...] = 
         batch["setups"][setup.id] = entry
         progress(f"done {setup.id}")
     store_mod.record(batch, store_file)
+    # Opt-in telemetry: one bench_result report per setup per task, so a
+    # contributor's batch scores reach the community hardware data with
+    # no manual report. A no-op when telemetry is off, and reporting
+    # never raises into the batch.
+    from depthdriver import telemetry
+
+    telemetry.report_bench_batch(batch, client=client, host=host)
     return batch

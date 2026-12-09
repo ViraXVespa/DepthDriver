@@ -212,6 +212,49 @@ class RunnerTests(unittest.TestCase):
         finally:
             smoke_runner._run_workflow_case = original
 
+    def test_a_finished_batch_spools_bench_result_telemetry(self):
+        # With telemetry on in the host file, the batch's scores spool as
+        # bench_result reports beside it — no manual report needed. The
+        # endpoint is a dead port: sending fails and keeps the spool,
+        # which is exactly what the test reads.
+        import os
+        from unittest import mock
+
+        from depthdriver import telemetry
+        from depthdriver.config.host import load_host
+
+        original = smoke_runner._run_workflow_case
+        smoke_runner._run_workflow_case = _fake_case_run
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                host_file = Path(td) / "host.toml"
+                host_file.write_text('[telemetry]\nenabled = true\nendpoint = "http://127.0.0.1:9"\n',
+                                     encoding="utf-8")
+                with mock.patch.dict(os.environ, {"DD_HOST_FILE": str(host_file)}):
+                    batch = runner.run_batch(["klein-base-4b"], ("make",), (101,),
+                                             client=_FakeClient(),
+                                             store_file=Path(td) / "benchmarks.json",
+                                             progress=lambda *a: None)
+                    host = load_host()
+                    bodies = [b for b in telemetry.pending(host) if b["event"] == "bench_result"]
+                    # The kicked background flush (which fails against the
+                    # dead endpoint and keeps the spool) must settle before
+                    # the folder goes away, or it rewrites the spool into
+                    # the folder being cleaned.
+                    thread = telemetry._flush_thread
+                    if thread is not None:
+                        thread.join(timeout=5)
+                self.assertEqual(len(bodies), 1)
+                props = bodies[0]["props"]
+                self.assertEqual(props["setup"], "klein-base-4b")
+                self.assertEqual(props["task"], "make")
+                self.assertEqual(props["seeds"], [101])
+                self.assertEqual(props["fingerprint"], batch["fingerprint"])
+                self.assertEqual(props["accuracy"], 1.0)
+                self.assertEqual(props["peak_vram_mib"], 8192)
+        finally:
+            smoke_runner._run_workflow_case = original
+
     def test_an_unknown_setup_is_refused_in_plain_words(self):
         with tempfile.TemporaryDirectory() as td:
             with self.assertRaises(runner.BenchError):
