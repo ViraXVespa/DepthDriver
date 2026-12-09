@@ -3837,8 +3837,10 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("workflow:qwen-int8-edit")
         self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome["results"][0])
         entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8-edit"]
+        # The case feeds the card at its working size (issue #694);
+        # the recorded role is the card's plain words either way.
         self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
-                         [("The test card", "card.png")])
+                         [("The test card", "card-1024.png")])
         self.assertIsNotNone(artifacts_mod.locate(entry["inputs"][0], self.ledger_file))
         self.assertEqual(entry["fail_inputs"], [])
 
@@ -5591,7 +5593,9 @@ class ReviewTests(unittest.TestCase):
         self.assertNotIn("inputs", entry)
         refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file,
                                            fixture_paths=self.made)
-        self.assertEqual([(p.name, d) for p, d in refs], [("card.png", "the test card.")])
+        # The fallback rebuilds the fixture the case feeds — the card
+        # at its working size (issue #694) — under the card's words.
+        self.assertEqual([(p.name, d) for p, d in refs], [("card-1024.png", "the test card.")])
 
     # -- whole phases against a fake asker
     def test_all_yes_records_a_pass_and_no_flag(self):
