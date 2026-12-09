@@ -6,6 +6,12 @@ operational lessons the project has already paid for — model traps, honest mea
 verification and merging work here — are in [docs/field-notes/](docs/field-notes/README.md);
 read the note that matches your work before repeating an expensive mistake.
 
+**Where design and protocol live.** Settled design decisions for DepthDriver itself live in
+[design/](design/README.md); how agents operate — the laptop queue, the smoke watcher, CI
+diagnosis, worker discipline, the studio cutover — lives in [protocol/](protocol/README.md).
+Design docs describe the tool; protocol docs describe how agents work; never mix the two in
+one file. Operator and how-to docs stay in `docs/`.
+
 1. **Claim before you start.** Pick an open issue nobody holds (look for `good first issue`, or a roadmap item),
    then comment `/claim`: `gh issue comment N --repo ViraXVespa/DepthDriver --body "/claim"`. Confirm with
    `gh issue view N --repo ViraXVespa/DepthDriver --json assignees,labels` that you are assigned. If someone holds

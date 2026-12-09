@@ -321,11 +321,13 @@ class Catalogs(unittest.TestCase):
         items = {i["id"]: i for i in buildlist.spec()["items"]}
         for i in items.values():
             self.assertEqual(buildlist.needs_of(i, "spec item", i["id"]), i["needs"], i["id"])
+        # Spot pins on live items (the 0.2.0 pins — starter-model, studio-drivers,
+        # mcp-server and the rest — were cleaned out with that line, issue #513).
         self.assertEqual([items[k]["needs"] for k in
-                          ("starter-model", "scunet-denoise", "studio-drivers", "benchmarks")],
-                         ["gpu"] * 4)
+                          ("second-clear-readiness", "generation-support", "animate-piece-refinement")],
+                         ["gpu"] * 3)
         self.assertEqual([items[k]["needs"] for k in
-                          ("hold-to-edit", "game-data", "mcp-server", "bricks-rename")],
+                          ("pin-move-support", "real-store-export", "studio-rebuild-completion", "readme-currency")],
                          ["none"] * 4)
         self.assertEqual(validate(buildlist.spec(), "spec"), [])
         self.assertEqual(validate({"schema": "dd.workflows/1", "workflows": catalog.workflows()},
@@ -343,30 +345,30 @@ class Catalogs(unittest.TestCase):
         for i in nulls:
             self.assertIn(i["area"], ("foundations", "studio", "agents", "art", "hardware"), i["id"])
             self.assertIn(i["priority"], ("high", "medium", "low"), i["id"])
-        # The pinned assignments: high first because other work builds on them or the
-        # API hardens without them; low last because they wait on measured work.
-        self.assertEqual([(k, items[k]["area"], items[k]["priority"]) for k in
-                          ("game-data", "mcp-server", "measure-estimates", "bricks-rename")],
-                         [("game-data", "foundations", "high"), ("mcp-server", "agents", "high"),
-                          ("measure-estimates", "hardware", "high"), ("bricks-rename", "foundations", "high")])
-        self.assertEqual([(k, items[k]["priority"]) for k in
-                          ("telemetry", "interaction-history")],
-                         [(k, "low") for k in ("telemetry", "interaction-history")])
+        # The pinned assignments that stood here (game-data, mcp-server and the rest)
+        # retired with the 0.2.0 line: those items are done and were cleaned out of
+        # the spec with it (issue #513); docs/ROADMAP-0.2.0.md carries their record,
+        # area and priority included. No unscheduled items are open today, so the
+        # loop above is the standing rule for any that reopen.
         # The 8/12/24 GB profile measurements left the roadmap on 2026-12-07 (they need
         # hardware the baseline 16 GB machine does not have); they live in
         # docs/FUTURE-WORK.md, not in the spec.
         for gone in ("profile-8gb", "profile-12gb", "profile-24gb"):
             self.assertNotIn(gone, items)
-        # The schema refuses a missing value, so a new unscheduled item cannot sneak in unlabelled.
+        # The schema refuses a missing value, so a new unscheduled item cannot sneak
+        # in unlabelled — probed with synthetic items, since no live unscheduled
+        # item is left to mutate.
         from depthdriver.config.schema import validate
 
         import copy
 
         bad = copy.deepcopy(buildlist.spec())
-        next(i for i in bad["items"] if i["id"] == "interaction-history").pop("priority")
+        bad["items"].append({"id": "unscheduled-probe", "title": "Probe", "want": "Probe.",
+                             "milestone": None, "needs": "none", "area": "foundations"})
         self.assertTrue(any("missing priority" in p for p in validate(bad, "spec")), validate(bad, "spec"))
         bad = copy.deepcopy(buildlist.spec())
-        next(i for i in bad["items"] if i["id"] == "style-packs")["area"] = "misc"
+        bad["items"].append({"id": "unscheduled-probe", "title": "Probe", "want": "Probe.",
+                             "milestone": None, "needs": "none", "area": "misc", "priority": "high"})
         self.assertTrue(any("misc" in p for p in validate(bad, "spec")), validate(bad, "spec"))
 
     def test_roadmap_remaining_is_one_ordered_list(self):
@@ -408,7 +410,10 @@ class Catalogs(unittest.TestCase):
         # wired name no row.
         for m in buildlist.spec()["milestones"]:
             if m not in counts:
-                self.assertNotIn(f"### {m}", rest, m)
+                # The heading carries its count ("### M11 (1)"), so the
+                # absence check must match that form: the bare "### M1"
+                # is a prefix of "### M11" and would false-fire on it.
+                self.assertNotIn(f"### {m} (", rest, m)
         finished = ([i["id"] for i in buildlist.spec()["items"] if i.get("status", "open") == "done"]
                     + [w["id"] for w in catalog.workflows() if catalog.workflow_file_state(w) != "missing"]
                     + [a for a, s in catalog.actions().items() if s.get("wired")])
@@ -426,15 +431,25 @@ class Catalogs(unittest.TestCase):
 
         road = buildlist.roadmap_markdown()
         items = buildlist.spec()["items"]
+        # The roadmap's universe is the current line: the spec items (they live in
+        # the spec) plus the workflows and actions whose port milestone the spec
+        # still declares. A cleaned-out line's pieces keep their ports as history
+        # but no longer count or list here — the line's archive carries them
+        # (the 0.2.0 line's is docs/ROADMAP-0.2.0.md; issue #513).
+        miles = buildlist.spec()["milestones"]
+        workflows = [w for w in catalog.workflows() if w.get("port") in miles]
+        actions = {a: s for a, s in catalog.actions().items() if s.get("port") in miles}
         spec_done = sum(1 for i in items if i.get("status", "open") == "done")
-        wf_saved = sum(1 for w in catalog.workflows() if catalog.workflow_file_state(w) != "missing")
-        act_wired = sum(1 for s in catalog.actions().values() if s.get("wired"))
+        wf_saved = sum(1 for w in workflows if catalog.workflow_file_state(w) != "missing")
+        act_wired = sum(1 for s in actions.values() if s.get("wired"))
         done = spec_done + wf_saved + act_wired
-        total = len(items) + len(catalog.workflows()) + len(catalog.actions())
+        total = len(items) + len(workflows) + len(actions)
         self.assertIn(f"**{done} of {total} pieces of work are done", road)
         self.assertIn(f"- Spec items: {spec_done} of {len(items)} done", road)
-        self.assertIn(f"- Workflows: {wf_saved} of {len(catalog.workflows())} saved.", road)
-        self.assertIn(f"- Actions: {act_wired} of {len(catalog.actions())} wired.", road)
+        if workflows:
+            self.assertIn(f"- Workflows: {wf_saved} of {len(workflows)} saved.", road)
+        if actions:
+            self.assertIn(f"- Actions: {act_wired} of {len(actions)} wired.", road)
         done_sec = road.split("## What's done")[1]
         self.assertTrue(done_sec.startswith(f" ({done})"), done_sec[:30])
         checked = [ln for ln in done_sec.splitlines() if ln.startswith("- [x]")]
@@ -509,7 +524,16 @@ class Catalogs(unittest.TestCase):
         # The closing section rides the spec's closing note: it is
         # present exactly when the spec carries one.
         self.assertEqual("## Initial Work Completed" in road, bool(spec.get("closing_note")))
-        self.assertIn("- [x] **Studio actions on the drivers** (`studio-drivers`, roadmap only)", road)
+        # Done spec items render as checked rows in the done section, derived
+        # from the spec rather than named one by one: the literal row this
+        # replaces (studio-drivers) was cleaned out with the 0.2.0 line
+        # (issue #513) and its row lives in docs/ROADMAP-0.2.0.md now. The
+        # current line has no done items yet, so today this also pins the
+        # section present-but-empty.
+        done_rows = {ln for ln in road.splitlines() if ln.startswith("- [x]")}
+        self.assertEqual(done_rows,
+                         {f"- [x] **{i['title']}** (`{i['id']}`" + (", roadmap only)" if i.get("roadmap_only") else ")")
+                          for i in spec["items"] if i.get("status", "open") == "done"})
 
     def test_wired_actions_are_the_ported_ones(self):
         # Every action flipped to wired has a real driver behind it; flip this list
