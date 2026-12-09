@@ -351,9 +351,10 @@ GENERIC_SCENARIO = ("A content generation test: the setup was given the prompt b
 # features). The note answers all three in the scenario's own place,
 # beside the words that name the views.
 _CLAY_VIEWS_NOTE = (
-    "The four result panels are four drawings of ONE single body — the same body "
-    "seen from the front, the left, the back and above — not four separate "
-    "results, so judge the one body across the four panels together. Each view "
+    "The result panels are drawings of ONE single body — the first shows it "
+    "from the front three-quarter, and the rest show the same body from the "
+    "front, the left, the back and above — not separate "
+    "results, so judge the one body across the panels together. Each view "
     "shows only what its side shows: from above you see the top of the head as a "
     "round shape with the shoulders and the body's edges around it, never a "
     "face; from the side, a limb lying along the body merges into its outline; "
@@ -412,7 +413,7 @@ _KIND_SCENARIO = {
     "mesh": ("A 3D mesh generation test: the setup was given the attached reference "
              "media and asked to build a three-dimensional body of the subject it "
              "shows. The attached results are that body drawn in plain grey clay "
-             "from four sides — front, left, back and above — with no colour or "
+             "from the front three-quarter and from four sides — front, left, back and above — with no colour or "
              "texture, because what is being judged is the body's shape. "
              + _CLAY_VIEWS_NOTE +
              " A successful result is one coherent solid body whose shape matches the "
@@ -422,7 +423,8 @@ _KIND_SCENARIO = {
     "refine": ("A 3D mesh refinement test: the setup was given the attached reference "
                "media and an existing three-dimensional body of its subject, and "
                "asked to refine that body. The attached results are the refined "
-               "body drawn in plain grey clay from four sides — front, left, back "
+               "body drawn in plain grey clay from the front three-quarter and "
+               "from four sides — front, left, back "
                "and above — with no colour or texture, because what is being "
                "judged is the body's shape. "
                + _CLAY_VIEWS_NOTE +
@@ -577,7 +579,8 @@ _ACTION_SCENARIO = {
                 "complete, with nothing else in the picture."),
     "body": ("A studio body-building test: the body action built a three-dimensional "
              "body for a subject from its approved picture, the attached reference. "
-             "The attached results are that body drawn in plain grey clay from four "
+             "The attached results are that body drawn in plain grey clay from the "
+             "front three-quarter and from four "
              "sides — front, left, back and above — with no colour or texture, "
              "because what is being judged is the body's shape. "
              + _CLAY_VIEWS_NOTE +
@@ -587,7 +590,8 @@ _ACTION_SCENARIO = {
              "collapsed or melted geometry."),
     "smooth": ("A studio mesh-smoothing test: the smooth action took a subject's "
                "existing three-dimensional body and smoothed it. The attached "
-               "results are the smoothed body drawn in plain grey clay from four "
+               "results are the smoothed body drawn in plain grey clay from the "
+               "front three-quarter and from four "
                "sides — front, left, back and above — with no colour or texture, "
                "because what is being judged is the body's shape. "
                + _CLAY_VIEWS_NOTE +
@@ -647,7 +651,8 @@ _ACTION_SCENARIO = {
     "edit": ("A studio mesh-edit test: the edit action drew the change the prompt "
              "below names on a subject's whole-body picture, then refined a copy "
              "of its three-dimensional body to match. The attached results are "
-             "that refined body drawn in plain grey clay from four sides — "
+             "that refined body drawn in plain grey clay from the front "
+             "three-quarter and from four sides — "
              "front, left, back and above — with no colour or texture, because "
              "what is being judged is the body's shape. "
              + _CLAY_VIEWS_NOTE +
