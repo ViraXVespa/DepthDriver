@@ -4948,5 +4948,112 @@ class ComfyTicker(unittest.TestCase):
         self.assertEqual(status["doing"], flow.action_labels()["generate"])
 
 
+class RecipeDoor(unittest.TestCase):
+    """The Build page's "open the recipe" door (issue #497, design §7.7.4):
+    a recipe reads in plain words and edits through the generation backend's
+    recipe loading — a save that would not load is refused, in words, with
+    the file left exactly as it was."""
+
+    NEW = ("schema: dd.recipe/1\nrole: isolated\n"
+           "prompt: One hero body, front view, full body.\n"
+           "negative: extra subject, text\nmodel: null\n")
+
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_read_existing_recipe_in_words(self):
+        w = Walk(make_api(load_game(self.root), True), "recipe")
+        code, out = w.call("GET", "/recipes/coin/art")
+        self.assertEqual(code, 200, out)
+        r = out["recipe"]
+        self.assertTrue(r["exists"])
+        self.assertEqual(r["prompt"], "One coin, centered.")
+        self.assertEqual(r["negative"], "extra coins")
+        self.assertEqual(r["path"], "depthdriver/recipes/coin/art.yaml")
+        self.assertIn("schema: dd.recipe/1", r["text"])
+        self.assertIn("generate", [a["id"] for a in r["actions"]])
+
+    def test_read_missing_recipe_names_what_would_fill_it(self):
+        w = Walk(make_api(load_game(self.root), True), "recipe")
+        code, out = w.call("GET", "/recipes/hero/body")
+        self.assertEqual(code, 200, out)
+        r = out["recipe"]
+        self.assertFalse(r["exists"])
+        self.assertNotIn("text", r)
+        labels = {a["id"]: a["label"] for a in r["actions"]}
+        self.assertEqual(labels.get("generate"), "Make pictures")
+
+    def test_read_unknown_type_or_step_is_404_in_words(self):
+        w = Walk(make_api(load_game(self.root), True), "recipe")
+        for path in ("/recipes/coin/nope", "/recipes/nope/art"):
+            code, out = w.call("GET", path)
+            self.assertEqual(code, 404, (path, out))
+            self.assertIn("no", out["error"])
+
+    def test_save_creates_a_recipe_the_loader_accepts(self):
+        backend = Backend(load_game(self.root))
+        target = self.root / "depthdriver/recipes/hero/body.yaml"
+        self.assertFalse(target.exists())
+        out = backend.save_recipe("hero", "body", {"text": self.NEW})
+        self.assertTrue(target.is_file())
+        self.assertTrue(out["recipe"]["exists"])
+        self.assertEqual(out["recipe"]["prompt"], "One hero body, front view, full body.")
+        # The round trip through the loader: a fresh load finds no problem
+        # with the new recipe and serves it as the step's recipe.
+        game = load_game(self.root)
+        self.assertFalse([p for p in game.problems if "recipes/hero/body" in p], game.problems)
+        self.assertEqual((game.recipe("hero", "body") or {})["prompt"],
+                         "One hero body, front view, full body.")
+        # And the Build page's missing-recipe row for it is gone.
+        rows = [r for s in out["build"]["sections"] for r in s["rows"] if r.get("kind") == "recipe"]
+        self.assertFalse([r for r in rows if r.get("type") == "hero" and r.get("step") == "body"], rows)
+
+    def test_save_edits_an_existing_recipe(self):
+        backend = Backend(load_game(self.root))
+        edited = self.NEW.replace("One hero body, front view, full body.", "One coin, centered, on a plain field.")
+        out = backend.save_recipe("coin", "art", {"text": edited})
+        self.assertEqual(out["recipe"]["prompt"], "One coin, centered, on a plain field.")
+        game = load_game(self.root)
+        self.assertEqual((game.recipe("coin", "art") or {})["prompt"], "One coin, centered, on a plain field.")
+
+    def test_invalid_saves_are_refused_and_the_file_is_untouched(self):
+        backend = Backend(load_game(self.root))
+        target = self.root / "depthdriver/recipes/coin/art.yaml"
+        before = target.read_bytes()
+        bad = {
+            "no prompt": "schema: dd.recipe/1\nrole: isolated\n",
+            "wrong schema": "schema: dd.recipe/9\nprompt: One coin.\n",
+            "unknown op": self.NEW.replace("model: null", "ops: [{op: no-such-op}]"),
+            "not yaml": "prompt: [unclosed\n",
+            "not a map": "- just\n- a\n- list\n",
+            "empty": "  \n",
+        }
+        for name, text in bad.items():
+            with self.assertRaises(Exception, msg=name) as ctx:
+                backend.save_recipe("coin", "art", {"text": text})
+            self.assertTrue(str(ctx.exception), name)
+            self.assertEqual(target.read_bytes(), before, name)
+        # The unknown-op refusal names the op problem, in the loader's words.
+        with self.assertRaises(Exception) as ctx:
+            backend.save_recipe("coin", "art", {"text": bad["unknown op"]})
+        self.assertIn("no-such-op", str(ctx.exception))
+
+    def test_practice_save_writes_a_practice_copy_only(self):
+        w = Walk(make_api(load_game(self.root), True), "recipe")
+        real = self.root / "depthdriver/recipes/coin/art.yaml"
+        before = real.read_bytes()
+        edited = self.NEW.replace("One hero body, front view, full body.", "One practice coin.")
+        code, out = w.call("POST", "/recipes/coin/art", {"text": edited})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(real.read_bytes(), before)
+        code, out = w.call("GET", "/recipes/coin/art")
+        self.assertEqual(out["recipe"]["prompt"], "One practice coin.")
+        practice = [p for p in self.root.rglob("recipes/coin/art.yaml") if "_sim" in p.as_posix()]
+        self.assertEqual(len(practice), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
