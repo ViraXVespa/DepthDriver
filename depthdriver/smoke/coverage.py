@@ -120,7 +120,8 @@ def case_state(case, doc: dict) -> str:
     return verdict
 
 
-def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
+def coverage(doc: dict | None = None, notes_doc: dict | None = None,
+             cases: list | None = None) -> dict:
     """Coverage from a ledger document. When a notes document is given (see
     smoke/notes.py — the person's comments and flags, a separate store),
     each row also carries its case's notes and how many of them are
@@ -139,7 +140,14 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
     eyes."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
-    all_cases = cases_mod.derive_cases()
+    # The case definitions may be handed in by a caller that derives
+    # them once for several reads (the studio backend, issue #647):
+    # deriving is the expensive part of this report — it re-reads the
+    # declarations and re-hashes every workflow file — while the
+    # ledger and notes above are re-read on every call regardless, so
+    # a handed-in derivation never makes the report staler than the
+    # definitions themselves are.
+    all_cases = cases if cases is not None else cases_mod.derive_cases()
     by_workflow = {c.workflows[0]: c for c in all_cases if c.kind == "workflow"}
     workflows = []
     for w in catalog.workflows():
