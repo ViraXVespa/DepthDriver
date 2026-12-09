@@ -487,10 +487,12 @@ export async function action({ params, query }) {
         long ? h("button", { class: "btn ghost", onclick: (e) => { quote.classList.toggle("open"); e.currentTarget.textContent = quote.classList.contains("open") ? "Show less" : "Show all"; } }, "Show all") : null,
         h("span", { class: "small muted" }, ov.prompt || ov.negative ? "Your adjusted words for this step." : "The step's standard words.")));
   }
-  // With what setup: the setup the registry gives this action and the
-  // size the step's own saved settings declare. (The resolved size and
-  // expected time for the run itself are not the client's to state yet —
-  // filed as their own issue.)
+  // With what setup: the resolved run record's answer — the setup the
+  // run will actually use (a recipe may name its own model) and the size
+  // it resolves to. The registry's words stand in until it answers, and
+  // stay when nothing can be chosen. The record carries no time: no
+  // trustworthy per-run timing exists to quote, so the line never
+  // guesses one — that remainder stays filed as its own issue.
   const reg = app.info.registry || {};
   const wid = (reg.actions || {})[cmd] && reg.actions[cmd].setup;
   const setup = wid ? (reg.setups || {})[wid] : null;
@@ -498,6 +500,13 @@ export async function action({ params, query }) {
   if (setup && (setup.models || setup.label)) setupParts.push(setup.models || setup.label);
   const stepSettings = ((data.overrides || {})[stepId] || {}).settings || {};
   if (stepSettings.width && stepSettings.height) setupParts.push(`${stepSettings.width} × ${stepSettings.height}`);
+  const rp = await get(`/subjects/${sid}/run-plan?step=${encodeURIComponent(stepId)}&cmd=${encodeURIComponent(cmd)}`);
+  const plan = rp.ok && rp.data ? rp.data.plan : null;
+  if (plan) {
+    setupParts.length = 0;
+    if (plan.model) setupParts.push(plan.model);
+    if (plan.width && plan.height) setupParts.push(`${plan.width} × ${plan.height}`);
+  }
   const node = h("div", { class: "card preflight" },
     whatLine,
     wordsBlock,

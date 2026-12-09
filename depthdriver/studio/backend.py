@@ -1430,6 +1430,33 @@ class Backend:
     def overrides_for(self, subject_id: str, step: str) -> dict:
         return ((self._load(subject_id).get(UI_KEY) or {}).get("overrides") or {}).get(step) or {}
 
+    def run_plan(self, subject_id: str, step: str, cmd: str) -> dict:
+        """The resolved run record for the pre-flight card (design §7.4): the
+        setup a run of this action on this step would actually use — the
+        workflow the driver's own choose() picks (a recipe may name its own
+        model, which the registry alone cannot know) and the size the recipe
+        declares, with the step's saved settings overriding per side. A pure
+        read: nothing is queued and nothing is written. When no workflow can
+        be chosen (not set up yet, no pick for the kind), the plan is null
+        and the card falls back to the registry's words."""
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        kind = (self.commands.get(cmd) or {}).get("workflow_kind")
+        if not kind:
+            return {"plan": None}
+        recipe = self.game.recipe(doc["type"], step) or {}
+        try:
+            w = runner.choose(self.game, kind, recipe_model=recipe.get("model"), host=self.host)
+            size = runner.recipe_size(recipe)
+        except Exception:
+            return {"plan": None}
+        settings = self.overrides_for(subject_id, step).get("settings") or {}
+        width = settings.get("width") or (size[0] if size else None)
+        height = settings.get("height") or (size[1] if size else None)
+        return {"plan": {"setup": w["label"], "model": (w.get("models") or {}).get("plain", ""),
+                         "workflow": w["id"], "width": width, "height": height}}
+
     def compile_chain(self, subject_id: str) -> dict:
         """S2's other half: the subject's chain as ONE ComfyUI workflow.
 
