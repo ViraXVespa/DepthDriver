@@ -127,7 +127,7 @@ class McpCase(unittest.TestCase):
     def test_tools_list_names_and_schemas(self):
         got = self.drive(self.req(1, "tools/list"))
         names = [t["name"] for t in got[1]["result"]["tools"]]
-        for want in ("get", "get_many", "find", "set", "set_many", "link", "graph", "upload_lore", "tag_pool", "suggest_tags",
+        for want in ("get", "get_many", "find", "create", "set", "set_many", "link", "graph", "upload_lore", "tag_pool", "suggest_tags",
                      "catalog_actions", "catalog_workflows", "catalog_types", "brick", "bricks",
                      "pack", "packs", "set_pack", "export_data",
                      "build", "build_section", "roadmap", "roadmap_item", "check",
@@ -190,6 +190,7 @@ class McpCase(unittest.TestCase):
 
     def test_read_only_refuses_writes_and_writes_nothing(self):
         for name, args in (
+                ("create", {"type": "hero", "name": "New Hero"}),
                 ("set", {"type": "hero", "id": "hero", "path": "tags", "value": "x"}),
                 ("set_many", {"path": "tags", "value": "x"}),
                 ("link", {"type": "hero", "id": "hero", "rel": "carries", "target": "coin/gold"}),
@@ -203,6 +204,7 @@ class McpCase(unittest.TestCase):
             self.assertTrue(got.get("isError"), name)
             self.assertIn("read-only", got["text"], name)
         self.assertEqual(self.store.load("hero")["facets"]["tags"], [])
+        self.assertFalse(self.store.exists("new-hero"))
         self.assertEqual(self.backend.feedback_list(), [])
 
     def test_write_mode_allows_set_and_link(self):
@@ -212,6 +214,26 @@ class McpCase(unittest.TestCase):
         doc = self.call("link", {"type": "hero", "id": "hero", "rel": "carries",
                                  "target": "coin/gold"}, write=True)
         self.assertIn({"rel": "carries", "id": "gold"}, doc["links"])
+
+    def test_create_lands_a_readable_subject(self):
+        doc = self.call("create", {"type": "hero", "name": "Brave Knight"}, write=True)
+        self.assertEqual((doc["type"], doc["id"], doc["name"]), ("hero", "brave-knight", "Brave Knight"))
+        got = self.call("get", {"type": "hero", "id": "brave-knight"})
+        self.assertEqual(got["name"], "Brave Knight")
+        doc = self.call("create", {"type": "hero", "name": "Second Knight", "id": "knight-2",
+                                   "template": "hero"}, write=True)
+        self.assertEqual((doc["id"], doc["template_of"]), ("knight-2", "hero"))
+
+    def test_create_refusals_are_plain_and_write_nothing(self):
+        for args, why in (
+                ({"type": "dragon", "name": "Puff"}, "unknown type 'dragon'"),
+                ({"type": "hero", "name": "Hero"}, "already exists"),
+                ({"type": "hero", "name": "The Keeper", "id": "keeper"}, "is reserved in this game"),
+                ({"type": "hero", "name": "Copy", "template": "green-slime"}, "is a slime, not a hero")):
+            got = self.call("create", args, write=True)
+            self.assertTrue(got.get("isError"), args)
+            self.assertIn(why, got["text"], args)
+        self.assertEqual(len(self.store.list_subjects()), 3)
 
     def test_upload_lore_and_tag_pool(self):
         doc = self.call("upload_lore", {"filename": "fall.md", "text": "# The Fall\n\nAsh covered the city."}, write=True)
