@@ -50,27 +50,114 @@ def _value(raw: str) -> object:
         return raw
 
 
+def _emit(lines: list[str], prefix: str, value: object) -> None:
+    """Flatten one value into `prefix: value` lines under a heading.
+
+    Objects open into dotted lines, a list of plain values joins with
+    commas, and anything deeper (a table, a list of rows) prints as JSON
+    on one line — every value on the record reaches the page, in words.
+    """
+    if isinstance(value, dict):
+        if not value:
+            lines.append(f"  {prefix}: (none)")
+        for key, item in value.items():
+            _emit(lines, f"{prefix}.{key}" if prefix else str(key), item)
+    elif isinstance(value, list):
+        if all(not isinstance(v, (dict, list)) for v in value):
+            lines.append(f"  {prefix}: {', '.join(str(v) for v in value) if value else '(none)'}")
+        else:
+            lines.append(f"  {prefix}: {json.dumps(value)}")
+    else:
+        lines.append(f"  {prefix}: {value}")
+
+
+# The record keys `_show` presents in their own blocks. Anything else a
+# record carries is named on the closing line instead of going unseen —
+# the CLI read must not silently hold less than the MCP read returns.
+_SHOWN_KEYS = ("id", "type", "name", "facets", "sections", "prompts", "links", "chain", "assets")
+
+
 def _show(doc: dict) -> None:
+    """The whole record in plain words — the same record the MCP `get`
+    returns: facets, every step's section data, prompts, links and assets,
+    each under its own heading, and every other key named at the end with
+    the way to see it (`--json`)."""
     print(f"{doc['type']}/{doc['id']}: {doc['name']}")
+    excluded = getattr(doc, "excluded", None)
+    if excluded is not None:
+        if excluded:
+            print(f"  left out of this read: {', '.join(excluded)} "
+                  "(streams named in streams.yaml; the stored record is unchanged)")
+        absent = getattr(doc, "absent", None) or []
+        if absent:
+            print(f"  named but holding nothing on this record: {', '.join(absent)}")
+    print("Facets:")
+    facet_lines: list[str] = []
     for fid, val in (doc.get("facets") or {}).items():
-        if isinstance(val, list):
-            print(f"  {fid}: {', '.join(val) if val else '(none)'}")
-        elif isinstance(val, dict):
-            for key, item in val.items():
-                print(f"  {fid}.{key}: {item}")
-    for link in doc.get("links") or []:
+        _emit(facet_lines, fid, val)
+    print("\n".join(facet_lines) if facet_lines else "  (none)")
+    print("Sections:")
+    section_lines: list[str] = []
+    for step, section in (doc.get("sections") or {}).items():
+        section = section or {}
+        data = section.get("data") or {}
+        if data:
+            _emit(section_lines, step, data)
+        else:
+            section_lines.append(f"  {step}: (no data)")
+        for key, item in section.items():
+            if key != "data":
+                _emit(section_lines, f"{step}.{key}", item)
+    print("\n".join(section_lines) if section_lines else "  (none)")
+    if doc.get("prompts"):
+        print("Prompts:")
+        prompt_lines: list[str] = []
+        _emit(prompt_lines, "", doc["prompts"])
+        print("\n".join(prompt_lines))
+    print("Links:")
+    links = doc.get("links") or []
+    for link in links:
         props = {k: v for k, v in link.items() if k not in ("rel", "id")}
         extra = (" " + " ".join(f"{k}={v}" for k, v in props.items())) if props else ""
         print(f"  {link['rel']} -> {link['id']}{extra}")
+    if not links:
+        print("  (no links)")
+    shown = set(_SHOWN_KEYS)
     edits = (doc.get("chain") or {}).get("edits") or []
     if edits:
-        print(f"  chain edits: {len(edits)} (see the record's chain.edits, or set them with dd data set)")
+        print(f"  chain edits: {len(edits)} (see them with --json, or set them with dd data set chain.edits)")
+    else:
+        shown.discard("chain")
+    assets = doc.get("assets") or {}
+    if assets:
+        print("Assets:")
+        asset_lines: list[str] = []
+        for key, item in assets.items():
+            _emit(asset_lines, key, item)
+        print("\n".join(asset_lines))
+    else:
+        shown.discard("assets")
+    if not doc.get("prompts"):
+        shown.discard("prompts")
+    rest = sorted(k for k in doc if k not in shown)
+    if rest:
+        named = []
+        for key in rest:
+            value = doc[key]
+            if isinstance(value, dict):
+                named.append(f"{key} ({len(value)} entries)" if value else f"{key} (empty)")
+            elif isinstance(value, list):
+                named.append(f"{key} ({len(value)} items)" if value else f"{key} (empty)")
+            else:
+                named.append(key)
+        print(f"Also on the record: {', '.join(named)} (see them with --json)")
 
 
 def cmd_get(args) -> int:
     try:
         type_id, subject_id = _split(args.subject)
-        doc = get(_store(args), type_id, subject_id)
+        doc = get(_store(args), type_id, subject_id,
+                  exclude=getattr(args, "exclude", None) or None)
     except ValueError as exc:
         print(f"{NAME}: {exc}")
         return 1
@@ -488,9 +575,11 @@ def add_parser(sub) -> None:
     s = sub.add_parser("data", help="read and write game data: create subjects, facets, tags and typed links")
     s.add_argument("--game", help="the game folder (default: this folder or its parents)")
     d = s.add_subparsers(dest="data_cmd", required=True)
-    g = d.add_parser("get", help="show one subject")
+    g = d.add_parser("get", help="show one subject, whole: facets, sections, prompts, links and assets")
     g.add_argument("subject", help="the subject, as type/id")
     g.add_argument("--game", default=argparse.SUPPRESS)
+    g.add_argument("--exclude", action="append", metavar="STREAM",
+                   help="leave a named stream out of this read (the game names them in streams.yaml; repeat for several)")
     g.add_argument("--json", action="store_true", help="print the whole record")
     g.set_defaults(fn=cmd_get)
     n = d.add_parser("create", help="create a new subject of a type, blank or copied from a template subject")

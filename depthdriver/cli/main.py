@@ -445,15 +445,30 @@ def cmd_run(args) -> int:
     from depthdriver.drivers import run as runner
 
     game, _how = _game(args)
+    exclude = [part.strip() for raw in args.exclude_streams or []
+               for part in str(raw).split(",") if part.strip()]
     fields: dict = {}
     if args.subject:
         try:
-            doc = Layout.real(game).load(args.subject)
+            # Through the Store: Layout has no record read of its own, and
+            # this line called one anyway — `dd run --subject` died with an
+            # AttributeError on main until this slice (issue #744).
+            doc = Store(game, Layout.real(game)).load(args.subject)
+            if exclude:
+                # The run reads the projected record (issue #744): the fields
+                # are picked from the copy with the named streams left out.
+                # The stored record is never altered.
+                from depthdriver.data import project_record
+
+                doc = project_record(game, doc, exclude)
             data = ((doc.get("sections") or {}).get(args.step) or {}).get("data")
             fields = data if isinstance(data, dict) else {}
             args.type = args.type or doc.get("type")
         except (FileNotFoundError, KeyError, ValueError) as exc:
             raise SystemExit(f"{NAME}: {exc}") from None
+    elif exclude:
+        raise SystemExit(f"{NAME}: --exclude-streams leaves streams out of a subject's record; "
+                         "give --subject to name the subject")
     if not args.type:
         raise SystemExit(f"{NAME}: say which type (--type) or which subject (--subject)")
     size = None
@@ -471,6 +486,7 @@ def cmd_run(args) -> int:
               workflow=args.workflow, adjust=args.adjust or "", prompt=args.prompt, negative=args.negative,
               set_widgets=_set_widgets(args.set), passes=tuple(args.passes.split(",")) if args.passes else None,
               seconds=args.seconds, size=size, settings=settings or None, host=load_host(),
+              exclude_streams=exclude or None,
               store=Store(game, Layout.real(game)))
     try:
         plan = runner.run(game, args.kind, dry=args.dry_run, dest=Path(args.out) if args.out else None, **kw)
@@ -481,9 +497,12 @@ def cmd_run(args) -> int:
         print(f"{NAME}: {warning}", file=sys.stderr)
     w = plan.workflow
     if args.dry_run:
-        print(json.dumps({"workflow": w["id"], "prompt": plan.sent.get("prompt", plan.composed["prompt"]),
-                          "negative": plan.sent.get("negative", plan.composed["negative"]),
-                          "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}, indent=1))
+        out = {"workflow": w["id"], "prompt": plan.sent.get("prompt", plan.composed["prompt"]),
+               "negative": plan.sent.get("negative", plan.composed["negative"]),
+               "uploads": [str(p) for p in plan.uploads], "api": strip_meta(plan.api)}
+        if plan.streams_excluded:
+            out["streams_excluded"] = plan.streams_excluded
+        print(json.dumps(out, indent=1))
         return 0
     print(f"{w['label']}: saved {plan.dest}")
     return 0
@@ -595,6 +614,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--steps", type=int, help="sampler steps (workflows that take DD:steps)")
     s.add_argument("--strength", type=float, help="edit strength 0-1 (workflows that take DD:strength)")
     s.add_argument("--set", action="append", help="'Node title.setting=value' for one run (repeat)")
+    s.add_argument("--exclude-streams", action="append",
+                   help="stream names (the game's streams.yaml) to leave out of this run's subject "
+                        "(repeat, or comma-join); the run's record names them")
     s.add_argument("--out", help="folder for the outputs (default <wip>/gen/<subject>-<step>)")
     s.add_argument("--dry-run", action="store_true", help="print the filled workflow; contacts nothing")
     s.set_defaults(fn=cmd_run)

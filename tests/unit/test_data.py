@@ -9,9 +9,10 @@ from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, create_subject, data_export_path, export_data, export_problems,
                               find, find_mirrored_links, get, graph, load_relations,
-                              migrate_mirrored_links, set_field, set_many, set_section_field, tag_pool,
-                              upload_lore,
-                              write_data_export)
+                              migrate_mirrored_links, remove_link, set_field, set_many,
+                              set_section_field, tag_pool, upload_lore, write_data_export)
+from depthdriver.mcp.server import serve
+from depthdriver.studio.backend import Backend
 from depthdriver.studio.server import make_api
 from tests.helpers import cleanup, fresh_game
 from tests.walk import Walk
@@ -405,6 +406,116 @@ class DataCli(unittest.TestCase):
         self.assertIn("upload a markdown file", out)
 
 
+class DataCliReadParity(unittest.TestCase):
+    """The CLI read presents the same record the MCP read returns (#736):
+    facets, every step's section data, prompts, links and assets in the
+    plain read, and the stream `exclude` projection identical on both
+    surfaces."""
+
+    STREAMS = """schema: dd.streams/1
+streams:
+  - id: words
+    homes:
+      hero: [facets.dialog, sections.animation]
+  - id: relations
+    homes:
+      all: [links]
+"""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.", by="Tester")
+        set_field(self.store, "hero", "hero", "tags", ["brave", "keeper"])
+        set_field(self.store, "hero", "hero", "dialog.lines",
+                  [{"key": "greet", "text": "Hello.", "once": True, "when": ""}])
+        set_field(self.store, "hero", "hero", "sections.animation.clips", ["idle", "jump"])
+        set_field(self.store, "hero", "hero", "sections.details.summary", "A keeper of the gate.")
+        add_link(self.store, "hero", "hero", "carries", "coin/gold")
+        doc = self.store.load("hero")
+        doc["prompts"]["detail"] = "a tall keeper"
+        doc["assets"] = {"portrait": {"kind": "picture", "path": "art/hero.png"}}
+        self.store.save(doc, propagate=False)
+        self.backend = Backend(self.game)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def mcp(self, name, args=None):
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(self.backend, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_plain_read_shows_the_whole_record(self):
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        for heading in ("Facets:", "Sections:", "Prompts:", "Links:", "Assets:"):
+            self.assertIn(heading, out)
+        for want in ("A brave keeper.", "brave, keeper", "Hello.", "idle, jump",
+                     "A keeper of the gate.", "carries -> gold", "a tall keeper",
+                     "art/hero.png"):
+            self.assertIn(want, out)
+        self.assertIn("body: (no data)", out, "an empty section is named, not dropped")
+
+    def test_plain_read_names_every_key_it_does_not_show(self):
+        doc = self.mcp("get", {"type": "hero", "id": "hero"})
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        line = next(l for l in out.splitlines() if l.startswith("Also on the record:"))
+        named = {part.split(" (")[0] for part in
+                 line[len("Also on the record: "):].removesuffix(" (see them with --json)").split(", ")}
+        shown = {"id", "type", "name", "facets", "sections", "prompts", "links", "assets"}
+        self.assertEqual(named, set(doc) - shown)
+        self.assertIn("updated_by", named)
+
+    def test_json_read_is_the_mcp_record(self):
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out), self.mcp("get", {"type": "hero", "id": "hero"}))
+
+    def test_exclude_projects_the_same_on_both_surfaces(self):
+        (self.root / "depthdriver" / "streams.yaml").write_text(self.STREAMS, encoding="utf-8")
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero",
+                        "--exclude", "words", "--exclude", "relations", "--json")
+        self.assertEqual(code, 0, out)
+        cli_doc = json.loads(out)
+        mcp_out = self.mcp("get", {"type": "hero", "id": "hero",
+                                   "exclude": ["words", "relations"]})
+        self.assertEqual(cli_doc, mcp_out["subject"])
+        self.assertEqual(mcp_out["excluded"], ["words", "relations"])
+        self.assertNotIn("dialog", cli_doc["facets"])
+        self.assertNotIn("animation", cli_doc["sections"])
+        self.assertNotIn("links", cli_doc)
+        stored = self.store.load("hero")
+        self.assertIn("dialog", stored["facets"])
+        self.assertIn("animation", stored["sections"])
+        self.assertTrue(stored["links"], "the projection never touches the stored record")
+
+    def test_exclude_plain_read_says_what_was_left_out(self):
+        (self.root / "depthdriver" / "streams.yaml").write_text(self.STREAMS, encoding="utf-8")
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--exclude", "words")
+        self.assertEqual(code, 0, out)
+        self.assertIn("left out of this read: words", out)
+        self.assertNotIn("Hello.", out)
+        self.assertNotIn("idle, jump", out)
+        self.assertIn("A brave keeper.", out)
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--exclude", "nope")
+        self.assertEqual(code, 1)
+        self.assertIn("unknown stream 'nope'", out)
+
+
 class DataApi(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()
@@ -569,6 +680,141 @@ class MirroredLinks(unittest.TestCase):
         self.assertIn("hero no longer holds a copy of the owes link from gold", out)
         code, out = run("migrate", "--game", str(self.root))
         self.assertIn("Nothing to migrate", out)
+
+
+class SymmetricRelations(unittest.TestCase):
+    """A symmetric relation (its inverse is itself — the minigame's `related`,
+    lore to lore) is the one link from both sides: adding it from the other
+    side stores no second copy, reading shows the neighbour once from each
+    side, and removing it clears both sides. Before this, the natural
+    both-directions add wrote a mirrored copy that `dd check` flagged and
+    `dd migrate` had to clean up (issue #723)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("lore", "Fall of Ash", "fall-of-ash")
+        self.store.create("lore", "Rise of Smoke", "rise-of-smoke")
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("slime", "Green Slime", "green-slime")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def write_links(self, sid, links):
+        doc = self.store.load(sid)
+        doc["links"] = links
+        self.store.save(doc, propagate=False)
+
+    def rewrite_relations(self, text):
+        path = Path(self.root) / "depthdriver" / "relations.yaml"
+        path.write_text(text)
+        game = load_game(self.root)
+        return Store(game, Layout.real(game))
+
+    def neighbours(self, type_id, sid):
+        return [(n["rel"], n["id"], n["direction"])
+                for n in graph(self.store, type_id, sid)["neighbours"]]
+
+    def test_symmetric_link_is_stored_once_and_reads_from_both_sides(self):
+        add_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        self.assertEqual(self.store.load("fall-of-ash")["links"],
+                         [{"rel": "related", "id": "rise-of-smoke"}])
+        self.assertEqual(self.store.load("rise-of-smoke")["links"], [],
+                         "no mirrored copy is stored on the other record")
+        self.assertEqual(self.neighbours("lore", "fall-of-ash"),
+                         [("related", "rise-of-smoke", "out")])
+        self.assertEqual(self.neighbours("lore", "rise-of-smoke"),
+                         [("related", "fall-of-ash", "in")])
+
+    def test_adding_from_the_other_side_is_the_same_link(self):
+        add_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        add_link(self.store, "lore", "rise-of-smoke", "related", "lore/fall-of-ash")
+        stored = (self.store.load("fall-of-ash")["links"]
+                  + self.store.load("rise-of-smoke")["links"])
+        self.assertEqual(stored, [{"rel": "related", "id": "rise-of-smoke"}],
+                         "the second add stored nothing: the pair holds the one link")
+        self.assertEqual(find_mirrored_links(self.store), [],
+                         "nothing is left for dd check to flag or dd migrate to clean")
+
+    def test_symmetric_add_with_different_values_is_refused(self):
+        store = self.rewrite_relations(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: allied, from: [hero], to: [hero], inverse: allied, props: {since: number}}\n")
+        store.create("hero", "Second Hero", "hero-2")
+        add_link(store, "hero", "hero", "allied", "hero/hero-2", {"since": 1})
+        doc = add_link(store, "hero", "hero-2", "allied", "hero/hero", {"since": 1})
+        self.assertEqual(doc["links"], [], "the same values from the other side add nothing")
+        with self.assertRaisesRegex(ValueError, "already links allied to hero \\(with different values\\)"):
+            add_link(store, "hero", "hero-2", "allied", "hero/hero", {"since": 2})
+        self.assertEqual(store.load("hero")["links"],
+                         [{"rel": "allied", "id": "hero-2", "since": 1}])
+
+    def test_symmetric_max_counts_partners_on_either_side(self):
+        store = self.rewrite_relations(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: allied, from: [hero], to: [hero], inverse: allied, max: 1}\n")
+        store.create("hero", "Second Hero", "hero-2")
+        store.create("hero", "Third Hero", "hero-3")
+        add_link(store, "hero", "hero", "allied", "hero/hero-2")
+        with self.assertRaisesRegex(ValueError, "hero-2 already has 1 allied"):
+            add_link(store, "hero", "hero-2", "allied", "hero/hero-3")
+
+    def test_remove_link_clears_both_sides(self):
+        add_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        # named from the side that holds no copy: the stored link is the pair's link
+        remove_link(self.store, "lore", "rise-of-smoke", "related", "lore/fall-of-ash")
+        self.assertEqual(self.store.load("fall-of-ash")["links"], [])
+        self.assertEqual(self.store.load("rise-of-smoke")["links"], [])
+        self.assertEqual(self.neighbours("lore", "fall-of-ash"), [])
+        self.assertEqual(self.neighbours("lore", "rise-of-smoke"), [])
+
+    def test_remove_link_takes_a_legacy_mirrored_pair_down_whole(self):
+        self.write_links("fall-of-ash", [{"rel": "related", "id": "rise-of-smoke"}])
+        self.write_links("rise-of-smoke", [{"rel": "related", "id": "fall-of-ash"}])
+        remove_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        self.assertEqual(self.store.load("fall-of-ash")["links"], [])
+        self.assertEqual(self.store.load("rise-of-smoke")["links"], [],
+                         "the mirrored copy goes too: the pair ends unlinked, not half-linked")
+
+    def test_remove_link_refuses_when_there_is_no_link(self):
+        with self.assertRaisesRegex(ValueError, "does not link related to rise-of-smoke"):
+            remove_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+
+    def test_remove_link_leaves_a_both_propped_pairs_other_side(self):
+        self.write_links("hero", [{"rel": "trades", "id": "gold", "note": "swords"}])
+        self.write_links("gold", [{"rel": "trades", "id": "hero", "note": "gems"}])
+        remove_link(self.store, "hero", "hero", "trades", "coin/gold")
+        self.assertEqual(self.store.load("hero")["links"], [])
+        self.assertEqual(self.store.load("gold")["links"],
+                         [{"rel": "trades", "id": "hero", "note": "gems"}],
+                         "two links that both carry values are two links, not a copy")
+
+    def test_legacy_symmetric_mirror_reads_once_from_each_side(self):
+        self.write_links("fall-of-ash", [{"rel": "related", "id": "rise-of-smoke"}])
+        self.write_links("rise-of-smoke", [{"rel": "related", "id": "fall-of-ash"}])
+        self.assertEqual(self.neighbours("lore", "fall-of-ash"),
+                         [("related", "rise-of-smoke", "out")])
+        self.assertEqual(self.neighbours("lore", "rise-of-smoke"),
+                         [("related", "fall-of-ash", "out")])
+        # the stored copy is still migrate's to tidy, as part of its normal run
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "fall-of-ash", "drop": "rise-of-smoke", "rel": "related"}])
+        migrate_mirrored_links(self.store)
+        stored = (self.store.load("fall-of-ash")["links"]
+                  + self.store.load("rise-of-smoke")["links"])
+        self.assertEqual(len(stored), 1)
+        self.assertEqual(self.neighbours("lore", "rise-of-smoke"),
+                         [("related", "fall-of-ash", "in")])
+
+    def test_asymmetric_mirror_reading_is_unchanged(self):
+        self.write_links("green-slime", [{"rel": "drops", "id": "gold", "chance": 0.25}])
+        self.write_links("gold", [{"rel": "drops", "id": "green-slime"}])
+        self.assertEqual(self.neighbours("coin", "gold"),
+                         [("dropped_by", "green-slime", "in"), ("drops", "green-slime", "out")],
+                         "an asymmetric pair keeps reading exactly as it did")
 
 
 class LinkedReviewFlags(unittest.TestCase):

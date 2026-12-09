@@ -1,8 +1,101 @@
 # Typed links for this game. A link is stored once, on the `from` record; the inverse is computed when reading.
-# Lore describes the things it is about, and relates to other lore. A story scene features the cast who appear in it.
+# Lore describes the things it is about. A story scene features whatever appears in it.
+# Cast relations are cast-wide: a verb is open to every animate type (character, npc, boss, sub-boss, enemy)
+# unless its meaning forbids it — a boss deploys his enemies, an enemy wears a character's shape, an npc drives.
+# Cast links carry `note`/`source` props by convention: say what the link rests on, in the note, and cite it.
 # Edit freely; `dd check` validates this file.
 schema: dd.relations/1
 relations:
-- {id: describes, from: [lore], to: [character, customization, npc, enemy, sub-boss, boss, equipment, item, projectile, decoration, resource, area, biome, building, ui, vfx], inverse: described_by}
-- {id: related, from: [lore], to: [lore], inverse: related}
-- {id: features, from: [story-scene], to: [character, npc], inverse: appears_in}
+
+  # --- Lore and scenes -------------------------------------------------------
+- id: describes
+  from: [lore]
+  to: [character, customization, npc, enemy, sub-boss, boss, equipment, item, projectile, decoration, resource, area, biome, building, ui, vfx, lore, story-scene]
+  inverse: described_by
+- id: related
+  from: [character, customization, npc, enemy, sub-boss, boss, equipment, item, projectile, decoration, resource, area, biome, building, ui, vfx, lore, story-scene]
+  to: [character, customization, npc, enemy, sub-boss, boss, equipment, item, projectile, decoration, resource, area, biome, building, ui, vfx, lore, story-scene]
+  inverse: related
+  props: {note: text, source: text}
+- id: features
+  from: [story-scene]
+  to: [character, npc, boss, sub-boss, enemy, equipment, item, decoration, area, building, projectile, vfx]
+  inverse: appears_in
+
+  # --- The world -------------------------------------------------------------
+- id: drops
+  from: [enemy, boss, sub-boss]
+  to: [item, equipment]
+  inverse: dropped_by
+  props: {chance: number}
+- id: lives_in
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [area, building]
+  inverse: home_of
+- id: uses_icon
+  from: [item, equipment]
+  to: [ui]
+  inverse: icon_of
+  max: 1
+- id: has
+  from: [character, npc]
+  to: [customization, equipment]
+  inverse: part_of
+  props: {slot: text}
+
+  # --- The cast --------------------------------------------------------------
+- id: counterpart
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [character, npc, boss, sub-boss, enemy]
+  inverse: counterpart
+  props: {note: text, source: text}
+- id: drives
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [character, npc, boss, sub-boss, enemy, equipment]
+  inverse: driven_by
+  props: {note: text, source: text}
+- id: dispatches
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [character, npc, boss, sub-boss, enemy]
+  inverse: dispatched_by
+  props: {note: text, source: text, register: text}
+- id: protects
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [character, npc, boss, sub-boss, enemy]
+  inverse: protected_by
+  props: {note: text, source: text}
+- id: hunts
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [character, npc, boss, sub-boss, enemy]
+  inverse: hunted_by
+  props: {note: text, source: text}
+- id: deploys
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [character, npc, boss, sub-boss, enemy]
+  inverse: deployed_by
+  props: {note: text, source: text}
+- id: opposes
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [character, npc, boss, sub-boss, enemy]
+  inverse: opposed_by
+  props: {note: text, source: text}
+- id: impersonates
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [character, npc, boss, sub-boss, enemy]
+  inverse: impersonated_by
+  props: {note: text, source: text}
+- id: wields
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [equipment, item]
+  inverse: wielded_by
+  props: {note: text, source: text}
+- id: employs
+  from: [lore, character, npc, boss, sub-boss]
+  to: [character, npc, boss, sub-boss, enemy, lore]
+  inverse: employed_by
+  props: {note: text, source: text}
+- id: builds
+  from: [character, npc, boss, sub-boss, enemy]
+  to: [decoration, equipment, item, building, projectile, customization]
+  inverse: built_by
+  props: {note: text, source: text}

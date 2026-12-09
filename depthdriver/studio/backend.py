@@ -27,7 +27,7 @@ from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.backends import db_path_for
 from depthdriver.core.status import Status, now_minute
 from depthdriver.core.store import Layout, Store, now
-from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, linked_flags, load_relations
+from depthdriver.data import LORE_EXTS, MAX_LORE_BYTES, linked_flags, load_relations, project_record
 from depthdriver.data.suggest import ollama_ask, suggest_tags as data_suggest_tags
 from depthdriver.data import graph as data_graph
 from depthdriver.data import upload_lore as data_upload_lore
@@ -1948,6 +1948,39 @@ class Backend:
         except ValueError as exc:
             raise ApiError(404, str(exc)) from None
 
+    def _exclude_streams(self, args: dict) -> list[str]:
+        """The stream names a job's args leave out of its run (`exclude_streams`:
+        a list of names, or one comma-joined string), or [] when the job names
+        none. A malformed ask refuses in plain words — a run that meant to
+        ablate must never silently run whole (issue #744)."""
+        raw = (args or {}).get("exclude_streams")
+        if raw is None or raw == "" or raw == []:
+            return []
+        if isinstance(raw, str):
+            names = [part.strip() for part in raw.split(",")]
+        elif isinstance(raw, (list, tuple)):
+            names = [str(part).strip() for part in raw]
+        else:
+            raise ApiError(400, "exclude_streams must be a list of stream names")
+        names = [name for name in names if name]
+        if not names:
+            raise ApiError(400, "exclude_streams names no streams")
+        return names
+
+    def _load_for_run(self, subject_id: str, exclude: list[str]) -> dict:
+        """The record a generation run reads: whole, or — when the job leaves
+        streams out — the projection (see data.project_record), so the fields
+        the run picks come from the ablated copy. The stored record is never
+        altered, and a projection can never be saved, so a handler running
+        from it cannot write an ablated record back."""
+        doc = self._load(subject_id)
+        if not exclude:
+            return doc
+        try:
+            return project_record(self.game, doc, exclude)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+
     def _ui(self, doc: dict) -> dict:
         ui = doc.setdefault(UI_KEY, {})
         ui.setdefault("schema", "dd.studio/1")
@@ -3179,7 +3212,8 @@ class Backend:
         from depthdriver.comfy.client import ComfyCancelled
         from depthdriver.drivers import run as runner
 
-        doc = self._load(subject_id)
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
@@ -3256,6 +3290,7 @@ class Backend:
                                   adjust=str(args.get("text") or "") if job.cmd == "variant" else material_words,
                                   prompt=run_prompt or panel_words or None, negative=run_negative, size=size,
                                   settings=over.get("settings"), store=self.store,
+                                  exclude_streams=exclude or None,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
                 raise Cancelled() from None
@@ -3391,6 +3426,10 @@ class Backend:
                  "prompt": plan.sent.get("prompt", plan.composed.get("prompt")),
                  "negative": plan.sent.get("negative", plan.composed.get("negative")),
                  "workflow": plan.workflow.get("id")}
+        if getattr(plan, "streams_excluded", None):
+            # The ablation's name, beside the prompt: a made thing whose run
+            # left streams out of its subject says so on its own record.
+            entry["streams_excluded"] = list(plan.streams_excluded)
         if note:
             entry["note"] = note
         if words:
@@ -3455,7 +3494,8 @@ class Backend:
         from depthdriver.drivers import run as runner
         from depthdriver.imaging import tile as tile_img
 
-        doc = self._load(subject_id)
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
@@ -3472,6 +3512,7 @@ class Backend:
                               prompt=run_prompt, negative=run_negative,
                               adjust=f"The material is {material}." if material else "",
                               settings=over.get("settings"), store=self.store,
+                              exclude_streams=exclude or None,
                               cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
@@ -3530,7 +3571,8 @@ class Backend:
                 guide.load()
         except (OSError, ValueError):
             raise ApiError(400, f"{guide_path.name} is not a picture DepthDriver can open") from None
-        doc = self._load(subject_id)
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
@@ -3584,6 +3626,7 @@ class Backend:
                                   fields=fields, images=[guide_path],
                                   prompt=prompt, negative=negative, adjust=adjust,
                                   settings=run_settings, store=self.store,
+                                  exclude_streams=exclude or None,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
                 raise Cancelled() from None
@@ -3607,6 +3650,8 @@ class Backend:
             job.emit("log", f"guide check, try {tries}: {check['message']}")
             used = {"path": self.rel(made), "seed": plan.used.get("seed"),
                     "settings": {k: v for k, v in plan.used.items() if k != "seed"}}
+            if plan.streams_excluded:
+                used["streams_excluded"] = list(plan.streams_excluded)
             if best is None or check["iou"] > best[1]["iou"]:
                 if best is not None:
                     best[0].unlink(missing_ok=True)  # the worse drawing is discarded, never kept or warped
@@ -3680,7 +3725,8 @@ class Backend:
         except (TypeError, ValueError):
             raise ApiError(400, "Tile size must be a whole number") from None
         layout = str(args.get("layout") or "sheet")
-        doc = self._load(subject_id)
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         first = self._material_picture(doc, first_name)
@@ -3709,7 +3755,8 @@ class Backend:
                                       images=[first, second], mask=mask_path, seed=seed,
                                       adjust=f"Where the mask is white the material is {second_name}; "
                                              f"everywhere else it is {first_name}.",
-                                      store=self.store, cancelled=lambda: job.cancel_requested)
+                                      store=self.store, exclude_streams=exclude or None,
+                                      cancelled=lambda: job.cancel_requested)
                 except ComfyCancelled:
                     raise Cancelled() from None
                 except ValueError as exc:
@@ -3735,7 +3782,9 @@ class Backend:
             used = [{"seed": seed, "settings": {"size": size},
                      "prompt": plan.sent.get("prompt", plan.composed.get("prompt")),
                      "negative": plan.sent.get("negative", plan.composed.get("negative")),
-                     "workflow": plan.workflow.get("id")}]
+                     "workflow": plan.workflow.get("id"),
+                     **({"streams_excluded": list(plan.streams_excluded)}
+                        if plan.streams_excluded else {})}]
         out: dict = {"ok": True, "kind": kind, "tiles": len(tiles), "columns": tileset.LAYOUT[kind][1],
                      "size": size, "layout": layout, "seed": seed, "used": used,
                      "added": self.register(subject_id, [sheet_path, preview_path], job)}
@@ -4625,7 +4674,8 @@ class Backend:
         from depthdriver.drivers import mesh as mesh_driver
         from depthdriver.drivers import run as runner
 
-        doc = self._load(subject_id)
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         text = str(args.get("text") or "").strip()
         if args.get("glb"):
@@ -4655,7 +4705,8 @@ class Backend:
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                               images=[picture], adjust=text, prompt=run_prompt,
                               negative=run_negative, settings=over.get("settings"),
-                              store=self.store, cancelled=lambda: job.cancel_requested)
+                              store=self.store, exclude_streams=exclude or None,
+                              cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
         except ValueError as exc:
@@ -4876,7 +4927,8 @@ class Backend:
         from depthdriver.comfy.client import ComfyCancelled
         from depthdriver.drivers import run as runner
 
-        doc = self._load(subject_id)
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         cue = str(args.get("cue") or "").strip()
         text = str(args.get("text") or "").strip()
@@ -4909,7 +4961,8 @@ class Backend:
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
                               adjust=text, prompt=run_prompt, seconds=seconds,
                               negative=run_negative, settings=over.get("settings"),
-                              store=self.store, cancelled=lambda: job.cancel_requested)
+                              store=self.store, exclude_streams=exclude or None,
+                              cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
         for warning in plan.warnings:
@@ -5093,7 +5146,8 @@ class Backend:
             raise ApiError(400, "Frames must be a whole number") from None
         if not 2 <= count <= 12:
             raise ApiError(400, "Frames must be between 2 and 12")
-        doc = self._load(subject_id)
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
@@ -5154,6 +5208,7 @@ class Backend:
                               prompt=user_prompt or body,
                               negative=run_negative,
                               size=(fw * count, fh), settings=over.get("settings"), store=self.store,
+                              exclude_streams=exclude or None,
                               cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
@@ -5209,7 +5264,8 @@ class Backend:
         facing = str(args.get("facing") or "down")
         clip = str(args.get("clip") or "walk")
         view = {"down": "front", "up": "back", "left": "left", "right": "right"}.get(facing, "front")
-        doc = self._load(subject_id)
+        exclude = self._exclude_streams(args)
+        doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         if args.get("image"):
@@ -5240,11 +5296,16 @@ class Backend:
         prompt_path = folder / f"{subject_id}-{step}-seed-{clip}-{facing}-prompt.txt"
         prompt_path.write_text(prompt_text + "\n", encoding="utf-8")
         job.emit("log", f"i2v: seed for {clip} ({facing}) written; the video itself is not made yet")
+        if exclude:
+            job.emit("log", f"i2v: this seed was composed with the {', '.join(exclude)} "
+                            "stream(s) left out of the subject, and its record says so.")
         job.check_cancel()
         return {"ok": True, "clip": clip, "facing": facing, "seed": self.rel(seed_path),
                 "prompt": prompt_text,
+                **({"streams_excluded": exclude} if exclude else {}),
                 "added": self.register(subject_id, [seed_path], job,
-                                       {"clip": clip, "facing": facing, "prompt": prompt_text})}
+                                       {"clip": clip, "facing": facing, "prompt": prompt_text,
+                                        **({"streams_excluded": exclude} if exclude else {})})}
 
     def _cutout(self, job: Job, subject_id: str, args: dict) -> dict:
         """Cut the character's picture into a 2D cutout rig (drivers/cutout.py).
