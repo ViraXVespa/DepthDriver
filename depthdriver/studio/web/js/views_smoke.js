@@ -79,7 +79,9 @@ function meshView(ref) {
   const holder = h("div");
   const det = h("details", { class: "details" }, h("summary", {}, "Look at the mesh"), holder);
   det.addEventListener("toggle", () => {
-    if (det.open && !holder.childNodes.length) holder.append(viewer(ref.url, () => {}));
+    // The viewer judges shape from the preview-grade copy when the
+    // backend made one; the true file stays at ref.url (issue #708).
+    if (det.open && !holder.childNodes.length) holder.append(viewer(ref.preview_url || ref.url, () => {}));
   });
   return det;
 }
