@@ -910,6 +910,48 @@ class DerivationTests(unittest.TestCase):
                 "A single red glass potion bottle with a round body and "
                 "a cork stopper."), item.composed["prompt"])
 
+    def test_tile_setup_asks_differ_only_in_the_material_named(self):
+        """The two asks the Wang case's setups send (issue #752): the
+        tile action composes one ask per material through the area art
+        step's fill recipe, and the pair must differ in the material
+        named — and in nothing else that describes a surface. The
+        recipe's #683 surface prescription ("covered in fine grain,
+        cracks and speckles") named one pale gritty mineral surface
+        whatever material the run named, and it dominated the ask:
+        the kept setup pictures measured that surface, not the
+        materials (grass at saturation 0.019 with no green dominance;
+        both materials pale beige at ~0.11 on the second take), so
+        the faithful blend of the two had nothing to blend and the
+        sheet read flat. The detail demand stays — surface detail
+        spread across the whole surface is what makes the model draw
+        a texture at all (#683) — but the words name the material's
+        own detail, so the material named in the ask is the surface's
+        only description. This test pins that shape: the pair differs
+        only in the material's name, the shared body carries the
+        detail demand and no fixed surface prescription."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            game = runner_mod.scratch_game(Path(td))
+            asks = {}
+            for material in ("smoke grass", "smoke stone"):
+                plan = run_driver.plan(game, "tile", type_id="area", step="art",
+                                       seed=cases_mod.SEED,
+                                       adjust=f"The material is {material}.")
+                asks[material] = plan.composed["prompt"]
+            grass, stone = asks["smoke grass"], asks["smoke stone"]
+            # The pair differs only in the material named.
+            self.assertEqual(grass.replace("smoke grass", "<material>"),
+                             stone.replace("smoke stone", "<material>"))
+            for ask in (grass, stone):
+                # The detail demand that makes a texture at all (#683).
+                self.assertIn("fine surface detail", ask)
+                self.assertIn("natural variation across the whole surface", ask)
+                # No fixed surface prescription competing with the name.
+                self.assertNotIn("cracks", ask)
+                self.assertNotIn("speckles", ask)
+                self.assertNotIn("fine grain", ask)
+
     def test_multi_ref_cases_ask_alone_still_cases_keep_the_lock(self):
         """The composition each multi-reference case's run actually
         sends (issue #625, the smoke prompt audit — the #572 family):
@@ -2259,7 +2301,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly eleven times since, deliberately, and
+    The pins have moved exactly twelve times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2414,6 +2456,29 @@ class TerritoryCaseTests(unittest.TestCase):
     under the old fingerprints read stale and are owed one re-run
     under the new template. The old values are kept below as
     PRE_721_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The twelfth move is two cases', and it is the recipe text that
+    moved again: action:tile and action:wang (issue #752). The fill
+    recipes' #683 surface prescription — "covered in fine grain,
+    cracks and speckles" — names one pale gritty mineral surface
+    whatever material a run names, and it dominated the composed
+    tile ask: the two setup asks the Wang case sends differ only in
+    the material's name, one trailing word, and the kept setup
+    pictures measured the prescription's surface, not the materials
+    (grass saturation 0.019 with no green dominance on one take;
+    both materials pale beige at ~0.11 on the next), so the blend
+    of the two had nothing to blend and the sheet read flat, twice.
+    The recipes now name the material's own fine surface detail:
+    the detail demand that makes a texture at all stays, and the
+    material named in the ask carries the difference between
+    materials. An action case's fingerprint hashes its step's
+    recipe file, so tile's and wang's moved (and the biome
+    territory case's, on the twin recipe — it is not one of the
+    baseline-pinned action cases, so it is not kept here). The
+    entries the laptop holds under the old fingerprints read stale
+    and are owed one re-run under the new ask. The old values are
+    kept below as PRE_752_ACTION_FINGERPRINTS so that read is
+    pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2521,8 +2586,8 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
-        'action:tile': 'd99a3a1087a9c4f6',
-        'action:wang': '889d5c9175ca41ef',
+        'action:tile': 'c32a081f309fe14c',
+        'action:wang': '04694a4c96c67079',
         'action:body': '35f4ab3b2f330d6b',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
@@ -2642,6 +2707,18 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:cutout': 'f88f5e0023ea2c5c',
         'action:i2v': '9a048272f0793abc',
         'action:proportion': 'ef1578dd92d87e7d',
+    }
+
+    # The fingerprints action:tile and action:wang carried until
+    # the #752 fix rewrote the fill recipes' surface words (the
+    # material's own fine surface detail in place of the fixed
+    # "fine grain, cracks and speckles" prescription): entries the
+    # laptop recorded under these — including the flat Wang fails
+    # themselves — read stale under the new derivation and are owed
+    # the re-runs that prove the fix.
+    PRE_752_ACTION_FINGERPRINTS = {
+        'action:tile': 'd99a3a1087a9c4f6',
+        'action:wang': '889d5c9175ca41ef',
     }
 
     def setUp(self):
@@ -2832,6 +2909,21 @@ class TerritoryCaseTests(unittest.TestCase):
         case is owed one re-run under the faceted template rather
         than the old state standing."""
         old = self.PRE_721_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_752_surface_words_read_stale(self):
+        """The same designed read for the twelfth move: entries the
+        laptop recorded for the two area/art action cases under their
+        pre-#752 fingerprints — including the flat Wang fails the fix
+        answers — read stale under the new derivation, so each case
+        is owed one re-run under the new ask rather than the old
+        state standing."""
+        old = self.PRE_752_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
