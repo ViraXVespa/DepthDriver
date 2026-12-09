@@ -205,7 +205,8 @@ SD_REFERENCE_PROMPT = ("Flat coloured shapes on a plain green background — a r
 # named first, then the strip words — one horizontal strip of frames of
 # the same subject. The count here, the run's `frames` and the declared
 # size in smoke.yaml are one fact in three places: 4 frames.
-FRAMES_STRIP_PROMPT = ("A standing figure facing the camera, full body, one arm raised "
+FRAMES_STRIP_PROMPT = ("A standing figure in a bright red tunic and blue trousers, "
+                       "warm vivid colours, facing the camera, full body, one arm raised "
                        "and one arm lowered, drawn as one horizontal strip of 4 "
                        "animation frames of the same subject, side by side in order, "
                        "evenly spaced, the subject the same size and in the same "
