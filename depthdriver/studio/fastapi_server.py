@@ -38,7 +38,6 @@ import email.utils
 import hashlib
 import hmac
 import html
-import http
 import json
 import mimetypes
 import os
@@ -48,8 +47,9 @@ import sys
 import threading
 import time
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import uvicorn
 from fastapi import FastAPI, Request
@@ -79,38 +79,17 @@ def _json(status: int, payload: dict) -> Response:
     return _raw(status, "application/json", json.dumps(payload).encode("utf-8"))
 
 
-_ERROR_FORMAT = (
-    '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" '
-    '"http://www.w3.org/TR/html4/strict.dtd">\n'
-    "<html>\n"
-    "    <head>\n"
-    '        <meta http-equiv="Content-Type" content="text/html;charset=utf-8">\n'
-    "        <title>Error response</title>\n"
-    "    </head>\n"
-    "    <body>\n"
-    "        <h1>Error response</h1>\n"
-    "        <p>Error code: %(code)d</p>\n"
-    "        <p>Message: %(message)s.</p>\n"
-    "        <p>Error code explanation: %(code)s - %(explain)s.</p>\n"
-    "    </body>\n"
-    "</html>\n"
-)
-
-
 def _error_page(code: int, message: str | None = None) -> Response:
-    """BaseHTTPRequestHandler.send_error's page, byte for byte."""
-    try:
-        status = http.HTTPStatus(code)
-        short, explain = status.phrase, status.description
-    except ValueError:
-        short, explain = "???", "???"
-    body = _ERROR_FORMAT % {
+    """BaseHTTPRequestHandler.send_error's page, byte for byte — built from
+    http.server's own format and phrases, so it tracks the running
+    interpreter's stdlib exactly instead of freezing one version's text."""
+    short, explain = BaseHTTPRequestHandler.responses.get(code, ("???", "???"))
+    body = BaseHTTPRequestHandler.error_message_format % {
         "code": code,
         "message": html.escape(message if message is not None else short, quote=False),
         "explain": html.escape(explain, quote=False),
     }
-    return _raw(code, "text/html;charset=utf-8", body.encode("utf-8"))
+    return _raw(code, BaseHTTPRequestHandler.error_content_type, body.encode("utf-8"))
 
 
 # ---- the static files, with SimpleHTTPRequestHandler's semantics -----------------
@@ -167,17 +146,22 @@ def _serve_file(request: Request, path: Path) -> Response:
 
 
 def _list_directory(request: Request, path: Path) -> Response:
-    """http.server's directory listing page, byte for byte."""
+    """http.server's directory listing page, byte for byte (its exact row
+    shapes, including the newlines inside the joined rows)."""
     try:
         names = os.listdir(path)
     except OSError:
         return _error_page(404, "No permission to list directory")
     names.sort(key=lambda a: a.lower())
-    display = html.escape(unquote(request.url.path), quote=False)
+    try:
+        display = unquote(request.url.path, errors="surrogatepass")
+    except UnicodeDecodeError:
+        display = unquote(request.url.path)
+    display = html.escape(display, quote=False)
     enc = sys.getfilesystemencoding()
-    rows = ["<!DOCTYPE HTML>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
-            f"<title>Directory listing for {display}</title>", "</head>", "<body>",
-            f"<h1>Directory listing for {display}</h1>", "<hr>", "<ul>"]
+    title = f"Directory listing for {display}"
+    rows = ["<!DOCTYPE HTML>", '<html lang="en">', "<head>", f'<meta charset="{enc}">',
+            f"<title>{title}</title>\n</head>", f"<body>\n<h1>{title}</h1>", "<hr>\n<ul>"]
     for name in names:
         fullname = path / name
         shown = label = name
@@ -186,8 +170,8 @@ def _list_directory(request: Request, path: Path) -> Response:
         if fullname.is_symlink():
             shown = name + "@"
         rows.append('<li><a href="%s">%s</a></li>'
-                    % (html.escape(label, quote=True), html.escape(shown, quote=False)))
-    rows += ["</ul>", "<hr>", "</body>", "</html>"]
+                    % (quote(label, errors="surrogatepass"), html.escape(shown, quote=False)))
+    rows.append("</ul>\n<hr>\n</body>\n</html>\n")
     body = "\n".join(rows).encode(enc, "surrogateescape")
     return _raw(200, f"text/html; charset={enc}", body)
 
@@ -344,8 +328,14 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
 
     # -- everything else is the static site --------------------------------------
     async def static_route(request: Request) -> Response:
-        if request.method in ("GET", "HEAD"):
+        if request.method == "GET":
             return await run_in_threadpool(_static, request)
+        if request.method == "HEAD":
+            # do_HEAD: send_head's headers, never a body — reuse the GET
+            # answer and keep its headers (Content-Length included) whole.
+            got = await run_in_threadpool(_static, request)
+            return Response(content=b"", status_code=got.status_code,
+                            headers=dict(got.headers))
         if request.method == "POST":
             # The stdlib handler's do_POST answers every non-API POST itself.
             return _error_page(404)
