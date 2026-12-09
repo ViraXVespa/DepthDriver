@@ -866,11 +866,22 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert data["total"] > 0, "no smoke cases listed"
         assert data["covered"] == 0, "practice mode claims a real smoke run"
         go("/smoke")
-        pg.wait_for_selector("text=covered by a passing run")
+        pg.wait_for_selector(".smoke-verdict")
         rows = pg.locator(".smoke-row").count()
         assert rows >= data["total"], (rows, data["total"])
+        # The landing is the review queue: every case stands in one of
+        # its bands, and with nothing run and nothing flagged, the only
+        # band is the resting one — shut, so the fresh page is short.
+        band = pg.locator('details.smoke-band[data-group="queue:rest"]')
+        assert band.count() == 1, "the review queue's resting band is missing"
+        assert not band.evaluate("d => d.open"), "the resting band starts open"
+        band.locator("summary").click()
         # Badges render in capitals (the studio's badge style), so compare loosely.
-        assert "never run" in pg.inner_text("#view").lower(), "practice smoke page does not show the never-run state"
+        assert "not run yet" in pg.inner_text("#view").lower(), "practice smoke page does not show the not-run state"
+        # The catalogue arrangement — categories, comparison groups —
+        # is one tap away, on the Everything chip.
+        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         # Cases that share one ask sit in a comparison group: every still
         # case under one group, its shared ask shown once for all of them,
         # one grid cell and one full row per member. A case whose ask is
@@ -888,20 +899,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             "the edit cases are not in one comparison group"
         assert pg.locator('details[data-group="kind:inpaint"] details.smoke-group').count() == 0, \
             "a case with a unique ask was grouped anyway"
-        # A group member shows only its head until it is expanded: its
-        # record and its notes sit behind its own fold. The fold starts
-        # shut, its notes block lives inside it, and its summary opens
-        # it. (The probe is the fold itself and the notes block's place
-        # in it: this member has no result, so since the F1 fix its
-        # notes block is empty — no form, no notes — and has no visible
-        # height either way. Notes reached and used inside an expanded
-        # member are exercised in real mode, on a result.)
-        fold = grp.locator("details.smoke-member").first
-        assert fold.count() == 1, "the group's first member has no fold of its own"
-        assert not fold.evaluate("d => d.open"), "a member's record starts on show"
-        assert fold.locator(".smoke-notes").count() == 1, "the member's notes are not inside its fold"
-        fold.locator("summary").click()
-        assert fold.evaluate("d => d.open"), "the member's fold did not open"
+        # A group member is its cell: face, run facts and kept output,
+        # and nothing else on show — the record and the notes sit
+        # behind the member's own fold, inside the cell, and there are
+        # no member rows under the grid anymore. Practice has no runs
+        # and no notes, so there is no record to fold yet: the cell
+        # carries no fold at all. (Notes reached and used inside an
+        # expanded member are exercised in real mode, on a result.)
+        assert grp.locator("details.smoke-member").count() == 0, \
+            "a member with nothing on record carries a record fold"
         # No case here has a result (practice mode), so no row offers the
         # note/flag form: a note is written about a run, and the flag's
         # words ("the checks passed this, but it is wrong") would state
@@ -913,16 +919,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator('.smoke-notes button:text("Save the note")').count() == 0, \
             "a row with no result offers the note form's save button"
         shot("52-smoke", full=True)
-        # The header counts cases as well as coverage, as plain
-        # numbers. There are no progress bars encoding them: two fills
-        # on two different proportions read as one scale and mapped to
-        # no decision, so Vira had them removed (2026-12-08) and the
-        # counts + filter chips carry the information. Practice has no
-        # failures: the count names every case on the page.
+        # The header is one accounting: the verdict line's numbers, the
+        # combined bar's segments and the chips all count the same rows,
+        # and no other bar or count line competes with them. The old
+        # single-fill bar stays off the page (its two proportions read
+        # as one scale and mapped to no decision — Vira had it removed,
+        # 2026-12-08). Practice: nothing has run, so the verdict names
+        # every case as still to run and the combined bar stands empty.
         cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or [])
-        assert pg.locator(".bar").count() == 0, "a progress bar is encoding the header counts again"
-        assert f"0 of {cases} cases failed" in pg.inner_text("#view"), \
-            "the header does not count the cases that failed"
+        assert pg.locator(".bar").count() == 0, "a single-fill bar is encoding the header counts again"
+        assert pg.locator(".aggbar").count() == 1, "the combined bar is missing from the header"
+        assert pg.locator(".aggbar > div").count() == 0, "the combined bar fills for cases that have not run"
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert verdict == (f"Not proven yet — 0 of {cases} passing · 0 need your eyes · "
+                           f"{cases} still to run. Practice — nothing here ran on a PC."), verdict
         # The state filters narrow the page to one kind of case: Failed
         # shows none of practice's cases and says so; Everything brings
         # the groups back. (Left on Everything: the filter is a page
@@ -985,11 +995,12 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                                          "text": "A flag left by the resolve step, to be marked done."})
         assert st == 200, out
         go("/smoke")
-        pg.wait_for_selector("text=covered by a passing run")
-        # The case may sit in a comparison group, where its notes live
-        # behind the member's own fold: open the row's folds — its own
-        # and the ones around it — so the note is on show, as it is for
-        # a person who has expanded the member to read it.
+        pg.wait_for_selector(".smoke-verdict")
+        # The flagged case stands in the review queue's first band, open
+        # on landing; its notes live behind its record fold: open the
+        # row's folds — its own and the ones around it — so the note is
+        # on show, as it is for a person who has expanded the case to
+        # read it.
         pg.locator(f'[data-case="{case}"]').evaluate("""el => {
           el.querySelectorAll("details").forEach(d => { d.open = true; });
           let d = el.closest("details");
@@ -1059,7 +1070,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         data = r.api("/smoke")[1]
         case = next(row["case"] for row in data["workflows"] if row.get("case"))
         go("/smoke")
-        pg.wait_for_selector("text=covered by a passing run")
+        pg.wait_for_selector(".smoke-verdict")
+        # The categories this step reads live in the catalogue
+        # arrangement, behind the Everything chip.
+        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.wait_for_selector("details.verify-group")
         pg.evaluate("window.__liveMark = 1")
         # The cases sit in collapsible categories by what they test, and
         # every fold heading wears the studio's chevron.
@@ -1094,7 +1109,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         }""")
         st, out = r.api("/smoke/notes", {"case": case, "text": "A note from another window, arriving on its own.", "flagged": True})
         assert st == 200, out
-        pg.wait_for_selector("text=A note from another window, arriving on its own.", timeout=20000)
+        # Attached, not visible: the arriving note gives the case a
+        # record where it had none, and the new fold starts shut — the
+        # update has landed when the words are on the page, and the
+        # fold-opening below puts them on show.
+        pg.wait_for_selector("text=A note from another window, arriving on its own.", state="attached", timeout=20000)
         assert pg.evaluate("window.__liveMark") == 1, "the page reloaded instead of updating in place"
         assert actions.evaluate("d => d.open"), "the update closed a fold the person had opened"
         assert grp.evaluate("d => d.open"), "the update closed a comparison group the person had opened"
@@ -1514,7 +1533,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # serves no machine ledger, so this belongs here): a seeded ledger
         # entry whose run carries a failed review shows the review's badge
         # on the row, the fold with its three answers and its explanation,
-        # and the header counts the review's flag apart from a person's.
+        # and the payload counts the review's flag apart from a person's.
         # The ledger is this step's own temp file, named through the env
         # the backend reads per request; the machine's real ledger is
         # never touched, and the env is put back whatever happens.
@@ -1559,7 +1578,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             data = r.api("/smoke")[1]
             assert data["vl_flagged"] == 1, f"the payload does not count the VL flag: {data.get('vl_flagged')}"
             pg.goto(base + "/#/smoke")
-            pg.wait_for_selector("text=flagged by VL review")
+            pg.wait_for_selector(".smoke-verdict")
+            # The row this step reads stands in the catalogue arrangement,
+            # behind the Everything chip (on the landing it also stands
+            # in the review queue, flagged — one representation at a time).
+            pg.locator(".smoke-filters button", has_text="Everything").click()
+            pg.wait_for_selector(f'.smoke-row[data-case="{case_id}"]')
             group = pg.locator('details.verify-group:has(.smoke-row[data-case="workflow:klein-base-4b"])')
             if not group.evaluate("d => d.open"):
                 group.locator("summary").first.click()
@@ -1618,8 +1642,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert edit["entry"]["inputs"][0]["exists"], "the kept test card is not on disk"
         assert "inputs" not in rows["guide-redraw"]["entry"], "the old entry grew an inputs record"
         pg.goto(base + "/#/smoke")
-        pg.wait_for_selector("text=covered by a passing run")
-        pg.evaluate("document.querySelectorAll('details.verify-group').forEach(d => { d.open = true; })")
+        pg.wait_for_selector(".smoke-verdict")
+        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.wait_for_selector("details.verify-group")
+        pg.evaluate("document.querySelectorAll('details.verify-group, details.smoke-group').forEach(d => { d.open = true; })")
         group = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:qwen-int8-edit"]'))
         assert group.count() == 1, "the two edit cases are not in one comparison group"
         assert group.locator('[data-case="workflow:klein-base-4b-edit"]').count() == 1, \
@@ -1691,6 +1717,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert rgroup.locator(".smoke-row .smoke-input").count() == 0, \
             "a grouped refine row repeats the shared inputs"
         guide = pg.locator('[data-case="workflow:guide-redraw"]')
+        # The missing-inputs wording is part of the run's record, which
+        # sits behind the case's own fold now: open it to read it.
+        guide.evaluate("el => el.querySelectorAll('details.smoke-member').forEach(d => { d.open = true; })")
         assert "The reference media wasn't recorded for this run" in guide.inner_text(), \
             "the pre-recording run does not word its missing inputs"
         pg.wait_for_timeout(300)
@@ -1750,6 +1779,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.goto(base + "/")
             pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            pg.locator(".smoke-filters button", has_text="Everything").click()
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             assert grp.evaluate("d => d.open"), "the still comparison group does not start open"
@@ -1759,7 +1790,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
             assert grp.locator(".smoke-ask").inner_text().count("red glass potion bottle") == 1, \
                 "the shared ask is not shown exactly once above the grid"
-            assert grp.locator(".smoke-row").count() >= 2, "the members' own rows are not under the group"
+            assert grp.locator(".smoke-row").count() >= 2, "the members themselves are not in the group"
             # The page updates itself on a beat, so the located group can
             # be replaced mid-gesture; locate it again and retry, like the
             # other steps that touch the live page.
@@ -1778,6 +1809,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             wpg = wide.new_page()
             wpg.on("pageerror", lambda e: r.errs.append("pageerror (wide): " + str(e)))
             wpg.goto(base + "/#/smoke")
+            wpg.wait_for_selector(".smoke-verdict")
+            wpg.locator(".smoke-filters button", has_text="Everything").click()
             wpg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             wpg.wait_for_function(
                 "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
@@ -1853,6 +1886,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.goto(base + "/")
             pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            pg.locator(".smoke-filters button", has_text="Everything").click()
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             grp.evaluate("d => { d.open = true; }")
@@ -1929,6 +1964,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.goto(base + "/")
             pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            pg.locator(".smoke-filters button", has_text="Everything").click()
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             grp.evaluate("d => { d.open = true; }")
@@ -1986,7 +2023,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.goto(base + "/")
         pg.wait_for_selector("a.start-row")
         pg.goto(base + "/#/smoke")
-        pg.wait_for_selector("text=covered by a passing run")
+        pg.wait_for_selector(".smoke-verdict")
+        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.wait_for_selector("details.verify-group")
         pg.evaluate("""() => {
           document.querySelectorAll("details.verify-group:not([data-group='models']), details.smoke-group, details.smoke-member")
             .forEach(d => { d.open = true; });
@@ -2068,7 +2107,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.goto(base + "/")
         pg.wait_for_selector("a.start-row")
         pg.goto(base + "/#/smoke")
-        pg.wait_for_selector("text=covered by a passing run")
+        pg.wait_for_selector(".smoke-verdict")
+        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.wait_for_selector("details.verify-group")
         # The page updates itself on a beat, so an element can be
         # replaced mid-gesture; locate and fill again if one lands in
         # the way. The live beat preserves folds a person has opened,
