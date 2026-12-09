@@ -19,7 +19,7 @@ from depthdriver.core.store import Layout, ProjectedRecord, Store
 from depthdriver.data import add_link, get, load_streams, project_record, set_field
 from depthdriver.mcp.server import serve
 from depthdriver.studio.backend import Backend
-from tests.helpers import cleanup, fresh_game
+from tests.helpers import REPO, cleanup, fresh_game
 
 STREAMS = """schema: dd.streams/1
 streams:
@@ -318,6 +318,79 @@ class McpExclude(StreamsCase):
         # the hero holds no links, so the same stream removed nothing there
         self.assertEqual(hero["absent"], ["relations"])
         self.assertEqual(hero["excluded"], [])
+
+
+class StarterStreams(unittest.TestCase):
+    """The starter ships an example streams.yaml (#745, ruled on #738):
+    three streams declared against the starter types as they ship, so the
+    mechanism is in front of a new game from its first `dd check`. The
+    example's teaching cases are the starter's own: an NPC's dialogue has
+    two homes (the dialog facet and the dialog step), a lore subject's
+    lore lives in its text step beside its facet, and relations is the
+    links under `all`."""
+
+    TEMPLATE = REPO / "depthdriver" / "templates" / "game"
+
+    def template_game(self):
+        root = fresh_game(self.TEMPLATE)
+        cfg = root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "T"),
+                       encoding="utf-8")
+        return root
+
+    def test_the_starter_declares_the_example_streams(self):
+        root = self.template_game()
+        try:
+            doc = load_streams(load_game(root))
+            self.assertEqual([s["id"] for s in doc["streams"]],
+                             ["lore", "dialogue", "relations"])
+            by_id = {s["id"]: s["homes"] for s in doc["streams"]}
+            cast = ["character", "npc", "boss", "enemy", "sub-boss"]
+            for t in cast:
+                self.assertEqual(by_id["lore"][t], ["facets.lore"], t)
+                self.assertEqual(by_id["dialogue"][t][0], "facets.dialog", t)
+            self.assertEqual(by_id["dialogue"]["npc"],
+                             ["facets.dialog", "sections.dialog"])
+            self.assertEqual(by_id["lore"]["lore"],
+                             ["facets.lore", "sections.text"])
+            self.assertEqual(by_id["relations"], {"all": ["links"]})
+        finally:
+            cleanup(root)
+
+    def test_a_fresh_starter_checks_clean_with_the_example(self):
+        root = self.template_game()
+        try:
+            result = run_check(load_game(root))
+            self.assertTrue(result["ok"], result["problems"])
+        finally:
+            cleanup(root)
+
+    def test_the_example_projects_on_the_shipped_types(self):
+        root = self.template_game()
+        try:
+            game = load_game(root)
+            store = Store(game, Layout.real(game))
+            store.create("npc", "Mayor", "mayor")
+            set_field(store, "npc", "mayor", "lore.description", "Runs the town.")
+            set_field(store, "npc", "mayor", "dialog.lines",
+                      [{"key": "greet", "text": "Welcome.", "once": True, "when": ""}])
+            doc = store.load("mayor")
+            doc["sections"]["dialog"]["data"] = {"lines": [{"key": "greet"}]}
+            store.save(doc, propagate=False)
+            out = get(store, "npc", "mayor", exclude=["dialogue"])
+            self.assertNotIn("dialog", out["facets"])
+            self.assertNotIn("dialog", out["sections"])
+            self.assertEqual(out["facets"]["lore"]["description"], "Runs the town.")
+            self.assertEqual(out.excluded, ["dialogue"])
+
+            store.create("lore", "Old War", "old-war")
+            set_field(store, "lore", "old-war", "lore.lore", "It began at dawn.")
+            out = get(store, "lore", "old-war", exclude=["lore"])
+            self.assertNotIn("lore", out["facets"])
+            self.assertNotIn("text", out["sections"])
+            self.assertEqual(out.excluded, ["lore"])
+        finally:
+            cleanup(root)
 
 
 if __name__ == "__main__":
