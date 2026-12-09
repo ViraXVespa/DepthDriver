@@ -312,6 +312,12 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(redraw.judge, "guide")
         strip = self.by_id["workflow:frames-2d"]
         self.assertEqual(strip.run["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
+        # The prompt names the figure's colours (issue #611): at strip
+        # size the grayscale guide through the ControlNet otherwise
+        # holds the output to the guide's palette, and the case has no
+        # other source of colour for its saturation floor.
+        self.assertIn("bright red tunic and blue trousers", strip.run["prompt"])
+        self.assertIn("warm vivid colours", strip.run["prompt"])
         self.assertEqual(strip.judge, "anim")
         self.assertEqual(strip.run["frames"], cases_mod.FRAMES_COUNT)
         self.assertEqual(strip.run["size"], (256 * cases_mod.FRAMES_COUNT, 256))
@@ -1715,6 +1721,23 @@ class LedgerCoverageTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "pass")
+
+    def test_coverage_with_cases_handed_in_never_derives(self):
+        """A caller that already holds the case definitions (the studio
+        backend, which derives once for several reads — issue #647) can
+        hand them in: the report is built from the handed-in list alone,
+        derivation is never called, and a case missing from the list
+        reads exactly as a case with no definition reads — missing."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {self.case.id: self._entry(self.case)}}
+        handed = [c for c in self.cases if c.id != "workflow:qwen-int8"]
+        with mock.patch.object(cases_mod, "derive_cases",
+                               side_effect=AssertionError("derived despite handed-in cases")):
+            cov = coverage_mod.coverage(doc, cases=handed)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        withheld = next(r for r in cov["workflows"] if r["id"] == "qwen-int8")
+        self.assertEqual(withheld["state"], "missing")
+        self.assertNotIn("workflow:qwen-int8", cov["cases"])
         model = next(m for m in cov["models"] if m["file"] == "flux-2-klein-base-4b-fp8.safetensors")
         self.assertEqual(model["state"], "pass")
         self.assertEqual(cov["cases"][self.case.id], "pass")
@@ -1825,7 +1848,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly seven times since, deliberately, and
+    The pins have moved exactly eight times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -1916,6 +1939,22 @@ class TerritoryCaseTests(unittest.TestCase):
     old one — the ~8-second mostly-silent fail — reads stale and is
     owed the re-run that proves the fix. The old value is kept below
     as PRE_610_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The eighth move is one workflow case's: workflow:frames-2d
+    (issue #611). Its strip prompt named no colours, and at the
+    1024x256 strip size the grayscale guide fixture through the Fun
+    ControlNet at strength 1.0 held the output to the guide's palette
+    — the case as designed had no source of colour, so it failed its
+    saturation floor (0.0106 against 0.05) while the generation path
+    was sound (the coordinator's direct-fill probes on the issue:
+    the same size, seed and ControlNet strength with colour words
+    measured saturation 0.3034). The prompt now gives the figure a
+    look the way a real flatanim subject record has one — a bright
+    red tunic and blue trousers, warm vivid colours — so only
+    frames-2d's fingerprint moved; the entry the laptop holds under
+    the old one — the grayscale fail itself — reads stale and is
+    owed the re-run that proves the fix. The old value is kept below
+    as PRE_611_WORKFLOW_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2088,6 +2127,16 @@ class TerritoryCaseTests(unittest.TestCase):
     # that proves the fix.
     PRE_610_ACTION_FINGERPRINTS = {
         'action:sound': '29124637dfab98ec',
+    }
+
+    # The fingerprint workflow:frames-2d carried until the #611 fix
+    # gave its strip prompt a source of colour (a bright red tunic
+    # and blue trousers, warm vivid colours): an entry the laptop
+    # recorded under it (the grayscale strip, saturation 0.0106
+    # against the 0.05 floor) reads stale under the new derivation
+    # and is owed the re-run that proves the fix.
+    PRE_611_WORKFLOW_FINGERPRINTS = {
+        'workflow:frames-2d': '7a2b3e3402f56f95',
     }
 
     def setUp(self):
@@ -2297,6 +2346,23 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:sound"], "stale")
+
+    def test_the_frames_strip_entry_recorded_before_the_611_fix_reads_stale(self):
+        """The same designed read for the frames strip's move: the
+        laptop's workflow:frames-2d entry — the grayscale strip the
+        colourless prompt earned (saturation 0.0106 against the 0.05
+        floor) — was recorded under the pre-#611 fingerprint, so under
+        the new derivation it reads stale and the case is owed the
+        re-run that proves the coloured prompt, rather than the old
+        fail standing as its state."""
+        old = self.PRE_611_WORKFLOW_FINGERPRINTS
+        self.assertNotEqual(self.by_id["workflow:frames-2d"].fingerprint,
+                            old["workflow:frames-2d"])
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "workflow:frames-2d": self._entry(old["workflow:frames-2d"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["workflow:frames-2d"], "stale")
 
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one

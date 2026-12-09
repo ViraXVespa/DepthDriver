@@ -4946,6 +4946,82 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
 
 
+class SmokeDerivationCache(unittest.TestCase):
+    """The Smoke payload's case definitions are derived once per backend
+    and re-derived only when the files that define them change (issue
+    #647: derivation re-read the declarations, re-rendered the fixtures
+    and re-hashed every workflow file on every read — three times per
+    payload — which made the payload seconds-slow and every tap on the
+    page pay for it). The ledger is never part of the cache: a run
+    recorded between two reads shows on the second."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-cache-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _counting_derive(self):
+        from depthdriver.smoke import cases as cases_mod
+
+        real = cases_mod.derive_cases
+        calls = []
+
+        def counting():
+            calls.append(1)
+            return real()
+
+        return mock.patch.object(cases_mod, "derive_cases", counting), calls
+
+    def test_payloads_derive_once_until_a_defining_file_changes(self):
+        from depthdriver.smoke import cases as cases_mod
+
+        patcher, calls = self._counting_derive()
+        with patcher:
+            self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+            self.assertEqual(len(calls), 1, "the second payload re-derived unchanged cases")
+            # A defining file changes — here the declarations file moves
+            # and then appears — and the next read derives again.
+            decl = Path(self.td) / "smoke.yaml"
+            with mock.patch.object(cases_mod, "DECL_FILE", decl):
+                self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+                self.assertEqual(len(calls), 2)
+                decl.write_text("workflows: {}\n", encoding="utf-8")
+                self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+                self.assertEqual(len(calls), 3)
+                self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+                self.assertEqual(len(calls), 3)
+
+    def test_the_ledger_is_reread_while_the_derivation_is_cached(self):
+        from depthdriver.smoke import ledger as ledger_mod
+
+        case = next(c for c in self.api.b._smoke_cases()
+                    if c.id == "workflow:klein-base-4b")
+        self.assertEqual(self.api.handle("GET", "/api/studio/smoke", {})[0], 200)
+        entry = {"at": "2026-12-09T03:00:00-06:00", "by": None, "machine": "testbox",
+                 "profile": "16gb", "verdict": "pass", "seconds": 12.0,
+                 "vram_mib": 8000, "fingerprint": case.fingerprint,
+                 "measurements": {}, "problems": [], "notProven": [],
+                 "request": {"prompt": "a brass compass", "negative": None,
+                             "seed": 4242, "size": [512, 512],
+                             "workflow": "klein-base-4b", "models": [], "settings": {}}}
+        ledger_mod.record(case.id, entry, self.ledger_file)
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        row = next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass",
+                         "a run recorded between reads did not show — the ledger was cached")
+
+
 class SmokeWatcherState(unittest.TestCase):
     """The Smoke page's watcher line reads the watch's own record, served
     on the payload as `watcher`: a live watch's activity (the case it is
