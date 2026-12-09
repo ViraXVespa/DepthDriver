@@ -4059,6 +4059,20 @@ class AskPictures(unittest.TestCase):
         self.assertEqual(view["pictures"][0]["checks"], [])
         self.assertEqual(view["pictures"][0]["clauses"], {})
 
+    def test_job_view_pictures_carry_their_judgement_state(self):
+        # §7.13: the job screen counts what is left to judge from the
+        # payload — a picture starts pending, and judging it on the
+        # picture screen moves the state the job view reports (#518).
+        pic = self._picture()
+        code, out = self.w.call("GET", "/jobs")
+        job = next(j for j in out["jobs"] if j["cmd"] == "generate")
+        code, view = self.w.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual(view["pictures"][0]["state"], "pending", view["pictures"])
+        code, out = self.w.call("POST", "/subjects/ask-hero/stills", {"path": pic, "state": "approved"})
+        self.assertEqual(code, 200, out)
+        code, view = self.w.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual(view["pictures"][0]["state"], "approved", view["pictures"])
+
     def test_review_job_view_carries_the_picture_and_its_checklist(self):
         pic = self._picture()
         job = self._run("ask-hero", "review", "body", {"image": pic, "role": "isolated"})
