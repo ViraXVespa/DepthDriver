@@ -9389,7 +9389,8 @@
         },
         "template_of": null,
         "type": "coin",
-        "updated": "2026-12-06T00:00"
+        "updated": "2026-12-06T00:00",
+        "updated_by": "Vira"
       }
     },
     "sim-hero": {
@@ -10488,7 +10489,8 @@
         },
         "template_of": null,
         "type": "hero",
-        "updated": "2026-12-06T00:00"
+        "updated": "2026-12-06T00:00",
+        "updated_by": "Vira"
       }
     },
     "sim-lore": {
@@ -12186,7 +12188,8 @@
         },
         "template_of": null,
         "type": "slime",
-        "updated": "2026-12-06T00:00"
+        "updated": "2026-12-06T00:00",
+        "updated_by": "Vira"
       }
     }
   },
