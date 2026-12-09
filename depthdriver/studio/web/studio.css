@@ -518,5 +518,10 @@ body.gated { padding: 0; }
      search + index stay pinned while the list scrolls. */
   .setups-tools { position: sticky; top: calc(var(--header-h) + 8px); z-index: 5; background: var(--bg); padding: 6px 0; }
   .kind-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-  .kind-tops { display: block; color: var(--muted); font-size: 12.5px; text-align: right; }
+  /* The candidate-names line takes its own row under the summary's
+     first line (kind — pick — fit — chevron); as a flex sibling in the
+     first row it starved the pick's name to a word-per-line column. */
+  .kind-row > summary { flex-wrap: wrap; }
+  .kind-row > summary .fit { flex: none; }
+  .kind-tops { display: block; flex: 1 1 100%; order: 3; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 }
