@@ -485,6 +485,15 @@ class DerivationTests(unittest.TestCase):
         placeholder latent is not a size anyone chose."""
         self.assertEqual(self.by_id["workflow:klein-base-4b"].run["size"], (1024, 1024))
 
+    def test_zimage_and_krea_cases_run_at_the_native_pool_not_the_saved_latent(self):
+        """Issue #667: the zimage-turbo and krea2-turbo rows (still and
+        edit) record their 1024 pools, so their workflow cases are sized
+        from the pool — not the 512 fallback a pool-less row gets, and
+        not the 256x256 placeholder latent both saved files carry."""
+        for cid in ("workflow:zimage-turbo", "workflow:zimage-turbo-edit",
+                    "workflow:krea2-turbo", "workflow:krea2-turbo-edit"):
+            self.assertEqual(self.by_id[cid].run["size"], (1024, 1024), cid)
+
     def test_action_cases_and_their_bases(self):
         for action in ("generate", "icon", "tile", "wang", "body", "smooth",
                        "flatanim", "i2v", "sound"):
