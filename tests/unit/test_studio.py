@@ -66,6 +66,8 @@ class FakeComfy:
 
 class MeshFakeComfy(FakeComfy):
     """FakeComfy plus the mesh runs: a mesh or refine save writes a real one-body .glb,
+    a still save writes a figure standing on the flat magenta plate (the shape a real
+    still run returns — a solid square has no figure for the body build to cut out),
     and a review run answers with a passing checklist, so body, edit and smooth can run
     end to end without a GPU."""
 
@@ -98,6 +100,16 @@ class MeshFakeComfy(FakeComfy):
             self.runs += 1
             path = folder / f"fake-{self.runs}.glb"
             _tower_glb(path)
+            return [path]
+        if "images" in keys:
+            from PIL import Image
+
+            folder.mkdir(parents=True, exist_ok=True)
+            self.runs += 1
+            path = folder / f"fake-{self.runs}.png"
+            im = Image.new("RGB", (64, 64), (255, 0, 255))
+            im.paste((40, 160, 200), (24, 8, 40, 56))  # the figure on its plate
+            im.save(path)
             return [path]
         return super().save_all(item, folder, keys)
 
