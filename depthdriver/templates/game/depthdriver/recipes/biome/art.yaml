@@ -5,6 +5,6 @@
 schema: dd.recipe/1
 role: fill
 lock: false
-prompt: One seamless material that fills the whole frame, top-down, even light, no objects, no text.
+prompt: One seamless texture that fills the whole frame, top-down, covered in fine grain, cracks and speckles with natural variation across the whole surface, even light, no objects, no text.
 negative: text, letters, watermark, border, characters
 model: null
