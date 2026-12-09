@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from depthdriver import shared
 from depthdriver.comfy import workflows as comfy_workflows
-from depthdriver.config.host import load_host, who
+from depthdriver.config.host import host_path, load_host, update_host, who
 from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, chain, flow, profiles
 from depthdriver.core.notproven import REVIEW_NOT_PROVEN, VERIFY_NOT_PROVEN, not_proven
@@ -425,6 +425,22 @@ class Backend:
     def setup_for(self, kind: str | None) -> str | None:
         """The workflow an action of this kind uses: the game's [models] pick, else this machine's profile, else the first of that kind."""
         return profiles.pick(kind, self.model_picks(), self.profile)[0]
+
+    # ---- who is recording -----------------------------------------------------------
+    def set_me(self, body: dict) -> dict:
+        """Record the person's name in the host file's [me] name, through the
+        shared writer (`host.update_host`, the one `dd setup` uses), so the
+        studio, the CLI and the MCP server all read the same name. The studio
+        asks for this at the first action that would otherwise record a mark,
+        note or report with no name on it — never silently."""
+        name = str(body.get("name") or "").strip()
+        if not name:
+            raise ApiError(400, "A name is needed — even a short one will do.")
+        if len(name) > 60:
+            raise ApiError(400, "That name is too long — 60 characters at most.")
+        update_host(host_path(), {("me", "name"): name})
+        self.host = load_host()
+        return {"me": who(self.host)}
 
     # ---- marks and the Build list -------------------------------------------------
     def marks(self) -> dict:

@@ -298,6 +298,57 @@ class DidThatWork(unittest.TestCase):
         self.assertEqual(self.w.call("POST", "/status", {"scope": "steps", "key": "hero/body", "state": "working"})[0], 400)
 
 
+class MyName(unittest.TestCase):
+    """POST /me: the studio asks for a name instead of recording by: None (#577)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.host_file = Path(self.tmp.name) / "host.toml"
+        self.env = mock.patch.dict("os.environ", {"DD_HOST_FILE": str(self.host_file)})
+        self.env.start()
+        self.w = Walk(make_api(load_game(self.root), True), "me")
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+        cleanup(self.root)
+
+    def test_no_name_until_one_is_given(self):
+        self.assertIsNone(self.w.info.get("me"))
+        code, out = self.w.call("POST", "/status", {"scope": "workflows", "key": "qwen-int8", "state": "working"})
+        self.assertEqual(code, 200, out)
+        row = self.w.call("GET", "/status")[1]["marks"]["workflows"]["qwen-int8"]
+        self.assertNotIn("by", row)
+
+    def test_setting_the_name_writes_the_host_file_and_signs_from_then_on(self):
+        code, out = self.w.call("POST", "/me", {"name": "  Vira  "})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(out["me"], "Vira")
+        from depthdriver.config.host import load_host, who
+        self.assertEqual(who(load_host()), "Vira")
+        self.assertIn('name = "Vira"', self.host_file.read_text())
+        self.assertEqual(self.w.call("GET", "/info")[1]["me"], "Vira")
+        code, out = self.w.call("POST", "/status", {"scope": "workflows", "key": "qwen-int8", "state": "working"})
+        self.assertEqual(code, 200, out)
+        row = self.w.call("GET", "/status")[1]["marks"]["workflows"]["qwen-int8"]
+        self.assertEqual(row["by"], "Vira")
+
+    def test_setting_the_name_keeps_the_rest_of_the_host_file(self):
+        self.host_file.write_text('[comfy]\nurl = "http://example:1"  # keep me\n\n[me]\nname = ""\n')
+        code, out = self.w.call("POST", "/me", {"name": "Pat"})
+        self.assertEqual(code, 200, out)
+        text = self.host_file.read_text()
+        self.assertIn('url = "http://example:1"  # keep me', text)
+        self.assertIn('name = "Pat"', text)
+
+    def test_a_blank_or_huge_name_is_refused_and_nothing_is_written(self):
+        for body in ({"name": ""}, {"name": "   "}, {}, {"name": "x" * 61}):
+            code, out = self.w.call("POST", "/me", body)
+            self.assertEqual(code, 400, (body, out))
+        self.assertFalse(self.host_file.exists())
+
+
 class KeptPictures(unittest.TestCase):
     def setUp(self):
         self.root = fresh_game()
