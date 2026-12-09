@@ -96,10 +96,18 @@ function artifactView(ref) {
   return h("a", { class: "btn small-btn", href: ref.url, download: "" }, "Download the kept output");
 }
 
+// A record's media sections — what a run was given, what it made, and
+// their failing-run and shared variants — are folds, expanded by
+// default (issue #561): the sections are the evidence a verdict is
+// judged against, so they open showing it, and one tap on the title
+// folds a section away. The live beat's fold preservation keys on the
+// section's title inside its case, so a section a person folded stays
+// folded across redraws.
 function artifactBlock(title, refs) {
   if (!refs || !refs.length) return null;
-  return h("div", { class: "smoke-artifacts" }, h("p", { class: "small" }, title),
-    refs.map((r) => artifactView(r)));
+  return h("details", { class: "details smoke-fold", open: true },
+    h("summary", {}, title),
+    h("div", { class: "smoke-artifacts" }, refs.map((r) => artifactView(r))));
 }
 
 // ---- what it was given: the recorded reference media ---------------------------------
@@ -118,8 +126,10 @@ function inputView(ref) {
 
 function inputsBlock(title, refs) {
   if (!refs || !refs.length) return null;
-  return h("div", { class: "smoke-artifacts" }, h("p", { class: "small" }, title),
-    h("div", { class: "smoke-input-row" }, refs.map((r) => inputView(r))));
+  return h("details", { class: "details smoke-fold", open: true },
+    h("summary", {}, title),
+    h("div", { class: "smoke-artifacts" },
+      h("div", { class: "smoke-input-row" }, refs.map((r) => inputView(r)))));
 }
 
 // ---- what was asked: the recorded request --------------------------------------------
@@ -393,11 +403,28 @@ const BUCKET_TONES = { passed: "ok", failed: "fail", look: "warn", stale: "warn"
   notrun: "unknown", skipped: "unknown", cantrun: "unknown" };
 const bucketTone = (row) => BUCKET_TONES[bucketOf(row)];
 
+// ---- the review queue's two questions (issue #561) -----------------------------------
+// A bucket says what a case IS; the queue asks what it still needs.
+// A case in the failed or needs-a-look buckets still needs eyes
+// unless one of two records says otherwise, both carried on the row
+// from the payload: a person's review of the current run (it has had
+// eyes — it belongs to the Reviewed pool), or the coverage layer's
+// proof boundary (row.proof_failed: the failure is machine-proven and
+// never needed eyes — it stands in the Reviewed pool on that proof).
+// The counts and the verdict line below read these same predicates,
+// so the header's numbers and the bands' contents can never disagree.
+
+const EYES_BUCKETS = ["failed", "look"];
+const needsEyes = (row) => EYES_BUCKETS.includes(bucketOf(row)) && !row.review && !row.proof_failed;
+const inReviewed = (row) => EYES_BUCKETS.includes(bucketOf(row)) && (!!row.review || !!row.proof_failed);
+
 function smokeCounts(rows) {
   const c = { total: rows.length, passed: 0, failed: 0, look: 0, stale: 0,
-    notrun: 0, skipped: 0, cantrun: 0, completed: 0, queued: 0 };
+    notrun: 0, skipped: 0, cantrun: 0, completed: 0, queued: 0, eyes: 0, reviewed: 0 };
   for (const r of rows) {
     c[bucketOf(r)] += 1;
+    if (needsEyes(r)) c.eyes += 1;
+    if (inReviewed(r)) c.reviewed += 1;
     if (r.entry_current && r.entry) c.completed += 1;
     if (OWED_STATES.includes(r.state)) c.queued += 1;
   }
@@ -407,15 +434,15 @@ function smokeCounts(rows) {
 // The verdict line: the page's one-sentence answer, in the design's
 // words (§7.11). Practice is one clause here and nowhere else on the
 // page. "Still to run" is the remainder of the one population — what
-// is neither passing nor needing eyes — so the three numbers always
-// add back to the total the first clause names.
+// is neither passing, nor needing eyes, nor already reviewed — so the
+// numbers always add back to the total the first clause names.
 function verdictText(d, c) {
   const practice = d.simulated ? " Practice — nothing here ran on a PC." : "";
-  const eyes = c.failed + c.look;
-  if (!eyes && !c.stale && !c.notrun && !c.cantrun)
+  if (!c.eyes && !c.failed && !c.stale && !c.notrun && !c.cantrun)
     return `All clear — ${c.passed} of ${c.total} cases passing.${practice}`;
-  const still = c.total - c.passed - eyes;
-  return `Not proven yet — ${c.passed} of ${c.total} passing · ${eyes} need your eyes · ${still} still to run.${practice}`;
+  const still = c.total - c.passed - c.eyes - c.reviewed;
+  const reviewed = c.reviewed ? ` · ${c.reviewed} reviewed` : "";
+  return `Not proven yet — ${c.passed} of ${c.total} passing · ${c.eyes} need your eyes${reviewed} · ${still} still to run.${practice}`;
 }
 
 // The combined bar (§3's aggregate pattern): one track, one
@@ -521,15 +548,27 @@ function rowHead(row, ui, opts = {}) {
     h("span", { class: "row" },
       row.flagged ? badge("needs_look", "Flagged for a look") : null,
       vlBadge(e),
+      row.review ? badge("reviewed") : null,
+      row.proof_failed ? badge("failed", "Proven by the checks") : null,
       badge(row.state)))];
   if (opts.meta) {
     const flagBtn = e && !row.flagged && row.case
       ? h("button", { class: "btn ghost small-btn", onclick: () => ui.onFlag(row.case) }, "Flag for a look")
       : null;
+    // The queue's own acts, on a row that still needs eyes (issue
+    // #561): Skip sends it to the back of the queue without judging
+    // it; Mark reviewed records that it has had a person's eyes and
+    // moves it to the Reviewed pool. One tap each, like the flag.
+    const skipBtn = needsEyes(row) && row.case
+      ? h("button", { class: "btn ghost small-btn", onclick: () => ui.onSkip(row.case) }, "Skip for now")
+      : null;
+    const reviewBtn = needsEyes(row) && row.case
+      ? h("button", { class: "btn ghost small-btn", onclick: () => ui.onReview(row.case) }, "Mark reviewed")
+      : null;
     kids.push(h("div", { class: "row smoke-face-meta" },
       e ? h("span", { class: "small muted" }, `Last run ${when(e.at)}`) : null,
       h("span", { class: "grow" }),
-      flagBtn));
+      skipBtn, reviewBtn, flagBtn));
   }
   return h("div", { class: "smoke-head" }, kids);
 }
@@ -544,6 +583,10 @@ function faceNote(row, skipReasons) {
     return h("p", { class: "small muted" }, skipReasons[row.case]);
   if (row.state === "missing" || row.state === "not-wired")
     return h("p", { class: "small muted" }, STATE_NOTES[row.state]);
+  // A queue skip (not the declared state above): the case was sent to
+  // the back of the review queue, and its face says so where it sits.
+  if (row.skip && needsEyes(row))
+    return h("p", { class: "small muted" }, "Skipped for now — this one sits at the back of the queue.");
   return null;
 }
 
@@ -557,6 +600,16 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
   const detail = [];
   if (RECORD_NOTE_STATES.includes(row.state))
     detail.push(h("p", { class: "small muted" }, STATE_NOTES[row.state]));
+  // The queue's records about this run (issue #561): a proof-failed
+  // case stands in the Reviewed pool on the checks' proof, and a
+  // reviewed case carries who gave it their eyes, and when — both are
+  // part of the run's record, said once, here.
+  if (row.proof_failed)
+    detail.push(h("p", { class: "small" },
+      "The checks proved this failure, so it never queued for eyes — it stands in the Reviewed pool on that proof."));
+  if (row.review)
+    detail.push(h("p", { class: "small muted" },
+      `Reviewed ${when(row.review.at)}${row.review.by ? ` by ${row.review.by}` : ""} — this run has had a person's eyes.`));
   if (e) {
     if (inGroup) {
       // The member's grid cell carries this run's last-run time, its
@@ -903,12 +956,15 @@ function filterChips(c) {
 }
 
 // ---- the review queue: the landing body -----------------------------------------
-// Cases needing eyes first as one list — failed and needs-a-look
-// together — then out of date, then the rest, each band a fold whose
-// summary carries its count. The bands that ask for the reader open;
-// the rest waits folded, so a fresh page (nothing run, nothing owed a
-// look) is the header and one closed fold, not ninety rows announcing
-// their own emptiness (§7.11's fresh state).
+// Cases needing eyes first as one list, then the Reviewed pool —
+// what has had eyes, and what never needed them because the checks
+// proved the failure — then out of date, then the rest, each band a
+// fold whose summary carries its count. The bands that ask for the
+// reader open; the rest waits folded, so a fresh page (nothing run,
+// nothing owed a look) is the header and one closed fold, not ninety
+// rows announcing their own emptiness (§7.11's fresh state). Inside
+// the eyes band, skipped cases sit at the bottom, in the order they
+// were skipped — the last skipped sits last (issue #561).
 function queueBand(key, label, rows, skipReasons, ui, open) {
   if (!rows.length) return null;
   return h("details", { class: "card smoke-band", "data-group": `queue:${key}`, open: open || undefined },
@@ -918,8 +974,13 @@ function queueBand(key, label, rows, skipReasons, ui, open) {
 
 function queueBody(rows, skipReasons, ui) {
   const inBand = (r, bs) => bs.includes(bucketOf(r));
+  const eyes = rows.filter(needsEyes);
+  const eyesOrdered = [...eyes.filter((r) => !r.skip),
+    ...eyes.filter((r) => r.skip)
+      .sort((a, b) => String(a.skip.at).localeCompare(String(b.skip.at)))];
   return [
-    queueBand("eyes", "Needs your eyes", rows.filter((r) => inBand(r, ["failed", "look"])), skipReasons, ui, true),
+    queueBand("eyes", "Needs your eyes", eyesOrdered, skipReasons, ui, true),
+    queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
     queueBand("rest", "Everything else", rows.filter((r) => !inBand(r, ["failed", "look", "stale"])), skipReasons, ui, false),
   ];
@@ -1012,7 +1073,23 @@ export async function smoke() {
       if (box) box.focus({ preventScroll: true });
     }
   };
-  const ui = { onNotes: updateCase, onFlag: flagCase };
+  // The queue's acts move a case between bands (Skip reorders it,
+  // Mark reviewed moves it to the Reviewed pool), so they redraw the
+  // whole page through the live beat's path — the reader's place is
+  // carried across it like any other update.
+  const skipCase = async (caseId) => {
+    const res = await post("/smoke/skip", { case: caseId });
+    if (!res.ok) return showError(res);
+    toast("Skipped — moved to the back of the queue");
+    liveRefresh();
+  };
+  const reviewCase = async (caseId) => {
+    const res = await post("/smoke/review", { case: caseId });
+    if (!res.ok) return showError(res);
+    toast("Marked reviewed");
+    liveRefresh();
+  };
+  const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase };
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's
