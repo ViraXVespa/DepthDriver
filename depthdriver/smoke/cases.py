@@ -247,7 +247,7 @@ MULTI_REF_PROMPT = ("The standing figure from the first reference picture, with 
 # give: review asks REVIEW_ASK; mesh, refine and denoise take no text
 # prompt at all (their saved workflows have no prompt input).
 _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
-             "multi-ref-still": (MULTI_REF_PROMPT, STILL_NEGATIVE),
+             "multi-ref-still": (MULTI_REF_PROMPT, None),
              "edit": (EDIT_PROMPT, None),
              "inpaint": (INPAINT_PROMPT, None),
              "wang-tile": (WANG_PROMPT, None),
@@ -847,6 +847,25 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # no negative of their own the recipe's does not ride along.
         # Declared here, in the definition, so the changed composition
         # stales the two texture cases once and they re-run under it.
+        run["solo"] = True
+    if kind == "multi-ref-still":
+        # A multi-reference case's ask is an arrangement, not an item
+        # ask: the standing figure from the first reference with the
+        # second reference's four named shapes arranged around it —
+        # five subjects by design. The still-life lock the still cases
+        # keep ("one clear subject … One object, centered, plain
+        # background") contradicts it word for word — its "plain
+        # background" even stands in front of the ask's own specified
+        # magenta ground — and the still negative the kind used to
+        # carry negates "extra subject" and "collage" against the very
+        # arrangement the positive asks for (issue #625, the smoke
+        # prompt audit — the #572 family #596 fixed for edits, #623
+        # for the texture kinds). So this ask travels alone too: the
+        # prompt stands as written, and the kind carries no negative
+        # of its own (see _KIND_ASK above), so the still negative —
+        # which stays the still kind's alone — no longer rides along.
+        # Declared here, in the definition, so the changed composition
+        # stales the two multi-ref cases once and they re-run under it.
         run["solo"] = True
     # The skip is not part of the fingerprint: it is scheduling state (whether
     # the case runs, and why not), not part of what the case tests — the rest

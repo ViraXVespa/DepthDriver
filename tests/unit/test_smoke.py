@@ -585,12 +585,13 @@ class DerivationTests(unittest.TestCase):
         # The declaration itself: every edit case carries it — it is
         # part of the definition, so the edit cases' fingerprints moved
         # and they re-run under it. The texture kinds (tile, wang-tile)
-        # carry it too, under their own test below (issue #623); no
-        # other workflow case does.
+        # carry it too, under their own test below (issue #623), and so
+        # does the multi-ref-still kind (issue #625); no other workflow
+        # case does.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
-            if case.run["driver_kind"] in ("edit", "tile", "wang-tile"):
+            if case.run["driver_kind"] in ("edit", "tile", "wang-tile", "multi-ref-still"):
                 self.assertIs(case.run.get("solo"), True, case.id)
             else:
                 self.assertNotIn("solo", case.run, case.id)
@@ -700,6 +701,75 @@ class DerivationTests(unittest.TestCase):
             # An item case's composition is unchanged: the game's lock
             # and the item extension still stand in front of the
             # canonical still ask, with its negative intact.
+            still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
+            self.assertTrue(still.composed["prompt"].startswith(
+                "Game art, one clear subject"), still.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          still.composed["prompt"])
+            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                            still.composed["prompt"])
+            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_multi_ref_cases_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each multi-reference case's run actually
+        sends (issue #625, the smoke prompt audit — the #572 family):
+        the multi-ref stills run composed as type `item`, so the
+        still-life lock ("one clear subject … One object, centered,
+        plain background") was stacked in front of an ask that arranges
+        five subjects by design — the standing figure from the first
+        reference with the second reference's four named shapes around
+        it — and the still negative the kind carried negated "extra
+        subject" and "collage" against the arrangement the positive
+        asks for (the lock's "plain background" even stood in front of
+        the ask's own magenta ground). An arrangement ask is not an
+        item ask, so it travels alone the way the edit and texture
+        asks do; the still cases keep the lock and their negative —
+        one clear subject is their point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            for cid in ("workflow:klein-base-4b", "workflow:krea2-turbo"):
+                case = self.by_id[cid]
+                self.assertIs(case.run.get("solo"), True, cid)
+                # The kind carries no negative of its own any more:
+                # the still negative was the contradiction's other
+                # half, and it stays the still kind's alone.
+                self.assertNotIn("negative", case.run, cid)
+                plan = planned(case)
+                # The final prompt is the case's ask, exactly: no style
+                # lock in front of it, no one-object instruction
+                # anywhere in it, and the words that reached the filled
+                # workflow are the ask unchanged.
+                self.assertEqual(plan.composed["prompt"], cases_mod.MULTI_REF_PROMPT, cid)
+                self.assertNotIn("One object", plan.composed["prompt"], cid)
+                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                self.assertEqual(plan.sent.get("prompt"), cases_mod.MULTI_REF_PROMPT, cid)
+                # No negative travels: "extra subject" and "collage"
+                # no longer negate the figure-plus-four-shapes
+                # arrangement the ask asks for.
+                self.assertEqual(plan.composed["negative"], "", cid)
+                self.assertNotIn("extra subject", plan.composed["negative"], cid)
+                self.assertNotIn("collage", plan.composed["negative"], cid)
+            # An ordinary still case's composition is unchanged: the
+            # game's lock and the item extension still stand in front
+            # of the canonical still ask, with the still negative
+            # intact alongside it.
             still = planned(self.by_id["workflow:qwen-int8"])
             self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
             self.assertTrue(still.composed["prompt"].startswith(
