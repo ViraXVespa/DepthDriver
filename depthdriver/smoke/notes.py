@@ -283,7 +283,7 @@ def skip_of(doc: dict, case_id: str, entry: dict | None) -> dict | None:
 # like a review or a skip: a later run is a new result, and it queues
 # for eyes afresh, unparked, whatever was attached to the old one.
 
-def _clean_issue_number(number: object) -> int:
+def clean_issue_number(number: object) -> int:
     if isinstance(number, bool):
         raise ValueError("give the issue's number")
     try:
@@ -303,7 +303,7 @@ def attach_issue(doc: dict, case_id: str, number: object, *, title: str | None =
     is history and is replaced, as a review replaces). Attaching an
     issue that is already attached only fills in its title, where a
     new one is given — the first attach's stamp stands."""
-    number = _clean_issue_number(number)
+    number = clean_issue_number(number)
     title = (title or "").strip() or None
     if title is not None and len(title) > MAX_TEXT:
         raise ValueError(f"an issue title is at most {MAX_TEXT} characters")
@@ -327,7 +327,7 @@ def detach_issue(doc: dict, case_id: str, number: object) -> dict | None:
     record goes with it, park and all, and the case is simply a queue
     case again (issue #622: detaching the last issue returns the item
     to the active queue)."""
-    number = _clean_issue_number(number)
+    number = clean_issue_number(number)
     record = (doc.get("known") or {}).get(case_id)
     if record is None:
         raise ValueError("no issues are attached to this case")
