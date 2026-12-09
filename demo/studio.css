@@ -194,6 +194,10 @@ input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; }
 /* Previews follow the active style pack: a crisp pack draws pixels hard, otherwise smooth. */
 body.preview-crisp .thumb img, body.preview-crisp .big-img, body.preview-crisp .compare img { image-rendering: pixelated; }
 .viewer { position: relative; width: 100%; aspect-ratio: 1; max-height: 62vh; border-radius: 10px; overflow: hidden; background: #0f0d13; touch-action: none; }
+/* One shared stage (issue #708): the canvas cluster moves into the one
+   viewer being looked at; every other viewer is its labelled face. */
+.viewer .stage { width: 100%; height: 100%; }
+.viewer .viewer-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .viewer canvas { width: 100%; height: 100%; display: block; }
 .viewer .hud { position: absolute; left: 8px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
 .viewer .hud-r { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; }

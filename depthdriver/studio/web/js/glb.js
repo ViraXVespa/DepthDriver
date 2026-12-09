@@ -1,5 +1,16 @@
 // Minimal GLB viewer (no library): triangles, node transforms, base color factor/texture, orbit and pinch.
 // Enough to judge a 3D model on a phone. Draco/meshopt-compressed files are reported, not drawn.
+//
+// One shared stage serves every mesh on the page (issue #708): a page
+// used to grow a fresh WebGL context per mesh it opened and never let
+// one go, and a review queue full of multi-megabyte models froze the
+// phone outright. Now each viewer() is a lightweight stand-in holding
+// no model data; the single canvas/context/program moves into the
+// stand-in that claims it — opened, tapped, or scrolled into view —
+// and claiming releases the previous model's buffers and parsed
+// arrays. A page can hold a hundred stand-ins; exactly one context
+// and one loaded model ever exist. Frames are drawn when the model is
+// claimed, moved or resized — never in a perpetual loop.
 import { h } from "./ui.js";
 
 const COMP = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
@@ -24,11 +35,17 @@ function parseGlb(buf) {
 function readAccessor(g, bin, index) {
   const acc = g.accessors[index];
   const n = SIZE[acc.type], count = acc.count, Arr = COMP[acc.componentType];
-  const out = new Float32Array(count * n);
-  if (acc.bufferView === undefined) return { data: out, n, count };
+  if (acc.bufferView === undefined) return { data: new Float32Array(count * n), n, count };
   const bv = g.bufferViews[acc.bufferView];
   const base = (bv.byteOffset || 0) + (acc.byteOffset || 0);
   const stride = bv.byteStride || n * Arr.BYTES_PER_ELEMENT;
+  // Fast path: a tightly packed, unnormalized accessor is a typed-array
+  // view over the chunk — the old per-scalar DataView loop spent
+  // seconds of main thread on a dense mesh before a frame could draw.
+  if (!acc.normalized && stride === n * Arr.BYTES_PER_ELEMENT && base % Arr.BYTES_PER_ELEMENT === 0) {
+    return { data: new Arr(bin, base, count * n), n, count };
+  }
+  const out = new Float32Array(count * n);
   const dv = new DataView(bin);
   const getters = { 5120: "getInt8", 5121: "getUint8", 5122: "getInt16", 5123: "getUint16", 5125: "getUint32", 5126: "getFloat32" };
   const fn = getters[acc.componentType], scale = acc.normalized ? NORM[acc.componentType] : 0;
@@ -103,13 +120,8 @@ async function buildScene(buf) {
   const used = (g.extensionsRequired || []).filter((e) => /draco|meshopt|quantiz/i.test(e));
   if (used.length) throw new Error("compressed GLB (" + used.join(", ") + ") is not supported by this viewer");
   const items = [];
-  const scene = g.scenes ? g.scenes[g.scene || 0] : { nodes: (g.nodes || []).map((_, i) => i) };
-  const walk = async (ni, parent) => {
-    const node = g.nodes[ni];
-    const m = mul(parent, trs(node));
-    if (node.mesh !== undefined) {
-      for (const prim of g.meshes[node.mesh].primitives) {
-        if (prim.mode !== undefined && prim.mode !== 4) continue;
+  const addPrim = async (prim, m) => {
+        if (prim.mode !== undefined && prim.mode !== 4) return;
         const pos = readAccessor(g, bin, prim.attributes.POSITION);
         const nrm = prim.attributes.NORMAL !== undefined ? readAccessor(g, bin, prim.attributes.NORMAL) : null;
         const uv = prim.attributes.TEXCOORD_0 !== undefined ? readAccessor(g, bin, prim.attributes.TEXCOORD_0) : null;
@@ -144,11 +156,25 @@ async function buildScene(buf) {
         let C = null;
         if (col) { C = new Float32Array(pos.count * 4); for (let i = 0; i < pos.count; i++) for (let k = 0; k < 4; k++) C[i * 4 + k] = k < col.n ? col.data[i * col.n + k] : 1; }
         items.push({ P, N, UV: uv ? uv.data : null, C, idx, color: pbr.baseColorFactor || [0.8, 0.8, 0.8, 1], image });
-      }
+  };
+  const scene = g.scenes ? g.scenes[g.scene || 0] : { nodes: (g.nodes || []).map((_, i) => i) };
+  const walk = async (ni, parent) => {
+    const node = g.nodes[ni];
+    const m = mul(parent, trs(node));
+    if (node.mesh !== undefined) {
+      for (const prim of g.meshes[node.mesh].primitives) await addPrim(prim, m);
     }
     for (const c of node.children || []) await walk(c, m);
   };
   for (const ni of scene.nodes || []) await walk(ni, ident());
+  if (!items.length && !(g.nodes && g.nodes.length)) {
+    // No scene graph at all (DepthDriver's own GLB writer makes these):
+    // draw every mesh in the file, untransformed — the same reading
+    // depthdriver.mesh.glb.load gives such a file.
+    for (const mesh of g.meshes || []) {
+      for (const prim of mesh.primitives) await addPrim(prim, ident());
+    }
+  }
   if (!items.length) throw new Error("GLB has no triangle mesh");
   return { items, generator: (g.asset && g.asset.generator) || "" };
 }
@@ -162,106 +188,258 @@ void main(){ vec4 base=uColor*vC; if(uHasTex>0.5) base*=texture2D(uTex,vUV);
  vec3 n=normalize(vN); float d=max(dot(n,normalize(uLight)),0.0); float hemi=0.5+0.5*n.y;
  vec3 c = uLit>0.5 ? base.rgb*(0.35+0.25*hemi+0.6*d) : base.rgb; gl_FragColor=vec4(c,1.0); }`;
 
-// The viewer shows the model and nothing else: its measurements (verts, tris,
-// height) are reported through onStats so the page can keep them in Details,
-// off the artwork.
-export function viewer(url, onStats) {
+// ---- the shared stage ------------------------------------------------------
+// One canvas, one context, one program for the whole page. The stage's
+// cluster (canvas + hud + chips) is a single DOM node that moves into
+// whichever stand-in currently holds it; every other stand-in shows
+// its face. A stand-in's angle and lit choice are kept on the stand-in
+// itself, so swapping away and back restores the view a person left.
+
+const stage = {
+  cluster: null, canvas: null, hud: null, gl: null, prog: null, A: null, loc: null,
+  u32: false, failed: "", owner: null, url: "", draws: [], center: [0, 0, 0],
+  radius: 1, view: null, token: 0, stats: "",
+};
+const freshView = () => ({ yaw: 0.6, pitch: 0.15, dist: 3, lit: true });
+const fetches = new Map();  // url -> Promise<ArrayBuffer>, last few only
+
+function fetchBuf(url) {
+  if (fetches.has(url)) return fetches.get(url);
+  const p = (async () => {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.arrayBuffer();
+  })();
+  fetches.set(url, p);
+  if (fetches.size > 3) fetches.delete(fetches.keys().next().value);
+  p.catch(() => { if (fetches.get(url) === p) fetches.delete(url); });
+  return p;
+}
+
+function ensureStage() {
+  if (stage.cluster || stage.failed) return;
   const canvas = h("canvas");
   const hud = h("div", { class: "hud", text: "Loading mesh..." });
-  let lit = true;
-  const litBtn = h("button", { class: "chip", onclick: () => { lit = !lit; litBtn.textContent = lit ? "Lit" : "Flat"; draw(); } }, "Lit");
-  const resetBtn = h("button", { class: "chip", onclick: () => { reset(); draw(); } }, "Reset");
-  const wrap = h("div", { class: "viewer" }, canvas, hud, h("div", { class: "hud-r" }, litBtn, resetBtn));
+  const litBtn = h("button", { class: "chip", onclick: () => { if (stage.view) { stage.view.lit = !stage.view.lit; litBtn.textContent = stage.view.lit ? "Lit" : "Flat"; drawStage(); } } }, "Lit");
+  const resetBtn = h("button", { class: "chip", onclick: () => { resetStageView(); drawStage(); } }, "Reset");
+  const cluster = h("div", { class: "stage" }, canvas, hud, h("div", { class: "hud-r" }, litBtn, resetBtn));
   const gl = canvas.getContext("webgl", { antialias: true });
-  if (!gl) { hud.textContent = "WebGL is not available in this browser."; return wrap; }
-  const u32 = gl.getExtension("OES_element_index_uint");
+  if (!gl) { stage.failed = "WebGL is not available in this browser."; return; }
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
-  const loc = (n) => gl.getUniformLocation(prog, n);
-  const A = { P: gl.getAttribLocation(prog, "aP"), N: gl.getAttribLocation(prog, "aN"), UV: gl.getAttribLocation(prog, "aUV"), C: gl.getAttribLocation(prog, "aC") };
-  let draws = [], center = [0, 0, 0], radius = 1, yaw = 0.6, pitch = 0.15, dist = 3, stats = "";
+  Object.assign(stage, { cluster, canvas, hud, gl, prog, litBtn,
+    u32: !!gl.getExtension("OES_element_index_uint"),
+    A: { P: gl.getAttribLocation(prog, "aP"), N: gl.getAttribLocation(prog, "aN"), UV: gl.getAttribLocation(prog, "aUV"), C: gl.getAttribLocation(prog, "aC") },
+    loc: (n) => gl.getUniformLocation(prog, n) });
 
-  const reset = () => { yaw = 0.6; pitch = 0.15; dist = radius * 2.6; };
-  function draw() {
-    if (!draws.length) return;
-    const w = canvas.clientWidth * devicePixelRatio | 0, hgt = canvas.clientHeight * devicePixelRatio | 0;
-    if (canvas.width !== w || canvas.height !== hgt) { canvas.width = w; canvas.height = hgt; }
-    gl.viewport(0, 0, w, hgt);
-    gl.clearColor(0.06, 0.05, 0.075, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST);
-    gl.useProgram(prog);
-    const eye = [center[0] + dist * Math.cos(pitch) * Math.sin(yaw), center[1] + dist * Math.sin(pitch), center[2] + dist * Math.cos(pitch) * Math.cos(yaw)];
-    const mvp = mul(perspective(0.8, w / Math.max(1, hgt), radius * 0.01, radius * 20), lookAt(eye, center, [0, 1, 0]));
-    gl.uniformMatrix4fv(loc("uMVP"), false, new Float32Array(mvp));
-    gl.uniform1f(loc("uLit"), lit ? 1 : 0);
-    gl.uniform3f(loc("uLight"), eye[0] - center[0] + radius, eye[1] - center[1] + radius * 2, eye[2] - center[2]);
-    for (const d of draws) {
-      const bind = (a, buf, n) => { if (a < 0) return; if (buf) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, n, gl.FLOAT, false, 0, 0); } else gl.disableVertexAttribArray(a); };
-      bind(A.P, d.p, 3); bind(A.N, d.n, 3); bind(A.UV, d.uv, 2); bind(A.C, d.c, 4);
-      if (!d.uv && A.UV >= 0) gl.vertexAttrib2f(A.UV, 0, 0);
-      if (!d.c && A.C >= 0) gl.vertexAttrib4f(A.C, 1, 1, 1, 1);
-      gl.uniform4fv(loc("uColor"), d.color);
-      gl.uniform1f(loc("uHasTex"), d.tex ? 1 : 0);
-      if (d.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.uniform1i(loc("uTex"), 0); }
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.i);
-      gl.drawElements(gl.TRIANGLES, d.count, d.type, 0);
-    }
-  }
-
-  // Orbit with one finger, pinch or wheel to zoom.
+  // Orbit with one finger, pinch or wheel to zoom — on the one canvas.
   const pts = new Map(); let pinch = 0;
   canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
   canvas.addEventListener("pointermove", (e) => {
-    if (!pts.has(e.pointerId)) return;
+    if (!pts.has(e.pointerId) || !stage.view) return;
     const [px, py] = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 1) { yaw -= (e.clientX - px) * 0.01; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - py) * 0.01)); }
+    if (pts.size === 1) { stage.view.yaw -= (e.clientX - px) * 0.01; stage.view.pitch = Math.max(-1.5, Math.min(1.5, stage.view.pitch + (e.clientY - py) * 0.01)); }
     else if (pts.size === 2) {
       const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (pinch) dist = Math.max(radius * 0.3, Math.min(radius * 10, dist * pinch / d)); pinch = d;
+      if (pinch) stage.view.dist = Math.max(stage.radius * 0.3, Math.min(stage.radius * 10, stage.view.dist * pinch / d)); pinch = d;
     }
-    draw();
+    drawStage();
   });
   const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
   canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
-  canvas.addEventListener("wheel", (e) => { e.preventDefault(); dist = Math.max(radius * 0.3, Math.min(radius * 10, dist * (e.deltaY > 0 ? 1.1 : 0.9))); draw(); }, { passive: false });
-  canvas.addEventListener("dblclick", () => { reset(); draw(); });
-  new ResizeObserver(() => draw()).observe(wrap);
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); if (stage.view) { stage.view.dist = Math.max(stage.radius * 0.3, Math.min(stage.radius * 10, stage.view.dist * (e.deltaY > 0 ? 1.1 : 0.9))); drawStage(); } }, { passive: false });
+  canvas.addEventListener("dblclick", () => { resetStageView(); drawStage(); });
+  new ResizeObserver(() => drawStage()).observe(cluster);
+}
 
-  (async () => {
-    try {
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const { items, generator } = await buildScene(await res.arrayBuffer());
-      let min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], verts = 0, tris = 0;
-      for (const it of items) {
-        for (let i = 0; i < it.P.length; i += 3) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], it.P[i + k]); max[k] = Math.max(max[k], it.P[i + k]); }
-        verts += it.P.length / 3; tris += it.idx.length / 3;
-        const buf = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
-        const big = it.P.length / 3 > 65535;
-        if (big && !u32) throw new Error("mesh needs 32-bit indices, which this browser lacks");
-        const d = { p: buf(it.P), n: buf(it.N), uv: it.UV ? buf(it.UV) : null, c: it.C ? buf(it.C) : null, color: it.color, count: it.idx.length,
-          i: buf(big ? it.idx : Uint16Array.from(it.idx), gl.ELEMENT_ARRAY_BUFFER), type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, tex: null };
-        if (it.image) {
-          d.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, d.tex);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, it.image);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        }
-        draws.push(d);
+function resetStageView() {
+  if (!stage.view) stage.view = freshView();
+  stage.view.yaw = 0.6; stage.view.pitch = 0.15; stage.view.dist = stage.radius * 2.6;
+}
+
+function freeModel() {
+  const gl = stage.gl;
+  if (gl) for (const d of stage.draws) {
+    for (const b of [d.p, d.n, d.uv, d.c, d.i]) if (b) gl.deleteBuffer(b);
+    if (d.tex) gl.deleteTexture(d.tex);
+  }
+  stage.draws = [];
+  stage.url = "";
+  stage.stats = "";
+}
+
+function drawStage() {
+  const { gl, canvas } = stage;
+  if (!gl || !stage.draws.length || !stage.view || !canvas.isConnected) return;
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.round(canvas.clientWidth * ratio), hgt = Math.round(canvas.clientHeight * ratio);
+  if (!w || !hgt) return;
+  if (canvas.width !== w || canvas.height !== hgt) { canvas.width = w; canvas.height = hgt; }
+  const view = stage.view, center = stage.center, radius = stage.radius;
+  gl.viewport(0, 0, w, hgt);
+  gl.clearColor(0.06, 0.05, 0.075, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.useProgram(stage.prog);
+  const eye = [center[0] + view.dist * Math.cos(view.pitch) * Math.sin(view.yaw), center[1] + view.dist * Math.sin(view.pitch), center[2] + view.dist * Math.cos(view.pitch) * Math.cos(view.yaw)];
+  const mvp = mul(perspective(0.8, w / Math.max(1, hgt), radius * 0.01, radius * 20), lookAt(eye, center, [0, 1, 0]));
+  gl.uniformMatrix4fv(stage.loc("uMVP"), false, new Float32Array(mvp));
+  gl.uniform1f(stage.loc("uLit"), view.lit ? 1 : 0);
+  gl.uniform3f(stage.loc("uLight"), eye[0] - center[0] + radius, eye[1] - center[1] + radius * 2, eye[2] - center[2]);
+  const A = stage.A;
+  for (const d of stage.draws) {
+    const bind = (a, buf, n) => { if (a < 0) return; if (buf) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, n, gl.FLOAT, false, 0, 0); } else gl.disableVertexAttribArray(a); };
+    bind(A.P, d.p, 3); bind(A.N, d.n, 3); bind(A.UV, d.uv, 2); bind(A.C, d.c, 4);
+    if (!d.uv && A.UV >= 0) gl.vertexAttrib2f(A.UV, 0, 0);
+    if (!d.c && A.C >= 0) gl.vertexAttrib4f(A.C, 1, 1, 1, 1);
+    gl.uniform4fv(stage.loc("uColor"), d.color);
+    gl.uniform1f(stage.loc("uHasTex"), d.tex ? 1 : 0);
+    if (d.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.uniform1i(stage.loc("uTex"), 0); }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.i);
+    gl.drawElements(gl.TRIANGLES, d.count, d.type, 0);
+  }
+}
+
+async function loadIntoStage(el) {
+  const gl = stage.gl, token = ++stage.token;
+  const url = el._mesh.url;
+  stage.hud.textContent = "Loading mesh...";
+  try {
+    const { items, generator } = await buildScene(await fetchBuf(url));
+    if (token !== stage.token || stage.owner !== el) return;  // superseded while loading
+    let min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], verts = 0, tris = 0;
+    for (const it of items) {
+      for (let i = 0; i < it.P.length; i += 3) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], it.P[i + k]); max[k] = Math.max(max[k], it.P[i + k]); }
+      verts += it.P.length / 3; tris += it.idx.length / 3;
+      const buf = (data, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+      const big = it.P.length / 3 > 65535;
+      if (big && !stage.u32) throw new Error("mesh needs 32-bit indices, which this browser lacks");
+      const d = { p: buf(it.P), n: buf(it.N), uv: it.UV ? buf(it.UV) : null, c: it.C ? buf(it.C) : null, color: it.color, count: it.idx.length,
+        i: buf(big ? it.idx : Uint16Array.from(it.idx), gl.ELEMENT_ARRAY_BUFFER), type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, tex: null };
+      if (it.image) {
+        d.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, d.tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, it.image);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       }
-      center = [0, 1, 2].map((k) => (min[k] + max[k]) / 2);
-      radius = Math.max(1e-3, Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2);
-      reset();
-      stats = `${verts.toLocaleString()} verts - ${tris.toLocaleString()} tris - height ${(max[1] - min[1]).toFixed(3)}` + (/SIMULATED/.test(generator) ? " - SIMULATED" : "");
-      if (onStats) onStats(stats);
-      hud.textContent = "";
-      wrap.dataset.loaded = "1";
-      draw();
-    } catch (e) {
-      hud.textContent = "Could not show this mesh: " + e.message;
-      wrap.dataset.error = e.message;
+      stage.draws.push(d);
     }
-  })();
-  return wrap;
+    stage.center = [0, 1, 2].map((k) => (min[k] + max[k]) / 2);
+    stage.radius = Math.max(1e-3, Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2);
+    stage.url = url;
+    if (!el._mesh.view) { el._mesh.view = freshView(); el._mesh.view.dist = stage.radius * 2.6; }
+    stage.view = el._mesh.view;
+    stage.litBtn.textContent = stage.view.lit ? "Lit" : "Flat";
+    const stats = `${verts.toLocaleString()} verts - ${tris.toLocaleString()} tris - height ${(max[1] - min[1]).toFixed(3)}` + (/SIMULATED/.test(generator) ? " - SIMULATED" : "");
+    stage.stats = stats;
+    el._mesh.stats = stats;
+    if (el._mesh.onStats) el._mesh.onStats(stats);
+    stage.hud.textContent = "";
+    el.dataset.loaded = "1";
+    drawStage();
+  } catch (e) {
+    if (token !== stage.token || stage.owner !== el) return;
+    stage.hud.textContent = "Could not show this mesh: " + e.message;
+    el.dataset.error = e.message;
+  }
+}
+
+function claim(el) {
+  ensureStage();
+  if (stage.failed) { el._mesh.face.textContent = stage.failed; return; }
+  if (stage.owner === el) { drawStage(); return; }
+  // An owner the page has since re-rendered away can never release
+  // the stage itself — its element is disconnected and the observer
+  // has stopped reporting it. Drop its model where it stands, or
+  // every stand-in would wait on a ghost forever.
+  if (stage.owner && !stage.owner.isConnected) {
+    stage.owner = null;
+    stage.view = null;
+    stage.token++;
+    freeModel();
+    if (stage.cluster && stage.cluster.parentNode) stage.cluster.remove();
+  }
+  releaseStage(false);
+  stage.owner = el;
+  el._mesh.face.style.display = "none";
+  el.append(stage.cluster);
+  if (stage.url && stage.url === el._mesh.url && stage.draws.length) {
+    if (!el._mesh.view) { el._mesh.view = freshView(); el._mesh.view.dist = stage.radius * 2.6; }
+    stage.view = el._mesh.view;
+    stage.litBtn.textContent = stage.view.lit ? "Lit" : "Flat";
+    if (!el._mesh.stats && stage.stats) { el._mesh.stats = stage.stats; if (el._mesh.onStats) el._mesh.onStats(stage.stats); }
+    el.dataset.loaded = "1";
+    drawStage();
+  } else {
+    freeModel();
+    stage.view = el._mesh.view || null;
+    loadIntoStage(el);
+  }
+}
+
+// The stand-ins currently in view, most recently arrived last. When
+// the stage frees up it is offered to the one a person is looking at
+// now — without this, a stand-in that scrolled in while the stage was
+// owned would wait forever: the observer only speaks on changes.
+const inView = new Set();
+
+function offerStage() {
+  if (stage.owner || stage.failed) return;
+  for (const el of [...inView].reverse()) {
+    if (el.isConnected && el._mesh) { claim(el); return; }
+  }
+}
+
+function releaseStage(offer = true) {
+  const el = stage.owner;
+  if (!el) return;
+  if (stage.view) el._mesh.view = stage.view;
+  stage.owner = null;
+  stage.view = null;
+  stage.token++;  // a load still in flight for the old owner is stale now
+  freeModel();
+  if (stage.cluster && stage.cluster.parentNode) stage.cluster.remove();
+  el._mesh.face.style.display = "";
+  el._mesh.face.textContent = el._mesh.stats ? el._mesh.stats + " — tap to look again" : "Tap to look at the mesh";
+  if (offer) offerStage();
+}
+
+const visibility = new IntersectionObserver((entries) => {
+  for (const en of entries) {
+    const el = en.target;
+    if (en.isIntersecting) {
+      inView.delete(el);
+      inView.add(el);
+      // A stand-in claims the stage when it scrolls into view and the
+      // stage is free, or is already its own — never by stealing it
+      // from another mesh a person is looking at; a tap claims then.
+      // A disconnected owner counts as free (see claim).
+      if (!stage.owner || !stage.owner.isConnected || stage.owner === el) claim(el);
+    } else {
+      inView.delete(el);
+      if (stage.owner === el) releaseStage();
+    }
+  }
+}, { threshold: 0.05 });
+
+// The viewer shows the model and nothing else: its measurements (verts, tris,
+// height) are reported through onStats so the page can keep them in Details,
+// off the artwork. The element itself is a stand-in: until it holds the
+// shared stage it is a labelled face, and it holds no model data.
+export function viewer(url, onStats) {
+  const face = h("div", { class: "viewer-face", text: "Tap to look at the mesh" });
+  const el = h("div", { class: "viewer" }, face);
+  el._mesh = { url, onStats, face, stats: "", view: null };
+  face.addEventListener("click", () => claim(el));
+  el.addEventListener("pointerdown", () => { if (stage.owner !== el) claim(el); }, true);
+  visibility.observe(el);
+  return el;
+}
+
+// Opening a mesh's fold is the clearest "show me this one" there is:
+// the page calls this when a fold opens, and the stage moves to the
+// fold's stand-in even if another mesh is still on screen — a scroll
+// past never opens a fold, so nothing is stolen by passing traffic.
+export function present(el) {
+  if (el && el._mesh) claim(el);
 }
