@@ -496,6 +496,27 @@ ul.notes li.resolved { opacity: 0.62; }
   .steps-groups .stage-group { flex: 1 1 0; min-width: 0; }
 }
 
+/* Verify (rebuild slice 5, design §7.12). The header is one line and its
+   bar: the marked share of the one population, filled with the
+   done-and-good colour — never the brand gradient, which is the maker's
+   mark, not a state. Group summaries carry the same single-proportion
+   fill, small; on desktop the groups stand in two columns while the
+   search and the header line span both. */
+.bar.marked > div { background: var(--ok); }
+.verify-reports { margin: 0 2px 12px; }
+.verify-limits { margin: 0 2px 12px; color: var(--ink-2); }
+.verify-search { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
+.verify-search label.field { flex: 1; min-width: 0; margin: 0; }
+.verify-count { font-size: 13px; color: var(--ink-2); white-space: nowrap; padding-bottom: 13px; }
+.verify-group > summary .g-name { flex: 1; min-width: 0; }
+.bar.mini { display: block; width: 72px; height: 6px; flex: none; margin-left: 10px; }
+.bar.mini > span { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+.verify-groups { display: grid; gap: 12px; }
+.verify-groups .card { margin-bottom: 0; }
+@media (min-width: 1000px) {
+  .verify-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
 }
