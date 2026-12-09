@@ -2956,7 +2956,13 @@ class AnimationActions(unittest.TestCase):
         res = self._run(backend, "flatanim", {"clip": "play", "frames": 6})
         self.assertTrue(res["ok"], res)
         self.assertEqual(res["frames"], 6)
+        # The result records the strip spec it packed by — the smoke
+        # sheet judge checks the registered sheet against it.
+        self.assertEqual(res["sheet_spec"]["count"], 6)
         folder = backend.wip() / "review" / "hero-play"
+        with Image.open(folder / "down-00.png") as frame0:
+            self.assertEqual(frame0.size,
+                             (res["sheet_spec"]["w"], res["sheet_spec"]["h"]))
         bottoms = set()
         for i in range(6):
             frame_path = folder / f"down-{i:02d}.png"
