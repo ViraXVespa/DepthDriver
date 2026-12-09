@@ -14536,7 +14536,7 @@
           "pictures": [
             "guide"
           ],
-          "prompt": "A standing figure facing the camera, full body, one arm raised and one arm lowered, drawn as one horizontal strip of 4 animation frames of the same subject, side by side in order, evenly spaced, the subject the same size and in the same position in every frame, plain background."
+          "prompt": "A standing figure in a bright red tunic and blue trousers, warm vivid colours, facing the camera, full body, one arm raised and one arm lowered, drawn as one horizontal strip of 4 animation frames of the same subject, side by side in order, evenly spaced, the subject the same size and in the same position in every frame, plain background."
         },
         "case": "workflow:frames-2d",
         "entry": null,
