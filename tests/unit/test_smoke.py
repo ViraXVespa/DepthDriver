@@ -5938,6 +5938,7 @@ class ReviewTests(unittest.TestCase):
             self.assertIn("ONE single body", text, case_id)
             self.assertIn("not four separate", text, case_id)
             self.assertIn("never a face", text, case_id)
+            self.assertIn("pose done right", text, case_id)
             self.assertIn("no face, no features", text, case_id)
 
     def test_a_new_shape_no_flags_with_the_defect_not_the_recitation(self):
