@@ -2207,16 +2207,28 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # leads with its pictures and its working controls — the
             # flag/comment box stands open on the surface — while
             # the full record stands folded away: its fold starts
-            # shut, and the record's contents (the recorded prompt,
-            # the VL review's words) are not rendered on the surface.
+            # shut, and the record's contents (the VL review's words)
+            # are not rendered on the surface. The one record fact
+            # that does stand on the surface is the ask (issue
+            # #691): what the case was asked is the standard the
+            # made picture is judged against, so it stands in plain
+            # sight with the pictures, outside the record's fold —
+            # read here from the held payload, with the fold shut.
             assert item.locator("textarea[data-field='note-new']").is_visible(), \
                 "the flag/comment box does not stand on the judging surface"
             record_fold = item.locator("details.smoke-review-record")
             assert record_fold.count() == 1, "the full record's fold is missing"
             assert record_fold.evaluate("d => d.open") is False, \
                 "the full record starts open in review mode"
+            ask_stand = item.locator(".smoke-ask-stand")
+            assert ask_stand.count() == 1, "the ask does not stand on the judging surface"
+            assert record_fold.locator(".smoke-ask-stand").count() == 0, \
+                "the standing ask is inside the record's fold, not in plain sight"
+            assert ask_stand.is_visible(), "the standing ask is not visible"
+            ask_text = ask_stand.inner_text()
+            assert "What it was asked" in ask_text, ask_text
+            assert "a brass compass" in ask_text, ask_text
             surface_text = item.inner_text()
-            assert "a brass compass" not in surface_text, surface_text
             assert "The compass is square" not in surface_text, surface_text
             other = "workflow:qwen-int8-edit" if first == "workflow:klein-base-4b" \
                 else "workflow:klein-base-4b"
@@ -2548,12 +2560,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         src = td / "made.png"
         Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
 
-        def seed(case_id, verdict, review=None):
+        def seed(case_id, verdict, review=None, prompt="a brass compass"):
             case = cases[case_id]
             fields = smoke_artifacts.keep(case_id, [src], verdict, None,
                                           at="2026-12-07T05:00:00-06:00",
                                           ledger_file=ledger_file)
-            fields["request"] = {"prompt": "a brass compass", "negative": None,
+            fields["request"] = {"prompt": prompt, "negative": None,
                                  "seed": 4242, "size": [512, 512],
                                  "workflow": case.workflows[0], "models": [],
                                  "settings": {}}
@@ -2575,7 +2587,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "answers": {"performed": True, "looks_correct": False, "clear": True},
             "explanation": "The compass is square, not round."})
         entry_b = seed("workflow:qwen-int8-edit", "pass")
-        entry_c = seed("workflow:klein-base-4b-edit", "pass")
+        # The second edit was asked a different thing from the first:
+        # the ask assertions below read the difference (issue #691).
+        entry_c = seed("workflow:klein-base-4b-edit", "pass",
+                       prompt="a silver astrolabe")
         notes_doc = smoke_notes.load(td / "smoke-notes.json")
         smoke_notes.add(notes_doc, "workflow:klein-base-4b",
                         "VL review flagged this result — the reviewing model answered No.",
@@ -2634,6 +2649,31 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "the edit group does not show both members in its grid"
             assert edit_card.locator(".smoke-review-shot img.smoke-img").count() == 2, \
                 "the members' made pictures are not in the group's grid"
+
+            # The ask stands in the grouped arrangement too (issue
+            # #691), from the held payload: the two edits were asked
+            # different things, so no ask stands at their group —
+            # each member stands on its own ask, in its own row, in
+            # plain sight. The still is a group of one, sharing its
+            # ask with itself: the ask stands once, at the group,
+            # and the member does not repeat it.
+            edit = open_group("2 cases")
+            member_asks = edit.locator(".smoke-row .smoke-ask-stand")
+            assert member_asks.count() == 2, \
+                "the edit group's members do not each stand on their own ask"
+            ask_texts = member_asks.all_inner_texts()
+            assert any("a brass compass" in t for t in ask_texts), ask_texts
+            assert any("a silver astrolabe" in t for t in ask_texts), ask_texts
+            assert edit.locator(":scope > .smoke-ask-stand").count() == 0, \
+                "an ask stands at a group whose members were asked different things"
+            solo = open_group("1 case")
+            group_ask = solo.locator(":scope > .smoke-ask-stand")
+            assert group_ask.count() == 1, "the shared ask does not stand at the group"
+            group_ask_text = group_ask.inner_text()
+            assert "What they were all asked" in group_ask_text, group_ask_text
+            assert "a brass compass" in group_ask_text, group_ask_text
+            assert solo.locator(".smoke-row .smoke-ask-stand").count() == 0, \
+                "the member repeats an ask the group already stands"
 
             # The same words on the whole edit group: each member's
             # own record gains a note carrying the words and naming

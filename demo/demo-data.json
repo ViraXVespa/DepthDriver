@@ -14076,7 +14076,7 @@
         "ask": {
           "mask": null,
           "mesh": null,
-          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "negative": "scenery, text, letters, watermark, border, frame, blurry",
           "pictures": [
             "card"
           ],
@@ -14126,7 +14126,7 @@
         "ask": {
           "mask": null,
           "mesh": null,
-          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "negative": "scenery, text, letters, watermark, border, frame, blurry",
           "pictures": [
             "card"
           ],
@@ -14151,7 +14151,7 @@
         "ask": {
           "mask": null,
           "mesh": null,
-          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "negative": "scenery, text, letters, watermark, border, frame, blurry",
           "pictures": [
             "card"
           ],
