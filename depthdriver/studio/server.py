@@ -125,6 +125,17 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self._raw(200, mimetypes.guess_type(path.name)[0] or "application/octet-stream", path.read_bytes())
 
+    def _smoke_preview(self) -> None:
+        q = parse_qs(urlparse(self.path).query)
+        try:
+            path = self.api.b.resolve_smoke_preview((q.get("case") or [""])[-1],
+                                                    (q.get("slot") or [""])[-1],
+                                                    (q.get("name") or [""])[-1])
+        except ApiError as exc:
+            self._json(exc.status, {"error": exc.message})
+            return
+        self._raw(200, "model/gltf-binary", path.read_bytes())
+
     def _bench_file(self) -> None:
         q = parse_qs(urlparse(self.path).query)
         try:
@@ -148,6 +159,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._file()
             elif route == "/api/studio/smoke-file":
                 self._smoke_file()
+            elif route == "/api/studio/smoke-preview":
+                self._smoke_preview()
             elif route == "/api/studio/bench-file":
                 self._bench_file()
             else:

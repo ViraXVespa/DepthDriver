@@ -384,11 +384,21 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(krea.judge, "picture")
         self.assertNotIn("negative", krea.run)
         for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit",
-                    "workflow:zimage-turbo-edit"):
+                    "workflow:flux3-klein-edit", "workflow:zimage-turbo-edit"):
             case = self.by_id[cid]
             self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
             self.assertEqual(case.judge, "picture", cid)
-            self.assertEqual(case.run["pictures"], ["card"], cid)
+        # The instruction editors all feed the card at the family's
+        # working size (1024), so a result can come back the size it
+        # was fed (issue #694) — the latent-sized editors (the Klein
+        # pair, Z-Image) because they redraw at the run's size, the
+        # Qwen editors because their output follows the reference and
+        # their encoder works at ~1MP. One working size keeps the
+        # family's shared ask shared.
+        for cid in ("workflow:klein-base-4b-edit", "workflow:flux3-klein-edit",
+                    "workflow:zimage-turbo-edit", "workflow:qwen-int8-edit",
+                    "workflow:qwen-bf16-edit"):
+            self.assertEqual(self.by_id[cid].run["pictures"], ["card1024"], cid)
 
     def test_review_case_carries_its_expectation(self):
         """The review judge's expected words ride in the case definition,
@@ -608,12 +618,16 @@ class DerivationTests(unittest.TestCase):
         # fingerprints moved and they re-run under it. The texture
         # kinds (tile, wang-tile) carry it too, under their own test
         # below (issue #623), and so does the multi-ref-still kind
-        # (issue #625), and so do the SD reference stills, under
-        # theirs (issue #626); no other workflow case does.
+        # (issue #625), and the frames-2d workflow carries it under
+        # its own test below that (issue #627 — scoped to the
+        # workflow, not the frames kind, so guide-redraw does not),
+        # and so do the SD reference stills, under theirs (issue
+        # #626); no other workflow case does.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
             if (case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile", "multi-ref-still")
+                    or case.id == "workflow:frames-2d"
                     or case.workflows[0] in cases_mod.SD_REFERENCE_STILLS):
                 self.assertIs(case.run.get("solo"), True, case.id)
             else:
@@ -745,6 +759,68 @@ class DerivationTests(unittest.TestCase):
             self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
                             still.composed["prompt"])
             self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_frames_strip_case_asks_alone_guide_redraw_keeps_the_lock(self):
+        """The composition the frames-2d case's run actually sends
+        (issue #627, the smoke prompt audit — the #572 family): the
+        case runs as type `item`, so the still-life lock ("one clear
+        subject … One object, centered, plain background") was stacked
+        in front of a strip ask, and the item recipe's negative
+        ("extra subject, crowd, collage, …") negated the arrangement
+        the ask exists to draw — the same subject drawn four times,
+        side by side in one horizontal strip. The strip ask is not an
+        item ask, so it travels alone the way the edit and texture
+        asks do. The declaration is scoped to the frames-2d workflow,
+        not the frames kind: guide-redraw shares the kind, and its
+        ask — one standing figure, centred — is what the lock
+        describes, so its composition stands."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            strip = self.by_id["workflow:frames-2d"]
+            self.assertIs(strip.run.get("solo"), True)
+            plan = planned(strip)
+            # The final prompt is the strip ask, exactly — the colour
+            # words included, word for word as the case declares it:
+            # no style lock in front of it, no one-object instruction
+            # anywhere in it, and the words that reached the filled
+            # workflow are the ask unchanged.
+            self.assertEqual(plan.composed["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
+            self.assertNotIn("One object", plan.composed["prompt"])
+            self.assertNotIn("one clear subject", plan.composed["prompt"])
+            self.assertEqual(plan.sent.get("prompt"), cases_mod.FRAMES_STRIP_PROMPT)
+            # The case carries no negative of its own, so none
+            # travels — the item recipe's avoid list, "extra subject"
+            # and "collage" included, no longer negates the strip.
+            self.assertEqual(plan.composed["negative"], "")
+            self.assertNotIn("collage", plan.composed["negative"])
+            # The other frames workflow keeps its composition: the
+            # lock and the item extension in front of its single-figure
+            # ask, the recipe's negative intact.
+            redraw = planned(self.by_id["workflow:guide-redraw"])
+            self.assertNotIn("solo", self.by_id["workflow:guide-redraw"].run)
+            self.assertTrue(redraw.composed["prompt"].startswith(
+                "Game art, one clear subject"), redraw.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          redraw.composed["prompt"])
+            self.assertTrue(redraw.composed["prompt"].endswith(
+                cases_mod.GUIDE_REDRAW_PROMPT), redraw.composed["prompt"])
+            self.assertIn("collage", redraw.composed["negative"])
 
     def test_action_texture_cases_ask_without_the_lock(self):
         """The composition each action texture case's run actually sends
@@ -2119,7 +2195,10 @@ class LedgerCoverageTests(unittest.TestCase):
         # ask itself, so each mechanism's rows group together.
         instruction = rows["qwen-int8-edit"]["ask"]
         self.assertEqual(instruction["prompt"], cases_mod.EDIT_PROMPT)
-        self.assertEqual(instruction["pictures"], ["card"])
+        # The card at the family's working size (issue #694): the
+        # instruction editors all feed the same 1024 card, so their
+        # shared ask stays one ask.
+        self.assertEqual(instruction["pictures"], ["card1024"])
         self.assertEqual(rows["klein-base-4b-edit"]["ask"], instruction)
         self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
         repaint = rows["sdxl-edit"]["ask"]
@@ -2180,7 +2259,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly ten times since, deliberately, and
+    The pins have moved exactly eleven times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2321,6 +2400,20 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_628_ACTION_FINGERPRINTS so that read is pinned too — the
     same values PRE_683 keeps, since both fixes forked from the
     same main and either alone suffices to stale them.
+
+    The eleventh move is five cases', and it is the type template
+    that moved, not a declaration: the body family — action:body,
+    action:smooth, action:cutout, action:i2v and action:proportion
+    (issues #721/#735). The starter's cast types shipped facetless,
+    so the character type file — the one these five cases run
+    through, and one their fingerprints hash — gained the lore,
+    dialog and tags facet blocks a fresh game's characters hold
+    their writing in. The npc, boss, enemy and sub-boss files gained
+    the same blocks, but no baseline action case runs through them,
+    so no other fingerprint moved. The entries the laptop holds
+    under the old fingerprints read stale and are owed one re-run
+    under the new template. The old values are kept below as
+    PRE_721_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2420,21 +2513,23 @@ class TerritoryCaseTests(unittest.TestCase):
     # #618 card redraw; tile and wang were re-recorded twice more —
     # for the #683 recipe rewording and the #628 lock declaration,
     # which landed on the same two recipe files and are pinned here
-    # as the one merged derivation): an entry the laptop records
-    # under one of these reads fresh.
+    # as the one merged derivation; the five body-family cases were
+    # re-recorded again for the #721 starter facets, which landed on
+    # the character type file those cases run through): an entry the
+    # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
         'action:tile': 'd99a3a1087a9c4f6',
         'action:wang': '889d5c9175ca41ef',
-        'action:body': 'eea25b6f0094893a',
+        'action:body': '35f4ab3b2f330d6b',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
-        'action:smooth': '9728f68bfe60baf8',
+        'action:smooth': '6e0ccb02c1b17af1',
         'action:flatanim': '7c8435777259ec7f',
-        'action:cutout': 'f88f5e0023ea2c5c',
-        'action:i2v': '9a048272f0793abc',
+        'action:cutout': '9e6f4fbe3619498d',
+        'action:i2v': 'c690eceb4d385931',
         'action:pixel': '917a783d32816f01',
         'action:frame': 'ae53be365f4768e8',
         'action:majority-vote': '60851d30f7364031',
@@ -2446,7 +2541,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:normal-map': '1a4b7afeae5e5fa3',
         'action:material-maps': 'a4a9120f36d09527',
         'action:correct': '078f50b4466bae88',
-        'action:proportion': 'ef1578dd92d87e7d',
+        'action:proportion': '7677cba0571d5869',
     }
 
     # The fingerprint action:i2v carried until the #464 fix removed its
@@ -2532,6 +2627,21 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_628_ACTION_FINGERPRINTS = {
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
+    }
+
+    # The fingerprints the five body-family action cases carried
+    # until the #721 fix gave the starter's cast types their facet
+    # blocks: the character type file these cases run through gained
+    # lore, dialog and tags facets, and their fingerprints hash that
+    # file. Entries the laptop recorded under one of these read stale
+    # under the new derivation and are owed one re-run under the new
+    # template (see the class docstring).
+    PRE_721_ACTION_FINGERPRINTS = {
+        'action:body': 'eea25b6f0094893a',
+        'action:smooth': '9728f68bfe60baf8',
+        'action:cutout': 'f88f5e0023ea2c5c',
+        'action:i2v': '9a048272f0793abc',
+        'action:proportion': 'ef1578dd92d87e7d',
     }
 
     def setUp(self):
@@ -2707,6 +2817,21 @@ class TerritoryCaseTests(unittest.TestCase):
         case is owed one re-run under the lock-free composition rather
         than the old state standing."""
         old = self.PRE_628_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_721_starter_facets_read_stale(self):
+        """The same designed read for the eleventh move: entries the
+        laptop recorded for the five body-family action cases under
+        their pre-#721 fingerprints — runs through the facetless
+        character type — read stale under the new derivation, so each
+        case is owed one re-run under the faceted template rather
+        than the old state standing."""
+        old = self.PRE_721_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
@@ -4144,8 +4269,10 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("workflow:qwen-int8-edit")
         self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome["results"][0])
         entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8-edit"]
+        # The case feeds the card at its working size (issue #694);
+        # the recorded role is the card's plain words either way.
         self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
-                         [("The test card", "card.png")])
+                         [("The test card", "card-1024.png")])
         self.assertIsNotNone(artifacts_mod.locate(entry["inputs"][0], self.ledger_file))
         self.assertEqual(entry["fail_inputs"], [])
 
@@ -6048,7 +6175,9 @@ class ReviewTests(unittest.TestCase):
         self.assertNotIn("inputs", entry)
         refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file,
                                            fixture_paths=self.made)
-        self.assertEqual([(p.name, d) for p, d in refs], [("card.png", "the test card.")])
+        # The fallback rebuilds the fixture the case feeds — the card
+        # at its working size (issue #694) — under the card's words.
+        self.assertEqual([(p.name, d) for p, d in refs], [("card-1024.png", "the test card.")])
 
     # -- whole phases against a fake asker
     def test_all_yes_records_a_pass_and_no_flag(self):

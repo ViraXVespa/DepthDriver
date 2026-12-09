@@ -11,6 +11,12 @@ named once per game in `depthdriver/relations.yaml` (`dd.relations/1`); a
 link is stored once, on the `from` record, and the inverse is computed when
 reading. Without that file, links stay untyped as today.
 
+A game may also name **datastreams** in `depthdriver/streams.yaml`
+(`dd.streams/1`): groups of record homes (a step section, a facet, one
+facet field, the links, the prompts), declared per subject type, that a
+read may leave out by name — a read-time projection for ablation tests,
+never a change to the stored record (see `project_record`).
+
 The later game-data slices are built on this layer: the studio subject tabs
 read it, `dd data export` regenerates the game's data file from it, and
 `dd migrate` uses it to remove the mirrored link copies the old store wrote.
@@ -26,7 +32,7 @@ from depthdriver.config.host import who
 from depthdriver.config.load import Game
 from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core import chain
-from depthdriver.core.store import Store, _write
+from depthdriver.core.store import ProjectedRecord, Store, _write
 from depthdriver.data.progression import export_progression, load_progression
 from depthdriver import yamlio
 
@@ -86,6 +92,78 @@ def inverse_of(relations: dict, rel_id: str) -> str:
     return rel["inverse"] if rel else rel_id
 
 
+# ---- streams -----------------------------------------------------------------
+
+STREAMS_SCHEMA = "dd.streams/1"
+STREAMS_FILE = "streams.yaml"
+
+
+def load_streams(game: Game) -> dict:
+    """The game's named datastreams (`dd.streams/1`), or none when the game has no file.
+
+    A stream names the homes its data lives in, per subject type: a whole
+    step section (`sections.<step>`), a whole facet (`facets.<facet>`), one
+    facet field (`facets.<facet>.<field>`), the links (`links`) or the
+    prompts (`prompts`) — that is the whole grammar. The key `all` gives
+    the homes for every type; a type's own list replaces `all` for that
+    type, never merges with it. Refuses in plain words when the file is
+    malformed, repeats a stream or a home, names an unknown type, or names
+    a section, facet or field the type does not have.
+    """
+    path = game.content / STREAMS_FILE
+    if not path.is_file():
+        return {"schema": STREAMS_SCHEMA, "streams": []}
+    doc = yamlio.load(path) or {}
+    problems = validate_schema(doc, "streams", STREAMS_FILE)
+    if problems:
+        raise ValueError("; ".join(problems))
+    seen: set[str] = set()
+    for stream in doc["streams"]:
+        if stream["id"] in seen:
+            raise ValueError(f"streams.yaml: stream {stream['id']!r} is listed twice")
+        seen.add(stream["id"])
+        for type_key, homes in (stream.get("homes") or {}).items():
+            if type_key != "all" and type_key not in game.types:
+                raise ValueError(f"streams.yaml: stream {stream['id']!r} names unknown type {type_key!r}")
+            if len(set(homes)) != len(homes):
+                raise ValueError(f"streams.yaml: stream {stream['id']!r} lists a home twice for {type_key}")
+            targets = list(game.types) if type_key == "all" else [type_key]
+            for home in homes:
+                for target in targets:
+                    _check_home(game, stream["id"], target, home)
+    return doc
+
+
+def _check_home(game: Game, stream_id: str, type_id: str, home: object) -> None:
+    """One stream home must fit the closed grammar and name something the type has."""
+    where = f"streams.yaml: stream {stream_id!r} home {home!r}"
+    if home in ("links", "prompts"):
+        return
+    parts = home.split(".") if isinstance(home, str) else []
+    if len(parts) == 2 and parts[0] == "sections":
+        if parts[1] not in game.steps(type_id):
+            raise ValueError(f"{where}: {type_id} has no step {parts[1]!r}")
+        return
+    if len(parts) in (2, 3) and parts[0] == "facets":
+        spec = game.facet_spec(type_id, parts[1])
+        if spec is None:
+            raise ValueError(f"{where}: {type_id} has no facet {parts[1]!r}")
+        if len(parts) == 3:
+            fields = {f["key"] for f in spec.get("fields") or [] if f.get("key")}
+            if parts[2] not in fields:
+                raise ValueError(f"{where}: {type_id} facet {parts[1]!r} has no field {parts[2]!r}")
+        return
+    raise ValueError(f"{where}: a home is sections.<step>, facets.<facet>, "
+                     f"facets.<facet>.<field>, links or prompts")
+
+
+def stream_for(streams: dict, stream_id: str) -> dict | None:
+    for stream in streams.get("streams") or []:
+        if stream["id"] == stream_id:
+            return stream
+    return None
+
+
 # ---- reading -----------------------------------------------------------------
 
 def row(doc: dict) -> dict:
@@ -94,14 +172,100 @@ def row(doc: dict) -> dict:
             "tags": list((doc.get("facets") or {}).get("tags") or [])}
 
 
-def get(store: Store, type_id: str, subject_id: str) -> dict:
-    """One record. Refuses when there is no such subject, or it is another type."""
+def get(store: Store, type_id: str, subject_id: str, exclude=None) -> dict:
+    """One record. Refuses when there is no such subject, or it is another type.
+
+    With `exclude` — stream names the game declares in `streams.yaml` —
+    the record comes back as a projection instead: a copy with those
+    streams' homes removed (see `project_record`). The stored record is
+    never touched, and the projection can never be saved.
+    """
     if type_id not in store.game.types:
         raise ValueError(f"unknown type {type_id!r}")
     doc = store.load(subject_id)
     if doc["type"] != type_id:
         raise ValueError(f"{subject_id} is a {doc['type']}, not a {type_id}")
-    return doc
+    if exclude is None:
+        return doc
+    return project_record(store.game, doc, exclude)
+
+
+def _held(value: object) -> bool:
+    """Whether a record home holds anything — an empty block ablates nothing."""
+    return value not in (None, "", [], {})
+
+
+def _remove_home(doc: dict, home: str) -> bool:
+    """Take one home out of a projected copy; True when it held data to take."""
+    if home in ("links", "prompts"):
+        if home not in doc:
+            return False
+        value = doc.pop(home)
+        if home == "prompts" and isinstance(value, dict):
+            return _held(value.get("detail")) or _held(value.get("steps"))
+        return _held(value)
+    parts = home.split(".")
+    if parts[0] == "sections":
+        sections = doc.get("sections")
+        if not isinstance(sections, dict) or parts[1] not in sections:
+            return False
+        value = sections.pop(parts[1])
+        return _held(value.get("data")) if isinstance(value, dict) else _held(value)
+    facets = doc.get("facets")
+    if not isinstance(facets, dict):
+        return False
+    if len(parts) == 2:
+        if parts[1] not in facets:
+            return False
+        return _held(facets.pop(parts[1]))
+    holder = facets.get(parts[1])
+    if isinstance(holder, dict) and parts[2] in holder:
+        del holder[parts[2]]
+        return True
+    return False
+
+
+def project_record(game: Game, doc: dict, exclude) -> ProjectedRecord:
+    """A copy of one record with the named streams' homes removed.
+
+    The read-time projection the streams exist for: pull a subject with
+    one stream left out, feed the copy onward, and the ablation is
+    attributable — the copy says which streams it left out (`excluded`:
+    the ones that removed something; `absent`: the ones that removed
+    nothing on this record's type, because the type has no homes for
+    them or the homes held nothing). Stream names, never raw paths: the
+    homes map is the game's declaration in `streams.yaml`. An unknown
+    name refuses in plain words, and so does any exclusion in a game
+    that declares no streams — silently returning the whole record
+    would fake a successful block.
+
+    The stored record is never altered, and the copy can never be
+    saved: it is a `ProjectedRecord`, which `Store.save` refuses (a
+    save would refill the removed homes as empty and silently blank
+    the streams' real data). A projected record is for reading and
+    feeding onward, never for saving.
+    """
+    names = list(exclude or [])
+    streams = load_streams(game)
+    declared = [s["id"] for s in streams.get("streams") or []]
+    if names and not declared:
+        raise ValueError("this game declares no streams — name them in depthdriver/streams.yaml "
+                         "before asking to leave one out of a read")
+    for name in names:
+        if name not in declared:
+            raise ValueError(f"unknown stream {name!r} — this game declares: {', '.join(declared)}")
+    out = ProjectedRecord(copy.deepcopy(doc))
+    out.excluded = []
+    out.absent = []
+    homes_by_stream = {s["id"]: (s.get("homes") or {}) for s in streams.get("streams") or []}
+    for name in names:
+        homes = homes_by_stream[name]
+        paths = homes[doc["type"]] if doc["type"] in homes else homes.get("all") or []
+        removed = False
+        for home in paths:
+            removed = _remove_home(out, home) or removed
+        (out.excluded if removed else out.absent).append(name)
+    return out
 
 
 def find(store: Store, type_id: str | None = None, tag: str | None = None,
@@ -120,6 +284,22 @@ def find(store: Store, type_id: str | None = None, tag: str | None = None,
             continue
         out.append(row(doc))
     return out
+
+
+# ---- creating ----------------------------------------------------------------
+
+def create_subject(store: Store, type_id: str, name: str, subject_id: str | None = None,
+                   template: str | None = None) -> dict:
+    """A new subject of a type: blank, or copied from a template subject.
+
+    The one creation path every surface shares (the CLI, the MCP server,
+    lore uploads, the studio and scenarios all end at `Store.create`), so
+    the validation is the store's own: an unknown type, a name with nothing
+    in it, a reserved or taken id, an id that does not fit the id shape, or
+    a template of another type are each refused in plain words, and a
+    refusal writes nothing. With no id given, the id is the name's slug.
+    """
+    return store.create(type_id, name, subject_id, template)
 
 
 # ---- values ------------------------------------------------------------------
