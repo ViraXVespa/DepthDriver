@@ -3139,6 +3139,54 @@ class AnimationActions(unittest.TestCase):
                          if n.get("class_type") == "TextEncodeZImageOmni")
         self.assertIn("one horizontal strip of 6 animation frames", texts)
 
+    def _flatanim_prompt(self, data):
+        """Run flatanim on a hero whose animation-step data is `data` and return
+        the prompt text the frames-2d workflow was actually fed."""
+        backend = self._backend()
+        backend.comfy_client = StripComfy()
+        self._approved_still(backend)
+        doc = backend.store.load("hero")
+        doc.setdefault("sections", {}).setdefault("animation", {})["data"] = data
+        backend.store.save(doc, propagate=False)
+        res = self._run(backend, "flatanim", {"clip": "play", "frames": 4})
+        self.assertTrue(res["ok"], res)
+        graph = backend.comfy_client.queued[-1]
+        texts = [str(n["inputs"].get("prompt") or "") for n in graph.values()
+                 if n.get("class_type") == "TextEncodeZImageOmni"]
+        return next(t for t in texts if "horizontal strip" in t)
+
+    def test_flatanim_prompt_is_the_look_once_then_whole_sentences(self):
+        """Issue #609: the assembled prompt is the style lock, then the look
+        exactly once with its punctuation intact, then the strip/loop
+        boilerplate as whole sentences. The old assembly spliced the look into
+        the strip words with a ".," join and then appended the step's raw
+        string fields (the look again, plus the blend choice dangling as
+        "normal") behind it."""
+        prompt = self._flatanim_prompt({"direction": "A burst of glowing blue sparks.",
+                                        "blend": "normal", "loop": True})
+        self.assertTrue(prompt.startswith("Game art, one clear subject"), prompt)
+        self.assertEqual(prompt.count("A burst of glowing blue sparks."), 1, prompt)
+        self.assertTrue(prompt.endswith(
+            "A burst of glowing blue sparks. "
+            "Drawn as one horizontal strip of 4 animation frames of the same subject, "
+            "side by side in order, evenly spaced, the subject the same size and in the "
+            "same position in every frame, plain background. "
+            "The last frame is identical to the first frame, so the strip loops."), prompt)
+        self.assertNotIn(".,", prompt)
+        self.assertNotIn("normal", prompt)
+
+    def test_flatanim_prompt_closes_a_look_without_terminal_punctuation(self):
+        """The same shape when the look carries no full stop of its own: one is
+        supplied, so the strip sentence still starts cleanly after it."""
+        prompt = self._flatanim_prompt({"direction": "A burst of glowing blue sparks"})
+        self.assertEqual(prompt.count("A burst of glowing blue sparks."), 1, prompt)
+        self.assertTrue(prompt.endswith(
+            "A burst of glowing blue sparks. "
+            "Drawn as one horizontal strip of 4 animation frames of the same subject, "
+            "side by side in order, evenly spaced, the subject the same size and in the "
+            "same position in every frame, plain background."), prompt)
+        self.assertNotIn(".,", prompt)
+
     def test_flatanim_refuses_without_a_key_picture(self):
         from depthdriver.studio.backend import ApiError
 
