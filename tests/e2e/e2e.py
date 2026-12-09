@@ -282,7 +282,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def menu():
         pg.click("#menu-btn")
         pg.wait_for_selector("#menu:not([hidden])")
-        for key in ("verify", "coverage", "bench", "setups", "jobs", "feedback"):
+        for key in ("verify", "coverage", "bench", "hardware", "setups", "jobs", "feedback"):
             assert pg.locator(f"#menu a[data-menu='{key}']").count() == 1, f"the menu is missing its {key} row"
         pg.click("#menu a[data-menu='bench']")
         pg.wait_for_function("() => location.hash.startsWith('#/bench')")
@@ -1341,6 +1341,48 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("56-bench", full=True)
 
     r.step("benchmarks: the practice batch shows as a table, a run is refused plainly", bench_page)
+
+    def hardware_page():
+        # The Hardware page in practice mode (#539): a made-up 5 GB card
+        # below every shipped profile, so the page's errand is building a
+        # profile. The walk builds one (it lands in the practice store,
+        # marked as made here), takes it up, then starts a download of a
+        # license-gated setup: the license sheet must land first, with
+        # the acceptance as the person's own act, and the download itself
+        # is refused in plain words, like a benchmark run.
+        go("/hardware")
+        pg.wait_for_selector("text=Practice graphics card")
+        text = pg.inner_text("#view")
+        assert "smaller than every profile" in text, "the below-every-profile words never showed"
+        assert "License check needed" in text, "no setup carries its license flag"
+        shot("57-hardware", full=True)
+        pg.get_by_role("button", name="Build a new profile").click()
+        pg.wait_for_selector("#sheet:has-text('Build a hardware profile')")
+        pg.get_by_placeholder("6 GB GPU (mine)").fill("5 GB GPU (mine)")
+        pg.get_by_placeholder("6gb").fill("5gb")
+        pg.locator("#sheet input[type='number']").nth(1).fill("16")
+        first_kind = pg.locator("#sheet .hw-form-kind").first
+        first_kind.locator("select").select_option("klein-base-4b")
+        first_kind.locator("input[type='text']").fill("The smallest measured picture setup.")
+        pg.get_by_role("button", name="Save this profile").click()
+        pg.wait_for_selector(".card:has-text('5 GB GPU (mine)')")
+        card = pg.locator(".card", has_text="5 GB GPU (mine)")
+        assert "Made here" in card.inner_text(), "the made profile is not marked as made here"
+        assert "Untested" in card.inner_text(), "the made profile does not say it is untested"
+        shot("58-hardware-profile", full=True)
+        card.get_by_role("button", name="Use this profile").click()
+        pg.wait_for_selector(".card:has-text('5 GB GPU (mine)') >> text=In use")
+        row = pg.locator(".hw-setup", has_text="Krea 2 Turbo")
+        row.locator("input[type='checkbox']").check()
+        pg.get_by_role("button", name="Download 1 setup").click()
+        pg.wait_for_selector("#sheet:has-text('License check first')")
+        assert "never accepts a license for you" in pg.inner_text("#sheet"), "the license sheet does not say who accepts"
+        shot("59-hardware-license")
+        pg.get_by_text("I accepted this license myself").click()
+        pg.locator("#sheet").get_by_role("button", name="Download").click()
+        pg.wait_for_selector("text=Practice mode can't download models")
+
+    r.step("hardware: a profile is built and taken up; a gated download stops at its license first", hardware_page)
 
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the

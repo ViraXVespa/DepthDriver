@@ -117,6 +117,10 @@
     if (method === "GET" && path === "/bench") return json(benchDoc());
     if (method === "POST" && path === "/bench/run") return benchRun(body);
     if (method === "POST" && path === "/bench/cancel") return json({ cancelling: false });
+    if (method === "GET" && path === "/hardware") return json({ hardware: hardwareDoc() });
+    if (method === "POST" && path === "/hardware/profiles") return hardwareCreate(body);
+    if (method === "POST" && path === "/hardware/active") return hardwareActive(body);
+    if (method === "POST" && path === "/hardware/download") return err("Practice mode can't download models — a download needs a real ComfyUI models folder. The file states above are made up to show the page.", 409);
     if (method === "GET" && path === "/comfy") return json(S.comfy || { comfy: { state: "practice" } });
     if (method === "GET" && path === "/feedback") return json(feedbackList());
     if (method === "POST" && path === "/feedback") return fileFeedback(body);
@@ -159,6 +163,39 @@
       run: { running: false, lines: [], error: null, batch: "practice-batch" },
     });
     return json({ started: true });
+  }
+
+  // ---- hardware ------------------------------------------------------------
+  // The snapshot carries the practice backend's payload (a made-up 5 GB
+  // card below every shipped profile). Making a profile or taking one up
+  // updates the snapshot copy only, like the bench run fabricates a
+  // batch; downloads refuse, the way practice mode refuses.
+  function hardwareDoc() {
+    if (!S.hardware) S.hardware = { simulated: true, machine: null, assessment: null, active: "",
+      profiles: [], kinds: [], setups: [], models_dir: null,
+      download: { running: false, lines: [], error: null, done: [], failed: [] } };
+    return S.hardware;
+  }
+  function hardwareCreate(body) {
+    var doc = hardwareDoc();
+    var labels = {};
+    (doc.kinds || []).forEach(function (k) { k.setups.forEach(function (s) { labels[s.id] = s.label; }); });
+    var picks = [], left = [];
+    (body.picks || []).forEach(function (r) {
+      if (r.workflow) picks.push({ kind: r.kind, workflow: r.workflow, label: labels[r.workflow] || r.workflow,
+                                   fit: null, why: r.why || "" });
+      else if (r.why) left.push({ kind: r.kind, why: r.why });
+    });
+    doc.profiles.push({ id: body.id, label: body.label, status: "community", tested: false,
+      vram_gb: body.vram_gb, ram_gb: body.ram_gb, about: body.about || "", origin: "studio",
+      active: false, picks: picks, left_out: left, offload: body.offload || {} });
+    return json({ hardware: doc, created: body.id });
+  }
+  function hardwareActive(body) {
+    var doc = hardwareDoc();
+    doc.active = body.profile;
+    doc.profiles.forEach(function (p) { p.active = p.id === body.profile; });
+    return json({ hardware: doc });
   }
 
   // ---- subjects ------------------------------------------------------------

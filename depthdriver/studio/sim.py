@@ -94,6 +94,17 @@ class SimBackend(Backend):
     # real profiles folder and host file are never touched, and the demo
     # snapshot stays deterministic (no builder machine's card leaks in).
 
+    def hardware(self) -> dict:
+        """The practice payload: the real one's shape, with file states read
+        as missing — practice has no models folder to check, and "not here
+        yet" is the state the page's download flow is walked in."""
+        doc = super().hardware()
+        for setup in doc["setups"]:
+            for f in setup["files"]:
+                if f["state"] == "unknown":
+                    f["state"] = "missing"
+        return doc
+
     def _hw_machine(self) -> dict:
         return {"name": "Practice graphics card", "vram_mib": 5120, "vram_gb": 5.0}
 
