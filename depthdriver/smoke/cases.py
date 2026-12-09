@@ -114,6 +114,17 @@ EDIT_PROMPT = ("Change the blue circle to a yellow circle. Keep the red square, 
 # model's mechanism, not its kind: the other editors (Qwen, Klein,
 # Z-Image) are instruction editors and keep the instruction above.
 REPAINT_EDITS = ("sdxl-edit", "sd15-edit", "sd3-edit")
+# The instruction editors, whose cases feed the card at the family's
+# working size (1024) instead of the 256 original (issue #694): the
+# latent-sized editors (the Klein pair, Z-Image) redraw at the run's
+# size, so a 256 card came back at 512 — and would now come back at
+# 1024 — never at the size it was fed; the Qwen editors' output follows
+# their reference's size, and their encoder works at ~1MP, so the small
+# card tested them far under their working size. One working size for
+# the family keeps their shared ask shared (the comparison grouping
+# reads the ask, pictures included).
+CARD_SIZED_EDITS = ("klein-base-4b-edit", "flux3-klein-edit", "zimage-turbo-edit",
+                    "qwen-int8-edit", "qwen-bf16-edit")
 REPAINT_PROMPT = ("Flat vector shapes on a green background: a red square, a blue "
                   "circle, a yellow triangle and a purple rectangle, bold flat "
                   "colours, simple geometric shapes, clean edges, no shading, no text.")
@@ -842,6 +853,16 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # re-proves the case, the way the review case's words do.
         run["pictures"] = [_card_fixture(w)]
         run["expect"] = {"regions": dict(fixtures.CARD_REGION_COLOURS)}
+    if w["id"] in CARD_SIZED_EDITS:
+        # A straight edit must come back at the size it was fed (issue
+        # #694): the card goes in at the family's working size — the
+        # repaint family's arrangement, for the same reason. Input and
+        # output dimensions are then the same fact, and the picture
+        # judge compares a change, not a resample. The pooled rows draw
+        # the card at their recorded pool; the Qwen rows record none
+        # (their size is their reference's, not a latent's), and their
+        # encoder's working size is the same 1024.
+        run["pictures"] = [_card_fixture(w) if w.get("native_px") else "card1024"]
     if w["id"] == "krea2-turbo-edit":
         # A reference generation: its reference is a subject picture —
         # the silhouette — the input its production work starts from,

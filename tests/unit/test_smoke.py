@@ -384,11 +384,21 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(krea.judge, "picture")
         self.assertNotIn("negative", krea.run)
         for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit",
-                    "workflow:zimage-turbo-edit"):
+                    "workflow:flux3-klein-edit", "workflow:zimage-turbo-edit"):
             case = self.by_id[cid]
             self.assertEqual(case.run["prompt"], cases_mod.EDIT_PROMPT, cid)
             self.assertEqual(case.judge, "picture", cid)
-            self.assertEqual(case.run["pictures"], ["card"], cid)
+        # The instruction editors all feed the card at the family's
+        # working size (1024), so a result can come back the size it
+        # was fed (issue #694) — the latent-sized editors (the Klein
+        # pair, Z-Image) because they redraw at the run's size, the
+        # Qwen editors because their output follows the reference and
+        # their encoder works at ~1MP. One working size keeps the
+        # family's shared ask shared.
+        for cid in ("workflow:klein-base-4b-edit", "workflow:flux3-klein-edit",
+                    "workflow:zimage-turbo-edit", "workflow:qwen-int8-edit",
+                    "workflow:qwen-bf16-edit"):
+            self.assertEqual(self.by_id[cid].run["pictures"], ["card1024"], cid)
 
     def test_review_case_carries_its_expectation(self):
         """The review judge's expected words ride in the case definition,
@@ -2119,7 +2129,10 @@ class LedgerCoverageTests(unittest.TestCase):
         # ask itself, so each mechanism's rows group together.
         instruction = rows["qwen-int8-edit"]["ask"]
         self.assertEqual(instruction["prompt"], cases_mod.EDIT_PROMPT)
-        self.assertEqual(instruction["pictures"], ["card"])
+        # The card at the family's working size (issue #694): the
+        # instruction editors all feed the same 1024 card, so their
+        # shared ask stays one ask.
+        self.assertEqual(instruction["pictures"], ["card1024"])
         self.assertEqual(rows["klein-base-4b-edit"]["ask"], instruction)
         self.assertEqual(rows["zimage-turbo-edit"]["ask"], instruction)
         repaint = rows["sdxl-edit"]["ask"]
@@ -4144,8 +4157,10 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("workflow:qwen-int8-edit")
         self.assertEqual(outcome["results"][0]["verdict"], "pass", outcome["results"][0])
         entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8-edit"]
+        # The case feeds the card at its working size (issue #694);
+        # the recorded role is the card's plain words either way.
         self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
-                         [("The test card", "card.png")])
+                         [("The test card", "card-1024.png")])
         self.assertIsNotNone(artifacts_mod.locate(entry["inputs"][0], self.ledger_file))
         self.assertEqual(entry["fail_inputs"], [])
 
@@ -6048,7 +6063,9 @@ class ReviewTests(unittest.TestCase):
         self.assertNotIn("inputs", entry)
         refs = review_mod.reference_images(case, entry, ledger_file=self.ledger_file,
                                            fixture_paths=self.made)
-        self.assertEqual([(p.name, d) for p, d in refs], [("card.png", "the test card.")])
+        # The fallback rebuilds the fixture the case feeds — the card
+        # at its working size (issue #694) — under the card's words.
+        self.assertEqual([(p.name, d) for p, d in refs], [("card-1024.png", "the test card.")])
 
     # -- whole phases against a fake asker
     def test_all_yes_records_a_pass_and_no_flag(self):
