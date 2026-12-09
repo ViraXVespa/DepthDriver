@@ -1819,7 +1819,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly six times since, deliberately, and
+    The pins have moved exactly seven times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -1901,6 +1901,15 @@ class TerritoryCaseTests(unittest.TestCase):
     and lone-cleanup (the speckled card, drawn from the card).
     Only those three fingerprints moved. The old values are kept
     below as PRE_618_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The seventh move is one case's, recorded on main while the #618
+    change was in flight: action:sound (issue #610). The sound action
+    gained a declared cue length (a `seconds` field, default 2.0) and
+    its handler started carrying it into the audio run, so only
+    sound's fingerprint moved; the entry the laptop holds under the
+    old one — the ~8-second mostly-silent fail — reads stale and is
+    owed the re-run that proves the fix. The old value is kept below
+    as PRE_610_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2006,7 +2015,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
         'action:body': 'eea25b6f0094893a',
-        'action:sound': '29124637dfab98ec',
+        'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
         'action:smooth': '9728f68bfe60baf8',
         'action:flatanim': '7c8435777259ec7f',
@@ -2063,6 +2072,16 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': '7f1a1cb2c0725f54',
         'action:palette-snap': 'fd91d33db62a923d',
         'action:lone-cleanup': 'e026c7d2358eb897',
+    }
+
+    # The fingerprint action:sound carried until the #610 fix gave the
+    # sound action a declared cue length (a `seconds` field, default
+    # 2.0) and the handler started carrying it into the audio run: an
+    # entry the laptop recorded under it (the ~8-second mostly-silent
+    # fail) reads stale under the new derivation and is owed the re-run
+    # that proves the fix.
+    PRE_610_ACTION_FINGERPRINTS = {
+        'action:sound': '29124637dfab98ec',
     }
 
     def setUp(self):
@@ -2258,6 +2277,20 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         for case_id in old:
             self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_the_sound_entry_recorded_before_the_610_fix_reads_stale(self):
+        """The same designed read for the sound case's move: the laptop's
+        action:sound entry — the ~8-second mostly-silent fail the graph's
+        saved default produced — was recorded under the pre-#610
+        fingerprint, so under the new derivation it reads stale and the
+        case is owed the re-run that proves the fix, rather than the old
+        fail standing as its state."""
+        old = self.PRE_610_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:sound": self._entry(old["action:sound"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:sound"], "stale")
 
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one
@@ -3706,6 +3739,10 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertIn("wooden door creak", req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "stable-audio-3")
+        # #610: the recorded request carries the cue's length — the sound
+        # action's declared default (2 seconds, the workflow case's length),
+        # not the graph's saved default that stretched this cue to ~8 s.
+        self.assertEqual(req["settings"].get("seconds"), 2.0)
 
     def test_preview_action_case_passes(self):
         """The preview action's own case: the walk to the export step makes
