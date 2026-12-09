@@ -220,4 +220,6 @@ Which workflow a kind uses, lowest to highest:
 
 A game pick that is too big for the profile still wins; the studio's Build page and `dd doctor` say how it fits.
 `dd profiles` lists every profile and its picks; `dd profiles --check` validates them. The fields, the shipped
-profiles and how fit is worked out are in [VRAM.md](VRAM.md#hardware-profiles).
+profiles and how fit is worked out are in [VRAM.md](VRAM.md#hardware-profiles). A profile can also be built in
+the studio (the Hardware page): it lands in `profiles/` in this same shape, marked as studio-made in its header
+comment, with `status = "community"` — untested until someone's runs measure it.

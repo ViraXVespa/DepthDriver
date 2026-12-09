@@ -1973,6 +1973,2095 @@
     "wang_sheet": "files/wang-sheet.png",
     "wav": "files/sound.wav"
   },
+  "hardware": {
+    "active": "16gb",
+    "assessment": {
+      "auto": null,
+      "below_all": true,
+      "highest": "24gb",
+      "near_gb": 2,
+      "near_untested": []
+    },
+    "download": {
+      "done": [],
+      "error": null,
+      "failed": [],
+      "lines": [],
+      "running": false
+    },
+    "kinds": [
+      {
+        "kind": "still",
+        "setups": [
+          {
+            "id": "qwen-int8",
+            "label": "Picture from a description (Qwen Image)"
+          },
+          {
+            "id": "qwen-bf16",
+            "label": "Picture from a description (Qwen Image, full size)"
+          },
+          {
+            "id": "flux3-klein",
+            "label": "Picture from a description (Flux 3 Klein)"
+          },
+          {
+            "id": "zimage-turbo",
+            "label": "Picture from a description (Z-Image Turbo)"
+          },
+          {
+            "id": "sdxl",
+            "label": "Picture from a description (Stable Diffusion XL)"
+          },
+          {
+            "id": "sdxl-turbo",
+            "label": "Picture from a description (Stable Diffusion XL Turbo)"
+          },
+          {
+            "id": "sd15",
+            "label": "Picture from a description (Stable Diffusion 1.5)"
+          },
+          {
+            "id": "sd3",
+            "label": "Picture from a description (Stable Diffusion 3.5)"
+          },
+          {
+            "id": "klein-base-4b",
+            "label": "Picture from a description (Flux 2 Klein)"
+          },
+          {
+            "id": "krea2-turbo",
+            "label": "Picture from a description (Krea 2 Turbo)"
+          }
+        ]
+      },
+      {
+        "kind": "edit",
+        "setups": [
+          {
+            "id": "qwen-int8-edit",
+            "label": "Change a picture (Qwen Image)"
+          },
+          {
+            "id": "qwen-bf16-edit",
+            "label": "Change a picture (Qwen Image, full size)"
+          },
+          {
+            "id": "klein-base-4b-edit",
+            "label": "Change a picture (Flux 2 Klein)"
+          },
+          {
+            "id": "flux3-klein-edit",
+            "label": "Change a picture (Flux 3 Klein)"
+          },
+          {
+            "id": "zimage-turbo-edit",
+            "label": "Change a picture (Z-Image Turbo)"
+          },
+          {
+            "id": "krea2-turbo-edit",
+            "label": "Change a picture (Krea 2 Turbo)"
+          },
+          {
+            "id": "sdxl-edit",
+            "label": "Change a picture (Stable Diffusion XL)"
+          },
+          {
+            "id": "sd15-edit",
+            "label": "Change a picture (Stable Diffusion 1.5)"
+          },
+          {
+            "id": "sd3-edit",
+            "label": "Change a picture (Stable Diffusion 3.5)"
+          }
+        ]
+      },
+      {
+        "kind": "multi-ref-still",
+        "setups": [
+          {
+            "id": "klein-base-4b",
+            "label": "Picture from a description (Flux 2 Klein)"
+          },
+          {
+            "id": "krea2-turbo",
+            "label": "Picture from a description (Krea 2 Turbo)"
+          }
+        ]
+      },
+      {
+        "kind": "inpaint",
+        "setups": [
+          {
+            "id": "proportion-fix",
+            "label": "Fix proportions with a masked change"
+          }
+        ]
+      },
+      {
+        "kind": "review",
+        "setups": [
+          {
+            "id": "qwen3-vl-int8",
+            "label": "Check a picture (Qwen3-VL)"
+          }
+        ]
+      },
+      {
+        "kind": "mesh",
+        "setups": [
+          {
+            "id": "hunyuan-2.1",
+            "label": "3D model from a front picture (Hunyuan3D 2.1)"
+          },
+          {
+            "id": "hunyuan-2.0-mv",
+            "label": "3D model from four pictures (Hunyuan3D 2.0)"
+          },
+          {
+            "id": "hunyuan-2.0-mv-turbo",
+            "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
+          },
+          {
+            "id": "pixal3d-mv",
+            "label": "3D model from four pictures (Pixal3D)"
+          }
+        ]
+      },
+      {
+        "kind": "refine",
+        "setups": [
+          {
+            "id": "hi3d-int8",
+            "label": "Refine a 3D model from a picture (Hi3D)"
+          },
+          {
+            "id": "direct3d-v3-1536",
+            "label": "Refine a 3D model from a picture (Direct3D-V3)"
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "setups": [
+          {
+            "id": "tile-seamless",
+            "label": "Seamless tile"
+          }
+        ]
+      },
+      {
+        "kind": "wang-tile",
+        "setups": [
+          {
+            "id": "wang-masked-edit",
+            "label": "One Wang tile from two seamless materials and a mask"
+          }
+        ]
+      },
+      {
+        "kind": "frames",
+        "setups": [
+          {
+            "id": "frames-2d",
+            "label": "Frames for a flat effect or object"
+          },
+          {
+            "id": "guide-redraw",
+            "label": "Redraw a frame over its guide render"
+          }
+        ]
+      },
+      {
+        "kind": "audio",
+        "setups": [
+          {
+            "id": "stable-audio-3",
+            "label": "Sound effect (Stable Audio)"
+          },
+          {
+            "id": "ace-step-1.5-turbo",
+            "label": "Music and ambience (ACE-Step 1.5 Turbo)"
+          }
+        ]
+      },
+      {
+        "kind": "video",
+        "setups": [
+          {
+            "id": "wan2.2-ti2v-5b",
+            "label": "Short video from a picture (Wan 2.2 5B)"
+          }
+        ]
+      }
+    ],
+    "machine": {
+      "name": "Practice graphics card",
+      "vram_gb": 5.0,
+      "vram_mib": 5120
+    },
+    "models_dir": null,
+    "profiles": [
+      {
+        "about": "A starting point for small cards: Klein for pictures, Pixal3D for 3D, sound. Review, refine and video are out.",
+        "active": false,
+        "id": "8gb",
+        "label": "8 GB GPU (community)",
+        "left_out": [
+          {
+            "kind": "review",
+            "why": "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB."
+          },
+          {
+            "kind": "refine",
+            "why": "Left out: Hi3D, the smallest refine chain, peaked at 11,267 MiB."
+          },
+          {
+            "kind": "video",
+            "why": "Left out: Wan 2.2 5B measured 13,809 MiB."
+          }
+        ],
+        "offload": {
+          "free_between_families": true,
+          "lowvram": true,
+          "text_encoder": "cpu"
+        },
+        "origin": "shipped",
+        "picks": [
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "Klein 4B measured 8,940 MiB \u2014 over this card on paper; --lowvram and CPU offload carry it, slowly.",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: its measured peak of 8.73 GB on a 16 GB card is over this card on paper, so expect --lowvram and CPU offload to carry it. Untested here.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "Klein 4B edit measured 8,940 MiB \u2014 the same --lowvram and CPU offload carry as still.",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "edit",
+            "label": "Change a picture (Flux 2 Klein)",
+            "why": "Same model as still.",
+            "workflow": "klein-base-4b-edit"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "Klein 4B measured 8,940 MiB \u2014 over this card on paper; --lowvram and CPU offload carry it, slowly.",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "multi-ref-still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Klein 4B, the same measured peak as still: 8,940 MiB.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 4580,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "mesh",
+            "label": "3D model from four pictures (Pixal3D)",
+            "why": "Pixal3D measured 4,580 MiB. It needs front, left, back and right pictures. Hunyuan3D 2.1 (7,494 MiB) is tight.",
+            "workflow": "pixal3d-mv"
+          },
+          {
+            "fit": {
+              "peak_mib": 2492,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "audio",
+            "label": "Sound effect (Stable Audio)",
+            "why": "Stable Audio measured 2,492 MiB.",
+            "workflow": "stable-audio-3"
+          }
+        ],
+        "ram_gb": 32,
+        "status": "community",
+        "tested": false,
+        "vram_gb": 8
+      },
+      {
+        "about": "Pictures, 3D and sound should run. Picture review and video have no setup that fits yet.",
+        "active": false,
+        "id": "12gb",
+        "label": "12 GB GPU (community)",
+        "left_out": [
+          {
+            "kind": "review",
+            "why": "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB, over 12 GB. A smaller vision model is wanted."
+          },
+          {
+            "kind": "video",
+            "why": "Left out: Wan 2.2 5B measured 13,809 MiB, over 12 GB."
+          }
+        ],
+        "offload": {
+          "free_between_families": true,
+          "lowvram": false,
+          "text_encoder": "cpu"
+        },
+        "origin": "shipped",
+        "picks": [
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, which leaves about 3 GB here.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "edit",
+            "label": "Change a picture (Flux 2 Klein)",
+            "why": "Same model as still.",
+            "workflow": "klein-base-4b-edit"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "multi-ref-still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Klein 4B, the same measured peak as still: 8,940 MiB.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 7494,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "mesh",
+            "label": "3D model from a front picture (Hunyuan3D 2.1)",
+            "why": "Hunyuan3D 2.1 measured 7,494 MiB.",
+            "workflow": "hunyuan-2.1"
+          },
+          {
+            "fit": {
+              "peak_mib": 11267,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "refine",
+            "label": "Refine a 3D model from a picture (Hi3D)",
+            "why": "Hi3D measured 11,267 MiB: under 12 GB but tight. Direct3D-V3 (8,889 MiB, int8 route) also fits.",
+            "workflow": "hi3d-int8"
+          },
+          {
+            "fit": {
+              "peak_mib": 2492,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "audio",
+            "label": "Sound effect (Stable Audio)",
+            "why": "Stable Audio measured 2,492 MiB.",
+            "workflow": "stable-audio-3"
+          }
+        ],
+        "ram_gb": 32,
+        "status": "community",
+        "tested": false,
+        "vram_gb": 12
+      },
+      {
+        "about": "The machine DepthDriver is built on. One model family on the GPU at a time, text encoders on the CPU.",
+        "active": true,
+        "id": "16gb",
+        "label": "16 GB GPU (baseline)",
+        "left_out": [],
+        "offload": {
+          "free_between_families": true,
+          "lowvram": false,
+          "text_encoder": "cpu"
+        },
+        "origin": "shipped",
+        "picks": [
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Flux 2 Klein base 4B fp8, the starter default since Vira's 2026-12-07 pick from the model comparison: measured peak 8.73 GB at 512x512 and about 17 s a picture here.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "edit",
+            "label": "Change a picture (Flux 2 Klein)",
+            "why": "Same model as still.",
+            "workflow": "klein-base-4b-edit"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "multi-ref-still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "The only multi-reference setup. Klein 4B measured 8,940 MiB; more reference pictures use more.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 12502,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "review",
+            "label": "Check a picture (Qwen3-VL)",
+            "why": "Qwen3-VL measured 12,502 MiB: fits, tight. Free it after a review batch.",
+            "workflow": "qwen3-vl-int8"
+          },
+          {
+            "fit": {
+              "peak_mib": 7494,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "mesh",
+            "label": "3D model from a front picture (Hunyuan3D 2.1)",
+            "why": "Hunyuan3D 2.1 measured 7,494 MiB from one front picture.",
+            "workflow": "hunyuan-2.1"
+          },
+          {
+            "fit": {
+              "peak_mib": 11267,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "refine",
+            "label": "Refine a 3D model from a picture (Hi3D)",
+            "why": "Hi3D measured 11,267 MiB for the 512-1024-1536 chain. Direct3D-V3 (8,889 MiB, int8 route) also fits.",
+            "workflow": "hi3d-int8"
+          },
+          {
+            "fit": {
+              "peak_mib": 2492,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "audio",
+            "label": "Sound effect (Stable Audio)",
+            "why": "Stable Audio measured 2,492 MiB.",
+            "workflow": "stable-audio-3"
+          },
+          {
+            "fit": {
+              "peak_mib": 13809,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "video",
+            "label": "Short video from a picture (Wan 2.2 5B)",
+            "why": "Wan 2.2 5B measured 13,809 MiB at 512x512, 49 frames, encoder on the CPU. Wan 14B does not fit.",
+            "workflow": "wan2.2-ti2v-5b"
+          }
+        ],
+        "ram_gb": 32,
+        "status": "reference",
+        "tested": true,
+        "vram_gb": 16
+      },
+      {
+        "about": "Everything in the catalog with a known size should fit; Direct3D-V3 refine instead of Hi3D.",
+        "active": false,
+        "id": "24gb",
+        "label": "24 GB GPU (community)",
+        "left_out": [],
+        "offload": {
+          "free_between_families": true,
+          "lowvram": false,
+          "text_encoder": "cpu"
+        },
+        "origin": "shipped",
+        "picks": [
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, comfortable here.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "edit",
+            "label": "Change a picture (Flux 2 Klein)",
+            "why": "Same model as still.",
+            "workflow": "klein-base-4b-edit"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "multi-ref-still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Klein 4B, the same measured peak as still: 8,940 MiB.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 12502,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "review",
+            "label": "Check a picture (Qwen3-VL)",
+            "why": "Qwen3-VL measured 12,502 MiB: comfortable here.",
+            "workflow": "qwen3-vl-int8"
+          },
+          {
+            "fit": {
+              "peak_mib": 7494,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "mesh",
+            "label": "3D model from a front picture (Hunyuan3D 2.1)",
+            "why": "Hunyuan3D 2.1 measured 7,494 MiB.",
+            "workflow": "hunyuan-2.1"
+          },
+          {
+            "fit": {
+              "peak_mib": 8889,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "refine",
+            "label": "Refine a 3D model from a picture (Direct3D-V3)",
+            "why": "Direct3D-V3 measured 8,889 MiB (int8 route), roomy here. Whether it beats Hi3D is untested.",
+            "workflow": "direct3d-v3-1536"
+          },
+          {
+            "fit": {
+              "peak_mib": 2492,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "audio",
+            "label": "Sound effect (Stable Audio)",
+            "why": "Stable Audio measured 2,492 MiB.",
+            "workflow": "stable-audio-3"
+          },
+          {
+            "fit": {
+              "peak_mib": 13809,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "video",
+            "label": "Short video from a picture (Wan 2.2 5B)",
+            "why": "Wan 2.2 5B measured 13,809 MiB at low resolution.",
+            "workflow": "wan2.2-ti2v-5b"
+          }
+        ],
+        "ram_gb": 64,
+        "status": "community",
+        "tested": false,
+        "vram_gb": 24
+      }
+    ],
+    "setups": [
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8024,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "qwen-int8",
+        "kind": "still",
+        "label": "Picture from a description (Qwen Image)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8024,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "qwen-int8-edit",
+        "kind": "edit",
+        "label": "Change a picture (Qwen Image)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 15485,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "qwen-bf16",
+        "kind": "still",
+        "label": "Picture from a description (Qwen Image, full size)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 15790,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "qwen-bf16-edit",
+        "kind": "edit",
+        "label": "Change a picture (Qwen Image, full size)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "flux-2-klein-base-4b-fp8.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4b-fp8",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp4_flux2.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          },
+          {
+            "file": "flux2-vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8940,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "klein-base-4b",
+        "kind": "multi-ref-still",
+        "label": "Picture from a description (Flux 2 Klein)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "flux-2-klein-base-4b-fp8.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4b-fp8",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp4_flux2.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          },
+          {
+            "file": "flux2-vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8940,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "klein-base-4b-edit",
+        "kind": "edit",
+        "label": "Change a picture (Flux 2 Klein)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "flux3-image-klein-int8-convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_4b_int8_convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "flux2-vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 16064,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "flux3-klein",
+        "kind": "still",
+        "label": "Picture from a description (Flux 3 Klein)",
+        "licenses": [
+          {
+            "name": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "flux3-image-klein-int8-convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_4b_int8_convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "flux2-vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 16059,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "flux3-klein-edit",
+        "kind": "edit",
+        "label": "Change a picture (Flux 3 Klein)",
+        "licenses": [
+          {
+            "name": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "z_image_turbo_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp8_mixed.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ae.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12616,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "zimage-turbo",
+        "kind": "still",
+        "label": "Picture from a description (Z-Image Turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "z_image_turbo_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp8_mixed.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ae.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12616,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "zimage-turbo-edit",
+        "kind": "edit",
+        "label": "Change a picture (Z-Image Turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "krea2_turbo_fp8_scaled.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_4b_fp8_scaled.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_vae.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 14449,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "krea2-turbo",
+        "kind": "multi-ref-still",
+        "label": "Picture from a description (Krea 2 Turbo)",
+        "licenses": [
+          {
+            "name": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "krea2_turbo_fp8_scaled.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_4b_fp8_scaled.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_vae.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "krea2_style_reference.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 14449,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "krea2-turbo-edit",
+        "kind": "edit",
+        "label": "Change a picture (Krea 2 Turbo)",
+        "licenses": [
+          {
+            "name": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "sd_xl_base_1.0.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "sdxl-vae-fp16-fix.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sdxl_vit-h.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 10409,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sdxl",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion XL)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "sd_xl_base_1.0.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "sdxl-vae-fp16-fix.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sdxl_vit-h.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 10409,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sdxl-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion XL)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "sd_xl_turbo_1.0_fp16.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sdxl_vit-h.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 9852,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sdxl-turbo",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion XL Turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "v1-5-pruned-emaonly.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sd15.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 4726,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sd15",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion 1.5)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "v1-5-pruned-emaonly.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sd15.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 4726,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sd15-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion 1.5)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "sd3.5_medium.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium",
+            "state": "missing"
+          },
+          {
+            "file": "clip_l.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          },
+          {
+            "file": "clip_g.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          },
+          {
+            "file": "t5xxl_fp8_e4m3fn.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12354,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "sd3",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion 3.5)",
+        "licenses": [
+          {
+            "name": "Stability AI Community License",
+            "page": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "sd3.5_medium.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium",
+            "state": "missing"
+          },
+          {
+            "file": "clip_l.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          },
+          {
+            "file": "clip_g.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          },
+          {
+            "file": "t5xxl_fp8_e4m3fn.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12354,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "sd3-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion 3.5)",
+        "licenses": [
+          {
+            "name": "Stability AI Community License",
+            "page": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": null,
+          "source": null,
+          "state": "unknown",
+          "why": "",
+          "words": "Size not measured yet"
+        },
+        "gated": false,
+        "id": "proportion-fix",
+        "kind": "inpaint",
+        "label": "Fix proportions with a masked change",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12502,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "qwen3-vl-int8",
+        "kind": "review",
+        "label": "Check a picture (Qwen3-VL)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "hunyuan_3d_v2.1.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Tencent Hunyuan Community License",
+            "page": "https://huggingface.co/Comfy-Org/Hunyuan-3D-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 7494,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "hunyuan-2.1",
+        "kind": "mesh",
+        "label": "3D model from a front picture (Hunyuan3D 2.1)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "hunyuan3d-dit-v2-mv_fp16.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 6216,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "hunyuan-2.0-mv",
+        "kind": "mesh",
+        "label": "3D model from four pictures (Hunyuan3D 2.0)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "hunyuan3d-dit-v2-mv-turbo_fp16.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 10126,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "hunyuan-2.0-mv-turbo",
+        "kind": "mesh",
+        "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "pixal3d_multiview_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Comfy-Org/Pixal3D",
+            "state": "missing"
+          },
+          {
+            "file": "dino_v3_L_naf_fp32.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Comfy-Org/Pixal3D",
+            "state": "missing"
+          },
+          {
+            "file": "trellis_2_shape_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Comfy-Org/Pixal3D",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 4580,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "pixal3d-mv",
+        "kind": "mesh",
+        "label": "3D model from four pictures (Pixal3D)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "hi3d_v1_int8.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "dinov2-large.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "clip-vit-large-patch14.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "birefnet.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Comfy-Org/BiRefNet",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 11267,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "hi3d-int8",
+        "kind": "refine",
+        "label": "Refine a 3D model from a picture (Hi3D)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "scunet_color_real_psnr.pth",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 839,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "scunet-denoise",
+        "kind": "denoise",
+        "label": "Clean noise and grain from a picture (SCUNet)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8855,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "tile-seamless",
+        "kind": "tile",
+        "label": "Seamless tile",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": null,
+          "source": null,
+          "state": "unknown",
+          "why": "",
+          "words": "Size not measured yet"
+        },
+        "gated": false,
+        "id": "wang-masked-edit",
+        "kind": "wang-tile",
+        "label": "One Wang tile from two seamless materials and a mask",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "z_image_turbo_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp8_mixed.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ae.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 15777,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "frames-2d",
+        "kind": "frames",
+        "label": "Frames for a flat effect or object",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "z_image_turbo_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp8_mixed.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ae.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 15751,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "guide-redraw",
+        "kind": "frames",
+        "label": "Redraw a frame over its guide render",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "wan2.2_ti2v_5B_fp16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Wan-2.2",
+            "state": "missing"
+          },
+          {
+            "file": "wan2.2_vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Wan-2.2",
+            "state": "missing"
+          },
+          {
+            "file": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Wan-2.2",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 13809,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "wan2.2-ti2v-5b",
+        "kind": "video",
+        "label": "Short video from a picture (Wan 2.2 5B)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "stable_audio_3.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "t5gemma_b_b_ul2.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-audio-3",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 2492,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "stable-audio-3",
+        "kind": "audio",
+        "label": "Sound effect (Stable Audio)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "ace_step_1.5_turbo_aio.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 14012,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "ace-step-1.5-turbo",
+        "kind": "audio",
+        "label": "Music and ambience (ACE-Step 1.5 Turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "sam3.1_multiplex_fp16.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 2533,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sam3-segment",
+        "kind": "segment",
+        "label": "Find a named part (SAM 3)",
+        "licenses": []
+      }
+    ],
+    "simulated": true
+  },
   "info": {
     "action_labels": {
       "animate": "Make the animation",
