@@ -136,8 +136,10 @@ def select_tests(files: list[str]) -> set[str]:
         elif f.startswith("profiles/"):
             selected |= _importers("depthdriver.core.catalog")
             selected.add("tests.unit.test_profiles")
-        elif f.startswith("docs/design/"):
+        elif f.startswith(("docs/design/", "design/")):
             selected.add("tests.unit.test_bricks")  # the grep test reads the design docs
+            if f.endswith("mcp-server.md"):
+                selected.add("tests.unit.test_mcp_doc")  # the inventory guard reads that doc
         elif f.startswith("tools/"):
             candidate = UNIT_DIR / f"test_{Path(f).stem}.py"
             if candidate.is_file():
