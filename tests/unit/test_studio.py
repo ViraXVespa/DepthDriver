@@ -4701,6 +4701,83 @@ class SmokePage(unittest.TestCase):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertTrue(self._row(data)["proof_failed"])
 
+    def test_known_issue_attach_park_unpark_detach_ride_the_payload(self):
+        """The known-issue acts (issue #622): attach by number, park,
+        un-park, detach — each landing as the case's record in the
+        notes store and riding on the row the page reads. With no
+        [github] repo configured, an attached issue's state reads
+        unknown (None) and nothing claims otherwise."""
+        self.api.b.host = {**self.api.b.host, "github": {"repo": ""}}
+        # Parking takes an attached issue first.
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/park",
+                                      {"case": self.CASE})
+        self.assertEqual(status, 400)
+        self.assertIn("attach an issue first", out["error"])
+        # A bad number is refused in plain words.
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/attach",
+                                      {"case": self.CASE, "number": "abc"})
+        self.assertEqual(status, 400)
+        self.assertIn("give the issue's number", out["error"])
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/attach",
+                                      {"case": self.CASE, "number": 607,
+                                       "title": "Proportion measurer degenerates"})
+        self.assertEqual(status, 200, out)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        known = self._row(data)["known"]
+        self.assertEqual([i["number"] for i in known["issues"]], [607])
+        self.assertIsNone(known["issues"][0]["state"])  # no repo configured: unknown
+        self.assertIsNone(known["parked"])
+        self.assertFalse(known["resurfaced"])
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/park",
+                                      {"case": self.CASE})
+        self.assertEqual(status, 200, out)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertIsNotNone(self._row(data)["known"]["parked"])
+        # Un-park returns it; detaching the last issue removes the record.
+        status, _ = self.api.handle("POST", "/api/studio/smoke/known/unpark",
+                                    {"case": self.CASE})
+        self.assertEqual(status, 200)
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/detach",
+                                      {"case": self.CASE, "number": 607})
+        self.assertEqual(status, 200, out)
+        self.assertIsNone(out["known"])
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertIsNone(self._row(data)["known"])
+        # A case that is not there is a plain 404.
+        status, _ = self.api.handle("POST", "/api/studio/smoke/known/attach",
+                                    {"case": "workflow:no-such", "number": 607})
+        self.assertEqual(status, 404)
+
+    def test_a_parked_case_resurfaces_when_its_issue_reads_closed(self):
+        """The payload reads each attached issue's state where the page
+        data is built: open keeps the park; closed resurfaces the case.
+        The stored record itself is untouched by the read — the park
+        lifts only when a person un-parks or detaches."""
+        self.api.b.host = {**self.api.b.host, "github": {"repo": "some-owner/some-repo"}}
+        states = {607: {"state": "open", "title": "The issue's own title"}}
+        self.api.b._fetch_issue = lambda repo, number: states.get(number)
+        status, out = self.api.handle("POST", "/api/studio/smoke/known/attach",
+                                      {"case": self.CASE, "number": 607})
+        self.assertEqual(status, 200, out)
+        # No title was given: the read supplied the issue's own title.
+        self.assertEqual(out["known"]["issues"][0]["title"], "The issue's own title")
+        self.api.handle("POST", "/api/studio/smoke/known/park", {"case": self.CASE})
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        known = self._row(data)["known"]
+        self.assertEqual(known["issues"][0]["state"], "open")
+        self.assertFalse(known["resurfaced"])
+        # The issue closes: the next payload build resurfaces the case.
+        states[607] = {"state": "closed", "title": "The issue's own title"}
+        self.api.b._issue_cache.clear()
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        known = self._row(data)["known"]
+        self.assertEqual(known["issues"][0]["state"], "closed")
+        self.assertTrue(known["resurfaced"])
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load()
+        self.assertIsNotNone(doc["known"][self.CASE]["parked"])
+
     def _setup_smoke(self, api):
         _, info = api.handle("GET", "/api/studio/info", {})
         return info["registry"]["setups"]
