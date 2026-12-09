@@ -2,7 +2,7 @@
 schema: dd.type/1
 id: npc
 label: NPC
-note: People in town, portraits, dialog
+note: People, portraits, dialog
 facets:
 - id: lore
   label: About
@@ -35,6 +35,9 @@ steps:
     - quest giver
     - townsperson
     - guard
+    - dispatcher
+    - officer
+    - roommate
     required: true
   - key: stationary
     label: Stays in place

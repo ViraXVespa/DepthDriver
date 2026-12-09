@@ -78,9 +78,11 @@ steps:
   - key: crop
     label: Crop
     kind: choice
+    help: Full is the whole subject — the honest crop for a character with no head or bust to frame, like a vehicle.
     options:
     - head
     - bust
+    - full
     default: bust
     required: true
   - key: expression
@@ -193,8 +195,6 @@ steps:
     - idle
     - walk
     required: true
-    must:
-    - walk
   - use: directions
   - use: rules
   - key: direction
