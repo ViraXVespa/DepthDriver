@@ -5,16 +5,17 @@ import * as notify from "./notify.js";
 import { get, post } from "./api.js";
 import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
-import { attentionCount, buildPage, catalogue, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
+import { attentionCount, catalogue, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
+import { coverage } from "./views_coverage.js";
+import { buildPage } from "./views_build.js";
 import { verify } from "./views_verify.js";
 import { smoke } from "./views_smoke.js";
 import { bench } from "./views_bench.js";
 import { feedback, feedbackSheet } from "./views_feedback.js";
 import { step, subject } from "./views_subject.js";
-import { action, adjust, picture } from "./views_picture.js";
-import { jobView, jobsView } from "./views_media.js";
+import { action, picture } from "./views_picture.js";
+import { jobView, jobsView } from "./views_jobs.js";
 import { actionLabel } from "./subject_ui.js";
-import { askSheet } from "./marks.js";
 
 const toSubject = ({ params }) => { location.replace(`#/s/${params[0]}`); return { title: "" }; };
 const toHome = () => { location.replace("#/"); return { title: "" }; };
@@ -29,7 +30,15 @@ const ROUTES = [
   [/^\/s\/([\w-]+)\/pic$/, ({ params, query }) => picture({ params: [params[0], null], query })],
   [/^\/s\/([\w-]+)\/step\/([\w-]+)$/, step],
   [/^\/s\/([\w-]+)\/step\/([\w-]+)\/pic$/, picture],
-  [/^\/s\/([\w-]+)\/step\/([\w-]+)\/adjust$/, adjust],
+  // Adjust is a sheet over the step page now (§7.6), not a screen: the old
+  // address lands on the step with the sheet summoned, its errand kept.
+  [/^\/s\/([\w-]+)\/step\/([\w-]+)\/adjust$/, ({ params, query }) => {
+    const qs = new URLSearchParams({ adjust: "1" });
+    if (query.then) qs.set("then", query.then);
+    if (query.from) qs.set("from", query.from);
+    location.replace(`#/s/${params[0]}/step/${params[1]}?${qs}`);
+    return { title: "" };
+  }],
   [/^\/s\/([\w-]+)\/step\/([\w-]+)\/do\/([\w-]+)$/, action],
   [/^\/s\/([\w-]+)\/(?:sec\/[\w-]+|prompts|ref|export|review|gen\/[\w-]+)$/, toSubject],
   [/^\/(?:still|preview)\/([\w-]+)$/, toSubject],
@@ -153,10 +162,15 @@ function ageWords(at) {
   return mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
 }
 function comfyWords(c) {
+  // The design's vocabulary (§5.2), one form per state: the words are
+  // the ticker — the dot only colours them. "Working" names what the
+  // studio's own running job is doing whenever the read carries it
+  // (the /comfy route adds it; the queue alone cannot name it).
   if (c.state === "down") return "Not connected";
-  const waiting = c.waiting ? ` · ${c.waiting} waiting` : "";
-  if (c.doing || c.state === "working") return "Working" + waiting;
-  return (waiting ? `${c.waiting} waiting` : "Idle");
+  if (c.doing) return `Working · ${c.doing}`;
+  if (c.state === "working") return "Working";
+  if (c.waiting) return `${c.waiting} waiting`;
+  return "Idle";
 }
 async function comfyTick() {
   if (document.hidden) return;
@@ -179,17 +193,6 @@ async function comfyTick() {
   comfyEl.title = c.state === "down" ? "The generation server is not answering on the PC that runs it"
     : `The generation server: ${words.charAt(0).toLowerCase()}${words.slice(1)}${c.doing ? ` (${c.doing})` : ""}`;
   comfyEl.hidden = false;
-}
-
-// After a run this phone started: "Did that work?" (the job page shows the same question in place).
-const asked = new Set();
-async function maybeAsk(job) {
-  if (!job.ask || asked.has(job.id) || !jobs.mine(job.id) || location.hash === `#/job/${job.id}`) return;
-  if (!document.getElementById("sheet").hidden) return;
-  asked.add(job.id);
-  const where = job.step ? (((app.info.steps[(app.subjects || []).find((s) => s.id === job.subject)?.type] || []).find((x) => x.id === job.step) || {}).label || "") : "";
-  const answered = await askSheet(job, `${actionLabel(job.cmd)}${where ? " on " + where : ""} finished.`);
-  if (answered && location.hash.startsWith("#/s/")) render();
 }
 
 // Jobs that finished and have not been looked at yet. The indicator
@@ -270,7 +273,6 @@ async function boot() {
     badges();
     if (!finished || !job) return;
     if (job.subject && location.hash.startsWith(`#/s/${job.subject}`) && !location.hash.includes("/do/") && !location.hash.includes("/adjust")) await render();
-    maybeAsk(job);
   });
   window.addEventListener("hashchange", render);
   await render();

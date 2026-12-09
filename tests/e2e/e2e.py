@@ -72,8 +72,11 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # piece" — the ordinary noun for a frame strip, on screen since overlay was
 # wired in the M7 batch. And "rig": the cutout action's own label is "Cut into
 # a 2D rig" — the ordinary noun for the thing it makes, on screen since cutout
-# was wired in the M7 batch.
-_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
+# was wired in the M7 batch. And "outline": the outline action's own label is
+# "Add a derived outline" — the ordinary noun again; the strengthened scan
+# (#529) reads block boundaries the old glued scan could not, and this label
+# is one of the words that surfaced.
+_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "outline", "pixel", "preview",
                    "proportion", "reference", "review", "rig", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
@@ -205,9 +208,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def check(name: str) -> None:
         pg.wait_for_timeout(250)
-        plain = pg.evaluate("""() => { const v = document.querySelector('#view').cloneNode(true);
+        # The pruned clone is attached off-screen before its innerText is
+        # read: a detached clone has no layout, so its innerText glues
+        # block neighbours together and \\b-bounded tech words (null,
+        # .png at an edge) slip past the scan (#529).
+        plain = pg.evaluate("""() => { const src = document.querySelector('#view');
+            const v = src.cloneNode(true);
             v.querySelectorAll('details.details, details.card.details').forEach(d => d.remove());
-            const s = document.querySelector('#sheet'); return [v.innerText, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
+            v.style.cssText = 'position:absolute; left:-99999px; top:0; opacity:0; pointer-events:none; width:' + src.clientWidth + 'px;';
+            document.body.appendChild(v);
+            const t = v.innerText;
+            v.remove();
+            const s = document.querySelector('#sheet'); return [t, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
         bad = TECH.findall(plain)
         if bad:
             r.errs.append(f"{name}: technical words {sorted(set(bad))}")
@@ -419,9 +431,27 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     broken_note = "Hands come out melted."
 
     def did_that_work():
-        last = r.api("/jobs")[1]["jobs"][0]
+        # Its own subject: this step judges the run's pictures by API,
+        # and the main subject's pictures must stay pending for the
+        # browser review step below.
+        asid = "ask-first-hero"
+        st, out = r.api("/subjects", {"type": deep, "name": "Ask First Hero", "id": asid})
+        assert st == 200, out
+        r.walk_to(asid, pic_step["id"])
+        if pic_step["fields"]:
+            r.fill(asid, pic_step["id"])
+        last = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert last["ask"], last
         go(f"/job/{last['id']}")
+        # §7.13: the question waits until the run's pictures are judged —
+        # the handover names what is still waiting, and no card is there.
+        pg.wait_for_selector("text=waiting for your verdict")
+        assert not pg.locator(".ask-card").count(), "asked before the pictures were judged"
+        for s in r.subj(asid)["stills"]:
+            if s.get("step") == pic_step["id"] and s["state"] == "pending":
+                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
+        go(f"/job/{last['id']}")
+        pg.wait_for_selector("text=every picture from this run has your verdict")
         pg.wait_for_selector(".ask-card:has-text('Did that work?')")
         pg.fill(".ask-card textarea", broken_note)
         shot("26-did-that-work", full=True)
@@ -441,8 +471,19 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
 
     def did_that_work_model_off():
-        job = r.job(sid, "generate", pic_step["id"], {"count": 1})
+        # Its own subject too, for the same reason as did_that_work.
+        asid = "ask-model-off-hero"
+        st, out = r.api("/subjects", {"type": deep, "name": "Ask Model Off Hero", "id": asid})
+        assert st == 200, out
+        r.walk_to(asid, pic_step["id"])
+        if pic_step["fields"]:
+            r.fill(asid, pic_step["id"])
+        job = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert job["ask"], job
+        # Judge the run's picture first (§7.13): only then is it asked.
+        for s in r.subj(asid)["stills"]:
+            if s.get("step") == pic_step["id"] and s["state"] == "pending":
+                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
         go(f"/job/{job['id']}")
         pg.wait_for_selector(".ask-card:has-text('Did that work?')")
         pg.wait_for_selector(".ask-card label.check:has-text('Mark the model too')")
@@ -477,9 +518,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 pg.click(".seg button:has-text('Other')")
             before = pg.url
             pg.click("button.good:has-text('Approve')")
-            # Approving deals in the next picture (or goes back to the step
-            # after the last one) once the verdict stamp has had its beat.
-            # Wait for that move itself, not a fixed sleep: when the server
+            # Approving deals in the next picture; after the last one the
+            # queue says Done, once, and its button goes back to the step.
+            # Wait for the move itself, not a fixed sleep: when the server
             # answered slowly, the sleep ran out first and the next click
             # landed on a screen that was about to be replaced — the button
             # detached mid-click and the click timed out (issue #325).
@@ -487,6 +528,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 pg.wait_for_url(lambda u: u != before, timeout=5000)
             except PlaywrightTimeoutError:
                 pass  # no move (a refusal toast, say): the loop's own checks decide what happens next
+            if pg.locator(".done-view").count():
+                pg.click(".done-view a:has-text('Back to')")
+                break
         pg.wait_for_url(f"**/step/{pic_step['id']}")
         if mesh_step:  # a mesh step wants the 3D model approved too; make it from the API if the page has not
             if pg.locator("button.primary:has-text('Approve this step')").count() == 0:
@@ -524,6 +568,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector(".pic-screen audio")
         shot("56-sound-review")
         pg.click("button.good:has-text('Approve')")
+        # The queue of one empties: it says Done, and its button goes back.
+        pg.wait_for_selector(".done-view")
+        pg.click(".done-view a:has-text('Back to')")
         pg.wait_for_url(f"**/step/{sound_step}")
         pg.wait_for_timeout(400)
         snd = next(s for s in r.subj("sound-check")["stills"] if s["kind"] == "sound")
@@ -556,8 +603,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert job["result"]["used"][0]["settings"] == {"lora": "e2e-style.safetensors", "lora_strength": 0.6}, job["result"]
         added = job["result"]["added"][0]["path"]
         go(f"/s/{vsid}/step/{var_step['id']}/pic?path={urllib.parse.quote(added)}")
-        pg.wait_for_selector("summary:has-text('Details')")
-        pg.click("summary:has-text('Details')")
+        # The settings that were used expand from the provenance line.
+        pg.wait_for_selector("details.prov > summary")
+        pg.click("details.prov > summary")
         pg.wait_for_selector("text=e2e-style.safetensors")
         shot("51-lora-variant", full=True)
         st, out = r.api("/style/loras", {"loras": []})
@@ -571,23 +619,30 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         away()
         r.walk_to(sid, prompt_step["id"])
         go(f"/s/{sid}/step/{prompt_step['id']}")
-        pg.click("summary:has-text('More actions')")
-        shot("18-more-actions")
+        shot("18-step-actions")
+        # Adjust is a sheet over the step page now (§7.6): it opens from
+        # the actions list and saves as she types — there is no Save button.
         pg.click("text=Adjust how pictures are made")
-        pg.wait_for_url("**/adjust")
-        pg.fill("label.field:has-text('Describe what to make') textarea", "Longer legs, green hood.")
-        pg.fill("label.field:has-text('What to avoid') textarea", "No cape.")
-        pg.click("summary:has-text('More settings')")
-        pg.fill("label.field:has-text('Variation number') input", "42")
-        assert "Style lock LoRAs" in pg.inner_text("#view")
+        pg.wait_for_selector("#sheet:not([hidden])")
+        pg.fill("#sheet label.field:has-text('Describe what to make') textarea", "Longer legs, green hood.")
+        pg.fill("#sheet label.field:has-text('What to avoid') textarea", "No cape.")
+        pg.fill("#sheet label.field:has-text('Variation number') input", "42")
+        # The lock's heading is a micro heading (uppercase by style), so
+        # rendered text reads "STYLE LOCK": compare case-insensitively.
+        assert "style lock" in pg.inner_text("#sheet").lower()
         for lora in r.api("/info")[1]["registry"]["loras"]:
-            assert lora["name"] in pg.inner_text("#view"), "adjust page lacks the lock's LoRA"
+            assert lora["name"] in pg.inner_text("#sheet"), "adjust panel lacks the lock's LoRA"
         shot("19-adjust", full=True)
-        pg.click("button.primary:has-text('Save')")
-        pg.wait_for_url(f"**/step/{prompt_step['id']}")
+        for _ in range(50):
+            ov = r.subj(sid)["overrides"].get(prompt_step["id"]) or {}
+            if (ov.get("settings") or {}).get("seed") == 42:
+                break
+            pg.wait_for_timeout(200)
         assert r.subj(sid)["overrides"][prompt_step["id"]]["settings"]["seed"] == 42
+        pg.click("#sheet button.primary:has-text('Done')")
+        pg.wait_for_selector("#sheet", state="hidden")
     if prompt_step:
-        r.step("adjust panel saves per-step settings", adjust)
+        r.step("adjust sheet saves per-step settings as she types", adjust)
 
     def lore_upload():
         # A markdown file uploaded on the Lore type page becomes a lore subject: its text is
@@ -650,14 +705,22 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=Approve this step")
         pg.click("button.primary:has-text('Approve this step')")
         pg.wait_for_timeout(600)
+        # The lore subject is linked to the hero, so the save flags it:
+        # the first tap turns the button into the warning (§7.3's confirm
+        # rule) and the deliberate second tap finishes.
+        if pg.locator("button.primary:has-text('approve anyway')").count():
+            pg.click("button.primary:has-text('approve anyway')")
+            pg.wait_for_timeout(600)
         rows = {s["id"]: s for s in r.subj("the-fall")["steps"]}
         assert rows["text"]["status"] == "done", rows["text"]
         if prompt_step:
+            # The old adjust address lands on the step page with the
+            # Adjust sheet summoned over it.
             go(f"/s/{sid}/step/{prompt_step['id']}/adjust")
-            pg.wait_for_selector("text=Tags to use")
-            assert "ash" in pg.inner_text("#view")
-            pg.click("button.chip:has-text('ash')")
-            assert "ash" in pg.locator("label.field:has-text('Describe what to make') textarea").input_value()
+            pg.wait_for_selector("#sheet b:has-text('Tags to use')")
+            assert "ash" in pg.inner_text("#sheet")
+            pg.click("#sheet button.chip:has-text('ash')")
+            assert "ash" in pg.locator("#sheet label.field:has-text('Describe what to make') textarea").input_value()
             shot("49-lore-tags", full=True)
     r.step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
 
@@ -673,38 +736,72 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if ask_step["fields"]:
             r.fill(asid, ask_step["id"])
         go(f"/s/{asid}/step/{ask_step['id']}")
-        pg.wait_for_selector("summary:has-text('Make more')")
+        pg.wait_for_selector(".standing-line")
         pg.evaluate("""async ([sid, step]) => { const jobs = await import('/js/jobs.js');
             await jobs.start('generate', sid, { count: 1 }, { step, ackSoft: true }); }""", [asid, ask_step["id"]])
-        pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
+        # §7.13: the question is asked once, on the job's own screen —
+        # no sheet pops up over the step page when the run finishes.
+        job = None
+        end = time.time() + 30
+        while time.time() < end:
+            job = next((j for j in r.api("/jobs")[1]["jobs"] if j.get("subject") == asid and j["cmd"] == "generate"), None)
+            if job and job["status"] not in ("queued", "running"):
+                break
+            time.sleep(0.2)
+        assert job and job["status"] == "done", job
+        pg.wait_for_timeout(600)
+        assert pg.locator("#sheet:has-text('Did that work?')").count() == 0, "a sheet asked over the step page"
         shot("28-ask-sheet")
-        pg.click("#sheet button.good:has-text('It worked')")
-        pg.wait_for_timeout(500)
+        # On the job page, after its picture is judged, the question is there.
+        for s in r.subj(asid)["stills"]:
+            if s.get("step") == ask_step["id"] and s["state"] == "pending":
+                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+        # Answer for the action only: the workflow's Broken mark from
+        # the did-that-work step is the Build page's fixture later, and
+        # this step's claim is about the action's mark.
+        pg.locator(".ask-card label.check input[type=checkbox]").uncheck()
+        pg.click(".ask-card button.good:has-text('It worked')")
+        pg.wait_for_selector("text=You said")
         key = f"{ask_type}/{ask_step['id']}/generate"
         assert r.api("/status")[1]["marks"]["actions"][key]["state"] == "working"
         state["working"] = (asid, ask_step)
     if ask_type:
-        r.step("a run started from this phone asks in a sheet when it finishes elsewhere", ask_sheet)
+        r.step("a run started from this phone asks on its job page, never in a sheet elsewhere", ask_sheet)
 
     step_note = "The hood should match the boots."
 
     def step_marks():
         msid, st = state.get("working") or (sid, prompt_step or pic_step)
         go(f"/s/{msid}/step/{st['id']}")
-        pg.wait_for_selector("summary:has-text('Make more')")
-        pg.evaluate("document.querySelector('details.marks-card').open = true")
+        pg.wait_for_selector(".standing-line")
+        # Notes live folded at the bottom of the step page (§7.3).
+        pg.click("summary:has-text('Notes on this step')")
         pg.fill(".step-notes textarea", step_note)
         pg.click(".step-notes button:has-text('Save the note')")
         pg.wait_for_selector(f".step-notes li:has-text('{step_note}')")
         shot("29-step-marks", full=True)
-        if state.get("working"):
-            assert pg.locator(".marks-card .chip.mark-working").count() >= 1, "Working mark not shown"
-        pg.locator(".marks-card button.chip").first.click()
-        pg.wait_for_selector("#sheet:has-text('Right now')")
-        shot("35-mark-sheet")
-        pg.click("#sheet button:has-text('Close')")
+        # Marks have left the work list (§7.3): no mark chips ride the
+        # action rows — but an action marked broken says so on its own
+        # row, because that changes what she should do.
+        assert pg.locator(".actions-list .chip").count() == 0, "mark chips still ride the step page's actions"
+        typ = r.subj(msid)["subject"]["type"]
+        href = pg.locator(".actions-list a.item").first.get_attribute("href")
+        assert href and "/do/" in href, "the step page lists no runnable action"
+        cmd = href.rsplit("/do/", 1)[1]
+        key = f"{typ}/{st['id']}/{cmd}"
+        st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "broken", "note": "E2E: checking the step page says so."})
+        assert st_code == 200, out
+        go(f"/s/{msid}/step/{st['id']}")
+        pg.wait_for_selector(".standing-line")
+        row = pg.locator(".actions-list .item", has_text="Broken")
+        assert row.count() >= 1, "the broken action does not say so on its row"
+        shot("35-step-broken", full=True)
+        st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "untested"})
+        assert st_code == 200, out
         assert step_note in (sim_root / "BUILD.md").read_text(encoding="utf-8")
-    r.step("each step lists its actions with their marks (Working / Broken / Not marked) and keeps notes", step_marks)
+    r.step("the step page lists its actions plainly — no mark chips, a broken action says so — and keeps notes", step_marks)
 
     def export():
         away()
@@ -749,18 +846,27 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def coverage():
         go("/coverage")
-        # The header reads "N of M game slots done", or "No game slots yet"
-        # on a game that has named none (the starter game is one).
-        pg.wait_for_selector("text=game slots")
+        # The first line reads "N of M slots filled." (§7.9), or the
+        # zero-slot explanation on a game that has named none (the
+        # starter game is one) — either way the page talks about slots.
+        pg.wait_for_function("() => document.getElementById('view').innerText.includes('slots')")
         shot("23-coverage-slots", full=True)
         go("/build")
-        pg.wait_for_selector("text=Missing actions")
+        pg.wait_for_selector("text=setups marked working")
         heads = pg.locator(".build-sec h3").all_inner_texts()
         assert heads[0].lower().startswith("broken"), heads
+        # The readiness line is the page's only count (§7.7.1, C3): no group
+        # heading repeats a number.
+        for hd in heads:
+            assert not any(ch.isdigit() for ch in hd), hd
         if state.get("broken"):
             assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
-        # The not-marked queue is only counted on the Build page; it is worked on Verify.
-        assert "Go to Verify" in pg.locator(".build-sec[data-sec=unmarked]").inner_text()
+        # Unmarked setups are listed by name on the Build page, each row a
+        # door to Verify — the one place marks are made. The list shows the
+        # plan; it does not grow a second marking ritual (§7.7.2).
+        unmarked = pg.locator(".build-sec[data-sec=unmarked]")
+        if unmarked.count():
+            assert unmarked.locator('a[href="#/verify"]').count() > 0, "unmarked setups are not listed as Verify doors"
         # The hardware split headings show only where a section mixes both
         # kinds; the Missing workflows section is all one kind, so it shows
         # none — the heading would only repeat over every row.
@@ -769,7 +875,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # One row per catalog workflow with no saved file yet. The expected set
         # is derived from the catalog here, not pinned as a count, so saving a
         # workflow (frames-2d and wan2.2-ti2v-5b were the last two, saved with
-        # the M7 animation batch) updates this check by itself.
+        # the M7 animation batch) updates this check by itself. An empty set
+        # means the section is absent — a healthy area is silent (§7.7.3).
         from depthdriver import shared
 
         expected_missing = sorted(w["id"] for w in catalog.workflows()
@@ -777,22 +884,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                                   or not (shared("workflows") / w["file"]).is_file())
         missing = pg.locator(".build-sec[data-sec=missing] .build-group .item").count()
         assert missing == len(expected_missing), (missing, expected_missing)
-        missing_text = pg.locator(".build-sec[data-sec=missing]").inner_text()
-        for wid in expected_missing:
-            assert wid in missing_text, (wid, missing_text)
+        if expected_missing:
+            labels = {w["id"]: w["label"] for w in catalog.workflows()}
+            missing_text = pg.locator(".build-sec[data-sec=missing]").inner_text()
+            for wid in expected_missing:
+                title = re.split(r" \(|\. ", labels[wid])[0].strip()
+                assert title in missing_text, (wid, missing_text)
         shot("24-build-list", full=True)
-        go("/build?show=setups")
-        pg.wait_for_selector("section[data-kind='still']")
-        # Non-picked setups sit behind the kind's "more setups" fold; open it
-        # before reaching for a row inside, and again after each redraw.
-        def open_more_setups():
-            fold = pg.locator("section[data-kind='still'] details.more-setups")
-            if fold.count():
-                fold.evaluate("el => { el.open = true; }")
-        open_more_setups()
-        pg.locator("[data-workflow='qwen-bf16'] button.chip").click()
-        pg.wait_for_selector("#sheet:has-text('Right now')")
-        pg.click("#sheet button.good:has-text('It works')")
+        # Marking happens on Verify, the one ritual: mark qwen-bf16 there,
+        # and the mark lands in /status and rewrites BUILD.md.
+        go("/verify")
+        vrow = pg.locator(".verify-row[data-key='qwen-bf16']")
+        vrow.wait_for(state="attached")
+        vrow.evaluate("el => { const d = el.closest('details'); if (d) d.open = true; }")
+        vrow.locator("button:has-text('It works')").click()
         pg.wait_for_timeout(600)
         marks = r.api("/status")[1]["marks"]["workflows"]
         assert any(v.get("state") == "working" for v in marks.values()), marks
@@ -800,53 +905,114 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
         assert text.index("## Broken") < text.index("## Not marked yet") < text.index("## Missing workflows") < text.index("## Game seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
-        picker = pg.locator("section[data-kind='still']")
-        open_more_setups()
-        picker.locator("[data-workflow='zimage-turbo'] button:has-text('Pick')").click()
-        pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
+        go("/build?show=setups")
+        pg.wait_for_selector("details.kind-row[data-kind='still']")
+        still = pg.locator("details.kind-row[data-kind='still']")
+        # Each kind is one fold; open it before reaching for a row inside,
+        # and again after a redraw that may have rebuilt it.
+        def open_fold(loc):
+            loc.evaluate("el => { el.open = true; }")
+        open_fold(still)
+        # The pick is the checked radio in the kind's candidate list:
+        # choosing zimage-turbo's radio makes it the game's pick, and the
+        # fold's summary line names it.
+        still.locator("[data-workflow='zimage-turbo'] input[type=radio]").click()
+        pg.wait_for_function("() => document.querySelector(\"details.kind-row[data-kind='still'] summary\").textContent.includes('Z-Image Turbo')")
         assert r.api("/info")[1]["registry"]["picks"]["still"] == {"id": "zimage-turbo", "by": "game"}
         shot("37-model-picker-picked", full=True)
-        lora_card = pg.locator("div.card:has(b:has-text('Style lock LoRAs'))")
-        assert lora_card.count() == 1, "Build page lacks the LoRA card"
-        assert "Takes a LoRA" in lora_card.inner_text()
+        lora_fold = pg.locator("details.kind-row[data-kind='loras']")
+        assert lora_fold.count() == 1, "Setups page lacks the LoRA row"
+        open_fold(lora_fold)
+        assert "Takes a LoRA" in lora_fold.inner_text()
         for lora in r.api("/info")[1]["registry"]["loras"]:
-            assert lora["name"] in lora_card.inner_text(), "Build page lacks the lock's LoRA"
-        lora_card.locator("input[type=text]").fill("e2e-added.safetensors")
-        lora_card.locator("input[type=number]").fill("0.6")
-        lora_card.locator("button:has-text('Add')").click()
+            assert lora["name"] in lora_fold.inner_text(), "Setups page lacks the lock's LoRA"
+        lora_fold.locator("input[type=text]").fill("e2e-added.safetensors")
+        lora_fold.locator("input[type=number]").fill("0.6")
+        lora_fold.locator("button:has-text('Add')").click()
         pg.wait_for_selector("text=e2e-added.safetensors")
         assert any(l["name"] == "e2e-added.safetensors" for l in r.api("/info")[1]["registry"]["loras"])
-        lora_card.locator("button:has-text('Remove')").last.click()
-        pg.wait_for_timeout(600)
-        assert "e2e-added.safetensors" not in lora_card.inner_text()
+        # Remove the added LoRA by its own row's button: reaching for the
+        # row waits out the redraw the add causes (the toast names the
+        # LoRA before the list rebuilds, and the pre-add list's last
+        # Remove belongs to another LoRA), and the fold's own text is the
+        # wait's target, not a fixed pause.
+        added_row = lora_fold.locator(".item", has_text="e2e-added.safetensors")
+        added_row.locator("button:has-text('Remove')").click()
+        pg.wait_for_function("""() => {
+          const fold = document.querySelector('details.kind-row[data-kind="loras"]');
+          return fold && !fold.textContent.includes('e2e-added.safetensors');
+        }""")
+        assert "e2e-added.safetensors" not in lora_fold.inner_text()
         shot("50-lora-card", full=True)
-        pack_card = pg.locator("div.card:has(b:has-text('Style pack'))")
-        assert pack_card.count() == 1, "Build page lacks the style pack card"
-        assert "Pixel art" in pack_card.inner_text(), "Build page lacks the shipped pixel-art pack"
-        pack_card.locator("select").select_option("pixel-art@1.0.0")
+        pack_fold = pg.locator("details.kind-row[data-kind='style-pack']")
+        assert pack_fold.count() == 1, "Setups page lacks the style pack row"
+        open_fold(pack_fold)
+        assert "Pixel art" in pack_fold.inner_text(), "Setups page lacks the shipped pixel-art pack"
+        pack_fold.locator("label.cand:has-text('Pixel art') input[type=radio]").click()
         pg.wait_for_selector("text=Preview: crisp")
         assert r.api("/info")[1]["registry"]["pack"]["id"] == "pixel-art"
-        # The pack's suggested setups say so in the picker, not only on the pack card.
-        open_more_setups()
-        assert "Suggested by" in pg.locator("[data-workflow='qwen-int8']").inner_text()
+        # The pack's suggested setups say so in the kind's candidate list,
+        # not only on the pack row.
+        open_fold(still)
+        assert "Suggested by" in still.locator("[data-workflow='qwen-int8']").inner_text()
         assert "preview-crisp" in pg.evaluate("document.body.className"), "picking a crisp pack did not set the preview class"
         shot("51-pack-card", full=True)
-        pack_card.locator("select").select_option("")
-        pg.wait_for_selector("text=No pack: the style lock stands on its own")
+        open_fold(pack_fold)
+        pack_fold.locator("label.cand:has-text('No pack') input[type=radio]").click()
+        # The fold's summary names the pick, so it is the wait's target:
+        # it reads "No pack" only once the clear has landed and redrawn.
+        pg.wait_for_selector("details.kind-row[data-kind='style-pack'] summary:has-text('No pack')")
         assert r.api("/info")[1]["registry"]["pack"] is None
         assert "preview-crisp" not in pg.evaluate("document.body.className")
         go("/build?show=setups")  # same page: reloads, so the pick must survive a fresh /info
-        pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
+        pg.wait_for_selector("details.kind-row[data-kind='still'] summary:has-text('Z-Image Turbo')")
         go("/jobs")
         pg.wait_for_selector("text=Tell me when work finishes")
         shot("25-work-list")
-    r.step("coverage: game slots; the Build page (list Broken first, mark a setup from the picker); work list", coverage)
+    r.step("coverage: game slots; the Build page (list Broken first, mark a setup on Verify, pick on Model setups); work list", coverage)
+
+    def recipe_door():
+        # §7.7.4's "open the recipe" door (#497): the first missing recipe on
+        # the Build list opens in its sheet, the sheet says there is none
+        # yet, and creating it from the starter recipe takes the row off the
+        # list and makes the read serve the new words. (Refusals — a save
+        # the loader would not accept — are pinned by the unit tests; a
+        # browser 400 would be recorded as a page problem here by design.)
+        build = r.api("/build")[1]
+        rows = [row for sec in build["sections"] for row in sec["rows"]
+                if row.get("kind") == "recipe" and row.get("type") and row.get("step")]
+        if not rows:
+            return  # this game has every recipe it needs; nothing to open
+        row = rows[0]
+        go("/build")
+        pg.wait_for_selector("text=setups marked working")
+        fold = pg.locator('.build-sec[data-sec="recipes"] details.fold-row', has_text=row["label"]).first
+        fold.locator("summary").click()
+        fold.get_by_role("button", name="Open the recipe").click()
+        sheet = pg.locator("#sheet")
+        sheet.get_by_text("This step has no recipe yet.").wait_for()
+        box = sheet.locator("textarea")
+        box.fill(box.input_value().replace('prompt: ""', 'prompt: "One figure, front view, full body."'))
+        sheet.get_by_role("button", name="Create the recipe").click()
+        sheet.get_by_text("The words it fills the run form with").wait_for()
+        assert "One figure, front view, full body." in sheet.inner_text()
+        shot("52-recipe-sheet")
+        sheet.get_by_role("button", name="Close").click()
+        pg.wait_for_timeout(600)
+        code, out = r.api(f"/recipes/{row['type']}/{row['step']}")
+        assert code == 200 and out["recipe"]["exists"], out
+        assert out["recipe"]["prompt"] == "One figure, front view, full body."
+        build = r.api("/build")[1]
+        left = [x for sec in build["sections"] for x in sec["rows"]
+                if x.get("kind") == "recipe" and x.get("type") == row["type"] and x.get("step") == row["step"]]
+        assert not left, left
+    r.step("build: a missing recipe opens in its sheet and is created from the starter", recipe_door)
 
     def verify():
         before = r.api("/verify")[1]
         assert before["pending"], "nothing pending to verify"
         go("/verify")
-        pg.wait_for_selector("text=still to mark")
+        pg.wait_for_selector(f"text={before['checked']} of {before['total']} marked")
         assert pg.locator(".verify-row").count() == len(before["pending"]) + len(before["plan"])
         assert pg.locator(".verify-row button.good").count() == len(before["pending"])
         assert f"{before['checked']} of {before['total']} marked" in pg.inner_text("#view")
@@ -926,7 +1092,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # as one scale and mapped to no decision — Vira had it removed,
         # 2026-12-08). Practice: nothing has run, so the verdict names
         # every case as still to run and the combined bar stands empty.
-        cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or [])
+        cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or []) + len(data.get("ops") or [])
         assert pg.locator(".bar").count() == 0, "a single-fill bar is encoding the header counts again"
         assert pg.locator(".aggbar").count() == 1, "the combined bar is missing from the header"
         assert pg.locator(".aggbar > div").count() == 0, "the combined bar fills for cases that have not run"
@@ -950,7 +1116,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # here the never-run cases — so the groups stay. Both chips'
         # counts are derived from the API's own rows, the same set the
         # chips count from. (Left on Everything again at the end.)
-        all_rows = data["workflows"] + data["actions"] + (data.get("territory") or [])
+        all_rows = data["workflows"] + data["actions"] + (data.get("territory") or []) + (data.get("ops") or [])
         done_n = sum(1 for r in all_rows if r.get("entry_current") and r.get("entry"))
         owed_n = sum(1 for r in all_rows if r["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
         chips = pg.inner_text(".smoke-filters")
@@ -964,21 +1130,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.locator(".smoke-filters button", has_text="Everything").click()
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         go("/build?show=setups")
-        pg.wait_for_selector("text=Model picker")
-        # Non-picked setups sit behind each kind's fold; open them all, as a
-        # person checking the badges would, before reading the page's text.
-        pg.locator("#view details.more-setups").evaluate_all("els => els.forEach(d => { d.open = true; })")
+        pg.wait_for_selector("text=This PC:")
+        # Every kind is one fold; open them all, as a person checking the
+        # states would, before reading the page's text.
+        pg.locator("#view details.kind-row").evaluate_all("els => els.forEach(d => { d.open = true; })")
         picker_text = pg.inner_text("#view").lower()
-        # Derive which smoke badges the picker should show from the API's own
-        # per-setup states instead of assuming a setup lacks a case: which
-        # workflows are saved changes as workflows land (frames-2d was the
-        # last unsaved one), and the badges must match the states either way.
+        # Derive which smoke states the setups page should show from the
+        # API's own per-setup states instead of assuming a setup lacks a
+        # case: which workflows are saved changes as workflows land
+        # (frames-2d was the last unsaved one), and the page must match
+        # the states either way — stated once at the top when every setup
+        # shares one state, badged per candidate when they differ (§7.8.4).
         states = {s["smoke"]["state"] for s in r.api("/info")[1]["registry"]["setups"].values()
                   if s.get("smoke")}
         assert ("not run yet" in picker_text) == ("never" in states), \
-            "the model picker does not show the not-run-yet smoke state"
+            "the setups page does not show the not-run-yet smoke state"
         assert ("can't run" in picker_text) == ("missing" in states), \
-            "the picker's can't-run badge does not match the API's states"
+            "the setups page's can't-run state does not match the API's states"
         shot("53-build-setups-smoke", full=True)
     r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
@@ -1154,21 +1322,25 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def bench_page():
         # The Benchmarks page in practice mode shows the canned practice
-        # batch (labelled as made up) with its scores, and the run form
-        # offers the benchmarkable setups — running one is refused in plain
-        # words, since practice mode has no real ComfyUI behind it.
+        # batch as the comparison table (§7.10) — its provenance line
+        # says the batch is made up — and the Run sheet offers the
+        # benchmarkable setups; running one is refused in plain words,
+        # since practice mode has no real ComfyUI behind it. Fit
+        # verdicts are not on this page: fit lives on Model setups.
         go("/bench")
-        pg.wait_for_selector("text=made-up practice batch")
+        pg.wait_for_selector(".bench-table")
         text = pg.inner_text("#view")
-        assert "accuracy 100%" in text, "the practice batch's scores never showed"
-        assert "fits the 12 GB GPU (community) profile" in text, "the hardware-profile fit never showed"
-        assert "Mark candidate: Working" in text, "the mark candidate never showed"
-        assert "Run the batch" in text, "the run form never showed"
+        assert "made up to show the page" in text, "the practice provenance never showed"
+        assert "100%" in text, "the practice batch's accuracy never showed"
+        assert "named a Working candidate" in text, "the mark candidate never showed"
+        assert "fits the" not in text, "a fit verdict leaked onto Benchmarks"
+        pg.get_by_role("button", name="Run a batch").click()
+        pg.wait_for_selector("#sheet:has-text('Run a batch')")
         pg.get_by_role("button", name="Run the batch").click()
         pg.wait_for_selector("text=Practice mode can't run a benchmark")
         shot("56-bench", full=True)
 
-    r.step("benchmarks: the practice batch shows its scores, a run is refused plainly", bench_page)
+    r.step("benchmarks: the practice batch shows as a table, a run is refused plainly", bench_page)
 
     def wired_actions():
         # The deep type (first with a mesh need) has the body step with mesh/proportion and the
@@ -1250,7 +1422,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert out["reports"][0]["where"] == f"Test Subject › {step_label}", out["reports"][0]
         assert r.api("/verify")[1]["new_reports"] == 0, "Verify count did not drop after marking seen"
         go("/verify")
-        pg.wait_for_selector("text=See past reports")
+        pg.wait_for_selector("text=No new reports")
     r.step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
 
     def checker_miss():
@@ -1274,7 +1446,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # The generation's result shows the seed it was made with, so it can be reused by hand.
         seed = pics[0]["seed"]
         assert isinstance(seed, int), pics[0]
-        pg.click("summary:has-text('Details')")
+        pg.click("details.prov > summary")
         view = pg.inner_text("#view")
         assert "Variation number" in view and str(seed) in view, view
         pg.click("button:has-text('The checker missed this')")
@@ -1300,8 +1472,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     r.step("checker miss: the picture offers the miss button, the trait files, counts show, no mark changes", checker_miss)
 
     def ask_miss():
-        # The "Did that work?" sheet for a review job shows the picture and its
-        # checklist traits, and offers "The checker missed this" from the sheet.
+        # §7.13: a review job's picture and its checklist traits live on
+        # the picture screen (§7.5) — that is where "The checker missed
+        # this" is offered — and the job page asks its question only
+        # once the picture has been judged.
         asid = "ask-miss-hero"
         before = r.api("/status")[1]["marks"]
         st, out = r.api("/subjects", {"type": deep, "name": "Ask Miss Hero", "id": asid})
@@ -1309,25 +1483,30 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         r.walk_to(asid, pic_step["id"])
         if pic_step["fields"]:
             r.fill(asid, pic_step["id"])
-        # A picture first, made from the API so no sheet pops up yet.
+        # A picture first, made from the API.
         job = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert job["status"] == "done", job
         pics = [s for s in r.subj(asid)["stills"] if s.get("step") == pic_step["id"] and s["state"] == "pending"]
         assert pics, "no pending picture on the step"
         pic = pics[0]["path"]
-        go(f"/s/{asid}/step/{pic_step['id']}")
-        pg.wait_for_selector("summary:has-text('Make more')")
-        pg.evaluate("""async ([sid, step, pic]) => { const jobs = await import('/js/jobs.js');
-            await jobs.start('review', sid, { image: pic, role: 'isolated' }, { step, ackSoft: true }); }""",
-            [asid, pic_step["id"], pic])
-        pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
-        assert pg.locator("#sheet img").count(), "the sheet did not show the job's picture"
-        assert "Exactly one subject" in pg.inner_text("#sheet"), "the sheet did not show the checklist traits in plain words"
-        assert "one_thing" not in pg.inner_text("#sheet"), "the sheet still shows a raw checklist id"
-        assert pg.locator("#sheet button:has-text('The checker missed this')").count(), "the sheet offered no miss button"
+        job = r.job(asid, "review", pic_step["id"], {"image": pic, "role": "isolated"})
+        # A failing verdict still writes the review — that is the
+        # interesting case here (the checker_miss step's rule).
+        assert job["result"].get("review"), job
+        # The job page hands the picture over unjudged, and does not ask yet.
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector("text=waiting for your verdict")
+        assert not pg.locator(".ask-card").count(), "asked before the picture was judged"
+        # The picture screen offers the miss; the sheet it opens lists
+        # the checklist traits in plain words (the screen's own check
+        # card names only the traits that failed, by design).
+        go(f"/s/{asid}/step/{pic_step['id']}/pic?path={urllib.parse.quote(pic, safe='')}")
+        pg.wait_for_selector("button:has-text('The checker missed this')")
         shot("46-ask-miss-sheet", full=True)
-        pg.click("#sheet button:has-text('The checker missed this')")
+        pg.click("button:has-text('The checker missed this')")
         pg.wait_for_selector("#sheet:has-text('The checker missed this')")
+        assert "Exactly one subject" in pg.inner_text("#sheet"), "the miss sheet did not offer the checklist traits in plain words"
+        assert "one_thing" not in pg.inner_text("#sheet"), "the miss sheet still shows a raw checklist id"
         pg.click("#sheet button:has-text('Exactly one subject')")
         pg.fill("#sheet textarea", "the arms are bent, not straight out")
         pg.click("#sheet button:has-text('Flag the miss')")
@@ -1339,11 +1518,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert "Exactly one subject — missed 2 times" in view, view
         assert "the arms are bent, not straight out" in view
         shot("47-ask-miss-list", full=True)
-        # A miss filed from the sheet never changes a mark by itself.
-        assert r.api("/status")[1]["marks"] == before, "filing a miss from the sheet changed a mark"
+        # A miss filed from the picture screen never changes a mark by itself.
+        assert r.api("/status")[1]["marks"] == before, "filing a miss changed a mark"
         out = r.api("/feedback")[1]
         assert out["checker_misses"] == [{"trait": "one_thing", "label": "Exactly one subject", "count": 2}], out["checker_misses"]
-    r.step("did that work: the sheet shows the job's pictures and traits; the miss button files without changing a mark", ask_miss)
+        # Judge the picture, and the job page asks its question at last.
+        r.api(f"/subjects/{asid}/stills", {"path": pic, "state": "approved"})
+        go(f"/job/{job['id']}")
+        pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+    r.step("did that work: the review job's picture and traits live on the picture screen; the job asks after it is judged", ask_miss)
 
     def steps_editor():
         # The "Change the steps" editor on a subject of its own: previews switch

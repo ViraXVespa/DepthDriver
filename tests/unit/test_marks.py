@@ -164,6 +164,31 @@ class Marks(unittest.TestCase):
         self.assertIn("## Open spec items (0)", spec_sec)
         self.assertNotIn("preview-v2", spec_sec)
 
+    def test_build_rows_carry_the_ids_behind_their_words(self):
+        # §7.7.4's deepest action for a missing action or recipe is "open
+        # the step", so the rows carry the ids behind their display words:
+        # a missing action's where_ids align with its where strings, and a
+        # missing recipe names its type, step, action and recipe file
+        # outright. The studio never recovers ids from labels (#508).
+        from depthdriver.core import flow
+
+        data = buildlist.game_rows(self.game, self.status.load())
+        unwired_sec = next(s for s in data["sections"] if s["id"] == "unwired")
+        recipes = [r for r in unwired_sec["rows"] if r["kind"] == "recipe"]
+        self.assertTrue(recipes, "the fixture owes default recipes")
+        for r in recipes:
+            self.assertIn(r["type"], self.game.type_ids())
+            self.assertIn(r["step"], [st["id"] for st in flow.plan(self.game, r["type"])])
+            self.assertEqual(r["recipe"], f"depthdriver/recipes/{r['type']}/{r['step']}.yaml")
+            self.assertTrue(r["action"])
+        for r in unwired_sec["rows"]:
+            if r["kind"] != "unwired":
+                continue
+            self.assertEqual(len(r["where_ids"]), len(r["where"]))
+            for t, st_id in r["where_ids"]:
+                self.assertIn(t, self.game.type_ids())
+                self.assertIn(st_id, [st["id"] for st in flow.plan(self.game, t)])
+
     def test_cli_build_list_check(self):
         self.assertEqual(run("build-list", "--game", str(self.root), "--check")[0], 0, "fixture BUILD.md is current")
         self.status.mark("workflows", "qwen-int8", state="working")
