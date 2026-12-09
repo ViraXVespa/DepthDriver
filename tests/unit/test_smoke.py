@@ -607,12 +607,13 @@ class DerivationTests(unittest.TestCase):
         # carry it — it is part of the definition, so those cases'
         # fingerprints moved and they re-run under it. The texture
         # kinds (tile, wang-tile) carry it too, under their own test
-        # below (issue #623), and so do the SD reference stills, under
+        # below (issue #623), and so does the multi-ref-still kind
+        # (issue #625), and so do the SD reference stills, under
         # theirs (issue #626); no other workflow case does.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
-            if (case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile")
+            if (case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile", "multi-ref-still")
                     or case.workflows[0] in cases_mod.SD_REFERENCE_STILLS):
                 self.assertIs(case.run.get("solo"), True, case.id)
             else:
@@ -832,6 +833,75 @@ class DerivationTests(unittest.TestCase):
             self.assertTrue(item.composed["prompt"].endswith(
                 "A single red glass potion bottle with a round body and "
                 "a cork stopper."), item.composed["prompt"])
+
+    def test_multi_ref_cases_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each multi-reference case's run actually
+        sends (issue #625, the smoke prompt audit — the #572 family):
+        the multi-ref stills run composed as type `item`, so the
+        still-life lock ("one clear subject … One object, centered,
+        plain background") was stacked in front of an ask that arranges
+        five subjects by design — the standing figure from the first
+        reference with the second reference's four named shapes around
+        it — and the still negative the kind carried negated "extra
+        subject" and "collage" against the arrangement the positive
+        asks for (the lock's "plain background" even stood in front of
+        the ask's own magenta ground). An arrangement ask is not an
+        item ask, so it travels alone the way the edit and texture
+        asks do; the still cases keep the lock and their negative —
+        one clear subject is their point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            for cid in ("workflow:klein-base-4b", "workflow:krea2-turbo"):
+                case = self.by_id[cid]
+                self.assertIs(case.run.get("solo"), True, cid)
+                # The kind carries no negative of its own any more:
+                # the still negative was the contradiction's other
+                # half, and it stays the still kind's alone.
+                self.assertNotIn("negative", case.run, cid)
+                plan = planned(case)
+                # The final prompt is the case's ask, exactly: no style
+                # lock in front of it, no one-object instruction
+                # anywhere in it, and the words that reached the filled
+                # workflow are the ask unchanged.
+                self.assertEqual(plan.composed["prompt"], cases_mod.MULTI_REF_PROMPT, cid)
+                self.assertNotIn("One object", plan.composed["prompt"], cid)
+                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                self.assertEqual(plan.sent.get("prompt"), cases_mod.MULTI_REF_PROMPT, cid)
+                # No negative travels: "extra subject" and "collage"
+                # no longer negate the figure-plus-four-shapes
+                # arrangement the ask asks for.
+                self.assertEqual(plan.composed["negative"], "", cid)
+                self.assertNotIn("extra subject", plan.composed["negative"], cid)
+                self.assertNotIn("collage", plan.composed["negative"], cid)
+            # An ordinary still case's composition is unchanged: the
+            # game's lock and the item extension still stand in front
+            # of the canonical still ask, with the still negative
+            # intact alongside it.
+            still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
+            self.assertTrue(still.composed["prompt"].startswith(
+                "Game art, one clear subject"), still.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          still.composed["prompt"])
+            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                            still.composed["prompt"])
+            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
 
     def test_sd_reference_stills_ask_alone_still_cases_keep_the_lock(self):
         """The composition each SD reference still's run actually sends
@@ -4091,6 +4161,69 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual([(r["role"], r["name"]) for r in entry["inputs"]],
                          [("The picture it refined from", "silhouette.png"),
                           ("The mesh it worked on", "figure-mesh.glb")])
+
+    def test_no_prompt_cases_record_that_they_sent_no_prompt(self):
+        """The denoise, mesh and refine kinds take no text prompt, so
+        plan() sends none — and the ledger record must say so (issue
+        #629). Before the fix the recording fell back to the composed
+        text, so these entries carried the full item composition
+        ("Game art, one clear subject … This object, centered,
+        three-quarter view …") as if a model had been sent it."""
+        for cid in ("workflow:scunet-denoise", "workflow:hi3d-int8",
+                    "workflow:hunyuan-2.1"):
+            with self.subTest(case=cid):
+                self._run(cid)
+                entry = ledger_mod.load(self.ledger_file)["cases"][cid]
+                request = entry["request"]
+                self.assertIn("prompt", request)
+                self.assertIsNone(request["prompt"])
+                self.assertIsNone(request["negative"])
+                self.assertNotIn("Game art", json.dumps(request))
+
+    def test_a_prompt_case_records_exactly_what_it_sent(self):
+        """The other side of #629: a prompt-carrying kind's record is
+        the prompt the filled workflow actually held — the style lock
+        in front of the case's ask, the case's negative alongside —
+        unchanged by the no-prompt fix."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        request = entry["request"]
+        self.assertTrue(request["prompt"].startswith("Game art, one clear subject"))
+        self.assertIn(cases_mod.STILL_PROMPT, request["prompt"])
+        self.assertEqual(request["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_request_record_keeps_a_sent_empty_prompt_distinct(self):
+        """None and "" are different facts (issue #629): a run whose
+        workflow took no prompt records None; a run that sent an empty
+        prompt records the empty string it sent. Neither falls back to
+        the composed text."""
+        from types import SimpleNamespace
+
+        def plan(sent):
+            return SimpleNamespace(
+                used={}, sent=sent,
+                composed={"prompt": "composed words", "negative": "composed avoid"},
+                workflow={"id": "fake", "models": {"files": []}})
+
+        req = runner_mod._request_from_plan(None, plan({}))
+        self.assertIsNone(req["prompt"])
+        self.assertIsNone(req["negative"])
+        req = runner_mod._request_from_plan(None, plan({"prompt": "", "negative": ""}))
+        self.assertEqual(req["prompt"], "")
+        self.assertEqual(req["negative"], "")
+
+    def test_a_no_prompt_runs_review_prompt_says_no_prompt_was_sent(self):
+        """End to end for #629: a real recorded denoise entry reaches
+        the VL review assembly, which must present its NO_PROMPT text —
+        never the composed words no model saw, under a template line
+        claiming they were sent."""
+        self._run("workflow:scunet-denoise")
+        case = self.cases["workflow:scunet-denoise"]
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn(review_mod.NO_PROMPT, text)
+        self.assertNotIn("This object, centered, three-quarter view", text)
+        self.assertNotIn("One object, centered, plain background", text)
 
     def test_failing_case_keeps_what_it_was_given(self):
         # The fake's output does not follow the guide, so the guide judge
