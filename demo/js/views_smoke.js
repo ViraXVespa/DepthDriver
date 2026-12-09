@@ -1119,7 +1119,7 @@ function compareGroup(key, ask, rows, skipReasons, open, ui, total = null) {
   return h("details", { class: "smoke-group", "data-group": key, open: open || undefined },
     h("summary", {}, bits.join(" · ")),
     h("div", { class: "smoke-ask" }, askKids),
-    h("div", { class: "compare-grid" }, rows.map((r) => compareCell(r, skipReasons, ui, shared))));
+    h("div", { class: "compare-grid" }, rows.map((r) => compareCell(r, skipReasons, ui, !!sharedInputs))));
 }
 
 // A category's contents: comparison groups and single rows, in the order
