@@ -48,6 +48,12 @@ export const STATES = {
   // #561): it has left the needs-eyes queue for the Reviewed pool. The
   // decision it changes: the case stops asking for a look.
   reviewed: { word: "Reviewed", tone: "ok" },
+  // A smoke case parked as a known issue (issue #622): its problem is
+  // understood and filed on an attached GitHub issue, so it has left
+  // the needs-eyes queue for the Known issues pool until the fix lands
+  // or it is un-parked. The decision it changes: the case stops asking
+  // for a look — for now, and on the record of the issue that owns it.
+  known_issue: { word: "Known issue", tone: "unknown" },
   cant_run: { word: "Can't run", tone: "unknown" },
   // In-progress work on a step or subject: under way, not yet a verdict.
   in_progress: { word: "In progress", tone: "run" },

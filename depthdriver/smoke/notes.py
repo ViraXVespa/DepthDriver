@@ -34,6 +34,16 @@ without judging it. Both snapshot the run they were made on, exactly
 like a note: a later run is a new result, and neither record speaks for
 it. A review settles the queue question, so recording one clears any
 skip the case was carrying.
+
+And the queue's third record (issue #622): a **known issue** — the
+GitHub issues a person attached to a case's current run, and, once at
+least one is attached, the option to park the case as a known issue:
+out of the active queue while its fix is tracked by the attached
+issue(s), instead of asking for fresh eyes on a result whose problem
+is already understood and filed. The record snapshots its run like
+the others, so a later run queues afresh; detaching the last issue
+removes the record whole, park and all, and un-parking returns the
+case to the queue with its issues still attached.
 """
 from __future__ import annotations
 
@@ -55,12 +65,12 @@ def notes_path(env: dict | None = None) -> Path:
 def load(path: Path | None = None) -> dict:
     path = path or notes_path()
     if not path.is_file():
-        return {"schema": SCHEMA, "cases": {}, "reviews": {}, "skips": {}}
+        return {"schema": SCHEMA, "cases": {}, "reviews": {}, "skips": {}, "known": {}}
     doc = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(doc, dict) or not isinstance(doc.get("cases"), dict):
         raise ValueError(f"{path.name}: not a smoke notes file (schema {SCHEMA})")
     doc.setdefault("schema", SCHEMA)
-    for key in ("reviews", "skips"):
+    for key in ("reviews", "skips", "known"):
         if not isinstance(doc.get(key), dict):
             doc[key] = {}
     return doc
@@ -70,7 +80,7 @@ def save(doc: dict, path: Path | None = None) -> dict:
     path = path or notes_path()
     out = {"schema": SCHEMA,
            "cases": {k: v for k, v in sorted(doc.get("cases", {}).items()) if v}}
-    for key in ("reviews", "skips"):
+    for key in ("reviews", "skips", "known"):
         rows = {k: v for k, v in sorted((doc.get(key) or {}).items()) if v}
         if rows:
             out[key] = rows
@@ -261,4 +271,106 @@ def review_of(doc: dict, case_id: str, entry: dict | None) -> dict | None:
 def skip_of(doc: dict, case_id: str, entry: dict | None) -> dict | None:
     """The skip recorded for this case's current run, if one was."""
     record = (doc.get("skips") or {}).get(case_id)
+    return record if _speaks_about(record, entry) else None
+
+
+# ---- known issues: attached GitHub issues and the parked state ------------
+# A case's known-issue record holds the GitHub issues attached to its
+# current run — each with its number, its title where one is known,
+# and who attached it when — and the park: the stamp that takes the
+# case out of the active review queue while the attached issue(s)
+# track its fix. The record speaks only about the run it snapshots,
+# like a review or a skip: a later run is a new result, and it queues
+# for eyes afresh, unparked, whatever was attached to the old one.
+
+def clean_issue_number(number: object) -> int:
+    if isinstance(number, bool):
+        raise ValueError("give the issue's number")
+    try:
+        value = int(str(number).strip().lstrip("#"))
+    except (TypeError, ValueError):
+        raise ValueError("give the issue's number") from None
+    if value <= 0 or str(number).strip().lstrip("#") != str(value):
+        raise ValueError("give the issue's number")
+    return value
+
+
+def attach_issue(doc: dict, case_id: str, number: object, *, title: str | None = None,
+                 by: str | None = None, entry: dict | None = None) -> dict:
+    """Attach a GitHub issue to this case's current run and return the
+    case's known-issue record. Attaching starts a fresh record when
+    the case carries none for this run (one left from an earlier run
+    is history and is replaced, as a review replaces). Attaching an
+    issue that is already attached only fills in its title, where a
+    new one is given — the first attach's stamp stands."""
+    number = clean_issue_number(number)
+    title = (title or "").strip() or None
+    if title is not None and len(title) > MAX_TEXT:
+        raise ValueError(f"an issue title is at most {MAX_TEXT} characters")
+    record = (doc.get("known") or {}).get(case_id)
+    if record is None or not _speaks_about(record, entry):
+        record = {"run": run_snapshot(entry), "issues": [], "parked": None}
+        doc.setdefault("known", {})[case_id] = record
+    for issue in record["issues"]:
+        if issue.get("number") == number:
+            if title:
+                issue["title"] = title
+            return record
+    record["issues"].append({"number": number, "title": title,
+                             "at": ledger_mod.now_iso(), "by": by or None})
+    return record
+
+
+def detach_issue(doc: dict, case_id: str, number: object) -> dict | None:
+    """Detach one issue from a case and return the record that stands
+    after — or None when the detached issue was the last one: the
+    record goes with it, park and all, and the case is simply a queue
+    case again (issue #622: detaching the last issue returns the item
+    to the active queue)."""
+    number = clean_issue_number(number)
+    record = (doc.get("known") or {}).get(case_id)
+    if record is None:
+        raise ValueError("no issues are attached to this case")
+    kept = [i for i in record["issues"] if i.get("number") != number]
+    if len(kept) == len(record["issues"]):
+        raise ValueError(f"issue #{number} is not attached to this case")
+    if kept:
+        record["issues"] = kept
+        return record
+    del doc["known"][case_id]
+    return None
+
+
+def park_known(doc: dict, case_id: str, *, by: str | None = None,
+               entry: dict | None = None) -> dict:
+    """Park this case as a known issue: out of the active review queue
+    while the attached issue(s) track its fix. Parking takes an
+    attached issue — a case is only a *known* issue with the issue
+    that knows it — and, like a skip, it is refused on a case that has
+    been reviewed for this run: that one has left the queue already."""
+    record = known_of(doc, case_id, entry)
+    if record is None or not record.get("issues"):
+        raise ValueError("attach an issue first — a case is parked as a known "
+                         "issue only with the issue that tracks its fix")
+    if review_of(doc, case_id, entry) is not None:
+        raise ValueError("this case has been reviewed — it is no longer in the queue")
+    record["parked"] = {"at": ledger_mod.now_iso(), "by": by or None}
+    return record
+
+
+def unpark_known(doc: dict, case_id: str, entry: dict | None = None) -> dict:
+    """Return a parked case to the active review queue. The attached
+    issues stay attached — only the park lifts — so the case can be
+    parked again, or its issues detached, from the queue."""
+    record = known_of(doc, case_id, entry)
+    if record is None or not record.get("parked"):
+        raise ValueError("this case is not parked as a known issue")
+    record["parked"] = None
+    return record
+
+
+def known_of(doc: dict, case_id: str, entry: dict | None) -> dict | None:
+    """The known-issue record for this case's current run, if one was
+    made — a record from an earlier run is history, not this run's."""
+    record = (doc.get("known") or {}).get(case_id)
     return record if _speaks_about(record, entry) else None

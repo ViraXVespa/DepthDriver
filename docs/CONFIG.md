@@ -200,13 +200,16 @@ name = ""        # your name, written on marks and notes you set in the studio
 enabled = false  # share anonymous usage numbers (models run, VRAM, speed, pass/fail); see TELEMETRY.md
 endpoint = "https://depthdriver-telemetry.viraxvespa.workers.dev"   # where reports are posted
 
+[github]
+repo = ""        # owner/name of the GitHub repo whose issues Smoke review items attach to; the studio reads an attached issue's state from it, so a case parked as a known issue comes back for a fresh look when its issue closes
+
 [ops]
 folder = false   # true loads the current game's <content>/ops/*.py (Python that runs with your permissions)
 allow = []       # op ids an installed package may add (entry point group depthdriver.ops); off by default
 ```
 
 Environment overrides: `DD_COMFY_URL`, `DD_COMFY_ROOT`, `DD_COMFY_OUTPUT`, `DD_COMFY_MODELS`, `DD_BLENDER`,
-`DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`. Practice mode: `DD_SIMULATE=1` (or
+`DD_FFMPEG`, `DD_FFPROBE`, `DD_TESSERACT` (where the optional programs are, if not on PATH), `DD_GPU_PROFILE`, `DD_STUDIO_HOST`, `DD_STUDIO_PORT`, `DD_STUDIO_PIN`, `DD_ME_NAME`, `DD_GITHUB_REPO`. Practice mode: `DD_SIMULATE=1` (or
 `--simulate`); `DD_SIM_DELAY` sets seconds per fake stage.
 
 ## Hardware profiles (`profiles/<id>.toml`, schema `dd.profile/1`)
