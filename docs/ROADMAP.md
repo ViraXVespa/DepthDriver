@@ -8,20 +8,20 @@ This roadmap carries the current version's line only. A completed line is cleane
 
 ## Progress
 
-**0 of 7 pieces of work are done (0%).**
+**1 of 7 pieces of work are done (14%).**
 
-░░░░░░░░░░░░░░░░░░░░ 0%
+███░░░░░░░░░░░░░░░░░ 14%
 
-- Spec items: 0 of 7 done (4 open, 3 in progress).
+- Spec items: 1 of 7 done (4 open, 2 in progress).
 
 | Milestone | Brings | State | Progress |
 |---|---|---|---|
 | M11 | The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration | Planned | ░░░░░░░░░░ 0 of 1 done |
 | M12 | The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline | Planned | ░░░░░░░░░░ 0 of 4 done |
 | M13 | The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8) | Planned | ░░░░░░░░░░ 0 of 1 done |
-| M14 | The front door kept current: the README's proved-capabilities account, updated as proof lands | Planned | ░░░░░░░░░░ 0 of 1 done |
+| M14 | The front door kept current: the README's proved-capabilities account, updated as proof lands | Done | ██████████ 1 of 1 done |
 
-## What remains (7)
+## What remains (6)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
@@ -38,12 +38,12 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 ### M13 (1)
 
-6. **Studio rebuild, slices 3-8** — no hardware needed (`studio-rebuild-completion`, roadmap only, in progress): The from-scratch studio interface (the Forge design) finished: slices 1, 2 and 4 are merged and deployed, and the remaining surfaces (slices 3, 5, 6 and 7, issues #434-#439) land together on a cutover branch, with slice 8 as the cutover acceptance pass — one cutover change deletes the old interface wholesale and a single deploy follows, the backend and its data contracts untouched throughout. In progress 2026-12-08: the remaining slices are in flight on the cutover branch.
+6. **Studio rebuild, slices 3-8** — no hardware needed (`studio-rebuild-completion`, roadmap only, in progress): The from-scratch studio interface (the Forge design) finished: slices 1, 2 and 4 merged and deployed first; the remaining surfaces — slice 3 (issue #434), slice 5 (issue #436), slice 6 (issue #437) and slice 7 (issue #438) — landed together on a cutover branch, with slice 8 (issue #439) as the cutover acceptance pass over all of it. The rebuild covers the studio's own payloads and stores too: where they constrained the new design they were fixed in the slice that met them (issues #508, #509, #517, #518 and #519, and the backend moves in #492 and #497), never accommodated by bending the design. In progress 2026-12-08: every slice has landed on the cutover branch; what remains is the one cutover change (PR #538) merging the branch to main and deleting the old interface wholesale, and the single deploy that follows it.
+
+## What's done (1)
+
+Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
 
 ### M14 (1)
 
-7. **README currency (proved capabilities, kept current)** — no hardware needed (`readme-currency`, roadmap only, in progress): The README is a living front door: its proved-capabilities account names only what is backed by proof that exists (a merged PR, a passing smoke case, a live run), and it is updated in the same flow that lands each new proof. The first refresh is issue #499, in flight as this line opens. Done when the refresh has landed and the update-as-we-go practice is the standing habit the next version inherits.
-
-## What's done (0)
-
-Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
+- [x] **README currency (proved capabilities, kept current)** (`readme-currency`, roadmap only)
