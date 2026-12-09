@@ -2851,29 +2851,46 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # land on every member, the acted card shuts, and the
             # second group presents itself.
             first = card(g1)
+            m1 = members_of(g1)
+            assert m1, "the first group shows no members to act on"
             first.locator("textarea[data-field^='group-note-']").fill(
                 "Both corners are clipped the same way.")
             first.locator("button", has_text="Leave it on all").click()
-            m1 = members_of(g1)
             for _ in range(24):
                 got = rows()
                 if all(any(n["text"].startswith("Both corners are clipped")
                            for n in got[c]["notes"]) for c in m1):
                     break
                 pg.wait_for_timeout(250)
+            got = rows()
+            assert all(any(n["text"].startswith("Both corners are clipped")
+                           for n in got[c]["notes"]) for c in m1), \
+                "the group's words never landed on every member"
             assert presented(g2), \
                 f"after the group flag/comment, the next group does not present itself: {cards()}"
             assert [c for c in cards() if c["group"] == g1][0]["open"] is False, \
                 "the acted group still stands open after its act"
 
             # Pass 2 — mark the presented group reviewed: it leaves
-            # the queue, and the third group presents itself.
+            # the queue, and the third group presents itself. The
+            # card's going is polled, not read off the back of the
+            # records wait: the store shows the review the moment
+            # the write lands, a breath before the page's own
+            # re-render takes the card away.
             second = card(g2)
             m2 = members_of(g2)
+            assert m2, "the second group shows no members to act on"
             second.locator("button", has_text="Mark the group reviewed").click()
             for _ in range(24):
                 got = rows()
                 if all(got[c]["review"] is not None for c in m2):
+                    break
+                pg.wait_for_timeout(250)
+            got = rows()
+            assert all(got[c]["review"] is not None for c in m2), \
+                "the group's reviews never landed on every member"
+            for _ in range(24):
+                if pg.locator(f'details.smoke-review-group[data-group="{g2}"]').count() == 0:
                     break
                 pg.wait_for_timeout(250)
             assert pg.locator(f'details.smoke-review-group[data-group="{g2}"]').count() == 0, \
@@ -2886,15 +2903,23 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # the first group presents itself again.
             third = card(g3)
             m3 = members_of(g3)
+            assert m3, "the third group shows no members to act on"
             third.locator("button", has_text="Skip the group").click()
             for _ in range(24):
                 got = rows()
                 if all(got[c]["skip"] is not None for c in m3):
                     break
                 pg.wait_for_timeout(250)
+            got = rows()
+            assert all(got[c]["skip"] is not None for c in m3), \
+                "the group's skips never landed on every member"
             assert presented(g1), \
                 f"after the group skip, the head group does not present itself: {cards()}"
             pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
+            # Leave the arrangement as the steps after this one
+            # find it on the main run: one at a time.
+            pg.locator(".smoke-review-head button", has_text="One at a time").click()
+            pg.locator(".smoke-review-item").wait_for()
             pg.goto(base + "/")
             pg.wait_for_selector("a.start-row")
         finally:
