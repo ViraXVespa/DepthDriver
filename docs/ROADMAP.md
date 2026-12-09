@@ -52,7 +52,7 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 
 ### M13 (1)
 
-6. **Studio rebuild, slices 3-8** — no hardware needed (`studio-rebuild-completion`, roadmap only, in progress): The from-scratch studio interface (the Forge design) finished: slices 1-2 are merged and deployed, and slices 3-8 (issues #434-#439) complete the design's build order, each deployed to the laptop studio as it lands, with the backend and its data contracts untouched. In progress 2026-12-08: slices 3, 5 and 6 are in flight, slice 4 (issue #435) has landed, and slices 7-8 are queued behind them.
+6. **Studio rebuild, slices 3-8** — no hardware needed (`studio-rebuild-completion`, roadmap only, in progress): The from-scratch studio interface (the Forge design) finished: slices 1, 2 and 4 are merged and deployed, and the remaining surfaces (slices 3, 5, 6 and 7, issues #434-#439) land together on a cutover branch, with slice 8 as the cutover acceptance pass — one cutover change deletes the old interface wholesale and a single deploy follows, the backend and its data contracts untouched throughout. In progress 2026-12-08: the remaining slices are in flight on the cutover branch.
 
 ### M14 (1)
 
