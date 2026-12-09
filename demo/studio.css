@@ -499,6 +499,12 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-review-group > .list { margin-top: 10px; }
 .smoke-member { margin-top: 8px; }
 .smoke-prompt { white-space: pre-wrap; }
+/* The ask standing in plain sight in the review node (issue #691):
+   a heading in the fold summaries' voice, the prompt under it —
+   no fold, nothing to open. */
+.smoke-ask-stand { margin-top: 10px; }
+.smoke-ask-head { margin: 0; font-weight: 600; color: var(--text); }
+.smoke-ask-stand .smoke-prompt { margin: 2px 0 0; }
 .smoke-setup-request { margin-top: 8px; }
 .smoke-notes { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
 .smoke-known { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
