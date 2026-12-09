@@ -72,8 +72,11 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # piece" — the ordinary noun for a frame strip, on screen since overlay was
 # wired in the M7 batch. And "rig": the cutout action's own label is "Cut into
 # a 2D rig" — the ordinary noun for the thing it makes, on screen since cutout
-# was wired in the M7 batch.
-_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
+# was wired in the M7 batch. And "outline": the outline action's own label is
+# "Add a derived outline" — the ordinary noun again; the strengthened scan
+# (#529) reads block boundaries the old glued scan could not, and this label
+# is one of the words that surfaced.
+_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "outline", "pixel", "preview",
                    "proportion", "reference", "review", "rig", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
@@ -205,9 +208,18 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
 
     def check(name: str) -> None:
         pg.wait_for_timeout(250)
-        plain = pg.evaluate("""() => { const v = document.querySelector('#view').cloneNode(true);
+        # The pruned clone is attached off-screen before its innerText is
+        # read: a detached clone has no layout, so its innerText glues
+        # block neighbours together and \\b-bounded tech words (null,
+        # .png at an edge) slip past the scan (#529).
+        plain = pg.evaluate("""() => { const src = document.querySelector('#view');
+            const v = src.cloneNode(true);
             v.querySelectorAll('details.details, details.card.details').forEach(d => d.remove());
-            const s = document.querySelector('#sheet'); return [v.innerText, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
+            v.style.cssText = 'position:absolute; left:-99999px; top:0; opacity:0; pointer-events:none; width:' + src.clientWidth + 'px;';
+            document.body.appendChild(v);
+            const t = v.innerText;
+            v.remove();
+            const s = document.querySelector('#sheet'); return [t, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
         bad = TECH.findall(plain)
         if bad:
             r.errs.append(f"{name}: technical words {sorted(set(bad))}")
@@ -1080,7 +1092,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # as one scale and mapped to no decision — Vira had it removed,
         # 2026-12-08). Practice: nothing has run, so the verdict names
         # every case as still to run and the combined bar stands empty.
-        cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or [])
+        cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or []) + len(data.get("ops") or [])
         assert pg.locator(".bar").count() == 0, "a single-fill bar is encoding the header counts again"
         assert pg.locator(".aggbar").count() == 1, "the combined bar is missing from the header"
         assert pg.locator(".aggbar > div").count() == 0, "the combined bar fills for cases that have not run"
@@ -1104,7 +1116,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # here the never-run cases — so the groups stay. Both chips'
         # counts are derived from the API's own rows, the same set the
         # chips count from. (Left on Everything again at the end.)
-        all_rows = data["workflows"] + data["actions"] + (data.get("territory") or [])
+        all_rows = data["workflows"] + data["actions"] + (data.get("territory") or []) + (data.get("ops") or [])
         done_n = sum(1 for r in all_rows if r.get("entry_current") and r.get("entry"))
         owed_n = sum(1 for r in all_rows if r["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
         chips = pg.inner_text(".smoke-filters")
