@@ -563,6 +563,19 @@ ul.notes li.resolved { opacity: 0.62; }
   .verify-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 }
 
+/* Coverage (rebuild slice 7, design §7.9). Words first: the filled
+   count is the page's first line and there is no bar. A slot row holds
+   the name, what the game needs it for, its state badge and the one
+   action; on desktop the rows become a grid of slot cards with the
+   same content (§7.9). */
+.slot-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.slot-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: var(--tap); border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--sh1); }
+.slot-row .grow small { display: block; color: var(--muted); font-size: 12.5px; }
+@media (min-width: 1000px) {
+  .slot-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
 }
