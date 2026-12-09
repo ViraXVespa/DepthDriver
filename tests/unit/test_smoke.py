@@ -5772,6 +5772,97 @@ class MediaTests(unittest.TestCase):
         self.assertLess(tone_arr[348:612].min(), 128)
         self.assertEqual(sil_arr[348:612].min(), 255)
 
+    def test_waveform_frac_is_a_decibel_scale_against_full_scale(self):
+        # 0 dB fills the half band, the -60 dB floor sits on the centre
+        # line, silence is exactly on it, and the scale is absolute:
+        # the same amplitude reads the same whatever file it sits in
+        frac = media_mod._waveform_frac
+        self.assertEqual(frac(0.0), 0.0)
+        self.assertEqual(frac(1.0), 1.0)
+        self.assertEqual(frac(-1.0), -1.0)
+        self.assertAlmostEqual(frac(10 ** (-30.0 / 20.0)), 0.5)
+        self.assertAlmostEqual(frac(-(10 ** (-30.0 / 20.0))), -0.5)
+        self.assertEqual(frac(1e-4), 0.0)  # -80 dB: below the floor
+
+    def test_drawn_sound_shows_a_quiet_sustained_pad_as_sustained(self):
+        """Issue #636: the ace-step artifact's shape — 25 s of quiet
+        sustained pad (per-second RMS -31..-37 dBFS, two louder
+        seconds) and a 5 s silent tail. On the old linear scale the
+        pad drew at ~4% of the half height and the VL review twice
+        failed the file as 'two brief bursts, then silence'; on the
+        decibel scale the pad must stand visibly sustained while the
+        true-silence tail still draws exactly flat."""
+        import math
+        import wave as wave_mod
+
+        import numpy as np
+
+        rate = 22050
+        samples = np.zeros(rate * 30)
+        for sec in range(25):
+            t = np.arange(rate) / rate
+            swell = 0.75 + 0.25 * math.sin(2 * math.pi * sec / 4.0)
+            tone = (np.sin(2 * np.pi * 110 * (t + sec))
+                    + 0.6 * np.sin(2 * np.pi * 165 * (t + sec)))
+            amp = 0.42 if sec in (7, 18) else 0.055 * swell
+            samples[sec * rate:(sec + 1) * rate] = amp * tone / 1.6
+        specimen = self.base / "specimen.wav"
+        with wave_mod.open(str(specimen), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes((np.clip(samples, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+        picture = media_mod.audio_picture(specimen, self.base / "specimen.png")
+        with Image.open(picture) as im:
+            arr = np.asarray(im.convert("RGB"), dtype=int)
+        # per-column excursion of the waveform's blue in its band
+        band = arr[52:300, 16:1008]
+        is_blue = np.all(np.abs(band - np.array([30, 60, 140])) < 12, axis=2)
+        mid = band.shape[0] / 2.0
+        excursion = np.zeros(band.shape[1])
+        for x in range(band.shape[1]):
+            ys = np.nonzero(is_blue[:, x])[0]
+            if len(ys):
+                excursion[x] = np.abs(ys - mid).max()
+        per_sec = band.shape[1] / 30.0
+        sustained = excursion[int(per_sec):int(25 * per_sec)]
+        tail = excursion[int(26 * per_sec):]
+        # the pad stands: its median column reaches past a quarter of
+        # the half height (the linear drawing managed ~4%)
+        self.assertGreater(np.median(sustained), mid / 4.0)
+        # and the silent tail is still exactly flat — the gross fault
+        # the picture exists to show survives the rescale
+        self.assertEqual(tail.max(), 0.0)
+
+    def test_drawn_sound_still_pins_a_clipped_block_to_its_rails(self):
+        """The other gross fault survives the decibel scale: a
+        full-scale clipped block reaches the waveform band's edges."""
+        import wave as wave_mod
+
+        import numpy as np
+
+        rate = 22050
+        clipped = self.base / "clipped.wav"
+        with wave_mod.open(str(clipped), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(b"".join(
+                (32767 if i % 2 else -32768).to_bytes(2, "little", signed=True)
+                for i in range(rate // 2)))
+        picture = media_mod.audio_picture(clipped, self.base / "clipped.png")
+        with Image.open(picture) as im:
+            arr = np.asarray(im.convert("RGB"), dtype=int)
+        band = arr[52:300, 16:1008]
+        is_blue = np.all(np.abs(band - np.array([30, 60, 140])) < 12, axis=2)
+        mid = band.shape[0] / 2.0
+        excursion = np.zeros(band.shape[1])
+        for x in range(band.shape[1]):
+            ys = np.nonzero(is_blue[:, x])[0]
+            if len(ys):
+                excursion[x] = np.abs(ys - mid).max()
+        self.assertGreater(excursion.max(), mid * 0.95)
+
     def test_video_frames_sample_a_moving_clip(self):
         from depthdriver.clip import ffmpeg_path, have_ffmpeg
 

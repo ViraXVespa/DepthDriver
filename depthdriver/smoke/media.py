@@ -38,6 +38,7 @@ gets a plain temp path of its own, Python does the filing.
 """
 from __future__ import annotations
 
+import math
 import shutil
 import tempfile
 import wave
@@ -281,14 +282,40 @@ def _spectrogram(samples: np.ndarray, rate: int, width: int, height: int) -> Ima
     return grey.resize((width, height), Image.BILINEAR).convert("RGB")
 
 
+# The waveform's loudness floor, in decibels below full scale. The
+# same 60 dB window the spectrogram below it already draws on, so the
+# two halves of the picture read loudness the same way.
+_WAVEFORM_FLOOR_DB = 60.0
+
+
+def _waveform_frac(amplitude: float) -> float:
+    """One sample's excursion as a signed fraction of the waveform
+    band's half height, on a decibel scale against full scale: a
+    full-scale sample reaches the band's edge (0 dB), one at the
+    −60 dB floor sits on the centre line, and silence sits exactly on
+    it. The scale is absolute — never normalised to the file's own
+    peak — so a quiet file draws quiet, only visibly: on a linear
+    scale a sustained −30 dB pad moves the pen a thirtieth of the
+    half height and reads as silence, which failed good audio twice
+    (issue #636); on this scale it stands at half height, while true
+    silence still draws flat and a clipped block still pins to the
+    rails, the gross faults the picture exists to show."""
+    if amplitude == 0.0:
+        return 0.0
+    db = 20.0 * math.log10(abs(amplitude))
+    frac = (db + _WAVEFORM_FLOOR_DB) / _WAVEFORM_FLOOR_DB
+    return math.copysign(min(1.0, max(0.0, frac)), amplitude)
+
+
 def audio_picture(path: Path, out: Path) -> Path:
     """Draw a kept sound as one picture: its waveform (loudness over
-    time) over its spectrogram (pitch content over time), with the
-    sound's plain facts written on it — length, rate, peak level —
-    because the reviewing model can only judge what the picture says.
-    Gross faults are what this can show: silence draws as two flat
-    fields, clipping as a waveform pinned to its rails, a stub as a
-    sliver at the left edge."""
+    time, on the decibel scale of _waveform_frac, with the scale
+    written on the picture) over its spectrogram (pitch content over
+    time), with the sound's plain facts written on it — length, rate,
+    peak level — because the reviewing model can only judge what the
+    picture says. Gross faults are what this can show: silence draws
+    as two flat fields, clipping as a waveform pinned to its rails, a
+    stub as a sliver at the left edge."""
     samples, rate = decode_audio(path)
     if not len(samples):
         raise RuntimeError(f"the sound {Path(path).name} holds no samples to draw")
@@ -301,18 +328,27 @@ def audio_picture(path: Path, out: Path) -> Path:
     small = _font(20)
     draw.text((16, 10), f"A sound {seconds:.1f} seconds long, {rate} Hz, "
                         f"peak level {peak * 100:.0f}% of full scale", fill=(20, 20, 20), font=title)
-    # Waveform: the per-column loudest excursion, around a centre line.
+    # Waveform: the per-column loudest excursion, around a centre line,
+    # on the decibel scale — with faint lines at the −20 and −40 dB
+    # heights so the scale can be read off the picture, not just
+    # believed from its caption.
     top, bottom = 52, 300
     mid = (top + bottom) / 2.0
+    half = mid - top
+    for frac in (1.0 / 3.0, 2.0 / 3.0):
+        for y in (mid - frac * half, mid + frac * half):
+            draw.line([(16, y), (width - 16, y)], fill=(228, 228, 228))
     cols = np.array_split(samples, width - 32)
     for x, col in enumerate(cols):
         if not len(col):
             continue
         hi, lo = float(col.max()), float(col.min())
-        draw.line([(16 + x, mid - hi * (mid - top)), (16 + x, mid - lo * (mid - top))],
+        draw.line([(16 + x, mid - _waveform_frac(hi) * half),
+                   (16 + x, mid - _waveform_frac(lo) * half)],
                   fill=(30, 60, 140))
     draw.line([(16, mid), (width - 16, mid)], fill=(190, 190, 190))
-    draw.text((16, bottom + 4), "Waveform: how loud, over time", fill=(20, 20, 20), font=small)
+    draw.text((16, bottom + 4), "Waveform: loudness over time, decibel scale "
+                                "(faint lines -20, -40 dB)", fill=(20, 20, 20), font=small)
     draw.text((width - 16, bottom + 4), f"{seconds:.1f} s", fill=(20, 20, 20), font=small, anchor="ra")
     # Spectrogram under it, sharing the time axis.
     spec_top = 348
