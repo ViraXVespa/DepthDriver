@@ -2154,6 +2154,14 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             else:
                 os.environ["DD_SMOKE_FILE"] = prev_smoke_file
             shutil.rmtree(td, ignore_errors=True)
+            # Whatever happened above, leave the browser at home: the
+            # next step's goto to /#/smoke must be a real navigation,
+            # not a same-address no-op still showing this step's ledger.
+            try:
+                pg.goto(base + "/")
+                pg.wait_for_selector("a.start-row", timeout=10000)
+            except Exception:
+                pass
     r.step("smoke mesh stage: a dozen mesh cases share one stage and one context, claiming releases the last model", smoke_mesh_stage)
 
     def smoke_review_queue():
