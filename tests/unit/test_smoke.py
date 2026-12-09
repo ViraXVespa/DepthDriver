@@ -259,9 +259,17 @@ class DerivationTests(unittest.TestCase):
             self.assertEqual(case.run["prompt"], expect[kind], case.id)
         self.assertEqual(seen, set(expect) | {"frames"})  # every kind is exercised by some case
         # The still's negative must not fight its white background.
-        still = self.by_id["workflow:sdxl"]
+        still = self.by_id["workflow:qwen-int8"]
         self.assertEqual(still.run["negative"], cases_mod.STILL_NEGATIVE)
         self.assertNotIn("white background", still.run["negative"])
+        # The SD reference stills carry their own negative (issue #626):
+        # the still's list minus the entries that negate the four shapes
+        # their ask names.
+        for wid in cases_mod.SD_REFERENCE_STILLS:
+            sd = self.by_id[f"workflow:{wid}"]
+            self.assertEqual(sd.run["negative"], cases_mod.SD_REFERENCE_NEGATIVE, wid)
+            for word in ("extra subject", "crowd", "collage"):
+                self.assertNotIn(word, sd.run["negative"], wid)
 
     def test_multi_ref_case_feeds_both_references(self):
         """The multi-ref still's case feeds the references its ask
@@ -599,11 +607,13 @@ class DerivationTests(unittest.TestCase):
         # carry it — it is part of the definition, so those cases'
         # fingerprints moved and they re-run under it. The texture
         # kinds (tile, wang-tile) carry it too, under their own test
-        # below (issue #623); no other workflow case does.
+        # below (issue #623), and so do the SD reference stills, under
+        # theirs (issue #626); no other workflow case does.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
-            if case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile"):
+            if (case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile")
+                    or case.workflows[0] in cases_mod.SD_REFERENCE_STILLS):
                 self.assertIs(case.run.get("solo"), True, case.id)
             else:
                 self.assertNotIn("solo", case.run, case.id)
@@ -725,6 +735,80 @@ class DerivationTests(unittest.TestCase):
             # An item case's composition is unchanged: the game's lock
             # and the item extension still stand in front of the
             # canonical still ask, with its negative intact.
+            still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
+            self.assertTrue(still.composed["prompt"].startswith(
+                "Game art, one clear subject"), still.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          still.composed["prompt"])
+            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                            still.composed["prompt"])
+            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_sd_reference_stills_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each SD reference still's run actually sends
+        (issue #626, the smoke prompt audit — the #572 family): the
+        sdxl, sd15 and sdxl-turbo still cases run as type `item`, so
+        the still-life lock ("one clear subject … One object, centered,
+        plain background") was stacked in front of an ask that names
+        four separate shapes on a green ground, and the still's
+        negative negated "extra subject, crowd, collage" in front of
+        the four-shape arrangement the ask exists to draw. The ask
+        names its picture's whole content, so it travels alone the way
+        the edit and texture asks do, carrying its own negative — the
+        still's list with the negating entries removed. The canonical
+        still cases keep the lock and their negative: one clear subject
+        is their point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            for wid in cases_mod.SD_REFERENCE_STILLS:
+                cid = f"workflow:{wid}"
+                case = self.by_id[cid]
+                self.assertIs(case.run.get("solo"), True, cid)
+                self.assertEqual(case.run["negative"],
+                                 cases_mod.SD_REFERENCE_NEGATIVE, cid)
+                plan = planned(case)
+                # The final prompt is the case's ask, exactly: no style
+                # lock in front of it, no one-object instruction anywhere
+                # in it, and the words that reach the filled workflow are
+                # the ask unchanged.
+                self.assertEqual(plan.composed["prompt"],
+                                 cases_mod.SD_REFERENCE_PROMPT, cid)
+                self.assertNotIn("One object", plan.composed["prompt"], cid)
+                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                self.assertEqual(plan.sent.get("prompt"),
+                                 cases_mod.SD_REFERENCE_PROMPT, cid)
+                # The negative that travels is the case's own: none of
+                # the words that negate a four-shape arrangement ride
+                # along. (SDXL Turbo's graph takes no negative, so its
+                # sent negative is empty either way — the fight there
+                # was positive-side only.)
+                self.assertEqual(plan.composed["negative"],
+                                 cases_mod.SD_REFERENCE_NEGATIVE, cid)
+                for word in ("extra subject", "crowd", "collage"):
+                    self.assertNotIn(word, plan.composed["negative"], cid)
+                if wid != "sdxl-turbo":
+                    self.assertEqual(plan.sent.get("negative"),
+                                     cases_mod.SD_REFERENCE_NEGATIVE, cid)
+            # An ordinary still's composition is unchanged: the game's
+            # lock and the item extension still stand in front of the
+            # canonical still ask, with the still's negative intact.
             still = planned(self.by_id["workflow:qwen-int8"])
             self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
             self.assertTrue(still.composed["prompt"].startswith(
