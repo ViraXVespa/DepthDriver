@@ -433,8 +433,14 @@ export function adjustSheet({ sid, stepId, then = "", from = "" }) {
         runWords.delete(runWordsKey(sid, stepId)); // the step's words now speak for the run
       }
       closeSheet();
-      if (cont) go(`#/s/${sid}/step/${stepId}/do/${cont}${from ? "?from=" + encodeURIComponent(from) : ""}`);
-      else refresh();
+      if (cont) {
+        const target = `#/s/${sid}/step/${stepId}/do/${cont}${from ? "?from=" + encodeURIComponent(from) : ""}`;
+        // Returning to the very card this sheet was opened over: the
+        // hash does not move, so no navigation re-renders it — refresh
+        // in place, or the card would keep showing (and running with)
+        // the words it was first drawn with.
+        if (location.hash === target) refresh(); else go(target);
+      } else refresh();
     };
     openSheet(title, scope,
       status, changes, groups, err,
