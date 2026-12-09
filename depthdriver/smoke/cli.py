@@ -37,7 +37,11 @@ def _encode_safe_streams() -> None:
     in this tool — the CLI's own lines, the runner's, the review
     phase's, the watcher's — can sink a run. Streams that cannot be
     reconfigured (a test double, an already-wrapped stream) are left
-    as they are."""
+    as they are. The review phase (review.run_reviews) and the watch
+    (watch.Watcher.run) apply this guard themselves as well: the
+    entry-point call alone left both at the mercy of how the process
+    was launched, and a resident watch started before the guard
+    existed never reloads its code (issue #809)."""
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(errors="backslashreplace")

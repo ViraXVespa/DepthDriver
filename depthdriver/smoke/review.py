@@ -1054,6 +1054,21 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
     from depthdriver.config.host import load_host
 
     from . import runner as runner_mod
+    from .cli import _encode_safe_streams
+
+    # The phase's progress lines carry the reviewer's own prose (a
+    # fail's explanation above all), and reviewer prose leaves any
+    # given console encoding sooner or later — on the reference PC's
+    # cp1252 console an arrow in an explanation raised
+    # UnicodeEncodeError on the outcome print, after the review was
+    # recorded, and the watch read the phase as a review that could
+    # not run and set the case aside for the session (issue #809).
+    # The CLI entry guards the streams too, but a resident watch
+    # started before that guard existed never reloads its code, and
+    # any caller that reaches this phase without the CLI entry was
+    # unguarded — so the phase guards the streams itself, the same
+    # way (cli._encode_safe_streams).
+    _encode_safe_streams()
 
     host = load_host()
     base = scratch_base or (artifacts_mod.home(ledger_file) / "smoke-run")
