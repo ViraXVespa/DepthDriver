@@ -243,7 +243,7 @@ function notesBlock(row, refresh) {
       h("label", { class: "check" }, flag, h("span", {}, "Flagged for a look")),
       h("div", { class: "btn-row" },
         h("button", { class: "btn small-btn", onclick: async () => {
-          if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+          if (!box.value.trim() && !flag.checked) { box.focus(); return toast("Write the note first."); }
           const res = await post(`/smoke/notes/${n.id}/edit`,
             { case: row.case, text: box.value.trim(), flagged: flag.checked });
           if (!res.ok) return showError(res);
@@ -268,8 +268,8 @@ function notesBlock(row, refresh) {
         const meta = [!done && n.flagged ? "Flagged for a look" : null, when(n.at),
           n.by ? `by ${n.by}` : null, n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
         const li = h("li", done ? { class: "resolved" } : {},
-          h("span", { class: "grow" }, n.text,
-            h("small", { class: "muted" }, ` — ${meta}`),
+          h("span", { class: "grow" }, n.text || null,
+            h("small", { class: "muted" }, n.text ? ` — ${meta}` : meta),
             runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null,
             done ? h("small", { class: "note-resolution" },
               ` Addressed: ${done.text}` +
@@ -302,10 +302,12 @@ function notesBlock(row, refresh) {
         h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
           h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
         h("button", { class: "btn small-btn", onclick: async () => {
-          if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+          if (!box.value.trim() && !flag.checked) { box.focus(); return toast("Write the note first."); }
           const res = await post("/smoke/notes", { case: row.case, text: box.value.trim(), flagged: flag.checked });
           if (!res.ok) return showError(res);
-          toast(flag.checked ? "Saved, and flagged for a look" : "Note saved");
+          toast(flag.checked
+            ? (box.value.trim() ? "Saved, and flagged for a look" : "Flagged for a look")
+            : "Note saved");
           refresh();
         } }, "Save the note"));
     }
@@ -350,7 +352,7 @@ function notesBlock(row, refresh) {
 // ---- the one population: buckets, counts, the header ---------------------------------
 // Every number on this page — the verdict line, the bar's segments, the
 // chips, the queue's bands — is counted from this one set of rows (every
-// case the payload carries: workflows, actions, territory) through this
+// case the payload carries: workflows, actions, territory, op cases) through this
 // one bucketing, so the numbers reconcile by construction (design
 // §7.11, §13 rule 3). A row lands in exactly one bucket, in this order:
 // a failure is a failure even when it is also flagged; a flag (a
@@ -360,7 +362,7 @@ function notesBlock(row, refresh) {
 // (skipped, can't run) stand as themselves; everything left has not
 // run yet in any way that counts.
 
-const allRows = (d) => [...d.workflows, ...d.actions, ...(d.territory || [])];
+const allRows = (d) => [...d.workflows, ...d.actions, ...(d.territory || []), ...(d.ops || [])];
 
 // The states a case is owed a run in — the smoke CLI's own default
 // selection (OWED in depthdriver/smoke/cli.py), which is the set the
@@ -508,11 +510,10 @@ function vlBadge(e) {
 // The face: the case's name and its badges, and — on a row, not in a
 // grid cell (the cell's facts line carries its own copy) — a second
 // line with when it last ran and, where a run exists and the case is
-// not already flagged, the flag action. Flagging starts here, on the
-// row: one tap opens the record with the note editor focused and the
-// flag ticked, words addable in the same act (the design's one-tap
-// flag — words written for it, none required to start it — waits on
-// the notes store allowing a wordless flag; see issue #491).
+// not already flagged, the flag action. Flagging is one tap on the
+// row (§7.11): the tap itself leaves a wordless flagged note — a flag
+// is an act, not a form — and its words are added after, from the
+// note's own Edit in the record.
 function rowHead(row, ui, opts = {}) {
   const e = row.entry;
   const kids = [h("div", { class: "row between" }, h("b", {}, row.label),
@@ -946,6 +947,10 @@ function catalogueBody(d, ui) {
     const cat = category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, ui);
     if (cat) { cats.push(cat); opened = true; }
   }
+  if ((d.ops || []).length) {
+    const cat = category("ops", "Op cases", d.ops, d.skip_reasons || {}, !opened, ui);
+    if (cat) { cats.push(cat); opened = true; }
+  }
   if (!cats.length)
     cats.push(h("div", { class: "card" },
       h("p", { class: "small muted" }, "No cases match this filter.")));
@@ -969,20 +974,15 @@ function smokePage(d, ui) {
 
 export async function smoke() {
   const holder = h("div");
-  // Flagging from the row's face: open the case's record where it sits
-  // (its ancestors are open by construction — the button was tapped),
-  // tick the note form's flag, and put the caret in the note box, so
-  // the flag is one tap to start and its words are written in the same
-  // act, aimed at the run they judge.
-  const openFlagEditor = (caseId) => {
-    const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
-    if (!rowEl) return;
-    const det = rowEl.querySelector("details.smoke-member");
-    if (det) det.open = true;
-    const flag = rowEl.querySelector('[data-field="note-new-flag"]');
-    if (flag && !flag.checked) flag.checked = true;
-    const box = rowEl.querySelector('[data-field="note-new"]');
-    if (box) box.focus();
+  // Flagging from the row's face is the one tap itself (§7.11): it
+  // posts a wordless flagged note about the run that is showing, and
+  // the case's head and notes redraw with the flag standing on them.
+  // Words are added after, from that note's Edit in the record.
+  const flagCase = async (caseId) => {
+    const res = await post("/smoke/notes", { case: caseId, text: "", flagged: true });
+    if (!res.ok) return showError(res);
+    toast("Flagged for a look");
+    updateCase(caseId);
   };
   // A note save (or edit, or removal) rewrites only its own case — the
   // heading and the notes block — from a fresh read. It used to redraw
@@ -1009,7 +1009,7 @@ export async function smoke() {
       if (box) box.focus({ preventScroll: true });
     }
   };
-  const ui = { onNotes: updateCase, onFlag: openFlagEditor };
+  const ui = { onNotes: updateCase, onFlag: flagCase };
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's
