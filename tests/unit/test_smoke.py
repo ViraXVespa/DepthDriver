@@ -746,6 +746,94 @@ class DerivationTests(unittest.TestCase):
                             still.composed["prompt"])
             self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
 
+    def test_action_texture_cases_ask_without_the_lock(self):
+        """The composition each action texture case's run actually sends
+        (issue #628, the smoke prompt audit — the #572 family): the tile,
+        Wang and biome generate cases run through steps whose recipes ask
+        for one seamless material filling the whole frame, no objects —
+        and composition stacked the game style lock in front of them
+        ("one clear subject, clean readable silhouette"), a subject the
+        ask forbids. The workflow texture pair shed the same lock by
+        travelling solo (#623), but an action run's ask lives in its
+        step's recipe, not in a case definition, so the recipe declares
+        it: `lock: false` on the starter's two material recipes
+        (area/art, biome/art), and compose stands those asks without the
+        style layer — the recipe's words and the run's adjust words, the
+        recipe's own negative, no lock and no type extension in front.
+        A generate run on a step whose recipe declares no such thing
+        (item/art) keeps the lock: one clear subject is its point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            # The declarations themselves, on the files the action cases
+            # fingerprint — so the three cases stale once and re-run
+            # under the new composition. The item recipe declares none.
+            area = game.recipe("area", "art")
+            biome = game.recipe("biome", "art")
+            self.assertIs(area.get("lock"), False)
+            self.assertIs(biome.get("lock"), False)
+            self.assertNotIn("lock", game.recipe("item", "art") or {})
+            for cid in ("action:tile", "action:wang", "action:generate@biome/art"):
+                self.assertIn(cid, self.by_id)
+
+            # action:tile, composed the way its handler composes it: the
+            # recipe ask plus the material's name as the adjust words.
+            tile = run_driver.plan(game, "tile", type_id="area", step="art",
+                                   seed=cases_mod.SEED,
+                                   adjust="The material is smoke grass.")
+            ask = area["prompt"] + " The material is smoke grass."
+            self.assertEqual(tile.composed["prompt"], ask)
+            self.assertEqual(tile.sent.get("prompt"), ask)
+            self.assertEqual(tile.composed["negative"], area["negative"])
+            self.assertNotIn("one clear subject", tile.composed["prompt"])
+            self.assertNotIn("One environment view", tile.composed["prompt"])
+
+            # action:wang: the same recipe, the mask words as adjust.
+            wang = run_driver.plan(game, "wang-tile", type_id="area", step="art",
+                                   seed=cases_mod.SEED,
+                                   images=[made["card"], made["card"]],
+                                   mask=made["mask"],
+                                   adjust="Where the mask is white the material is "
+                                          "smoke stone; everywhere else it is "
+                                          "smoke grass.")
+            ask = (area["prompt"] + " Where the mask is white the material is "
+                   "smoke stone; everywhere else it is smoke grass.")
+            self.assertEqual(wang.composed["prompt"], ask)
+            self.assertEqual(wang.sent.get("prompt"), ask)
+            self.assertEqual(wang.composed["negative"], area["negative"])
+            self.assertNotIn("one clear subject", wang.composed["prompt"])
+
+            # action:generate@biome/art: the biome recipe's ask stands
+            # alone — no lock, no type extension in front of it.
+            gen = run_driver.plan(game, "still", type_id="biome", step="art",
+                                  seed=cases_mod.SEED)
+            self.assertEqual(gen.composed["prompt"], biome["prompt"])
+            self.assertEqual(gen.sent.get("prompt"), biome["prompt"])
+            self.assertEqual(gen.composed["negative"], biome["negative"])
+            self.assertNotIn("one clear subject", gen.composed["prompt"])
+            self.assertNotIn("One environment and its materials",
+                              gen.composed["prompt"])
+
+            # The control: a generate run on the item step composes as it
+            # always has — the lock and the item extension in front of
+            # the recipe's ask and the subject's Look.
+            item = run_driver.plan(game, "still", type_id="item", step="art",
+                                   seed=cases_mod.SEED,
+                                   fields={"look": "A single red glass potion "
+                                                   "bottle with a round body "
+                                                   "and a cork stopper."})
+            self.assertTrue(item.composed["prompt"].startswith(
+                "Game art, one clear subject"), item.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          item.composed["prompt"])
+            self.assertTrue(item.composed["prompt"].endswith(
+                "A single red glass potion bottle with a round body and "
+                "a cork stopper."), item.composed["prompt"])
+
     def test_multi_ref_cases_ask_alone_still_cases_keep_the_lock(self):
         """The composition each multi-reference case's run actually
         sends (issue #625, the smoke prompt audit — the #572 family):
@@ -2092,7 +2180,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly nine times since, deliberately, and
+    The pins have moved exactly ten times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2214,6 +2302,25 @@ class TerritoryCaseTests(unittest.TestCase):
     generate territory case on the same step already re-proved
     itself live under it. The old values are kept below as
     PRE_683_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The tenth move is three cases', and it is the same recipe files
+    that moved again: action:tile, action:wang and the biome
+    territory case (issue #628). The starter's two material recipes
+    — area/art and biome/art — gained a declaration (`lock: false`)
+    on top of the ninth move's rewording: their asks demand a
+    material filling the whole frame, no objects, and composition
+    had stacked the game style lock's subject demand ("one clear
+    subject, clean readable silhouette") in front of them. An
+    action case's fingerprint hashes the recipe file of the step it
+    runs through, so the two cases on area/art (tile, wang) and the
+    one on biome/art (generate@biome/art, a territory case outside
+    the baseline table below) moved, and nothing else did. The
+    entries the laptop holds under the old fingerprints read stale
+    and are owed one re-run under the lock-free composition. The
+    old values of the two baseline-pinned cases are kept below as
+    PRE_628_ACTION_FINGERPRINTS so that read is pinned too — the
+    same values PRE_683 keeps, since both fixes forked from the
+    same main and either alone suffices to stale them.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2310,14 +2417,17 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded once more on the merged tree when this branch took
     # in the main that had moved action:cutout's inputs again under
     # it; the three card-feeding cases were re-recorded again for the
-    # #618 card redraw): an entry the laptop records under one of
-    # these reads fresh.
+    # #618 card redraw; tile and wang were re-recorded twice more —
+    # for the #683 recipe rewording and the #628 lock declaration,
+    # which landed on the same two recipe files and are pinned here
+    # as the one merged derivation): an entry the laptop records
+    # under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
-        'action:tile': '0f0b11a106cb0e29',
-        'action:wang': 'efd98fb19465cd0a',
+        'action:tile': 'd99a3a1087a9c4f6',
+        'action:wang': '889d5c9175ca41ef',
         'action:body': 'eea25b6f0094893a',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
@@ -2405,6 +2515,21 @@ class TerritoryCaseTests(unittest.TestCase):
     # read stale under the new derivation and are owed the re-runs
     # that prove the fix.
     PRE_683_ACTION_FINGERPRINTS = {
+        'action:tile': '7aabcf1aafaa7457',
+        'action:wang': 'd1102014447b2f79',
+    }
+
+    # The fingerprints the two area/art action cases carried until
+    # the #628 fix declared `lock: false` on the starter's material
+    # recipes: entries the laptop recorded under one of these (runs
+    # composed under the style lock's subject demand) read stale
+    # under the new derivation and are owed one re-run under the
+    # lock-free composition (see the class docstring). The biome
+    # territory case moved by the same recipe change; it is not one
+    # of the baseline-pinned action cases, so it is not kept here.
+    # The values are PRE_683's — both fixes forked from the same
+    # main, so the pre-move fingerprints are one set of values.
+    PRE_628_ACTION_FINGERPRINTS = {
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
     }
@@ -2573,6 +2698,21 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:cutout"], "stale")
+
+    def test_entries_recorded_before_the_628_lock_declaration_read_stale(self):
+        """The same designed read for the ninth move: entries the
+        laptop recorded for the two area/art action cases under their
+        pre-#628 fingerprints — runs composed under the style lock's
+        subject demand — read stale under the new derivation, so each
+        case is owed one re-run under the lock-free composition rather
+        than the old state standing."""
+        old = self.PRE_628_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_the_piece_entry_recorded_before_the_487_shape_reads_stale(self):
         """The same designed read for the piece case's move: the

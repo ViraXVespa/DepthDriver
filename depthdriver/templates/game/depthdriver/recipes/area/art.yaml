@@ -1,6 +1,10 @@
-# Default prompt for area / art. The style lock in depthdriver.toml goes in front of it.
+# Default prompt for area / art. It declares lock: false — the ask fills
+# the whole frame with a material, so the style lock's subject words
+# ("one clear subject, clean readable silhouette") do not go in front of
+# it; they would contradict the ask word for word (issue #628).
 schema: dd.recipe/1
 role: fill
+lock: false
 prompt: One seamless texture that fills the whole frame, top-down, covered in fine grain, cracks and speckles with natural variation across the whole surface, even light, no objects, no text.
 negative: text, letters, watermark, border, characters
 model: null
