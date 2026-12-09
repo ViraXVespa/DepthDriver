@@ -2301,7 +2301,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly thirteen times since, deliberately, and
+    The pins have moved exactly fourteen times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2494,6 +2494,21 @@ class TerritoryCaseTests(unittest.TestCase):
     holds under the old fingerprints read stale and are owed one
     re-run under the new template. The old values are kept below
     as PRE_724_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The fourteenth move is every case's, workflow cases included
+    (issue #717): the judge part of the fingerprint became the
+    judge's identity — the code behind its verdict, and for reviewed
+    cases the review's model and contract — where the fifth move
+    had carried only its name. The gap it closes is the fifth move's
+    own limit, found by the post-#688 re-run wave: #688 fixed the
+    chest yardstick in the proportion measure, and the body cases'
+    standing passes, given under the broken ruler, read covered
+    forever, because nothing the fingerprint covers had changed.
+    Every fingerprint moved, including the cases whose judge's code
+    did not: the part's shape changed, so its arrival re-proves
+    every case once, the currency fix's trade made a third time.
+    The old values are kept below as PRE_717_ACTION_FINGERPRINTS so
+    that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2597,9 +2612,44 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded again for the #721 starter facets, which landed on
     # the character type file those cases run through; the five were
     # re-recorded once more for the #724 shape-neutral starter, which
-    # landed on the same character type file): an entry the
+    # landed on the same character type file; and every case was
+    # re-recorded once more for the #717 judge identity, which grew
+    # the judge part of every fingerprint from the judge's name to
+    # the judge itself): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
+        'action:generate': '040fcdd6409647aa',
+        'action:icon': 'b0021571c3bd94af',
+        'action:variant': '1f376d4a61712e75',
+        'action:tile': '9e96f57b8c119a15',
+        'action:wang': '10e6480a0038100b',
+        'action:body': '931b495cc305344a',
+        'action:sound': '8d7968b5f0fa00d5',
+        'action:preview': '5d98474cf0261378',
+        'action:smooth': 'c7f6b7065f9400dd',
+        'action:flatanim': '70e90249b64f1e08',
+        'action:cutout': '38c9755d1e792b37',
+        'action:i2v': 'be0d3d62274fe608',
+        'action:pixel': 'e0b0984a13a4c01b',
+        'action:frame': '12cb5c6030b2f01c',
+        'action:majority-vote': '2cd2d78a05d875b8',
+        'action:palette-snap': '8332f969eff42c82',
+        'action:unfake': '148bfb397d2a10fa',
+        'action:lone-cleanup': '02895863473d284a',
+        'action:outline': '738c43e87c73fc46',
+        'action:shade-steps': '2c96506724701a64',
+        'action:normal-map': '310b32157c406ca9',
+        'action:material-maps': '35c0d2a0203b7b23',
+        'action:correct': '67b846034bb073d2',
+        'action:proportion': 'a3419053f24faf55',
+    }
+
+    # The fingerprints every action case carried until the judge part
+    # became the judge's identity (issue #717): entries the laptop
+    # recorded under one of these read stale under the new derivation
+    # and are owed one re-run under the judge as it now stands (see
+    # the class docstring).
+    PRE_717_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
@@ -2889,6 +2939,26 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(cov["cases"]["action:generate"], "stale")
         self.assertEqual(cov["cases"]["action:tile"], "stale")
         self.assertEqual(cov["cases"]["action:flatanim"], "stale")
+
+    def test_entries_recorded_before_the_judge_identity_move_read_stale(self):
+        """The same designed read for the fourteenth move: entries
+        recorded under pre-identity fingerprints read stale under the
+        new derivation — every action case, including the ones whose
+        judge's code never changed, because the judge part's shape
+        changed under all of them. What the move buys is the read
+        this issue exists for: a verdict the old judge gave — the
+        body cases' passes under the pre-#688 ruler are the standing
+        example — can no longer read covered after its judge is
+        fixed; it reads stale and is owed a re-run under the judge
+        as it now stands."""
+        old = self.PRE_717_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fingerprint, "pass")
+            for case_id, fingerprint in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_the_i2v_entry_recorded_before_the_464_fix_reads_stale(self):
         """The same designed read for the one-case move: the laptop's
