@@ -22,8 +22,8 @@ from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import (add_link, find, get, graph, set_field, set_many, tag_pool,
-                              upload_lore, write_data_export)
+from depthdriver.data import (add_link, create_subject, find, get, graph, set_field, set_many,
+                              tag_pool, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
@@ -292,6 +292,11 @@ def _data_tools() -> list[_Tool]:
                      name=_opt(_str("only subjects whose name holds these words")),
                      **_paging({})),
               _h_find),
+        _Tool("create", "Create a new subject of a type: blank, or copied from a template subject of the same type. Its id comes from the name unless id says otherwise. Needs --write. Not for uploading a lore file as a subject, use upload_lore; not for adding what a scenario brings, use apply_scenario.",
+              _args("type", "name", type=_str("the subject type"), name=_str("the new subject's name"),
+                     id=_opt(_str("the new subject's id (default: the name as a slug)")),
+                     template=_opt(_str("the id of a subject of the same type to copy"))),
+              _h_create),
         _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet. Not for changing everything a search matches, use set_many.",
               _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
                      path=_str("facet.field, or a list facet such as tags"),
@@ -355,6 +360,12 @@ def _h_find(server: "Server", args: dict) -> dict:
     rows = find(server.backend.store, args.get("type"), args.get("tag"), args.get("name"))
     page, total, limit, offset = _page(rows, args)
     return {"subjects": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_create(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return create_subject(server.backend.store, args["type"], args["name"],
+                          subject_id=args.get("id"), template=args.get("template"))
 
 
 def _h_set(server: "Server", args: dict) -> dict:

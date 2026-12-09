@@ -188,7 +188,8 @@ mostly prose in `design/`.
 
 ## 3.5 How agents read and write it
 
-- `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
+- `dd data create <type> "Name" [--id slug] [--template <id>]` (a new subject, blank or copied from a
+  template subject of the same type; the MCP `create` tool is the same call), `dd data get <type>/<id> [--json]`, `dd data find --type enemy --tag undead`, `dd data set <type>/<id>
   lore.description "..."`, `dd data link enemy/wolf drops item/wolf-pelt --chance 0.25`, `dd data graph
   enemy/wolf` (neighbors), `dd data upload-lore fall.md` (a markdown file becomes a lore subject),
   `dd data tags <type>/<id>` (the tags a prompt can reference for one subject),
