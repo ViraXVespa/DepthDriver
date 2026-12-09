@@ -19,7 +19,8 @@ For a Qwen workflow a square run size sets the encode resolution instead of the 
 ``source_px``. Unknown setting keys are refused in plain words.
 
 The plan records what it actually used in ``used``: the numeric settings that reached the
-workflow (seed, steps, strength, width, height — only the ones the workflow takes), plus the
+workflow (seed, steps, strength, width, height — only the ones the workflow takes), plus a
+run's length in seconds when the workflow takes DD:seconds, plus the
 style lock's LoRA (name and strength) when the workflow takes DD:lora, so a run can be
 repeated from the record, and the seed is never lost when it was rolled.
 
@@ -284,7 +285,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         raise RunError(f"{w['label']} cannot take this run's prompt: its workflow has no "
                        "DD:prompt input, so the words the run composed would never reach the model")
     values = {k: v for k, v in values.items() if k in have}
-    used = {k: v for k, v in values.items() if k in SETTING_KEYS or k in ("lora", "lora_strength")}
+    used = {k: v for k, v in values.items() if k in SETTING_KEYS or k in ("lora", "lora_strength", "seconds")}
     warning = size_warning(w, values)
     api = W.to_api(ui, values, set_widgets=set_widgets)
     problems = W.fill_problems(ui, api, values, set_widgets=set_widgets)
