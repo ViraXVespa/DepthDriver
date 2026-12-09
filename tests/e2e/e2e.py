@@ -2358,7 +2358,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # own record gains a note carrying the words and naming
             # the group — no group-only shadow state.
             edit = open_group("2 cases")
-            edit.locator("textarea").fill("Both corners are clipped the same way.")
+            edit.locator("textarea[data-field^='group-note-']").fill(
+                "Both corners are clipped the same way.")
             edit.locator("button", has_text="Leave it on all 2").click()
             edit_label = None
             for _ in range(24):
