@@ -3139,6 +3139,173 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke review known issue: attach + park leaves the queue but stays counted, un-park returns it, group park stamps members", smoke_review_known_issue)
 
+    def smoke_review_dispositioned_stands_down():
+        # Dispositioned cases stand down (issue #695), in real mode
+        # against this step's own seeded ledger: three cases need
+        # eyes — one on the VL review's flag alone, one on a person's
+        # outstanding flag, one on both. Resolving the first case's
+        # VL flag with a filed-issue disposition takes it out of the
+        # queue into the Dispositioned pool: the verdict line names
+        # it, its face and record carry the disposition, and it stays
+        # in the browse view under its category. Resolving the third
+        # case's VL flag changes nothing — the person's flag is still
+        # outstanding, so the case stays in the queue. Then the first
+        # case's fresh run lands, flagged again by a new review, and
+        # the case is back in the queue on its own merits.
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import ledger as smoke_ledger
+        from depthdriver.smoke import notes as smoke_notes
+
+        cases = {c.id: c for c in smoke_cases.derive_cases()}
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-dispositioned-"))
+        ledger_file = td / "smoke.json"
+        src = td / "made.png"
+        Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
+        A = "workflow:klein-base-4b"
+        B = "workflow:qwen-int8-edit"
+        C = "workflow:klein-base-4b-edit"
+
+        def seed(case_id, at, review_at=None):
+            case = cases[case_id]
+            fields = smoke_artifacts.keep(case_id, [src], "pass", None,
+                                          at=at, ledger_file=ledger_file)
+            fields["request"] = {"prompt": "a brass compass", "negative": None,
+                                 "seed": 4242, "size": [512, 512],
+                                 "workflow": case.workflows[0], "models": [],
+                                 "settings": {}}
+            entry = {"at": at, "by": None, "machine": "e2e",
+                     "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 9.0,
+                     "vram_mib": 8000, "fingerprint": case.fingerprint,
+                     "measurements": {"saturation": 0.8}, "problems": [],
+                     "notProven": [], **fields}
+            if review_at is not None:
+                entry["review"] = {
+                    "at": review_at, "fingerprint": case.fingerprint,
+                    "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                    "outcome": "fail",
+                    "answers": {"performed": True, "looks_correct": False, "clear": True},
+                    "explanation": "The compass is square, not round."}
+            smoke_ledger.record(case_id, entry, ledger_file)
+            return entry
+
+        entry_a = seed(A, "2026-12-07T05:00:00-06:00", "2026-12-07T05:05:00-06:00")
+        entry_b = seed(B, "2026-12-07T05:00:00-06:00")
+        entry_c = seed(C, "2026-12-07T05:00:00-06:00", "2026-12-07T05:05:00-06:00")
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, A,
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry_a)
+        smoke_notes.add(notes_doc, B, "The card's corner is clipped.",
+                        flagged=True, by="Vira", entry=entry_b)
+        smoke_notes.add(notes_doc, C,
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry_c)
+        smoke_notes.add(notes_doc, C, "This one looks melted to me.",
+                        flagged=True, by="Vira", entry=entry_c)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+
+        def vl_note_id(case_id):
+            doc = json.loads((td / "smoke-notes.json").read_text(encoding="utf-8"))
+            return next(n["id"] for n in doc["cases"][case_id] if n.get("by") == "VL review")
+
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+
+            def band_cases(key):
+                return pg.eval_on_selector_all(
+                    f'details.smoke-band[data-group="queue:{key}"] .smoke-row',
+                    "els => els.map(e => e.dataset.case)")
+
+            # Resolve A's VL flag with a filed-issue disposition, the
+            # burn-down's own act, through the same endpoint the
+            # page's Mark done posts to.
+            status, _ = r.api(f"/smoke/notes/{vl_note_id(A)}/resolve",
+                              {"case": A, "resolution":
+                               "Filed as issue #682 — the fault is understood, its fix "
+                               "is in flight, and this case re-runs when it lands."})
+            assert status == 200, status
+            pg.reload()
+            pg.wait_for_selector(".smoke-verdict")
+
+            # A is out of the queue; the verdict line names the
+            # stand-down, and the Dispositioned pool holds A alone.
+            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+            verdict = pg.locator(".smoke-verdict").inner_text()
+            assert "2 need your eyes" in verdict and "1 dispositioned" in verdict, verdict
+            assert band_cases("dispositioned") == [A], band_cases("dispositioned")
+
+            # A's face in the pool says it stands down, and its record
+            # quotes the disposition account.
+            band = pg.locator('details.smoke-band[data-group="queue:dispositioned"]')
+            if band.evaluate("d => d.open") is False:
+                band.locator(":scope > summary").click()
+            a_row = pg.locator(f'details.smoke-band[data-group="queue:dispositioned"] '
+                               f'.smoke-row[data-case="{A}"]')
+            assert "waits for its re-run" in a_row.inner_text(), a_row.inner_text()
+            fold = a_row.locator("details.smoke-member")
+            if fold.evaluate("d => d.open") is False:
+                fold.locator(":scope > summary").click()
+            record_text = a_row.inner_text()
+            assert "Dispositioned" in record_text and "issue #682" in record_text, record_text
+
+            # A stays in the browse view under its category: open the
+            # counts, tap Needs a look, and A's row stands there.
+            pg.locator("button.smoke-bar").click()
+            pg.locator("button.chip", has_text="Needs a look").click()
+            pg.wait_for_selector(".smoke-browse-head")
+            assert pg.locator(f'.smoke-row[data-case="{A}"]').count() == 1
+            pg.locator("button.smoke-queue-btn", has_text="Review queue").click()
+            pg.wait_for_selector(".smoke-review-head")
+
+            # Resolving C's VL flag changes nothing: Vira's own flag
+            # on C is still outstanding, so C stays in the queue and
+            # out of the Dispositioned pool.
+            status, _ = r.api(f"/smoke/notes/{vl_note_id(C)}/resolve",
+                              {"case": C, "resolution":
+                               "Filed as issue #682 — same fault as the case above."})
+            assert status == 200, status
+            pg.reload()
+            pg.wait_for_selector(".smoke-verdict")
+            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+            assert band_cases("dispositioned") == [A], band_cases("dispositioned")
+            browser = pg.locator("details.smoke-review-browser")
+            if browser.evaluate("d => d.open") is False:
+                browser.locator(":scope > summary").click()
+            assert pg.locator(".smoke-review-jump").count() == 2, \
+                pg.locator(".smoke-review-jump").all_inner_texts()
+
+            # A's fresh run lands, flagged again by a new review: the
+            # disposition was the old run's, and A is back in the
+            # queue on the new run's merits — the pool empties.
+            entry_a2 = seed(A, "2026-12-07T06:00:00-06:00", "2026-12-07T06:05:00-06:00")
+            notes_doc = smoke_notes.load(td / "smoke-notes.json")
+            smoke_notes.add(notes_doc, A,
+                            "VL review flagged this result — the reviewing model answered No.",
+                            flagged=True, by="VL review", entry=entry_a2)
+            smoke_notes.save(notes_doc, td / "smoke-notes.json")
+            pg.reload()
+            pg.wait_for_selector(".smoke-verdict")
+            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+            assert pg.locator('details.smoke-band[data-group="queue:dispositioned"]').count() == 0, \
+                "the Dispositioned pool stands with nothing dispositioned"
+            pg.screenshot(path=str(shots / "63-smoke-dispositioned.png"), full_page=True)
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke review dispositioned: a resolved VL flag stands the case down to the Dispositioned pool, an outstanding person flag keeps its case queued, a fresh flagged run returns", smoke_review_dispositioned_stands_down)
+
     def smoke_review_stale_waits():
         # A stale case waits for its run, not a review (issue #646),
         # in real mode against this step's own seeded ledger: two

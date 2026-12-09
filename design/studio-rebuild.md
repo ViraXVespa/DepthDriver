@@ -782,12 +782,45 @@ bucketing, staleness is decided before any flag is read: a stale
 case counts as Out of date (and in Queued, the still-to-run
 figure), never as Needs a look, and it stands in none of the
 queue's pools — the split of the failed/needs-a-look categories
-stays eyes + reviewed + known. Nothing about the case is lost:
+stays eyes + reviewed + known (and dispositioned, below). Nothing
+about the case is lost:
 its flags and notes are keyed to the case and ride forward, its
 review/skip/park records stay visible in its record as the
 superseded run's history, and when the fresh run lands and still
 needs eyes — a flag still outstanding, a review still failing —
 the case enters the queue then, on evidence that is current.
+
+**Dispositioned cases stand down** (Vira's question of 2026-12-09,
+issue #695 — "if these are known things with open issues, why are
+they still popping up in my review list?"): a case whose current
+run already carries a verdict does not keep asking for eyes. The
+burn-down and judging passes answer the queue's objections with
+verdicts — a fault filed with its fix in flight, a fail judged on
+its take, a measurement overturning the flag — and record each one
+as the resolution on the flag the VL review raised against that
+run; the queue now reads that record. A run is **dispositioned**
+when the VL review's flag note for it (matched to the run by time
+and fingerprint, the identity the review step itself uses) carries
+a resolution no newer review supersedes, and no flagged note on
+the case is still outstanding — anyone's outstanding flag, a
+person's own open question above all, keeps the case in the queue
+regardless. The store carries no machine-readable disposition
+kind (a resolution is a free-text account; the burn-down's
+category words live in its prose), so the resolution's presence
+on that note is the signal: recording one at all requires the
+account of what addressed the flag. The dispositioned case leaves
+the queue for a **Dispositioned pool** on the landing, named in
+the verdict line ("· 2 dispositioned") — the queue's split of the
+failed/needs-a-look categories is then eyes + reviewed + known +
+dispositioned, still reconciling with the one partition, the case
+still counting in its category and standing in the browse view
+with its disposition on its face and the account quoted in its
+record: standing down is not hiding. The stand-down is a snapshot
+of its run, like the review, the skip and the park: when the fix
+lands the case re-runs, the fresh run carries no disposition, and
+it enters the queue on its own merits. An unjudged-by-design case
+whose review passed raised no flag, so no record can stand it
+down — it waits for a person's review, as it always has.
 
 **The item view** (amended by Vira's notes of 2026-12-08, issue
 #583 — the record one case opens into, in the review mode and in a
