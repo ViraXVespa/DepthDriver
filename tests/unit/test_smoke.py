@@ -578,17 +578,22 @@ class DerivationTests(unittest.TestCase):
         laid in front of "keep the red square, the yellow triangle, the
         purple rectangle and the green background exactly as they are"
         instructs the model to make the one object the instruction
-        exists to preserve four of. The still cases keep the lock in
-        front of their ask: one clear subject is their point."""
+        exists to preserve four of. The inpaint case's ask is the same
+        class of instruction — fill the masked centre, keep the four
+        shapes exactly as they are — so it travels alone too (issue
+        #624, the same pattern on the inpaint kind). The still cases
+        keep the lock in front of their ask: one clear subject is their
+        point."""
         from depthdriver.drivers import run as run_driver
 
-        # The declaration itself: every edit case carries it, no other
-        # workflow case does — it is part of the definition, so the edit
-        # cases' fingerprints moved and they re-run under it.
+        # The declaration itself: every edit case and the inpaint case
+        # carry it, no other workflow case does — it is part of the
+        # definition, so those cases' fingerprints moved and they
+        # re-run under it.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
-            if case.run["driver_kind"] == "edit":
+            if case.run["driver_kind"] in ("edit", "inpaint"):
                 self.assertIs(case.run.get("solo"), True, case.id)
             else:
                 self.assertNotIn("solo", case.run, case.id)
@@ -629,6 +634,18 @@ class DerivationTests(unittest.TestCase):
             self.assertIn("Keep the red square, the yellow triangle, the purple "
                           "rectangle and the green background exactly as they are",
                           flagged.composed["prompt"])
+            # The inpaint case by name (issue #624): its ask is a
+            # complete instruction about the given picture, so it too is
+            # the whole prompt, word for word — and no negative travels:
+            # the case names none of its own, and the item recipe's
+            # "extra subject" no longer negates the four shapes the ask
+            # exists to protect.
+            proportion = planned(self.by_id["workflow:proportion-fix"])
+            self.assertEqual(proportion.composed["prompt"], cases_mod.INPAINT_PROMPT)
+            self.assertEqual(proportion.sent.get("prompt"), cases_mod.INPAINT_PROMPT)
+            self.assertEqual(proportion.composed["negative"], "")
+            self.assertNotIn("One object", proportion.composed["prompt"])
+            self.assertNotIn("one clear subject", proportion.composed["prompt"])
             # A repaint edit's own negative is part of its ask and still
             # travels with it, even as the prompt stands alone.
             repaint = planned(self.by_id["workflow:sdxl-edit"])
