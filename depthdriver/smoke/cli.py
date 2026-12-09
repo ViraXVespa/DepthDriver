@@ -92,7 +92,8 @@ def _cmd_watch(a) -> int:
         return 2
     host = load_host()
     client = Client.from_host(host, None)
-    watcher = watch_mod.Watcher(client, idle_seconds=a.idle_seconds)
+    watcher = watch_mod.Watcher(client, idle_seconds=a.idle_seconds,
+                                activity=lock.note_activity)
     if client.queue_depth() is None:
         print("smoke watch: ComfyUI is not answering yet — the watch waits for it "
               "(the URL comes from the host file, or DD_COMFY_URL)")

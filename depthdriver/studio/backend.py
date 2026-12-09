@@ -704,6 +704,25 @@ class Backend:
                           "verdict": (r.get("entry") or {}).get("verdict")}
                 for r in cov["workflows"]}
 
+    def _watcher_state(self) -> dict | None:
+        """The smoke watch's own record of what it is doing, read from
+        its lock beside the ledger (depthdriver/smoke/watch.py's
+        status()): {"started", "activity"} for a live watch — the
+        activity naming the case being run or reviewed right now, or
+        that the watch is waiting — and None when no watch is running.
+        A live watch from before activity recording holds a lock with
+        no activity; the page words that absence as it stands rather
+        than guessing. Practice mode has no watch to report: the banner
+        owns that fact, and the page hides the line."""
+        if self.simulated:
+            return None
+        from depthdriver.smoke import watch as smoke_watch
+
+        doc = smoke_watch.status()
+        if doc is None:
+            return None
+        return {"started": doc.get("started"), "activity": doc.get("activity")}
+
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import cases as smoke_cases
         from depthdriver.smoke import coverage as smoke_coverage
@@ -723,7 +742,8 @@ class Backend:
                      "entry": self._smoke_entry(r.get("entry"))} for r in rs]
 
         counts = cov["counts"]
-        return {"simulated": self.simulated, "counts": counts, "flagged": cov["flagged"],
+        return {"simulated": self.simulated, "watcher": self._watcher_state(),
+                "counts": counts, "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "covered": counts.get("pass", 0),
                 "total": len(cov["workflows"]) + len(cov["actions"]),

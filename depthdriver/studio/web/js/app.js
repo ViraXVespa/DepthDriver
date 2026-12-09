@@ -162,10 +162,15 @@ function ageWords(at) {
   return mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
 }
 function comfyWords(c) {
+  // The design's vocabulary (§5.2), one form per state: the words are
+  // the ticker — the dot only colours them. "Working" names what the
+  // studio's own running job is doing whenever the read carries it
+  // (the /comfy route adds it; the queue alone cannot name it).
   if (c.state === "down") return "Not connected";
-  const waiting = c.waiting ? ` · ${c.waiting} waiting` : "";
-  if (c.doing || c.state === "working") return "Working" + waiting;
-  return (waiting ? `${c.waiting} waiting` : "Idle");
+  if (c.doing) return `Working · ${c.doing}`;
+  if (c.state === "working") return "Working";
+  if (c.waiting) return `${c.waiting} waiting`;
+  return "Idle";
 }
 async function comfyTick() {
   if (document.hidden) return;
