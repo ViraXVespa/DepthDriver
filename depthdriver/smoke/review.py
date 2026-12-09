@@ -24,7 +24,9 @@ and model, the time, and the fingerprint of the run it judged, so a
 re-run makes the old review stale like everything else (a fresh entry
 simply carries no review until the step runs again). A reply that
 states a final answer is read by it — the labelled statement is the
-verdict, not the Yes/No words its deliberation used on the way. A reply that
+verdict, not the Yes/No words its deliberation used on the way, and
+the stored explanation is only what follows the statement, where the
+prompt's reply contract puts a No's reasons. A reply that
 cannot be parsed into three answers is recorded as `unparseable` —
 the review failed to judge — never silently as a pass; the one
 exception is a reply that opens with a bare overall "No.": that is a
@@ -97,7 +99,14 @@ OUTCOMES = ("pass", "fail", "unparseable")
 
 # The review prompt, in the words it is always asked in. The scenario
 # and the verbatim prompt are filled per case; the reference section
-# appears only when the run was given reference media.
+# appears only when the run was given reference media. The closing
+# lines are the reply contract (issue #559): without one the model
+# deliberated at length — reciting the scenario, the prompt and each
+# question on the way to its verdict — and the parser stored that
+# recitation as the flag's explanation, burying the actual defect.
+# The contract asks for the labelled final answer first, then a short
+# defect-first explanation per No, and /no_think, the same mark the
+# production review driver appends to its asks.
 TEMPLATE = "\n".join([
     "The attached image(s) is the result of a structured content generation test in which we were testing the following scenario:",
     "{scenario}",
@@ -111,6 +120,12 @@ TEMPLATE = "\n".join([
     "Is the image clear of any generation errors and evidence of model failures? ",
     "",
     "If you answered No to any of those questions, include an explaination of why you answered No.",
+    "",
+    "Reply in exactly this form:",
+    "Final Answer: <Yes or No>, <Yes or No>, <Yes or No> — your three answers, in the order the questions were asked.",
+    "Then, for each question you answered No, one or two sentences naming the specific defect, where it appears (the panel number, or the region of the sheet), and what was expected instead.",
+    "Do not restate the scenario, the prompt, or the questions, and do not explain a Yes.",
+    "/no_think",
 ])
 
 # What fills the prompt slot for a run that sent no text prompt (a
@@ -326,11 +341,13 @@ def parse_reply(text: str | None) -> tuple[dict | None, str]:
     Yes/No, or a line starting with one), and only then from bare
     Yes/No words in the text, because an explanation can contain the
     words too. The explanation is what follows the third answer (for
-    a final-answer statement: the reply around it, where a No's
-    reasons live); when a No came with nothing else, the whole reply
-    stands as the explanation. Fewer than three answers is (None,
-    the reply): the review failed to judge, which the caller records
-    as its own state."""
+    a final-answer statement: only what follows the statement, where
+    the reply contract puts a No's reasons — the deliberation before
+    the label is not harvested; an old-shape reply that explains only
+    in its earlier prose falls back to that prose, and a No with
+    nothing else anywhere stands on the whole reply). Fewer than
+    three answers is (None, the reply): the review failed to judge,
+    which the caller records as its own state."""
     text = (text or "").strip()
     if not text:
         return None, ""
@@ -340,9 +357,17 @@ def parse_reply(text: str | None) -> tuple[dict | None, str]:
         if stated is None:
             return None, text
         answers = {key: stated[i] for i, key in enumerate(ANSWER_KEYS)}
-        before = text[:start].strip().rstrip("*").strip()
         after = text[end:].strip().lstrip("—–-:.) ").strip()
-        explanation = "\n".join(part for part in (before, after) if part)
+        explanation = after
+        if not all(answers.values()) and not explanation:
+            # An old-shape reply: its reasons live in the prose before
+            # the label, and with no post-answer explanation at all
+            # that prose is all the flag has to stand on. A reply in
+            # the contract's shape always explains after its answers,
+            # so the deliberation before the label — the recitation of
+            # the scenario, the prompt and the questions — is never
+            # harvested into the record (issue #559).
+            explanation = text[:start].strip().rstrip("*").strip()
         if not all(answers.values()) and not explanation:
             explanation = text
         return answers, explanation
