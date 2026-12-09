@@ -28,7 +28,7 @@ milestones:
 milestone_states:
   M11: planned
   M12: planned
-  M13: planned
+  M13: done
   M14: done
 items:
 - id: second-clear-readiness
@@ -109,7 +109,7 @@ items:
 - id: studio-rebuild-completion
   title: Studio rebuild, slices 3-8
   needs: none
-  status: in-progress
+  status: done
   want: >-
     The from-scratch studio interface (the Forge design) finished: slices
     1, 2 and 4 merged and deployed first; the remaining surfaces — slice 3
@@ -119,11 +119,12 @@ items:
     rebuild covers the studio's own payloads and stores too: where they
     constrained the new design they were fixed in the slice that met them
     (issues #508, #509, #517, #518 and #519, and the backend moves in
-    #492 and #497), never accommodated by bending the design. In progress
-    2026-12-08: every slice has landed on the cutover branch; what remains
-    is the one cutover change (PR #538) merging the branch to main and
-    deleting the old interface wholesale, and the single deploy that
-    follows it.
+    #492 and #497), never accommodated by bending the design. Done
+    2026-12-08: the one cutover change (PR #538) merged the cutover branch
+    to main, deleting the old interface wholesale, and the single deploy
+    followed the same night — the rebuilt studio is live. (The
+    review-flow notes in issue #561 are a separate follow-up, not part of
+    this item.)
   milestone: M13
   roadmap_only: true
 - id: readme-currency
