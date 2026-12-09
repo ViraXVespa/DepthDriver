@@ -4050,6 +4050,85 @@ class RunnerFakeTests(unittest.TestCase):
         second = self._run("action:tile")
         self.assertEqual(second["results"][0]["verdict"], "pass", second)
 
+    def test_scratch_game_held_by_another_process_is_plain_words(self):
+        """Issue #619: a second DepthDriver process (the resident watcher
+        mid-pass) holds the scratch game's store, so the delete cannot
+        happen — the setup must say so in plain words (SmokeError) instead
+        of dying with a raw PermissionError traceback. The lock itself
+        cannot be reproduced portably (an open file blocks deletion only
+        on Windows), so the delete is made to fail the way it fails there."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            dest = base / "game"
+            (dest / "depthdriver").mkdir(parents=True)
+            locked = dest / "depthdriver" / "subjects.sqlite"
+            locked.write_bytes(b"held")
+            failure = PermissionError(32, "The process cannot access the file "
+                                          "because it is being used by another process",
+                                      str(locked))
+            with mock.patch.object(runner_mod, "_DELETE_ATTEMPTS", 2), \
+                    mock.patch.object(runner_mod, "_DELETE_WAIT_S", 0), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=failure):
+                with self.assertRaises(runner_mod.SmokeError) as caught:
+                    runner_mod.scratch_game(base)
+            words = str(caught.exception)
+            self.assertIn("in use", words)
+            self.assertIn(str(locked), words)
+            self.assertIn("another DepthDriver process", words)
+
+    def test_scratch_game_names_the_resident_watcher(self):
+        """When the holder is the resident watcher — the #619 case — the
+        plain words name it, from the watch's own lock record: its pid and
+        the case it is working on."""
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            base = home / "smoke-run"
+            dest = base / "game"
+            dest.mkdir(parents=True)
+            locked = dest / "depthdriver" / "subjects.sqlite"
+            failure = PermissionError(32, "The process cannot access the file "
+                                          "because it is being used by another process",
+                                      str(locked))
+            live = {"pid": 4242, "started": "2026-12-09T01:00:00-06:00",
+                    "activity": {"kind": "running", "case": "workflow:sdxl"}}
+            with mock.patch.object(ledger_mod, "ledger_path",
+                                   return_value=home / "smoke-ledger.json"), \
+                    mock.patch.object(watch_mod, "status", return_value=live), \
+                    mock.patch.object(runner_mod, "_DELETE_ATTEMPTS", 1), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=failure):
+                with self.assertRaises(runner_mod.SmokeError) as caught:
+                    runner_mod.scratch_game(base)
+            words = str(caught.exception)
+            self.assertIn("the smoke watcher is running (pid 4242", words)
+            self.assertIn("running workflow:sdxl now", words)
+
+    def test_scratch_game_survives_a_holder_on_its_way_out(self):
+        """A holder that lets go while the delete retries — a store mid-
+        close — costs a retry, not the run: the scratch game still builds."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            dest = base / "game"
+            dest.mkdir(parents=True)
+            (dest / "stale.txt").write_text("the old scratch game", encoding="utf-8")
+            real_rmtree = runner_mod.shutil.rmtree
+            attempts = []
+
+            def flaky(path, *args, **kwargs):
+                attempts.append(path)
+                if len(attempts) == 1:
+                    raise PermissionError(32, "The process cannot access the file "
+                                              "because it is being used by another process",
+                                          str(dest / "depthdriver" / "subjects.sqlite"))
+                return real_rmtree(path, *args, **kwargs)
+
+            with mock.patch.object(runner_mod, "_DELETE_WAIT_S", 0), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=flaky):
+                game = runner_mod.scratch_game(base)
+            self.assertEqual(len(attempts), 2)
+            self.assertTrue((dest / "depthdriver.toml").is_file())
+            self.assertFalse((dest / "stale.txt").exists())
+            self.assertFalse(game.problems)
+
     # ---- the #391 wave's runs -------------------------------------------------
 
     def test_ingest_case_passes(self):
