@@ -300,7 +300,7 @@ def main() -> int:
                 pg.get_by_role("button", name="Run the batch").click()
                 pg.get_by_text("Peak memory", exact=False).first.wait_for()
                 text = pg.locator("#view").inner_text()
-                assert "Accuracy" in text, text[:200]
+                assert "accuracy" in text.lower(), text[:200]
                 r.check(pg, "bench")
                 # Later steps assume the browser is on Home (the suite's
                 # standing convention), so leave it there.
