@@ -833,6 +833,21 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # cases once and they re-run under it; a negative the case
         # carries (the repaints') still travels with its ask.
         run["solo"] = True
+    if kind in ("tile", "wang-tile"):
+        # A texture case's ask is a material ask, not an item ask: the
+        # tile ask demands a surface "filling the whole frame edge to
+        # edge … no objects" and the Wang ask a blend that "fills the
+        # whole frame, no objects" — the same still-life lock the edit
+        # cases shed above ("one clear subject … One object, centered,
+        # plain background") contradicts both word for word, and the
+        # item recipe's negative it travels with negates "scenery" in
+        # front of a ground texture (issue #623, the smoke prompt
+        # audit — the #572 family #596 fixed for edits only). So these
+        # asks travel alone too: the prompt stands as written, and with
+        # no negative of their own the recipe's does not ride along.
+        # Declared here, in the definition, so the changed composition
+        # stales the two texture cases once and they re-run under it.
+        run["solo"] = True
     # The skip is not part of the fingerprint: it is scheduling state (whether
     # the case runs, and why not), not part of what the case tests — the rest
     # of the declaration (size, model steer) changes what a run does and
