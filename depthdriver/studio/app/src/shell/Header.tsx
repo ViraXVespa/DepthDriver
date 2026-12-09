@@ -1,0 +1,243 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ageWords, comfyWords, fetchComfy, fetchJobs, type JobRow } from "../api";
+
+// The header — a fixed inventory, composed once (design §5.2), left to
+// right: menu button; back (drill-downs only); the title block
+// (eyebrow over title, the title guaranteed its width); the activity
+// cluster in priority order — jobs indicator, server ticker, bug
+// button. When space runs out the elements shed in the design's
+// order: ticker words, then the jobs percent, then the eyebrow. The
+// menu button, the bug button and the title never shed.
+
+export interface HeaderInfo {
+  title: string;
+  eyebrow: string;
+  back?: { label: string; onBack: () => void } | undefined;
+}
+
+function Ticker({ simulated }: { simulated: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [lastGoodAt, setLastGoodAt] = useState<number | null>(null);
+  const query = useQuery({
+    queryKey: ["comfy"],
+    queryFn: fetchComfy,
+    refetchInterval: 5000,
+    retry: false,
+    enabled: !simulated,
+  });
+
+  useEffect(() => {
+    if (query.data && query.dataUpdatedAt) setLastGoodAt(query.dataUpdatedAt);
+  }, [query.data, query.dataUpdatedAt]);
+
+  // In practice mode the ticker is absent — the banner owns that fact.
+  if (simulated) return null;
+
+  const now = Date.now();
+  const c = query.data;
+  const failed = query.isError || !c;
+  const words = failed ? "Server unknown" : comfyWords(c);
+  const state = failed ? "unknown" : c.state === "down" ? "down" : c.doing || c.state === "working" ? "working" : "idle";
+  const dot =
+    state === "idle"
+      ? "bg-ok"
+      : state === "working"
+        ? "bg-run dd-live-pulse"
+        : state === "down"
+          ? "bg-fail"
+          : "bg-unknown";
+
+  return (
+    <span className="relative min-w-0 flex-[0_1_auto]">
+      <button
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="grid min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 border-0 bg-transparent px-0.5 py-1 text-left text-[12.5px] whitespace-nowrap text-ink-2"
+      >
+        <span className={`h-2 w-2 flex-none rounded-full ${dot}`} aria-hidden="true" />
+        <span className="min-w-0 overflow-hidden text-ellipsis">{words}</span>
+      </button>
+      {open && (
+        <>
+          <span
+            className="fixed inset-0 z-30"
+            aria-hidden="true"
+            onClick={() => setOpen(false)}
+          />
+          <span className="absolute top-[calc(var(--header-h)-6px)] right-0 z-40 block w-[min(320px,calc(100vw-20px))] rounded-card border border-line bg-panel p-3 shadow-raised">
+            {failed ? (
+              <>
+                <Row k="Server" v="Unknown" />
+                <span className="t-small mt-1 block text-ink-2">
+                  The server's state could not be read just now.
+                </span>
+              </>
+            ) : (
+              <>
+                {c.doing && (
+                  <Row
+                    k="Doing now"
+                    v={
+                      c.doing_since
+                        ? `${c.doing} · started ${ageWords(c.doing_since * 1000, now)}`
+                        : c.doing
+                    }
+                  />
+                )}
+                {!c.doing && c.state === "working" && (
+                  <span className="t-small mb-1 block text-ink-2">
+                    The server is running a prompt this studio didn't start — the smoke
+                    watcher, or ComfyUI used directly.
+                  </span>
+                )}
+                <Row
+                  k="Waiting"
+                  v={`${c.waiting || 0} prompt${c.waiting === 1 ? "" : "s"} in the server's queue`}
+                />
+              </>
+            )}
+            {lastGoodAt && (
+              <Row
+                k="Last read"
+                v={now - lastGoodAt < 45000 ? "Just now" : ageWords(lastGoodAt, now)}
+              />
+            )}
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <span className="flex items-baseline justify-between gap-3 py-0.5">
+      <span className="text-ink-2">{k}</span>
+      <b className="text-right">{v}</b>
+    </span>
+  );
+}
+
+const ACTIVE = new Set(["queued", "running"]);
+
+function JobsIndicator() {
+  const [unacked, setUnacked] = useState<ReadonlySet<string>>(new Set());
+  const seen = useRef<Map<string, string>>(new Map());
+  const query = useQuery({
+    queryKey: ["jobs"],
+    queryFn: fetchJobs,
+    refetchInterval: 3000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    const rows: JobRow[] = query.data ?? [];
+    const finishedNow: string[] = [];
+    for (const row of rows) {
+      const was = seen.current.get(row.id);
+      if (was !== undefined && ACTIVE.has(was) && !ACTIVE.has(row.status)) {
+        finishedNow.push(row.id);
+      }
+      seen.current.set(row.id, row.status);
+    }
+    if (finishedNow.length) {
+      setUnacked((prev) => new Set([...prev, ...finishedNow]));
+    }
+  }, [query.data]);
+
+  const rows = query.data ?? [];
+  const active = rows.filter((j) => ACTIVE.has(j.status));
+  const pill =
+    "inline-flex min-h-[var(--tap)] cursor-pointer items-center gap-2 rounded-full bg-panel-2 px-3 text-[13px] font-bold text-ink no-underline";
+
+  if (active.length) {
+    const one = active.length === 1 ? active[0] : undefined;
+    return (
+      <a
+        className={pill}
+        href={one ? `/#/job/${one.id}` : "/#/jobs"}
+        title={one ? one.cmd : `${active.length} jobs running`}
+      >
+        <span
+          className="dd-live-spin h-4 w-4 flex-none rounded-full border-2 border-run border-r-transparent"
+          aria-hidden="true"
+        />
+        <span className="max-[480px]:hidden">
+          {one ? `${Math.round(one.pct)}%` : `${active.length} running`}
+        </span>
+        <span className="min-[481px]:hidden">{active.length}</span>
+      </a>
+    );
+  }
+  if (unacked.size) {
+    return (
+      <a
+        className={pill}
+        href="/#/jobs"
+        onClick={() => setUnacked(new Set())}
+        title={`${unacked.size} job${unacked.size === 1 ? "" : "s"} finished — tap to see them`}
+      >
+        <span className="h-[9px] w-[9px] flex-none rounded-full bg-warn" aria-hidden="true" />
+        <span>{unacked.size}</span>
+      </a>
+    );
+  }
+  return null;
+}
+
+export function Header({
+  info,
+  simulated,
+  onMenu,
+}: {
+  info: HeaderInfo;
+  simulated: boolean;
+  onMenu: () => void;
+}) {
+  return (
+    <header className="flex h-[var(--header-h)] items-center gap-2 border-b border-line bg-bg px-3 max-[480px]:gap-1.5 max-[480px]:px-2">
+      <button
+        type="button"
+        aria-label="Menu"
+        aria-haspopup="true"
+        onClick={onMenu}
+        className="h-[var(--tap)] w-[var(--tap)] flex-none cursor-pointer rounded-ctl border-0 bg-panel text-[26px] leading-none"
+      >
+        &#9776;
+      </button>
+      {info.back && (
+        <button
+          type="button"
+          aria-label={`Back to ${info.back.label}`}
+          onClick={info.back.onBack}
+          className="h-[var(--tap)] w-[var(--tap)] flex-none cursor-pointer rounded-ctl border-0 bg-panel text-[26px] leading-none"
+        >
+          &#8249;
+        </button>
+      )}
+      <div className="flex min-w-[40%] flex-1 flex-col justify-center gap-px overflow-hidden">
+        <div className="t-micro overflow-hidden whitespace-nowrap text-ellipsis text-ink-2 max-[380px]:hidden">
+          {info.eyebrow}
+        </div>
+        <h1 className="t-title m-0 overflow-hidden whitespace-nowrap text-ellipsis">
+          {info.title}
+        </h1>
+      </div>
+      <div className="flex flex-[0_1_auto] items-center gap-2 max-[480px]:gap-1.5">
+        <JobsIndicator />
+        <Ticker simulated={simulated} />
+        <a
+          href="/#/feedback"
+          aria-label="Tell us what's wrong"
+          title="Tell us what's wrong"
+          className="flex h-[var(--tap)] w-[var(--tap)] flex-none items-center justify-center rounded-ctl bg-panel text-[17px] leading-none no-underline"
+        >
+          &#128027;
+        </a>
+      </div>
+    </header>
+  );
+}

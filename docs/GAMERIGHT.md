@@ -12,7 +12,7 @@ DepthDriver is a non-Godot project, so the pin follows GameRight's
 non-Godot (generic) path: only the six generic toolsets, no Godot
 toolsets, no metapackage. The pin lives in
 [`tools/requirements-gameright.txt`](../tools/requirements-gameright.txt)
-at **0.1.5**, all six dists at the matched version:
+at **0.2.0**, all six dists at the matched version:
 
 - `gameright-core` (arrives with any toolset; listed for completeness)
 - `gameright-look`, `gameright-prove`, `gameright-doc`,
@@ -82,6 +82,62 @@ records why, and design/routes.yaml now declares the tree's
 file_types so the check's size half reads over=0). The pin those jobs install is the generator's own 0.1.5;
 the tree pin in `tools/requirements-gameright.txt` moves to
 0.1.5 with issue #606.
+
+## The 0.2.0 bump: file-cap blocking again, and the load-graph job (2026-12-09, issue #689)
+
+The pin moved to **0.2.0** — the first published release carrying
+the per-type duplicate-basename scopes (GameRight #173), which the
+file-cap job had been waiting on since issue #677:
+
+- **File-cap is a blocking job again.** Under the pinned 0.2.0
+  install the check reads `over=0 dupes=0` on this tree (under
+  0.1.5 it read `over=0 dupes=12` — the 12 were the same basename
+  in different packages, which the new per-type scopes no longer
+  count against each other). `.github/workflows/gameright.yml`
+  was regenerated with `gameright setup ci --force` under 0.2.0:
+  the file-cap job lost its `continue-on-error` and the advisory
+  comment block, returning to the generated blocking shape, and
+  `gameright setup ci --check` reads clean — the one deliberate
+  drift recorded in issue #677 is gone.
+- **A load-graph job joined the workflow.** 0.2.0's generator
+  detects a routing-graph surface in this tree that 0.1.5's did
+  not wire, so the regenerated workflow carries a sixth job,
+  `gameright prove load-graph`; the check passes on this tree.
+- **The roadmap renders were refreshed.** 0.2.0's renderer counts
+  done holding-pen items separately ("4 in the holding pen
+  (3 done)"), so `gameright doc roadmap render` reworded that one
+  line in ROADMAP.md and the README progress block; the progress
+  content (65 of 114) is unchanged, and `design/roadmap.yaml` is
+  untouched. Its header still names GameRight 0.1.5 — that records
+  the version the v3 model was adopted under (issue #606), not
+  the pin.
+- **The gate needed no change.** `tools/roadmap_check.py` reads
+  the pinned version from the pin file's wheel names, so the bump
+  flows through it: with the 0.2.0 install it judges and passes.
+
+The RESULT lines as they came back from the pinned 0.2.0 install
+(a fresh venv installed from `tools/requirements-gameright.txt`
+itself, every wheel hash-checked by pip):
+
+```
+$ gameright prove file-cap --root .
+RESULT PASS checked=195 types=2 over=0 dupes=0 roots=depthdriver,tools
+
+$ gameright setup ci --check
+RESULT PASS workflow=.github/workflows/gameright.yml surfaces=changelog,roadmap,code-map,contracts,load-graph,file-cap jobs=6 version=0.2.0 changed=0
+
+$ gameright doc roadmap check --root .
+RESULT PASS action=check milestones=12 items=114 done=65 pen=4 pen_done=3 problems=0
+
+$ gameright doc code-map check --root .
+RESULT PASS action=check rows=24 scripts=195 mapped=195 unmapped=0 missing=0 duplicate=0 roots=depthdriver,tools found=1
+
+$ gameright prove contracts
+RESULT PASS commands=41 problems=0
+
+$ gameright prove load-graph --root .
+RESULT PASS doors=16 jobs=0 docs=16 buckets=0 untruthful=0 problems=0 indexes=2 index_rows=23
+```
 
 ## The 0.1.5 bump: roadmap v3 and the issue tagging integration (2026-12-09, issue #606)
 
