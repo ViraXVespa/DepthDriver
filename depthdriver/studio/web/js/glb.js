@@ -435,3 +435,11 @@ export function viewer(url, onStats) {
   visibility.observe(el);
   return el;
 }
+
+// Opening a mesh's fold is the clearest "show me this one" there is:
+// the page calls this when a fold opens, and the stage moves to the
+// fold's stand-in even if another mesh is still on screen — a scroll
+// past never opens a fold, so nothing is stolen by passing traffic.
+export function present(el) {
+  if (el && el._mesh) claim(el);
+}
