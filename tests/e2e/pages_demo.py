@@ -361,7 +361,9 @@ def main() -> int:
                 for _ in range(8):
                     if "waiting for your verdict" not in pg.locator("#view").inner_text():
                         break
-                    pg.locator(".thumbs .thumb").first.click()
+                    # Judge a picture that still needs a verdict — the
+                    # run's other pictures may already carry one.
+                    pg.locator(".thumbs .thumb", has_text="Needs your OK").first.click()
                     pg.get_by_role("button", name="Approve").first.wait_for()
                     pg.get_by_role("button", name="Approve").first.click()
                     pg.wait_for_timeout(300)
