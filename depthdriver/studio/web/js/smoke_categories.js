@@ -16,12 +16,19 @@
 // The categories ARE the page's accounting (issue #581): their counts
 // partition the case set — they sum to the total, with no overlaps
 // and no remainder hiding in a second definition. The older Completed
-// (has a current run) and Queued (the watcher's owed set) chips
-// overlapped the buckets — a failed case counted in both — so they
-// are no longer categories: Completed and Everything survive only as
-// select/deselect actions over these categories (see below), and the
-// owed set survives as the watcher's own count, in the heartbeat and
-// the one-glance status, where it belongs.
+// (has a current run) and Queued chips overlapped the buckets — a
+// failed case counted in both — so they are not categories:
+// Completed and Everything survive only as select/deselect actions
+// over these categories (see below). Queued survives differently
+// (issue #604 — Vira's ruling: "there should still be a Queued… It
+// should just actually show things that are waiting to be run"): as
+// a cross-cutting figure counted FROM the partition — the cases in
+// Not run yet + Out of date, the still-to-run subset — never as an
+// eighth bucket, so it adds nothing to the total and absorbs nothing
+// from Failed. It is not the watcher's owed set either: the watcher
+// also re-runs failed, interrupted and no-prompt cases (OWED_STATES
+// below), and that wider work list stays the watcher's own count, in
+// the heartbeat and the one-glance status, worded as what is owed.
 
 // The states a case is owed a run in — the smoke CLI's own default
 // selection (OWED in depthdriver/smoke/cli.py), which is the set the
@@ -118,13 +125,18 @@ export function reviewQueue(rows) {
 
 // The header's counts, from the one bucketing: one count per category
 // (they sum to `total`), the queue's split of the failed/look
-// categories (eyes + reviewed + known = failed + look), and the
-// watcher's owed count.
+// categories (eyes + reviewed + known = failed + look), the watcher's
+// owed count, and the Queued figure (issue #604): the still-to-run
+// subset of the partition — Not run yet + Out of date — counted from
+// the same bucketing, so it can never disagree with the category
+// counts it is drawn from, and a failed case is never in it.
 export function smokeCounts(rows) {
-  const c = { total: rows.length, eyes: 0, reviewed: 0, known: 0, owed: 0 };
+  const c = { total: rows.length, eyes: 0, reviewed: 0, known: 0, owed: 0, queued: 0 };
   for (const cat of CATEGORIES) c[cat.key] = 0;
   for (const r of rows) {
-    c[categoryOf(r)] += 1;
+    const cat = categoryOf(r);
+    c[cat] += 1;
+    if (cat === "notrun" || cat === "stale") c.queued += 1;
     if (needsEyes(r)) c.eyes += 1;
     if (inReviewed(r)) c.reviewed += 1;
     if (inKnown(r)) c.known += 1;
