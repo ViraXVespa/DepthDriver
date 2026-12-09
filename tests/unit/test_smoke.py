@@ -587,13 +587,14 @@ class DerivationTests(unittest.TestCase):
         from depthdriver.drivers import run as run_driver
 
         # The declaration itself: every edit case and the inpaint case
-        # carry it, no other workflow case does — it is part of the
-        # definition, so those cases' fingerprints moved and they
-        # re-run under it.
+        # carry it — it is part of the definition, so those cases'
+        # fingerprints moved and they re-run under it. The texture
+        # kinds (tile, wang-tile) carry it too, under their own test
+        # below (issue #623); no other workflow case does.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
-            if case.run["driver_kind"] in ("edit", "inpaint"):
+            if case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile"):
                 self.assertIs(case.run.get("solo"), True, case.id)
             else:
                 self.assertNotIn("solo", case.run, case.id)
@@ -654,6 +655,69 @@ class DerivationTests(unittest.TestCase):
             # A still case's composition is unchanged: the game's lock
             # and the item extension in front of the canonical still ask.
             still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertTrue(still.composed["prompt"].startswith(
+                "Game art, one clear subject"), still.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          still.composed["prompt"])
+            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                            still.composed["prompt"])
+            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_texture_cases_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each texture case's run actually sends (issue
+        #623, the smoke prompt audit — the #572 family #596 fixed for
+        the edit kind only): the tile and Wang workflow cases run as
+        type `item`, so the still-life lock ("one clear subject … One
+        object, centered, plain background") was stacked in front of
+        asks that demand the exact opposite — a texture "filling the
+        whole frame edge to edge … no objects", a blend that "fills the
+        whole frame, no objects" — and the item recipe's negative
+        negated "scenery" in front of a ground texture. A texture ask
+        is not an item ask, so it travels alone the way the edit asks
+        do; the still (item) cases keep the lock — one clear subject
+        is their point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            for cid, ask in (("workflow:tile-seamless", cases_mod.TILE_PROMPT),
+                             ("workflow:wang-masked-edit", cases_mod.WANG_PROMPT)):
+                case = self.by_id[cid]
+                self.assertIs(case.run.get("solo"), True, cid)
+                plan = planned(case)
+                # The final prompt is the case's ask, exactly: no style
+                # lock in front of it, no one-object instruction anywhere
+                # in it, and the words that reached the filled workflow
+                # are the ask unchanged.
+                self.assertEqual(plan.composed["prompt"], ask, cid)
+                self.assertNotIn("One object", plan.composed["prompt"], cid)
+                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                self.assertEqual(plan.sent.get("prompt"), ask, cid)
+                # Neither case carries a negative of its own, so none
+                # travels — the item recipe's avoid list, "scenery"
+                # included, no longer negates the ground texture the
+                # ask asks for.
+                self.assertEqual(plan.composed["negative"], "", cid)
+                self.assertNotIn("scenery", plan.composed["negative"], cid)
+            # An item case's composition is unchanged: the game's lock
+            # and the item extension still stand in front of the
+            # canonical still ask, with its negative intact.
+            still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
             self.assertTrue(still.composed["prompt"].startswith(
                 "Game art, one clear subject"), still.composed["prompt"])
             self.assertIn("One object, centered, plain background.",
@@ -4066,6 +4130,85 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertEqual(first["results"][0]["verdict"], "pass", first)
         second = self._run("action:tile")
         self.assertEqual(second["results"][0]["verdict"], "pass", second)
+
+    def test_scratch_game_held_by_another_process_is_plain_words(self):
+        """Issue #619: a second DepthDriver process (the resident watcher
+        mid-pass) holds the scratch game's store, so the delete cannot
+        happen — the setup must say so in plain words (SmokeError) instead
+        of dying with a raw PermissionError traceback. The lock itself
+        cannot be reproduced portably (an open file blocks deletion only
+        on Windows), so the delete is made to fail the way it fails there."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            dest = base / "game"
+            (dest / "depthdriver").mkdir(parents=True)
+            locked = dest / "depthdriver" / "subjects.sqlite"
+            locked.write_bytes(b"held")
+            failure = PermissionError(32, "The process cannot access the file "
+                                          "because it is being used by another process",
+                                      str(locked))
+            with mock.patch.object(runner_mod, "_DELETE_ATTEMPTS", 2), \
+                    mock.patch.object(runner_mod, "_DELETE_WAIT_S", 0), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=failure):
+                with self.assertRaises(runner_mod.SmokeError) as caught:
+                    runner_mod.scratch_game(base)
+            words = str(caught.exception)
+            self.assertIn("in use", words)
+            self.assertIn(str(locked), words)
+            self.assertIn("another DepthDriver process", words)
+
+    def test_scratch_game_names_the_resident_watcher(self):
+        """When the holder is the resident watcher — the #619 case — the
+        plain words name it, from the watch's own lock record: its pid and
+        the case it is working on."""
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            base = home / "smoke-run"
+            dest = base / "game"
+            dest.mkdir(parents=True)
+            locked = dest / "depthdriver" / "subjects.sqlite"
+            failure = PermissionError(32, "The process cannot access the file "
+                                          "because it is being used by another process",
+                                      str(locked))
+            live = {"pid": 4242, "started": "2026-12-09T01:00:00-06:00",
+                    "activity": {"kind": "running", "case": "workflow:sdxl"}}
+            with mock.patch.object(ledger_mod, "ledger_path",
+                                   return_value=home / "smoke-ledger.json"), \
+                    mock.patch.object(watch_mod, "status", return_value=live), \
+                    mock.patch.object(runner_mod, "_DELETE_ATTEMPTS", 1), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=failure):
+                with self.assertRaises(runner_mod.SmokeError) as caught:
+                    runner_mod.scratch_game(base)
+            words = str(caught.exception)
+            self.assertIn("the smoke watcher is running (pid 4242", words)
+            self.assertIn("running workflow:sdxl now", words)
+
+    def test_scratch_game_survives_a_holder_on_its_way_out(self):
+        """A holder that lets go while the delete retries — a store mid-
+        close — costs a retry, not the run: the scratch game still builds."""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            dest = base / "game"
+            dest.mkdir(parents=True)
+            (dest / "stale.txt").write_text("the old scratch game", encoding="utf-8")
+            real_rmtree = runner_mod.shutil.rmtree
+            attempts = []
+
+            def flaky(path, *args, **kwargs):
+                attempts.append(path)
+                if len(attempts) == 1:
+                    raise PermissionError(32, "The process cannot access the file "
+                                              "because it is being used by another process",
+                                          str(dest / "depthdriver" / "subjects.sqlite"))
+                return real_rmtree(path, *args, **kwargs)
+
+            with mock.patch.object(runner_mod, "_DELETE_WAIT_S", 0), \
+                    mock.patch.object(runner_mod.shutil, "rmtree", side_effect=flaky):
+                game = runner_mod.scratch_game(base)
+            self.assertEqual(len(attempts), 2)
+            self.assertTrue((dest / "depthdriver.toml").is_file())
+            self.assertFalse((dest / "stale.txt").exists())
+            self.assertFalse(game.problems)
 
     # ---- the #391 wave's runs -------------------------------------------------
 

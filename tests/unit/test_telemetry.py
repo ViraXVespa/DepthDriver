@@ -221,6 +221,32 @@ class TelemetryCase(unittest.TestCase):
         self.assertEqual(posted[0]["event"], "bench_result")
         self.assertEqual(telemetry.pending(host), [])
 
+    def test_pending_never_reads_a_half_rewritten_spool(self) -> None:
+        # #599: a flush rewrites the spool wholesale even when it sends
+        # nothing, and pending() used to read the file with no lock — a
+        # read landing mid-rewrite saw an empty or partial spool (the
+        # intermittent BenchResultCase failure: bench_result events
+        # missing on read). While flushes loop against a dead endpoint,
+        # every read must come back complete.
+        host = _host(self.folder, enabled=True)
+        for n in range(3):
+            telemetry.report("bench_result", {"n": n}, host=host, kick=False)
+        stop = threading.Event()
+
+        def flushing() -> None:
+            while not stop.is_set():
+                telemetry.flush(host)
+
+        worker = threading.Thread(target=flushing, daemon=True)
+        worker.start()
+        try:
+            for _ in range(2000):
+                bodies = telemetry.pending(host)
+                self.assertEqual([b["props"]["n"] for b in bodies], [0, 1, 2])
+        finally:
+            stop.set()
+            worker.join(5)
+
     def test_flush_while_off_sends_nothing(self) -> None:
         host = _host(self.folder, enabled=True)
         telemetry.report("a", host=host, kick=False)
