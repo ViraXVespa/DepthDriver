@@ -29,7 +29,7 @@ practice mode in your browser, made-up data, nothing to install.</p>
     <td><img src="docs/media/build-list.png" width="200" alt="The Build list: Broken first, with the note left on the phone"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Home: what needs your OK</sub></td>
+    <td align="center"><sub>Home: what needs you</sub></td>
     <td align="center"><sub>Pictures waiting on a step</sub></td>
     <td align="center"><sub>"Did that work?"</sub></td>
     <td align="center"><sub>The Build list</sub></td>
@@ -39,11 +39,15 @@ practice mode in your browser, made-up data, nothing to install.</p>
 <sub>Screenshots: the studio in practice mode on a made-up game, "Lantern Hollow", at phone size. Practice mode
 draws placeholder figures; no model made these pictures. Retake them with `python tools/readme_shots.py`.</sub>
 
-> **Where it stands:** the studio, practice mode, the subject store with approval gates, hardware profiles,
-> Working / Broken marks with the Build list, the signal-chain data model — and real generation — all work
-> today: pictures, edits, 3D models, tiles, animation and sound run on your own GPU through saved ComfyUI
-> workflows, and finished work exports to the game. What is still open is listed item by item in the
-> [roadmap](docs/ROADMAP.md), which is generated from the catalogs so it cannot drift from the code.
+> **Where it stands:** the initial roadmap is **complete — 129 of 129 pieces of work done** (2026-12-08),
+> and the [roadmap](docs/ROADMAP.md) is generated from the catalogs so it cannot drift from the code. The
+> studio, practice mode, the subject store with approval gates, hardware profiles, Working / Broken marks
+> with the Build list, the signal-chain data model — and real generation — all work today: pictures, edits,
+> 3D models, tiles, animation and sound run on your own GPU through saved ComfyUI workflows, and finished
+> work exports to the game. None of that is a claim on faith: a **99-case live smoke suite** exercises every
+> workflow, every action and every layout brick end to end on the reference machine, and keeps re-running
+> whatever goes stale (see [Proved, not promised](#proved-not-promised)). A roadmap for the next version
+> will be drawn up after the current game's content checklist lands.
 
 ## What it is
 
@@ -52,8 +56,9 @@ stats and behaviour notes) and its assets (pictures, a 3D model, clips, sounds).
 (this outfit is worn by that character, this enemy drops that item) so the things in your game can interact.
 DepthDriver walks each subject through the steps your game defines, in a chain of stages (idea, shape, extras,
 make, finish). Every picture, mesh, clip or sound comes from a **saved ComfyUI workflow** you can open and change
-by hand; DepthDriver fills its inputs, queues it, and tidies the result. You and your teammates approve or reject
-each result from a phone on the same Wi-Fi. After every run the studio asks "Did that work?", and the answer lands
+by hand; DepthDriver fills its inputs, queues it, and tidies the result. A step can ask for a **spread of
+variants in one go** — every variant is judged, the best is approved, and the rest stay on the step as options
+for later. You and your teammates approve or reject each result from a phone on the same Wi-Fi. After every run the studio asks "Did that work?", and the answer lands
 in a Build list in your game repo, so everyone knows which models and workflows are trusted, which are broken,
 and which nobody has tried.
 
@@ -88,6 +93,11 @@ No GPU and no ComfyUI needed for practice mode. `dd init` never overwrites files
 `--types character,item,area`. As a submodule: `git submodule add https://github.com/ViraXVespa/DepthDriver
 tools/depthdriver`, then `python tools/depthdriver/dd.py ...` from the game repo.
 
+Already have a Godot 4 project and just want to watch the whole loop — store, studio, export, art on a stage
+in your own engine — before committing to anything? `dd godot trial --into <your Godot project>` builds a
+small, complete DepthDriver setup inside one folder of your project; deleting the folder removes it
+completely ([docs/TRIAL.md](docs/TRIAL.md)).
+
 Full command reference: [docs/CLI.md](docs/CLI.md).
 
 References: commands in [docs/CLI.md](docs/CLI.md), config in [docs/CONFIG.md](docs/CONFIG.md), architecture in
@@ -106,7 +116,9 @@ lock is neutral; you describe your own look. How it is composed and checked:
 ### "How do I go from a description to an animated, game-ready sprite or 3D model without paid APIs?"
 
 A subject type is a list of steps. Each step's actions call saved ComfyUI workflows on your own GPU — pictures,
-mesh, refine, rig and render, clips — with Python only for the non-generative parts. Which model runs each
+mesh, refine, rig and render, clips — with Python only for the non-generative parts. Animation renders its
+posed clay under a raking light with shadows, so a walk cycle actually reads as movement from the front
+instead of a flat silhouette. Which model runs each
 step: [docs/MODELS.md](docs/MODELS.md#what-runs-where); how they fit together:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).
 
@@ -120,6 +132,8 @@ The style lives in one place, in your game repo, and every subject of a type wal
 recipes. Approved pictures are copied next to the subject's record (`depthdriver/subjects/<type>/<id>/`) and
 travel with the repo. Coverage shows which of the slots your game already uses have been sent from DepthDriver.
 Automatic picture checks (a vision-language model, Qwen3-VL) run against the game's rules on the results.
+Consistency across a scene's cast is a proved route, not a hope: a character's approved portrait feeds the
+group picture, and the working configuration — with its limits — is recorded from live runs.
 
 ### "Can I run this on my 16 GB GPU?"
 
@@ -143,10 +157,47 @@ learn the studio without touching real work; in real mode every button, Regenera
 
 Every workflow (each model choice is its own row) and every action on a step is **Working**, **Broken** or
 **Untested**, with notes. After a run the studio asks "Did that work?". Answers go into the game's marks,
-held in the game's store (committed as `depthdriver/status.json` in a file store), and the studio rewrites `depthdriver/BUILD.md`: Broken first, then Untested, then what
+held in the game's store (files or SQLite — the store is configurable per game, SQLite by default), and the studio rewrites `depthdriver/BUILD.md`: Broken first, then Untested, then what
 is not built yet. `dd build-list --check` keeps it honest in your game's CI.
 
+### "Working is one thing — how do I know which setup is *best* for a job?"
+
+`dd bench` runs a fixed suite — the same asks the smoke tests use, so the two can never drift apart — against
+the model setups you name, repeats every task with fixed seeds, scores each setup on the same measures, and
+keeps **every** result picture, so two setups' attempts at the same task can be compared side by side in the
+studio's gallery. Choose from numbers instead of vibes: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+### "Can my agent drive it, not just me?"
+
+Yes. `dd mcp` runs a local MCP server (over 100 tools, read-only unless you pass `--write`): game data,
+catalogs, the roadmap, Working / Broken status, smoke coverage, Verify, feedback, and the full `dd img`
+toolkit — the same surface the studio uses, so an agent works through the pipeline instead of around it.
+The design: [docs/design/mcp-server.md](docs/design/mcp-server.md).
+
 The flow from a run to the Build list is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#diagrams).
+
+## Proved, not promised
+
+Every capability above is exercised end to end, on the reference 16 GB machine, by machinery that runs
+whether or not anyone is watching:
+
+- **99 live smoke cases** — 36 workflows, 56 actions, and 7 op cases covering all six layout bricks plus
+  marching squares — run real workflows and real studio actions against a real ComfyUI and judge what comes
+  back (grids judged cell-for-cell, masks by adherence, sheets against their own packing spec). A background
+  watcher re-runs whatever goes stale: [docs/SMOKE.md](docs/SMOKE.md).
+- **Animation that reads:** the lit-clay render route was proved live against its flat predecessor — the
+  finished front walk strip's frame-to-frame change rose from 0.17% to 2.70%, and the shading survives the
+  palette snap (15 colours in the finished frames, up from 7).
+- **Variant spreads:** a live piece run generated four variants in one pass; two drew real pieces, two came
+  back near-empty — and the pick landed on a drawn one, approved on the subject like a person's pick.
+- **Tilesets with a seam gate:** seamless and Wang tiles are generated, measured for seams, and exported;
+  the marching-squares op case proves all sixteen tile masks, each exactly once.
+- **Dialogue that exports whole:** branching dialogue is authored as decisions and options — each option
+  carrying its own wording — and exports to the game under derived keys, validated by `dd check`
+  ([the design](docs/design/dialogue-choices.md)).
+- **Golden runs:** `dd golden` captures the fixed flows live on the reference PC into a checked-in archive,
+  so practice mode's shapes are checked against what the real pipeline actually produced
+  ([docs/GOLDEN.md](docs/GOLDEN.md)).
 
 ## How the pieces fit
 
@@ -164,7 +215,7 @@ How the pieces fit together is diagrammed in [docs/ARCHITECTURE.md](docs/ARCHITE
 | 🗃️ | **One source of truth for the whole game.** Descriptions, lore, dialog, how things relate (this enemy drops that item, this NPC lives in that area) and the assets themselves, in one place in your repo, so people and agents go smoothly from idea to implementation. | **Works today:** subjects, fields, typed links, approved pictures, marks, lore upload and the data export are in (`dd data`; [the game-data design](docs/design/game-data.md)). |
 | 🖥️ | **16 GB of VRAM is the official baseline.** Everything is built, measured and tested on a 16 GB card. Other sizes are community setup recommendations. | **Works today:** the 16 GB profile is measured; 8, 12 and 24 GB profiles ship as community recommendations, untested, contributions wanted. |
 | 🧭 | **Grows by contribution.** People add subject types, bricks (reusable step building blocks), workflows, nodes and art style packs; DepthDriver combines them into a route for what you ask for ("an 8-direction character with swappable outfits"). | **Works today:** types, workflows, bricks, style packs and scenario routing are all in and contributable. |
-| 📊 | **Benchmarks you can trust.** Test and score model setups for accuracy, speed, VRAM, iterations to approval and style adherence; keep every result picture for side-by-side comparison; set up and run batch tests from the studio. | **Planned.** Today the Working / Broken marks record what works; the benchmark system is being designed ([roadmap item](docs/ROADMAP.md)). |
+| 📊 | **Benchmarks you can trust.** Test and score model setups for accuracy, speed, VRAM, iterations to approval and style adherence; keep every result picture for side-by-side comparison; set up and run batch tests from the studio. | **Works today:** `dd bench` runs the fixed suite with fixed seeds, scores every setup on the same measures, and keeps every result picture for the studio's side-by-side gallery ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)). |
 
 ## Feature tour
 
@@ -173,8 +224,11 @@ What works today and what each milestone brings — the full tour, with screensh
 
 ## Roadmap
 
-The full plan — every milestone, workflow, action and spec item, with what is done and what is left — is
-generated from the catalogs in [docs/ROADMAP.md](docs/ROADMAP.md), so it always matches the code.
+The initial roadmap is complete: **129 of 129** pieces of work done (2026-12-08) — every milestone,
+workflow, action and spec item, listed with its state in [docs/ROADMAP.md](docs/ROADMAP.md), which is
+generated from the catalogs so it always matches the code. A roadmap for the next version will be drawn up
+after the current game's content checklist lands; work that needs hardware beyond the 16 GB baseline is
+kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardware can do it.
 
 ## Hardware notes
 
@@ -219,7 +273,8 @@ you sit back down. Every milestone gets closer, and **every contributor makes it
   small, real tasks straight from the roadmap.
 - 🖥️ **Have a GPU?** Your VRAM numbers turn the 8, 12 and 24 GB community setups into tested ones.
 - 🎨 **Have a style or a workflow that works?** Share it and every game can use it.
-- 🗺️ **Want the big picture?** The [roadmap](docs/ROADMAP.md) lists every workflow and action still to build.
+- 🗺️ **Want the big picture?** The [roadmap](docs/ROADMAP.md) shows what the initial build delivered;
+  [future work](docs/FUTURE-WORK.md) lists what is waiting on hardware or a design.
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
