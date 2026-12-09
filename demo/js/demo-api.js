@@ -99,6 +99,8 @@
     if (method === "GET" && path === "/prompts") return json(S.prompts);
     if (method === "GET" && path === "/coverage") return json(S.coverage);
     if (method === "GET" && path === "/build") return json(buildList());
+    if (method === "GET" && (m = path.match(/^\/recipes\/([\w-]+)\/([\w.-]+)$/))) return recipeView(m[1], m[2]);
+    if (method === "POST" && (m = path.match(/^\/recipes\/([\w-]+)\/([\w.-]+)$/))) return recipeSave(m[1], m[2], body);
     if (method === "GET" && path === "/verify") return json(verifyList());
     if (method === "GET" && path === "/smoke") return json(S.smoke);
     if (method === "GET" && path === "/status") return json({ marks: S.marks, build_file: S.status_build_file });
@@ -1068,6 +1070,47 @@
       return sec;
     });
     return { path: snap.path, markdown: snap.markdown, current: true, marks: S.marks, counts: counts, sections: sections };
+  }
+
+  // Recipes (display-level mirror of the real routes): the snapshot holds
+  // every type/step's recipe read; a save keeps the demo's copy, drops the
+  // created recipe's row from the Build snapshot, and refuses the two
+  // faults a mirror can see in words — the real save path (the backend's
+  // recipe loading, with the full schema and ops checks) is what the unit
+  // tests and the studio e2e exercise.
+  function recipeView(type, step) {
+    var r = (S.recipes || {})[type + "/" + step];
+    if (!r) return err("This game has no step " + type + "/" + step + ".", 404);
+    return json({ recipe: r });
+  }
+
+  function recipeSave(type, step, body) {
+    var key = type + "/" + step;
+    var r = (S.recipes || {})[key];
+    if (!r) return err("This game has no step " + type + "/" + step + ".", 404);
+    var text = (body && body.text) || "";
+    if (!text.trim()) return err("The recipe is empty — there is nothing to save.", 400);
+    var problems = [];
+    if (!/^schema:\s*dd\.recipe\/1\s*$/m.test(text)) problems.push("recipes/" + key + ".yaml: schema should be \"dd.recipe/1\"");
+    var pm = text.match(/^prompt:\s*(.+)$/m);
+    if (!pm || !pm[1].trim() || pm[1].trim() === '""') problems.push("recipes/" + key + ".yaml: prompt is required");
+    if (problems.length) return err("This recipe cannot be saved:\n" + problems.map(function (p) { return "- " + p; }).join("\n"), 400);
+    var nm = text.match(/^negative:\s*(.+)$/m);
+    var unq = function (v) { v = (v || "").trim(); return (v.startsWith('"') && v.endsWith('"')) ? v.slice(1, -1) : v; };
+    var was = r.exists;
+    r.exists = true;
+    r.text = text;
+    r.prompt = unq(pm[1]);
+    r.negative = nm ? unq(nm[1]) : "";
+    if (!was) {
+      (S.build.sections || []).forEach(function (sec) {
+        sec.rows = (sec.rows || []).filter(function (row) { return !(row.kind === "recipe" && row.type === type && row.step === step); });
+        (sec.groups || []).forEach(function (g) {
+          g.rows = (g.rows || []).filter(function (row) { return !(row.kind === "recipe" && row.type === type && row.step === step); });
+        });
+      });
+    }
+    return json({ recipe: r, build: buildList(), text: text });
   }
 
   // Verify, recomputed from the snapshot's pending rows by the current marks:

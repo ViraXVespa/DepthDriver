@@ -287,6 +287,18 @@ def available_ops(game=None, host: dict | None = None, notes: list | None = None
     return plugins.collect(game, host, notes)
 
 
+def check_recipe(game, key: str, recipe: dict, ops: dict[str, Op] | None = None) -> list[str]:
+    """Problems with one recipe's ops chain and prepare list — the per-recipe
+    half of check_game, shared with the recipe save path (config.load's
+    save_recipe) so a recipe the studio writes is held to exactly the checks
+    the loader's audit runs."""
+    ops = ops if ops is not None else available_ops(game)
+    presets = presets_for(game)
+    ctx = Context.for_game(game)
+    return (validate_chain(recipe.get("ops") or [], presets, ops, ctx, f"recipes/{key}: ops")
+            + _check_prepare(recipe.get("prepare"), presets, ops, ctx, f"recipes/{key}: prepare"))
+
+
 def check_game(game, ops: dict[str, Op] | None = None) -> list[str]:
     """Problems with every ops chain and prepare list in a game's recipes, checklist roles and filter presets."""
     ops = ops if ops is not None else available_ops(game)
@@ -300,8 +312,7 @@ def check_game(game, ops: dict[str, Op] | None = None) -> list[str]:
     for pid, preset in presets.items():
         problems += validate_chain(preset.get("ops") or [], presets, ops, ctx, f"filter preset {pid}")
     for key, recipe in game.recipes.items():
-        problems += validate_chain(recipe.get("ops") or [], presets, ops, ctx, f"recipes/{key}: ops")
-        problems += _check_prepare(recipe.get("prepare"), presets, ops, ctx, f"recipes/{key}: prepare")
+        problems += check_recipe(game, key, recipe, ops)
     for rid, role in ((game.checks or {}).get("roles") or {}).items():
         problems += _check_prepare(role.get("prepare"), presets, ops, ctx, f"style/checks.yaml role {rid}: prepare")
     return problems
