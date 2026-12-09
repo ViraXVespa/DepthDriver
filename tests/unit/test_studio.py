@@ -4769,6 +4769,80 @@ class SmokePage(unittest.TestCase):
         with self.assertRaises(ApiError):
             sim.b.resolve_smoke_file("workflow--klein-base-4b", "latest", "made.png")
 
+    def test_a_mesh_output_carries_a_preview_that_serves_lighter(self):
+        """Issue #708: a kept mesh's payload names a preview-grade copy,
+        the preview route serves a valid GLB under the triangle budget
+        (cached — the second ask does not rebuild it), the raw route
+        still serves the true file, and the preview route guards its
+        paths exactly like the file route."""
+        import numpy as np
+
+        from depthdriver.mesh import glb as glb_mod
+        from depthdriver.mesh import preview as preview_mod
+        from depthdriver.smoke import artifacts as artifacts_mod
+
+        # A picture ref carries no preview; only meshes do.
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertNotIn("preview_url", self._row(data)["entry"]["artifacts"][0])
+
+        nu, nv = 160, 110  # a 35,200-triangle sphere grid: over budget
+        pts, faces = [], []
+        for j in range(nv + 1):
+            theta = (j / nv) * np.pi
+            for i in range(nu + 1):
+                phi = (i / nu) * 2 * np.pi
+                pts.append((np.sin(theta) * np.cos(phi), np.cos(theta), np.sin(theta) * np.sin(phi)))
+        for j in range(nv):
+            for i in range(nu):
+                a = j * (nu + 1) + i
+                faces += [(a, a + nu + 1, a + 1), (a + 1, a + nu + 1, a + nu + 2)]
+        src = Path(self.td) / "body.glb"
+        glb_mod.write_glb(src, np.array(pts, float), np.array(faces))
+        kept = artifacts_mod.keep(self.CASE, [src], "pass", None,
+                                  at="2026-12-07T06:00:00-06:00", ledger_file=self.ledger_file)
+        self.fields = {**self.fields, **kept}
+        self._record("pass", self.case.fingerprint)
+
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        ref = self._row(data)["entry"]["artifacts"][0]
+        self.assertEqual(ref["kind"], "mesh")
+        self.assertIn("smoke-preview", ref["preview_url"])
+        self.assertIn("smoke-file", ref["url"])
+
+        server = make_server(load_game(self.root), host="127.0.0.1", port=0, simulate=False)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+
+            def get(path):
+                c = HTTPConnection("127.0.0.1", port, timeout=30)
+                c.request("GET", path)
+                r = c.getresponse()
+                return r.status, r.read()
+
+            status, body = get(ref["preview_url"])
+            self.assertEqual(status, 200)
+            with tempfile.TemporaryDirectory() as d:
+                p = Path(d, "served.glb")
+                p.write_bytes(body)
+                _, tris = glb_mod.load(p)
+            self.assertLessEqual(len(tris), preview_mod.MAX_TRIS)
+            self.assertLess(len(body), src.stat().st_size)
+            # Cached: the second ask serves the same bytes, and the
+            # cache file on disk was not rebuilt between the asks.
+            cache = list((Path(self.td) / "smoke-artifacts" / "preview-cache").rglob("*.glb"))
+            self.assertEqual(len(cache), 1)
+            mtime = cache[0].stat().st_mtime_ns
+            self.assertEqual(get(ref["preview_url"]), (200, body))
+            self.assertEqual(cache[0].stat().st_mtime_ns, mtime)
+            # The true file is still served whole at the raw URL.
+            self.assertEqual(get(ref["url"]), (200, src.read_bytes()))
+            self.assertEqual(get("/api/studio/smoke-preview?case=workflow--klein-base-4b&slot=latest&name=missing.glb")[0], 404)
+            self.assertEqual(get("/api/studio/smoke-preview?case=..--..&slot=latest&name=body.glb")[0], 404)
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_a_flagged_note_can_be_resolved_from_the_page(self):
         """The page's close-out for a flag: resolving needs an account of
         what was done, and afterwards the note stays on the row as history
