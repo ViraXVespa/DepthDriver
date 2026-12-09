@@ -463,6 +463,25 @@ ul.notes li.resolved { opacity: 0.62; }
    page's standing group folds. */
 .smoke-browse-head .row { align-items: center; }
 .smoke-browse-head p { margin: 6px 0 0; }
+/* A case face's one qualifier (issue #661): words beside the one
+   state badge, in the warning colour — a fact that rides on the
+   state, never a second badge competing with it. */
+.smoke-face-qual { color: var(--warn); font-weight: 600; white-space: nowrap; }
+/* The verdict line's passing clause is the door to the passed
+   cases (issue #655): a button wearing the verdict's own dress,
+   underlined so the clause reads as tappable. */
+.smoke-verdict-link { background: none; border: none; padding: 0; margin: 0; font: inherit;
+  color: inherit; cursor: pointer; text-decoration: underline;
+  text-decoration-color: var(--muted); text-underline-offset: 4px; }
+/* The browse view's find (Verify's search pattern, §7.12): the
+   labelled control, its count, and Clear, in the browse head. */
+.smoke-find { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+.smoke-find label.field { flex: 1; min-width: 0; margin: 0; }
+.smoke-find-count { white-space: nowrap; padding-bottom: 13px; }
+/* The landing's frame: on the phone the review node and the pools
+   stack in the page's order; the pools wrapper is a plain stack. */
+.smoke-pools { min-width: 0; }
+.smoke-review-node { min-width: 0; }
 .smoke-review-head .smoke-review-modes { margin-top: 10px; }
 .smoke-review-browser { margin-top: 10px; }
 .smoke-review-browser > summary { font-weight: 600; color: var(--text); }
@@ -531,6 +550,18 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-group > summary { font-weight: 600; color: var(--text); }
 .smoke-ask { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
 .compare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 8px; }
+/* Desktop Smoke (issue #663, design §7.11/§8): the phone column is
+   not stretched — while the review node stands, it takes the left
+   column and the pools the right, so the queue and the catalogue
+   of what has been dealt with share the screen; in the browse
+   view the comparison grids widen to desk density. Same facts,
+   same words, same order — only the drawing changes (§8). */
+@media (min-width: 1000px) {
+  .smoke-body.has-node { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 16px; align-items: start; }
+  .compare-grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
+  .smoke-review-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+}
 .compare-cell { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: var(--panel); min-width: 0; }
 .compare-cell .smoke-img { width: 100%; max-height: 240px; object-fit: contain; }
 .smoke-group .list { margin-top: 10px; }
