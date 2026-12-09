@@ -320,7 +320,16 @@ def main() -> int:
                 bands = {b.locator(":scope > summary").inner_text(): b
                          for b in pg.locator("details.smoke-band").all()}
                 if eyes:
-                    assert any(t.startswith("Needs your eyes") for t in bands), bands.keys()
+                    # What needs eyes is not a band any more (issue
+                    # #582): it is the review mode's entry card, whose
+                    # heading carries the same count the verdict names.
+                    entry = pg.locator(".smoke-review-entry")
+                    assert entry.count() == 1, "the review entry is missing"
+                    assert f"Needs your eyes · {eyes} case" in entry.inner_text(), \
+                        entry.inner_text()
+                else:
+                    assert pg.locator(".smoke-review-entry").count() == 0, \
+                        "the review entry stands with nothing to review"
                 if reviewed:
                     assert any(t.startswith("Reviewed") for t in bands), bands.keys()
                 if counts["stale"]:
