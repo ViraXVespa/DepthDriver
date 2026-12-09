@@ -1,0 +1,25 @@
+# GameRight tooling pin — DepthDriver is a non-Godot project, so this is the
+# generic toolset set from GameRight's non-Godot path (its docs/non-godot.md):
+# core, look, prove, doc, media, img. No Godot toolsets, no metapackage.
+#
+# GameRight is installed tooling, never a DepthDriver runtime dependency:
+# nothing in the shipped `dd` package imports it, and this file is NOT read
+# by the runtime install (requirements.txt / pyproject.toml). Install it
+# into its own environment, never the repo venv:
+#
+#   python3 -m venv ~/.venvs/gameright
+#   ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
+#
+# The six dists are pinned by direct wheel URL + sha256 (taken from PyPI's
+# JSON API) because pip's simple index intermittently served a stale edge
+# that did not know 0.1.4 existed (recorded on DD issue #586); direct URLs
+# bypass the index for these packages entirely. Their own dependencies
+# (e.g. gameright-img's numpy/OpenCV/Pillow) still resolve from the index —
+# those are long-published and unaffected. Matched versions are GameRight's
+# supported configuration; bump all six together.
+gameright-core @ https://files.pythonhosted.org/packages/b1/24/93b7a29bda2e78d0617ff9187f2e5f54f9c598d171f9ea1933cb094217b7/gameright_core-0.1.4-py3-none-any.whl#sha256=156ce635b02ad22ccdc9699ee5c6f70cc74a94a2195124fe398204ec7e8fa37c
+gameright-look @ https://files.pythonhosted.org/packages/b0/01/cbdf833dc18b8795e3673f01d166745342a3c234117fd39a12d9bb3e35ef/gameright_look-0.1.4-py3-none-any.whl#sha256=b5ae7bdac74cad30f38d7d3be53083eeb657762dee67f415106931a07a0c41d8
+gameright-prove @ https://files.pythonhosted.org/packages/0e/0e/723362833706b7fa76444d383633b769260d93c4af177a8174ab37718fdd/gameright_prove-0.1.4-py3-none-any.whl#sha256=8cd1b43781495e62c87b9d4ceb2377129161b7b2318fb1e893fbd92a2c00177d
+gameright-doc @ https://files.pythonhosted.org/packages/a7/39/5ff1c02e8898e814957196da676967433acd7e57e133ce0e418bad82c057/gameright_doc-0.1.4-py3-none-any.whl#sha256=0e5117bf1495789fc313ea0f938a55bfb452baf66cff0413e94892547f759928
+gameright-media @ https://files.pythonhosted.org/packages/dd/a9/e8e5e1dacc56fc7dbdb89fdd385b2e5fe47c295e81522cd9349afb9336f6/gameright_media-0.1.4-py3-none-any.whl#sha256=761deb82d684149d264bbca6ba4e407f46a7f06f78b8df3eb5e9f0cb5912526b
+gameright-img @ https://files.pythonhosted.org/packages/0c/b6/80a971ba9f57f04dd282209e9bbd5b045828ee4156ee60209f4b584b1200/gameright_img-0.1.4-py3-none-any.whl#sha256=c07a2324a10b45b850db9870b96edeb9604cb8454161f897819cefed44973440
