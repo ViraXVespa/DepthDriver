@@ -40,7 +40,7 @@ except ImportError:
 
 from depthdriver.config.load import load_game  # noqa: E402
 from depthdriver.core import catalog, chain  # noqa: E402
-from depthdriver.studio.server import make_server  # noqa: E402
+from depthdriver.studio.fastapi_server import make_fastapi_server  # noqa: E402
 from tests.walk import sample  # noqa: E402
 
 
@@ -83,7 +83,10 @@ TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b
 
 
 def start(game: Path, pin: str = "", simulate: bool = True):
-    server = make_server(load_game(game), host="127.0.0.1", port=0, simulate=simulate, pin=pin)
+    # The browser walks run against the production shell (FastAPI + uvicorn,
+    # #712 slice 4): make_fastapi_server is make_server's drop-in twin — same
+    # arguments, same serve_forever/shutdown/server_address handle.
+    server = make_fastapi_server(load_game(game), host="127.0.0.1", port=0, simulate=simulate, pin=pin)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
