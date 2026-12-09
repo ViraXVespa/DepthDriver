@@ -255,7 +255,12 @@ const resolvingNotes = new Map();
 // split (opts.judge): the new-note form — the flag/comment box —
 // stands open as a working control, and the notes history folds
 // away behind its own fold, opened on demand. Everywhere else the
-// block is whole, as it has always stood in the record.
+// block is whole, as it has always stood in the record. The
+// judging surface also passes opts.onNoteSaved (issue #693): a
+// note added there is reported to the review node's handlers,
+// because on that surface leaving a note IS the review act. The
+// record's block passes no such hook — a note in the record is
+// just a note.
 function notesBlock(row, refresh, opts = {}) {
   const e = row.entry;
   let notes = row.notes || [];
@@ -332,12 +337,14 @@ function notesBlock(row, refresh, opts = {}) {
         h("button", { class: "btn small-btn", onclick: async () => {
           if (!box.value.trim() && !flag.checked) { box.focus(); return toast("Write the note first."); }
           await ensureName();
-          const res = await post("/smoke/notes", { case: row.case, text: box.value.trim(), flagged: flag.checked });
+          const text = box.value.trim();
+          const res = await post("/smoke/notes", { case: row.case, text, flagged: flag.checked });
           if (!res.ok) return showError(res);
           toast(flag.checked
-            ? (box.value.trim() ? "Saved, and flagged for a look" : "Flagged for a look")
+            ? (text ? "Saved, and flagged for a look" : "Flagged for a look")
             : "Note saved");
           refresh(res.data.notes);
+          if (opts.onNoteSaved) opts.onNoteSaved({ text, flagged: flag.checked });
         } }, "Save the note"));
     }
     if (opts.judge && history.length)
@@ -1542,7 +1549,8 @@ function reviewBrowser(queue) {
 // but folded away behind one fold, opened on demand; nothing
 // beyond the judgement stands open. A verdict or a skip moves the
 // mode to the next case (the handlers in smoke() advance
-// reviewCurrent); the position line says where in the queue this
+// reviewCurrent); a note left on the standing case is a verdict
+// too (issue #693). The position line says where in the queue this
 // one stands.
 function reviewOne(queue, skipReasons, ui) {
   const row = queue.find((r) => r.case === reviewCurrent) || queue[0];
@@ -1565,7 +1573,8 @@ function reviewOne(queue, skipReasons, ui) {
       onclick: () => ui.onFlag(row.case) }, "Flag for a look"));
   if (acts.length) kids.push(h("div", { class: "row smoke-review-acts" }, acts));
   if (row.case && ((row.notes || []).length || e))
-    kids.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes), { judge: true }));
+    kids.push(notesBlock(row, (freshNotes) => ui.onNotes(row.case, freshNotes),
+      { judge: true, onNoteSaved: (info) => ui.onNoteSaved(row.case, info) }));
   const known = knownBlock(row, ui);
   if (known) kids.push(known);
   const rest = recordKids(row, skipReasons, ui, false, false, { surface: true });
@@ -1903,6 +1912,23 @@ export async function smoke() {
     if (reviewKind === "one") advanceLocal(caseId);
     else renderLocal();
   };
+  // A note left on the review node's standing case is its review
+  // (issue #693, Vira's direction): she has looked at it, judged
+  // it and written down what she saw, so requiring a separate Mark
+  // reviewed tap afterwards is one more tap gate. Words make the
+  // note; a flag alone is not a verdict — flagging says "needs
+  // another look", so a flag-only save (the Flag for a look act,
+  // or the form's flag ticked with no words) leaves the case
+  // standing exactly as it was.
+  const noteSavedInReview = async (caseId, info) => {
+    if (!info.text) return;
+    const res = await post("/smoke/review", { case: caseId });
+    if (!res.ok) return showError(res);
+    applyReview(caseId, res.data.review);
+    toast("Note saved — marked reviewed");
+    if (reviewKind === "one") advanceLocal(caseId);
+    else renderLocal();
+  };
   // The review mode's group acts (issue #582): the one per-case
   // endpoints, landed on every member in turn — no group state of
   // their own. A group flag/comment writes one note per case, its
@@ -1922,7 +1948,20 @@ export async function smoke() {
       applyNotes(r.case, res.data.notes);
     }
     box.value = "";
-    toast(`Left on all ${g.rows.length} cases`);
+    // Words on the group are a note on every member, and a note
+    // is the review (issue #693): the members are reviewed as the
+    // group act lands. A flag-only leave — no words — is not a
+    // verdict, and the members stay standing.
+    if (text) {
+      for (const r of g.rows) {
+        const res = await post("/smoke/review", { case: r.case });
+        if (!res.ok) return showError(res);
+        applyReview(r.case, res.data.review);
+      }
+      toast(`Left on all ${g.rows.length} cases — marked reviewed`);
+    } else {
+      toast(`Left on all ${g.rows.length} cases`);
+    }
     renderLocal();
   };
   const groupSkip = async (g) => {
@@ -2014,7 +2053,7 @@ export async function smoke() {
     toast("Parked the group as known issues — out of the queue");
     renderLocal();
   };
-  const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase,
+  const ui = { onNotes: updateCase, onNoteSaved: noteSavedInReview, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase,
     onGroupApply: groupApply, onGroupSkip: groupSkip, onGroupReview: groupReview,
     onKnownAttach: knownAttach, onKnownDetach: knownDetach, onKnownPark: knownPark,
     onKnownUnpark: knownUnpark, onGroupKnownAttach: groupKnownAttach,
