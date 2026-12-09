@@ -20,9 +20,10 @@ import { ensureName } from "./me.js";
 import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
-import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection,
-  getSelection, inKnown, inReviewed, knownResurfaced, needsEyes, reviewQueue, selectCategories,
-  selectionMatches, smokeCounts, toggleCategory } from "./smoke_categories.js";
+import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection, dispositionOf,
+  getSelection, inDispositioned, inKnown, inReviewed, isDispositioned, knownResurfaced, needsEyes,
+  reviewQueue, selectCategories, selectionMatches, smokeCounts,
+  toggleCategory } from "./smoke_categories.js";
 import { viewer } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
 
@@ -179,6 +180,64 @@ function requestBlock(title, req) {
   const kids = requestKids(req);
   if (!kids.length) return null;
   return h("details", { class: "details" }, h("summary", {}, title), ...kids);
+}
+
+// ---- the ask, standing in plain sight (issue #691) ----------------------
+// In the review node the ask is not record detail: it is the standard
+// the made picture is judged against, so it stands with the pictures,
+// in the open — the request fold above stays the record's, this is the
+// judging surface's. The payload already carries it (the run's recorded
+// request rides in the entry, the case definition's ask on the row), so
+// nothing new is fetched or derived to show it. The run's own recorded
+// prompt is the standard for its run; the definition's ask stands in
+// only where the run recorded none — the review queue stands current
+// runs, whose definition is the one the run was made under. A run that
+// sent no text prompt, and a run whose prompt was never recorded, say
+// so in plain words rather than standing silent.
+
+function reviewAskOf(row) {
+  const req = (row.entry || {}).request;
+  if (req && req.prompt) return { prompt: req.prompt, negative: req.negative || null };
+  const a = row.ask;
+  if (a && a.prompt) return { prompt: a.prompt, negative: a.negative || null };
+  return null;
+}
+
+function standingAsk(title, ask) {
+  if (!ask) return null;
+  const kids = [h("p", { class: "small smoke-ask-head" }, title),
+    h("p", { class: "small smoke-prompt" }, ask.prompt)];
+  if (ask.negative) kids.push(h("p", { class: "small muted" }, `Not this: ${ask.negative}`));
+  return h("div", { class: "smoke-ask-stand" }, kids);
+}
+
+// One case's standing ask, for the surfaces where a case stands on its
+// own (the review item, a group member on its own ask): the ask itself
+// where one is on record; where the run sent no text prompt, the plain
+// fact under the same heading; where no request was recorded at all,
+// the words the record itself uses for that absence.
+function itemAsk(row, e) {
+  const ask = reviewAskOf(row);
+  if (ask) return standingAsk("What it was asked", ask);
+  if (!e) return null;
+  const line = e.request
+    ? "No text prompt was sent for this run."
+    : "The prompt wasn't recorded for this run — only runs since prompts started being kept carry one.";
+  return h("div", { class: "smoke-ask-stand" },
+    h("p", { class: "small smoke-ask-head" }, "What it was asked"),
+    h("p", { class: "small muted" }, line));
+}
+
+// The ask a whole group shares, when it shares one: every member has
+// an ask on record and they are all the same words. Anything else —
+// a member with no ask, or asks that differ — is not a shared ask,
+// and each member stands on its own.
+function sharedAskOf(rows) {
+  const asks = rows.map(reviewAskOf);
+  if (!asks.length || asks.some((a) => !a)) return null;
+  const first = asks[0];
+  return asks.every((a) => a.prompt === first.prompt && a.negative === first.negative)
+    ? first : null;
 }
 
 // ---- the VL review: a model's second opinion on a result ------------------------------
@@ -488,6 +547,7 @@ function verdictText(d, c) {
   if (c.eyes) parts.push(`${c.eyes} need your eyes`);
   if (c.reviewed) parts.push(`${c.reviewed} reviewed`);
   if (c.known) parts.push(`${c.known} known issue${c.known === 1 ? "" : "s"}`);
+  if (c.dispositioned) parts.push(`${c.dispositioned} dispositioned`);
   if (still) parts.push(`${still} still to run`);
   if (c.skipped) parts.push(`${c.skipped} skipped`);
   if (c.cantrun) parts.push(`${c.cantrun} can't run`);
@@ -693,6 +753,13 @@ function faceNote(row, skipReasons) {
   if (inKnown(row))
     return h("p", { class: "small muted" },
       "Parked as a known issue — the fix is tracked on the attached issue, in its record below.");
+  // A dispositioned case (issue #695): out of the queue on the
+  // verdict already recorded against this run — its face says so
+  // where it sits, in the Dispositioned pool, so the stand-down is
+  // never a silent disappearance either.
+  if (inDispositioned(row))
+    return h("p", { class: "small muted" },
+      "Dispositioned — this run was already answered with a verdict, in its record below; it waits for its re-run, not for fresh eyes.");
   return null;
 }
 
@@ -908,6 +975,18 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false, 
   if (row.review)
     detail.push(h("p", { class: "small muted" },
       `Reviewed ${when(row.review.at)}${row.review.by ? ` by ${row.review.by}` : ""} — this run has had a person's eyes.`));
+  // The disposition (issue #695): the verdict a burn-down or judging
+  // pass recorded against this run, quoted from the resolution on
+  // the VL review's flag — the account that stands the case down
+  // into the Dispositioned pool, said once, here, so the stand-down
+  // is never a silent disappearance wherever the record opens. The
+  // line stands only while the disposition is in force (the same
+  // predicate the pools read): a case with a flag still outstanding
+  // is not dispositioned, whatever was resolved beside it.
+  const disposition = isDispositioned(row) ? dispositionOf(row) : null;
+  if (disposition)
+    detail.push(h("p", { class: "small" },
+      `Dispositioned ${when(disposition.at)}${disposition.by ? ` by ${disposition.by}` : ""} — ${disposition.text}`));
   // The known-issue block (issue #622): the attached issues and the
   // park, in the record wherever the case stands — in the queue, in
   // the Known issues pool, in the catalogue. On the judging surface
@@ -1002,10 +1081,17 @@ function recordFold(row, skipReasons, ui, inGroup = false, groupShared = false) 
 
 // One case standing on its own — in the review queue or in the
 // browse view: its face, its face note, and its record behind the fold.
-function caseRow(row, skipReasons, ui) {
+// In a review group whose members do not share one ask, each member
+// stands on its own ask in plain sight (opts.standAsk, issue #691) —
+// the standard it is judged against is not left inside its fold.
+function caseRow(row, skipReasons, ui, opts = {}) {
   const kids = [rowHead(row, ui, { meta: true })];
   const note = faceNote(row, skipReasons);
   if (note) kids.push(note);
+  if (opts.standAsk) {
+    const askNode = standingAsk("What it was asked", reviewAskOf(row));
+    if (askNode) kids.push(askNode);
+  }
   const fold = recordFold(row, skipReasons, ui);
   if (fold) kids.push(fold);
   return h("div", { class: `card smoke-row edge-${bucketTone(row)}`, "data-case": row.case || "" }, kids);
@@ -1360,8 +1446,10 @@ function fieldsBlock(d, rows, c) {
 // while the queue is non-empty and absent when it empties (issues
 // #582, #650) — then the Reviewed pool (what has had eyes, and
 // what never needed them because the checks proved the failure),
-// the Known issues pool, and out of date, each band a fold whose
-// summary carries its count. The bands wait folded, all alike, so
+// the Known issues pool, the Dispositioned pool (what a verdict on
+// record already answered, issue #695), and out of date, each band
+// a fold whose summary carries its count. The bands wait folded,
+// all alike, so
 // a fresh page (nothing run, nothing owed a look) is the header
 // alone, not ninety rows announcing their own emptiness (§7.11's
 // fresh state). And
@@ -1388,6 +1476,7 @@ function queueBody(rows, skipReasons, ui) {
   const pools = h("div", { class: "smoke-pools" },
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("known", "Known issues", rows.filter(inKnown), skipReasons, ui, false),
+    queueBand("dispositioned", "Dispositioned", rows.filter(inDispositioned), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, false));
   return h("div", { class: "smoke-body" + (node ? " has-node" : "") }, node, pools);
 }
@@ -1531,20 +1620,20 @@ function reviewBrowser(queue) {
 }
 
 // One case at a time: the streamlined judging surface (Vira's
-// spec, issue #650). The standing case leads with its pictures,
-// large — the given/made pair in the item view's standing
-// arrangement — under one line carrying its name and verdict state,
-// with the working controls immediately to hand: skip, mark
-// reviewed, the wordless flag, and the flag/comment box standing
-// open (the notes form, its history folded away). The known-issue
-// block stands beside the controls, as it does in the record. The
-// full record — the request, the VL review, the failing runs, the
-// timing and settings, what the run does not prove — is present
-// but folded away behind one fold, opened on demand; nothing
-// beyond the judgement stands open. A verdict or a skip moves the
-// mode to the next case (the handlers in smoke() advance
-// reviewCurrent); the position line says where in the queue this
-// one stands.
+// spec, issue #650). The standing case leads with what it was
+// asked (issue #691) and its pictures, large — the given/made pair
+// in the item view's standing arrangement — under one line carrying
+// its name and verdict state, with the working controls immediately
+// to hand: skip, mark reviewed, the wordless flag, and the
+// flag/comment box standing open (the notes form, its history
+// folded away). The known-issue block stands beside the controls,
+// as it does in the record. The full record — the request in its
+// fold, the VL review, the failing runs, the timing and settings,
+// what the run does not prove — is present but folded away behind
+// one fold, opened on demand; nothing beyond the judgement and
+// the ask stands open. A verdict or a skip moves the mode to the
+// next case (the handlers in smoke() advance reviewCurrent); the
+// position line says where in the queue this one stands.
 function reviewOne(queue, skipReasons, ui) {
   const row = queue.find((r) => r.case === reviewCurrent) || queue[0];
   reviewCurrent = row.case;
@@ -1553,7 +1642,11 @@ function reviewOne(queue, skipReasons, ui) {
   const kids = [rowHead(row, ui)];
   const note = faceNote(row, skipReasons);
   if (note) kids.push(note);
-  if (e) kids.push(...pairKids(row, e, givenNodeFor(row, e)));
+  if (e) {
+    const askNode = itemAsk(row, e);
+    if (askNode) kids.push(askNode);
+    kids.push(...pairKids(row, e, givenNodeFor(row, e)));
+  }
   const acts = [];
   if (needsEyes(row) && row.case) {
     acts.push(h("button", { class: "btn ghost small-btn",
@@ -1616,9 +1709,12 @@ function reviewGroupPictures(g) {
 // group's pictures at a glance, then its members as plain rows
 // (each with its own record behind its fold). The group stands
 // open when it is the one being worked; the toggle keeps that
-// memory in step with the reader.
+// memory in step with the reader. The ask stands with the group's
+// given (issue #691): once, at the group, where every member was
+// asked the same thing; on each member instead where they were not.
 function reviewGroupCard(g, skipReasons, ui) {
   const n = g.rows.length;
+  const sharedAsk = sharedAskOf(g.rows);
   const box = h("textarea", { class: "note-input", rows: "3",
     "data-field": `group-note-${g.key}`,
     placeholder: "What do these all show?" });
@@ -1633,6 +1729,9 @@ function reviewGroupCard(g, skipReasons, ui) {
   const det = h("details", { class: "card smoke-review-group",
       "data-group": `review:${g.key}`, open: g.key === reviewGroupOpen || undefined },
     h("summary", {}, `${g.label} · ${n} case${n === 1 ? "" : "s"}`),
+    // The shared ask stands with the shared given, above the
+    // pictures it is the standard for (issue #691).
+    ...(sharedAsk ? [standingAsk("What they were all asked", sharedAsk)] : []),
     // The pictures lead (issue #650, audit #664): what the group
     // made is what is being judged, so the grid stands above the
     // group's acts, not below its comment form.
@@ -1660,7 +1759,8 @@ function reviewGroupCard(g, skipReasons, ui) {
         h("div", { class: "btn-row" },
           h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupKnownPark(g) },
             "Park the group as known issues")))),
-    h("div", { class: "list" }, g.rows.map((r) => caseRow(r, skipReasons, ui))));
+    h("div", { class: "list" }, g.rows.map((r) =>
+      caseRow(r, skipReasons, ui, { standAsk: !sharedAsk }))));
   det.addEventListener("toggle", () => { if (det.open) reviewGroupOpen = g.key; });
   return det;
 }
