@@ -212,7 +212,10 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     if solo:  # the caller composed the whole ask itself: a task instruction about the given
         # picture (the cutout driver's completion), which the recipe's identity words would
         # contradict — a part is not "one human character, full body". The prompt stands alone.
-        composed = dict(composed, prompt=prompt or "", negative="", refs=[])
+        # A negative the caller named still travels — it is part of the caller's own ask (the
+        # smoke repaint edits carry theirs) — but the lock's and the recipe's negatives do not.
+        composed = dict(composed, prompt=prompt or "",
+                        negative=negative if negative is not None else "", refs=[])
     if w["kind"] == "audio" and (prompt or adjust):
         # The ask is the sound's description alone, the way the review ask travels alone:
         # the style lock and the subject's look are picture words ("flat magenta

@@ -210,5 +210,17 @@ class FormPlan(unittest.TestCase):
         self.assertEqual(by["mesh"]["value"], "hunyuan")
 
 
+class KindWords(unittest.TestCase):
+    """Every workflow kind in the catalog has its plain word in
+    KIND_WORDS. A kind without one falls back to its raw id wherever
+    the table is read — the Verify page showed a group literally
+    named 'segment' (#525)."""
+
+    def test_every_workflow_kind_has_a_word(self):
+        kinds = {w["kind"] for w in catalog.workflows()}
+        missing = sorted(k for k in kinds if k not in catalog.KIND_WORDS)
+        self.assertEqual(missing, [])
+
+
 if __name__ == "__main__":
     unittest.main()

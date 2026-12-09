@@ -18,7 +18,7 @@ feature itself is in.
 | 🛠️ | Built-in image tools (`dd img`): crop, trim, stack, sheets, diff and heat maps (pictures or whole folders), source/target overlay and overlap, chroma key for any colour, palette snap, seamless tiles, Wang tile masks, edge and outline filters for model reviews, OCR readability check; JSON output for agents ([TOOLS.md](TOOLS.md)) | works |
 | 🎞️ | Clip tools (`dd clip`, optional ffmpeg): trim, join, captions, before/after wipe, X-sized export; 3D model one-body check (`dd mesh`) | works |
 | 🧱 | Ops: the tools as named pipeline steps; recipes can run an `ops` chain and prepare filtered views for a vision-language review; third-party ops are off by default | works |
-| 🖥️ | Hardware profiles: 16 GB official baseline, 8 / 12 / 24 GB community recommendations | works (16 GB measured; others untested) |
+| 🖥️ | Hardware profiles: 16 GB official baseline, 8 / 12 / 24 GB community recommendations; build your own in the studio's Hardware page, with license-gated models flagged before any download | works (16 GB measured; others untested) |
 | 🎨 | Style lock composed into every run, model picker | works |
 | 🔍 | Picture checks and auto-tune (Qwen3-VL) | works |
 | 🧊 | 3D from pictures, refine, proportion checks, viewer | works |

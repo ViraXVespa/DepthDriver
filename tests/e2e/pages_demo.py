@@ -46,8 +46,8 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # leaked list still trips on the ids around them.
 from depthdriver.core import catalog, chain  # noqa: E402
 
-_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
-                   "proportion", "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
+_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "outline", "pixel", "preview",
+                   "proportion", "reference", "review", "rig", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
@@ -88,9 +88,18 @@ class Run:
 
     def check(self, pg, name: str) -> None:
         pg.wait_for_timeout(250)
-        plain = pg.evaluate("""() => { const v = document.querySelector('#view').cloneNode(true);
+        # The pruned clone is attached off-screen before its innerText is
+        # read: a detached clone has no layout, so its innerText glues
+        # block neighbours together and \\b-bounded tech words (null,
+        # .png at an edge) slip past the scan (#529).
+        plain = pg.evaluate("""() => { const src = document.querySelector('#view');
+            const v = src.cloneNode(true);
             v.querySelectorAll('details.details, details.card.details').forEach(d => d.remove());
-            const s = document.querySelector('#sheet'); return [v.innerText, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
+            v.style.cssText = 'position:absolute; left:-99999px; top:0; opacity:0; pointer-events:none; width:' + src.clientWidth + 'px;';
+            document.body.appendChild(v);
+            const t = v.innerText;
+            v.remove();
+            const s = document.querySelector('#sheet'); return [t, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
         bad = TECH.findall(plain)
         if bad:
             raise AssertionError(f"technical words on {name}: {sorted(set(bad))}")
@@ -187,7 +196,7 @@ def main() -> int:
                 pg.locator("#menu-btn").click()
                 labels = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()]
                 assert labels == ["Home", "Build", "Smoke", "Verify", "Coverage",
-                                  "Benchmarks", "Model setups", "Jobs", "Feedback"], labels
+                                  "Benchmarks", "Hardware", "Model setups", "Jobs", "Feedback"], labels
                 marked = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()
                           if "on" in (a.get_attribute("class") or "")]
                 assert marked == ["Home"], marked
@@ -213,7 +222,10 @@ def main() -> int:
                 # handed — and the rendered verdict line, chip counts,
                 # bar segments and queue bands must match them exactly.
                 payload = json.loads((out / "demo-data.json").read_text())["smoke"]
-                rows = payload["workflows"] + payload["actions"] + payload.get("territory", [])
+                # The whole population the page counts: op cases joined it
+                # with #490 — leaving them out here made the test expect a
+                # smaller denominator than the page's (correct) one.
+                rows = payload["workflows"] + payload["actions"] + payload.get("territory", []) + payload.get("ops", [])
 
                 def bucket(rw) -> str:
                     e = rw.get("entry")
@@ -241,13 +253,24 @@ def main() -> int:
                 completed = sum(1 for rw in rows if rw.get("entry_current") and rw.get("entry"))
                 queued = sum(1 for rw in rows
                              if rw["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
-                eyes = counts["failed"] + counts["look"]
-                if not eyes and not counts["stale"] and not counts["notrun"] and not counts["cantrun"]:
+                # The queue's split of the failed/look buckets (issue
+                # #561): a row still needs eyes unless its own facts
+                # say otherwise — a review of the current run, or a
+                # failure the checks proved (proof_failed). Those rows
+                # stand in the Reviewed pool instead.
+                eyes = sum(1 for rw in rows if bucket(rw) in ("failed", "look")
+                           and not rw.get("review") and not rw.get("proof_failed"))
+                reviewed = sum(1 for rw in rows if bucket(rw) in ("failed", "look")
+                               and (rw.get("review") or rw.get("proof_failed")))
+                if not eyes and not counts["failed"] and not counts["stale"] \
+                        and not counts["notrun"] and not counts["cantrun"]:
                     verdict = f"All clear — {counts['passed']} of {total} cases passing."
                 else:
-                    still = total - counts["passed"] - eyes
+                    still = total - counts["passed"] - eyes - reviewed
                     verdict = (f"Not proven yet — {counts['passed']} of {total} passing · "
-                               f"{eyes} need your eyes · {still} still to run.")
+                               f"{eyes} need your eyes"
+                               f"{f' · {reviewed} reviewed' if reviewed else ''} · "
+                               f"{still} still to run.")
                 if payload.get("simulated"):
                     verdict += " Practice — nothing here ran on a PC."
 
@@ -274,6 +297,8 @@ def main() -> int:
                          for b in pg.locator("details.smoke-band").all()}
                 if eyes:
                     assert any(t.startswith("Needs your eyes") for t in bands), bands.keys()
+                if reviewed:
+                    assert any(t.startswith("Reviewed") for t in bands), bands.keys()
                 if counts["stale"]:
                     assert any(t.startswith("Out of date") for t in bands), bands.keys()
                 rest = [b for t, b in bands.items() if t.startswith("Everything else")]
@@ -285,14 +310,22 @@ def main() -> int:
 
             def bench() -> None:
                 # The Benchmarks page must render its designed states in
-                # the demo, never a raw router error (design §9, C6), and
-                # a run must land on scores.
+                # the demo, never a raw router error (design §9, C6).
+                # Run is a sheet (§7.10) whose selection starts from the
+                # smart default; a run lands on the comparison table.
                 go("/#/bench")
-                pg.get_by_text("Run a batch", exact=False).first.wait_for()
+                pg.get_by_role("button", name="Run a batch").first.wait_for()
                 text = pg.locator("#view").inner_text()
                 assert "no route" not in text and "Something went wrong" not in text, text[:200]
+                assert "Practice" in text, text[:200]
+                pg.get_by_role("button", name="Run a batch").click()
+                pg.get_by_role("button", name="Picks only").first.wait_for()
+                sheet = pg.locator("#sheet").inner_text()
+                assert re.search(r"\d+ of \d+ setups chosen", sheet), sheet[:200]
                 pg.get_by_role("button", name="Run the batch").click()
-                pg.get_by_text("accuracy", exact=False).first.wait_for()
+                pg.get_by_text("Peak memory", exact=False).first.wait_for()
+                text = pg.locator("#view").inner_text()
+                assert "accuracy" in text.lower(), text[:200]
                 r.check(pg, "bench")
                 # Later steps assume the browser is on Home (the suite's
                 # standing convention), so leave it there.
@@ -300,6 +333,23 @@ def main() -> int:
                 pg.get_by_text("Sim Hero", exact=False).first.wait_for()
 
             r.step("benchmarks: page renders and a run produces scores", bench)
+
+            def hardware() -> None:
+                # The Hardware page must render in the demo (#539): the
+                # practice card below every shipped profile, the profiles,
+                # and the setups carrying their license flags — never a raw
+                # router error (design §9, C6).
+                go("/#/hardware")
+                pg.get_by_text("Practice graphics card", exact=False).first.wait_for()
+                text = pg.locator("#view").inner_text()
+                assert "no route" not in text and "Something went wrong" not in text, text[:200]
+                assert "smaller than every profile" in text, text[:300]
+                assert "License check needed" in text, text[:300]
+                r.check(pg, "hardware")
+                go("/#/")
+                pg.get_by_text("Sim Hero", exact=False).first.wait_for()
+
+            r.step("hardware: page renders with its profiles and license flags", hardware)
 
             def subject() -> None:
                 pg.locator("a.subject-card", has_text="Sim Hero").first.click()
@@ -325,30 +375,49 @@ def main() -> int:
                 # The field's label is a plain span, not a <label>, so find the textarea by its field.
                 pg.locator("div.field", has_text="What it is").locator("textarea").fill(
                     "A small hero with a sword, drawn for the demo.")
-                # The editor autosaves on blur, and the approve button's save refuses
-                # while a save is in flight, so wait for the autosave's "Saved" toast first.
-                # (There is no network request to wait on: the demo shim answers in memory.)
+                # The editor autosaves on blur; the approve tap itself settles
+                # any save still in flight (§7.3), so no waiting dance is
+                # needed before clicking it.
                 pg.keyboard.press("Tab")
-                pg.locator("#toast", has_text="Saved").wait_for(timeout=5000)
                 pg.get_by_role("button", name="Approve this step").first.click()
                 pg.get_by_text("Step 3 of 5", exact=False).first.wait_for()
-                pg.get_by_text("More actions", exact=False).first.wait_for()
+                pg.get_by_text("Adjust how pictures are made", exact=False).first.wait_for()
                 r.check(pg, "steps approved")
 
             r.step("approving Start and Details opens the Body step", approve_steps)
 
             def generate() -> None:
-                pg.get_by_text("Make more", exact=False).first.wait_for()
+                pg.get_by_text("Make pictures", exact=True).first.wait_for()
                 pg.get_by_text("Make pictures", exact=True).first.click()
-                pg.get_by_role("button", name="Make pictures").first.wait_for()
-                pg.get_by_role("button", name="Make pictures").first.click()
-                # The job page: wait until the run finishes.
+                # The pre-flight card's button completes its sentence (§7.4).
+                pg.get_by_role("button", name=re.compile(r"Make \d+ pictures\.")).first.wait_for()
+                pg.get_by_role("button", name=re.compile(r"Make \d+ pictures\.")).first.click()
+                # The job page: wait until the run finishes. §7.13: the
+                # pictures hand over to the judging queue first — the
+                # question is asked only once the last one is judged.
                 pg.get_by_text("Finished", exact=False).first.wait_for(timeout=30000)
-                assert "Did that work?" in pg.locator("#view").inner_text()
+                text = pg.locator("#view").inner_text()
+                assert "waiting for your verdict" in text, text[:300]
+                assert "Did that work?" not in text, "asked before the pictures were judged"
+                job_path = "/#" + pg.url.split("#", 1)[1]
+                for _ in range(8):
+                    if "waiting for your verdict" not in pg.locator("#view").inner_text():
+                        break
+                    # Judge a picture that still needs a verdict — the
+                    # run's other pictures may already carry one.
+                    pg.locator(".thumbs .thumb", has_text="Needs your OK").first.click()
+                    pg.get_by_role("button", name="Approve").first.wait_for()
+                    pg.get_by_role("button", name="Approve").first.click()
+                    pg.wait_for_timeout(300)
+                    go(job_path)
+                    pg.get_by_text("Finished", exact=False).first.wait_for()
+                text = pg.locator("#view").inner_text()
+                assert "every picture from this run has your verdict" in text, text[:300]
+                assert "Did that work?" in text, "not asked after the last picture was judged"
                 r.check(pg, "job")
                 shot("job-done")
 
-            r.step("generate job runs to completion and asks Did that work", generate)
+            r.step("generate job runs to completion, its pictures are judged, then it asks Did that work", generate)
 
             def answer() -> None:
                 pg.get_by_role("button", name="It worked").first.click()
@@ -359,20 +428,73 @@ def main() -> int:
 
             def coverage() -> None:
                 go("/#/coverage")
-                pg.get_by_text("game slots done", exact=False).first.wait_for()
+                # §7.9: the first line is the filled count in words, and
+                # there is no bar — a lone fill echoing its number is
+                # prohibited (§11 resolution 1). Every slot is a row
+                # with its state and its one action.
+                pg.get_by_text("slots filled.", exact=False).first.wait_for()
+                view = pg.locator("#view")
+                text = view.inner_text()
+                assert "0 of 2 slots filled." in text, text[:200]
+                assert "Start Gold" in text, text[:300]
+                assert view.locator(".bar").count() == 0, "coverage still wears a bar"
+                assert view.locator(".slot-row").count() == 2
                 go("/#/build")
-                pg.get_by_role("button", name="Build list").first.wait_for()
-                assert "Working" in pg.locator("#view").inner_text()
-                pg.get_by_role("button", name="Model setups").first.click()
-                pg.get_by_text("Model picker", exact=False).first.wait_for()
+                pg.get_by_text("setups marked working", exact=False).first.wait_for()
+                view = pg.locator("#view")
+                text = view.inner_text()
+                # §7.7: the readiness line is the page's verdict and its only
+                # count — group headings carry no numbers, and unmarked
+                # setups are listed by name as doors to Verify.
+                assert re.search(r"\d+ of \d+ setups marked working", text), text[:200]
+                for h3 in view.locator(".build-sec h3").all():
+                    assert not re.search(r"\d", h3.inner_text()), h3.inner_text()
+                unmarked = view.locator('.build-sec[data-sec="unmarked"]')
+                assert unmarked.locator('a[href="#/verify"]').count() > 0
+                go("/#/build?show=setups")
+                pg.get_by_text("This PC:", exact=False).first.wait_for()
+                # §7.8: every kind is one fold — including denoise and
+                # segment, which the old picker never listed — and the
+                # picked candidate is the checked radio inside it.
+                assert view.locator('details.kind-row[data-kind="segment"]').count() == 1
+                assert view.locator('details.kind-row[data-kind="denoise"]').count() == 1
+                still = view.locator('details.kind-row[data-kind="still"]')
+                still.locator("summary").click()
+                assert still.locator('input[type="radio"]:checked').count() == 1
                 r.check(pg, "coverage")
                 shot("coverage-build")
 
             r.step("coverage renders slots; the Build page renders the list and the model setups", coverage)
 
+            def recipe() -> None:
+                # §7.7.4's second door, completed by #497: a missing recipe's
+                # fold opens the recipe sheet; the sheet says in words that
+                # there is none yet, and creating it from the starter makes
+                # the Build row leave the list.
+                go("/#/build")
+                pg.get_by_text("setups marked working", exact=False).first.wait_for()
+                view = pg.locator("#view")
+                fold = view.locator('.build-sec[data-sec="recipes"] details.fold-row').first
+                fold.locator("summary").click()
+                fold.get_by_role("button", name="Open the recipe").click()
+                sheet = pg.locator("#sheet")
+                sheet.get_by_text("This step has no recipe yet.").wait_for()
+                box = sheet.locator("textarea")
+                box.fill(box.input_value().replace('prompt: ""', 'prompt: "One hero, front view, full body."'))
+                sheet.get_by_role("button", name="Create the recipe").click()
+                sheet.get_by_text("The words it fills the run form with").wait_for()
+                assert "One hero, front view, full body." in sheet.inner_text()
+                r.check(pg, "recipe sheet")
+                shot("recipe-sheet")
+                sheet.get_by_role("button", name="Close").click()
+                pg.wait_for_timeout(600)
+                assert "Make pictures on Hero > Body" not in view.inner_text(), view.inner_text()[:400]
+
+            r.step("build: a missing recipe opens in its sheet and is created from the starter", recipe)
+
             def verify() -> None:
                 go("/#/verify")
-                pg.get_by_text("checked", exact=False).first.wait_for()
+                pg.get_by_text(re.compile(r"\d+ of \d+ marked")).first.wait_for()
                 before = pg.locator("#view").inner_text()
                 pg.get_by_role("button", name="It works").first.click()
                 pg.wait_for_timeout(1000)

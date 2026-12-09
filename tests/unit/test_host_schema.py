@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from depthdriver.config.host import DEFAULTS, host_path, load_host, who, write_template
+from depthdriver.config.host import DEFAULTS, host_path, load_host, update_host, who, write_template
 from depthdriver.config.schema import validate
 
 
@@ -39,6 +39,30 @@ class Host(unittest.TestCase):
             self.assertIsNone(who(load_host({"DD_HOST_FILE": str(path), "DD_ME_NAME": "  "})))  # env empty keeps the file? no, ENV skips empty
             # empty env is ignored, file name stays
             self.assertEqual(who(load_host({"DD_HOST_FILE": str(path), "DD_ME_NAME": ""})), "Vira")
+
+    def test_bom_prefixed_file_still_reads(self):
+        # #579: an outside editor (PowerShell's Set-Content, Notepad) leaves
+        # a UTF-8 byte-order mark at the head of the host file. tomllib
+        # rejects it outright — "Invalid statement (at line 1, column 1)" —
+        # and every read of the file failed with it, including the studio
+        # reading the name while saving a note. The file is the user's own;
+        # the reader tolerates the mark.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            path.write_bytes(b'\xef\xbb\xbf[me]\nname = "Vira"\n')
+            h = load_host({"DD_HOST_FILE": str(path)})
+            self.assertEqual(h["me"]["name"], "Vira")
+            self.assertEqual(who(h), "Vira")
+
+    def test_update_host_heals_a_bom(self):
+        # The writer reads through the mark and writes without one, so the
+        # next update repairs the file instead of carrying the BOM forward.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "host.toml"
+            path.write_bytes(b'\xef\xbb\xbf[me]\nname = ""\n')
+            update_host(path, {("me", "name"): "Vira"})
+            self.assertFalse(path.read_bytes().startswith(b"\xef\xbb\xbf"))
+            self.assertEqual(who(load_host({"DD_HOST_FILE": str(path)})), "Vira")
 
 
 class Schema(unittest.TestCase):

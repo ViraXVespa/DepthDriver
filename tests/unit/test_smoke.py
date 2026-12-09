@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -556,6 +557,81 @@ class DerivationTests(unittest.TestCase):
                     mesh=made[spec["mesh"]] if spec["mesh"] else None,
                     seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
                 self.assertTrue(plan.api, case.id)
+
+    def test_edit_cases_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each case's run actually sends (issue #572): an
+        edit case's ask is a complete instruction about the given picture,
+        so it travels alone — the scratch game's still-life style lock
+        ("one clear subject … One object, centered, plain background")
+        laid in front of "keep the red square, the yellow triangle, the
+        purple rectangle and the green background exactly as they are"
+        instructs the model to make the one object the instruction
+        exists to preserve four of. The still cases keep the lock in
+        front of their ask: one clear subject is their point."""
+        from depthdriver.drivers import run as run_driver
+
+        # The declaration itself: every edit case carries it, no other
+        # workflow case does — it is part of the definition, so the edit
+        # cases' fingerprints moved and they re-run under it.
+        for case in self.cases:
+            if case.kind != "workflow":
+                continue
+            if case.run["driver_kind"] == "edit":
+                self.assertIs(case.run.get("solo"), True, case.id)
+            else:
+                self.assertNotIn("solo", case.run, case.id)
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            for case in self.cases:
+                if case.kind != "workflow" or case.run["driver_kind"] != "edit":
+                    continue
+                plan = planned(case)
+                # The final prompt is the case's ask, exactly: no style
+                # lock in front of it, no one-object instruction anywhere
+                # in it, and the ask itself — preservation instruction
+                # included — word for word as the case declares it.
+                self.assertEqual(plan.composed["prompt"], case.run["prompt"], case.id)
+                self.assertNotIn("One object", plan.composed["prompt"], case.id)
+                self.assertNotIn("one clear subject", plan.composed["prompt"], case.id)
+                # The words also reached the filled workflow unchanged.
+                self.assertEqual(plan.sent.get("prompt"), case.run["prompt"], case.id)
+            # The flagged case by name: its preservation instruction is
+            # the whole prompt, intact and un-contradicted.
+            flagged = planned(self.by_id["workflow:klein-base-4b-edit"])
+            self.assertEqual(flagged.composed["prompt"], cases_mod.EDIT_PROMPT)
+            self.assertIn("Keep the red square, the yellow triangle, the purple "
+                          "rectangle and the green background exactly as they are",
+                          flagged.composed["prompt"])
+            # A repaint edit's own negative is part of its ask and still
+            # travels with it, even as the prompt stands alone.
+            repaint = planned(self.by_id["workflow:sdxl-edit"])
+            self.assertEqual(repaint.composed["prompt"], cases_mod.REPAINT_PROMPT)
+            self.assertEqual(repaint.composed["negative"], cases_mod.REPAINT_NEGATIVE)
+            # A still case's composition is unchanged: the game's lock
+            # and the item extension in front of the canonical still ask.
+            still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertTrue(still.composed["prompt"].startswith(
+                "Game art, one clear subject"), still.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          still.composed["prompt"])
+            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                            still.composed["prompt"])
+            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
 
     def test_body_and_smooth_cases_declare_sane_bands(self):
         """The two cases judged by the body step's proportion gates declare
@@ -2896,6 +2972,29 @@ class NotesTests(unittest.TestCase):
             notes_mod.remove(doc, self.case.id, "no-such-id")
         self.assertEqual(notes_mod.for_case(doc, self.case.id)[0]["id"], note["id"])
 
+    def test_a_flag_needs_no_words_but_a_comment_still_does(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        # One tap, no words: the flag itself is the message (#491).
+        note = notes_mod.add(doc, self.case.id, "", flagged=True)
+        self.assertEqual(note["text"], "")
+        self.assertTrue(note["flagged"])
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        # Words are addable after, through the edit flow.
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="The sword is bent.")
+        self.assertEqual(edited["text"], "The sword is bent.")
+        # An edit may also leave the words empty while the flag stands.
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="")
+        self.assertEqual(edited["text"], "")
+        self.assertTrue(edited["flagged"])
+        # But words and flag cleared together leave a note that says
+        # nothing: still refused, like a wordless comment.
+        with self.assertRaises(ValueError):
+            notes_mod.edit(doc, self.case.id, note["id"], text="", flagged=False)
+        with self.assertRaises(ValueError):
+            notes_mod.add(doc, self.case.id, "", flagged=False)
+
     def test_damaged_notes_file_is_a_plain_error(self):
         from depthdriver.smoke import notes as notes_mod
 
@@ -3013,6 +3112,87 @@ class NotesTests(unittest.TestCase):
                          "Answered: the pose is the guide's, by design.")
         text = coverage_mod.render_text(cov, {})
         self.assertIn("marked done: 1", text)
+
+    def test_review_and_skip_records_roundtrip(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        self.assertIsNone(notes_mod.review_of(doc, self.case.id, self.entry))
+        self.assertIsNone(notes_mod.skip_of(doc, self.case.id, self.entry))
+        skip = notes_mod.record_skip(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(skip["run"], {"at": self.entry["at"],
+                                       "fingerprint": self.case.fingerprint, "verdict": "pass"})
+        self.assertEqual(notes_mod.skip_of(doc, self.case.id, self.entry), skip)
+        review = notes_mod.record_review(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(notes_mod.review_of(doc, self.case.id, self.entry), review)
+        # A review settles the queue position: the skip is gone.
+        self.assertIsNone(notes_mod.skip_of(doc, self.case.id, self.entry))
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        self.assertEqual(notes_mod.review_of(doc, self.case.id, self.entry)["by"], "Vira")
+        self.assertEqual(doc["skips"], {})
+        # Skipping a case already reviewed for this run is refused —
+        # it has left the queue, and there is nothing to send back.
+        with self.assertRaises(ValueError):
+            notes_mod.record_skip(doc, self.case.id, entry=self.entry)
+
+    def test_review_and_skip_speak_only_about_their_run(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        notes_mod.record_review(doc, self.case.id, entry=self.entry)
+        notes_mod.record_skip(doc, "workflow:qwen-int8", entry=self.entry)
+        later = {**self.entry, "at": "2026-12-08T00:00:00-06:00"}
+        self.assertIsNone(notes_mod.review_of(doc, self.case.id, later))
+        self.assertIsNone(notes_mod.skip_of(doc, "workflow:qwen-int8", later))
+        # A record made before the case had run matches only while the
+        # case still has no run; the first run makes it history.
+        notes_mod.record_skip(doc, "workflow:sdxl", entry=None)
+        self.assertIsNotNone(notes_mod.skip_of(doc, "workflow:sdxl", None))
+        self.assertIsNone(notes_mod.skip_of(doc, "workflow:sdxl", self.entry))
+
+    def test_coverage_carries_the_queue_facts_and_the_proof_boundary(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        fail_entry = {**self.entry, "verdict": "fail",
+                      "problems": ["the picture is blank (its brightness barely varies)"]}
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**fail_entry, "machine": "testbox", "profile": "p",
+                                         "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": fail_entry["problems"], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        # A fresh judged failure is proven on its face: no eyes needed.
+        self.assertEqual(row["state"], "fail")
+        self.assertTrue(row["proof_failed"])
+        self.assertTrue(coverage_mod.proof_failed(row))
+        self.assertIsNone(row["review"])
+        self.assertIsNone(row["skip"])
+        # A pass is not a proof of anything, and neither is an
+        # unjudged run — both still take a person's judgement.
+        for verdict in ("pass", "unjudged"):
+            doc["cases"][self.case.id] = {**self.entry, "verdict": verdict,
+                                          "machine": "testbox", "profile": "p",
+                                          "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                          "problems": [], "notProven": []}
+            row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                       if r["id"] == "klein-base-4b")
+            self.assertFalse(row["proof_failed"], verdict)
+        # The review and skip recorded for the run ride on the row;
+        # recorded against an earlier run, they do not.
+        doc["cases"][self.case.id] = {**self.entry, "machine": "testbox", "profile": "p",
+                                      "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                      "problems": [], "notProven": []}
+        notes_mod.record_skip(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["skip"])
+        notes_mod.record_review(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["review"])
+        self.assertIsNone(row["skip"])  # the review cleared it
 
 
 def _fake_case(cid: str, base: str | None, models: tuple[str, ...]) -> cases_mod.Case:
@@ -4218,6 +4398,45 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(self.fake.first_queue_at)
         self.assertFalse(self.ledger_file.is_file())
 
+    def test_activity_writes_only_on_transitions(self):
+        """The activity record is a state, not a log: the same work
+        continuing writes nothing more, and its `since` stays the moment
+        the work began — a new case, or waiting, is a new record."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        watcher._set_activity("waiting")
+        watcher._set_activity("waiting")
+        watcher._set_activity("running", case)
+        watcher._set_activity("running", case)
+        watcher._set_activity("reviewing", case)
+        watcher._set_activity("waiting")
+        self.assertEqual([r["kind"] for r in records],
+                         ["waiting", "running", "reviewing", "waiting"])
+        self.assertEqual(records[1]["case"], "workflow:qwen-int8")
+        self.assertEqual(records[1]["label"], case.label)
+        self.assertIn("since", records[1])
+        self.assertNotIn("case", records[0])
+
+    def test_activity_names_the_case_while_it_runs(self):
+        """End to end: the gate's wait is recorded first, then the case
+        itself, named, while it runs — the record the studio's Smoke
+        page words for the user."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        kinds = [(r["kind"], r.get("case")) for r in records]
+        self.assertEqual(kinds[0], ("waiting", None))
+        self.assertIn(("running", "workflow:qwen-int8"), kinds)
+
     def test_a_moved_checkout_head_restarts_the_watch_between_cases(self):
         """The 2026-12-08 incident, pinned: the checkout moves WHILE a
         case is running. The case in flight finishes and is recorded
@@ -4426,6 +4645,59 @@ class LockTests(unittest.TestCase):
         self.assertIsNone(lock.acquire())
         lock.release()
 
+    def test_activity_is_recorded_in_the_lock(self):
+        """The holder's activity rides in its own lock — what it is doing
+        now, beside the pid and the start it began with — so a reader of
+        the lock (the studio's Smoke page) can name the watch's present
+        work instead of guessing from the ledger."""
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_activity({"kind": "running", "case": "workflow:qwen-int8",
+                            "label": "Qwen image, int8",
+                            "since": "2026-12-08T10:00:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertIn("started", doc)
+        self.assertEqual(doc["activity"]["kind"], "running")
+        self.assertEqual(doc["activity"]["case"], "workflow:qwen-int8")
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["activity"],
+                         {"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        lock.release()
+
+    def test_activity_from_a_non_holder_writes_nothing(self):
+        """Only the holder records: a lock this process never acquired is
+        not written, and no file appears."""
+        lock = watch_mod.WatchLock(self.path)
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        self.assertFalse(self.path.exists())
+
+    def test_status_reads_the_live_watch(self):
+        ledger = Path(self.td.name) / "smoke.json"
+        self.assertIsNone(watch_mod.status(ledger))  # no lock at all
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = watch_mod.status(ledger)
+        self.assertIsNotNone(doc)
+        self.assertEqual(doc["activity"]["kind"], "waiting")
+        lock.release()
+        self.assertIsNone(watch_mod.status(ledger))  # released: no watch
+
+    def test_status_of_a_dead_holder_is_no_watch(self):
+        """A stale lock's activity is not a live watch's work: a holder
+        whose pid is gone reads as no watch, however fresh its record
+        claims to be."""
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        self.path.write_text(json.dumps(
+            {"pid": proc.pid, "started": "earlier",
+             "activity": {"kind": "running", "case": "workflow:qwen-int8",
+                          "label": "Qwen image, int8", "since": "earlier"}}),
+            encoding="utf-8")
+        self.assertIsNone(watch_mod.status(Path(self.td.name) / "smoke.json"))
+
 
 class ReviewTests(unittest.TestCase):
     """The VL review follow-up, offline: the template assembled with and
@@ -4502,7 +4774,13 @@ class ReviewTests(unittest.TestCase):
         self.assertIn(case.scenario, text)
         self.assertIn(cases_mod.STILL_PROMPT, text)
         self.assertNotIn("additional attached media", text)
-        self.assertTrue(text.endswith("include an explaination of why you answered No."))
+        # Vira's template words stand; the reply contract (#559) closes
+        # the prompt: the labelled final answer first, a short
+        # defect-first explanation per No, no restating, /no_think.
+        self.assertIn("include an explaination of why you answered No.", text)
+        self.assertIn("Final Answer: <Yes or No>, <Yes or No>, <Yes or No>", text)
+        self.assertIn("Do not restate the scenario, the prompt, or the questions", text)
+        self.assertTrue(text.endswith("/no_think"))
 
     def test_template_with_references(self):
         case = self.cases["workflow:qwen-int8-edit"]
@@ -4570,8 +4848,38 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
 
     def test_parse_recovered_flux3_tail(self):
-        answers, _ = review_mod.parse_reply(self.FLUX3_TAIL)
+        answers, explanation = review_mod.parse_reply(self.FLUX3_TAIL)
         self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+        # The stored explanation shrinks to nothing (#559): the tail's
+        # prose sits before the Final Answer label — deliberation, not
+        # a No's reasons — and an all-Yes reply needs no explanation.
+        # Before the contract, the whole recitation was stored.
+        self.assertEqual(explanation, "")
+
+    # A recorded-style reply in the NEW shape the reply contract asks
+    # for (#559): the labelled final answer, then one short
+    # defect-first explanation for the No — defect, where it appears,
+    # what was expected.
+    NEW_SHAPE_NO = ("Final Answer: Yes, No, Yes\n"
+                    "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+
+    def test_parse_new_shape_stores_only_the_defect_explanation(self):
+        answers, explanation = review_mod.parse_reply(self.NEW_SHAPE_NO)
+        self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True})
+        self.assertEqual(explanation,
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+
+    def test_parse_new_shape_ignores_deliberation_before_the_label(self):
+        # Even when a reply deliberates before its label despite the
+        # contract, the stored explanation is only what follows the
+        # answers — the recitation no longer reaches the record.
+        answers, explanation = review_mod.parse_reply(
+            "The scenario asked for the circle to become yellow. The prompt sent "
+            "to the model said to change the blue circle to yellow. Looking at "
+            "panel 1 again: is the circle yellow? No, it is not.\n\n" + self.NEW_SHAPE_NO)
+        self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True})
+        self.assertNotIn("scenario asked", explanation)
+        self.assertIn("circle is still blue", explanation)
 
     def test_parse_final_answer_variants(self):
         for text in ("final answer: yes, no, yes",
@@ -4718,6 +5026,24 @@ class ReviewTests(unittest.TestCase):
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
         self.assertEqual(len(notes), 1)
         self.assertEqual(notes[0]["by"], "VL review")
+
+    def test_a_new_shape_no_flags_with_the_defect_not_the_recitation(self):
+        # The flag a new-shape No raises (#559): its Why line is the
+        # short defect explanation — the scenario and the verbatim
+        # prompt the model was shown never reach the note.
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.NEW_SHAPE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["explanation"],
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Why: Panel 1: the circle is still blue", notes[0]["text"])
+        self.assertNotIn(case.scenario, notes[0]["text"])
+        self.assertNotIn(cases_mod.STILL_PROMPT, notes[0]["text"])
 
     def test_audio_review_asks_over_the_drawn_sound(self):
         case = self.cases["workflow:stable-audio-3"]

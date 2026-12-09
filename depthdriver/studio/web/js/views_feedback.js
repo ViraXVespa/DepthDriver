@@ -2,6 +2,7 @@
 // A report is a file in the game (depthdriver/feedback/), never a message anywhere:
 // nothing leaves the PC. Practice reports stay in practice mode.
 import { get, post } from "./api.js";
+import { ensureName, sign } from "./me.js";
 import { app, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, openSheet, showError, toast, when } from "./ui.js";
 import { actionLabel } from "./subject_ui.js";
@@ -68,7 +69,8 @@ export async function feedbackSheet() {
     const words = box.value.trim();
     if (!words) { box.focus(); toast("Write what is wrong first."); return; }
     ev.currentTarget.disabled = true;
-    const res = await post("/feedback", { kind, words, location: loc, by: app.info.me || undefined });
+    await ensureName();
+    const res = await post("/feedback", sign({ kind, words, location: loc }));
     if (!res.ok) { showError(res); ev.currentTarget.disabled = false; return; }
     toast("Thanks — saved in the game");
     openSheet(
@@ -139,13 +141,14 @@ export async function checkerMissSheet({ sid, stepId, image, checks, clauses }) 
     const words = box.value.trim();
     if (!words) { box.focus(); toast("Write what is wrong first."); return; }
     ev.currentTarget.disabled = true;
+    await ensureName();
     const loc = { route: stepId ? `/s/${sid}/step/${stepId}` : `/s/${sid}`, subject_id: sid };
     if (stepId) loc.step_id = stepId;
     if (image) loc.image = image;
-    const res = await post("/feedback", { kind: "checker-miss", trait, checker_said: said || undefined,
+    const res = await post("/feedback", sign({ kind: "checker-miss", trait, checker_said: said || undefined,
       layer: layerBox.value.trim() || undefined, fix: fixBox.value.trim() || undefined,
       reverified: reverifiedBox.checked ? true : undefined,
-      words, location: loc, by: app.info.me || undefined });
+      words, location: loc }));
     if (!res.ok) { showError(res); ev.currentTarget.disabled = false; return; }
     toast("Thanks — the miss is counted");
     openSheet(
@@ -172,7 +175,7 @@ function reportRow(r, onChange) {
     h("div", { class: "row between" },
       h("b", {}, KINDS[r.kind] ? KINDS[r.kind].label : r.kind),
       h("span", { class: "chip " + (seen ? "mark-working" : "mark-untested") }, seen ? "Seen" : "New")),
-    h("p", { class: "small muted" }, `${r.where || "the studio"} · ${when(r.at)}${r.by ? " · " + r.by : ""}`),
+    h("p", { class: "small muted" }, `${r.where || "the studio"} · ${when(r.at)} · ${r.by || "no name"}`),
     r.kind === "checker-miss" && r.trait
       ? h("p", { class: "small" }, r.trait === UNLISTED ? "A problem the checklist does not list" : `Trait: ${r.trait_label || r.trait}`) : null,
     r.kind === "checker-miss" && r.checker_said
@@ -188,7 +191,8 @@ function reportRow(r, onChange) {
       ? h("p", { class: "small muted" }, `Seen by ${r.seen_by || "someone"}${r.seen_at ? " · " + when(r.seen_at) : ""}`)
       : h("button", { class: "btn full", onclick: async (ev) => {
           ev.currentTarget.disabled = true;
-          const res = await post(`/feedback/${r.id}/seen`, {});
+          await ensureName();
+          const res = await post(`/feedback/${r.id}/seen`, sign({}));
           if (!res.ok) { showError(res); ev.currentTarget.disabled = false; return; }
           toast("Marked seen");
           onChange();

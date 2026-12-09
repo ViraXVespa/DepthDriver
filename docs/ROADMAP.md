@@ -8,20 +8,20 @@ This roadmap carries the current version's line only. A completed line is cleane
 
 ## Progress
 
-**0 of 7 pieces of work are done (0%).**
+**2 of 7 pieces of work are done (29%).**
 
-░░░░░░░░░░░░░░░░░░░░ 0%
+██████░░░░░░░░░░░░░░ 29%
 
-- Spec items: 0 of 7 done (4 open, 3 in progress).
+- Spec items: 2 of 7 done (4 open, 1 in progress).
 
 | Milestone | Brings | State | Progress |
 |---|---|---|---|
 | M11 | The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration | Planned | ░░░░░░░░░░ 0 of 1 done |
 | M12 | The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline | Planned | ░░░░░░░░░░ 0 of 4 done |
-| M13 | The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8) | Planned | ░░░░░░░░░░ 0 of 1 done |
-| M14 | The front door kept current: the README's proved-capabilities account, updated as proof lands | Planned | ░░░░░░░░░░ 0 of 1 done |
+| M13 | The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8) | Done | ██████████ 1 of 1 done |
+| M14 | The front door kept current: the README's proved-capabilities account, updated as proof lands | Done | ██████████ 1 of 1 done |
 
-## What remains (7)
+## What remains (5)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
@@ -36,14 +36,14 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 4. **Generation-phase support, and the setup guide written as it goes** — needs a GPU / ComfyUI (`generation-support`, roadmap only): While a real game's content checklist is generated with the tool, improving the tool is the main goal and the art is the vehicle (issue #504): rough edges the generation work surfaces are folded in as they come, at most two fix attempts per rough edge, then the edge is documented and the work moves on. Everything learned lands in a game setup guide in docs/ as the work goes, with this game's build as the worked example. Done when the checklist's generation is complete and the guide stands as its record.
 5. **Animate and piece refinement, in practice** — needs a GPU / ComfyUI (`animate-piece-refinement`, roadmap only): Two late-0.2.0 learnings get their real test on production content during the generation work (issue #505): the animate route's lit-clay render (issue #486, landed in PR #489) — whether front-facing animation reads on real characters, with the lateral arm arc still recorded on #486 if practice calls for it — and piece generation as variant spreads with a pick (issue #487, landed in PR #488), including what a locked palette does to the lit render's shading gain. Refinements land as small fixes under the generation-support rule (two attempts, then documented).
 
+## What's done (2)
+
+Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
+
 ### M13 (1)
 
-6. **Studio rebuild, slices 3-8** — no hardware needed (`studio-rebuild-completion`, roadmap only, in progress): The from-scratch studio interface (the Forge design) finished: slices 1, 2 and 4 are merged and deployed, and the remaining surfaces (slices 3, 5, 6 and 7, issues #434-#439) land together on a cutover branch, with slice 8 as the cutover acceptance pass — one cutover change deletes the old interface wholesale and a single deploy follows, the backend and its data contracts untouched throughout. In progress 2026-12-08: the remaining slices are in flight on the cutover branch.
+- [x] **Studio rebuild, slices 3-8** (`studio-rebuild-completion`, roadmap only)
 
 ### M14 (1)
 
-7. **README currency (proved capabilities, kept current)** — no hardware needed (`readme-currency`, roadmap only, in progress): The README is a living front door: its proved-capabilities account names only what is backed by proof that exists (a merged PR, a passing smoke case, a live run), and it is updated in the same flow that lands each new proof. The first refresh is issue #499, in flight as this line opens. Done when the refresh has landed and the update-as-we-go practice is the standing habit the next version inherits.
-
-## What's done (0)
-
-Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
+- [x] **README currency (proved capabilities, kept current)** (`readme-currency`, roadmap only)

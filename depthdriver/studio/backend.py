@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from depthdriver import shared
 from depthdriver.comfy import workflows as comfy_workflows
-from depthdriver.config.host import load_host, who
+from depthdriver.config.host import host_path, load_host, update_host, who
 from depthdriver.config.load import Game
 from depthdriver.core import buildlist, catalog, chain, flow, profiles
 from depthdriver.core.notproven import REVIEW_NOT_PROVEN, VERIFY_NOT_PROVEN, not_proven
@@ -426,6 +426,22 @@ class Backend:
         """The workflow an action of this kind uses: the game's [models] pick, else this machine's profile, else the first of that kind."""
         return profiles.pick(kind, self.model_picks(), self.profile)[0]
 
+    # ---- who is recording -----------------------------------------------------------
+    def set_me(self, body: dict) -> dict:
+        """Record the person's name in the host file's [me] name, through the
+        shared writer (`host.update_host`, the one `dd setup` uses), so the
+        studio, the CLI and the MCP server all read the same name. The studio
+        asks for this at the first action that would otherwise record a mark,
+        note or report with no name on it — never silently."""
+        name = str(body.get("name") or "").strip()
+        if not name:
+            raise ApiError(400, "A name is needed — even a short one will do.")
+        if len(name) > 60:
+            raise ApiError(400, "That name is too long — 60 characters at most.")
+        update_host(host_path(), {("me", "name"): name})
+        self.host = load_host()
+        return {"me": who(self.host)}
+
     # ---- marks and the Build list -------------------------------------------------
     def marks(self) -> dict:
         try:
@@ -474,24 +490,40 @@ class Backend:
         `checked` counts the ones already marked, so the screen can say "X of Y marked".
         `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
         pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
-        the plan, so they carry no mark buttons — only the words. Today that list is empty."""
+        the plan, so they carry no mark buttons — only the words. Today that list is empty.
+        `groups` carries each group's own marked/total for the screen's group summaries, counted
+        here over the same sets the rows come from, and each pending row carries a `note`: the one
+        special thing about it (a setup's LoRA note, an action's not-set-up note), or empty."""
         marks = self.marks()
         wf_marks, act_marks = marks.get("workflows", {}), marks.get("actions", {})
         pending, checked = [], 0
+        group_counts: dict = {}
+
+        def count(group: str, marked: bool) -> None:
+            g = group_counts.setdefault(group, {"marked": 0, "total": 0})
+            g["total"] += 1
+            if marked:
+                g["marked"] += 1
+
         for w in catalog.workflows():
+            group = KIND_WORDS.get(w["kind"], w["kind"])
             state = (wf_marks.get(w["id"]) or {}).get("state")
             if state in ("working", "broken"):
                 checked += 1
+                count(group, True)
                 continue
             if catalog.workflow_file_state(w) == "missing":
                 continue
+            note = ("It takes a LoRA from the style lock, so run it with a LoRA the lock names "
+                    "and check the look carries." if "DD:lora" in (w.get("inputs") or []) else "")
+            count(group, False)
             pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
-                            "group": KIND_WORDS.get(w["kind"], w["kind"]),
+                            "group": group,
                             "about": "",
                             "specs": (w.get("models") or {}).get("plain") or "",
+                            "note": note,
                             "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."
-                            + (" It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries."
-                               if "DD:lora" in (w.get("inputs") or []) else "")})
+                            + (f" {note}" if note else "")})
         acts = catalog.actions()
         for t in self.game.type_ids():
             for st in flow.plan(self.game, t):
@@ -501,18 +533,24 @@ class Backend:
                     state = (act_marks.get(key) or {}).get("state")
                     if state in ("working", "broken"):
                         checked += 1
+                        count(where, True)
                         continue
                     spec = acts.get(a) or {}
                     if not spec.get("wired"):
-                        how = ("Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs "
-                               "with made-up results: run it from the step and check the result looks right.")
+                        base = ("Not set up yet in real mode, so it cannot be confirmed there. "
+                                "In practice mode it runs with made-up results")
+                        note = base + "."
+                        how = base + ": run it from the step and check the result looks right."
                     elif spec.get("inputs"):
+                        note = ""
                         how = f"Run it from the step ({spec['inputs']}) and check the result looks right."
                     else:
+                        note = ""
                         how = "Run it from the step and check the result looks right."
+                    count(where, False)
                     pending.append({"scope": "actions", "key": key, "kind": "action", "group": where,
                                     "title": f"{spec.get('label', a)} on {where}",
-                                    "about": spec.get("about", ""), "how": how})
+                                    "about": spec.get("about", ""), "note": note, "how": how})
         kind_marks = marks.get("kinds", {})
         all_kinds = chain.kinds()
         used, places = {}, {}
@@ -528,17 +566,20 @@ class Backend:
             state = (kind_marks.get(kind) or {}).get("state")
             if state in ("working", "broken"):
                 checked += 1
+                count("Step kinds", True)
                 continue
             named = places.get(kind, [])
             about = "Used on " + ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
+            count("Step kinds", False)
             pending.append({"scope": "kinds", "key": kind, "kind": "kind", "group": "Step kinds",
                             "title": spec["label"],
-                            "about": about,
+                            "about": about, "note": "",
                             "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
         return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
+                "groups": group_counts,
                 "notProven": not_proven(VERIFY_NOT_PROVEN),
                 "new_reports": self.feedback_new_count()}
 
@@ -647,6 +688,41 @@ class Backend:
         self._save_smoke_notes_doc(doc)
         return {"notes": smoke_notes.for_case(doc, case_id)}
 
+    def smoke_review(self, case_id: str, body: dict) -> dict:
+        """Mark a case reviewed: a person has given its current run
+        their eyes, so it leaves the needs-eyes queue for the Reviewed
+        pool (issue #561). The record snapshots the run showing now —
+        a later run queues for eyes afresh — and it lives in the notes
+        store, beside the flags it sits alongside: human judgment in
+        its own store, never in the ledger."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        entry = (self._smoke_doc().get("cases") or {}).get(case_id)
+        record = smoke_notes.record_review(
+            doc, case_id, by=str(body.get("by") or who() or "") or None, entry=entry)
+        self._save_smoke_notes_doc(doc)
+        return {"review": record}
+
+    def smoke_skip(self, case_id: str, body: dict) -> dict:
+        """Send a case to the back of the review queue without judging
+        it (issue #561): the skip stamps the queue position and records
+        no verdict — the case stays in Needs your eyes, last in line,
+        until it is reviewed or runs again."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        entry = (self._smoke_doc().get("cases") or {}).get(case_id)
+        try:
+            record = smoke_notes.record_skip(
+                doc, case_id, by=str(body.get("by") or who() or "") or None, entry=entry)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"skip": record}
+
     def smoke(self) -> dict:
         """The Smoke page: this machine's live smoke ledger read as coverage —
         the same record `dd smoke` writes and the MCP smoke_coverage tool
@@ -679,6 +755,25 @@ class Backend:
                           "verdict": (r.get("entry") or {}).get("verdict")}
                 for r in cov["workflows"]}
 
+    def _watcher_state(self) -> dict | None:
+        """The smoke watch's own record of what it is doing, read from
+        its lock beside the ledger (depthdriver/smoke/watch.py's
+        status()): {"started", "activity"} for a live watch — the
+        activity naming the case being run or reviewed right now, or
+        that the watch is waiting — and None when no watch is running.
+        A live watch from before activity recording holds a lock with
+        no activity; the page words that absence as it stands rather
+        than guessing. Practice mode has no watch to report: the banner
+        owns that fact, and the page hides the line."""
+        if self.simulated:
+            return None
+        from depthdriver.smoke import watch as smoke_watch
+
+        doc = smoke_watch.status()
+        if doc is None:
+            return None
+        return {"started": doc.get("started"), "activity": doc.get("activity")}
+
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import cases as smoke_cases
         from depthdriver.smoke import coverage as smoke_coverage
@@ -698,12 +793,13 @@ class Backend:
                      "entry": self._smoke_entry(r.get("entry"))} for r in rs]
 
         counts = cov["counts"]
-        return {"simulated": self.simulated, "counts": counts, "flagged": cov["flagged"],
+        return {"simulated": self.simulated, "watcher": self._watcher_state(),
+                "counts": counts, "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "covered": counts.get("pass", 0),
                 "total": len(cov["workflows"]) + len(cov["actions"]),
                 "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
-                "territory": rows(cov["territory"]),
+                "territory": rows(cov["territory"]), "ops": rows(cov["ops"]),
                 "models": cov["models"], "cases": cov["cases"],
                 "skip_reasons": {c.id: c.skip for c in smoke_cases.derive_cases() if c.skip}}
 
@@ -790,10 +886,21 @@ class Backend:
                 setups_payload[setup_id] = tasks_payload
             payload_batch["setups"] = setups_payload
         state = self._bench_state()
+        # The Run sheet's smart default (§7.10) is computed from the same
+        # sources the Build page reads: the pick for each kind (the game's
+        # own pick, else this machine's profile) and the setups' marks.
+        picks = {}
+        for kind in profiles.KINDS:
+            wid, _by = profiles.pick(kind, self.model_picks(), self.profile)
+            if wid:
+                picks[kind] = wid
+        marks = self.marks()
         return {"batch": payload_batch,
                 "rows": bench_report.rows(batch) if batch else [],
                 "setups": [{"id": s.id, "label": s.label, "kind": s.kind,
-                            "tasks": list(s.tasks), "excluded": s.excluded}
+                            "tasks": list(s.tasks), "excluded": s.excluded,
+                            "pick": picks.get(s.kind) == s.id,
+                            "mark": self.status.state("workflows", s.id, marks)}
                            for s in bench_suite.derive_setups()],
                 "run": {"running": state["running"], "lines": state["lines"][-30:],
                         "error": state["error"], "batch": state["batch"]},
@@ -861,6 +968,283 @@ class Backend:
             return bench_artifacts.resolve(batch, setup, task, name)
         except ValueError as exc:
             raise ApiError(404, str(exc)) from None
+
+    # ---- hardware: profiles and models for this PC --------------------------------
+    # The studio's half of `dd setup` (#536, #539): this machine's card, the
+    # profiles it can use, a form for building a new one, and the model files
+    # behind every setup. `dd setup` already sends a person whose card is
+    # below every shipped profile here. Everything reuses the setup core
+    # (poll, the ±2 GB assessment, file plans, the fetcher) and the profile
+    # module (fit, render, validate, write) — the studio adds the surface,
+    # never a second copy of the logic. License-gated files are flagged
+    # wherever they appear, and a download that includes them cannot start
+    # until the person confirms, per license, that the acceptance was their
+    # own act: DepthDriver never accepts a license for anyone.
+
+    def hw_profiles_dir(self) -> Path | None:
+        """Where a profile this studio makes is written; None = the profiles folder itself."""
+        return None
+
+    def _hw_extra_dir(self) -> Path | None:
+        """An extra folder of made profiles to list (practice mode's own)."""
+        return None
+
+    def _hw_machine(self) -> dict | None:
+        from depthdriver.setup import core as setup_core
+
+        return setup_core.poll_gpu()
+
+    def _hw_models_dir(self) -> Path | None:
+        comfy = self.host.get("comfy") or {}
+        if comfy.get("models"):
+            return Path(str(comfy["models"])).expanduser()
+        if comfy.get("root"):
+            return Path(str(comfy["root"])).expanduser() / "models"
+        return None
+
+    def _hw_active_id(self) -> str:
+        return profiles.active_id(self.host)
+
+    def _hw_apply_active(self, pid: str) -> None:
+        from depthdriver.config.host import host_path, update_host
+
+        update_host(host_path(), {("gpu", "profile"): pid})
+        self.host = load_host()
+        self.profile = profiles.active(self.host)
+
+    def _hw_profile_row(self, doc: dict, active_id: str) -> dict:
+        picks = []
+        for kind in profiles.KINDS:
+            wid = (doc.get("models") or {}).get(kind)
+            if not wid:
+                continue
+            w = catalog.workflow(str(wid))
+            picks.append({"kind": kind, "workflow": str(wid),
+                          "label": w["label"] if w else str(wid),
+                          "fit": profiles.fit(doc, w) if w else None,
+                          "why": (doc.get("why") or {}).get(kind, "")})
+        left_out = [{"kind": k, "why": v} for k, v in (doc.get("why") or {}).items()
+                    if k not in (doc.get("models") or {})]
+        return {"id": doc.get("id"), "label": doc.get("label", ""),
+                "status": doc.get("status", ""), "tested": doc.get("status") == "reference",
+                "vram_gb": doc.get("vram_gb"), "ram_gb": doc.get("ram_gb"),
+                "about": doc.get("about", ""), "origin": doc.get("origin", "shipped"),
+                "active": doc.get("id") == active_id,
+                "picks": picks, "left_out": left_out, "offload": doc.get("offload") or {}}
+
+    def _hw_setup_rows(self, docs: list[dict], active_id: str, models_dir: Path | None) -> list[dict]:
+        from depthdriver.setup import core as setup_core
+
+        active_doc = next((d for d in docs if d.get("id") == active_id), None)
+        ids = [w["id"] for w in catalog.workflows() if (w.get("models") or {}).get("files")]
+        plan = {row["file"]: row for row in setup_core.plan_files(ids, models_dir)}
+        out = []
+        for wid in ids:
+            w = catalog.workflow(wid)
+            files, licenses = [], {}
+            for fname in (w.get("models") or {}).get("files") or []:
+                row = plan.get(fname) or {}
+                src = row.get("source") or {}
+                files.append({"file": fname, "state": row.get("state", "unknown"),
+                              "gated": bool(src.get("gated")), "license": src.get("license"),
+                              "page": src.get("page"), "has_source": bool(src)})
+                if src.get("gated"):
+                    licenses[src.get("page") or ""] = {"name": src.get("license") or "a license",
+                                                        "page": src.get("page") or ""}
+            out.append({"id": wid, "label": w["label"], "kind": w["kind"],
+                        "fit": profiles.fit(active_doc, w),
+                        "files": files, "licenses": list(licenses.values()),
+                        "gated": bool(licenses)})
+        return out
+
+    def _hw_form_kinds(self) -> list[dict]:
+        """The kinds a new profile may pick for: the profile schema's own list,
+        each with the setups of that kind the catalog offers (a still pick may
+        also be a multi-reference setup, as profiles.problems allows)."""
+        from depthdriver.config.schema import schema
+
+        kinds = schema("profile")["properties"]["models"]["propertyNames"]["enum"]
+        out = []
+        for kind in kinds:
+            setups = [{"id": w["id"], "label": w["label"]} for w in catalog.workflows() if w["kind"] == kind]
+            if kind == "still":
+                setups += [{"id": w["id"], "label": w["label"]}
+                           for w in catalog.workflows() if w["kind"] == "multi-ref-still"]
+            if setups:
+                out.append({"kind": kind, "setups": setups})
+        return out
+
+    def _hw_download_state(self) -> dict:
+        if not hasattr(self, "_hw_dl_state"):
+            self._hw_dl_state = {"running": False, "lines": [], "error": None, "done": [], "failed": []}
+        return self._hw_dl_state
+
+    def _hw_download_view(self) -> dict:
+        state = self._hw_download_state()
+        return {"running": state["running"], "lines": state["lines"][-30:],
+                "error": state["error"], "done": state["done"], "failed": state["failed"]}
+
+    def hardware(self) -> dict:
+        """The Hardware page: this PC and its card, what setup can honestly
+        offer it (the ±2 GB assessment, in data), every profile with its
+        picks and how they fit, and every setup with its model files —
+        which are here, which are missing, and which need a license first."""
+        from depthdriver.setup import core as setup_core
+
+        docs = profiles.collect(self._hw_extra_dir())
+        active_id = self._hw_active_id()
+        machine = self._hw_machine()
+        assessment = None
+        if machine:
+            verdict = setup_core.assess(float(machine["vram_gb"]),
+                                        {str(d["id"]): d for d in docs})
+            assessment = {"auto": verdict["auto"]["id"] if verdict["auto"] else None,
+                          "near_untested": [p["id"] for p in verdict["near_untested"]],
+                          "highest": verdict["highest"]["id"] if verdict["highest"] else None,
+                          "below_all": bool(verdict["below_all"]), "near_gb": setup_core.NEAR_GB}
+        models_dir = self._hw_models_dir()
+        return {"simulated": self.simulated, "machine": machine, "assessment": assessment,
+                "active": active_id,
+                "profiles": [self._hw_profile_row(d, active_id) for d in docs],
+                "kinds": self._hw_form_kinds(),
+                "setups": self._hw_setup_rows(docs, active_id, models_dir),
+                "models_dir": str(models_dir) if models_dir else None,
+                "download": self._hw_download_view()}
+
+    def hardware_create_profile(self, body: dict) -> dict:
+        """Build a new hardware profile from the form and save it, validated
+        by the same problems() `dd profiles --check` runs. A made profile is
+        community (untested) by construction. Nothing lands when the checks
+        refuse it — the page gets the reasons, in the check's own words."""
+        doc: dict = {"schema": "dd.profile/1", "status": "community",
+                     "id": str(body.get("id") or "").strip(),
+                     "label": str(body.get("label") or "").strip()}
+        for key, words in (("vram_gb", "the card size"), ("ram_gb", "the RAM size")):
+            try:
+                doc[key] = int(body.get(key))
+            except (TypeError, ValueError):
+                raise ApiError(400, f"{words} must be a whole number of GB") from None
+        if str(body.get("about") or "").strip():
+            doc["about"] = str(body["about"]).strip()
+        models: dict[str, str] = {}
+        why: dict[str, str] = {}
+        for row in body.get("picks") or []:
+            kind = str(row.get("kind") or "")
+            wid = str(row.get("workflow") or "")
+            line = str(row.get("why") or "").strip()
+            if kind not in profiles.KINDS:
+                raise ApiError(400, f"unknown model kind {kind!r}")
+            if wid:
+                if not line:
+                    raise ApiError(400, f"the {kind} pick needs its why line — one line on why this "
+                                        "setup, so the next person can judge the pick")
+                models[kind] = wid
+            if line:
+                why[kind] = line
+        if not models:
+            raise ApiError(400, "pick at least one setup — a profile that picks nothing runs nothing")
+        doc["models"], doc["why"] = models, why
+        offload_in = body.get("offload") or {}
+        doc["offload"] = {"text_encoder": "gpu" if offload_in.get("text_encoder") == "gpu" else "cpu",
+                          "free_between_families": bool(offload_in.get("free_between_families", True)),
+                          "lowvram": bool(offload_in.get("lowvram"))}
+        probs = profiles.write_profile(doc, self.hw_profiles_dir())
+        if probs:
+            raise ApiError(400, "That profile was not saved:", problems=probs)
+        return {"hardware": self.hardware(), "created": doc["id"]}
+
+    def hardware_set_active(self, body: dict) -> dict:
+        """Make one of this machine's profiles the active one: the host
+        file's [gpu] profile, written by the shared host writer."""
+        pid = str(body.get("profile") or "")
+        known = {str(d["id"]) for d in profiles.collect(self._hw_extra_dir())}
+        if pid not in known:
+            raise ApiError(400, f"no profile {pid!r} on this machine")
+        self._hw_apply_active(pid)
+        return {"hardware": self.hardware()}
+
+    def hardware_download(self, body: dict) -> dict:
+        """Download the chosen setups' missing model files, on a background
+        thread (the page follows through hardware()). The license gate is
+        checked before the thread starts: a gated file whose license page
+        is not in the body's confirmations refuses the whole start, so no
+        download of anything begins ahead of an acceptance."""
+        import threading
+        from urllib.error import HTTPError, URLError
+
+        from depthdriver.setup import core as setup_core
+
+        state = self._hw_download_state()
+        if state["running"]:
+            raise ApiError(409, "A download is already running — wait for it to finish.")
+        wanted = [str(s) for s in body.get("setups") or []]
+        if not wanted:
+            raise ApiError(400, "pick at least one setup to download")
+        bad = [s for s in wanted if catalog.workflow(s) is None]
+        if bad:
+            raise ApiError(400, f"no model setup {bad[0]!r}")
+        models_dir = self._hw_models_dir()
+        if models_dir is None:
+            raise ApiError(400, "ComfyUI's models folder is not set in the host file, so nothing "
+                                "can be downloaded yet. Set [comfy] root in the host file first — "
+                                "`dd setup` in a terminal walks through it.")
+        if not models_dir.is_dir():
+            raise ApiError(400, f"ComfyUI's models folder does not exist: {models_dir}. That usually "
+                                "means ComfyUI is not installed there — setup never installs it.")
+        rows = setup_core.plan_files(wanted, models_dir)
+        accepted = {str(p) for p in body.get("accepted") or []}
+        gated = [r for r in rows if r["state"] == "missing" and r["source"] and r["source"].get("gated")]
+        unaccepted: dict[str, dict] = {}
+        for r in gated:
+            page = r["source"].get("page") or ""
+            if page not in accepted:
+                unaccepted[page] = {"name": r["source"].get("license") or "a license", "page": page}
+        if unaccepted:
+            names = "; ".join(f"{v['name']} ({v['page']})" for v in unaccepted.values())
+            raise ApiError(400, f"License check first: {names}. Open each license page, accept it "
+                                "yourself, then confirm here — no download starts before that, and "
+                                "DepthDriver never accepts a license for you.",
+                           licenses=list(unaccepted.values()))
+        todo = [r for r in rows if r["state"] == "missing" and r["source"]]
+        state.update({"running": True, "lines": [], "error": None, "done": [], "failed": []})
+        token = setup_core.hf_token()
+
+        def line(msg: str) -> None:
+            state["lines"].append(str(msg))
+
+        def work() -> None:
+            try:
+                for r in [r for r in rows if r["state"] == "missing" and not r["source"]]:
+                    line(f"{r['file']}: no download source is recorded for it yet — get it by hand "
+                         "from docs/MODELS.md and put it in the models folder.")
+                    state["failed"].append(r["file"])
+                for r in [r for r in rows if r["state"] == "wrong-size"]:
+                    line(f"{r['file']}: the file here is not the size the catalog records — left "
+                         "alone; replace it by hand if it is the wrong file.")
+                    state["failed"].append(r["file"])
+                for r in todo:
+                    try:
+                        setup_core.fetch(r["source"], r["dest"], token=token)
+                        line(f"downloaded {r['file']}")
+                        state["done"].append(r["file"])
+                    except HTTPError as exc:
+                        if exc.code in (401, 403) and r["source"].get("gated"):
+                            line(f"{r['file']}: Hugging Face refused the download ({exc.code}). The "
+                                 f"license acceptance may not be in place, or the download needs you "
+                                 f"signed in: set HF_TOKEN after accepting at {r['source'].get('page')}")
+                        else:
+                            line(f"{r['file']}: download failed (HTTP {exc.code})")
+                        state["failed"].append(r["file"])
+                    except (URLError, OSError) as exc:
+                        line(f"{r['file']}: download failed ({exc})")
+                        state["failed"].append(r["file"])
+            except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
+                state["error"] = f"{type(exc).__name__}: {exc}"
+            finally:
+                state["running"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"hardware": self.hardware()}
 
     # ---- feedback ------------------------------------------------------------
     def feedback_dir(self) -> Path:
@@ -1043,6 +1427,96 @@ class Backend:
             out["types"][t], out["negatives"][t] = style["prompt"], style["negative"]
             out["loras"][t] = self.effective_loras(t)
         return out
+
+    # ---- recipes (the Build page's "open the recipe" door, §7.7.4) ------------
+
+    def _recipe_source(self, type_id: str, step: str) -> Path | None:
+        """The file a recipe read comes from, or None when the step has none.
+        Real mode reads the game's own recipe file; practice mode reads its
+        own saved copy first and falls back to the game's file."""
+        from depthdriver.config.load import recipe_file
+
+        real = recipe_file(self.game, type_id, step)
+        if self.simulated:
+            mine = self._practice_recipe_file(type_id, step)
+            if mine.is_file():
+                return mine
+        return real if real.is_file() else None
+
+    def _practice_recipe_file(self, type_id: str, step: str) -> Path:
+        """Practice mode's own recipe copies, under the practice store root —
+        a practice save never touches the game's real recipe files (the
+        _set_practice_model pattern)."""
+        return self.layout.subjects.parent / "recipes" / type_id / f"{step}.yaml"
+
+    def recipe(self, type_id: str, step: str) -> dict:
+        """One step's default recipe, for the viewer/editor sheet: the file's
+        contents in plain words (the words, the model pick, the counts of the
+        parts the sheet does not edit), the raw YAML the editor works on, and
+        the step's action labels — a missing recipe's sheet says what the
+        step's actions would fill it with. A step or type the game does not
+        have is a 404 in words."""
+        from depthdriver import yamlio
+        from depthdriver.config.load import recipe_file
+
+        if type_id not in self.game.types:
+            raise ApiError(404, f"This game has no type {type_id!r}.")
+        if step not in self.game.steps(type_id):
+            raise ApiError(404, f"{type_id} has no step {step!r}.")
+        spec = self.game.step_spec(type_id, step)
+        actions = [{"id": a, "label": (self.commands.get(a) or {}).get("label") or a}
+                   for a in spec.get("actions") or []]
+        source = self._recipe_source(type_id, step)
+        out: dict = {"type": type_id, "step": step,
+                     "type_label": self.game.types[type_id]["label"],
+                     "step_label": flow.label(self.game, type_id, step),
+                     "path": self.rel(recipe_file(self.game, type_id, step)),
+                     "actions": actions, "exists": source is not None,
+                     "simulated": self.simulated}
+        if source is None:
+            return out
+        try:
+            doc = yamlio.load(source)
+            text = source.read_text(encoding="utf-8")
+        except Exception as exc:  # a damaged file is read as words, not a crash
+            raise ApiError(500, f"The recipe file cannot be read: {exc}") from None
+        if not isinstance(doc, dict):
+            raise ApiError(500, "The recipe file is not a recipe: it does not hold a set of named settings.")
+        out.update({"text": text, "prompt": doc.get("prompt") or "",
+                    "negative": doc.get("negative") or "",
+                    "role": doc.get("role"), "model": doc.get("model"),
+                    "ops": len(doc.get("ops") or []),
+                    "views": sorted((doc.get("views") or {}).keys()),
+                    "prepare": len(doc.get("prepare") or []),
+                    "sheet": bool(doc.get("sheet"))})
+        return out
+
+    def save_recipe(self, type_id: str, step: str, body: dict) -> dict:
+        """Save one recipe from the editor: the YAML text the sheet sends is
+        parsed and written through the generation backend's recipe loading
+        (config.load.save_recipe — the recipe schema plus the ops-chain
+        checks). A recipe that would not load is refused with the reasons in
+        words and the file is left exactly as it was."""
+        import yaml
+
+        from depthdriver import yamlio
+        from depthdriver.config.load import save_recipe as write_recipe
+
+        text = body.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise ApiError(400, "The recipe is empty — there is nothing to save.")
+        try:
+            doc = yaml.safe_load(text)
+        except yaml.YAMLError as exc:
+            raise ApiError(400, f"The recipe cannot be saved: the YAML does not parse — {exc}") from None
+        target = self._practice_recipe_file(type_id, step) if self.simulated else None
+        try:
+            write_recipe(self.game, type_id, step, doc, path=target)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self.write_build()
+        return {"recipe": self.recipe(type_id, step), "build": self.build(),
+                "text": yamlio.dumps(doc)}
 
     def lock_loras(self) -> list[dict]:
         """The game-wide style lock's LoRAs, with the practice overlay in practice mode."""
@@ -1430,6 +1904,52 @@ class Backend:
     def overrides_for(self, subject_id: str, step: str) -> dict:
         return ((self._load(subject_id).get(UI_KEY) or {}).get("overrides") or {}).get(step) or {}
 
+    def run_words(self, subject_id: str, step: str, args: dict) -> tuple[str | None, str | None, bool]:
+        """The words a run will use: (prompt, negative, for_this_run).
+
+        A job may carry its own words — the run form's "For this run only"
+        scope (§7.4): each of the job's prompt/negative wins over the step's
+        saved adjustment for this run alone, the resolution guide-redraw's
+        per-facing words first used (its job's prompt was once silently
+        dropped for the composed words — issue #289). The step's saved
+        adjustments are only read here, never written: a per-run change
+        leaves them exactly as they were, so the next run speaks with the
+        step's words again. `for_this_run` says either word came from the
+        job, so the run's record can say the words were adjusted for this
+        run."""
+        over = self.overrides_for(subject_id, step)
+        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
+        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
+        own = bool(str(args.get("prompt") or "").strip() or str(args.get("negative") or "").strip())
+        return prompt, negative, own
+
+    def run_plan(self, subject_id: str, step: str, cmd: str) -> dict:
+        """The resolved run record for the pre-flight card (design §7.4): the
+        setup a run of this action on this step would actually use — the
+        workflow the driver's own choose() picks (a recipe may name its own
+        model, which the registry alone cannot know) and the size the recipe
+        declares, with the step's saved settings overriding per side. A pure
+        read: nothing is queued and nothing is written. When no workflow can
+        be chosen (not set up yet, no pick for the kind), the plan is null
+        and the card falls back to the registry's words."""
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        kind = (self.commands.get(cmd) or {}).get("workflow_kind")
+        if not kind:
+            return {"plan": None}
+        recipe = self.game.recipe(doc["type"], step) or {}
+        try:
+            w = runner.choose(self.game, kind, recipe_model=recipe.get("model"), host=self.host)
+            size = runner.recipe_size(recipe)
+        except Exception:
+            return {"plan": None}
+        settings = self.overrides_for(subject_id, step).get("settings") or {}
+        width = settings.get("width") or (size[0] if size else None)
+        height = settings.get("height") or (size[1] if size else None)
+        return {"plan": {"setup": w["label"], "model": (w.get("models") or {}).get("plain", ""),
+                         "workflow": w["id"], "width": width, "height": height}}
+
     def compile_chain(self, subject_id: str) -> dict:
         """S2's other half: the subject's chain as ONE ComfyUI workflow.
 
@@ -1815,9 +2335,15 @@ class Backend:
         if acted and Path(str(acted)).suffix.lower() in STILL_EXT and str(acted) not in paths:
             paths.append(str(acted))
         by_image: dict[str, dict] = {}
+        states: dict[str, str] = {}
         if job.subject:
             try:
-                by_image = {r.get("image"): r for r in self.reviews(self._load(job.subject))}
+                doc = self._load(job.subject)
+                by_image = {r.get("image"): r for r in self.reviews(doc)}
+                # Each picture's judgement state rides along (§7.13): the
+                # job screen counts what is left to judge from this, and
+                # asks its question only when the count reaches none.
+                states = {r.get("path"): r.get("state") for r in self.stills(doc)}
             except ApiError:
                 by_image = {}
         out = []
@@ -1827,7 +2353,7 @@ class Backend:
                 mtime = (self.root / path).stat().st_mtime
             except OSError:
                 mtime = 0
-            out.append({"path": path, "mtime": mtime,
+            out.append({"path": path, "mtime": mtime, "state": states.get(path) or "pending",
                         "checks": review.get("checks") or [],
                         "notProven": review.get("notProven") or [],
                         "clauses": review.get("clauses") or {}})
@@ -1932,8 +2458,17 @@ class Backend:
     def coverage(self) -> dict:
         doc = self.store.coverage()
         subjects = {r["id"] for r in self.store.list_subjects()}
+
+        def view(s: dict) -> dict:
+            # The state the Coverage page renders (§7.9): Sent once one
+            # made here has gone to the game; In progress while a subject
+            # stands in the slot; Empty until then.
+            state = "sent" if s["exported"] else "in_progress" if s["id"] in subjects else "empty"
+            return {**s, "subject": s["id"] in subjects, "state": state}
+
         return {"slots": doc["slots"], "open": doc["open"], "simulated": self.simulated,
-                "missing": [{**s, "subject": s["id"] in subjects} for s in doc["missing"]]}
+                "missing": [view(s) for s in doc["missing"]],
+                "all": [view(s) for s in doc["all"]]}
 
     # ---- jobs --------------------------------------------------------------------
     def precheck(self, cmd: str, subject_id: str | None, args: dict) -> None:
@@ -2297,6 +2832,10 @@ class Backend:
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        # The job's own words, when it carries any, win over the step's saved
+        # adjustments for this run only (§7.4); the panel's words stay the
+        # fallback behind both, as they were behind the step's.
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         panel, panel_words, layer = self._panel_for(job, doc, step, fields, args)
         kind = "edit" if job.cmd == "variant" else "still"
         count = 1
@@ -2360,7 +2899,7 @@ class Backend:
                 plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
                                   type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
                                   adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
-                                  prompt=over.get("prompt") or panel_words or None, negative=over.get("negative") or None, size=size,
+                                  prompt=run_prompt or panel_words or None, negative=run_negative, size=size,
                                   settings=over.get("settings"), store=self.store,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
@@ -2380,7 +2919,8 @@ class Backend:
                     note = self._palette_note(images[0], p, str(args.get("text") or ""))
                     if note:
                         job.emit("log", f"variant: {note}")
-                used.append(self._used_entry(plan, p, note=note or cast_note))
+                used.append(self._used_entry(plan, p, note=note or cast_note,
+                                             words="run" if for_this_run else None))
         job.check_cancel()
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
@@ -2388,7 +2928,8 @@ class Backend:
                                        extra={**({"panel": panel} if panel else {}),
                                               **({"layer": layer} if layer else {}),
                                               **({"view_for": str(view_row["id"])} if view_row is not None else {})} or None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used}
 
     def _variant_colour_change(self, job: Job, subject_id: str, doc: dict, step: str,
@@ -2475,7 +3016,7 @@ class Backend:
                 f"colour to change from and to (\"change the blue circle to a yellow "
                 f"circle\") lets DepthDriver make that change exactly")
 
-    def _used_entry(self, plan, path: Path, note: str | None = None) -> dict:
+    def _used_entry(self, plan, path: Path, note: str | None = None, words: str | None = None) -> dict:
         """One made thing's record in a job result: where it is, the seed and
         settings that actually reached the workflow — and the prompt the filled
         workflow actually held, read back from it at plan time, with the
@@ -2485,7 +3026,11 @@ class Backend:
         has no read-back; the composed words stand in for it there.)
         A `note` rides along when the run has something plain to say about
         how the picture was (or was not) made — the variant's exact colour
-        change, or a change that does not show."""
+        change, or a change that does not show. `words` names where the
+        run's words came from when that is worth saying on the picture's
+        own record: "run" when the job carried its own words (§7.4's
+        for-this-run scope), so provenance can say they were adjusted for
+        this run rather than for the step."""
         entry = {"path": self.rel(path), "seed": plan.used.get("seed"),
                  "settings": {k: v for k, v in plan.used.items() if k != "seed"},
                  "prompt": plan.sent.get("prompt", plan.composed.get("prompt")),
@@ -2493,6 +3038,8 @@ class Backend:
                  "workflow": plan.workflow.get("id")}
         if note:
             entry["note"] = note
+        if words:
+            entry["words"] = words
         return entry
 
     # ---- tiles (M6) -----------------------------------------------------------------
@@ -2519,6 +3066,7 @@ class Backend:
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", f"Making the {args.get('kind') or 'seamless'} tile", 20)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
@@ -2528,7 +3076,7 @@ class Backend:
         try:
             plan = runner.run(self.game, "tile", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                              prompt=run_prompt, negative=run_negative,
                               adjust=f"The material is {material}." if material else "",
                               settings=over.get("settings"), store=self.store,
                               cancelled=lambda: job.cancel_requested)
@@ -2554,10 +3102,11 @@ class Backend:
                  "seam": "a visible seam shows when it repeats"}
         job.emit("log", f"tile: saved {made.name}; seam check: {words.get(seam['verdict'], seam['verdict'])} "
                         f"(edge step {seam['worst']}x the usual step inside the picture)")
-        used = [self._used_entry(plan, p) for p in new]
+        used = [self._used_entry(plan, p, words="run" if for_this_run else None) for p in new]
         return {"ok": True, "outs": [self.rel(p) for p in new], "seam": seam,
                 "added": self.register(subject_id, new, job, extra={"material": material} if material else None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used}
 
     def _guide_redraw(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -2596,12 +3145,12 @@ class Backend:
         # One facing's words are per-run data, like the guide picture itself: a job
         # may carry its own prompt (a driver redrawing four facings sends four
         # different prompts), and those words win over the step's stored panel
-        # words, which stay the fallback. Before this was honoured, a job's prompt
-        # was silently dropped and the run fell back to the composed recipe words
-        # — no facing words, no background instruction — which is what failed the
-        # real-guide proof recorded on issue #289.
-        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
-        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
+        # words, which stay the fallback — the shared resolution in run_words.
+        # Before this was honoured, a job's prompt was silently dropped and the
+        # run fell back to the composed recipe words — no facing words, no
+        # background instruction — which is what failed the real-guide proof
+        # recorded on issue #289.
+        prompt, negative, _own = self.run_words(subject_id, step, args)
         # The facing the caller picked is spoken in the run's words: the guide
         # holds the geometry loosely, and a prompt that never names the viewpoint
         # lets the model draw its own favourite angle inside the guide's massing.
@@ -3705,13 +4254,14 @@ class Backend:
             raise ApiError(400, f"unknown refiner {refiner}")
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, _own = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Drawing the change on a whole-body picture", 25)
         try:
             plan = runner.run(self.game, "edit", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              images=[picture], adjust=text, prompt=over.get("prompt") or None,
-                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              images=[picture], adjust=text, prompt=run_prompt,
+                              negative=run_negative, settings=over.get("settings"),
                               store=self.store, cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
@@ -3940,24 +4490,26 @@ class Backend:
             raise ApiError(400, "say what it sounds like: write the description on the sheet, "
                                 "or give this cue one in the step's sounds table")
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Making the sound", 30)
         try:
             plan = runner.run(self.game, "audio", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              adjust=text, prompt=over.get("prompt") or None,
-                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              adjust=text, prompt=run_prompt,
+                              negative=run_negative, settings=over.get("settings"),
                               store=self.store, cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
         for warning in plan.warnings:
             job.emit("log", warning)
         made = Path(plan.dest)
-        used = self._used_entry(plan, made)
+        used = self._used_entry(plan, made, words="run" if for_this_run else None)
         job.emit("log", f"sound: saved {made.name} for the {cue} cue")
         return {"ok": True, "cue": cue, "outs": [self.rel(made)],
                 "added": self.register(subject_id, [made], job,
-                                       extras=[{"seed": used["seed"], "settings": used["settings"]}]),
+                                       extras=[{"seed": used["seed"], "settings": used["settings"],
+                                                **({"words": used["words"]} if used.get("words") else {})}]),
                 "used": [used]}
 
     def _pick_changed(self, doc: dict, args: dict, rows: list[dict], pool: list[dict]) -> dict:
@@ -4174,7 +4726,7 @@ class Backend:
                                if f.get("kind") in ("long", "text")
                                and isinstance(fields.get(f.get("key")), str)).strip()
         body = f"{description}, drawn as {strip_words}" if description else strip_words
-        user_prompt = over.get("prompt") or None
+        user_prompt, run_negative, _own = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", f"Drawing {count} frames from the key picture", 20)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
@@ -4184,7 +4736,7 @@ class Backend:
                               fields=fields, images=[key_path],
                               adjust=strip_words if user_prompt else "",
                               prompt=user_prompt or body,
-                              negative=over.get("negative") or None,
+                              negative=run_negative,
                               size=(fw * count, fh), settings=over.get("settings"), store=self.store,
                               cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:

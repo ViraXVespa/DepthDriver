@@ -109,8 +109,12 @@ def load_host(env: dict | None = None) -> dict:
     out["_path"] = str(path)
     out["_exists"] = path.is_file()
     if path.is_file():
-        with open(path, "rb") as fh:
-            doc = tomllib.load(fh)
+        # utf-8-sig: the host file is the user's own, and ordinary Windows
+        # editors (Notepad, PowerShell's Set-Content) write a byte-order
+        # mark into it. tomllib rejects a leading BOM ("Invalid statement
+        # (at line 1, column 1)"), which once broke every studio save that
+        # reads the name from this file (#579) — tolerate the mark.
+        doc = tomllib.loads(path.read_bytes().decode("utf-8-sig"))
         for section, values in doc.items():
             if isinstance(values, dict):
                 out.setdefault(section, {}).update(values)
@@ -130,6 +134,55 @@ def write_template(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():
         path.write_text(TEMPLATE, encoding="utf-8")
+    return path
+
+
+def update_host(path: Path, values: dict[tuple[str, str], object]) -> Path:
+    """Set (section, key) values in the host file, keeping its comments and
+    every other line. A missing file starts from the template; a missing key
+    is added at the end of its section; a missing section is appended. This is
+    the one writer `dd setup` (and later the Studio) uses to record a choice —
+    the file stays the user's, so nothing but the named values changes."""
+    if not path.exists():
+        write_template(path)
+    # utf-8-sig on the way in (see load_host): a BOM an outside editor left
+    # is dropped here, and the write below goes out without one — an update
+    # heals the file instead of carrying the mark forward (#579).
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    pending = dict(values)
+    section: str | None = None
+    out: list[str] = []
+
+    def flush_section() -> None:
+        for (sec, key), value in list(pending.items()):
+            if sec == section:
+                out.append(f"{key} = {_toml_value(value)}")
+                del pending[(sec, key)]
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            flush_section()
+            section = stripped[1:-1].strip()
+            out.append(line)
+            continue
+        key = stripped.split("=", 1)[0].strip() if "=" in stripped and not stripped.startswith("#") else None
+        if section is not None and key and (section, key) in pending:
+            comment = ""
+            if "  #" in line:
+                comment = "  #" + line.split("  #", 1)[1]
+            out.append(f"{key} = {_toml_value(pending.pop((section, key)))}{comment}")
+            continue
+        out.append(line)
+    flush_section()
+    for sec, key in list(pending):
+        if (sec, key) not in pending:
+            continue  # already written with its section above
+        out.append("")
+        out.append(f"[{sec}]")
+        section = sec
+        flush_section()
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
     return path
 
 
