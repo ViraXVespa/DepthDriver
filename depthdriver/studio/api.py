@@ -141,6 +141,10 @@ class Api:
         busy = self.jobs.busy_gpu()
         if busy is not None:
             status["doing"] = flow.action_labels().get(busy.cmd, busy.cmd)
+            # When the named work started, so the ticker's popout can
+            # say how long it has been running — a fact, not a label
+            # (issue #654).
+            status["doing_since"] = busy.created
         return {"comfy": status}
 
     def job(self, q: dict, body: dict, jid: str) -> dict:
