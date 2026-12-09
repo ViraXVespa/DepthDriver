@@ -92,6 +92,21 @@ def inverse_of(relations: dict, rel_id: str) -> str:
     return rel["inverse"] if rel else rel_id
 
 
+def is_symmetric(rel: dict | None) -> bool:
+    """Whether a declared relation names itself as its own inverse (`related`,
+    whose inverse is `related`): the link reads the same from both ends, so
+    there is only the one link, whichever side it was added from."""
+    return rel is not None and rel.get("inverse") == rel.get("id")
+
+
+def _link_between(links: list, rel_id: str, other_id: str) -> dict | None:
+    """The stored link with this relation to this subject, or None."""
+    for link in links:
+        if link.get("rel") == rel_id and link.get("id") == other_id:
+            return link
+    return None
+
+
 # ---- streams -----------------------------------------------------------------
 
 STREAMS_SCHEMA = "dd.streams/1"
@@ -555,6 +570,35 @@ def _check_props(rel: dict | None, props: dict) -> None:
             raise ValueError(f"link prop {key!r} wants yes or no (true or false)")
 
 
+def _parse_target(store: Store, target: str) -> tuple[str, str]:
+    """A link target as (type, id), refusing in plain words when it is not one."""
+    if not target or "/" not in target:
+        raise ValueError("say which subject the link points at, as type/id (for example item/wolf-pelt)")
+    target_type, _, target_id = target.partition("/")
+    if not target_type or not target_id:
+        raise ValueError("say which subject the link points at, as type/id (for example item/wolf-pelt)")
+    if target_type not in store.game.types:
+        raise ValueError(f"unknown type {target_type!r}")
+    return target_type, target_id
+
+
+def _symmetric_partners(store: Store, subject_id: str, rel_id: str) -> set[str]:
+    """Every subject a symmetric relation links this one to, from either side:
+    the targets of its own stored links, plus the subjects whose records hold
+    the link pointing back (the copy lives on whichever side added it)."""
+    partners: set[str] = set()
+    for entry in store.list_subjects():
+        doc = store.load(entry["id"])
+        for link in doc["links"]:
+            if link.get("rel") != rel_id:
+                continue
+            if entry["id"] == subject_id:
+                partners.add(link["id"])
+            elif link.get("id") == subject_id:
+                partners.add(entry["id"])
+    return partners
+
+
 def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
              target: str, props: dict | None = None, by: str | None = None) -> dict:
     """Link one subject to another. Stored once, on the `from` record.
@@ -563,17 +607,18 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     must be of a declared type, the `max` count is kept, and props must match
     the declared ones. Otherwise the link is untyped and any props go, as
     long as they are plain values. Adding the same link twice changes nothing.
+
+    A symmetric relation (its inverse is itself, like `related`) is the one
+    link from both sides: when the target's record already holds it pointing
+    back, adding it from this side is that same link — nothing more is
+    stored, so no mirrored copy is ever written for `dd migrate` to clean
+    up. Asking for it with different values than the stored link carries is
+    refused, the same as adding the same link twice with different values.
     """
     if not rel_id or not rel_id.strip():
         raise ValueError("say which relation to link with, for example drops")
     rel_id = rel_id.strip()
-    if not target or "/" not in target:
-        raise ValueError("say which subject to link to, as type/id (for example item/wolf-pelt)")
-    target_type, _, target_id = target.partition("/")
-    if not target_type or not target_id:
-        raise ValueError("say which subject to link to, as type/id (for example item/wolf-pelt)")
-    if target_type not in store.game.types:
-        raise ValueError(f"unknown type {target_type!r}")
+    target_type, target_id = _parse_target(store, target)
     doc = get(store, type_id, subject_id)
     other = store.load(target_id)
     if other["type"] != target_type:
@@ -585,10 +630,6 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
             raise ValueError(f"relation {rel_id!r} does not start from {type_id}")
         if target_type not in (rel.get("to") or []):
             raise ValueError(f"relation {rel_id!r} does not point at {target_type}")
-        if rel.get("max") is not None:
-            have = [l for l in doc["links"] if l.get("rel") == rel_id]
-            if len(have) >= int(rel["max"]):
-                raise ValueError(f"{subject_id} already has {rel['max']} {rel_id} link(s)")
     if props is not None and not isinstance(props, dict):
         raise ValueError("link props must be an object")
     props = dict(props or {})
@@ -596,11 +637,63 @@ def add_link(store: Store, type_id: str, subject_id: str, rel_id: str,
     link = {"rel": rel_id, "id": target_id, **props}
     if link in doc["links"]:
         return doc
-    if any(l.get("rel") == rel_id and l.get("id") == target_id for l in doc["links"]):
+    if _link_between(doc["links"], rel_id, target_id) is not None:
         raise ValueError(f"{subject_id} already links {rel_id} to {target_id} (with different values)")
+    if is_symmetric(rel):
+        back = _link_between(other["links"], rel_id, subject_id)
+        if back is not None:
+            if _props_of(back) == props:
+                return doc  # the pair is already linked; the one stored copy is the link
+            raise ValueError(f"{subject_id} already links {rel_id} to {target_id} (with different values)")
+    if rel is not None and rel.get("max") is not None:
+        if is_symmetric(rel):
+            have = len(_symmetric_partners(store, subject_id, rel_id))
+        else:
+            have = len([l for l in doc["links"] if l.get("rel") == rel_id])
+        if have >= int(rel["max"]):
+            raise ValueError(f"{subject_id} already has {rel['max']} {rel_id} link(s)")
     doc["links"].append(link)
     _sign(doc, by)
     return store.save(doc, propagate=False)
+
+
+def remove_link(store: Store, type_id: str, subject_id: str, rel_id: str,
+                target: str, by: str | None = None) -> dict:
+    """Remove the link between two subjects, from whichever side it is named.
+
+    The link is stored once, so removing it clears both sides' reading of
+    it. A record pair that still holds a mirrored copy (written before the
+    data layer, or by adding a symmetric relation from both sides before
+    the second add became the same link) loses the copy too, so the pair
+    ends unlinked, not half-linked — unless both copies carry values, which
+    makes them two links, not a copy: then only this side's link is removed.
+    Refuses in plain words when the pair holds no such link.
+    """
+    if not rel_id or not rel_id.strip():
+        raise ValueError("say which relation to unlink, for example drops")
+    rel_id = rel_id.strip()
+    target_type, target_id = _parse_target(store, target)
+    doc = get(store, type_id, subject_id)
+    other = store.load(target_id)
+    if other["type"] != target_type:
+        raise ValueError(f"{target_id} is a {other['type']}, not a {target_type}")
+    own = _link_between(doc["links"], rel_id, target_id)
+    back = _link_between(other["links"], rel_id, subject_id) if target_id != subject_id else None
+    if own is None and back is None:
+        raise ValueError(f"{subject_id} does not link {rel_id} to {target_id}")
+    both_propped = (own is not None and back is not None
+                    and bool(_props_of(own)) and bool(_props_of(back)))
+    if own is not None:
+        doc["links"] = [l for l in doc["links"]
+                        if not (l.get("rel") == rel_id and l.get("id") == target_id)]
+        _sign(doc, by)
+        store.save(doc, propagate=False)
+    if back is not None and not both_propped:
+        other["links"] = [l for l in other["links"]
+                          if not (l.get("rel") == rel_id and l.get("id") == subject_id)]
+        _sign(other, by)
+        store.save(other, propagate=False)
+    return doc
 
 
 def graph(store: Store, type_id: str, subject_id: str) -> dict:
@@ -608,6 +701,13 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
 
     Links in are shown under the inverse relation when the game declares one
     (a `drops` link in reads as `dropped_by`); otherwise under the same name.
+
+    A relation that names itself in both directions (a declared symmetric
+    relation, or any link in a game that declares none) states the one link
+    from both sides: when this record already holds it pointing out, a copy
+    stored on the other record — a mirrored copy left from before the data
+    layer — is not a second neighbour, and is not shown twice. Two links
+    that both carry values are two links, not a copy, and both are shown.
     """
     doc = get(store, type_id, subject_id)
     relations = load_relations(store.game)
@@ -633,7 +733,12 @@ def graph(store: Store, type_id: str, subject_id: str) -> dict:
         other = store.load(entry["id"])
         for link in other["links"]:
             if link.get("id") == subject_id:
-                add(inverse_of(relations, link["rel"]), entry["id"], "in", link)
+                shown = inverse_of(relations, link["rel"])
+                if shown == link["rel"]:
+                    mine = _link_between(doc["links"], link["rel"], entry["id"])
+                    if mine is not None and not (_props_of(mine) and _props_of(link)):
+                        continue  # the same link, already shown pointing out
+                add(shown, entry["id"], "in", link)
     neighbours.sort(key=lambda n: (n["direction"], n["rel"], n["id"]))
     return {"subject": row(doc), "neighbours": neighbours}
 
