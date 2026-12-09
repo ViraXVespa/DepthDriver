@@ -2301,7 +2301,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly twelve times since, deliberately, and
+    The pins have moved exactly thirteen times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2479,6 +2479,21 @@ class TerritoryCaseTests(unittest.TestCase):
     and are owed one re-run under the new ask. The old values are
     kept below as PRE_752_ACTION_FINGERPRINTS so that read is
     pinned too.
+
+    The thirteenth move is the same five cases' as the eleventh,
+    and it is the type template that moved again: the starter's
+    shape assumptions (issue #724, from the Stankyverse setup
+    audit — a portrait crop offering only head/bust for a truck
+    subject, a walk clip hard-required of subjects that roll or
+    fly, town-RPG npc roles). The character type file these cases
+    run through gained `full` as a portrait crop and lost the
+    clips field's `must: [walk]`; the boss, enemy and sub-boss
+    files lost the same requirement and the npc file gained
+    roles, but no baseline action case runs through them, so no
+    other baseline fingerprint moved. The entries the laptop
+    holds under the old fingerprints read stale and are owed one
+    re-run under the new template. The old values are kept below
+    as PRE_724_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2580,7 +2595,9 @@ class TerritoryCaseTests(unittest.TestCase):
     # which landed on the same two recipe files and are pinned here
     # as the one merged derivation; the five body-family cases were
     # re-recorded again for the #721 starter facets, which landed on
-    # the character type file those cases run through): an entry the
+    # the character type file those cases run through; the five were
+    # re-recorded once more for the #724 shape-neutral starter, which
+    # landed on the same character type file): an entry the
     # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
@@ -2588,13 +2605,13 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:variant': 'fef51af37c72a56c',
         'action:tile': 'c32a081f309fe14c',
         'action:wang': '04694a4c96c67079',
-        'action:body': '35f4ab3b2f330d6b',
+        'action:body': '53af09781569f767',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
-        'action:smooth': '6e0ccb02c1b17af1',
+        'action:smooth': 'a8a11c2713024a9a',
         'action:flatanim': '7c8435777259ec7f',
-        'action:cutout': '9e6f4fbe3619498d',
-        'action:i2v': 'c690eceb4d385931',
+        'action:cutout': '91278b32d7336349',
+        'action:i2v': '6e46582fdbeb7f7d',
         'action:pixel': '917a783d32816f01',
         'action:frame': 'ae53be365f4768e8',
         'action:majority-vote': '60851d30f7364031',
@@ -2606,7 +2623,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:normal-map': '1a4b7afeae5e5fa3',
         'action:material-maps': 'a4a9120f36d09527',
         'action:correct': '078f50b4466bae88',
-        'action:proportion': '7677cba0571d5869',
+        'action:proportion': '05841df07e3df2cf',
     }
 
     # The fingerprint action:i2v carried until the #464 fix removed its
@@ -2719,6 +2736,21 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_752_ACTION_FINGERPRINTS = {
         'action:tile': 'd99a3a1087a9c4f6',
         'action:wang': '889d5c9175ca41ef',
+    }
+
+    # The fingerprints the five body-family action cases carried
+    # until the #724 fix made the starter's declarations
+    # shape-neutral: the character type file these cases run through
+    # gained `full` as a portrait crop and lost the clips field's
+    # walk requirement. Entries the laptop recorded under one of
+    # these read stale under the new derivation and are owed one
+    # re-run under the new template (see the class docstring).
+    PRE_724_ACTION_FINGERPRINTS = {
+        'action:body': '35f4ab3b2f330d6b',
+        'action:smooth': '6e0ccb02c1b17af1',
+        'action:cutout': '9e6f4fbe3619498d',
+        'action:i2v': 'c690eceb4d385931',
+        'action:proportion': '7677cba0571d5869',
     }
 
     def setUp(self):
@@ -2924,6 +2956,22 @@ class TerritoryCaseTests(unittest.TestCase):
         is owed one re-run under the new ask rather than the old
         state standing."""
         old = self.PRE_752_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_724_shape_neutral_starter_read_stale(self):
+        """The same designed read for the thirteenth move: entries the
+        laptop recorded for the five body-family action cases under
+        their pre-#724 fingerprints — runs through the character type
+        whose portrait crop offered only head/bust and whose clips
+        hard-required walk — read stale under the new derivation, so
+        each case is owed one re-run under the shape-neutral template
+        rather than the old state standing."""
+        old = self.PRE_724_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])

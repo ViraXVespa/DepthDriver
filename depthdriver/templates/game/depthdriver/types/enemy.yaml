@@ -138,8 +138,6 @@ steps:
     - attack
     - death
     required: true
-    must:
-    - walk
   - use: directions
   - use: rules
   - key: direction

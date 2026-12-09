@@ -1,0 +1,384 @@
+"""Reference pools: the record block, the families, the verbs, the tree, the sweep.
+
+The minigame's types (hero, slime, coin, lore) are not starter types, so the
+shipped plan for them is the two `all` families — identity and detail. The
+expressions family is exercised through a game file, which is also how the
+two-tier family loading is tested.
+"""
+import unittest
+from pathlib import Path
+
+from depthdriver.config.load import load_game
+from depthdriver.core.check import run_check
+from depthdriver.core.store import Layout, Store
+from depthdriver.data import (add_ref, load_families, place_ref, ref_pool_notes,
+                              ref_pool_problems, ref_tree, remove_ref, seed_ref)
+from tests.helpers import cleanup, fresh_game
+
+PIC = b"a picture, honestly"
+
+
+class RefsBase(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.outside = self.root.parent / "outside"
+        self.outside.mkdir()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def pic(self, name: str, body: bytes = PIC) -> Path:
+        path = self.outside / name
+        path.write_bytes(body)
+        return path
+
+    def pool(self):
+        return self.store.load("hero")["refs"]["pool"]
+
+
+class RecordShape(RefsBase):
+    def test_new_records_start_with_an_empty_pool(self):
+        refs = self.store.load("hero")["refs"]
+        self.assertEqual(refs, {"pool": [], "ref_rules": [], "slots": [], "sample": None})
+
+    def test_a_record_written_before_refs_heals_on_load(self):
+        doc = self.store.load("hero")
+        del doc["refs"]
+        self.store.save(doc, propagate=False)
+        self.assertEqual(self.store.load("hero")["refs"]["pool"], [])
+
+    def test_a_pool_entry_without_a_path_is_refused(self):
+        doc = self.store.load("hero")
+        doc["refs"]["pool"] = [{"family": "identity"}]
+        with self.assertRaisesRegex(ValueError, "needs a path"):
+            self.store.save(doc, propagate=False)
+
+
+class Families(RefsBase):
+    def test_the_shipped_plan_for_a_made_up_type_is_identity_and_detail(self):
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual([f["id"] for f in tree["families"]], ["identity", "detail"])
+
+    def test_a_game_family_plans_for_its_own_types(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: moods\n  label: Moods\n  types: [hero]\n"
+            "  slots:\n  - {id: calm, label: Calm, words: 'calm'}\n", encoding="utf-8")
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertEqual([f["id"] for f in tree["families"]], ["identity", "detail", "moods"])
+
+    def test_a_game_family_replaces_a_shipped_one_whole(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: identity\n  label: Looks\n  types: all\n"
+            "  slots:\n  - {id: main, label: Main view, core: true, words: 'the main view'}\n",
+            encoding="utf-8")
+        fam = [f for f in load_families(self.game)["families"] if f["id"] == "identity"][0]
+        self.assertEqual(fam["label"], "Looks")
+        self.assertEqual([s["id"] for s in fam["slots"]], ["main"])
+
+    def test_a_game_family_naming_an_unknown_type_is_refused(self):
+        (self.game.content).mkdir(exist_ok=True)
+        (self.game.content / "ref-families.yaml").write_text(
+            "schema: dd.ref-families/1\nfamilies:\n"
+            "- id: moods\n  label: Moods\n  types: [dragon]\n"
+            "  slots:\n  - {id: calm, label: Calm}\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unknown type 'dragon'"):
+            load_families(self.game)
+
+
+class Verbs(RefsBase):
+    def test_add_copies_the_picture_into_the_pool_folder(self):
+        doc = add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        entry = doc["refs"]["pool"][0]
+        self.assertEqual(entry["path"], "subjects/hero/hero/pool/sheet.png")
+        self.assertEqual(entry["source"], "provided")
+        self.assertEqual((self.game.content / entry["path"]).read_bytes(), PIC)
+
+    def test_add_a_picture_already_in_the_subject_folder_names_it_in_place(self):
+        folder = self.game.content / "subjects" / "hero" / "hero"
+        folder.mkdir(parents=True)
+        kept = folder / "face.png"
+        kept.write_bytes(PIC)
+        doc = add_ref(self.store, "hero", "hero", kept, source_kind="kept")
+        self.assertEqual(doc["refs"]["pool"][0]["path"], "subjects/hero/hero/face.png")
+        self.assertFalse((folder / "pool").exists())
+
+    def test_adding_the_same_picture_twice_changes_nothing(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"), "identity", "front")
+        self.assertEqual(len(self.pool()), 1)
+
+    def test_adding_a_pooled_picture_at_a_new_place_refuses_and_points_at_place(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"), "identity", "front")
+        with self.assertRaisesRegex(ValueError, "place it instead"):
+            add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+
+    def test_two_different_pictures_with_one_name_both_land(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png", b"one"))
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png", b"two"))
+        self.assertEqual([e["path"] for e in self.pool()],
+                         ["subjects/hero/hero/pool/sheet.png",
+                          "subjects/hero/hero/pool/sheet-2.png"])
+
+    def test_add_refuses_what_is_not_a_picture(self):
+        with self.assertRaisesRegex(ValueError, "references are pictures"):
+            add_ref(self.store, "hero", "hero", self.pic("notes.txt"))
+
+    def test_add_refuses_a_missing_file(self):
+        with self.assertRaisesRegex(ValueError, "no picture at"):
+            add_ref(self.store, "hero", "hero", self.outside / "gone.png")
+
+    def test_placement_must_be_a_real_slot_of_the_plan(self):
+        with self.assertRaisesRegex(ValueError, "does not plan for a hero"):
+            add_ref(self.store, "hero", "hero", self.pic("a.png"), "expressions", "happy")
+        with self.assertRaisesRegex(ValueError, "has no slot 'top'"):
+            add_ref(self.store, "hero", "hero", self.pic("a.png"), "identity", "top")
+        with self.assertRaisesRegex(ValueError, "no reference family 'moods'"):
+            add_ref(self.store, "hero", "hero", self.pic("a.png"), "moods", "calm")
+
+    def test_place_moves_an_entry_and_back(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        place_ref(self.store, "hero", "hero", "sheet.png", "identity", "side")
+        entry = self.pool()[0]
+        self.assertEqual((entry["family"], entry["slot"]), ("identity", "side"))
+        place_ref(self.store, "hero", "hero", "subjects/hero/hero/pool/sheet.png")
+        self.assertNotIn("family", self.pool()[0])
+
+    def test_place_refuses_a_name_the_pool_does_not_hold(self):
+        with self.assertRaisesRegex(ValueError, "no ref 'nope.png'"):
+            place_ref(self.store, "hero", "hero", "nope.png", "identity", "front")
+
+    def test_remove_takes_a_pool_copy_with_it_but_keeps_subject_art(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        copied = self.game.content / "subjects/hero/hero/pool/sheet.png"
+        self.assertTrue(copied.is_file())
+        remove_ref(self.store, "hero", "hero", "sheet.png")
+        self.assertEqual(self.pool(), [])
+        self.assertFalse(copied.exists())
+        folder = self.game.content / "subjects" / "hero" / "hero"
+        kept = folder / "face.png"
+        kept.write_bytes(PIC)
+        add_ref(self.store, "hero", "hero", kept, source_kind="kept")
+        remove_ref(self.store, "hero", "hero", "face.png")
+        self.assertTrue(kept.is_file())
+
+    def test_seed_names_the_sample_and_files_it_under_identity(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"))
+        doc = seed_ref(self.store, "hero", "hero", "sheet.png")
+        self.assertEqual(doc["refs"]["sample"], "subjects/hero/hero/pool/sheet.png")
+        entry = doc["refs"]["pool"][0]
+        self.assertEqual((entry["family"], entry["slot"]), ("identity", "front"))
+
+    def test_seed_keeps_a_placed_samples_place_and_removing_it_clears_the_sample(self):
+        add_ref(self.store, "hero", "hero", self.pic("sheet.png"), "identity", "side")
+        doc = seed_ref(self.store, "hero", "hero", "sheet.png")
+        self.assertEqual(doc["refs"]["pool"][0]["slot"], "side")
+        doc = remove_ref(self.store, "hero", "hero", "sheet.png")
+        self.assertIsNone(doc["refs"]["sample"])
+
+
+class Tree(RefsBase):
+    def test_slot_states_come_from_the_plan_and_the_pool(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        add_ref(self.store, "hero", "hero", self.pic("loose.png"))
+        tree = ref_tree(self.store, "hero", "hero")
+        identity = tree["families"][0]
+        states = {s["id"]: s["state"] for s in identity["slots"]}
+        self.assertEqual(states, {"front": "filled", "side": "gap", "back": "proposed",
+                                  "three-quarter": "proposed"})
+        self.assertEqual([e["path"] for e in tree["loose"]],
+                         ["subjects/hero/hero/pool/loose.png"])
+        self.assertEqual(tree["counts"], {"pool": 2, "filled": 1, "gaps": 1, "proposed": 7})
+
+    def test_an_entry_says_whether_its_file_is_there(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        (self.game.content / "subjects/hero/hero/pool/front.png").unlink()
+        tree = ref_tree(self.store, "hero", "hero")
+        self.assertFalse(tree["pool"][0]["exists"])
+
+
+class Sweep(RefsBase):
+    def test_a_missing_pool_file_is_a_problem(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        (self.game.content / "subjects/hero/hero/pool/front.png").unlink()
+        problems = ref_pool_problems(self.store)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("names a file that is not there", problems[0])
+
+    def test_an_unnamed_picture_in_the_pool_folder_is_a_note(self):
+        pool_dir = self.game.content / "subjects" / "hero" / "hero" / "pool"
+        pool_dir.mkdir(parents=True)
+        (pool_dir / "stray.png").write_bytes(PIC)
+        notes = ref_pool_notes(self.store)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("no ref names it", notes[0])
+
+    def test_check_reports_the_pool_sweep(self):
+        add_ref(self.store, "hero", "hero", self.pic("front.png"), "identity", "front")
+        (self.game.content / "subjects/hero/hero/pool/front.png").unlink()
+        texts = [e["text"] for e in run_check(self.game)["entries"] if e["kind"] == "problem"]
+        self.assertTrue(any("ref subjects/hero/hero/pool/front.png" in t for t in texts), texts)
+
+
+def run(*argv):
+    import io
+    from contextlib import redirect_stdout
+
+    from depthdriver.cli.main import main
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = main(list(argv))
+    return code, out.getvalue()
+
+
+class Cli(RefsBase):
+    def test_the_whole_hand_flow_from_the_command_line(self):
+        pic = self.pic("sheet.png")
+        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero", str(pic),
+                        "--family", "identity", "--slot", "front")
+        self.assertEqual(code, 0, out)
+        self.assertIn("subjects/hero/hero/pool/sheet.png", out)
+        code, out = run("data", "refs-seed", "--game", str(self.root), "hero/hero", "sheet.png")
+        self.assertEqual(code, 0, out)
+        code, out = run("data", "refs", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Front: sheet.png", out)
+        self.assertIn("Side: gap", out)
+        code, out = run("data", "refs-place", "--game", str(self.root), "hero/hero", "sheet.png")
+        self.assertEqual(code, 0, out)
+        self.assertIn("loose pool", out)
+        code, out = run("data", "refs-remove", "--game", str(self.root), "hero/hero", "sheet.png")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.pool(), [])
+
+    def test_a_refusal_prints_plain_words_and_exits_1(self):
+        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
+                        str(self.outside / "gone.png"))
+        self.assertEqual(code, 1)
+        self.assertIn("no picture at", out)
+
+
+class Mcp(RefsBase):
+    def call(self, name, args=None, write=False):
+        import io
+        import json
+
+        from depthdriver.mcp.server import serve
+        from depthdriver.studio.backend import Backend
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(Backend(self.game), write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_refs_reads_the_tree_and_writes_need_write_mode(self):
+        tree = self.call("refs", {"type": "hero", "id": "hero"})
+        self.assertEqual([f["id"] for f in tree["families"]], ["identity", "detail"])
+        refused = self.call("refs_add", {"type": "hero", "id": "hero",
+                                         "file": str(self.pic("sheet.png"))})
+        self.assertTrue(refused.get("isError"), refused)
+        self.assertEqual(self.pool(), [])
+        doc = self.call("refs_add", {"type": "hero", "id": "hero",
+                                     "file": str(self.pic("sheet.png")),
+                                     "family": "identity", "slot": "front"}, write=True)
+        self.assertEqual(doc["refs"]["pool"][0]["path"], "subjects/hero/hero/pool/sheet.png")
+        doc = self.call("refs_seed", {"type": "hero", "id": "hero", "name": "sheet.png"}, write=True)
+        self.assertEqual(doc["refs"]["sample"], "subjects/hero/hero/pool/sheet.png")
+        doc = self.call("refs_remove", {"type": "hero", "id": "hero", "name": "sheet.png"}, write=True)
+        self.assertEqual(doc["refs"]["pool"], [])
+
+
+class Studio(RefsBase):
+    def backend(self):
+        from depthdriver.studio.backend import Backend
+        return Backend(self.game)
+
+    def test_the_subject_payload_carries_the_tree(self):
+        payload = self.backend().show("hero")
+        self.assertEqual([f["id"] for f in payload["refs"]["families"]], ["identity", "detail"])
+        self.assertEqual(payload["refs"]["counts"]["pool"], 0)
+
+    def test_an_upload_joins_the_pool_placed_and_the_scratch_is_gone(self):
+        import base64
+
+        b = self.backend()
+        body = {"filename": "sheet.png", "data": base64.b64encode(PIC).decode(),
+                "family": "identity", "slot": "front"}
+        payload = b.refs_add_upload("hero", body)
+        identity = payload["refs"]["families"][0]
+        front = identity["slots"][0]
+        self.assertEqual(front["state"], "filled")
+        entry = front["entries"][0]
+        self.assertEqual(entry["source"], "provided")
+        self.assertTrue(entry["file"].endswith("subjects/hero/hero/pool/sheet.png"))
+        self.assertFalse((b.wip() / "ref-upload" / "hero" / "sheet.png").exists())
+
+    def test_a_kept_picture_is_offered_and_joins_where_it_sits(self):
+        folder = self.game.content / "subjects" / "hero" / "hero"
+        folder.mkdir(parents=True)
+        (folder / "face.png").write_bytes(PIC)
+        b = self.backend()
+        payload = b.show("hero")
+        self.assertEqual([a["name"] for a in payload["refs"]["addable"]], ["face.png"])
+        payload = b.refs_add_kept("hero", {"path": payload["refs"]["addable"][0]["path"]})
+        self.assertEqual(payload["refs"]["pool"][0]["source"], "kept")
+        self.assertEqual(payload["refs"]["addable"], [])
+
+    def test_seed_place_remove_through_the_backend(self):
+        import base64
+
+        b = self.backend()
+        b.refs_add_upload("hero", {"filename": "sheet.png",
+                                   "data": base64.b64encode(PIC).decode()})
+        payload = b.refs_seed("hero", {"name": "sheet.png"})
+        self.assertEqual(payload["refs"]["sample"], "subjects/hero/hero/pool/sheet.png")
+        payload = b.refs_place("hero", {"name": "sheet.png"})
+        self.assertEqual(payload["refs"]["loose"][0]["path"],
+                         "subjects/hero/hero/pool/sheet.png")
+        payload = b.refs_remove("hero", {"name": "sheet.png"})
+        self.assertEqual(payload["refs"]["pool"], [])
+        self.assertIsNone(payload["refs"]["sample"])
+
+    def test_practice_mode_display_paths_point_at_the_simulated_folder(self):
+        import base64
+
+        from depthdriver.studio.sim import SimBackend
+        sim = SimBackend(self.game)
+        sim.store.create("hero", "Hero", "hero")
+        payload = sim.refs_add_upload("hero", {"filename": "sheet.png",
+                                               "data": base64.b64encode(PIC).decode(),
+                                               "family": "identity", "slot": "front"})
+        entry = payload["refs"]["families"][0]["slots"][0]["entries"][0]
+        self.assertTrue(entry["exists"])
+        self.assertIn("_sim", entry["file"])
+        self.assertTrue((self.root / entry["file"]).is_file())
+
+    def test_the_routes_answer(self):
+        import base64
+
+        from depthdriver.studio.server import make_api
+        api = make_api(self.game, False)
+        status, payload = api.handle("POST", "/api/studio/subjects/hero/refs/upload",
+                                     {"filename": "sheet.png",
+                                      "data": base64.b64encode(PIC).decode(),
+                                      "family": "identity", "slot": "front"})
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["refs"]["counts"]["filled"], 1)
+        status, payload = api.handle("POST", "/api/studio/subjects/hero/refs/place",
+                                     {"name": "sheet.png", "family": "expressions", "slot": "happy"})
+        self.assertEqual(status, 400)
+        self.assertIn("does not plan for a hero", payload["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

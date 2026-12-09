@@ -119,8 +119,6 @@ steps:
     - attack
     - death
     required: true
-    must:
-    - walk
   - use: directions
   actions:
   - keyframes

@@ -257,6 +257,88 @@ class StarterFacets(unittest.TestCase):
             cleanup(game)
 
 
+class StarterShapes(unittest.TestCase):
+    # #724: the starter's declarations presumed a walking town-RPG
+    # person — the character portrait crop offered only head/bust (the
+    # Stankyverse audit's truck subject had to crop its portrait to
+    # its cab), the animation clips fields hard-required a walk clip,
+    # and the npc role list stopped at the town set (the audit's cast
+    # needed dispatcher, officer and roommate, hand-added). The
+    # declarations below are the shape-neutral starter these tests pin.
+
+    def template_game(self):
+        game = fresh_game(TEMPLATE)
+        cfg = game / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "T"))
+        return game
+
+    def test_character_portrait_crop_offers_the_whole_subject(self):
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            self.assertEqual(g.problems, [])
+            portrait = g.step_spec("character", "portrait")
+            crop = next(f for f in portrait["fields"] if f["key"] == "crop")
+            self.assertEqual(crop["options"], ["head", "bust", "full"])
+        finally:
+            cleanup(game)
+
+    def test_no_starter_clips_field_hard_requires_a_clip(self):
+        # Walk stays in the clip defaults — a subject that walks gets
+        # it seeded — but no starter type may demand it of every
+        # subject: enemy and sub-boss declare per-subject movement
+        # (walk / hop / fly / float) in their own behaviour steps, a
+        # character may be a vehicle, and the npc clips field never
+        # carried a requirement. A `must` on any clips field puts the
+        # presumption back, so the pin covers every starter type.
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            offenders = []
+            for t in g.type_ids():
+                for step in g.steps(t):
+                    for f in g.step_spec(t, step)["fields"]:
+                        if f.get("key") == "clips" and f.get("must"):
+                            offenders.append((t, step, f["must"]))
+            self.assertEqual(offenders, [])
+        finally:
+            cleanup(game)
+
+    def test_npc_roles_cover_the_audit_cast(self):
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            details = g.step_spec("npc", "details")
+            role = next(f for f in details["fields"] if f["key"] == "role")
+            self.assertEqual(role["options"],
+                             ["vendor", "quest giver", "townsperson", "guard",
+                              "dispatcher", "officer", "roommate"])
+        finally:
+            cleanup(game)
+
+    def test_a_character_that_does_not_walk_finishes_its_animation_step(self):
+        # The audit's truck, end to end on the data layer: its portrait
+        # crop is the whole vehicle, and its animation step is complete
+        # with no walk clip in sight — it rolls.
+        from depthdriver.core import flow
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import set_field
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            store = Store(g, Layout.real(g))
+            store.create("character", "Truck", "truck")
+            set_field(store, "character", "truck", "sections.portrait.crop", "full")
+            set_field(store, "character", "truck", "sections.animation.clips", ["idle"])
+            back = store.load("truck")
+            self.assertEqual(back["sections"]["portrait"]["data"]["crop"], "full")
+            self.assertEqual(back["sections"]["animation"]["data"]["clips"], ["idle"])
+            row = next(r for r in flow.plan(g, "character") if r["id"] == "animation")
+            self.assertEqual(flow.missing_fields(row["fields"], {"clips": ["idle"]}), [])
+        finally:
+            cleanup(game)
+
+
 class StarterOptionalStats(unittest.TestCase):
     # #725: the boss/enemy/sub-boss stats steps and the equipment stats
     # step declared their numbers required, so a narrative subject — a
