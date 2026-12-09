@@ -211,7 +211,7 @@ mostly prose in `design/`.
   checked against the field the step declares with the same validation a facet field goes through;
   anything that does not fit is refused in plain words and nothing is written. The MCP `set` tool takes
   the same path.
-- **Named datastreams, left out of a read by name (shipped, slice 1).** A game may declare streams in
+- **Named datastreams, left out of a read by name (shipped).** A game may declare streams in
   `depthdriver/streams.yaml` (`dd.streams/1`): each stream names the homes its data lives in, per subject
   type — a whole step section (`sections.<step>`), a whole facet (`facets.<facet>`), one facet field
   (`facets.<facet>.<field>`), the links, or the prompts; the key `all` covers every type and a type's own
@@ -226,6 +226,17 @@ mostly prose in `design/`.
   sweeps, migration and both exports always read whole records and take no exclusion. An unknown stream
   name, and any exclusion in a game that declares no streams, refuse in plain words — a block that
   silently did nothing would fake an ablation result.
+- **Generation honours the same switch (shipped, the pipeline slice).** A run may name streams to
+  leave out of the subject it reads: the studio's generation jobs take an `exclude_streams` arg,
+  `dd run` takes `--exclude-streams`, and the run driver's `plan()` takes `exclude_streams`. The
+  exclusion is per run, never a store mode: the record each caller picks the step's fields from is
+  projected first, and the tag pool the driver pulls is built from the projected record (a left-out
+  stream that homes the links takes the neighbour tags with it). An exclusion the run cannot
+  honour — an unknown stream, a game with no streams, no subject record to read — refuses the run
+  rather than quietly running whole. The run's record carries `streams_excluded` beside the prompt
+  (the plan, the studio's used entries, the smoke ledger's request), and the plan's warnings say
+  in plain words that the run read its subject with streams missing: an ablated run's output looks
+  exactly like a whole one, so the record is the only place the ablation can be attributed.
 - **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
   all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
   enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a

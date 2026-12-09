@@ -85,6 +85,9 @@ class Plan:
     used: dict = field(default_factory=dict)  # the settings that actually reached the workflow
     sent: dict = field(default_factory=dict)  # the prepared values read back out of the filled workflow
     warnings: list[str] = field(default_factory=list)  # plain-words notices for the caller; never blocks
+    streams_excluded: list[str] = field(default_factory=list)  # streams this run left out of the
+    # subject it read (issue #744): the ablation's name, carried beside the prompt in every
+    # record the plan feeds. Empty means the run read the subject whole.
 
 
 def size_warning(w: dict, values: dict) -> str | None:
@@ -201,7 +204,7 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
          passes: tuple[str, ...] | None = None, seconds: float | None = None, size: tuple[int, int] | None = None,
          settings: dict | None = None, host: dict | None = None, names: dict[Path, str] | None = None,
-         store=None, solo: bool = False) -> Plan:
+         store=None, solo: bool = False, exclude_streams: list[str] | None = None) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
 
@@ -212,7 +215,16 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     `settings` is the adjust panel's numeric settings (seed, steps, strength, width, height). Each one
     becomes the matching DD:<key> value, so it only reaches a workflow that takes that input; a
     workflow that does not take it is left alone. An explicit `seed` wins over a settings seed, and
-    settings width/height replace the matching side of `size`, keeping the other side."""
+    settings width/height replace the matching side of `size`, keeping the other side.
+
+    `exclude_streams` names datastreams (the game's `streams.yaml`) this run leaves out of the
+    subject it reads — an ablation. It is a per-run parameter only, never a store mode: the tag
+    pool this plan pulls is built from the projected record, the caller's `fields` are the
+    caller's own projection to make (the studio projects the record it picks them from), and
+    the plan carries the names in `streams_excluded` beside the prompt, with a plain-words
+    warning, so a run made from a partial subject can never pass as a whole one silently. An
+    exclusion the run cannot honour — an unknown stream, a game that declares no streams, or
+    no store/subject to read — refuses, rather than quietly running whole."""
     if subject and game.protected(subject, kind):
         raise RunError(f"{subject} is protected from {kind}")
     settings = dict(settings or {})
@@ -229,14 +241,24 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
     # Tag-pool names in the recipe expand from the subject's pool; the caller that knows
     # where the records live (real or practice) passes its store. No store, no subject, or
     # a subject the store does not hold means no pool, and the names expand to nothing.
+    # An exclusion in force changes the bargain: the pool is pulled through the projection,
+    # and a pull that refuses (an unknown stream, a game with no streams declared) refuses
+    # the run — an ablation that cannot be honoured must never silently run whole.
+    exclude = [str(name).strip() for name in exclude_streams or [] if str(name).strip()]
+    if exclude and (store is None or not subject):
+        raise RunError(f"this run leaves out the {', '.join(exclude)} stream(s), but it was given "
+                       "no subject record to leave them out of — pass the store and subject the "
+                       "run is for, or drop the exclusion")
     pool, known_rels = None, None
     if store is not None and subject:
         from depthdriver.data import known_relations, tag_pool
 
         try:
-            pool = tag_pool(store, type_id, subject)["tags"]
+            pool = tag_pool(store, type_id, subject, exclude=exclude or None)["tags"]
             known_rels = known_relations(game)
-        except ValueError:
+        except ValueError as exc:
+            if exclude:
+                raise RunError(str(exc)) from None
             pool, known_rels = None, None
     try:
         composed = compose(game, type_id, step, kind=w["kind"], fields=fields, field_keys=field_keys,
@@ -359,8 +381,18 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         uploads = uploads + [Path(mesh)]
     if mask is not None and "mask" in have:
         uploads = uploads + [Path(mask)]
+    notes: list[str] = []
+    if exclude:
+        # Said in plain words wherever the plan's warnings are shown (the studio
+        # job log, the CLI's stderr): this run read its subject with streams
+        # missing, and only the records can tell — the output cannot.
+        notes.append(f"This run leaves out the {', '.join(exclude)} stream(s) of {subject}: "
+                     "what it makes comes from the subject without them, and its record "
+                     "says so. The subject itself is unchanged.")
+    if warning:
+        notes.append(warning)
     return Plan(workflow=w, api=api, composed=composed, uploads=uploads, used=used, sent=sent,
-                warnings=[warning] if warning else [])
+                warnings=notes, streams_excluded=exclude)
 
 
 def run(game, kind: str, *, client=None, dest: Path | None = None, dry: bool = False, timeout: float = 1800,
