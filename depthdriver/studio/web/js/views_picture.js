@@ -56,7 +56,7 @@ function provenanceLine(pic, data) {
     const ov = (data.overrides || {})[pic.step] || {};
     parts.push(ov.prompt || ov.negative ? "words: adjusted for this step" : "words: the step's standard words");
   }
-  parts.push(when(pic.mtime));
+  if (when(pic.mtime)) parts.push(when(pic.mtime));
   return parts.join(" · ");
 }
 
@@ -122,7 +122,7 @@ export async function picture({ params, query }) {
     queues.delete(`${sid}|${stepId || ""}`);
     root.replaceChildren(h("div", { class: "done-view" },
       h("div", { class: "t-display" }, "Done"),
-      h("p", { class: "muted" }, s ? `Every ${s.media_word || "picture"} on ${s.label} has your verdict.` : "Nothing left waiting for your OK."),
+      h("p", { class: "muted" }, s ? `All the ${s.media_word || "pictures"} on ${s.label} have your verdict.` : "Nothing left waiting for your OK."),
       h("a", { class: "btn primary full", href: back }, `Back to ${s ? s.label : doc.name}`)));
   };
   const setState = async (state) => {
@@ -133,10 +133,11 @@ export async function picture({ params, query }) {
     if (!r.ok) return showError(r);
     haptic(); toast({ approved: "Approved", rejected: "Rejected", hidden: "Hidden" }[state] || "Undone");
     if (queue) {
-      if (state === "pending") queue.verdicts.delete(path); else queue.verdicts.set(path, state);
+      if (state === "pending") { queue.verdicts.delete(path); return refresh(); } // an undo stays on the picture
+      queue.verdicts.set(path, state);
       const nextPath = queue.list.find((p) => p !== path && !queue.verdicts.has(p));
-      if (state !== "pending" && !nextPath) return showDone();
-      if (nextPath) return go(picHref(sid, stepId, nextPath));
+      if (!nextPath) return showDone();
+      return go(picHref(sid, stepId, nextPath));
     }
     go(back);
   };
@@ -167,7 +168,7 @@ export async function picture({ params, query }) {
     }))) : null;
   root.append(
     h("div", { class: "row between" },
-      h("div", { class: "t-title" }, `${picKindWord(pic)} — made ${when(pic.mtime)}`),
+      h("div", { class: "t-title" }, when(pic.mtime) ? `${picKindWord(pic)} — made ${when(pic.mtime)}` : picKindWord(pic)),
       badge(pic.state, PICTURE_STATE[pic.state])),
     queue ? h("p", { class: "small muted queue-pos" }, `${pos} of ${queue.list.length}${after ? ` · ${after} more after this` : " · the last one"}`) : null,
     h("div", { class: "pic-layout" },
