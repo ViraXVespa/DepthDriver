@@ -1,4 +1,4 @@
-// Home picker, type lists, new subject, coverage.
+// Home picker, type lists, new subject.
 import { fileUrl, get, post } from "./api.js";
 import * as live from "./live.js";
 import { app, go, loadSubjects } from "./state.js";
@@ -392,57 +392,4 @@ export async function scenarioDoor() {
     h("p", { class: "small muted" }, "You can also build a route from any parts yourself: pick a type and add steps freely. A route put together that way is labelled \"Built from parts, untested together\"."));
   setTimeout(() => words.focus(), 50);
   return { title: "Start from a scenario", node, tab: "home", back: "#/" };
-}
-
-export async function coverage({ query }) {
-  // The Build list has its own page now (the Build tab); old links land there.
-  if (query.show === "build") {
-    go("#/build");
-    return { title: "Build", node: h("p", { class: "muted pad" }, "Taking you to the Build page…"), tab: "build" };
-  }
-  const res = await get("/coverage");
-  if (!res.ok) return { title: "Coverage", node: errorBox(res.data), tab: "coverage" };
-  let cov = res.data;
-  let types = [...new Set(cov.missing.map((s) => s.type))].sort();
-  let filter = query.type || "", text = "";
-  const head = h("div");
-  const listEl = h("div", { class: "list" });
-  const search = h("input", { type: "text", placeholder: "Search", oninput: () => { text = search.value.trim().toLowerCase(); draw(); } });
-  const chips = h("div", { class: "row" });
-  function drawHead() {
-    const done = cov.slots - cov.open;
-    head.replaceChildren(h("div", { class: "card" },
-      h("div", { class: "row between" }, h("b", {}, cov.slots ? `${done} of ${cov.slots} game slots done` : "No game slots yet"), cov.simulated ? h("span", { class: "chip sim" }, "Practice") : null),
-      cov.slots ? h("div", { class: "bar", style: { marginTop: "8px" } }, h("div", { style: { width: `${(100 * done) / cov.slots}%` } })) : null,
-      h("p", { class: "small muted" }, cov.slots
-        ? "A slot is something the game uses today. It is done when one made here is sent to the game. Tap one to open or start it."
-        : "A slot is something the game uses — a character, a place, a sound — that the studio can make and send back. This game has not named any slots yet: the game names them in its settings file on the PC (depthdriver.toml, the coverage list). Until it does, there is nothing for Coverage to track — everything you make from Home works as usual.")));
-  }
-  function drawChips() {
-    chips.replaceChildren(...["", ...types].map((t) => h("button", { class: "chip" + (t === filter ? " link" : ""), onclick: () => { filter = t; drawChips(); draw(); } },
-      t ? `${human(t)} (${cov.missing.filter((s) => s.type === t).length})` : `All (${cov.missing.length})`)));
-  }
-  function draw() {
-    const rows = cov.missing.filter((s) => (!filter || s.type === filter) && (!text || s.id.includes(text)));
-    listEl.replaceChildren(...[...rows.slice(0, 300).map((s) => h("a", {
-      class: "item", href: s.subject ? `#/s/${s.id}` : `#/new/${s.type}?name=${encodeURIComponent(s.id)}&id=${encodeURIComponent(s.id)}`,
-    }, h("div", { class: "grow" }, h("b", {}, human(s.id)), h("small", {}, human(s.type))),
-      s.subject ? badge("in_progress") : h("span", { class: "badge" }, "Start"))),
-    rows.length > 300 ? h("p", { class: "muted" }, `${rows.length - 300} more; search to narrow.`) : null].filter(Boolean));
-  }
-  // The live beat: slots fill in as subjects are sent to the game, so the
-  // counts and the list re-read while the page sits open. Only the counts
-  // card, the chips and the list are redrawn — the search box and the
-  // filter the person set are never rebuilt, so nothing they typed moves.
-  const refresh = async () => {
-    const next = await get("/coverage");
-    if (!next.ok) return;
-    cov = next.data;
-    types = [...new Set(cov.missing.map((s) => s.type))].sort();
-    if (filter && !types.includes(filter)) filter = "";
-    drawHead(); drawChips(); draw();
-  };
-  drawHead(); drawChips(); draw();
-  const node = h("div", {}, head, search, chips, h("div", { style: { height: "8px" } }), listEl);
-  return { title: "Coverage", node, tab: "coverage", refresh, refreshSeconds: 5 };
 }
