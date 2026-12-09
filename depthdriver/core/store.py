@@ -71,6 +71,24 @@ def _dig(doc: dict, dotted: str) -> object:
     return node
 
 
+class ProjectedRecord(dict):
+    """A subject record with named streams left out — the data layer's
+    read-time projection (`depthdriver.data.project_record`).
+
+    A projection is a copy made for reading and feeding onward; the stored
+    record is never touched. It must never reach `Store.save`: validation
+    refills a record's missing sections and facets as empty, so saving a
+    projection would not fail — it would silently replace the left-out
+    streams' real data with empties. `save` refuses one on sight. The
+    read's notes ride along as attributes: `excluded` names the streams
+    that removed something, `absent` the ones that removed nothing on
+    this record's type (no homes there, or the homes held nothing).
+    """
+
+    excluded: list[str]
+    absent: list[str]
+
+
 class Store:
     def __init__(self, game: Game, layout: Layout, backend=None) -> None:
         self.game = game
@@ -297,6 +315,10 @@ class Store:
         return self._flag_linked(self.load(subject_id))
 
     def save(self, doc: dict, *, propagate: bool = True) -> dict:
+        if isinstance(doc, ProjectedRecord):
+            raise ValueError("this record is a projection — streams were left out when it was "
+                             "read, and saving it would replace their data with empties. "
+                             "Read the subject again without exclusions to change it")
         self.validate(doc)
         doc["name"] = doc["name"].strip()
         doc["updated"] = now()
