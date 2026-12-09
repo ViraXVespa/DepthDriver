@@ -92,7 +92,7 @@ milestones:
   M19: "The refs system: planned ref trees and pools, scenario rules, generated gap fills"
   M20: "Stream exclusion: named datastreams a consumer can switch off at the store"
   M21: "The relation model completed: vocabulary, prop grammar, and queryable links"
-  M22: "The focused test set: Stankyverse characters in the WDB art style, generated through DD and standing in the game"
+  M22: "The focused test set: Stankyverse characters in the game's art style, generated through DD and standing in the game"
 
 items:
   - id: closing-step-1-burn-down
@@ -1247,21 +1247,20 @@ items:
     issue: 776
     status: planned
     group: relation-model
-    stretch: true
     want: >-
       Issue #776. Optional and last: stance/register as chips on the subject
       page. Lands only if the earlier slices leave it wanted.
   - id: test-set-generation
-    title: "Focused test set: Stankyverse characters in the WDB art style, generated through DD"
+    title: "Focused test set: Stankyverse characters in the game's art style, generated through DD"
     milestone: M22
     issue: 777
     status: planned
     group: focused-test-set
     want: >-
       Issue #777. The retarget's proof set: the established Stankyverse
-      characters locked to the WDB art style through DD end to end — subjects,
-      refs, generation, judging. The contest deadline (2026-12-11 17:59 CST)
-      paces its first fruits.
+      characters locked to the consuming game's art style through DD end to
+      end — subjects, refs, generation, judging. The contest deadline
+      (2026-12-11 17:59 CST) paces its first fruits.
   - id: test-set-engine-implementation
     title: "Focused test set: the generated characters standing in the game engine"
     milestone: M22
@@ -1269,9 +1268,9 @@ items:
     status: planned
     group: focused-test-set
     want: >-
-      Issue #778. DD's half of the engine implementation with the WDB hub:
-      exports, integration support, DD faults fixed here first. Done when the
-      characters stand in the build for the Dec-19 livestream release.
+      Issue #778. DD's half of the engine implementation with the game rebuild
+      hub: exports, integration support, DD faults fixed here first. Done when
+      the characters stand in the build for the Dec-19 livestream release.
   - id: vl-mesh-model-evaluation
     title: "VL reviewer for meshes: a larger/different model, proven on the pinned case"
     milestone: M22
