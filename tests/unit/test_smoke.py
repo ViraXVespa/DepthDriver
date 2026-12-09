@@ -2205,6 +2205,20 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"][self.PIECE_ID], "stale")
 
+    def test_the_sound_entry_recorded_before_the_610_fix_reads_stale(self):
+        """The same designed read for the sound case's move: the laptop's
+        action:sound entry — the ~8-second mostly-silent fail the graph's
+        saved default produced — was recorded under the pre-#610
+        fingerprint, so under the new derivation it reads stale and the
+        case is owed the re-run that proves the fix, rather than the old
+        fail standing as its state."""
+        old = self.PRE_610_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:sound": self._entry(old["action:sound"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:sound"], "stale")
+
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one
         pass with the best picked, and a fingerprint that is not the
