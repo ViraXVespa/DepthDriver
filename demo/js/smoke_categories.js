@@ -71,17 +71,36 @@ export const COMPLETED_CATEGORIES = ["passed", "failed", "look", "stale"];
 // ---- the review queue's two questions (issue #561) ---------------------------
 // A category says what a case IS; the queue asks what it still needs.
 // A case in the failed or needs-a-look categories still needs eyes
-// unless one of two records says otherwise, both carried on the row
+// unless one of three records says otherwise, all carried on the row
 // from the payload: a person's review of the current run (it has had
-// eyes — it belongs to the Reviewed pool), or the coverage layer's
+// eyes — it belongs to the Reviewed pool), the coverage layer's
 // proof boundary (row.proof_failed: the failure is machine-proven and
-// never needed eyes — it stands in the Reviewed pool on that proof).
-// The counts and the verdict line read these same predicates, so the
-// header's numbers and the bands' contents can never disagree.
+// never needed eyes — it stands in the Reviewed pool on that proof),
+// or a known-issue park (issue #622: its problem is understood and
+// filed — it stands in the Known issues pool while the attached
+// issue tracks the fix). The counts and the verdict line read these
+// same predicates, so the header's numbers and the bands' contents
+// can never disagree.
 
 const EYES_CATEGORIES = ["failed", "look"];
-export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed;
+export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed && !isParked(row);
 export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && (!!row.review || !!row.proof_failed);
+
+// ---- known issues (issue #622) ------------------------------------------------
+// A case's known-issue record rides on the row (row.known): the
+// GitHub issues attached to its current run, and the park — the stamp
+// that takes it out of the active queue while an attached issue
+// tracks its fix. The payload also reads each attached issue's state
+// where the page data is built, and a parked case with an attached
+// issue read as closed is RESURFACED: the park no longer holds, and
+// the case is back in the queue for a fresh look at the fix. Parking
+// is a queue state, not a category — the partition above is untouched
+// (a parked case still counts in its category, Failed included); the
+// queue's split of the failed/look categories gains its third pool:
+// eyes + reviewed + known = failed + look.
+export const knownResurfaced = (row) => !!(row.known && row.known.parked && row.known.resurfaced);
+export const isParked = (row) => !!(row.known && row.known.parked) && !knownResurfaced(row);
+export const inKnown = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && isParked(row) && !row.review && !row.proof_failed;
 
 // The review queue's working order (issues #561, #582): the cases
 // that need eyes, unskipped first in the order the payload carries
@@ -99,15 +118,16 @@ export function reviewQueue(rows) {
 
 // The header's counts, from the one bucketing: one count per category
 // (they sum to `total`), the queue's split of the failed/look
-// categories (eyes + reviewed = failed + look), and the watcher's
-// owed count.
+// categories (eyes + reviewed + known = failed + look), and the
+// watcher's owed count.
 export function smokeCounts(rows) {
-  const c = { total: rows.length, eyes: 0, reviewed: 0, owed: 0 };
+  const c = { total: rows.length, eyes: 0, reviewed: 0, known: 0, owed: 0 };
   for (const cat of CATEGORIES) c[cat.key] = 0;
   for (const r of rows) {
     c[categoryOf(r)] += 1;
     if (needsEyes(r)) c.eyes += 1;
     if (inReviewed(r)) c.reviewed += 1;
+    if (inKnown(r)) c.known += 1;
     if (OWED_STATES.includes(r.state)) c.owed += 1;
   }
   return c;
