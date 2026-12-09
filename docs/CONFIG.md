@@ -147,7 +147,10 @@ itself is the same either way:
 
 `state` is `working` or `broken`; a missing row (or no state) means not marked yet. Keys are a workflow id from
 `workflows/catalog.yaml`, `type/step/action`, or `type/step` (notes only). `by` is the name from the host file
-(`[me] name`, or `DD_ME_NAME`); when that is unset, `by` is omitted. `dd check` notes rows whose step or
+(`[me] name`, or `DD_ME_NAME`); when that is unset, `by` is omitted. The studio never leaves it
+unset silently: the first thing you record in a session asks for a name when none is set, and
+saving writes it here — going ahead without one is allowed, and the record then shows "no name"
+where the byline goes. `dd check` notes rows whose step or
 action no longer exists; `dd status` lists every row. Edit it from the studio; the studio rewrites `BUILD.md`
 after every change. By hand, run `dd build-list` afterwards.
 
@@ -157,7 +160,9 @@ only, not on a game's Build list.
 ## Host file (this machine only)
 
 `DD_HOST_FILE`, else `%APPDATA%\DepthDriver\host.toml` on Windows, else `$XDG_CONFIG_HOME/depthdriver/host.toml` (falling back to `~/.config/depthdriver/host.toml` when `XDG_CONFIG_HOME` is unset).
-Never commit it. `dd init` writes a template.
+Never commit it. `dd init` writes a template. `dd setup` edits it in place — and only the values it names:
+the `[gpu]` profile and card size it picked, and `[telemetry] enabled` when (and only when) you answer yes
+to its telemetry question. Its comments and every other line survive the edit.
 
 ```toml
 [comfy]
@@ -215,4 +220,6 @@ Which workflow a kind uses, lowest to highest:
 
 A game pick that is too big for the profile still wins; the studio's Build page and `dd doctor` say how it fits.
 `dd profiles` lists every profile and its picks; `dd profiles --check` validates them. The fields, the shipped
-profiles and how fit is worked out are in [VRAM.md](VRAM.md#hardware-profiles).
+profiles and how fit is worked out are in [VRAM.md](VRAM.md#hardware-profiles). A profile can also be built in
+the studio (the Hardware page): it lands in `profiles/` in this same shape, marked as studio-made in its header
+comment, with `status = "community"` — untested until someone's runs measure it.

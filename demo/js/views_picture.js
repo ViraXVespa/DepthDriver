@@ -3,13 +3,13 @@ import { fileUrl, get, post } from "./api.js";
 import { viewer } from "./glb.js";
 import * as jobs from "./jobs.js";
 import { app, command, go } from "./state.js";
-import { choose, errorBox, h, haptic, showError, toast, when } from "./ui.js";
+import { choose, closeSheet, errorBox, h, haptic, openSheet, showError, toast, when } from "./ui.js";
 import { checkCard } from "./views_subject.js";
 import { checkerMissSheet } from "./views_feedback.js";
 import { adjustControl, buildForm } from "./form.js";
 import { missingMessage } from "./form_plan.js";
 import {
-  actionLabel, details, gateText, guarded, human, loadSubject, MAP_WORD, notReady, PICTURE_STATE, pictureName, techRows, VIEW_WORD,
+  actionLabel, gateText, guarded, human, loadSubject, MAP_WORD, notReady, PICTURE_STATE, VIEW_WORD,
 } from "./subject_ui.js";
 import { badge } from "./states.js";
 
@@ -17,12 +17,91 @@ const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
 const picHref = (sid, step, path) => (step ? `#/s/${sid}/step/${step}/pic?path=${encodeURIComponent(path)}` : `#/s/${sid}/pic?path=${encodeURIComponent(path)}`);
 
 // ---- big picture -------------------------------------------------------------------
+// Judging is a queue (§7.5): the step's waiting pictures in the order the
+// payload lists them. The session's place in it — and the verdicts given
+// on the way — survive re-renders (a job finishing elsewhere refreshes
+// the screen); after a reload the queue is simply what still waits.
+const queues = new Map();
+
+function queueFor(sid, stepId, pics, pic) {
+  if (!pic || pic.state !== "pending") return null;
+  const key = `${sid}|${stepId || ""}`;
+  let q = queues.get(key);
+  if (!q || !q.list.includes(pic.path)) {
+    q = { list: pics.filter((x) => x.state === "pending").map((x) => x.path), verdicts: new Map() };
+    queues.set(key, q);
+  }
+  return q;
+}
+
+// Words chosen for one run only (§7.4): when the Adjust sheet's scope is
+// "For this run only", the words are stashed here instead of being saved
+// to the step. The pre-flight card shows them as the run's words, and
+// starting the run sends them as the job's own prompt/negative — the
+// driver prefers them over the step's saved words for that run alone,
+// and the step's words are never written. Keyed by subject and step.
+const runWords = new Map();
+const runWordsKey = (sid, stepId) => `${sid}|${stepId}`;
+
+// What a picture is, in one word or two: the side it shows, the panel or
+// map it is, the kind of thing it is.
+export const picKindWord = (pic) => pic.kind === "mesh" ? "3D model"
+  : pic.kind === "sound" ? "Sound"
+  : pic.kind === "video" ? "Video"
+  : pic.clip ? human(pic.clip)
+  : pic.panel ? (pic.layer ? `${pic.panel} · ${pic.layer}` : pic.panel)
+  : pic.view_for ? human(pic.view_for)
+  : pic.map ? (MAP_WORD[pic.map] || pic.map)
+  : pic.view ? (VIEW_WORD[pic.view] || pic.view)
+  : pic.kind === "clip" ? "Animation" : "Picture";
+
+// Provenance in plain words, one line (§7.5): who made it, with which
+// words, when. Segments a picture cannot support are left out — no state
+// of this line renders a path or a raw record.
+function provenanceLine(pic, data) {
+  const parts = [pic.cmd ? `Made by ${actionLabel(pic.cmd)}` : "Brought in"];
+  const spec = pic.cmd ? command(pic.cmd) : null;
+  if (spec && spec.prompt) {
+    const ov = (data.overrides || {})[pic.step] || {};
+    parts.push(pic.words === "run" ? "words: adjusted for this run"
+      : ov.prompt || ov.negative ? "words: adjusted for this step" : "words: the step's standard words");
+  }
+  if (when(pic.mtime)) parts.push(when(pic.mtime));
+  return parts.join(" · ");
+}
+
+// The provenance line, expandable: the exact words when the picture
+// carries them, the settings that were used, rendered as words, and the
+// way to change the words for what comes next.
+function provenance(pic, data, sid, stepId, open) {
+  const body = [];
+  if (pic.prompt) body.push(h("p", { class: "small muted" }, "The words it was made with"), h("p", { class: "small" }, pic.prompt));
+  if (pic.negative) body.push(h("p", { class: "small muted" }, "And what to avoid"), h("p", { class: "small" }, pic.negative));
+  if (pic.ingested) body.push(h("p", { class: "small" }, pic.ingested.frame != null
+    ? `Brought in from a sheet of pictures (frame ${pic.ingested.frame + 1} of the ${pic.ingested.grid[0]}×${pic.ingested.grid[1]} grid).`
+    : "Brought in from a picture made elsewhere."));
+  const labels = Object.fromEntries((app.info.adjust_fields || []).map((f) => [f.name, f.label]));
+  if (pic.seed != null) body.push(h("p", { class: "small" }, h("b", {}, "Variation number: "), String(pic.seed)));
+  if (pic.settings && Object.keys(pic.settings).length) {
+    body.push(h("p", { class: "small muted" }, "Settings used"),
+      h("ul", { class: "small" }, Object.entries(pic.settings).map(([k, v]) => h("li", {}, h("b", {}, `${labels[k] || human(k)}: `), String(v)))));
+  }
+  if (pic.job) body.push(h("p", { class: "small" }, h("a", { href: `#/job/${pic.job}` }, "See the run that made it")));
+  const spec = pic.cmd ? command(pic.cmd) : null;
+  if (stepId && open && spec && spec.prompt) {
+    body.push(h("button", { class: "btn ghost", onclick: () => adjustSheet({ sid, stepId }) }, "Change the words"));
+  }
+  if (!body.length) return h("p", { class: "small muted prov-line" }, provenanceLine(pic, data));
+  return h("details", { class: "prov" }, h("summary", { class: "prov-line" }, provenanceLine(pic, data)), h("div", { class: "prov-body" }, body));
+}
+
 export async function picture({ params, query }) {
   const [sid, stepId] = params;
   const path = query.path || "";
   const res = await loadSubject(sid);
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
-  const { subject: doc, stills, steps, reviews } = res.data;
+  const data = res.data;
+  const { subject: doc, stills, steps, reviews } = data;
   const pics = stills.filter((s) => (stepId ? s.step === stepId : !s.step));
   const idx = pics.findIndex((s) => s.path === path);
   const pic = pics[idx];
@@ -30,6 +109,7 @@ export async function picture({ params, query }) {
   if (!pic) return { title: doc.name, node: errorBox({ error: "That picture is not here any more." }), back };
   const s = steps.find((x) => x.id === stepId);
   const open = s ? s.available && s.status !== "done" : true;
+  const queue = queueFor(sid, stepId, pics, pic);
   // Which side a picture shows matters only where front and side pictures feed a 3D model (that step and the ones before it).
   const meshAt = steps.findIndex((x) => x.actions.some((a) => ["body", "smooth", "mesh"].includes(a)));
   const asksView = pic.kind === "still" && meshAt >= 0 && (!s || steps.indexOf(s) <= meshAt);
@@ -37,6 +117,24 @@ export async function picture({ params, query }) {
   const viewSeg = h("div", { class: "seg" });
   const drawView = () => viewSeg.replaceChildren(...["front", "side", "back", "other"].map((v) => h("button", { class: v === view ? "on" : "", disabled: !open, onclick: () => { view = v; drawView(); } }, VIEW_WORD[v])));
   drawView();
+  // The side is the pipeline's claim (§7.5): a picture that carries one
+  // states it in its identity line, and correction hides behind "Wrong
+  // side?" — absent from the judgement path. Only a picture with no side
+  // claimed, on a step that needs one, is asked outright.
+  const viewBlock = !asksView ? null
+    : pic.view ? h("div", {}, h("button", { class: "btn ghost small-btn", onclick: (e) => {
+        const wrap = e.currentTarget.nextElementSibling;
+        wrap.hidden = !wrap.hidden;
+      } }, "Wrong side?"), h("div", { hidden: true }, viewSeg))
+    : h("div", {}, h("p", { class: "small muted" }, "Which side does it show?"), viewSeg);
+  const root = h("div", { class: "pic-screen" });
+  const showDone = () => {
+    queues.delete(`${sid}|${stepId || ""}`);
+    root.replaceChildren(h("div", { class: "done-view" },
+      h("div", { class: "t-display" }, "Done"),
+      h("p", { class: "muted" }, s ? `All the ${s.media_word || "pictures"} on ${s.label} have your verdict.` : "Nothing left waiting for your OK."),
+      h("a", { class: "btn primary full", href: back }, `Back to ${s ? s.label : doc.name}`)));
+  };
   const setState = async (state) => {
     if (state === "approved" && asksView && !view) return toast("First say which side this picture shows.");
     const body = { path, state };
@@ -44,59 +142,49 @@ export async function picture({ params, query }) {
     const r = await post(`/subjects/${sid}/stills`, body);
     if (!r.ok) return showError(r);
     haptic(); toast({ approved: "Approved", rejected: "Rejected", hidden: "Hidden" }[state] || "Undone");
-    const nextPending = pics.find((x, i) => i !== idx && x.state === "pending");
-    const dest = () => { if (state !== "pending" && nextPending) go(picHref(sid, stepId, nextPending.path)); else go(back); };
-    // The verdict lands on the picture itself: a stamp that scales in, given a
-    // beat to be seen before the next picture is dealt in.
-    if ((state === "approved" || state === "rejected") && pic.kind !== "sound") {
-      stamp.textContent = state === "approved" ? "✓ Approved" : "Rejected";
-      stamp.classList.toggle("bad", state === "rejected");
-      stamp.classList.add("on");
-      setTimeout(dest, 520);
-    } else dest();
+    if (queue) {
+      if (state === "pending") { queue.verdicts.delete(path); return refresh(); } // an undo stays on the picture
+      queue.verdicts.set(path, state);
+      const nextPath = queue.list.find((p) => p !== path && !queue.verdicts.has(p));
+      if (!nextPath) return showDone();
+      return go(picHref(sid, stepId, nextPath));
+    }
+    go(back);
   };
-  const stamp = h("div", { class: "stamp", "aria-hidden": "true" });
   const statsLine = h("span", {}, "");
   const media = pic.kind === "mesh" ? viewer(fileUrl(pic.path, pic.mtime), (t) => { statsLine.textContent = t; })
     : pic.kind === "sound" ? h("audio", { controls: true, src: fileUrl(pic.path, pic.mtime), style: { width: "100%" } })
     : pic.kind === "video" ? h("video", { controls: true, src: fileUrl(pic.path, pic.mtime), style: { width: "100%" } })
     : h("img", { class: "big-img", src: fileUrl(pic.path, pic.mtime), alt: pic.kind === "clip" ? "animation" : "picture" });
-  const mediaWrap = h("div", { class: "media-wrap", style: { margin: "8px 0" } }, media, stamp);
-  const nav = (d) => { const x = pics[idx + d]; if (x) go(picHref(sid, stepId, x.path)); };
+  const mediaWrap = h("div", { class: "media-wrap", style: { margin: "8px 0" } }, media);
   const ref = (doc.studio || {}).reference || {};
   const refImg = (ref.ingest && ref.ingest.image) || ref.path;
   const checks = reviews.filter((r) => r.image === pic.path);
   // Pictures not on a step yet: put them on one.
   const homes = steps.filter((x) => (x.kind === "pictures" || (pic.kind === "sound" && x.actions.includes("sound"))) && x.available && x.status !== "done");
   const place = h("select", {}, h("option", { value: "" }, "Pick a step"), homes.map((x) => h("option", { value: x.id }, x.label)));
-  const approvedN = pics.filter((x) => x.state === "approved").length;
-  const toGo = pics.filter((x) => x.state === "pending").length;
-  const node = h("div", { class: "pic-screen" },
-    h("div", { class: "row between" }, badge(pic.state, PICTURE_STATE[pic.state]), h("span", { class: "small muted" }, `${idx + 1} of ${pics.length}`)),
-    pic.clip ? h("p", {}, h("b", {}, "Animation: "), human(pic.clip)) : null,
-    pic.map ? h("p", {}, h("b", {}, "Material map: "), MAP_WORD[pic.map] || pic.map) : null,
-    pics.length > 1 ? h("div", { class: "pic-progress" },
-      h("div", { class: "row between" }, h("span", { class: "small" }, `${approvedN} approved`), h("span", { class: "small muted" }, toGo ? `${toGo} to go` : "None to go")),
-      h("div", { class: "bar", style: { marginTop: "6px" } }, h("div", { style: { width: `${Math.round((100 * approvedN) / pics.length)}%` } }))) : null,
+  const pos = queue ? queue.list.indexOf(path) + 1 : 0;
+  const after = queue ? queue.list.filter((p) => p !== path && !queue.verdicts.has(p)).length : 0;
+  const queueList = queue ? h("div", { class: "card queue-card" }, h("b", {}, "Waiting for your OK"),
+    h("div", { class: "queue-list" }, queue.list.map((p) => {
+      const q = pics.find((x) => x.path === p) || { path: p };
+      const verdict = queue.verdicts.get(p);
+      return h("a", { class: "q-row" + (p === path ? " on" : "") + (verdict ? " " + verdict : ""), href: picHref(sid, stepId, p) },
+        q.kind === "mesh" ? h("span", { class: "glbmark step-thumb" }, "3D")
+          : q.kind === "sound" ? h("span", { class: "glbmark step-thumb" }, "♪")
+          : h("img", { class: "step-thumb", src: fileUrl(q.path, q.mtime), alt: "", loading: "lazy" }),
+        h("span", { class: "grow" }, picKindWord(q)),
+        verdict ? h("span", { class: "small muted" }, verdict === "approved" ? "Approved" : "Rejected") : null);
+    }))) : null;
+  root.append(
+    h("div", { class: "row between" },
+      h("div", { class: "t-title" }, when(pic.mtime) ? `${picKindWord(pic)} — made ${when(pic.mtime)}` : picKindWord(pic)),
+      badge(pic.state, PICTURE_STATE[pic.state])),
+    queue ? h("p", { class: "small muted queue-pos" }, `${pos} of ${queue.list.length}${after ? ` · ${after} more after this` : " · the last one"}`) : null,
     h("div", { class: "pic-layout" },
       h("div", { class: "pic-main" }, mediaWrap,
-        // With one picture there is nothing to navigate to: the buttons
-        // would only be no-ops, so the row is not rendered (audit F12).
-        pics.length > 1 ? h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: () => nav(-1), disabled: idx <= 0 }, "Newer picture"), h("button", { class: "btn", onclick: () => nav(1), disabled: idx >= pics.length - 1 }, "Older picture")) : null,
-        refImg && pic.kind === "still" ? h("details", { class: "card" }, h("summary", {}, "Compare with the reference"), h("div", { class: "compare" }, h("img", { src: fileUrl(pic.path, pic.mtime) }), h("img", { src: fileUrl(refImg) }))) : null),
-      h("div", { class: "pic-rail" },
-        asksView ? h("div", {}, h("p", { class: "small muted" }, "Which side does it show?"), viewSeg) : null,
-        !stepId ? h("div", { class: "card" }, h("b", {}, "Put this on a step"), place,
-          h("button", { class: "btn primary full", style: { marginTop: "8px" }, onclick: async () => {
-            if (!place.value) return toast("Pick a step");
-            const r = await post(`/subjects/${sid}/stills`, { path, state: pic.state, step: place.value });
-            if (!r.ok) return showError(r);
-            toast("Moved"); go(picHref(sid, place.value, path));
-          } }, "Move it")) : null,
-        stepId && !open ? h("div", { class: "note-box small" }, s.status === "done" ? "This step is approved. Reopen it to change its pictures." : `Finish ${s.blocked_by_label} first.`) : null,
-        // The checker's verdict is part of the decision: it sits with the buttons,
-        // not below them at the bottom of the scroll.
-        checks.length ? h("div", { class: "card" }, h("b", {}, "Check results"), checks.map(checkCard)) : null,
+        // The judging core (§7.5): one thumb row under the picture — on
+        // desktop the same row reads as a key row of full buttons.
         stepId && open ? [
           h("div", { class: "btn-row" },
             h("button", { class: "btn good", onclick: () => setState("approved") }, "Approve"),
@@ -108,17 +196,25 @@ export async function picture({ params, query }) {
             clauses: Object.assign({}, ...checks.map((r) => r.clauses || {})),
           }) }, "The checker missed this") : null,
           pic.state === "rejected" ? h("button", { class: "btn full", onclick: () => setState("hidden") }, "Hide it") : null,
-          pic.state !== "pending" ? h("button", { class: "btn ghost full", onclick: () => setState("pending") }, pic.state === "hidden" ? "Show it again" : "Undo") : null] : null)),
-    details("Details", techRows([["file", pic.path], pic.cmd ? ["made by", `${pic.cmd} (job ${pic.job})`] : null,
-      pic.ingested ? ["brought in from", pic.ingested.frame != null
-        ? `${pic.ingested.file} (frame ${pic.ingested.frame + 1} of the ${pic.ingested.grid[0]}×${pic.ingested.grid[1]} grid)`
-        : pic.ingested.file] : null,
-      pic.seed != null ? ["Variation number", String(pic.seed)] : null,
-      pic.settings && Object.keys(pic.settings).length ? ["Settings used", pic.settings] : null,
-      pic.args ? ["settings", pic.args] : null,
-      ["size", `${Math.round(pic.size / 1024)} KB`], ["made", when(pic.mtime)], pic.simulated ? ["practice", "yes"] : null]),
-      pic.kind === "mesh" ? h("p", { class: "small" }, h("b", {}, "Model: "), statsLine) : null));
-  return { title: s ? `${doc.name}: ${s.label}` : doc.name, node, back, tab: "home" };
+          pic.state !== "pending" ? h("button", { class: "btn ghost full", onclick: () => setState("pending") }, pic.state === "hidden" ? "Show it again" : "Undo") : null] : null,
+        provenance(pic, data, sid, stepId, open),
+        viewBlock,
+        pic.kind === "mesh" ? h("p", { class: "small" }, h("b", {}, "Model: "), statsLine) : null,
+        refImg && pic.kind === "still" ? h("details", { class: "card" }, h("summary", {}, "Compare with the reference"), h("div", { class: "compare" }, h("img", { src: fileUrl(pic.path, pic.mtime) }), h("img", { src: fileUrl(refImg) }))) : null),
+      h("div", { class: "pic-rail" },
+        queueList,
+        !stepId ? h("div", { class: "card" }, h("b", {}, "Put this on a step"), place,
+          h("button", { class: "btn primary full", style: { marginTop: "8px" }, onclick: async () => {
+            if (!place.value) return toast("Pick a step");
+            const r = await post(`/subjects/${sid}/stills`, { path, state: pic.state, step: place.value });
+            if (!r.ok) return showError(r);
+            toast("Moved"); go(picHref(sid, place.value, path));
+          } }, "Move it")) : null,
+        stepId && !open ? h("div", { class: "note-box small" }, s.status === "done" ? "This step is approved. Reopen it to change its pictures." : `Finish ${s.blocked_by_label} first.`) : null,
+        // The checker's verdict is part of the decision: it rides in the
+        // rail beside the picture, not at the bottom of the scroll.
+        checks.length ? h("div", { class: "card" }, h("b", {}, "Check results"), checks.map(checkCard)) : null)));
+  return { title: s ? `${doc.name}: ${s.label}` : doc.name, node: root, back, tab: "home" };
 }
 
 async function regenerate(sid, stepId, pic) {
@@ -127,7 +223,7 @@ async function regenerate(sid, stepId, pic) {
   if (!how) return;
   const step = (await loadSubject(sid)).data.steps.find((x) => x.id === stepId) || { actions: [] };
   const cmd = pic.cmd && command(pic.cmd) ? pic.cmd : pic.kind === "mesh" ? "body" : ["generate", "variant", "tile", "tune"].find((c) => step.actions.includes(c)) || "tune";
-  if (how === "adjust") return go(`#/s/${sid}/step/${stepId}/adjust?then=${cmd}&from=${encodeURIComponent(pic.path)}`);
+  if (how === "adjust") return adjustSheet({ sid, stepId, then: cmd, from: pic.path });
   if (pic.cmd && pic.args) {
     const job = await jobs.start(cmd, sid, pic.args, { step: stepId });
     if (job) go(`#/job/${job.id}`);
@@ -135,100 +231,230 @@ async function regenerate(sid, stepId, pic) {
 }
 
 // ---- adjust ------------------------------------------------------------------------
-export async function adjust({ params, query }) {
-  const [sid, stepId] = params;
-  const [res, shared] = await Promise.all([loadSubject(sid), get("/prompts")]);
-  if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
-  const { subject: doc, steps, overrides, stills } = res.data;
-  const s = steps.find((x) => x.id === stepId);
-  const back = `#/s/${sid}/step/${stepId}`;
-  if (!s || s.kind !== "pictures") return { title: doc.name, node: errorBox({ error: "This step has no pictures to adjust." }), back };
-  const pool = await get(`/data/${doc.type}/${sid}/tags`);
-  const p = shared.ok ? shared.data : {};
-  const std = {
+// The words-and-settings panel (§7.6): not a screen — a sheet (§6),
+// summoned wherever words matter (the step page, the pre-flight card, a
+// picture's provenance line, Regenerate's "Adjust first"). One save model
+// with the rest of the loop: it saves as she types, the standing line
+// reads "Saved", and the what-changed summary is the receipt. No Save
+// button. Scope is the scope line at its head, kept from the old Adjust
+// because it was right.
+
+// The step's standard words, the way the old Adjust composed them: the
+// type's words plus this subject's own detail.
+export function standardWords(doc, shared) {
+  const p = shared || {};
+  return {
     prompt: [(p.types || {})[doc.type], (doc.prompts || {}).detail].filter(Boolean).join(" "),
     negative: (doc.prompts || {}).negative || (p.negatives || {})[doc.type] || "",
   };
-  const mine = overrides[stepId] || {};
-  const open = s.available && s.status !== "done";
-  // The panel is built from the catalog's DD input declarations (app.info.adjust_fields):
-  // text fields are the step's prompt and negative, number fields its settings.
-  const fields = app.info.adjust_fields || [];
-  const texts = {}, numbers = {};
-  for (const f of fields) {
-    const c = adjustControl(f, { value: f.in === "settings" ? (mine.settings || {})[f.name] ?? "" : mine[f.name] ?? std[f.name] ?? "", disabled: !open, onInput: () => drawChanges() });
-    (f.in === "settings" ? numbers : texts)[f.name] = { f, ...c };
-  }
-  // Regenerating a picture offers its recorded seed here, so the same number can be reused by hand.
-  const fromPic = query.from ? (stills || []).find((x) => x.path === query.from) : null;
-  if (fromPic && fromPic.seed != null && (mine.settings || {}).seed === undefined && numbers.seed) numbers.seed.input.value = fromPic.seed;
-  const changes = h("div");
-  let saveBtn = null;
-  const collect = () => {
-    const out = { step: stepId, settings: {} };
-    for (const [k, c] of Object.entries(texts)) if (c.get().trim() !== (std[k] || "").trim()) out[k] = c.get().trim();
-    for (const [k, c] of Object.entries(numbers)) if (c.get() !== "") out.settings[k] = Number(c.get());
-    return out;
-  };
-  const drawChanges = () => {
-    const c = collect();
-    const rows = [];
-    for (const [k, t] of Object.entries(texts)) if (c[k] !== undefined) rows.push([k === "prompt" ? "Description" : t.f.label, k === "prompt" ? "changed" : c[k] || "cleared"]);
-    for (const [k, n] of Object.entries(numbers)) if (c.settings[k] !== undefined) rows.push([n.f.label, String(c.settings[k])]);
-    changes.replaceChildren(rows.length ? h("ul", { class: "small" }, rows.map(([a, b]) => h("li", {}, h("b", {}, a + ": "), b))) : h("p", { class: "small muted" }, "Nothing changed. The standard settings are used."));
-    // Save only lights up once something actually changed.
-    if (saveBtn) saveBtn.disabled = !rows.length;
-  };
-  drawChanges();
-  const tags = pool && pool.ok ? (pool.data.tags || []) : [];
-  const lockLoras = ((p.loras || {})[doc.type] || []);
-  const loraCard = h("div", { class: "card" }, h("b", {}, "Style lock LoRAs"),
-    lockLoras.length
-      ? [h("p", { class: "small muted" }, "These reach a run when the model setup it uses takes a LoRA."),
-        h("ul", { class: "small" }, lockLoras.map((l) => h("li", {}, `${l.name} at ${l.strength}`)))]
-      : h("p", { class: "small muted" }, "No LoRAs in the style lock. Add one near the model picker on the Build page."));
-  const promptInput = (texts.prompt || {}).input;
-  const tagChips = tags.length && promptInput ? h("div", { class: "card" }, h("b", {}, "Tags to use"),
-    h("p", { class: "small muted" }, "From this subject and what it links to. Tap one to add it to the description."),
-    h("div", { class: "row" }, tags.map((t) => h("button", { class: "chip", title: `from ${t.name}`, onclick: () => {
-      if (promptInput.disabled) return;
-      if (!promptInput.value.includes(t.tag)) promptInput.value = (promptInput.value.trim() + " " + t.tag).trim();
+}
+
+const ADJUST_GROUPS = [
+  ["words", "The words"],
+  ["vary", "How much it may vary"],
+  ["picture", "The picture"],
+];
+const adjustGroupOf = (f) => f.name === "prompt" || f.name === "negative" ? "words"
+  : f.name === "seed" || f.name === "strength" ? "vary" : "picture";
+
+export function adjustSheet({ sid, stepId, then = "", from = "" }) {
+  openSheet(h("h2", {}, "Adjust how pictures are made"), h("p", { class: "muted" }, "Loading…"));
+  (async () => {
+    const [res, shared] = await Promise.all([loadSubject(sid), get("/prompts")]);
+    if (!res.ok) return openSheet(h("h2", {}, "Adjust"), errorBox(res.data));
+    const data = res.data;
+    const { subject: doc, steps, overrides, stills } = data;
+    const s = steps.find((x) => x.id === stepId);
+    const title = h("h2", {}, "Adjust how pictures are made");
+    if (!s || s.kind !== "pictures") {
+      return openSheet(title, h("p", { class: "muted" }, "This step has no pictures to adjust."),
+        h("button", { class: "btn primary full", onclick: closeSheet }, "Done"));
+    }
+    const open = s.available && s.status !== "done";
+    const cont = then && s.actions.includes(then) && !guarded(sid).includes(then) ? then : null;
+    const scope = h("p", { class: "small muted" }, `These settings apply to new pictures on ${s.label} for ${doc.name} only.`);
+    if (!open) {
+      return openSheet(title, scope, h("div", { class: "note-box small" }, "This step is not open right now."),
+        h("button", { class: "btn primary full", onclick: closeSheet }, "Done"));
+    }
+    const pool = await get(`/data/${doc.type}/${sid}/tags`);
+    const p = shared.ok ? shared.data : {};
+    const std = standardWords(doc, p);
+    const mine = overrides[stepId] || {};
+    // A run waiting on this panel (the pre-flight card's "Change the
+    // words", Regenerate's "Adjust first") gives the words a scope
+    // (§7.4): for this run only, or for this step from now on. Words
+    // stashed for a run by an earlier visit to this panel open in the
+    // fields, under the run scope they were chosen with.
+    const stashed = cont ? runWords.get(runWordsKey(sid, stepId)) : undefined;
+    let wordScope = stashed ? "run" : "step";
+    let wordsDirty = false;
+    // The panel is built from the catalog's DD input declarations (app.info.adjust_fields):
+    // text fields are the step's prompt and negative, number fields its settings.
+    const fields = app.info.adjust_fields || [];
+    const texts = {}, numbers = {};
+    for (const f of fields) {
+      const isText = f.in !== "settings";
+      const c = adjustControl(f, { value: isText ? (stashed && stashed[f.name]) ?? mine[f.name] ?? std[f.name] ?? "" : (mine.settings || {})[f.name] ?? "", onInput: () => changed(isText) });
+      (isText ? texts : numbers)[f.name] = { f, ...c };
+    }
+    // The word changes against the standard words, whichever scope they
+    // take: the what-changed summary reads from this; the save reads
+    // collect(), which routes the words by their scope.
+    const wordDiff = () => {
+      const out = {};
+      for (const [k, c] of Object.entries(texts)) if (c.get().trim() !== (std[k] || "").trim()) out[k] = c.get().trim();
+      return out;
+    };
+    const collect = () => {
+      const out = { step: stepId, settings: {} };
+      if (cont && wordScope === "run") {
+        // The save replaces the step's entry whole, so the step's saved
+        // words ride along exactly as they were: the run's words live in
+        // the stash, and leaving the saved ones out here would erase them.
+        if (mine.prompt) out.prompt = mine.prompt;
+        if (mine.negative) out.negative = mine.negative;
+      } else {
+        Object.assign(out, wordDiff());
+      }
+      for (const [k, c] of Object.entries(numbers)) if (c.get() !== "") out.settings[k] = Number(c.get());
+      return out;
+    };
+    const status = h("p", { class: "small adj-status" });
+    const changes = h("div", { class: "adj-changes" });
+    const err = h("div");
+    // The scope choice (§7.4), at the head of the words group, stated at
+    // the moment of change (§7.6): the words apply to the run that waits
+    // on this panel, or are saved for the step — this run included.
+    const scopeNote = h("p", { class: "small muted" }, "");
+    const drawScopeNote = () => {
+      scopeNote.textContent = wordScope === "run"
+        ? "These words apply to this run only — the step keeps its saved words."
+        : "These words are saved for this step — this run included.";
+    };
+    const scopeSeg = h("div", { class: "seg" });
+    const drawScope = () => {
+      scopeSeg.replaceChildren(...[["run", "For this run only"], ["step", "For this step from now on"]].map(([v, label]) =>
+        h("button", { class: v === wordScope ? "on" : "", onclick: () => {
+          if (wordScope === v) return;
+          wordScope = v;
+          drawScope(); drawScopeNote(); drawChanges();
+          if (v === "step" && wordsDirty) { wordsDirty = false; changed(false); }
+        } }, label)));
+    };
+    const scopeBlock = cont ? h("div", {}, scopeSeg, scopeNote) : null;
+    if (cont) { drawScope(); drawScopeNote(); }
+    const drawChanges = () => {
+      const c = collect();
+      const d = wordDiff();
+      const rows = [];
+      for (const [k, t] of Object.entries(texts)) if (d[k] !== undefined) rows.push([k === "prompt" ? "Description" : t.f.label, k === "prompt" ? "changed" : d[k] || "cleared"]);
+      for (const [k, n] of Object.entries(numbers)) if (c.settings[k] !== undefined) rows.push([n.f.label, String(c.settings[k])]);
+      changes.replaceChildren(rows.length ? h("ul", { class: "small" }, rows.map(([a, b]) => h("li", {}, h("b", {}, a + ": "), b))) : h("p", { class: "small muted" }, "Nothing changed. The standard settings are used."));
+    };
+    // Autosave: a change marks the panel unsaved, a short pause saves,
+    // and the standing line follows the save — Saved, Saving, or the
+    // error itself, inside the sheet where the typing happened.
+    let timer = 0, saving = null, dirty = false;
+    const saveNow = async () => {
+      if (saving) return saving;
+      if (!dirty) return true;
+      dirty = false;
+      status.textContent = "Saving…";
+      saving = (async () => {
+        const r = await post(`/subjects/${sid}/overrides`, collect());
+        saving = null;
+        if (!r.ok) { err.replaceChildren(errorBox(r.data)); status.textContent = "Not saved — see below."; return false; }
+        err.replaceChildren();
+        status.textContent = "Saved";
+        return true;
+      })();
+      return saving;
+    };
+    const changed = (fromWords = false) => {
       drawChanges();
-    } }, t.tag)))) : null;
-  const err = h("div");
-  const save = async () => {
-    const r = await post(`/subjects/${sid}/overrides`, collect());
-    if (!r.ok) { err.replaceChildren(errorBox(r.data)); return false; }
-    toast("Saved for this step");
-    return true;
-  };
-  const then = query.then && s.actions.includes(query.then) && !guarded(sid).includes(query.then) ? query.then : null;
-  if (open) {
-    saveBtn = h("button", { class: "btn primary full", onclick: async () => {
-      if (!(await save())) return;
-      if (then) go(`#/s/${sid}/step/${stepId}/do/${then}${query.from ? "?from=" + encodeURIComponent(query.from) : ""}`); else go(back);
-    } }, then ? "Save and continue" : "Save");
+      if (fromWords && cont && wordScope === "run") {
+        // Words scoped to the run are not the step's to save: they wait
+        // in the fields for Continue, which stashes them for the run.
+        wordsDirty = true;
+        status.textContent = "Words will apply to this run only.";
+        return;
+      }
+      dirty = true;
+      status.textContent = "Not saved yet";
+      clearTimeout(timer);
+      timer = setTimeout(saveNow, 600);
+    };
+    // Regenerating a picture offers its recorded seed here, so the same number can be reused by hand.
+    const fromPic = from ? (stills || []).find((x) => x.path === from) : null;
+    if (fromPic && fromPic.seed != null && (mine.settings || {}).seed === undefined && numbers.seed) {
+      numbers.seed.input.value = fromPic.seed;
+      changed();
+    } else status.textContent = "Saved";
     drawChanges();
-  }
-  const node = h("div", {},
-    h("p", { class: "small muted" }, `These settings apply to new pictures on ${s.label} for ${doc.name} only.`),
-    fields.filter((f) => f.in !== "settings").flatMap((f) => [texts[f.name].el,
-      f.name === "prompt" ? tagChips : null, f.name === "negative" ? loraCard : null]),
-    h("details", { class: "card" }, h("summary", {}, "More settings"),
-      fields.filter((f) => f.in === "settings").map((f) => numbers[f.name].el)),
-    h("div", { class: "card" }, h("b", {}, "What changed"), changes),
-    err,
-    open ? [
-      saveBtn,
+    const tags = pool && pool.ok ? (pool.data.tags || []) : [];
+    const lockLoras = ((p.loras || {})[doc.type] || []);
+    // The style lock is stated, never assigned (§7.6): the LoRAs when
+    // there are any; "No style lock" and nothing more when there are not.
+    const lockBlock = h("div", {}, h("h3", { class: "t-micro" }, "Style lock"),
+      lockLoras.length
+        ? [h("p", { class: "small muted" }, "These reach a run when the model setup it uses takes a LoRA."),
+          h("ul", { class: "small" }, lockLoras.map((l) => h("li", {}, `${l.name} at ${l.strength}`)))]
+        : h("p", { class: "small muted" }, "No style lock"));
+    const promptInput = (texts.prompt || {}).input;
+    const tagChips = tags.length && promptInput ? h("div", {}, h("b", { class: "small" }, "Tags to use"),
+      h("p", { class: "small muted" }, "From this subject and what it links to. Tap one to add it to the description."),
+      h("div", { class: "row" }, tags.map((t) => h("button", { class: "chip", title: `from ${t.name}`, onclick: () => {
+        if (!promptInput.value.includes(t.tag)) promptInput.value = (promptInput.value.trim() + " " + t.tag).trim();
+        changed(true);
+      } }, t.tag)))) : null;
+    const groups = ADJUST_GROUPS.map(([id, label]) => {
+      const members = fields.filter((f) => adjustGroupOf(f) === id);
+      if (!members.length) return null;
+      return h("div", { class: "adj-group" }, h("h3", { class: "t-micro" }, label),
+        id === "words" ? scopeBlock : null,
+        members.flatMap((f) => [(f.in === "settings" ? numbers : texts)[f.name].el, f.name === "prompt" ? tagChips : null]),
+        id === "words" ? lockBlock : null);
+    });
+    const finish = async () => {
+      clearTimeout(timer);
+      if (saving) await saving;
+      if (cont && wordScope === "run") {
+        // The words as they stand become the waiting run's own words;
+        // the step's saved words were never written. The panel's
+        // settings still save to the step, as they always have.
+        const stash = {};
+        for (const [k, c] of Object.entries(texts)) { const v = c.get().trim(); if (v) stash[k] = v; }
+        if (Object.keys(stash).length) runWords.set(runWordsKey(sid, stepId), stash);
+        else runWords.delete(runWordsKey(sid, stepId));
+        if (dirty && !(await saveNow())) return; // the error stands in the sheet; stay
+      } else {
+        if (dirty && !(await saveNow())) return; // the error stands in the sheet; stay
+        runWords.delete(runWordsKey(sid, stepId)); // the step's words now speak for the run
+      }
+      closeSheet();
+      if (cont) {
+        const target = `#/s/${sid}/step/${stepId}/do/${cont}${from ? "?from=" + encodeURIComponent(from) : ""}`;
+        // Returning to the very card this sheet was opened over: the
+        // hash does not move, so no navigation re-renders it — refresh
+        // in place, or the card would keep showing (and running with)
+        // the words it was first drawn with.
+        if (location.hash === target) refresh(); else go(target);
+      } else refresh();
+    };
+    openSheet(title, scope,
+      status, changes, groups, err,
+      h("button", { class: "btn primary full", onclick: finish }, cont ? `Continue to ${actionLabel(cont)}` : "Done"),
       h("button", { class: "btn ghost full", onclick: async () => {
         const ok = await choose("Reset to standard?", "Your changes for this step are removed.", [{ label: "Reset", value: true, cls: "primary" }]);
         if (!ok) return;
         const r = await post(`/subjects/${sid}/overrides`, { step: stepId, reset: true });
         if (!r.ok) return showError(r);
-        toast("Back to standard"); refresh();
-      } }, "Reset to standard")] : h("div", { class: "note-box small" }, "This step is not open right now."),
-    details("Details", techRows([["standard description", std.prompt], ["saved", mine.at ? when(mine.at) : "-"], ["saved values", mine]])));
-  return { title: `${doc.name}: Adjust ${s.label}`, node, back, tab: "home" };
+        runWords.delete(runWordsKey(sid, stepId)); // standard words speak for the run too
+        toast("Back to standard");
+        adjustSheet({ sid, stepId, then, from });
+      } }, "Reset to standard"));
+  })();
 }
 
 // ---- action form -------------------------------------------------------------------
@@ -285,29 +511,105 @@ export async function action({ params, query }) {
   const needsAdvanced = plan.some((p) => p.group === "advanced" && p.required && !p.value);
   const gate = (cmd === "body" || cmd === "mesh") ? data.gates[cmd] : null;
   const blocked = gate && !gate.ok;
-  const adjusted = Object.keys((data.overrides || {})[stepId] || {}).length > 1;
   const err = h("div");
+  // Words stashed for this run only (§7.4): they ride as the job's own
+  // prompt/negative, ahead of the step's saved words, and are spent when
+  // the run starts — the next visit to this card speaks with the step's
+  // words again.
+  const wordStash = runWords.get(runWordsKey(sid, stepId));
   const run = h("button", { class: "btn primary full", disabled: blocked }, actionLabel(cmd));
   run.onclick = async () => {
     const args = {};
     for (const [k, r] of Object.entries(read)) { const v = r(); if (v !== "" && v !== null && v !== false) args[k] = v; }
     const missing = missingMessage(spec.fields, args);
     if (missing) return err.replaceChildren(errorBox({ error: missing }));
+    if (wordStash) {
+      if (wordStash.prompt) args.prompt = wordStash.prompt;
+      if (wordStash.negative) args.negative = wordStash.negative;
+    }
     run.disabled = true;
     const job = await jobs.start(cmd, sid, args, { step: stepId });
     run.disabled = false;
-    if (job) go(`#/job/${job.id}`);
+    if (job) {
+      if (wordStash) runWords.delete(runWordsKey(sid, stepId));
+      go(`#/job/${job.id}`);
+    }
   };
-  // The run form is the decision point, so it always says which words the
-  // run will use and offers the way to change them — not only after the
-  // step has been adjusted once (audit F4). The Adjust screen itself only
-  // exists for picture steps and the word-driven actions.
-  const steered = s.kind === "pictures" && ["generate", "tune", "smooth", "body", "edit", "variant", "icon", "tile"].includes(cmd);
-  const node = h("div", {},
-    visible, blocked ? h("div", { class: "note-box small" }, gateText(gate)) : null,
-    steered ? h("p", { class: "small" }, adjusted ? "Uses your adjusted settings for this step. " : "Uses the standard words for this step. ",
-      h("a", { href: `#/s/${sid}/step/${stepId}/adjust` }, "Change them")) : null,
-    advanced.length ? h("details", { class: "card details", open: needsAdvanced }, h("summary", {}, "Details"), advanced) : null,
+  // ---- the pre-flight card (§7.4) -------------------------------------------
+  // The card states the whole commitment before its button: what, with
+  // what words, with what setup — and the button completes the sentence.
+  // The count, where the action has one, is edited inside the sentence
+  // itself: its control is lifted out of the form (its reader travels
+  // with it) and the button's words follow it.
+  const PRODUCT = { still: "pictures", sound: "sounds", mesh: "3D models", clip: "animations", sheet: "sheets" };
+  const verb = (spec.label || "").split(" ")[0];
+  const product = PRODUCT[spec.makes] || human(spec.makes || "");
+  let whatLine;
+  const countEntry = plan.filter((p) => p.control !== "none" && p.group !== "advanced");
+  const countAt = countEntry.findIndex((p) => p.name === "count");
+  if (countAt >= 0) {
+    const label = visible[countAt];
+    const input = label.querySelector("input");
+    input.classList.add("count-in");
+    input.setAttribute("aria-label", "How many");
+    visible.splice(countAt, 1);
+    const drawRun = () => { run.textContent = `${verb} ${input.value || "…"} ${product}.`; };
+    input.addEventListener("input", drawRun);
+    drawRun();
+    whatLine = h("p", { class: "what-line" }, `${verb} `, input, ` ${product} of ${doc.name}.`);
+  } else {
+    whatLine = h("p", { class: "what-line" }, `${spec.label} for ${doc.name}.`);
+  }
+  // With what words: the actual words the run will use — words stashed
+  // for this run only when there are any, else the step's saved
+  // adjustments over the standard words — in a quoted block, two lines
+  // with the rest behind Show all. "Change the words" opens the Adjust
+  // sheet over this card; continuing from it returns here (§7.6).
+  let wordsBlock = null;
+  if (spec.prompt && s.kind === "pictures") {
+    const shared = await get("/prompts");
+    const std = standardWords(doc, shared.ok ? shared.data : {});
+    const ov = (data.overrides || {})[stepId] || {};
+    const words = { prompt: (wordStash && wordStash.prompt) ?? ov.prompt ?? std.prompt, negative: (wordStash && wordStash.negative) ?? ov.negative ?? std.negative };
+    const quote = h("div", { class: "words-quote" },
+      h("div", { class: "words-text" }, words.prompt || "—"),
+      words.negative ? h("div", { class: "words-text" }, `Not: ${words.negative}`) : null);
+    const long = (words.prompt || "").length + (words.negative || "").length > 160;
+    wordsBlock = h("div", { class: "words-block" },
+      h("p", { class: "small muted" }, "With these words:"),
+      quote,
+      h("div", { class: "row" },
+        h("button", { class: "btn ghost", onclick: () => adjustSheet({ sid, stepId, then: cmd, from: query.from || "" }) }, "Change the words"),
+        long ? h("button", { class: "btn ghost", onclick: (e) => { quote.classList.toggle("open"); e.currentTarget.textContent = quote.classList.contains("open") ? "Show less" : "Show all"; } }, "Show all") : null,
+        h("span", { class: "small muted" }, wordStash ? "Your words for this run only." : ov.prompt || ov.negative ? "Your adjusted words for this step." : "The step's standard words.")));
+  }
+  // With what setup: the resolved run record's answer — the setup the
+  // run will actually use (a recipe may name its own model) and the size
+  // it resolves to. The registry's words stand in until it answers, and
+  // stay when nothing can be chosen. The record carries no time: no
+  // trustworthy per-run timing exists to quote, so the line never
+  // guesses one — that remainder stays filed as its own issue.
+  const reg = app.info.registry || {};
+  const wid = (reg.actions || {})[cmd] && reg.actions[cmd].setup;
+  const setup = wid ? (reg.setups || {})[wid] : null;
+  const setupParts = [];
+  if (setup && (setup.models || setup.label)) setupParts.push(setup.models || setup.label);
+  const stepSettings = ((data.overrides || {})[stepId] || {}).settings || {};
+  if (stepSettings.width && stepSettings.height) setupParts.push(`${stepSettings.width} × ${stepSettings.height}`);
+  const rp = await get(`/subjects/${sid}/run-plan?step=${encodeURIComponent(stepId)}&cmd=${encodeURIComponent(cmd)}`);
+  const runPlan = rp.ok && rp.data ? rp.data.plan : null;
+  if (runPlan) {
+    setupParts.length = 0;
+    if (runPlan.model) setupParts.push(runPlan.model);
+    if (runPlan.width && runPlan.height) setupParts.push(`${runPlan.width} × ${runPlan.height}`);
+  }
+  const node = h("div", { class: "card preflight" },
+    whatLine,
+    wordsBlock,
+    setupParts.length ? h("p", { class: "small muted setup-line" }, setupParts.join(" · ")) : null,
+    visible,
+    advanced.length ? h("details", { class: "card details", open: needsAdvanced }, h("summary", {}, `More settings (${advanced.length})`), advanced) : null,
+    blocked ? h("div", { class: "note-box small" }, gateText(gate)) : null,
     err, run,
     app.info.simulated ? h("p", { class: "small muted" }, "Practice mode: shows made-up results.") : null);
   return { title: actionLabel(cmd), node, back, tab: "home" };

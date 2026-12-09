@@ -417,7 +417,11 @@ class Store:
             slot["exported"] = slot["id"] in exported
             if not slot["exported"]:
                 missing.append(slot)
-        return {"schema": "dd.coverage/1", "slots": len(slots), "open": len(missing), "missing": missing}
+        # "all" carries every slot, filled ones included: a surface that
+        # renders each slot's state (the studio's Coverage page) cannot be
+        # built from the missing list alone.
+        return {"schema": "dd.coverage/1", "slots": len(slots), "open": len(missing),
+                "missing": missing, "all": slots}
 
     # ---- the one-model GPU lock ------------------------------------------------------------
     def read_lock(self) -> dict | None:

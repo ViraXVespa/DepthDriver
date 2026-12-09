@@ -25,6 +25,15 @@ A resolved note stops counting as outstanding but stays on its entry as
 history, resolution and all; resolving never deletes anything, and no
 later run can un-resolve it, because the resolution belongs to the note,
 not to the run state.
+
+Beside the notes, this store carries the review queue's own human
+records (issue #561): a **review** — a person has given a case's current
+run their eyes, so it leaves the needs-eyes queue for the Reviewed
+pool — and a **skip** — a person sent a case to the back of that queue
+without judging it. Both snapshot the run they were made on, exactly
+like a note: a later run is a new result, and neither record speaks for
+it. A review settles the queue question, so recording one clears any
+skip the case was carrying.
 """
 from __future__ import annotations
 
@@ -46,23 +55,30 @@ def notes_path(env: dict | None = None) -> Path:
 def load(path: Path | None = None) -> dict:
     path = path or notes_path()
     if not path.is_file():
-        return {"schema": SCHEMA, "cases": {}}
+        return {"schema": SCHEMA, "cases": {}, "reviews": {}, "skips": {}}
     doc = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(doc, dict) or not isinstance(doc.get("cases"), dict):
         raise ValueError(f"{path.name}: not a smoke notes file (schema {SCHEMA})")
     doc.setdefault("schema", SCHEMA)
+    for key in ("reviews", "skips"):
+        if not isinstance(doc.get(key), dict):
+            doc[key] = {}
     return doc
 
 
 def save(doc: dict, path: Path | None = None) -> dict:
     path = path or notes_path()
-    doc = {"schema": SCHEMA,
+    out = {"schema": SCHEMA,
            "cases": {k: v for k, v in sorted(doc.get("cases", {}).items()) if v}}
+    for key in ("reviews", "skips"):
+        rows = {k: v for k, v in sorted((doc.get(key) or {}).items()) if v}
+        if rows:
+            out[key] = rows
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     tmp.replace(path)
-    return doc
+    return out
 
 
 def for_case(doc: dict, case_id: str) -> list[dict]:
@@ -114,9 +130,15 @@ def _clean_text(text: str) -> str:
 def add(doc: dict, case_id: str, text: str, *, flagged: bool = False,
         by: str | None = None, entry: dict | None = None) -> dict:
     """Append one note to a case and return it. `entry` is the case's
-    current ledger entry, snapshotted onto the note."""
+    current ledger entry, snapshotted onto the note.
+
+    A flag is an act, not a comment (design §7.11): a flagged note may
+    carry no words yet — the flag itself is the message, and words are
+    added after through edit(). A comment still needs its words: an
+    unflagged note with empty text is refused by _clean_text."""
+    cleaned = "" if (flagged and not (text or "").strip()) else _clean_text(text)
     note = {"id": secrets.token_hex(4), "at": ledger_mod.now_iso(),
-            "by": by or None, "text": _clean_text(text), "flagged": bool(flagged),
+            "by": by or None, "text": cleaned, "flagged": bool(flagged),
             "run": run_snapshot(entry)}
     doc.setdefault("cases", {}).setdefault(case_id, []).append(note)
     return note
@@ -135,7 +157,13 @@ def edit(doc: dict, case_id: str, note_id: str, *, text: str | None = None,
     when it was written never change; an edit is stamped as an edit."""
     note = _find(doc, case_id, note_id)
     if text is not None:
-        note["text"] = _clean_text(text)
+        # Empty words are allowed only while the note stays flagged —
+        # a wordless flag is a flag, not a comment (see add()). Clearing
+        # the words and the flag together would leave a note that says
+        # nothing and means nothing, so that still goes through
+        # _clean_text and is refused.
+        stays_flagged = note.get("flagged") if flagged is None else bool(flagged)
+        note["text"] = "" if (stays_flagged and not text.strip()) else _clean_text(text)
     if flagged is not None:
         note["flagged"] = bool(flagged)
     note["edited_at"] = ledger_mod.now_iso()
@@ -171,3 +199,66 @@ def remove(doc: dict, case_id: str, note_id: str) -> None:
     if len(kept) == len(notes):
         raise ValueError("no such note on this case")
     doc.setdefault("cases", {})[case_id] = kept
+
+
+# ---- the review queue's records: reviews and skips ------------------------
+# A review and a skip are per-case records about one run, in the same
+# shape: when, by whom, and the run snapshot they were made on. A record
+# speaks only about the run it snapshots — the match rule is the one the
+# notes' run lines use: a record made before the case had run (a flag
+# can be left on a case with no run, and reviewed the same way) matches
+# only while the case still has no run; after that, the recorded run's
+# time and fingerprint must be the current entry's.
+
+def _speaks_about(record: dict | None, entry: dict | None) -> bool:
+    if not record:
+        return False
+    run = record.get("run")
+    if run is None:
+        return entry is None
+    if entry is None:
+        return False
+    return run.get("at") == entry.get("at") and run.get("fingerprint") == entry.get("fingerprint")
+
+
+def record_review(doc: dict, case_id: str, *, by: str | None = None,
+                  entry: dict | None = None) -> dict:
+    """Record that a person has given this case's current run their
+    eyes: it leaves the needs-eyes queue for the Reviewed pool. The
+    review is about the run showing now (snapshotted like a note), and
+    it settles the case's queue position, so any skip it was carrying
+    is cleared."""
+    record = {"at": ledger_mod.now_iso(), "by": by or None,
+              "run": run_snapshot(entry)}
+    doc.setdefault("reviews", {})[case_id] = record
+    (doc.get("skips") or {}).pop(case_id, None)
+    return record
+
+
+def record_skip(doc: dict, case_id: str, *, by: str | None = None,
+                entry: dict | None = None) -> dict:
+    """Send this case to the back of the review queue without judging
+    it: no verdict is recorded, only the queue position — the stamp is
+    what orders the skipped cases among themselves (the last skipped
+    sits last). Skipping a case that was already reviewed for this run
+    is refused: it has left the queue, and there is nothing to send
+    back."""
+    if review_of(doc, case_id, entry) is not None:
+        raise ValueError("this case has been reviewed — it is no longer in the queue")
+    record = {"at": ledger_mod.now_iso(), "by": by or None,
+              "run": run_snapshot(entry)}
+    doc.setdefault("skips", {})[case_id] = record
+    return record
+
+
+def review_of(doc: dict, case_id: str, entry: dict | None) -> dict | None:
+    """The review recorded for this case's current run, if one was —
+    a review of an earlier run is history, not a verdict on this one."""
+    record = (doc.get("reviews") or {}).get(case_id)
+    return record if _speaks_about(record, entry) else None
+
+
+def skip_of(doc: dict, case_id: str, entry: dict | None) -> dict | None:
+    """The skip recorded for this case's current run, if one was."""
+    record = (doc.get("skips") or {}).get(case_id)
+    return record if _speaks_about(record, entry) else None

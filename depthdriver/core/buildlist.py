@@ -392,7 +392,7 @@ def game_rows(game: Game, status: dict) -> dict:
             notes.append(_row(f"- **{label}** (`{key}`, step, {_mark_words(mark.get('state'))})", "instance",
                               label, scope="instances", key=key, state=mark.get("state") or "untested",
                               needs=_step_needs(game, t, st), notes=list(mark["notes"])))
-    unwired: dict[str, list[str]] = {}
+    unwired: dict[str, list[tuple[str, str, str]]] = {}
     no_recipe: list[dict] = []
     undecided: list[dict] = []
     acts = catalog.actions()
@@ -405,18 +405,25 @@ def game_rows(game: Game, status: dict) -> dict:
             for a in st["actions"]:
                 spec_a = acts.get(a) or {}
                 if not spec_a.get("wired"):
-                    unwired.setdefault(a, []).append(where)
+                    # The row carries the ids behind its where-words: the
+                    # studio's deepest action for a missing action is "open
+                    # the step", and a page cannot build that door from
+                    # display strings alone (issue #508).
+                    unwired.setdefault(a, []).append((where, t, st["id"]))
                 elif spec_a.get("recipe") and not game.recipe(t, st["id"]):
                     path = f"depthdriver/recipes/{t}/{st['id']}.yaml"
                     no_recipe.append(_row(f"- {spec_a['label']} on **{where}** needs a recipe (`{path}`)", "recipe",
                                           f"{spec_a['label']} on {where}", text="Needs its default recipe.",
+                                          type=t, step=st["id"], action=a, recipe=path,
                                           needs=needs_of(spec_a, "action", a)))
     missing_actions = []
-    for a, where in sorted(unwired.items(), key=lambda kv: (str(acts[kv[0]].get("port") or "M~"), kv[0])):
+    for a, entries in sorted(unwired.items(), key=lambda kv: (str(acts[kv[0]].get("port") or "M~"), kv[0])):
+        where = [w for w, _, _ in entries]
         port = acts[a].get("port") or "not scheduled"
         missing_actions.append(_row(f"- **{acts[a]['label']}** (`{a}`, arrives {port}): {len(where)} step"
                                     f"{'' if len(where) == 1 else 's'}: " + ", ".join(where),
                                     "unwired", acts[a]["label"], key=a, port=acts[a].get("port"), where=where,
+                                    where_ids=[[t, s] for _, t, s in entries],
                                     needs=_action_needs(a)))
     items = open_items(roadmap=False)
     sections = [

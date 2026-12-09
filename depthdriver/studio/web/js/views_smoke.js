@@ -9,10 +9,12 @@
 // and a case's full record — notes included — behind its own fold, opened on demand.
 import { get, post } from "./api.js";
 import * as live from "./live.js";
+import { ensureName } from "./me.js";
 import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 import { viewer } from "./glb.js";
+import { KIND_WORD } from "./views_build.js";
 
 
 // Model rows name the workflows that load a file by their labels, like
@@ -95,10 +97,18 @@ function artifactView(ref) {
   return h("a", { class: "btn small-btn", href: ref.url, download: "" }, "Download the kept output");
 }
 
+// A record's media sections — what a run was given, what it made, and
+// their failing-run and shared variants — are folds, expanded by
+// default (issue #561): the sections are the evidence a verdict is
+// judged against, so they open showing it, and one tap on the title
+// folds a section away. The live beat's fold preservation keys on the
+// section's title inside its case, so a section a person folded stays
+// folded across redraws.
 function artifactBlock(title, refs) {
   if (!refs || !refs.length) return null;
-  return h("div", { class: "smoke-artifacts" }, h("p", { class: "small" }, title),
-    refs.map((r) => artifactView(r)));
+  return h("details", { class: "details smoke-fold", open: true },
+    h("summary", {}, title),
+    h("div", { class: "smoke-artifacts" }, refs.map((r) => artifactView(r))));
 }
 
 // ---- what it was given: the recorded reference media ---------------------------------
@@ -117,8 +127,10 @@ function inputView(ref) {
 
 function inputsBlock(title, refs) {
   if (!refs || !refs.length) return null;
-  return h("div", { class: "smoke-artifacts" }, h("p", { class: "small" }, title),
-    h("div", { class: "smoke-input-row" }, refs.map((r) => inputView(r))));
+  return h("details", { class: "details smoke-fold", open: true },
+    h("summary", {}, title),
+    h("div", { class: "smoke-artifacts" },
+      h("div", { class: "smoke-input-row" }, refs.map((r) => inputView(r)))));
 }
 
 // ---- what was asked: the recorded request --------------------------------------------
@@ -243,7 +255,7 @@ function notesBlock(row, refresh) {
       h("label", { class: "check" }, flag, h("span", {}, "Flagged for a look")),
       h("div", { class: "btn-row" },
         h("button", { class: "btn small-btn", onclick: async () => {
-          if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+          if (!box.value.trim() && !flag.checked) { box.focus(); return toast("Write the note first."); }
           const res = await post(`/smoke/notes/${n.id}/edit`,
             { case: row.case, text: box.value.trim(), flagged: flag.checked });
           if (!res.ok) return showError(res);
@@ -266,14 +278,14 @@ function notesBlock(row, refresh) {
         if (resolvingNotes.get(row.case) === n.id) return h("li", {}, noteResolver(n));
         const done = n.resolution || null;
         const meta = [!done && n.flagged ? "Flagged for a look" : null, when(n.at),
-          n.by ? `by ${n.by}` : null, n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
+          n.by ? `by ${n.by}` : "no name", n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
         const li = h("li", done ? { class: "resolved" } : {},
-          h("span", { class: "grow" }, n.text,
-            h("small", { class: "muted" }, ` — ${meta}`),
+          h("span", { class: "grow" }, n.text || null,
+            h("small", { class: "muted" }, n.text ? ` — ${meta}` : meta),
             runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null,
             done ? h("small", { class: "note-resolution" },
               ` Addressed: ${done.text}` +
-              `${done.by ? ` — ${done.by}` : ""} · ${when(done.at)}`) : null),
+              ` — ${done.by || "no name"} · ${when(done.at)}`) : null),
           done ? null : h("button", { class: "btn ghost small-btn", onclick: () => resolveNote(n, li) }, "Mark done"),
           h("button", { class: "btn ghost small-btn", onclick: () => editNote(n, li) }, "Edit"),
           h("button", { class: "btn ghost small-btn", onclick: async () => {
@@ -302,10 +314,13 @@ function notesBlock(row, refresh) {
         h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag it for a look"),
           h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
         h("button", { class: "btn small-btn", onclick: async () => {
-          if (!box.value.trim()) { box.focus(); return toast("Write the note first."); }
+          if (!box.value.trim() && !flag.checked) { box.focus(); return toast("Write the note first."); }
+          await ensureName();
           const res = await post("/smoke/notes", { case: row.case, text: box.value.trim(), flagged: flag.checked });
           if (!res.ok) return showError(res);
-          toast(flag.checked ? "Saved, and flagged for a look" : "Note saved");
+          toast(flag.checked
+            ? (box.value.trim() ? "Saved, and flagged for a look" : "Flagged for a look")
+            : "Note saved");
           refresh();
         } }, "Save the note"));
     }
@@ -319,6 +334,7 @@ function notesBlock(row, refresh) {
       h("div", { class: "btn-row" },
         h("button", { class: "btn small-btn", onclick: async () => {
           if (!box.value.trim()) { box.focus(); return toast("Say what was done about it first."); }
+          await ensureName();
           const res = await post(`/smoke/notes/${n.id}/resolve`,
             { case: row.case, resolution: box.value.trim() });
           if (!res.ok) return showError(res);
@@ -350,7 +366,7 @@ function notesBlock(row, refresh) {
 // ---- the one population: buckets, counts, the header ---------------------------------
 // Every number on this page — the verdict line, the bar's segments, the
 // chips, the queue's bands — is counted from this one set of rows (every
-// case the payload carries: workflows, actions, territory) through this
+// case the payload carries: workflows, actions, territory, op cases) through this
 // one bucketing, so the numbers reconcile by construction (design
 // §7.11, §13 rule 3). A row lands in exactly one bucket, in this order:
 // a failure is a failure even when it is also flagged; a flag (a
@@ -360,7 +376,7 @@ function notesBlock(row, refresh) {
 // (skipped, can't run) stand as themselves; everything left has not
 // run yet in any way that counts.
 
-const allRows = (d) => [...d.workflows, ...d.actions, ...(d.territory || [])];
+const allRows = (d) => [...d.workflows, ...d.actions, ...(d.territory || []), ...(d.ops || [])];
 
 // The states a case is owed a run in — the smoke CLI's own default
 // selection (OWED in depthdriver/smoke/cli.py), which is the set the
@@ -390,11 +406,28 @@ const BUCKET_TONES = { passed: "ok", failed: "fail", look: "warn", stale: "warn"
   notrun: "unknown", skipped: "unknown", cantrun: "unknown" };
 const bucketTone = (row) => BUCKET_TONES[bucketOf(row)];
 
+// ---- the review queue's two questions (issue #561) -----------------------------------
+// A bucket says what a case IS; the queue asks what it still needs.
+// A case in the failed or needs-a-look buckets still needs eyes
+// unless one of two records says otherwise, both carried on the row
+// from the payload: a person's review of the current run (it has had
+// eyes — it belongs to the Reviewed pool), or the coverage layer's
+// proof boundary (row.proof_failed: the failure is machine-proven and
+// never needed eyes — it stands in the Reviewed pool on that proof).
+// The counts and the verdict line below read these same predicates,
+// so the header's numbers and the bands' contents can never disagree.
+
+const EYES_BUCKETS = ["failed", "look"];
+const needsEyes = (row) => EYES_BUCKETS.includes(bucketOf(row)) && !row.review && !row.proof_failed;
+const inReviewed = (row) => EYES_BUCKETS.includes(bucketOf(row)) && (!!row.review || !!row.proof_failed);
+
 function smokeCounts(rows) {
   const c = { total: rows.length, passed: 0, failed: 0, look: 0, stale: 0,
-    notrun: 0, skipped: 0, cantrun: 0, completed: 0, queued: 0 };
+    notrun: 0, skipped: 0, cantrun: 0, completed: 0, queued: 0, eyes: 0, reviewed: 0 };
   for (const r of rows) {
     c[bucketOf(r)] += 1;
+    if (needsEyes(r)) c.eyes += 1;
+    if (inReviewed(r)) c.reviewed += 1;
     if (r.entry_current && r.entry) c.completed += 1;
     if (OWED_STATES.includes(r.state)) c.queued += 1;
   }
@@ -404,15 +437,15 @@ function smokeCounts(rows) {
 // The verdict line: the page's one-sentence answer, in the design's
 // words (§7.11). Practice is one clause here and nowhere else on the
 // page. "Still to run" is the remainder of the one population — what
-// is neither passing nor needing eyes — so the three numbers always
-// add back to the total the first clause names.
+// is neither passing, nor needing eyes, nor already reviewed — so the
+// numbers always add back to the total the first clause names.
 function verdictText(d, c) {
   const practice = d.simulated ? " Practice — nothing here ran on a PC." : "";
-  const eyes = c.failed + c.look;
-  if (!eyes && !c.stale && !c.notrun && !c.cantrun)
+  if (!c.eyes && !c.failed && !c.stale && !c.notrun && !c.cantrun)
     return `All clear — ${c.passed} of ${c.total} cases passing.${practice}`;
-  const still = c.total - c.passed - eyes;
-  return `Not proven yet — ${c.passed} of ${c.total} passing · ${eyes} need your eyes · ${still} still to run.${practice}`;
+  const still = c.total - c.passed - c.eyes - c.reviewed;
+  const reviewed = c.reviewed ? ` · ${c.reviewed} reviewed` : "";
+  return `Not proven yet — ${c.passed} of ${c.total} passing · ${c.eyes} need your eyes${reviewed} · ${still} still to run.${practice}`;
 }
 
 // The combined bar (§3's aggregate pattern): one track, one
@@ -428,10 +461,15 @@ function aggBar(c) {
     seg(c.passed, "seg-ok"), seg(c.look + c.stale, "seg-warn"), seg(c.failed, "seg-fail"));
 }
 
-// The watcher heartbeat (real mode only): when a case last ran, and
-// how many the watcher still owes. A watcher that owes work and has
-// not run in a long while wears the warning colour — a dead watcher is
-// visible on the page whose numbers depend on it.
+// The watcher heartbeat (real mode only): what the watcher is doing
+// now, in its own record — the case it is running or reviewing at
+// this moment, named in the present tense; that it is waiting, when
+// it is between cases; and, when no live watch is reporting (none
+// running, or one from before activity recording), the freshest true
+// state the ledger holds, worded as it stands. How many cases it
+// still owes rides on every form. A watcher that owes work and has
+// not run in a long while wears the warning colour — a dead or stuck
+// watcher is visible on the page whose numbers depend on it.
 function heartbeat(d, rows, c) {
   if (d.simulated) return null;
   let last = null;
@@ -439,10 +477,32 @@ function heartbeat(d, rows, c) {
     if (r.entry && r.entry.at && (last === null || Date.parse(r.entry.at) > Date.parse(last)))
       last = r.entry.at;
   const longAgo = !last || (Date.now() - Date.parse(last)) > 6 * 3600 * 1000;
-  const text = last
-    ? `Watcher: last case ran ${when(last)} · ${c.queued} queued.`
-    : `Watcher: no case has run yet · ${c.queued} queued.`;
-  return h("p", { class: "small smoke-heartbeat" + (c.queued > 0 && longAgo ? " warn" : " muted") }, text);
+  const act = (d.watcher && d.watcher.activity) || null;
+  let text, warn = false;
+  if (act && (act.kind === "running" || act.kind === "reviewing")) {
+    const row = rows.find((r) => r.case === act.case);
+    const name = row ? row.label : (act.label || act.case || "a case");
+    const verb = act.kind === "running" ? "Running" : "Reviewing";
+    // One case holding the card for hours is a stuck watch, not a
+    // working one: the start time joins the sentence and the line
+    // takes the warning colour, so the age is never hidden.
+    const stuck = act.since && (Date.now() - Date.parse(act.since)) > 6 * 3600 * 1000;
+    text = stuck
+      ? `Watcher: ${verb.toLowerCase()} ${name} — started ${when(act.since)} · ${c.queued} queued.`
+      : `Watcher: ${verb.toLowerCase()} ${name} now · ${c.queued} queued.`;
+    warn = stuck && c.queued > 0;
+  } else if (act && act.kind === "waiting") {
+    text = last
+      ? `Watcher: waiting for a quiet moment · last case ran ${when(last)} · ${c.queued} queued.`
+      : `Watcher: waiting for a quiet moment · no case has run yet · ${c.queued} queued.`;
+    warn = c.queued > 0 && longAgo;
+  } else {
+    text = last
+      ? `Watcher: last case ran ${when(last)} · ${c.queued} queued.`
+      : `Watcher: no case has run yet · ${c.queued} queued.`;
+    warn = c.queued > 0 && longAgo;
+  }
+  return h("p", { class: "small smoke-heartbeat" + (warn ? " warn" : " muted") }, text);
 }
 
 // Model files are not on this page — at most one line here, when
@@ -481,26 +541,37 @@ function vlBadge(e) {
 // The face: the case's name and its badges, and — on a row, not in a
 // grid cell (the cell's facts line carries its own copy) — a second
 // line with when it last ran and, where a run exists and the case is
-// not already flagged, the flag action. Flagging starts here, on the
-// row: one tap opens the record with the note editor focused and the
-// flag ticked, words addable in the same act (the design's one-tap
-// flag — words written for it, none required to start it — waits on
-// the notes store allowing a wordless flag; see issue #491).
+// not already flagged, the flag action. Flagging is one tap on the
+// row (§7.11): the tap itself leaves a wordless flagged note — a flag
+// is an act, not a form — and its words are added after, from the
+// note's own Edit in the record.
 function rowHead(row, ui, opts = {}) {
   const e = row.entry;
   const kids = [h("div", { class: "row between" }, h("b", {}, row.label),
     h("span", { class: "row" },
       row.flagged ? badge("needs_look", "Flagged for a look") : null,
       vlBadge(e),
+      row.review ? badge("reviewed") : null,
+      row.proof_failed ? badge("failed", "Proven by the checks") : null,
       badge(row.state)))];
   if (opts.meta) {
     const flagBtn = e && !row.flagged && row.case
       ? h("button", { class: "btn ghost small-btn", onclick: () => ui.onFlag(row.case) }, "Flag for a look")
       : null;
+    // The queue's own acts, on a row that still needs eyes (issue
+    // #561): Skip sends it to the back of the queue without judging
+    // it; Mark reviewed records that it has had a person's eyes and
+    // moves it to the Reviewed pool. One tap each, like the flag.
+    const skipBtn = needsEyes(row) && row.case
+      ? h("button", { class: "btn ghost small-btn", onclick: () => ui.onSkip(row.case) }, "Skip for now")
+      : null;
+    const reviewBtn = needsEyes(row) && row.case
+      ? h("button", { class: "btn ghost small-btn", onclick: () => ui.onReview(row.case) }, "Mark reviewed")
+      : null;
     kids.push(h("div", { class: "row smoke-face-meta" },
       e ? h("span", { class: "small muted" }, `Last run ${when(e.at)}`) : null,
       h("span", { class: "grow" }),
-      flagBtn));
+      skipBtn, reviewBtn, flagBtn));
   }
   return h("div", { class: "smoke-head" }, kids);
 }
@@ -515,6 +586,10 @@ function faceNote(row, skipReasons) {
     return h("p", { class: "small muted" }, skipReasons[row.case]);
   if (row.state === "missing" || row.state === "not-wired")
     return h("p", { class: "small muted" }, STATE_NOTES[row.state]);
+  // A queue skip (not the declared state above): the case was sent to
+  // the back of the review queue, and its face says so where it sits.
+  if (row.skip && needsEyes(row))
+    return h("p", { class: "small muted" }, "Skipped for now — this one sits at the back of the queue.");
   return null;
 }
 
@@ -528,6 +603,16 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
   const detail = [];
   if (RECORD_NOTE_STATES.includes(row.state))
     detail.push(h("p", { class: "small muted" }, STATE_NOTES[row.state]));
+  // The queue's records about this run (issue #561): a proof-failed
+  // case stands in the Reviewed pool on the checks' proof, and a
+  // reviewed case carries who gave it their eyes, and when — both are
+  // part of the run's record, said once, here.
+  if (row.proof_failed)
+    detail.push(h("p", { class: "small" },
+      "The checks proved this failure, so it never queued for eyes — it stands in the Reviewed pool on that proof."));
+  if (row.review)
+    detail.push(h("p", { class: "small muted" },
+      `Reviewed ${when(row.review.at)}${row.review.by ? ` by ${row.review.by}` : ""} — this run has had a person's eyes.`));
   if (e) {
     if (inGroup) {
       // The member's grid cell carries this run's last-run time, its
@@ -647,11 +732,13 @@ function caseRow(row, skipReasons, ui) {
 // taxonomy. Each heading carries its own counts; the header's accounting
 // stays global, over the one population.
 
-const KIND_WORDS = { still: "Pictures", edit: "Changing pictures", "multi-ref-still": "Pictures from several references",
-  review: "Checking pictures", mesh: "3D models", refine: "Refining 3D", inpaint: "Masked fixes",
-  denoise: "Denoising", tile: "Tiles", "wang-tile": "Tile edges", frames: "Flat frames", video: "Video", audio: "Sound" };
+// The kind words are the studio's one table (views_build.js's KIND_WORD,
+// mirroring the catalog's): this page kept a hand copy once and it drifted
+// — denoise worded "Denoising" here and "Cleaning pictures" everywhere
+// else, segment missing entirely (#527). One taxonomy, read from its home.
+const KIND_WORDS = KIND_WORD;
 const KIND_ORDER = ["still", "edit", "multi-ref-still", "inpaint", "denoise", "review",
-  "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video"];
+  "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video", "segment"];
 
 function kindOf(row) {
   const id = String(row.case || "").replace(/^workflow:/, "");
@@ -872,12 +959,15 @@ function filterChips(c) {
 }
 
 // ---- the review queue: the landing body -----------------------------------------
-// Cases needing eyes first as one list — failed and needs-a-look
-// together — then out of date, then the rest, each band a fold whose
-// summary carries its count. The bands that ask for the reader open;
-// the rest waits folded, so a fresh page (nothing run, nothing owed a
-// look) is the header and one closed fold, not ninety rows announcing
-// their own emptiness (§7.11's fresh state).
+// Cases needing eyes first as one list, then the Reviewed pool —
+// what has had eyes, and what never needed them because the checks
+// proved the failure — then out of date, then the rest, each band a
+// fold whose summary carries its count. The bands that ask for the
+// reader open; the rest waits folded, so a fresh page (nothing run,
+// nothing owed a look) is the header and one closed fold, not ninety
+// rows announcing their own emptiness (§7.11's fresh state). Inside
+// the eyes band, skipped cases sit at the bottom, in the order they
+// were skipped — the last skipped sits last (issue #561).
 function queueBand(key, label, rows, skipReasons, ui, open) {
   if (!rows.length) return null;
   return h("details", { class: "card smoke-band", "data-group": `queue:${key}`, open: open || undefined },
@@ -887,8 +977,13 @@ function queueBand(key, label, rows, skipReasons, ui, open) {
 
 function queueBody(rows, skipReasons, ui) {
   const inBand = (r, bs) => bs.includes(bucketOf(r));
+  const eyes = rows.filter(needsEyes);
+  const eyesOrdered = [...eyes.filter((r) => !r.skip),
+    ...eyes.filter((r) => r.skip)
+      .sort((a, b) => String(a.skip.at).localeCompare(String(b.skip.at)))];
   return [
-    queueBand("eyes", "Needs your eyes", rows.filter((r) => inBand(r, ["failed", "look"])), skipReasons, ui, true),
+    queueBand("eyes", "Needs your eyes", eyesOrdered, skipReasons, ui, true),
+    queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
     queueBand("rest", "Everything else", rows.filter((r) => !inBand(r, ["failed", "look", "stale"])), skipReasons, ui, false),
   ];
@@ -919,6 +1014,10 @@ function catalogueBody(d, ui) {
     const cat = category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, ui);
     if (cat) { cats.push(cat); opened = true; }
   }
+  if ((d.ops || []).length) {
+    const cat = category("ops", "Op cases", d.ops, d.skip_reasons || {}, !opened, ui);
+    if (cat) { cats.push(cat); opened = true; }
+  }
   if (!cats.length)
     cats.push(h("div", { class: "card" },
       h("p", { class: "small muted" }, "No cases match this filter.")));
@@ -942,20 +1041,16 @@ function smokePage(d, ui) {
 
 export async function smoke() {
   const holder = h("div");
-  // Flagging from the row's face: open the case's record where it sits
-  // (its ancestors are open by construction — the button was tapped),
-  // tick the note form's flag, and put the caret in the note box, so
-  // the flag is one tap to start and its words are written in the same
-  // act, aimed at the run they judge.
-  const openFlagEditor = (caseId) => {
-    const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
-    if (!rowEl) return;
-    const det = rowEl.querySelector("details.smoke-member");
-    if (det) det.open = true;
-    const flag = rowEl.querySelector('[data-field="note-new-flag"]');
-    if (flag && !flag.checked) flag.checked = true;
-    const box = rowEl.querySelector('[data-field="note-new"]');
-    if (box) box.focus();
+  // Flagging from the row's face is the one tap itself (§7.11): it
+  // posts a wordless flagged note about the run that is showing, and
+  // the case's head and notes redraw with the flag standing on them.
+  // Words are added after, from that note's Edit in the record.
+  const flagCase = async (caseId) => {
+    await ensureName();
+    const res = await post("/smoke/notes", { case: caseId, text: "", flagged: true });
+    if (!res.ok) return showError(res);
+    toast("Flagged for a look");
+    updateCase(caseId);
   };
   // A note save (or edit, or removal) rewrites only its own case — the
   // heading and the notes block — from a fresh read. It used to redraw
@@ -982,7 +1077,23 @@ export async function smoke() {
       if (box) box.focus({ preventScroll: true });
     }
   };
-  const ui = { onNotes: updateCase, onFlag: openFlagEditor };
+  // The queue's acts move a case between bands (Skip reorders it,
+  // Mark reviewed moves it to the Reviewed pool), so they redraw the
+  // whole page through the live beat's path — the reader's place is
+  // carried across it like any other update.
+  const skipCase = async (caseId) => {
+    const res = await post("/smoke/skip", { case: caseId });
+    if (!res.ok) return showError(res);
+    toast("Skipped — moved to the back of the queue");
+    liveRefresh();
+  };
+  const reviewCase = async (caseId) => {
+    const res = await post("/smoke/review", { case: caseId });
+    if (!res.ok) return showError(res);
+    toast("Marked reviewed");
+    liveRefresh();
+  };
+  const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase };
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's

@@ -99,6 +99,8 @@
     if (method === "GET" && path === "/prompts") return json(S.prompts);
     if (method === "GET" && path === "/coverage") return json(S.coverage);
     if (method === "GET" && path === "/build") return json(buildList());
+    if (method === "GET" && (m = path.match(/^\/recipes\/([\w-]+)\/([\w.-]+)$/))) return recipeView(m[1], m[2]);
+    if (method === "POST" && (m = path.match(/^\/recipes\/([\w-]+)\/([\w.-]+)$/))) return recipeSave(m[1], m[2], body);
     if (method === "GET" && path === "/verify") return json(verifyList());
     if (method === "GET" && path === "/smoke") return json(S.smoke);
     if (method === "GET" && path === "/status") return json({ marks: S.marks, build_file: S.status_build_file });
@@ -115,6 +117,10 @@
     if (method === "GET" && path === "/bench") return json(benchDoc());
     if (method === "POST" && path === "/bench/run") return benchRun(body);
     if (method === "POST" && path === "/bench/cancel") return json({ cancelling: false });
+    if (method === "GET" && path === "/hardware") return json({ hardware: hardwareDoc() });
+    if (method === "POST" && path === "/hardware/profiles") return hardwareCreate(body);
+    if (method === "POST" && path === "/hardware/active") return hardwareActive(body);
+    if (method === "POST" && path === "/hardware/download") return err("Practice mode can't download models — a download needs a real ComfyUI models folder. The file states above are made up to show the page.", 409);
     if (method === "GET" && path === "/comfy") return json(S.comfy || { comfy: { state: "practice" } });
     if (method === "GET" && path === "/feedback") return json(feedbackList());
     if (method === "POST" && path === "/feedback") return fileFeedback(body);
@@ -157,6 +163,39 @@
       run: { running: false, lines: [], error: null, batch: "practice-batch" },
     });
     return json({ started: true });
+  }
+
+  // ---- hardware ------------------------------------------------------------
+  // The snapshot carries the practice backend's payload (a made-up 5 GB
+  // card below every shipped profile). Making a profile or taking one up
+  // updates the snapshot copy only, like the bench run fabricates a
+  // batch; downloads refuse, the way practice mode refuses.
+  function hardwareDoc() {
+    if (!S.hardware) S.hardware = { simulated: true, machine: null, assessment: null, active: "",
+      profiles: [], kinds: [], setups: [], models_dir: null,
+      download: { running: false, lines: [], error: null, done: [], failed: [] } };
+    return S.hardware;
+  }
+  function hardwareCreate(body) {
+    var doc = hardwareDoc();
+    var labels = {};
+    (doc.kinds || []).forEach(function (k) { k.setups.forEach(function (s) { labels[s.id] = s.label; }); });
+    var picks = [], left = [];
+    (body.picks || []).forEach(function (r) {
+      if (r.workflow) picks.push({ kind: r.kind, workflow: r.workflow, label: labels[r.workflow] || r.workflow,
+                                   fit: null, why: r.why || "" });
+      else if (r.why) left.push({ kind: r.kind, why: r.why });
+    });
+    doc.profiles.push({ id: body.id, label: body.label, status: "community", tested: false,
+      vram_gb: body.vram_gb, ram_gb: body.ram_gb, about: body.about || "", origin: "studio",
+      active: false, picks: picks, left_out: left, offload: body.offload || {} });
+    return json({ hardware: doc, created: body.id });
+  }
+  function hardwareActive(body) {
+    var doc = hardwareDoc();
+    doc.active = body.profile;
+    doc.profiles.forEach(function (p) { p.active = p.id === body.profile; });
+    return json({ hardware: doc });
   }
 
   // ---- subjects ------------------------------------------------------------
@@ -1070,6 +1109,47 @@
     return { path: snap.path, markdown: snap.markdown, current: true, marks: S.marks, counts: counts, sections: sections };
   }
 
+  // Recipes (display-level mirror of the real routes): the snapshot holds
+  // every type/step's recipe read; a save keeps the demo's copy, drops the
+  // created recipe's row from the Build snapshot, and refuses the two
+  // faults a mirror can see in words — the real save path (the backend's
+  // recipe loading, with the full schema and ops checks) is what the unit
+  // tests and the studio e2e exercise.
+  function recipeView(type, step) {
+    var r = (S.recipes || {})[type + "/" + step];
+    if (!r) return err("This game has no step " + type + "/" + step + ".", 404);
+    return json({ recipe: r });
+  }
+
+  function recipeSave(type, step, body) {
+    var key = type + "/" + step;
+    var r = (S.recipes || {})[key];
+    if (!r) return err("This game has no step " + type + "/" + step + ".", 404);
+    var text = (body && body.text) || "";
+    if (!text.trim()) return err("The recipe is empty — there is nothing to save.", 400);
+    var problems = [];
+    if (!/^schema:\s*dd\.recipe\/1\s*$/m.test(text)) problems.push("recipes/" + key + ".yaml: schema should be \"dd.recipe/1\"");
+    var pm = text.match(/^prompt:\s*(.+)$/m);
+    if (!pm || !pm[1].trim() || pm[1].trim() === '""') problems.push("recipes/" + key + ".yaml: prompt is required");
+    if (problems.length) return err("This recipe cannot be saved:\n" + problems.map(function (p) { return "- " + p; }).join("\n"), 400);
+    var nm = text.match(/^negative:\s*(.+)$/m);
+    var unq = function (v) { v = (v || "").trim(); return (v.startsWith('"') && v.endsWith('"')) ? v.slice(1, -1) : v; };
+    var was = r.exists;
+    r.exists = true;
+    r.text = text;
+    r.prompt = unq(pm[1]);
+    r.negative = nm ? unq(nm[1]) : "";
+    if (!was) {
+      (S.build.sections || []).forEach(function (sec) {
+        sec.rows = (sec.rows || []).filter(function (row) { return !(row.kind === "recipe" && row.type === type && row.step === step); });
+        (sec.groups || []).forEach(function (g) {
+          g.rows = (g.rows || []).filter(function (row) { return !(row.kind === "recipe" && row.type === type && row.step === step); });
+        });
+      });
+    }
+    return json({ recipe: r, build: buildList(), text: text });
+  }
+
   // Verify, recomputed from the snapshot's pending rows by the current marks:
   // a row leaves the list once it is marked Working or Broken.
   function verifyList() {
@@ -1078,7 +1158,20 @@
       return markState(row.scope, row.key) !== "working" && markState(row.scope, row.key) !== "broken";
     });
     var checked = snap.total - pending.length;
+    // Group progress rides the same recomputation: a group's total is the
+    // snapshot's, and its marked count is what is no longer pending in it.
+    var groups = {};
+    Object.keys(snap.groups || {}).forEach(function (name) {
+      groups[name] = { marked: snap.groups[name].marked, total: snap.groups[name].total };
+    });
+    var pendingByGroup = {};
+    pending.forEach(function (row) { pendingByGroup[row.group] = (pendingByGroup[row.group] || 0) + 1; });
+    Object.keys(groups).forEach(function (name) {
+      groups[name].marked = groups[name].total - (pendingByGroup[name] || 0);
+    });
     return { checked: checked, pending: pending, total: snap.total, plan: snap.plan || [],
+      groups: groups,
+      notProven: snap.notProven || [],
       new_reports: (S.feedback.reports || []).filter(function (r) { return r.state === "new"; }).length };
   }
 
@@ -1249,7 +1342,13 @@
     if (acted && /\.(png|jpg|jpeg|webp)$/i.test(String(acted)) && paths.indexOf(String(acted)) === -1) paths.push(String(acted));
     return paths.map(function (p) {
       var review = job.subject ? reviewForImage(job.subject, p) : null;
-      return { path: p, mtime: 0, checks: (review && review.checks) || [], clauses: (review && review.clauses) || {} };
+      var show = job.subject ? showOf(job.subject) : null;
+      var still = show && (show.stills || []).filter(function (s) { return s.path === p; })[0];
+      // The picture's judgement state rides along, as the real backend's
+      // job_pictures carries it (#518): the job screen counts what is
+      // left to judge from this.
+      return { path: p, mtime: 0, state: (still && still.state) || "pending",
+               checks: (review && review.checks) || [], clauses: (review && review.clauses) || {} };
     });
   }
 

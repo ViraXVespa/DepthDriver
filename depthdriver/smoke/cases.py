@@ -811,6 +811,21 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     # keep the fingerprint it already had.
     if negative is not None:
         run["negative"] = negative
+    if kind == "edit":
+        # An edit case's ask is a complete instruction about the given
+        # picture, so it travels alone (the run driver's solo, the way the
+        # review and segment asks do): the scratch game's style lock is a
+        # still-life lock — "one clear subject … One object, centered,
+        # plain background" — and laid in front of "keep the red square,
+        # the yellow triangle, the purple rectangle and the green
+        # background exactly as they are" it tells the model to make the
+        # one object the instruction exists to preserve four of (issue
+        # #572, Vira's flag on the Klein edit case). The still cases keep
+        # the lock — one clear subject is their point. Declared here, in
+        # the definition, so the changed composition stales the edit
+        # cases once and they re-run under it; a negative the case
+        # carries (the repaints') still travels with its ask.
+        run["solo"] = True
     # The skip is not part of the fingerprint: it is scheduling state (whether
     # the case runs, and why not), not part of what the case tests — the rest
     # of the declaration (size, model steer) changes what a run does and

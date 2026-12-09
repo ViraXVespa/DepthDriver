@@ -20,7 +20,7 @@ sent while it is off — the switch is checked before every report.
 
 ## What is sent
 
-Two event kinds carry usage numbers:
+Three event kinds carry usage numbers:
 
 - `model_run` — one per ComfyUI run, whoever started it (studio job, CLI
   run, tune edit, mesh build, smoke case): the workflow id (the model
@@ -28,6 +28,13 @@ Two event kinds carry usage numbers:
   and `hw`, a hardware hash.
 - `tune_run` — one per finished tune: how many turns it took and whether
   it passed.
+- `bench_result` — one per setup per task when a benchmark batch
+  finishes (`dd bench`): the setup, the task, the batch's seed set and
+  suite fingerprint, and the task's scores — accuracy, median seconds,
+  peak VRAM, consistency and style-adherence numbers where the task
+  produces them, tune turns or the stop word for the tune task — plus
+  `hw`. A batch's scores only: never its prompts, pictures or kept
+  artifacts.
 - `test` — no usage numbers: the one clearly-marked report
   `dd telemetry test` sends when you run it, so a report can be watched
   end to end before any real one is trusted.

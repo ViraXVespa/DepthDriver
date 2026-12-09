@@ -397,6 +397,23 @@ class PracticeWalk(unittest.TestCase):
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
         self.assertEqual([(s["seed"], s["settings"]) for s in stills], [(42, {"steps": 9})])
 
+    def test_practice_generate_with_run_words_marks_the_record_and_keeps_the_step_words(self):
+        w = Walk(make_api(load_game(self.root), True), "sim")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        code, out = w.call("POST", "/subjects/gold/overrides",
+                           {"step": "art", "prompt": "the step's own words"})
+        self.assertEqual(code, 200, out)
+        job = w.run("gold", "generate", "art", {"count": 1, "prompt": "words for this run only"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["used"][0].get("words"), "run")
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual([s.get("words") for s in stills], ["run"])
+        # The run never wrote the step's saved words: they stand as they were.
+        self.assertEqual(w.subject("gold")["overrides"]["art"]["prompt"], "the step's own words")
+        self.assertEqual(w.bad, [])
+
     def test_practice_tune_re_runs_with_the_recorded_seed(self):
         w = Walk(make_api(load_game(self.root), True), "sim")
         w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
@@ -468,6 +485,144 @@ class PracticeWalk(unittest.TestCase):
         self.assertTrue(info["simulated"])
         prompts = w.call("GET", "/prompts")[1]
         self.assertEqual(prompts["types"]["coin"], "One shiny coin.")
+
+
+    def test_run_plan_resolves_recipe_model_size_and_settings(self):
+        # The pre-flight card's setup line reads the resolved run record:
+        # a recipe naming its own model and size wins over the registry,
+        # and the step's saved settings override the size per side.
+        recipe = self.root / "depthdriver/recipes/coin/art.yaml"
+        recipe.write_text(
+            recipe.read_text(encoding="utf-8").replace("model: null", "model: zimage-turbo")
+            + "size: 256x256\n", encoding="utf-8")
+        w = Walk(make_api(load_game(self.root), True), "sim")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        code, out = w.call("GET", "/subjects/gold/run-plan?step=art&cmd=generate")
+        self.assertEqual(code, 200, out)
+        plan = out["plan"]
+        self.assertIsNotNone(plan, out)
+        self.assertEqual(plan["workflow"], "zimage-turbo")
+        self.assertEqual(plan["model"], "Z-Image Turbo int8")
+        self.assertEqual((plan["width"], plan["height"]), (256, 256))
+        w.call("POST", "/subjects/gold/overrides", {"step": "art", "settings": {"width": 512}})
+        code, out = w.call("GET", "/subjects/gold/run-plan?step=art&cmd=generate")
+        self.assertEqual((out["plan"]["width"], out["plan"]["height"]), (512, 256))
+        code, out = w.call("GET", "/subjects/gold/run-plan?step=art&cmd=bogus")
+        self.assertIsNone(out["plan"])
+        self.assertEqual(w.bad, [])
+
+
+class PerRunWords(unittest.TestCase):
+    """Issue #492: a generate job may carry its own words — the run form's
+    'For this run only' scope (§7.4). Each of the job's prompt/negative wins
+    over the step's saved adjustments for that run alone; the saved
+    adjustments are never written by the run, and the run's record — and
+    the picture's own record — says the words were adjusted for this run."""
+
+    def setUp(self):
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "PerRun"))
+        self.game = load_game(self.root)
+        self.api = make_api(self.game, False)
+        self.fake = FakeComfy()
+        self.api.b.comfy_client = self.fake
+        self.w = Walk(self.api, "perrun")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _job(self, sid, cmd, step, args):
+        w = self.w
+        code, job = w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                             "args": args, "ack_soft": True})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        return job
+
+    def _subject_with_step_words(self):
+        w = self.w
+        code, out = w.call("POST", "/subjects", {"type": "npc", "name": "Guild Receptionist",
+                                                 "id": "guild-receptionist"})
+        self.assertEqual(code, 200, out)
+        w.finish("guild-receptionist", "start")
+        code, out = w.call("POST", "/subjects/guild-receptionist/sections/details",
+                           {"data": {"summary": "A stern guild receptionist, silver-streaked dark hair in a tight bun, green tabard.",
+                                     "role": "quest giver", "stationary": True}})
+        self.assertEqual(code, 200, out)
+        w.finish("guild-receptionist", "details")
+        code, out = w.call("POST", "/subjects/guild-receptionist/overrides",
+                           {"step": "body", "prompt": "STEP-SCOPED WORDS", "negative": "STEP-SCOPED AVOID"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(w.bad, [])
+        return "guild-receptionist"
+
+    def _graph_strings(self, graph):
+        out = []
+
+        def walk(v):
+            if isinstance(v, str):
+                out.append(v)
+            elif isinstance(v, dict):
+                for x in v.values():
+                    walk(x)
+            elif isinstance(v, list):
+                for x in v:
+                    walk(x)
+
+        walk(graph)
+        return out
+
+    def test_run_words_win_over_the_step_words_and_leave_them_untouched(self):
+        sid = self._subject_with_step_words()
+        job = self._job(sid, "generate", "body",
+                        {"count": 1, "prompt": "RUN-SCOPED WORDS", "negative": "RUN-SCOPED AVOID"})
+        self.assertEqual(job["status"], "done", job)
+        used = job["result"]["used"][0]
+        self.assertEqual(used.get("words"), "run")
+        self.assertIn("RUN-SCOPED WORDS", used["prompt"])
+        self.assertNotIn("STEP-SCOPED WORDS", used["prompt"])
+        self.assertIn("RUN-SCOPED AVOID", used["negative"])
+        self.assertNotIn("STEP-SCOPED AVOID", used["negative"])
+        # The words that actually reached the workflow are the run's.
+        sent = "\n".join(self._graph_strings(self.fake.queued[-1]))
+        self.assertIn("RUN-SCOPED WORDS", sent)
+        self.assertNotIn("STEP-SCOPED WORDS", sent)
+        # The picture's own record carries the mark, for its provenance line.
+        stills = [s for s in self.w.subject(sid)["stills"] if s.get("step") == "body"]
+        self.assertEqual([s.get("words") for s in stills], ["run"])
+        # The step's saved words stand exactly as they were: the run
+        # borrowed the resolution, it did not write the store.
+        over = self.w.subject(sid)["overrides"]["body"]
+        self.assertEqual(over["prompt"], "STEP-SCOPED WORDS")
+        self.assertEqual(over["negative"], "STEP-SCOPED AVOID")
+        self.assertEqual(self.w.bad, [])
+
+    def test_step_words_alone_carry_no_run_mark(self):
+        sid = self._subject_with_step_words()
+        job = self._job(sid, "generate", "body", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        used = job["result"]["used"][0]
+        self.assertNotIn("words", used)
+        self.assertIn("STEP-SCOPED WORDS", used["prompt"])
+        stills = [s for s in self.w.subject(sid)["stills"] if s.get("step") == "body"]
+        self.assertEqual([s.get("words") for s in stills], [None])
+
+    def test_each_word_resolves_on_its_own(self):
+        sid = self._subject_with_step_words()
+        job = self._job(sid, "generate", "body", {"count": 1, "negative": "RUN-SCOPED AVOID"})
+        self.assertEqual(job["status"], "done", job)
+        used = job["result"]["used"][0]
+        self.assertEqual(used.get("words"), "run")
+        self.assertIn("STEP-SCOPED WORDS", used["prompt"])   # no run prompt: the step's stands
+        self.assertIn("RUN-SCOPED AVOID", used["negative"])  # the run's negative wins
+        self.assertNotIn("STEP-SCOPED AVOID", used["negative"])
 
 
 class PanelArt(unittest.TestCase):
@@ -3623,6 +3778,31 @@ class Verify(unittest.TestCase):
         self.assertEqual(code, 200, build)
         self.assertEqual(build["counts"]["working"], 1)
 
+    def test_payload_carries_group_progress_and_row_notes(self):
+        # The Verify screen's summaries and row prose ride the payload (#509):
+        # each group's marked/total, counted over the same sets the rows come
+        # from, and each row's one special thing as its note.
+        v = self._verify()
+        groups = v["groups"]
+        self.assertEqual(sum(g["marked"] for g in groups.values()), v["checked"])
+        self.assertEqual(sum(g["total"] for g in groups.values()), v["total"])
+        for r in v["pending"]:
+            self.assertIn("note", r)
+            g = groups[r["group"]]
+            self.assertEqual(g["total"] - g["marked"],
+                             sum(1 for x in v["pending"] if x["group"] == r["group"]), r)
+            if r["scope"] == "workflows":
+                self.assertEqual("takes a LoRA" in r["note"], "takes a LoRA" in r["how"], r)
+            if r["scope"] == "actions":
+                self.assertEqual(r["how"].startswith("Not set up yet"), bool(r["note"]), r)
+                self.assertNotIn("run it from the step", r["note"])
+        row = v["pending"][0]
+        code, out = self.w.call("POST", "/status", {"scope": row["scope"], "key": row["key"], "state": "working"})
+        self.assertEqual(code, 200, out)
+        again = self._verify()
+        self.assertEqual(again["groups"][row["group"]]["marked"], groups[row["group"]]["marked"] + 1)
+        self.assertEqual(again["groups"][row["group"]]["total"], groups[row["group"]]["total"])
+
     def test_a_broken_mark_leaves_the_list_too(self):
         from depthdriver.core import catalog
 
@@ -4008,6 +4188,20 @@ class AskPictures(unittest.TestCase):
         self.assertEqual(view["pictures"][0]["checks"], [])
         self.assertEqual(view["pictures"][0]["clauses"], {})
 
+    def test_job_view_pictures_carry_their_judgement_state(self):
+        # §7.13: the job screen counts what is left to judge from the
+        # payload — a picture starts pending, and judging it on the
+        # picture screen moves the state the job view reports (#518).
+        pic = self._picture()
+        code, out = self.w.call("GET", "/jobs")
+        job = next(j for j in out["jobs"] if j["cmd"] == "generate")
+        code, view = self.w.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual(view["pictures"][0]["state"], "pending", view["pictures"])
+        code, out = self.w.call("POST", "/subjects/ask-hero/stills", {"path": pic, "state": "approved"})
+        self.assertEqual(code, 200, out)
+        code, view = self.w.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual(view["pictures"][0]["state"], "approved", view["pictures"])
+
     def test_review_job_view_carries_the_picture_and_its_checklist(self):
         pic = self._picture()
         job = self._run("ask-hero", "review", "body", {"image": pic, "role": "isolated"})
@@ -4342,6 +4536,18 @@ class SmokePage(unittest.TestCase):
     def _row(self, data):
         return next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
 
+    def test_payload_carries_the_op_cases(self):
+        # Op cases are cases (#490): coverage computes their rows, and
+        # the payload must carry them or the page's one population
+        # silently excludes a whole kind of proof.
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ops"], "the payload carries no op rows")
+        for row in data["ops"]:
+            self.assertTrue(row["id"].startswith("op:"), row)
+            self.assertIn("state", row)
+            self.assertFalse(row["expects_inputs"])
+
     def test_page_shows_the_run_and_its_kept_output(self):
         status, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertEqual(status, 200)
@@ -4464,6 +4670,37 @@ class SmokePage(unittest.TestCase):
                                     {"case": self.CASE, "resolution": "done"})
         self.assertEqual(status, 404)
 
+    def test_skip_and_review_records_ride_the_payload(self):
+        """The review queue's two acts (issue #561): Skip records the
+        case as sent to the back of the queue — still unreviewed — and
+        Mark reviewed records the person's eyes on the current run and
+        clears the skip. Both facts ride on the row the page reads."""
+        status, out = self.api.handle("POST", "/api/studio/smoke/skip", {"case": self.CASE})
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["skip"]["run"]["verdict"], "pass")
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        row = self._row(data)
+        self.assertIsNotNone(row["skip"])
+        self.assertIsNone(row["review"])
+        status, out = self.api.handle("POST", "/api/studio/smoke/review", {"case": self.CASE})
+        self.assertEqual(status, 200, out)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        row = self._row(data)
+        self.assertIsNotNone(row["review"])
+        self.assertIsNone(row["skip"])  # the review cleared it
+        # A reviewed case has left the queue: skipping it is refused.
+        status, out = self.api.handle("POST", "/api/studio/smoke/skip", {"case": self.CASE})
+        self.assertEqual(status, 400)
+        self.assertIn("has been reviewed", out["error"])
+        # A case that is not there is a plain 404, on either act.
+        for path in ("/api/studio/smoke/skip", "/api/studio/smoke/review"):
+            status, _ = self.api.handle("POST", path, {"case": "workflow:no-such"})
+            self.assertEqual(status, 404, path)
+        # A freshly failed run is proven on its face in the payload.
+        self._record("fail", self.case.fingerprint)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertTrue(self._row(data)["proof_failed"])
+
     def _setup_smoke(self, api):
         _, info = api.handle("GET", "/api/studio/info", {})
         return info["registry"]["setups"]
@@ -4510,6 +4747,66 @@ class SmokePage(unittest.TestCase):
             setups = self._setup_smoke(sim)
         self.assertEqual(setups["klein-base-4b"]["smoke"]["state"], "never")
         self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
+
+
+class SmokeWatcherState(unittest.TestCase):
+    """The Smoke page's watcher line reads the watch's own record, served
+    on the payload as `watcher`: a live watch's activity (the case it is
+    running right now) is carried through; a dead holder's lock reads as
+    no watch at all, however current its record claims to be; and
+    practice mode reports no watcher — the machine's real work is not
+    practice content."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-watcher-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _lock(self, doc):
+        (Path(self.td) / "smoke-watch.lock").write_text(json.dumps(doc), encoding="utf-8")
+
+    def test_payload_names_the_case_the_watch_is_running(self):
+        self._lock({"pid": os.getpid(), "started": "2026-12-08T09:00:00-06:00",
+                    "activity": {"kind": "running", "case": "workflow:klein-base-4b",
+                                 "label": "Flux Klein 4B, base",
+                                 "since": "2026-12-08T10:00:00-06:00"}})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["watcher"]["started"], "2026-12-08T09:00:00-06:00")
+        self.assertEqual(data["watcher"]["activity"]["kind"], "running")
+        self.assertEqual(data["watcher"]["activity"]["case"], "workflow:klein-base-4b")
+        self.assertEqual(data["watcher"]["activity"]["since"], "2026-12-08T10:00:00-06:00")
+
+    def test_no_watch_and_a_dead_watch_both_read_as_none(self):
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["watcher"])
+        import subprocess
+        import sys
+
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        self._lock({"pid": proc.pid, "started": "earlier",
+                    "activity": {"kind": "running", "case": "workflow:klein-base-4b",
+                                 "label": "Flux Klein 4B, base", "since": "earlier"}})
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertIsNone(data["watcher"])
+
+    def test_practice_reports_no_watcher(self):
+        self._lock({"pid": os.getpid(), "started": "2026-12-08T09:00:00-06:00",
+                    "activity": {"kind": "waiting", "since": "2026-12-08T10:00:00-06:00"}})
+        sim = make_api(load_game(self.root), True)
+        status, data = sim.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["watcher"])
 
 
 class SmokeInputsPage(unittest.TestCase):
@@ -4688,6 +4985,40 @@ class SmokeNotes(unittest.TestCase):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertEqual(data["flagged"], 0)
 
+    def test_add_without_by_signs_from_a_bom_host_file(self):
+        # #579, the live failure: the laptop's host file carried a UTF-8
+        # byte-order mark (an outside editor wrote it), and a flagged note
+        # saved without an explicit `by` reads the name from that file.
+        # Before the fix the save raised "Invalid statement (at line 1,
+        # column 1)" — tomllib rejecting the mark — and the note was lost.
+        host_file = Path(self.td) / "host.toml"
+        host_file.write_bytes(b'\xef\xbb\xbf[me]\nname = "Vira"\n')
+        with mock.patch.dict(os.environ, {"DD_HOST_FILE": str(host_file)}):
+            api = make_api(load_game(self.root), False)
+            status, data = self._add(api=api, text="The shapes moved.",
+                                     flagged=True)
+        self.assertEqual(status, 200, data)
+        self.assertTrue(data["note"]["flagged"])
+        self.assertEqual(data["note"]["by"], "Vira")
+        from depthdriver.smoke import notes as notes_mod
+
+        saved = notes_mod.for_case(notes_mod.load(self.notes_file), self.CASE)
+        self.assertEqual([n["id"] for n in saved], [data["note"]["id"]])
+
+    def test_one_tap_flag_through_the_api_needs_no_words(self):
+        # The row's Flag button posts exactly this (#491): no text, the
+        # flag set. The store must accept it — a flag is an act, not a
+        # form — while a wordless comment is still refused.
+        status, data = self._add(text="", flagged=True)
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["note"]["text"], "")
+        self.assertTrue(data["note"]["flagged"])
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(self._row(data)["flagged"], 1)
+        self.assertEqual(data["flagged"], 1)
+        status, data = self._add(text="", flagged=False)
+        self.assertEqual(status, 400, data)
+
     def test_a_flag_stays_on_its_run_when_the_case_runs_again(self):
         _, data = self._add(text="Wrong pose.", flagged=True)
         note = data["note"]
@@ -4835,6 +5166,113 @@ class ComfyTicker(unittest.TestCase):
         status = self.read(api)
         self.assertEqual(status["state"], "working")
         self.assertEqual(status["doing"], flow.action_labels()["generate"])
+
+
+class RecipeDoor(unittest.TestCase):
+    """The Build page's "open the recipe" door (issue #497, design §7.7.4):
+    a recipe reads in plain words and edits through the generation backend's
+    recipe loading — a save that would not load is refused, in words, with
+    the file left exactly as it was."""
+
+    NEW = ("schema: dd.recipe/1\nrole: isolated\n"
+           "prompt: One hero body, front view, full body.\n"
+           "negative: extra subject, text\nmodel: null\n")
+
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_read_existing_recipe_in_words(self):
+        w = Walk(make_api(load_game(self.root), True), "recipe")
+        code, out = w.call("GET", "/recipes/coin/art")
+        self.assertEqual(code, 200, out)
+        r = out["recipe"]
+        self.assertTrue(r["exists"])
+        self.assertEqual(r["prompt"], "One coin, centered.")
+        self.assertEqual(r["negative"], "extra coins")
+        self.assertEqual(r["path"], "depthdriver/recipes/coin/art.yaml")
+        self.assertIn("schema: dd.recipe/1", r["text"])
+        self.assertIn("generate", [a["id"] for a in r["actions"]])
+
+    def test_read_missing_recipe_names_what_would_fill_it(self):
+        w = Walk(make_api(load_game(self.root), True), "recipe")
+        code, out = w.call("GET", "/recipes/hero/body")
+        self.assertEqual(code, 200, out)
+        r = out["recipe"]
+        self.assertFalse(r["exists"])
+        self.assertNotIn("text", r)
+        labels = {a["id"]: a["label"] for a in r["actions"]}
+        self.assertEqual(labels.get("generate"), "Make pictures")
+
+    def test_read_unknown_type_or_step_is_404_in_words(self):
+        w = Walk(make_api(load_game(self.root), True), "recipe")
+        for path in ("/recipes/coin/nope", "/recipes/nope/art"):
+            code, out = w.call("GET", path)
+            self.assertEqual(code, 404, (path, out))
+            self.assertIn("no", out["error"])
+
+    def test_save_creates_a_recipe_the_loader_accepts(self):
+        backend = Backend(load_game(self.root))
+        target = self.root / "depthdriver/recipes/hero/body.yaml"
+        self.assertFalse(target.exists())
+        out = backend.save_recipe("hero", "body", {"text": self.NEW})
+        self.assertTrue(target.is_file())
+        self.assertTrue(out["recipe"]["exists"])
+        self.assertEqual(out["recipe"]["prompt"], "One hero body, front view, full body.")
+        # The round trip through the loader: a fresh load finds no problem
+        # with the new recipe and serves it as the step's recipe.
+        game = load_game(self.root)
+        self.assertFalse([p for p in game.problems if "recipes/hero/body" in p], game.problems)
+        self.assertEqual((game.recipe("hero", "body") or {})["prompt"],
+                         "One hero body, front view, full body.")
+        # And the Build page's missing-recipe row for it is gone.
+        rows = [r for s in out["build"]["sections"] for r in s["rows"] if r.get("kind") == "recipe"]
+        self.assertFalse([r for r in rows if r.get("type") == "hero" and r.get("step") == "body"], rows)
+
+    def test_save_edits_an_existing_recipe(self):
+        backend = Backend(load_game(self.root))
+        edited = self.NEW.replace("One hero body, front view, full body.", "One coin, centered, on a plain field.")
+        out = backend.save_recipe("coin", "art", {"text": edited})
+        self.assertEqual(out["recipe"]["prompt"], "One coin, centered, on a plain field.")
+        game = load_game(self.root)
+        self.assertEqual((game.recipe("coin", "art") or {})["prompt"], "One coin, centered, on a plain field.")
+
+    def test_invalid_saves_are_refused_and_the_file_is_untouched(self):
+        backend = Backend(load_game(self.root))
+        target = self.root / "depthdriver/recipes/coin/art.yaml"
+        before = target.read_bytes()
+        bad = {
+            "no prompt": "schema: dd.recipe/1\nrole: isolated\n",
+            "wrong schema": "schema: dd.recipe/9\nprompt: One coin.\n",
+            "unknown op": self.NEW.replace("model: null", "ops: [{op: no-such-op}]"),
+            "not yaml": "prompt: [unclosed\n",
+            "not a map": "- just\n- a\n- list\n",
+            "empty": "  \n",
+        }
+        for name, text in bad.items():
+            with self.assertRaises(Exception, msg=name) as ctx:
+                backend.save_recipe("coin", "art", {"text": text})
+            self.assertTrue(str(ctx.exception), name)
+            self.assertEqual(target.read_bytes(), before, name)
+        # The unknown-op refusal names the op problem, in the loader's words.
+        with self.assertRaises(Exception) as ctx:
+            backend.save_recipe("coin", "art", {"text": bad["unknown op"]})
+        self.assertIn("no-such-op", str(ctx.exception))
+
+    def test_practice_save_writes_a_practice_copy_only(self):
+        w = Walk(make_api(load_game(self.root), True), "recipe")
+        real = self.root / "depthdriver/recipes/coin/art.yaml"
+        before = real.read_bytes()
+        edited = self.NEW.replace("One hero body, front view, full body.", "One practice coin.")
+        code, out = w.call("POST", "/recipes/coin/art", {"text": edited})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(real.read_bytes(), before)
+        code, out = w.call("GET", "/recipes/coin/art")
+        self.assertEqual(out["recipe"]["prompt"], "One practice coin.")
+        practice = [p for p in self.root.rglob("recipes/coin/art.yaml") if "_sim" in p.as_posix()]
+        self.assertEqual(len(practice), 1)
 
 
 if __name__ == "__main__":

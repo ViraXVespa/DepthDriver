@@ -278,6 +278,8 @@
         "id": "qwen-int8",
         "kind": "still",
         "label": "Picture from a description (Qwen Image)",
+        "mark": "working",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -288,6 +290,8 @@
         "id": "qwen-int8-edit",
         "kind": "edit",
         "label": "Change a picture (Qwen Image)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -298,6 +302,8 @@
         "id": "qwen-bf16",
         "kind": "still",
         "label": "Picture from a description (Qwen Image, full size)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -308,6 +314,8 @@
         "id": "qwen-bf16-edit",
         "kind": "edit",
         "label": "Change a picture (Qwen Image, full size)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -318,6 +326,8 @@
         "id": "klein-base-4b",
         "kind": "multi-ref-still",
         "label": "Picture from a description (Flux 2 Klein)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make",
           "style"
@@ -328,6 +338,8 @@
         "id": "klein-base-4b-edit",
         "kind": "edit",
         "label": "Change a picture (Flux 2 Klein)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make",
           "tune"
@@ -338,6 +350,8 @@
         "id": "flux3-klein",
         "kind": "still",
         "label": "Picture from a description (Flux 3 Klein)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -348,6 +362,8 @@
         "id": "flux3-klein-edit",
         "kind": "edit",
         "label": "Change a picture (Flux 3 Klein)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -358,6 +374,8 @@
         "id": "zimage-turbo",
         "kind": "still",
         "label": "Picture from a description (Z-Image Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -368,6 +386,8 @@
         "id": "zimage-turbo-edit",
         "kind": "edit",
         "label": "Change a picture (Z-Image Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -378,6 +398,8 @@
         "id": "krea2-turbo",
         "kind": "multi-ref-still",
         "label": "Picture from a description (Krea 2 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -388,6 +410,8 @@
         "id": "krea2-turbo-edit",
         "kind": "edit",
         "label": "Change a picture (Krea 2 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -398,6 +422,8 @@
         "id": "sdxl",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -408,6 +434,8 @@
         "id": "sdxl-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion XL)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -418,6 +446,8 @@
         "id": "sdxl-turbo",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -428,6 +458,8 @@
         "id": "sd15",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 1.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -438,6 +470,8 @@
         "id": "sd15-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 1.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -448,6 +482,8 @@
         "id": "sd3",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 3.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -458,6 +494,8 @@
         "id": "sd3-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 3.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -468,6 +506,8 @@
         "id": "proportion-fix",
         "kind": "inpaint",
         "label": "Fix proportions with a masked change",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -475,6 +515,8 @@
         "id": "qwen3-vl-int8",
         "kind": "review",
         "label": "Check a picture (Qwen3-VL)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -482,6 +524,8 @@
         "id": "hunyuan-2.1",
         "kind": "mesh",
         "label": "3D model from a front picture (Hunyuan3D 2.1)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -489,6 +533,8 @@
         "id": "hunyuan-2.0-mv",
         "kind": "mesh",
         "label": "3D model from four pictures (Hunyuan3D 2.0)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -496,6 +542,8 @@
         "id": "hunyuan-2.0-mv-turbo",
         "kind": "mesh",
         "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -503,6 +551,8 @@
         "id": "pixal3d-mv",
         "kind": "mesh",
         "label": "3D model from four pictures (Pixal3D)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -510,6 +560,8 @@
         "id": "hi3d-int8",
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Hi3D)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -517,6 +569,8 @@
         "id": "direct3d-v3-1536",
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Direct3D-V3)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -524,6 +578,8 @@
         "id": "scunet-denoise",
         "kind": "denoise",
         "label": "Clean noise and grain from a picture (SCUNet)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -533,6 +589,8 @@
         "id": "tile-seamless",
         "kind": "tile",
         "label": "Seamless tile",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -542,6 +600,8 @@
         "id": "wang-masked-edit",
         "kind": "wang-tile",
         "label": "One Wang tile from two seamless materials and a mask",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -549,6 +609,8 @@
         "id": "frames-2d",
         "kind": "frames",
         "label": "Frames for a flat effect or object",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -558,6 +620,8 @@
         "id": "guide-redraw",
         "kind": "frames",
         "label": "Redraw a frame over its guide render",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make"
         ]
@@ -567,6 +631,8 @@
         "id": "wan2.2-ti2v-5b",
         "kind": "video",
         "label": "Short video from a picture (Wan 2.2 5B)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -574,6 +640,8 @@
         "id": "stable-audio-3",
         "kind": "audio",
         "label": "Sound effect (Stable Audio)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -581,6 +649,8 @@
         "id": "ace-step-1.5-turbo",
         "kind": "audio",
         "label": "Music and ambience (ACE-Step 1.5 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -588,6 +658,8 @@
         "id": "sam3-segment",
         "kind": "segment",
         "label": "Find a named part (SAM 3)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       }
     ],
@@ -1570,32 +1642,48 @@
             "needs": "gpu",
             "rows": [
               {
+                "action": "generate",
                 "kind": "recipe",
                 "label": "Make pictures on Hero > Body",
                 "md": "- Make pictures on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/hero/body.yaml",
+                "step": "body",
+                "text": "Needs its default recipe.",
+                "type": "hero"
               },
               {
+                "action": "tune",
                 "kind": "recipe",
                 "label": "Auto-tune a picture on Hero > Body",
                 "md": "- Auto-tune a picture on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/hero/body.yaml",
+                "step": "body",
+                "text": "Needs its default recipe.",
+                "type": "hero"
               },
               {
+                "action": "variant",
                 "kind": "recipe",
                 "label": "Make a variant on Slime > Big",
                 "md": "- Make a variant on **Slime > Big** needs a recipe (`depthdriver/recipes/slime/big.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/slime/big.yaml",
+                "step": "big",
+                "text": "Needs its default recipe.",
+                "type": "slime"
               },
               {
+                "action": "variant",
                 "kind": "recipe",
                 "label": "Make a variant on Slime > Small",
                 "md": "- Make a variant on **Slime > Small** needs a recipe (`depthdriver/recipes/slime/small.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/slime/small.yaml",
+                "step": "small",
+                "text": "Needs its default recipe.",
+                "type": "slime"
               }
             ],
             "title": "Needs a GPU / ComfyUI"
@@ -1604,32 +1692,48 @@
         "id": "unwired",
         "rows": [
           {
+            "action": "generate",
             "kind": "recipe",
             "label": "Make pictures on Hero > Body",
             "md": "- Make pictures on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/hero/body.yaml",
+            "step": "body",
+            "text": "Needs its default recipe.",
+            "type": "hero"
           },
           {
+            "action": "tune",
             "kind": "recipe",
             "label": "Auto-tune a picture on Hero > Body",
             "md": "- Auto-tune a picture on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/hero/body.yaml",
+            "step": "body",
+            "text": "Needs its default recipe.",
+            "type": "hero"
           },
           {
+            "action": "variant",
             "kind": "recipe",
             "label": "Make a variant on Slime > Big",
             "md": "- Make a variant on **Slime > Big** needs a recipe (`depthdriver/recipes/slime/big.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/slime/big.yaml",
+            "step": "big",
+            "text": "Needs its default recipe.",
+            "type": "slime"
           },
           {
+            "action": "variant",
             "kind": "recipe",
             "label": "Make a variant on Slime > Small",
             "md": "- Make a variant on **Slime > Small** needs a recipe (`depthdriver/recipes/slime/small.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/slime/small.yaml",
+            "step": "small",
+            "text": "Needs its default recipe.",
+            "type": "slime"
           }
         ],
         "title": "Missing actions"
@@ -1714,11 +1818,12 @@
     }
   },
   "coverage": {
-    "missing": [
+    "all": [
       {
         "exported": false,
         "id": "gold",
         "source": "assets/coins/gold.coin",
+        "state": "empty",
         "subject": false,
         "type": "coin"
       },
@@ -1726,6 +1831,25 @@
         "exported": false,
         "id": "silver",
         "source": "assets/coins/silver.coin",
+        "state": "empty",
+        "subject": false,
+        "type": "coin"
+      }
+    ],
+    "missing": [
+      {
+        "exported": false,
+        "id": "gold",
+        "source": "assets/coins/gold.coin",
+        "state": "empty",
+        "subject": false,
+        "type": "coin"
+      },
+      {
+        "exported": false,
+        "id": "silver",
+        "source": "assets/coins/silver.coin",
+        "state": "empty",
         "subject": false,
         "type": "coin"
       }
@@ -1848,6 +1972,2095 @@
     "wang_preview": "files/wang-preview.png",
     "wang_sheet": "files/wang-sheet.png",
     "wav": "files/sound.wav"
+  },
+  "hardware": {
+    "active": "16gb",
+    "assessment": {
+      "auto": null,
+      "below_all": true,
+      "highest": "24gb",
+      "near_gb": 2,
+      "near_untested": []
+    },
+    "download": {
+      "done": [],
+      "error": null,
+      "failed": [],
+      "lines": [],
+      "running": false
+    },
+    "kinds": [
+      {
+        "kind": "still",
+        "setups": [
+          {
+            "id": "qwen-int8",
+            "label": "Picture from a description (Qwen Image)"
+          },
+          {
+            "id": "qwen-bf16",
+            "label": "Picture from a description (Qwen Image, full size)"
+          },
+          {
+            "id": "flux3-klein",
+            "label": "Picture from a description (Flux 3 Klein)"
+          },
+          {
+            "id": "zimage-turbo",
+            "label": "Picture from a description (Z-Image Turbo)"
+          },
+          {
+            "id": "sdxl",
+            "label": "Picture from a description (Stable Diffusion XL)"
+          },
+          {
+            "id": "sdxl-turbo",
+            "label": "Picture from a description (Stable Diffusion XL Turbo)"
+          },
+          {
+            "id": "sd15",
+            "label": "Picture from a description (Stable Diffusion 1.5)"
+          },
+          {
+            "id": "sd3",
+            "label": "Picture from a description (Stable Diffusion 3.5)"
+          },
+          {
+            "id": "klein-base-4b",
+            "label": "Picture from a description (Flux 2 Klein)"
+          },
+          {
+            "id": "krea2-turbo",
+            "label": "Picture from a description (Krea 2 Turbo)"
+          }
+        ]
+      },
+      {
+        "kind": "edit",
+        "setups": [
+          {
+            "id": "qwen-int8-edit",
+            "label": "Change a picture (Qwen Image)"
+          },
+          {
+            "id": "qwen-bf16-edit",
+            "label": "Change a picture (Qwen Image, full size)"
+          },
+          {
+            "id": "klein-base-4b-edit",
+            "label": "Change a picture (Flux 2 Klein)"
+          },
+          {
+            "id": "flux3-klein-edit",
+            "label": "Change a picture (Flux 3 Klein)"
+          },
+          {
+            "id": "zimage-turbo-edit",
+            "label": "Change a picture (Z-Image Turbo)"
+          },
+          {
+            "id": "krea2-turbo-edit",
+            "label": "Change a picture (Krea 2 Turbo)"
+          },
+          {
+            "id": "sdxl-edit",
+            "label": "Change a picture (Stable Diffusion XL)"
+          },
+          {
+            "id": "sd15-edit",
+            "label": "Change a picture (Stable Diffusion 1.5)"
+          },
+          {
+            "id": "sd3-edit",
+            "label": "Change a picture (Stable Diffusion 3.5)"
+          }
+        ]
+      },
+      {
+        "kind": "multi-ref-still",
+        "setups": [
+          {
+            "id": "klein-base-4b",
+            "label": "Picture from a description (Flux 2 Klein)"
+          },
+          {
+            "id": "krea2-turbo",
+            "label": "Picture from a description (Krea 2 Turbo)"
+          }
+        ]
+      },
+      {
+        "kind": "inpaint",
+        "setups": [
+          {
+            "id": "proportion-fix",
+            "label": "Fix proportions with a masked change"
+          }
+        ]
+      },
+      {
+        "kind": "review",
+        "setups": [
+          {
+            "id": "qwen3-vl-int8",
+            "label": "Check a picture (Qwen3-VL)"
+          }
+        ]
+      },
+      {
+        "kind": "mesh",
+        "setups": [
+          {
+            "id": "hunyuan-2.1",
+            "label": "3D model from a front picture (Hunyuan3D 2.1)"
+          },
+          {
+            "id": "hunyuan-2.0-mv",
+            "label": "3D model from four pictures (Hunyuan3D 2.0)"
+          },
+          {
+            "id": "hunyuan-2.0-mv-turbo",
+            "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
+          },
+          {
+            "id": "pixal3d-mv",
+            "label": "3D model from four pictures (Pixal3D)"
+          }
+        ]
+      },
+      {
+        "kind": "refine",
+        "setups": [
+          {
+            "id": "hi3d-int8",
+            "label": "Refine a 3D model from a picture (Hi3D)"
+          },
+          {
+            "id": "direct3d-v3-1536",
+            "label": "Refine a 3D model from a picture (Direct3D-V3)"
+          }
+        ]
+      },
+      {
+        "kind": "tile",
+        "setups": [
+          {
+            "id": "tile-seamless",
+            "label": "Seamless tile"
+          }
+        ]
+      },
+      {
+        "kind": "wang-tile",
+        "setups": [
+          {
+            "id": "wang-masked-edit",
+            "label": "One Wang tile from two seamless materials and a mask"
+          }
+        ]
+      },
+      {
+        "kind": "frames",
+        "setups": [
+          {
+            "id": "frames-2d",
+            "label": "Frames for a flat effect or object"
+          },
+          {
+            "id": "guide-redraw",
+            "label": "Redraw a frame over its guide render"
+          }
+        ]
+      },
+      {
+        "kind": "audio",
+        "setups": [
+          {
+            "id": "stable-audio-3",
+            "label": "Sound effect (Stable Audio)"
+          },
+          {
+            "id": "ace-step-1.5-turbo",
+            "label": "Music and ambience (ACE-Step 1.5 Turbo)"
+          }
+        ]
+      },
+      {
+        "kind": "video",
+        "setups": [
+          {
+            "id": "wan2.2-ti2v-5b",
+            "label": "Short video from a picture (Wan 2.2 5B)"
+          }
+        ]
+      }
+    ],
+    "machine": {
+      "name": "Practice graphics card",
+      "vram_gb": 5.0,
+      "vram_mib": 5120
+    },
+    "models_dir": null,
+    "profiles": [
+      {
+        "about": "A starting point for small cards: Klein for pictures, Pixal3D for 3D, sound. Review, refine and video are out.",
+        "active": false,
+        "id": "8gb",
+        "label": "8 GB GPU (community)",
+        "left_out": [
+          {
+            "kind": "review",
+            "why": "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB."
+          },
+          {
+            "kind": "refine",
+            "why": "Left out: Hi3D, the smallest refine chain, peaked at 11,267 MiB."
+          },
+          {
+            "kind": "video",
+            "why": "Left out: Wan 2.2 5B measured 13,809 MiB."
+          }
+        ],
+        "offload": {
+          "free_between_families": true,
+          "lowvram": true,
+          "text_encoder": "cpu"
+        },
+        "origin": "shipped",
+        "picks": [
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "Klein 4B measured 8,940 MiB \u2014 over this card on paper; --lowvram and CPU offload carry it, slowly.",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: its measured peak of 8.73 GB on a 16 GB card is over this card on paper, so expect --lowvram and CPU offload to carry it. Untested here.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "Klein 4B edit measured 8,940 MiB \u2014 the same --lowvram and CPU offload carry as still.",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "edit",
+            "label": "Change a picture (Flux 2 Klein)",
+            "why": "Same model as still.",
+            "workflow": "klein-base-4b-edit"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "Klein 4B measured 8,940 MiB \u2014 over this card on paper; --lowvram and CPU offload carry it, slowly.",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "multi-ref-still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Klein 4B, the same measured peak as still: 8,940 MiB.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 4580,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "mesh",
+            "label": "3D model from four pictures (Pixal3D)",
+            "why": "Pixal3D measured 4,580 MiB. It needs front, left, back and right pictures. Hunyuan3D 2.1 (7,494 MiB) is tight.",
+            "workflow": "pixal3d-mv"
+          },
+          {
+            "fit": {
+              "peak_mib": 2492,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "audio",
+            "label": "Sound effect (Stable Audio)",
+            "why": "Stable Audio measured 2,492 MiB.",
+            "workflow": "stable-audio-3"
+          }
+        ],
+        "ram_gb": 32,
+        "status": "community",
+        "tested": false,
+        "vram_gb": 8
+      },
+      {
+        "about": "Pictures, 3D and sound should run. Picture review and video have no setup that fits yet.",
+        "active": false,
+        "id": "12gb",
+        "label": "12 GB GPU (community)",
+        "left_out": [
+          {
+            "kind": "review",
+            "why": "Left out: Qwen3-VL 8B int8 peaked at 12,502 MiB, over 12 GB. A smaller vision model is wanted."
+          },
+          {
+            "kind": "video",
+            "why": "Left out: Wan 2.2 5B measured 13,809 MiB, over 12 GB."
+          }
+        ],
+        "offload": {
+          "free_between_families": true,
+          "lowvram": false,
+          "text_encoder": "cpu"
+        },
+        "origin": "shipped",
+        "picks": [
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, which leaves about 3 GB here.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "edit",
+            "label": "Change a picture (Flux 2 Klein)",
+            "why": "Same model as still.",
+            "workflow": "klein-base-4b-edit"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "multi-ref-still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Klein 4B, the same measured peak as still: 8,940 MiB.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 7494,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "mesh",
+            "label": "3D model from a front picture (Hunyuan3D 2.1)",
+            "why": "Hunyuan3D 2.1 measured 7,494 MiB.",
+            "workflow": "hunyuan-2.1"
+          },
+          {
+            "fit": {
+              "peak_mib": 11267,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "refine",
+            "label": "Refine a 3D model from a picture (Hi3D)",
+            "why": "Hi3D measured 11,267 MiB: under 12 GB but tight. Direct3D-V3 (8,889 MiB, int8 route) also fits.",
+            "workflow": "hi3d-int8"
+          },
+          {
+            "fit": {
+              "peak_mib": 2492,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "audio",
+            "label": "Sound effect (Stable Audio)",
+            "why": "Stable Audio measured 2,492 MiB.",
+            "workflow": "stable-audio-3"
+          }
+        ],
+        "ram_gb": 32,
+        "status": "community",
+        "tested": false,
+        "vram_gb": 12
+      },
+      {
+        "about": "The machine DepthDriver is built on. One model family on the GPU at a time, text encoders on the CPU.",
+        "active": true,
+        "id": "16gb",
+        "label": "16 GB GPU (baseline)",
+        "left_out": [],
+        "offload": {
+          "free_between_families": true,
+          "lowvram": false,
+          "text_encoder": "cpu"
+        },
+        "origin": "shipped",
+        "picks": [
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Flux 2 Klein base 4B fp8, the starter default since Vira's 2026-12-07 pick from the model comparison: measured peak 8.73 GB at 512x512 and about 17 s a picture here.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "edit",
+            "label": "Change a picture (Flux 2 Klein)",
+            "why": "Same model as still.",
+            "workflow": "klein-base-4b-edit"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "multi-ref-still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "The only multi-reference setup. Klein 4B measured 8,940 MiB; more reference pictures use more.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 12502,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "review",
+            "label": "Check a picture (Qwen3-VL)",
+            "why": "Qwen3-VL measured 12,502 MiB: fits, tight. Free it after a review batch.",
+            "workflow": "qwen3-vl-int8"
+          },
+          {
+            "fit": {
+              "peak_mib": 7494,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "mesh",
+            "label": "3D model from a front picture (Hunyuan3D 2.1)",
+            "why": "Hunyuan3D 2.1 measured 7,494 MiB from one front picture.",
+            "workflow": "hunyuan-2.1"
+          },
+          {
+            "fit": {
+              "peak_mib": 11267,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "refine",
+            "label": "Refine a 3D model from a picture (Hi3D)",
+            "why": "Hi3D measured 11,267 MiB for the 512-1024-1536 chain. Direct3D-V3 (8,889 MiB, int8 route) also fits.",
+            "workflow": "hi3d-int8"
+          },
+          {
+            "fit": {
+              "peak_mib": 2492,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "audio",
+            "label": "Sound effect (Stable Audio)",
+            "why": "Stable Audio measured 2,492 MiB.",
+            "workflow": "stable-audio-3"
+          },
+          {
+            "fit": {
+              "peak_mib": 13809,
+              "source": "measured",
+              "state": "tight",
+              "why": "",
+              "words": "Tight fit on this PC"
+            },
+            "kind": "video",
+            "label": "Short video from a picture (Wan 2.2 5B)",
+            "why": "Wan 2.2 5B measured 13,809 MiB at 512x512, 49 frames, encoder on the CPU. Wan 14B does not fit.",
+            "workflow": "wan2.2-ti2v-5b"
+          }
+        ],
+        "ram_gb": 32,
+        "status": "reference",
+        "tested": true,
+        "vram_gb": 16
+      },
+      {
+        "about": "Everything in the catalog with a known size should fit; Direct3D-V3 refine instead of Hi3D.",
+        "active": false,
+        "id": "24gb",
+        "label": "24 GB GPU (community)",
+        "left_out": [],
+        "offload": {
+          "free_between_families": true,
+          "lowvram": false,
+          "text_encoder": "cpu"
+        },
+        "origin": "shipped",
+        "picks": [
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Flux 2 Klein base 4B fp8, the starter default: measured peak 8.73 GB on a 16 GB card, comfortable here.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "edit",
+            "label": "Change a picture (Flux 2 Klein)",
+            "why": "Same model as still.",
+            "workflow": "klein-base-4b-edit"
+          },
+          {
+            "fit": {
+              "peak_mib": 8940,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "multi-ref-still",
+            "label": "Picture from a description (Flux 2 Klein)",
+            "why": "Klein 4B, the same measured peak as still: 8,940 MiB.",
+            "workflow": "klein-base-4b"
+          },
+          {
+            "fit": {
+              "peak_mib": 12502,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "review",
+            "label": "Check a picture (Qwen3-VL)",
+            "why": "Qwen3-VL measured 12,502 MiB: comfortable here.",
+            "workflow": "qwen3-vl-int8"
+          },
+          {
+            "fit": {
+              "peak_mib": 7494,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "mesh",
+            "label": "3D model from a front picture (Hunyuan3D 2.1)",
+            "why": "Hunyuan3D 2.1 measured 7,494 MiB.",
+            "workflow": "hunyuan-2.1"
+          },
+          {
+            "fit": {
+              "peak_mib": 8889,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "refine",
+            "label": "Refine a 3D model from a picture (Direct3D-V3)",
+            "why": "Direct3D-V3 measured 8,889 MiB (int8 route), roomy here. Whether it beats Hi3D is untested.",
+            "workflow": "direct3d-v3-1536"
+          },
+          {
+            "fit": {
+              "peak_mib": 2492,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "audio",
+            "label": "Sound effect (Stable Audio)",
+            "why": "Stable Audio measured 2,492 MiB.",
+            "workflow": "stable-audio-3"
+          },
+          {
+            "fit": {
+              "peak_mib": 13809,
+              "source": "measured",
+              "state": "fits",
+              "why": "",
+              "words": "Fits this PC"
+            },
+            "kind": "video",
+            "label": "Short video from a picture (Wan 2.2 5B)",
+            "why": "Wan 2.2 5B measured 13,809 MiB at low resolution.",
+            "workflow": "wan2.2-ti2v-5b"
+          }
+        ],
+        "ram_gb": 64,
+        "status": "community",
+        "tested": false,
+        "vram_gb": 24
+      }
+    ],
+    "setups": [
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8024,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "qwen-int8",
+        "kind": "still",
+        "label": "Picture from a description (Qwen Image)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8024,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "qwen-int8-edit",
+        "kind": "edit",
+        "label": "Change a picture (Qwen Image)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 15485,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "qwen-bf16",
+        "kind": "still",
+        "label": "Picture from a description (Qwen Image, full size)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 15790,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "qwen-bf16-edit",
+        "kind": "edit",
+        "label": "Change a picture (Qwen Image, full size)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "flux-2-klein-base-4b-fp8.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4b-fp8",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp4_flux2.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          },
+          {
+            "file": "flux2-vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8940,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "klein-base-4b",
+        "kind": "multi-ref-still",
+        "label": "Picture from a description (Flux 2 Klein)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "flux-2-klein-base-4b-fp8.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4b-fp8",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp4_flux2.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          },
+          {
+            "file": "flux2-vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8940,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "klein-base-4b-edit",
+        "kind": "edit",
+        "label": "Change a picture (Flux 2 Klein)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "flux3-image-klein-int8-convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_4b_int8_convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "flux2-vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 16064,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "flux3-klein",
+        "kind": "still",
+        "label": "Picture from a description (Flux 3 Klein)",
+        "licenses": [
+          {
+            "name": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "flux3-image-klein-int8-convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_4b_int8_convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3.5_9b_flux3_prompt_upsampler_int8_convrot.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy",
+            "state": "missing"
+          },
+          {
+            "file": "flux2-vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Flux-2-Klein-4B",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 16059,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "flux3-klein-edit",
+        "kind": "edit",
+        "label": "Change a picture (Flux 3 Klein)",
+        "licenses": [
+          {
+            "name": "FLUX Kommunity License",
+            "page": "https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "z_image_turbo_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp8_mixed.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ae.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12616,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "zimage-turbo",
+        "kind": "still",
+        "label": "Picture from a description (Z-Image Turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "z_image_turbo_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp8_mixed.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ae.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12616,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "zimage-turbo-edit",
+        "kind": "edit",
+        "label": "Change a picture (Z-Image Turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "krea2_turbo_fp8_scaled.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_4b_fp8_scaled.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_vae.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 14449,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "krea2-turbo",
+        "kind": "multi-ref-still",
+        "label": "Picture from a description (Krea 2 Turbo)",
+        "licenses": [
+          {
+            "name": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "krea2_turbo_fp8_scaled.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_4b_fp8_scaled.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_vae.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          },
+          {
+            "file": "krea2_style_reference.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 14449,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "krea2-turbo-edit",
+        "kind": "edit",
+        "label": "Change a picture (Krea 2 Turbo)",
+        "licenses": [
+          {
+            "name": "Krea 2 Community License",
+            "page": "https://huggingface.co/krea/Krea-2-Turbo"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "sd_xl_base_1.0.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "sdxl-vae-fp16-fix.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sdxl_vit-h.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 10409,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sdxl",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion XL)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "sd_xl_base_1.0.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "sdxl-vae-fp16-fix.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sdxl_vit-h.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 10409,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sdxl-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion XL)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "sd_xl_turbo_1.0_fp16.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sdxl_vit-h.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 9852,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sdxl-turbo",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion XL Turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "v1-5-pruned-emaonly.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sd15.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 4726,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sd15",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion 1.5)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "v1-5-pruned-emaonly.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ip-adapter-plus_sd15.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 4726,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sd15-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion 1.5)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "sd3.5_medium.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium",
+            "state": "missing"
+          },
+          {
+            "file": "clip_l.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          },
+          {
+            "file": "clip_g.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          },
+          {
+            "file": "t5xxl_fp8_e4m3fn.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12354,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "sd3",
+        "kind": "still",
+        "label": "Picture from a description (Stable Diffusion 3.5)",
+        "licenses": [
+          {
+            "name": "Stability AI Community License",
+            "page": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "sd3.5_medium.safetensors",
+            "gated": true,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium",
+            "state": "missing"
+          },
+          {
+            "file": "clip_l.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          },
+          {
+            "file": "clip_g.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          },
+          {
+            "file": "t5xxl_fp8_e4m3fn.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-diffusion-3.5",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12354,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": true,
+        "id": "sd3-edit",
+        "kind": "edit",
+        "label": "Change a picture (Stable Diffusion 3.5)",
+        "licenses": [
+          {
+            "name": "Stability AI Community License",
+            "page": "https://huggingface.co/stabilityai/stable-diffusion-3.5-medium"
+          }
+        ]
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": null,
+          "source": null,
+          "state": "unknown",
+          "why": "",
+          "words": "Size not measured yet"
+        },
+        "gated": false,
+        "id": "proportion-fix",
+        "kind": "inpaint",
+        "label": "Fix proportions with a masked change",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 12502,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "qwen3-vl-int8",
+        "kind": "review",
+        "label": "Check a picture (Qwen3-VL)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "hunyuan_3d_v2.1.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Tencent Hunyuan Community License",
+            "page": "https://huggingface.co/Comfy-Org/Hunyuan-3D-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 7494,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "hunyuan-2.1",
+        "kind": "mesh",
+        "label": "3D model from a front picture (Hunyuan3D 2.1)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "hunyuan3d-dit-v2-mv_fp16.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 6216,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "hunyuan-2.0-mv",
+        "kind": "mesh",
+        "label": "3D model from four pictures (Hunyuan3D 2.0)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "hunyuan3d-dit-v2-mv-turbo_fp16.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 10126,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "hunyuan-2.0-mv-turbo",
+        "kind": "mesh",
+        "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "pixal3d_multiview_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Comfy-Org/Pixal3D",
+            "state": "missing"
+          },
+          {
+            "file": "dino_v3_L_naf_fp32.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Comfy-Org/Pixal3D",
+            "state": "missing"
+          },
+          {
+            "file": "trellis_2_shape_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Comfy-Org/Pixal3D",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 4580,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "pixal3d-mv",
+        "kind": "mesh",
+        "label": "3D model from four pictures (Pixal3D)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "hi3d_v1_int8.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "dinov2-large.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "clip-vit-large-patch14.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "birefnet.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Comfy-Org/BiRefNet",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 11267,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "hi3d-int8",
+        "kind": "refine",
+        "label": "Refine a 3D model from a picture (Hi3D)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "scunet_color_real_psnr.pth",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 839,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "scunet-denoise",
+        "kind": "denoise",
+        "label": "Clean noise and grain from a picture (SCUNet)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 8855,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "tile-seamless",
+        "kind": "tile",
+        "label": "Seamless tile",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "qwen_image_2.1_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen3vl_8b_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          },
+          {
+            "file": "qwen_image_2.1_vae_bf16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Qwen Research License (non-commercial)",
+            "page": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": null,
+          "source": null,
+          "state": "unknown",
+          "why": "",
+          "words": "Size not measured yet"
+        },
+        "gated": false,
+        "id": "wang-masked-edit",
+        "kind": "wang-tile",
+        "label": "One Wang tile from two seamless materials and a mask",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "z_image_turbo_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp8_mixed.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ae.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 15777,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "frames-2d",
+        "kind": "frames",
+        "label": "Frames for a flat effect or object",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "z_image_turbo_int8_convrot.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "qwen_3_4b_fp8_mixed.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "ae.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "Z-Image-Turbo-Fun-Controlnet-Union.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 15751,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "guide-redraw",
+        "kind": "frames",
+        "label": "Redraw a frame over its guide render",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "wan2.2_ti2v_5B_fp16.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Wan-2.2",
+            "state": "missing"
+          },
+          {
+            "file": "wan2.2_vae.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Wan-2.2",
+            "state": "missing"
+          },
+          {
+            "file": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Comfy-Org/Wan-2.2",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 13809,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "wan2.2-ti2v-5b",
+        "kind": "video",
+        "label": "Short video from a picture (Wan 2.2 5B)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "stable_audio_3.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          },
+          {
+            "file": "t5gemma_b_b_ul2.safetensors",
+            "gated": false,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-audio-3",
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 2492,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "stable-audio-3",
+        "kind": "audio",
+        "label": "Sound effect (Stable Audio)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "ace_step_1.5_turbo_aio.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 14012,
+          "source": "measured",
+          "state": "tight",
+          "why": "",
+          "words": "Tight fit on this PC"
+        },
+        "gated": false,
+        "id": "ace-step-1.5-turbo",
+        "kind": "audio",
+        "label": "Music and ambience (ACE-Step 1.5 Turbo)",
+        "licenses": []
+      },
+      {
+        "files": [
+          {
+            "file": "sam3.1_multiplex_fp16.safetensors",
+            "gated": false,
+            "has_source": false,
+            "license": null,
+            "page": null,
+            "state": "missing"
+          }
+        ],
+        "fit": {
+          "peak_mib": 2533,
+          "source": "measured",
+          "state": "fits",
+          "why": "",
+          "words": "Fits this PC"
+        },
+        "gated": false,
+        "id": "sam3-segment",
+        "kind": "segment",
+        "label": "Find a named part (SAM 3)",
+        "licenses": []
+      }
+    ],
+    "simulated": true
   },
   "info": {
     "action_labels": {
@@ -5903,6 +8116,241 @@
       "slime": "Tiny test sprite."
     }
   },
+  "recipes": {
+    "coin/art": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "icon",
+          "label": "Make the inventory icon"
+        },
+        {
+          "id": "tile",
+          "label": "Make a seamless tile"
+        },
+        {
+          "id": "wang",
+          "label": "Make Wang tileset"
+        },
+        {
+          "id": "pixel",
+          "label": "Turn into pixel art"
+        },
+        {
+          "id": "ingest",
+          "label": "Bring in outside art"
+        }
+      ],
+      "exists": true,
+      "model": null,
+      "negative": "extra coins",
+      "ops": 0,
+      "path": "depthdriver/recipes/coin/art.yaml",
+      "prepare": 0,
+      "prompt": "One coin, centered.",
+      "role": "isolated",
+      "sheet": false,
+      "simulated": true,
+      "step": "art",
+      "step_label": "Art",
+      "text": "schema: dd.recipe/1\nrole: isolated\nprompt: One coin, centered.\nnegative: extra coins\nmodel: null\n",
+      "type": "coin",
+      "type_label": "Coin",
+      "views": []
+    },
+    "coin/stats": {
+      "actions": [
+        {
+          "id": "sound",
+          "label": "Make a sound"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/coin/stats.yaml",
+      "simulated": true,
+      "step": "stats",
+      "step_label": "Stats",
+      "type": "coin",
+      "type_label": "Coin"
+    },
+    "hero/animation": {
+      "actions": [
+        {
+          "id": "keyframes",
+          "label": "Make reference frames"
+        },
+        {
+          "id": "animate",
+          "label": "Make the animation"
+        },
+        {
+          "id": "pixel",
+          "label": "Turn into pixel art"
+        },
+        {
+          "id": "sheet",
+          "label": "Pack the frames for the game"
+        },
+        {
+          "id": "rig",
+          "label": "Probe the rigger"
+        },
+        {
+          "id": "ingest",
+          "label": "Bring in outside art"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/animation.yaml",
+      "simulated": true,
+      "step": "animation",
+      "step_label": "Animation",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "hero/body": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "tune",
+          "label": "Auto-tune a picture"
+        },
+        {
+          "id": "review",
+          "label": "Check a picture"
+        },
+        {
+          "id": "frame",
+          "label": "Center and trim a picture"
+        },
+        {
+          "id": "smooth",
+          "label": "Make the four body pictures"
+        },
+        {
+          "id": "body",
+          "label": "Build the 3D body"
+        },
+        {
+          "id": "mesh",
+          "label": "Check the 3D model"
+        },
+        {
+          "id": "proportion",
+          "label": "Measure proportions"
+        },
+        {
+          "id": "edit",
+          "label": "Change something"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/body.yaml",
+      "simulated": true,
+      "step": "body",
+      "step_label": "Body",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "hero/details": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/details.yaml",
+      "simulated": true,
+      "step": "details",
+      "step_label": "Details",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "lore/text": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/lore/text.yaml",
+      "simulated": true,
+      "step": "text",
+      "step_label": "Text",
+      "type": "lore",
+      "type_label": "Lore"
+    },
+    "slime/big": {
+      "actions": [
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/big.yaml",
+      "simulated": true,
+      "step": "big",
+      "step_label": "Big",
+      "type": "slime",
+      "type_label": "Slime"
+    },
+    "slime/details": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/details.yaml",
+      "simulated": true,
+      "step": "details",
+      "step_label": "Details",
+      "type": "slime",
+      "type_label": "Slime"
+    },
+    "slime/look": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        },
+        {
+          "id": "review",
+          "label": "Check a picture"
+        }
+      ],
+      "exists": true,
+      "model": null,
+      "negative": "extra slimes",
+      "ops": 0,
+      "path": "depthdriver/recipes/slime/look.yaml",
+      "prepare": 0,
+      "prompt": "One slime, centered.",
+      "role": "isolated",
+      "sheet": false,
+      "simulated": true,
+      "step": "look",
+      "step_label": "Look",
+      "text": "schema: dd.recipe/1\nrole: isolated\nprompt: One slime, centered.\nnegative: extra slimes\nmodel: null\n",
+      "type": "slime",
+      "type_label": "Slime",
+      "views": []
+    },
+    "slime/small": {
+      "actions": [
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/small.yaml",
+      "simulated": true,
+      "step": "small",
+      "step_label": "Small",
+      "type": "slime",
+      "type_label": "Slime"
+    }
+  },
   "scenarios": {
     "broken": [],
     "reports": {
@@ -9751,6 +12199,9 @@
         "id": "animate",
         "label": "Make the animation",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9763,6 +12214,9 @@
         "id": "body",
         "label": "Build the 3D body",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9775,6 +12229,9 @@
         "id": "correct",
         "label": "Correct",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9787,6 +12244,9 @@
         "id": "cutout",
         "label": "Cut into a 2D rig",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9799,6 +12259,9 @@
         "id": "edit",
         "label": "Change something",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9811,6 +12274,9 @@
         "id": "export",
         "label": "Send to the game",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9823,6 +12289,9 @@
         "id": "flatanim",
         "label": "Make flat frames",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9835,6 +12304,9 @@
         "id": "frame",
         "label": "Center and trim a picture",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9847,6 +12319,9 @@
         "id": "generate",
         "label": "Make pictures",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9859,6 +12334,9 @@
         "id": "guide-redraw",
         "label": "Redraw over a guide render",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9871,6 +12349,9 @@
         "id": "i2v",
         "label": "Prepare a video seed",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9883,6 +12364,9 @@
         "id": "icon",
         "label": "Make the inventory icon",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9895,6 +12379,9 @@
         "id": "ingest",
         "label": "Bring in outside art",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9907,6 +12394,9 @@
         "id": "keyframes",
         "label": "Make reference frames",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9919,6 +12409,9 @@
         "id": "lone-cleanup",
         "label": "Clean lone pixels",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9931,6 +12424,9 @@
         "id": "majority-vote",
         "label": "Downscale by majority vote",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9943,6 +12439,9 @@
         "id": "material-maps",
         "label": "Make material maps",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9955,6 +12454,9 @@
         "id": "mesh",
         "label": "Check the 3D model",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9967,6 +12469,9 @@
         "id": "normal-map",
         "label": "Make a normal map",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9979,6 +12484,9 @@
         "id": "outline",
         "label": "Add a derived outline",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -9991,6 +12499,9 @@
         "id": "overlay",
         "label": "Make the worn pictures",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10003,6 +12514,9 @@
         "id": "palette-snap",
         "label": "Snap to a palette",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10015,6 +12529,9 @@
         "id": "pixel",
         "label": "Turn into pixel art",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10027,6 +12544,9 @@
         "id": "preview",
         "label": "Preview in the game",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10039,6 +12559,9 @@
         "id": "preview-run",
         "label": "Preview run in the game",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "skipped"
       },
       {
@@ -10051,6 +12574,9 @@
         "id": "proportion",
         "label": "Measure proportions",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10063,6 +12589,9 @@
         "id": "reference",
         "label": "Read the reference picture",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10075,6 +12604,9 @@
         "id": "review",
         "label": "Check a picture",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10087,6 +12619,9 @@
         "id": "rig",
         "label": "Probe the rigger",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10099,6 +12634,9 @@
         "id": "shade-steps",
         "label": "Shade steps",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10111,6 +12649,9 @@
         "id": "sheet",
         "label": "Pack the frames for the game",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10123,6 +12664,9 @@
         "id": "smooth",
         "label": "Make the four body pictures",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10135,6 +12679,9 @@
         "id": "sound",
         "label": "Make a sound",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10147,6 +12694,9 @@
         "id": "tile",
         "label": "Make a seamless tile",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10159,6 +12709,9 @@
         "id": "tune",
         "label": "Auto-tune a picture",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10171,6 +12724,9 @@
         "id": "unfake",
         "label": "Recover the real pixel grid",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10183,6 +12739,9 @@
         "id": "variant",
         "label": "Make a variant",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10195,6 +12754,9 @@
         "id": "wang",
         "label": "Make Wang tileset",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       }
     ],
@@ -10691,6 +13253,127 @@
         ]
       }
     ],
+    "ops": [
+      {
+        "ask": null,
+        "brick": "layout-connect",
+        "case": "op:layout-rules@layout-connect",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-connect",
+        "label": "Connect a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-grow",
+        "case": "op:layout-rules@layout-grow",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-grow",
+        "label": "Grow a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-retract",
+        "case": "op:layout-rules@layout-retract",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-retract",
+        "label": "Retract dead ends (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-smooth",
+        "case": "op:layout-rules@layout-smooth",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-smooth",
+        "label": "Smooth a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-sprinkle",
+        "case": "op:layout-rules@layout-sprinkle",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-sprinkle",
+        "label": "Sprinkle a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-cleanup",
+        "case": "op:layout-rules@layout-cleanup",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-cleanup",
+        "label": "Clean up a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:marching-squares",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:marching-squares",
+        "label": "Dress a region map into tiles (op)",
+        "notes": [],
+        "op": "marching-squares",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
+        "state": "never"
+      }
+    ],
     "simulated": true,
     "skip_reasons": {
       "action:preview-run": "Its live proof \u2014 filming a change inside a copy of the game \u2014 is deferred until after the game's content checklist (Vira's decision); a case would run that proof on every sweep."
@@ -10707,6 +13390,9 @@
         "id": "action:generate@customization/piece",
         "label": "Make pictures (studio action, customization / piece)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "piece",
         "type": "customization"
@@ -10722,6 +13408,9 @@
         "id": "action:body@npc/body",
         "label": "Build the 3D body (studio action, npc / body)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "body",
         "type": "npc"
@@ -10737,6 +13426,9 @@
         "id": "action:body@enemy/model",
         "label": "Build the 3D body (studio action, enemy / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "enemy"
@@ -10752,6 +13444,9 @@
         "id": "action:body@sub-boss/model",
         "label": "Build the 3D body (studio action, sub-boss / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "sub-boss"
@@ -10767,6 +13462,9 @@
         "id": "action:body@boss/model",
         "label": "Build the 3D body (studio action, boss / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "boss"
@@ -10782,6 +13480,9 @@
         "id": "action:smooth@npc/body",
         "label": "Make the four body pictures (studio action, npc / body)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "body",
         "type": "npc"
@@ -10797,6 +13498,9 @@
         "id": "action:smooth@enemy/model",
         "label": "Make the four body pictures (studio action, enemy / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "enemy"
@@ -10812,6 +13516,9 @@
         "id": "action:smooth@sub-boss/model",
         "label": "Make the four body pictures (studio action, sub-boss / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "sub-boss"
@@ -10827,6 +13534,9 @@
         "id": "action:smooth@boss/model",
         "label": "Make the four body pictures (studio action, boss / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "boss"
@@ -10842,6 +13552,9 @@
         "id": "action:generate@building/views",
         "label": "Make pictures (studio action, building / views)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "views",
         "type": "building"
@@ -10857,6 +13570,9 @@
         "id": "action:generate@story-scene/panels",
         "label": "Make pictures (studio action, story-scene / panels)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "panels",
         "type": "story-scene"
@@ -10872,6 +13588,9 @@
         "id": "action:generate@decoration/art",
         "label": "Make pictures (studio action, decoration / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "decoration"
@@ -10887,6 +13606,9 @@
         "id": "action:generate@projectile/art",
         "label": "Make pictures (studio action, projectile / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "projectile"
@@ -10902,6 +13624,9 @@
         "id": "action:generate@resource/art",
         "label": "Make pictures (studio action, resource / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "resource"
@@ -10917,6 +13642,9 @@
         "id": "action:generate@ui/art",
         "label": "Make pictures (studio action, ui / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "ui"
@@ -10932,6 +13660,9 @@
         "id": "action:generate@biome/art",
         "label": "Make pictures (studio action, biome / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "biome"
@@ -10947,6 +13678,9 @@
         "id": "action:body@character/model",
         "label": "Build the 3D body (studio action, character / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "character"
@@ -10962,6 +13696,9 @@
         "id": "action:edit@character/model",
         "label": "Change something (studio action, character / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "character"
@@ -10969,6 +13706,7 @@
     ],
     "total": 74,
     "vl_flagged": 0,
+    "watcher": null,
     "workflows": [
       {
         "ask": {
@@ -10987,6 +13725,9 @@
         "kind": "still",
         "label": "Picture from a description (Qwen Image)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11008,6 +13749,9 @@
         "kind": "edit",
         "label": "Change a picture (Qwen Image)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11027,6 +13771,9 @@
         "kind": "still",
         "label": "Picture from a description (Qwen Image, full size)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11048,6 +13795,9 @@
         "kind": "edit",
         "label": "Change a picture (Qwen Image, full size)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11071,6 +13821,9 @@
         "kind": "multi-ref-still",
         "label": "Picture from a description (Flux 2 Klein)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11092,6 +13845,9 @@
         "kind": "edit",
         "label": "Change a picture (Flux 2 Klein)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11111,6 +13867,9 @@
         "kind": "still",
         "label": "Picture from a description (Flux 3 Klein)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11132,6 +13891,9 @@
         "kind": "edit",
         "label": "Change a picture (Flux 3 Klein)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11153,6 +13915,9 @@
         "kind": "still",
         "label": "Picture from a description (Z-Image Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11174,6 +13939,9 @@
         "kind": "edit",
         "label": "Change a picture (Z-Image Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11197,6 +13965,9 @@
         "kind": "multi-ref-still",
         "label": "Picture from a description (Krea 2 Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11218,6 +13989,9 @@
         "kind": "edit",
         "label": "Change a picture (Krea 2 Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11239,6 +14013,9 @@
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11260,6 +14037,9 @@
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion XL)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11281,6 +14061,9 @@
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11302,6 +14085,9 @@
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 1.5)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11323,6 +14109,9 @@
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 1.5)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11342,6 +14131,9 @@
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 3.5)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11363,6 +14155,9 @@
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 3.5)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11384,6 +14179,9 @@
         "kind": "inpaint",
         "label": "Fix proportions with a masked change",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11405,6 +14203,9 @@
         "kind": "review",
         "label": "Check a picture (Qwen3-VL)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11426,6 +14227,9 @@
         "kind": "mesh",
         "label": "3D model from a front picture (Hunyuan3D 2.1)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11450,6 +14254,9 @@
         "kind": "mesh",
         "label": "3D model from four pictures (Hunyuan3D 2.0)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11474,6 +14281,9 @@
         "kind": "mesh",
         "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11498,6 +14308,9 @@
         "kind": "mesh",
         "label": "3D model from four pictures (Pixal3D)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11519,6 +14332,9 @@
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Hi3D)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11540,6 +14356,9 @@
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Direct3D-V3)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11561,6 +14380,9 @@
         "kind": "denoise",
         "label": "Clean noise and grain from a picture (SCUNet)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11580,6 +14402,9 @@
         "kind": "tile",
         "label": "Seamless tile",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11602,6 +14427,9 @@
         "kind": "wang-tile",
         "label": "One Wang tile from two seamless materials and a mask",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11623,6 +14451,9 @@
         "kind": "frames",
         "label": "Frames for a flat effect or object",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11644,6 +14475,9 @@
         "kind": "frames",
         "label": "Redraw a frame over its guide render",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11665,6 +14499,9 @@
         "kind": "video",
         "label": "Short video from a picture (Wan 2.2 5B)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11684,6 +14521,9 @@
         "kind": "audio",
         "label": "Sound effect (Stable Audio)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11703,6 +14543,9 @@
         "kind": "audio",
         "label": "Music and ambience (ACE-Step 1.5 Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11724,6 +14567,9 @@
         "kind": "segment",
         "label": "Find a named part (SAM 3)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       }
     ]
@@ -11862,6 +14708,128 @@
   },
   "verify": {
     "checked": 1,
+    "groups": {
+      "3D models": {
+        "marked": 0,
+        "total": 4
+      },
+      "Changing pictures": {
+        "marked": 0,
+        "total": 9
+      },
+      "Checking pictures": {
+        "marked": 0,
+        "total": 1
+      },
+      "Cleaning pictures": {
+        "marked": 0,
+        "total": 1
+      },
+      "Coin > Art": {
+        "marked": 0,
+        "total": 6
+      },
+      "Coin > Send to the game": {
+        "marked": 0,
+        "total": 3
+      },
+      "Coin > Start": {
+        "marked": 0,
+        "total": 1
+      },
+      "Coin > Stats": {
+        "marked": 0,
+        "total": 1
+      },
+      "Cutting out": {
+        "marked": 0,
+        "total": 1
+      },
+      "Flat frames": {
+        "marked": 0,
+        "total": 2
+      },
+      "Hero > Animation": {
+        "marked": 0,
+        "total": 6
+      },
+      "Hero > Body": {
+        "marked": 0,
+        "total": 9
+      },
+      "Hero > Send to the game": {
+        "marked": 0,
+        "total": 3
+      },
+      "Hero > Start": {
+        "marked": 0,
+        "total": 1
+      },
+      "Lore > Send to the game": {
+        "marked": 0,
+        "total": 3
+      },
+      "Lore > Start": {
+        "marked": 0,
+        "total": 1
+      },
+      "Masked fixes": {
+        "marked": 0,
+        "total": 1
+      },
+      "Pictures": {
+        "marked": 1,
+        "total": 8
+      },
+      "Pictures from several references": {
+        "marked": 0,
+        "total": 2
+      },
+      "Refining 3D": {
+        "marked": 0,
+        "total": 2
+      },
+      "Slime > Big": {
+        "marked": 0,
+        "total": 1
+      },
+      "Slime > Look": {
+        "marked": 0,
+        "total": 3
+      },
+      "Slime > Send to the game": {
+        "marked": 0,
+        "total": 3
+      },
+      "Slime > Small": {
+        "marked": 0,
+        "total": 1
+      },
+      "Slime > Start": {
+        "marked": 0,
+        "total": 1
+      },
+      "Sound": {
+        "marked": 0,
+        "total": 2
+      },
+      "Step kinds": {
+        "marked": 0,
+        "total": 24
+      },
+      "Tile edges": {
+        "marked": 0,
+        "total": 1
+      },
+      "Tiles": {
+        "marked": 0,
+        "total": 1
+      },
+      "Video": {
+        "marked": 0,
+        "total": 1
+      }
+    },
     "new_reports": 2,
     "notProven": [
       "That a workflow or action works every time \u2014 a Working mark records that it worked when someone ran it and looked.",
@@ -11875,6 +14843,7 @@
         "how": "Run a step that uses Change a picture (Qwen Image) once, look at what it makes, then say if it worked.",
         "key": "qwen-int8-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 int8 edit",
         "title": "Change a picture (Qwen Image)"
@@ -11885,6 +14854,7 @@
         "how": "Run a step that uses Picture from a description (Qwen Image, full size) once, look at what it makes, then say if it worked.",
         "key": "qwen-bf16",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 bf16",
         "title": "Picture from a description (Qwen Image, full size)"
@@ -11895,6 +14865,7 @@
         "how": "Run a step that uses Change a picture (Qwen Image, full size) once, look at what it makes, then say if it worked.",
         "key": "qwen-bf16-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 bf16 edit",
         "title": "Change a picture (Qwen Image, full size)"
@@ -11905,6 +14876,7 @@
         "how": "Run a step that uses Picture from a description (Flux 2 Klein) once, look at what it makes, then say if it worked.",
         "key": "klein-base-4b",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Flux 2 Klein base 4B fp8",
         "title": "Picture from a description (Flux 2 Klein)"
@@ -11915,6 +14887,7 @@
         "how": "Run a step that uses Change a picture (Flux 2 Klein) once, look at what it makes, then say if it worked.",
         "key": "klein-base-4b-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Flux 2 Klein base 4B fp8",
         "title": "Change a picture (Flux 2 Klein)"
@@ -11925,6 +14898,7 @@
         "how": "Run a step that uses Picture from a description (Flux 3 Klein) once, look at what it makes, then say if it worked.",
         "key": "flux3-klein",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Flux 3 Image Klein 5.6B int8 (distilled), with the Qwen3.5 prompt upsampler",
         "title": "Picture from a description (Flux 3 Klein)"
@@ -11935,6 +14909,7 @@
         "how": "Run a step that uses Change a picture (Flux 3 Klein) once, look at what it makes, then say if it worked.",
         "key": "flux3-klein-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Flux 3 Image Klein 5.6B int8 (distilled) edit, with the Qwen3.5 prompt upsampler",
         "title": "Change a picture (Flux 3 Klein)"
@@ -11945,6 +14920,7 @@
         "how": "Run a step that uses Picture from a description (Z-Image Turbo) once, look at what it makes, then say if it worked.",
         "key": "zimage-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Z-Image Turbo int8",
         "title": "Picture from a description (Z-Image Turbo)"
@@ -11955,6 +14931,7 @@
         "how": "Run a step that uses Change a picture (Z-Image Turbo) once, look at what it makes, then say if it worked.",
         "key": "zimage-turbo-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Z-Image Turbo int8",
         "title": "Change a picture (Z-Image Turbo)"
@@ -11965,6 +14942,7 @@
         "how": "Run a step that uses Picture from a description (Krea 2 Turbo) once, look at what it makes, then say if it worked.",
         "key": "krea2-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Krea 2 Turbo fp8, text encoder on the CPU",
         "title": "Picture from a description (Krea 2 Turbo)"
@@ -11975,6 +14953,7 @@
         "how": "Run a step that uses Change a picture (Krea 2 Turbo) once, look at what it makes, then say if it worked. It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries.",
         "key": "krea2-turbo-edit",
         "kind": "workflow",
+        "note": "It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries.",
         "scope": "workflows",
         "specs": "Krea 2 Turbo fp8",
         "title": "Change a picture (Krea 2 Turbo)"
@@ -11985,6 +14964,7 @@
         "how": "Run a step that uses Picture from a description (Stable Diffusion XL) once, look at what it makes, then say if it worked.",
         "key": "sdxl",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion XL base 1.0, with the fixed SDXL VAE",
         "title": "Picture from a description (Stable Diffusion XL)"
@@ -11995,6 +14975,7 @@
         "how": "Run a step that uses Change a picture (Stable Diffusion XL) once, look at what it makes, then say if it worked.",
         "key": "sdxl-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion XL base 1.0, with the fixed SDXL VAE",
         "title": "Change a picture (Stable Diffusion XL)"
@@ -12005,6 +14986,7 @@
         "how": "Run a step that uses Picture from a description (Stable Diffusion XL Turbo) once, look at what it makes, then say if it worked.",
         "key": "sdxl-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion XL Turbo (distilled; the VAE is in the checkpoint)",
         "title": "Picture from a description (Stable Diffusion XL Turbo)"
@@ -12015,6 +14997,7 @@
         "how": "Run a step that uses Picture from a description (Stable Diffusion 1.5) once, look at what it makes, then say if it worked.",
         "key": "sd15",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)",
         "title": "Picture from a description (Stable Diffusion 1.5)"
@@ -12025,6 +15008,7 @@
         "how": "Run a step that uses Change a picture (Stable Diffusion 1.5) once, look at what it makes, then say if it worked.",
         "key": "sd15-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)",
         "title": "Change a picture (Stable Diffusion 1.5)"
@@ -12035,6 +15019,7 @@
         "how": "Run a step that uses Picture from a description (Stable Diffusion 3.5) once, look at what it makes, then say if it worked.",
         "key": "sd3",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder",
         "title": "Picture from a description (Stable Diffusion 3.5)"
@@ -12045,6 +15030,7 @@
         "how": "Run a step that uses Change a picture (Stable Diffusion 3.5) once, look at what it makes, then say if it worked.",
         "key": "sd3-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder",
         "title": "Change a picture (Stable Diffusion 3.5)"
@@ -12055,6 +15041,7 @@
         "how": "Run a step that uses Fix proportions with a masked change once, look at what it makes, then say if it worked.",
         "key": "proportion-fix",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 int8 inpaint",
         "title": "Fix proportions with a masked change"
@@ -12065,6 +15052,7 @@
         "how": "Run a step that uses Check a picture (Qwen3-VL) once, look at what it makes, then say if it worked.",
         "key": "qwen3-vl-int8",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen3-VL 8B int8",
         "title": "Check a picture (Qwen3-VL)"
@@ -12075,6 +15063,7 @@
         "how": "Run a step that uses 3D model from a front picture (Hunyuan3D 2.1) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.1",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Hunyuan3D 2.1",
         "title": "3D model from a front picture (Hunyuan3D 2.1)"
@@ -12085,6 +15074,7 @@
         "how": "Run a step that uses 3D model from four pictures (Hunyuan3D 2.0) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.0-mv",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Hunyuan3D 2.0 multi-view fp16",
         "title": "3D model from four pictures (Hunyuan3D 2.0)"
@@ -12095,6 +15085,7 @@
         "how": "Run a step that uses Faster 3D model from four pictures (Hunyuan3D 2.0 turbo) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.0-mv-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Hunyuan3D 2.0 multi-view turbo fp16",
         "title": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
@@ -12105,6 +15096,7 @@
         "how": "Run a step that uses 3D model from four pictures (Pixal3D) once, look at what it makes, then say if it worked.",
         "key": "pixal3d-mv",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Pixal3D multiview int8",
         "title": "3D model from four pictures (Pixal3D)"
@@ -12115,6 +15107,7 @@
         "how": "Run a step that uses Refine a 3D model from a picture (Hi3D) once, look at what it makes, then say if it worked.",
         "key": "hi3d-int8",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Hi3D v1.0 int8",
         "title": "Refine a 3D model from a picture (Hi3D)"
@@ -12125,6 +15118,7 @@
         "how": "Run a step that uses Refine a 3D model from a picture (Direct3D-V3) once, look at what it makes, then say if it worked.",
         "key": "direct3d-v3-1536",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Direct3D-V3 stage 1536 int8",
         "title": "Refine a 3D model from a picture (Direct3D-V3)"
@@ -12135,6 +15129,7 @@
         "how": "Run a step that uses Clean noise and grain from a picture (SCUNet) once, look at what it makes, then say if it worked.",
         "key": "scunet-denoise",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "SCUNet real-world denoise (PSNR; the GAN file is sharper but invents detail)",
         "title": "Clean noise and grain from a picture (SCUNet)"
@@ -12145,6 +15140,7 @@
         "how": "Run a step that uses Seamless tile once, look at what it makes, then say if it worked.",
         "key": "tile-seamless",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 int8, text encoder kept on the CPU",
         "title": "Seamless tile"
@@ -12155,6 +15151,7 @@
         "how": "Run a step that uses One Wang tile from two seamless materials and a mask once, look at what it makes, then say if it worked.",
         "key": "wang-masked-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 int8, text encoder kept on the CPU",
         "title": "One Wang tile from two seamless materials and a mask"
@@ -12165,6 +15162,7 @@
         "how": "Run a step that uses Frames for a flat effect or object once, look at what it makes, then say if it worked.",
         "key": "frames-2d",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Z-Image Turbo int8 + Fun ControlNet Union",
         "title": "Frames for a flat effect or object"
@@ -12175,6 +15173,7 @@
         "how": "Run a step that uses Redraw a frame over its guide render once, look at what it makes, then say if it worked.",
         "key": "guide-redraw",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Z-Image Turbo int8 + Fun ControlNet Union",
         "title": "Redraw a frame over its guide render"
@@ -12185,6 +15184,7 @@
         "how": "Run a step that uses Short video from a picture (Wan 2.2 5B) once, look at what it makes, then say if it worked.",
         "key": "wan2.2-ti2v-5b",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Wan 2.2 TI2V 5B",
         "title": "Short video from a picture (Wan 2.2 5B)"
@@ -12195,6 +15195,7 @@
         "how": "Run a step that uses Sound effect (Stable Audio) once, look at what it makes, then say if it worked.",
         "key": "stable-audio-3",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Audio 3",
         "title": "Sound effect (Stable Audio)"
@@ -12205,16 +15206,18 @@
         "how": "Run a step that uses Music and ambience (ACE-Step 1.5 Turbo) once, look at what it makes, then say if it worked.",
         "key": "ace-step-1.5-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "ACE-Step 1.5 Turbo",
         "title": "Music and ambience (ACE-Step 1.5 Turbo)"
       },
       {
         "about": "",
-        "group": "segment",
+        "group": "Cutting out",
         "how": "Run a step that uses Find a named part (SAM 3) once, look at what it makes, then say if it worked.",
         "key": "sam3-segment",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "SAM 3.1 multiplex fp16",
         "title": "Find a named part (SAM 3)"
@@ -12225,6 +15228,7 @@
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
         "key": "hero/start/reference",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Read the reference picture on Hero > Start"
       },
@@ -12234,6 +15238,7 @@
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "hero/body/generate",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make pictures on Hero > Body"
       },
@@ -12243,6 +15248,7 @@
         "how": "Run it from the step (start picture, checklist role, the step's recipe) and check the result looks right.",
         "key": "hero/body/tune",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Auto-tune a picture on Hero > Body"
       },
@@ -12252,6 +15258,7 @@
         "how": "Run it from the step (picture, checklist role) and check the result looks right.",
         "key": "hero/body/review",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Check a picture on Hero > Body"
       },
@@ -12261,6 +15268,7 @@
         "how": "Run it from the step (picture) and check the result looks right.",
         "key": "hero/body/frame",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Center and trim a picture on Hero > Body"
       },
@@ -12270,6 +15278,7 @@
         "how": "Run it from the step (the subject's body measures) and check the result looks right.",
         "key": "hero/body/smooth",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make the four body pictures on Hero > Body"
       },
@@ -12279,6 +15288,7 @@
         "how": "Run it from the step (an approved front picture. The four-view choices need front, left, back, and right pictures) and check the result looks right.",
         "key": "hero/body/body",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Build the 3D body on Hero > Body"
       },
@@ -12288,6 +15298,7 @@
         "how": "Run it from the step (3D model) and check the result looks right.",
         "key": "hero/body/mesh",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Check the 3D model on Hero > Body"
       },
@@ -12297,6 +15308,7 @@
         "how": "Run it from the step (picture or 3D model, the subject's measures) and check the result looks right.",
         "key": "hero/body/proportion",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Measure proportions on Hero > Body"
       },
@@ -12306,6 +15318,7 @@
         "how": "Run it from the step (what should change, the kept 3D model) and check the result looks right.",
         "key": "hero/body/edit",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Change something on Hero > Body"
       },
@@ -12315,6 +15328,7 @@
         "how": "Run it from the step (clip frames already on disk) and check the result looks right.",
         "key": "hero/animation/keyframes",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make reference frames on Hero > Animation"
       },
@@ -12324,6 +15338,7 @@
         "how": "Run it from the step (a posed blend, clip name, directions) and check the result looks right.",
         "key": "hero/animation/animate",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make the animation on Hero > Animation"
       },
@@ -12333,6 +15348,7 @@
         "how": "Run it from the step (picture or frames) and check the result looks right.",
         "key": "hero/animation/pixel",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Turn into pixel art on Hero > Animation"
       },
@@ -12342,6 +15358,7 @@
         "how": "Run it from the step (approved clips) and check the result looks right.",
         "key": "hero/animation/sheet",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Pack the frames for the game on Hero > Animation"
       },
@@ -12351,6 +15368,7 @@
         "how": "Run it from the step (optional 3D model. The probe does not launch a rigger) and check the result looks right.",
         "key": "hero/animation/rig",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Probe the rigger on Hero > Animation"
       },
@@ -12360,6 +15378,7 @@
         "how": "Run it from the step (an uploaded sprite sheet or picture, the grid it slices by, an optional clip name) and check the result looks right.",
         "key": "hero/animation/ingest",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Bring in outside art on Hero > Animation"
       },
@@ -12369,6 +15388,7 @@
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "hero/export/export",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Send to the game on Hero > Send to the game"
       },
@@ -12378,6 +15398,7 @@
         "how": "Run it from the step (pictures already in review) and check the result looks right.",
         "key": "hero/export/preview",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview in the game on Hero > Send to the game"
       },
@@ -12387,6 +15408,7 @@
         "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
         "key": "hero/export/preview-run",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview run in the game on Hero > Send to the game"
       },
@@ -12396,6 +15418,7 @@
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
         "key": "slime/start/reference",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Read the reference picture on Slime > Start"
       },
@@ -12405,6 +15428,7 @@
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "slime/look/generate",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make pictures on Slime > Look"
       },
@@ -12414,6 +15438,7 @@
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/look/variant",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a variant on Slime > Look"
       },
@@ -12423,6 +15448,7 @@
         "how": "Run it from the step (picture, checklist role) and check the result looks right.",
         "key": "slime/look/review",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Check a picture on Slime > Look"
       },
@@ -12432,6 +15458,7 @@
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/big/variant",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a variant on Slime > Big"
       },
@@ -12441,6 +15468,7 @@
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/small/variant",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a variant on Slime > Small"
       },
@@ -12450,6 +15478,7 @@
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "slime/export/export",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Send to the game on Slime > Send to the game"
       },
@@ -12459,6 +15488,7 @@
         "how": "Run it from the step (pictures already in review) and check the result looks right.",
         "key": "slime/export/preview",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview in the game on Slime > Send to the game"
       },
@@ -12468,6 +15498,7 @@
         "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
         "key": "slime/export/preview-run",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview run in the game on Slime > Send to the game"
       },
@@ -12477,6 +15508,7 @@
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
         "key": "coin/start/reference",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Read the reference picture on Coin > Start"
       },
@@ -12486,6 +15518,7 @@
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "coin/art/generate",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make pictures on Coin > Art"
       },
@@ -12495,6 +15528,7 @@
         "how": "Run it from the step (approved picture or description) and check the result looks right.",
         "key": "coin/art/icon",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make the inventory icon on Coin > Art"
       },
@@ -12504,6 +15538,7 @@
         "how": "Run it from the step (tile kind) and check the result looks right.",
         "key": "coin/art/tile",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a seamless tile on Coin > Art"
       },
@@ -12513,6 +15548,7 @@
         "how": "Run it from the step (two material names, the variant, tile size, layout) and check the result looks right.",
         "key": "coin/art/wang",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make Wang tileset on Coin > Art"
       },
@@ -12522,6 +15558,7 @@
         "how": "Run it from the step (picture or frames) and check the result looks right.",
         "key": "coin/art/pixel",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Turn into pixel art on Coin > Art"
       },
@@ -12531,6 +15568,7 @@
         "how": "Run it from the step (an uploaded sprite sheet or picture, the grid it slices by, an optional clip name) and check the result looks right.",
         "key": "coin/art/ingest",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Bring in outside art on Coin > Art"
       },
@@ -12540,6 +15578,7 @@
         "how": "Run it from the step (cue name, description) and check the result looks right.",
         "key": "coin/stats/sound",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a sound on Coin > Stats"
       },
@@ -12549,6 +15588,7 @@
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "coin/export/export",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Send to the game on Coin > Send to the game"
       },
@@ -12558,6 +15598,7 @@
         "how": "Run it from the step (pictures already in review) and check the result looks right.",
         "key": "coin/export/preview",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview in the game on Coin > Send to the game"
       },
@@ -12567,6 +15608,7 @@
         "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
         "key": "coin/export/preview-run",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview run in the game on Coin > Send to the game"
       },
@@ -12576,6 +15618,7 @@
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
         "key": "lore/start/reference",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Read the reference picture on Lore > Start"
       },
@@ -12585,6 +15628,7 @@
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "lore/export/export",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Send to the game on Lore > Send to the game"
       },
@@ -12594,6 +15638,7 @@
         "how": "Run it from the step (pictures already in review) and check the result looks right.",
         "key": "lore/export/preview",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview in the game on Lore > Send to the game"
       },
@@ -12603,6 +15648,7 @@
         "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
         "key": "lore/export/preview-run",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview run in the game on Lore > Send to the game"
       },
@@ -12612,6 +15658,7 @@
         "how": "Run a step that uses Make the animation once, look at what it makes, then say if it worked.",
         "key": "animate",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make the animation"
       },
@@ -12621,6 +15668,7 @@
         "how": "Run a step that uses Build the 3D body once, look at what it makes, then say if it worked.",
         "key": "body",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Build the 3D body"
       },
@@ -12630,6 +15678,7 @@
         "how": "Run a step that uses Change something once, look at what it makes, then say if it worked.",
         "key": "edit",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Change something"
       },
@@ -12639,6 +15688,7 @@
         "how": "Run a step that uses Send to the game once, look at what it makes, then say if it worked.",
         "key": "export",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Send to the game"
       },
@@ -12648,6 +15698,7 @@
         "how": "Run a step that uses Center and trim a picture once, look at what it makes, then say if it worked.",
         "key": "frame",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Center and trim a picture"
       },
@@ -12657,6 +15708,7 @@
         "how": "Run a step that uses Make pictures once, look at what it makes, then say if it worked.",
         "key": "generate",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make pictures"
       },
@@ -12666,6 +15718,7 @@
         "how": "Run a step that uses Make the inventory icon once, look at what it makes, then say if it worked.",
         "key": "icon",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make the inventory icon"
       },
@@ -12675,6 +15728,7 @@
         "how": "Run a step that uses Bring in outside art once, look at what it makes, then say if it worked.",
         "key": "ingest",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Bring in outside art"
       },
@@ -12684,6 +15738,7 @@
         "how": "Run a step that uses Make reference frames once, look at what it makes, then say if it worked.",
         "key": "keyframes",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make reference frames"
       },
@@ -12693,6 +15748,7 @@
         "how": "Run a step that uses Check the 3D model once, look at what it makes, then say if it worked.",
         "key": "mesh",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Check the 3D model"
       },
@@ -12702,6 +15758,7 @@
         "how": "Run a step that uses Turn into pixel art once, look at what it makes, then say if it worked.",
         "key": "pixelate",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Turn into pixel art"
       },
@@ -12711,6 +15768,7 @@
         "how": "Run a step that uses Preview in the game once, look at what it makes, then say if it worked.",
         "key": "preview",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Preview in the game"
       },
@@ -12720,6 +15778,7 @@
         "how": "Run a step that uses Preview run in the game once, look at what it makes, then say if it worked.",
         "key": "preview-run",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Preview run in the game"
       },
@@ -12729,6 +15788,7 @@
         "how": "Run a step that uses Measure proportions once, look at what it makes, then say if it worked.",
         "key": "proportion",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Measure proportions"
       },
@@ -12738,6 +15798,7 @@
         "how": "Run a step that uses Read the reference picture once, look at what it makes, then say if it worked.",
         "key": "reference",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Read the reference picture"
       },
@@ -12747,6 +15808,7 @@
         "how": "Run a step that uses Check a picture once, look at what it makes, then say if it worked.",
         "key": "review",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Check a picture"
       },
@@ -12756,6 +15818,7 @@
         "how": "Run a step that uses Probe the rigger once, look at what it makes, then say if it worked.",
         "key": "rig",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Probe the rigger"
       },
@@ -12765,6 +15828,7 @@
         "how": "Run a step that uses Pack the frames for the game once, look at what it makes, then say if it worked.",
         "key": "sheet",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Pack the frames for the game"
       },
@@ -12774,6 +15838,7 @@
         "how": "Run a step that uses Make the four body pictures once, look at what it makes, then say if it worked.",
         "key": "smooth",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make the four body pictures"
       },
@@ -12783,6 +15848,7 @@
         "how": "Run a step that uses Make a sound once, look at what it makes, then say if it worked.",
         "key": "sound",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make a sound"
       },
@@ -12792,6 +15858,7 @@
         "how": "Run a step that uses Make a seamless tile once, look at what it makes, then say if it worked.",
         "key": "tile",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make a seamless tile"
       },
@@ -12801,6 +15868,7 @@
         "how": "Run a step that uses Auto-tune a picture once, look at what it makes, then say if it worked.",
         "key": "tune",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Auto-tune a picture"
       },
@@ -12810,6 +15878,7 @@
         "how": "Run a step that uses Make a variant once, look at what it makes, then say if it worked.",
         "key": "variant",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make a variant"
       },
@@ -12819,6 +15888,7 @@
         "how": "Run a step that uses Make Wang tileset once, look at what it makes, then say if it worked.",
         "key": "wang",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make Wang tileset"
       }
