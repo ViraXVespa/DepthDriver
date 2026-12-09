@@ -339,6 +339,17 @@ function claim(el) {
   ensureStage();
   if (stage.failed) { el._mesh.face.textContent = stage.failed; return; }
   if (stage.owner === el) { drawStage(); return; }
+  // An owner the page has since re-rendered away can never release
+  // the stage itself — its element is disconnected and the observer
+  // has stopped reporting it. Drop its model where it stands, or
+  // every stand-in would wait on a ghost forever.
+  if (stage.owner && !stage.owner.isConnected) {
+    stage.owner = null;
+    stage.view = null;
+    stage.token++;
+    freeModel();
+    if (stage.cluster && stage.cluster.parentNode) stage.cluster.remove();
+  }
   releaseStage();
   stage.owner = el;
   el._mesh.face.style.display = "none";
@@ -377,7 +388,8 @@ const visibility = new IntersectionObserver((entries) => {
       // A stand-in claims the stage when it scrolls into view and the
       // stage is free, or is already its own — never by stealing it
       // from another mesh a person is looking at; a tap claims then.
-      if (!stage.owner || stage.owner === el) claim(el);
+      // A disconnected owner counts as free (see claim).
+      if (!stage.owner || !stage.owner.isConnected || stage.owner === el) claim(el);
     } else if (stage.owner === el) {
       releaseStage();
     }
