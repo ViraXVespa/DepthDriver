@@ -8,20 +8,20 @@ This roadmap carries the current version's line only. A completed line is cleane
 
 ## Progress
 
-**1 of 7 pieces of work are done (14%).**
+**2 of 7 pieces of work are done (29%).**
 
-███░░░░░░░░░░░░░░░░░ 14%
+██████░░░░░░░░░░░░░░ 29%
 
-- Spec items: 1 of 7 done (4 open, 2 in progress).
+- Spec items: 2 of 7 done (4 open, 1 in progress).
 
 | Milestone | Brings | State | Progress |
 |---|---|---|---|
 | M11 | The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration | Planned | ░░░░░░░░░░ 0 of 1 done |
 | M12 | The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline | Planned | ░░░░░░░░░░ 0 of 4 done |
-| M13 | The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8) | Planned | ░░░░░░░░░░ 0 of 1 done |
+| M13 | The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8) | Done | ██████████ 1 of 1 done |
 | M14 | The front door kept current: the README's proved-capabilities account, updated as proof lands | Done | ██████████ 1 of 1 done |
 
-## What remains (6)
+## What remains (5)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
 
@@ -36,13 +36,13 @@ Everything still to do, in the order to do it: milestone by milestone, and insid
 4. **Generation-phase support, and the setup guide written as it goes** — needs a GPU / ComfyUI (`generation-support`, roadmap only): While a real game's content checklist is generated with the tool, improving the tool is the main goal and the art is the vehicle (issue #504): rough edges the generation work surfaces are folded in as they come, at most two fix attempts per rough edge, then the edge is documented and the work moves on. Everything learned lands in a game setup guide in docs/ as the work goes, with this game's build as the worked example. Done when the checklist's generation is complete and the guide stands as its record.
 5. **Animate and piece refinement, in practice** — needs a GPU / ComfyUI (`animate-piece-refinement`, roadmap only): Two late-0.2.0 learnings get their real test on production content during the generation work (issue #505): the animate route's lit-clay render (issue #486, landed in PR #489) — whether front-facing animation reads on real characters, with the lateral arm arc still recorded on #486 if practice calls for it — and piece generation as variant spreads with a pick (issue #487, landed in PR #488), including what a locked palette does to the lit render's shading gain. Refinements land as small fixes under the generation-support rule (two attempts, then documented).
 
-### M13 (1)
-
-6. **Studio rebuild, slices 3-8** — no hardware needed (`studio-rebuild-completion`, roadmap only, in progress): The from-scratch studio interface (the Forge design) finished: slices 1, 2 and 4 merged and deployed first; the remaining surfaces — slice 3 (issue #434), slice 5 (issue #436), slice 6 (issue #437) and slice 7 (issue #438) — landed together on a cutover branch, with slice 8 (issue #439) as the cutover acceptance pass over all of it. The rebuild covers the studio's own payloads and stores too: where they constrained the new design they were fixed in the slice that met them (issues #508, #509, #517, #518 and #519, and the backend moves in #492 and #497), never accommodated by bending the design. In progress 2026-12-08: every slice has landed on the cutover branch; what remains is the one cutover change (PR #538) merging the branch to main and deleting the old interface wholesale, and the single deploy that follows it.
-
-## What's done (1)
+## What's done (2)
 
 Finished work, checked off, grouped by milestone: spec items done, workflows saved, actions wired.
+
+### M13 (1)
+
+- [x] **Studio rebuild, slices 3-8** (`studio-rebuild-completion`, roadmap only)
 
 ### M14 (1)
 
