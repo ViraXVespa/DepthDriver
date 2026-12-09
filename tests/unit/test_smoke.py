@@ -6163,15 +6163,26 @@ class ReviewTests(unittest.TestCase):
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["outcome"], "pass")
 
-    def test_mesh_review_no_flags_like_a_picture_no(self):
+    def test_mesh_review_no_without_a_checkable_claim_does_not_flag(self):
+        # Since #799 a mesh No raises suspicions, not a flag: this
+        # reply's explanation names no defect a geometry check can
+        # settle (it is a picture edit's complaint, about a circle and
+        # smeared edges), so the fail records, the suspicion stands
+        # unverified on the review record, and no note is written.
+        # (Before corroboration, a mesh No flagged exactly like a
+        # picture No — the unmediated step #791 located as the disease.
+        # The corroborated-flag and structural-flag paths are covered
+        # in tests/unit/test_mesh_review.py.)
         case = self.cases["workflow:hunyuan-2.0-mv"]
         self._record(case.id, artifacts="mesh")
         outcome = self._reviews(case.id, ask=lambda p, t: self.ONE_NO)
         self.assertEqual(outcome["results"][0]["outcome"], "fail")
-        self.assertTrue(outcome["results"][0]["flagged"])
-        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
-        self.assertEqual(len(notes), 1)
-        self.assertEqual(notes[0]["by"], "VL review")
+        self.assertFalse(outcome["results"][0]["flagged"])
+        self.assertEqual(notes_mod.for_case(notes_mod.load(self.notes_file), case.id), [])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        block = entry["review"]["corroboration"]
+        self.assertEqual(block["state"], "unverified")
+        self.assertFalse(block["flag_written"])
 
     # The opening of the hunyuan-2.1 mesh review's recorded reply
     # (issue #709), trimmed: all three questions answered, in prose
