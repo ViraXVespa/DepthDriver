@@ -3696,25 +3696,25 @@
           {
             "file": "hi3d_v1_int8.safetensors",
             "gated": false,
-            "has_source": false,
-            "license": null,
-            "page": null,
+            "has_source": true,
+            "license": "Hi3D Open License Agreement 1.0",
+            "page": "https://huggingface.co/Aero-Ex/ComfyUI-Hi3D",
             "state": "missing"
           },
           {
             "file": "dinov2-large.safetensors",
             "gated": false,
-            "has_source": false,
-            "license": null,
-            "page": null,
+            "has_source": true,
+            "license": "Apache-2.0",
+            "page": "https://huggingface.co/Aero-Ex/ComfyUI-Hi3D",
             "state": "missing"
           },
           {
             "file": "clip-vit-large-patch14.safetensors",
             "gated": false,
-            "has_source": false,
-            "license": null,
-            "page": null,
+            "has_source": true,
+            "license": "MIT",
+            "page": "https://huggingface.co/Aero-Ex/ComfyUI-Hi3D",
             "state": "missing"
           },
           {
@@ -3984,9 +3984,9 @@
           {
             "file": "stable_audio_3.safetensors",
             "gated": false,
-            "has_source": false,
-            "license": null,
-            "page": null,
+            "has_source": true,
+            "license": "Stability AI Community License",
+            "page": "https://huggingface.co/Comfy-Org/stable-audio-3",
             "state": "missing"
           },
           {
