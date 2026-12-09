@@ -73,6 +73,15 @@ mostly prose in `design/`.
   side carrying props, since a copy never has any, else the record whose id comes first; two links that
   both carry props are two links, not a copy), and `dd check` names any game still holding one.
   Existing `{rel, id}` links read as untyped until a relation is declared.
+
+  A **symmetric** relation (its inverse is itself — `related`, lore to lore) is the one link from both
+  sides (shipped, #723): adding it from the other side is the same link, so the data layer stores no
+  second copy for `dd check` to flag — with different values than the stored link carries it is refused,
+  like any duplicate — and a declared `max` counts the subject's partners on either side. Reading a
+  record pair that still holds a mirrored copy of such a relation shows the neighbour once, not twice;
+  the copy itself remains `dd migrate`'s to tidy. The data layer's `remove_link` takes a pair's link
+  down whole — the stored copy and, unless both copies carry values (two links, not a copy), the
+  mirrored copy too — from whichever side it is named.
 - **Assets** stay what they are: approved files next to the record and export outputs. A facet can reference an
   asset (`icon: {subject: ui/ash-bell-icon}`) through a relation, not a path.
 

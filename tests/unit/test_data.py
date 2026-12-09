@@ -9,9 +9,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (add_link, create_subject, data_export_path, export_data, export_problems,
                               find, find_mirrored_links, get, graph, load_relations,
-                              migrate_mirrored_links, set_field, set_many, set_section_field, tag_pool,
-                              upload_lore,
-                              write_data_export)
+                              migrate_mirrored_links, remove_link, set_field, set_many,
+                              set_section_field, tag_pool, upload_lore, write_data_export)
 from depthdriver.studio.server import make_api
 from tests.helpers import cleanup, fresh_game
 from tests.walk import Walk
@@ -569,6 +568,141 @@ class MirroredLinks(unittest.TestCase):
         self.assertIn("hero no longer holds a copy of the owes link from gold", out)
         code, out = run("migrate", "--game", str(self.root))
         self.assertIn("Nothing to migrate", out)
+
+
+class SymmetricRelations(unittest.TestCase):
+    """A symmetric relation (its inverse is itself — the minigame's `related`,
+    lore to lore) is the one link from both sides: adding it from the other
+    side stores no second copy, reading shows the neighbour once from each
+    side, and removing it clears both sides. Before this, the natural
+    both-directions add wrote a mirrored copy that `dd check` flagged and
+    `dd migrate` had to clean up (issue #723)."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("lore", "Fall of Ash", "fall-of-ash")
+        self.store.create("lore", "Rise of Smoke", "rise-of-smoke")
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("coin", "Gold", "gold")
+        self.store.create("slime", "Green Slime", "green-slime")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def write_links(self, sid, links):
+        doc = self.store.load(sid)
+        doc["links"] = links
+        self.store.save(doc, propagate=False)
+
+    def rewrite_relations(self, text):
+        path = Path(self.root) / "depthdriver" / "relations.yaml"
+        path.write_text(text)
+        game = load_game(self.root)
+        return Store(game, Layout.real(game))
+
+    def neighbours(self, type_id, sid):
+        return [(n["rel"], n["id"], n["direction"])
+                for n in graph(self.store, type_id, sid)["neighbours"]]
+
+    def test_symmetric_link_is_stored_once_and_reads_from_both_sides(self):
+        add_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        self.assertEqual(self.store.load("fall-of-ash")["links"],
+                         [{"rel": "related", "id": "rise-of-smoke"}])
+        self.assertEqual(self.store.load("rise-of-smoke")["links"], [],
+                         "no mirrored copy is stored on the other record")
+        self.assertEqual(self.neighbours("lore", "fall-of-ash"),
+                         [("related", "rise-of-smoke", "out")])
+        self.assertEqual(self.neighbours("lore", "rise-of-smoke"),
+                         [("related", "fall-of-ash", "in")])
+
+    def test_adding_from_the_other_side_is_the_same_link(self):
+        add_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        add_link(self.store, "lore", "rise-of-smoke", "related", "lore/fall-of-ash")
+        stored = (self.store.load("fall-of-ash")["links"]
+                  + self.store.load("rise-of-smoke")["links"])
+        self.assertEqual(stored, [{"rel": "related", "id": "rise-of-smoke"}],
+                         "the second add stored nothing: the pair holds the one link")
+        self.assertEqual(find_mirrored_links(self.store), [],
+                         "nothing is left for dd check to flag or dd migrate to clean")
+
+    def test_symmetric_add_with_different_values_is_refused(self):
+        store = self.rewrite_relations(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: allied, from: [hero], to: [hero], inverse: allied, props: {since: number}}\n")
+        store.create("hero", "Second Hero", "hero-2")
+        add_link(store, "hero", "hero", "allied", "hero/hero-2", {"since": 1})
+        doc = add_link(store, "hero", "hero-2", "allied", "hero/hero", {"since": 1})
+        self.assertEqual(doc["links"], [], "the same values from the other side add nothing")
+        with self.assertRaisesRegex(ValueError, "already links allied to hero \\(with different values\\)"):
+            add_link(store, "hero", "hero-2", "allied", "hero/hero", {"since": 2})
+        self.assertEqual(store.load("hero")["links"],
+                         [{"rel": "allied", "id": "hero-2", "since": 1}])
+
+    def test_symmetric_max_counts_partners_on_either_side(self):
+        store = self.rewrite_relations(
+            "schema: dd.relations/1\nrelations:\n"
+            "- {id: allied, from: [hero], to: [hero], inverse: allied, max: 1}\n")
+        store.create("hero", "Second Hero", "hero-2")
+        store.create("hero", "Third Hero", "hero-3")
+        add_link(store, "hero", "hero", "allied", "hero/hero-2")
+        with self.assertRaisesRegex(ValueError, "hero-2 already has 1 allied"):
+            add_link(store, "hero", "hero-2", "allied", "hero/hero-3")
+
+    def test_remove_link_clears_both_sides(self):
+        add_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        # named from the side that holds no copy: the stored link is the pair's link
+        remove_link(self.store, "lore", "rise-of-smoke", "related", "lore/fall-of-ash")
+        self.assertEqual(self.store.load("fall-of-ash")["links"], [])
+        self.assertEqual(self.store.load("rise-of-smoke")["links"], [])
+        self.assertEqual(self.neighbours("lore", "fall-of-ash"), [])
+        self.assertEqual(self.neighbours("lore", "rise-of-smoke"), [])
+
+    def test_remove_link_takes_a_legacy_mirrored_pair_down_whole(self):
+        self.write_links("fall-of-ash", [{"rel": "related", "id": "rise-of-smoke"}])
+        self.write_links("rise-of-smoke", [{"rel": "related", "id": "fall-of-ash"}])
+        remove_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+        self.assertEqual(self.store.load("fall-of-ash")["links"], [])
+        self.assertEqual(self.store.load("rise-of-smoke")["links"], [],
+                         "the mirrored copy goes too: the pair ends unlinked, not half-linked")
+
+    def test_remove_link_refuses_when_there_is_no_link(self):
+        with self.assertRaisesRegex(ValueError, "does not link related to rise-of-smoke"):
+            remove_link(self.store, "lore", "fall-of-ash", "related", "lore/rise-of-smoke")
+
+    def test_remove_link_leaves_a_both_propped_pairs_other_side(self):
+        self.write_links("hero", [{"rel": "trades", "id": "gold", "note": "swords"}])
+        self.write_links("gold", [{"rel": "trades", "id": "hero", "note": "gems"}])
+        remove_link(self.store, "hero", "hero", "trades", "coin/gold")
+        self.assertEqual(self.store.load("hero")["links"], [])
+        self.assertEqual(self.store.load("gold")["links"],
+                         [{"rel": "trades", "id": "hero", "note": "gems"}],
+                         "two links that both carry values are two links, not a copy")
+
+    def test_legacy_symmetric_mirror_reads_once_from_each_side(self):
+        self.write_links("fall-of-ash", [{"rel": "related", "id": "rise-of-smoke"}])
+        self.write_links("rise-of-smoke", [{"rel": "related", "id": "fall-of-ash"}])
+        self.assertEqual(self.neighbours("lore", "fall-of-ash"),
+                         [("related", "rise-of-smoke", "out")])
+        self.assertEqual(self.neighbours("lore", "rise-of-smoke"),
+                         [("related", "fall-of-ash", "out")])
+        # the stored copy is still migrate's to tidy, as part of its normal run
+        self.assertEqual(find_mirrored_links(self.store),
+                         [{"keep": "fall-of-ash", "drop": "rise-of-smoke", "rel": "related"}])
+        migrate_mirrored_links(self.store)
+        stored = (self.store.load("fall-of-ash")["links"]
+                  + self.store.load("rise-of-smoke")["links"])
+        self.assertEqual(len(stored), 1)
+        self.assertEqual(self.neighbours("lore", "rise-of-smoke"),
+                         [("related", "fall-of-ash", "in")])
+
+    def test_asymmetric_mirror_reading_is_unchanged(self):
+        self.write_links("green-slime", [{"rel": "drops", "id": "gold", "chance": 0.25}])
+        self.write_links("gold", [{"rel": "drops", "id": "green-slime"}])
+        self.assertEqual(self.neighbours("coin", "gold"),
+                         [("dropped_by", "green-slime", "in"), ("drops", "green-slime", "out")],
+                         "an asymmetric pair keeps reading exactly as it did")
 
 
 class LinkedReviewFlags(unittest.TestCase):
