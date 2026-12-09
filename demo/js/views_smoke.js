@@ -6,8 +6,9 @@
 // number on the page counted from the same one set of cases, through the one bucketing
 // in smoke_categories.js — with the accounting fields (the category toggles, the watcher
 // heartbeat) behind a tap on the bar, over a body that lands on the review queue — what
-// needs eyes is the review mode's entry, and the mode itself (issue #582) is where the
-// queue is worked. Everything else is a separate view (issue #584): the browse view,
+// needs eyes stands in the review node (issues #582, #650), a node in this page's
+// composition where the queue is worked. Everything else is a separate view (issue
+// #584): the browse view,
 // one selection away, driven by the category selection in the fields, grouped by
 // method, glance-first — minimal info per case by default, the full record on demand.
 // Inside it, cases asked the same thing sit in one comparison group: the shared ask
@@ -415,7 +416,14 @@ const bucketTone = (row) => EDGE_TONES[categoryOf(row)];
 const STUCK_MS = 6 * 3600 * 1000;
 
 function smokeStatus(d, rows, c) {
-  const owedWords = `${c.owed} case${c.owed === 1 ? "" : "s"} still to run`;
+  // The owed count keeps its own words (issues #604, #662): it is
+  // the watcher's wider work list — it re-runs failed cases too —
+  // while the verdict line's "still to run" names the partition's
+  // smaller subset (Not run yet + Out of date). One name names one
+  // number everywhere on the page, so the status spends the owed
+  // count as "owed a run", exactly as the heartbeat below does —
+  // never in the verdict's words.
+  const owedWords = `${c.owed} owed a run`;
   if (!c.owed)
     return { key: "complete",
       sentence: "Nothing is waiting to run — every case has a current result." };
@@ -484,6 +492,26 @@ function verdictText(d, c) {
   if (c.skipped) parts.push(`${c.skipped} skipped`);
   if (c.cantrun) parts.push(`${c.cantrun} can't run`);
   return `Not proven yet — ${parts.join(" · ")}.${practice}`;
+}
+
+// The verdict line as it stands on the page: the verdictText
+// sentence, with its passing clause as the door to the passed cases
+// (issue #655). The passed set is the biggest, healthiest set on
+// the page, and the number she reads in the verdict is the thing
+// she can tap: the tap selects Passed in the fields' selection and
+// the browse view stands on those cases. Nothing else on the
+// landing names that path — the chips sit behind the bar — so the
+// clause she is already reading carries it.
+function verdictLine(d, c) {
+  const text = verdictText(d, c);
+  if (!c.passed) return text;
+  const m = text.match(/^(.*?— )(\d+ of \d+(?: cases)? passing)(.*)$/s);
+  if (!m) return text;
+  return [m[1],
+    h("button", { class: "smoke-verdict-link",
+        title: "Look at the cases that passed",
+        onclick: () => { selectCategories(["passed"]); redraw(); } }, m[2]),
+    m[3]];
 }
 
 // The combined bar (§3's aggregate pattern): one track, one
@@ -570,15 +598,44 @@ function modelsLine(d) {
 // left from inside the expanded record, without leaving the page or
 // the group the case sits in (issue #226).
 
-// The VL review's badge on a case's face: the outcome of the review
-// follow-up on the entry's run, at a glance. Absent until the entry
-// carries a review; the answers and explanation live in the record.
-function vlBadge(e) {
-  const r = e && e.review;
-  if (!r) return null;
-  if (r.outcome === "fail") return badge("needs_look", "VL review: needs a look");
-  if (r.outcome === "unparseable") return badge("couldnt_judge", "VL review: couldn't judge");
-  return badge("passed", "VL review: passed");
+// The face's one badge (issue #661): the case's CURRENT state —
+// the reader word for its category in the one bucketing — and
+// nothing else. A face used to stack every state the case had ever
+// held (a reviewed, passed case still wearing "VL review: needs a
+// look" and "Flagged for a look"; a proven failure wearing both
+// "Proven by the checks" and "Failed"), so the reader had to
+// reconcile the case's history before she could read its present.
+// The history — it was flagged, the VL review said no, a person
+// reviewed it, the checks proved the failure — lives in the
+// record, where the design puts it (§7.11: reader states only;
+// §4: one word per state). The same badge names the case wherever
+// it stands: a row, a comparison cell, the queue browser, a group
+// picture.
+const CATEGORY_BADGE = { passed: "passed", failed: "failed", look: "needs_look",
+  stale: "out_of_date", notrun: "not_run", skipped: "skipped", cantrun: "cant_run" };
+
+function stateBadge(row) {
+  return badge(CATEGORY_BADGE[categoryOf(row)]);
+}
+
+// The face's one qualifier (issue #661): where a second fact
+// genuinely coexists with the state — the case is back because its
+// tracked issue closed, the VL review on the current run is why it
+// needs a look, a person's flag is still outstanding, the checks
+// could not judge it — it rides beside the badge as words, never
+// as a second state badge, and at most one stands: the first that
+// applies, in the order above. Everything else is the record's.
+function faceQualifier(row) {
+  let words = null;
+  if (knownResurfaced(row)) words = "Issue closed — back for a look";
+  else {
+    const r = row.entry_current && row.entry ? row.entry.review : null;
+    if (r && r.outcome === "fail") words = "VL review: needs a look";
+    else if (r && r.outcome === "unparseable") words = "VL review: couldn't judge";
+    else if ((row.flagged || 0) > 0) words = "Flagged for a look";
+    else if (row.state === "unjudged") words = "Couldn't judge";
+  }
+  return words ? h("span", { class: "small smoke-face-qual" }, words) : null;
 }
 
 // The face: the case's name and its badges, and — on a row, not in a
@@ -592,13 +649,8 @@ function rowHead(row, ui, opts = {}) {
   const e = row.entry;
   const kids = [h("div", { class: "row between" }, h("b", {}, row.label),
     h("span", { class: "row" },
-      row.flagged ? badge("needs_look", "Flagged for a look") : null,
-      vlBadge(e),
-      row.review ? badge("reviewed") : null,
-      inKnown(row) ? badge("known_issue") : null,
-      knownResurfaced(row) ? badge("needs_look", "Issue closed — back for a look") : null,
-      row.proof_failed ? badge("failed", "Proven by the checks") : null,
-      badge(row.state)))];
+      faceQualifier(row),
+      stateBadge(row)))];
   if (opts.meta) {
     const flagBtn = e && !row.flagged && row.case
       ? h("button", { class: "btn ghost small-btn", onclick: () => ui.onFlag(row.case) }, "Flag for a look")
@@ -1158,14 +1210,47 @@ function categoryKids(key, rows, totals, skipReasons, openCategory, ui) {
   return kids;
 }
 
+// The browse view's find (the audit's J3): the catalogue holds
+// every case behind method folds, and a case whose method the
+// reader does not know could only be found by opening folds
+// blind. The find is Verify's pattern (§7.12) carried to the page
+// that needs it more: a labelled control in the browse head, its
+// count on the control itself, narrowing the catalogue as she
+// types — presentation only, over the payload the page already
+// holds (issue #647's architecture: no read stands behind a tap).
+// A case matches on its name — which carries its model in
+// parentheses — or on its method or model words, so "mesh" and
+// "Klein" both find their cases. The find's own accounting is the
+// control's count; a method fold's summary keeps counting its
+// selected population, exactly as Verify's groups count theirs.
+let browseQuery = "";
+
+function findMatches(row) {
+  const q = browseQuery.trim().toLowerCase();
+  if (!q) return true;
+  const hay = `${row.label || ""} ${methodOf(row)} ${modelOf(row)}`.toLowerCase();
+  return hay.includes(q);
+}
+
+const browseMatches = (row) => selectionMatches(row) && findMatches(row);
+
 function category(key, label, rows, skipReasons, open, ui) {
   const shown = rows.filter(selectionMatches);
-  if (!shown.length) return null;
+  const matched = shown.filter(findMatches);
+  if (!matched.length) return null;
   const passed = shown.filter((r) => r.state === "pass").length;
   const failed = shown.filter((r) => r.state === "fail").length;
   const bits = [`${label} · ${shown.length !== rows.length ? `${shown.length} of ${rows.length}` : `${rows.length}`}`];
   if (passed) bits.push(`${passed} passed`);
   if (failed) bits.push(`${failed} failed`);
+  // While a find stands, the fold's summary says how much of it
+  // matches — the reader hunting a case can see which fold holds
+  // it without opening folds blind (and the changed summary is
+  // what lets the fold stand open under the find: the redraw's
+  // fold preservation keys on the summary's words, so a fold
+  // whose contents the find changed is a new fold to it).
+  if (browseQuery.trim())
+    bits.push(`${matched.length} match${matched.length === 1 ? "" : "es"}`);
   const totals = new Map();
   for (const r of rows) {
     const k = askKey(r);
@@ -1173,7 +1258,7 @@ function category(key, label, rows, skipReasons, open, ui) {
   }
   return h("details", { class: "card verify-group", "data-group": key, open: open || undefined },
     h("summary", {}, bits.join(" · ")),
-    h("div", { class: "list" }, categoryKids(key, shown, totals, skipReasons, open, ui)));
+    h("div", { class: "list" }, categoryKids(key, matched, totals, skipReasons, open, ui)));
 }
 
 // ---- the header's fields: category toggles and select actions -------------------
@@ -1276,10 +1361,10 @@ function fieldsBlock(d, rows, c) {
 // #582, #650) — then the Reviewed pool (what has had eyes, and
 // what never needed them because the checks proved the failure),
 // the Known issues pool, and out of date, each band a fold whose
-// summary carries its count. The bands that ask for the reader
-// open; the rest waits folded, so a fresh page (nothing run,
-// nothing owed a look) is the header alone, not ninety rows
-// announcing their own emptiness (§7.11's fresh state). And
+// summary carries its count. The bands wait folded, all alike, so
+// a fresh page (nothing run, nothing owed a look) is the header
+// alone, not ninety rows announcing their own emptiness (§7.11's
+// fresh state). And
 // everything else is NOT a band here either: it is the browse
 // view (browseBody below), a separate view driven by the category
 // selection (issue #584).
@@ -1292,12 +1377,19 @@ function queueBand(key, label, rows, skipReasons, ui, open) {
 
 function queueBody(rows, skipReasons, ui) {
   const inBand = (r, bs) => bs.includes(categoryOf(r));
-  return [
-    reviewNode(rows, skipReasons, ui),
+  // The pools wait folded, all three alike (the audit found the
+  // Out of date band standing open while its neighbours stood
+  // folded — one rule for the pools: their summaries carry their
+  // counts, and the node above them is the standing surface).
+  // The wrapper is the desktop composition's frame (issue #663):
+  // at desk width the node and the pools sit side by side; on the
+  // phone they stack in this same order.
+  const node = reviewNode(rows, skipReasons, ui);
+  const pools = h("div", { class: "smoke-pools" },
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("known", "Known issues", rows.filter(inKnown), skipReasons, ui, false),
-    queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
-  ];
+    queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, false));
+  return h("div", { class: "smoke-body" + (node ? " has-node" : "") }, node, pools);
 }
 
 // ---- the review node (issues #582, #650) ------------------------------------------
@@ -1419,7 +1511,7 @@ function reviewBrowser(queue) {
       h("span", { class: "grow" }, r.label),
       r.skip ? h("span", { class: "small muted" }, "skipped") : null,
       knownResurfaced(r) ? h("span", { class: "small muted" }, "issue closed") : null,
-      badge(r.state));
+      stateBadge(r));
   let kids;
   if (groups) {
     kids = [];
@@ -1509,7 +1601,7 @@ function reviewGroupPictures(g) {
       art ? artifactView(art)
         : h("p", { class: "small muted" }, "Nothing kept from its last run"),
       h("p", { class: "small smoke-review-shot-name" }, r.label),
-      badge(r.state));
+      stateBadge(r));
   });
   if (cells.length) kids.push(h("div", { class: "smoke-review-grid" }, cells));
   return kids;
@@ -1599,6 +1691,7 @@ function browseHead(rows) {
   const sel = getSelection();
   const words = CATEGORIES.filter((cat) => sel && sel.has(cat.key)).map((cat) => cat.word);
   const shown = rows.filter(selectionMatches).length;
+  const matched = rows.filter(browseMatches).length;
   return h("div", { class: "card smoke-browse-head" },
     h("div", { class: "row between" },
       h("b", {}, "Browse"),
@@ -1606,7 +1699,15 @@ function browseHead(rows) {
         onclick: () => { clearSelection(); redraw(); } }, "Review queue")),
     h("p", { class: "small muted" },
       `${words.join(" · ")} — ${shown} of ${rows.length} case${rows.length === 1 ? "" : "s"}, ` +
-      "grouped by method. Open a case's record for the whole of its run."));
+      "grouped by method. Open a case's record for the whole of its run."),
+    h("div", { class: "smoke-find" },
+      h("label", { class: "field" }, h("span", {}, "Find in the list"),
+        h("input", { type: "text", "data-field": "smoke-find", value: browseQuery,
+          placeholder: "Case name or model",
+          oninput: (ev) => { browseQuery = ev.target.value; redraw(); } })),
+      h("span", { class: "small muted smoke-find-count" }, `${matched} of ${shown}`),
+      h("button", { class: "btn", disabled: browseQuery ? undefined : true,
+        onclick: () => { browseQuery = ""; redraw(); } }, "Clear")));
 }
 
 function browseBody(d, ui) {
@@ -1619,27 +1720,40 @@ function browseBody(d, ui) {
   const kinds = [...KIND_ORDER.filter((k) => byKind.has(k)),
     ...[...byKind.keys()].filter((k) => !KIND_ORDER.includes(k)).sort()];
   const cats = [browseHead(allRows(d))];
+  // Glance-first (issue #584: "make it easy to quickly look over
+  // everything at a glance"): when the reader has asked for one
+  // set — a single category, the passed set above all (issue
+  // #655) — or is hunting with the find, the method folds stand
+  // open on what she asked for; a many-category catalogue keeps
+  // its folds shut past the first, so the page stays a page of
+  // headings she can scan. The reader's own fold choices ride
+  // through redraws as always (live.preserve).
+  const sel = getSelection();
+  const openAll = !!browseQuery.trim() || (sel && sel.size === 1);
   let opened = false;
+  const foldOpen = () => openAll || !opened;
   for (const k of kinds) {
     const cat = category(`kind:${k || "other"}`, KIND_WORDS[k] || "Other workflows",
-      byKind.get(k), d.skip_reasons || {}, !opened, ui);
+      byKind.get(k), d.skip_reasons || {}, foldOpen(), ui);
     if (cat) { cats.push(cat); opened = true; }
   }
   if (d.actions.length) {
-    const cat = category("actions", "Studio actions", d.actions, d.skip_reasons || {}, !opened, ui);
+    const cat = category("actions", "Studio actions", d.actions, d.skip_reasons || {}, foldOpen(), ui);
     if (cat) { cats.push(cat); opened = true; }
   }
   if ((d.territory || []).length) {
-    const cat = category("territory", "Territory cases", d.territory, d.skip_reasons || {}, !opened, ui);
+    const cat = category("territory", "Territory cases", d.territory, d.skip_reasons || {}, foldOpen(), ui);
     if (cat) { cats.push(cat); opened = true; }
   }
   if ((d.ops || []).length) {
-    const cat = category("ops", "Op cases", d.ops, d.skip_reasons || {}, !opened, ui);
+    const cat = category("ops", "Op cases", d.ops, d.skip_reasons || {}, foldOpen(), ui);
     if (cat) { cats.push(cat); opened = true; }
   }
   if (cats.length === 1)
     cats.push(h("div", { class: "card" },
-      h("p", { class: "small muted" }, "No cases match this filter.")));
+      h("p", { class: "small muted" }, browseQuery.trim()
+        ? "No cases match that search."
+        : "No cases match this filter.")));
   return cats;
 }
 
@@ -1649,12 +1763,12 @@ function smokePage(d, ui) {
   return h("div", {},
     h("div", { class: "card smoke-top" },
       statusLine(d, rows, c),
-      h("p", { class: "t-display smoke-verdict" }, verdictText(d, c)),
+      h("p", { class: "t-display smoke-verdict" }, verdictLine(d, c)),
       barToggle(c),
       fieldsBlock(d, rows, c)),
     blockedNotice(d, rows, c),
     ...(getSelection() === null
-      ? queueBody(rows, d.skip_reasons || {}, ui)
+      ? [queueBody(rows, d.skip_reasons || {}, ui)]
       : browseBody(d, ui)));
 }
 
