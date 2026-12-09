@@ -5855,6 +5855,91 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(len(notes), 1)
         self.assertEqual(notes[0]["by"], "VL review")
 
+    # The opening of the hunyuan-2.1 mesh review's recorded reply
+    # (issue #709), trimmed: all three questions answered, in prose
+    # sentences, with no Final Answer statement — the shape that
+    # recorded as "couldn't judge" on a run the model had plainly
+    # judged. The parser still refuses it (no guessing from prose,
+    # issue #559); the review step's answer is to ask once more.
+    ESSAY_NO = ("No, the test did not successfully perform the requested work.\n\n"
+                "The result does not look correct, and the image contains generation "
+                "errors and evidence of model failures.\n\n"
+                "Explanation:\n\n"
+                "1. The model failed to generate a coherent, single 3D body. Instead, "
+                "it produced four separate, disconnected views that are not part of a "
+                "single, unified mesh.")
+
+    def test_parse_essay_answers_stay_unread(self):
+        answers, _ = review_mod.parse_reply(self.ESSAY_NO)
+        self.assertIsNone(answers)
+
+    def test_unreadable_reply_is_asked_once_more(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.ESSAY_NO if len(seen) == 1 else self.ALL_YES
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        self.assertEqual(len(seen), 2)
+        # the second ask is the same review, with the note that the
+        # first reply could not be read, carried before /no_think
+        self.assertIn("could not be read", seen[1])
+        self.assertIn("Final Answer", seen[1])
+        self.assertTrue(seen[1].endswith("/no_think"))
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    def test_a_second_unreadable_reply_records_unparseable(self):
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return self.ESSAY_NO
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "unparseable")
+        self.assertEqual(len(seen), 2)
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["asks"], 2)
+
+    def test_a_bare_overall_no_is_not_asked_again(self):
+        # The bare-No exception stands on the first reply: it is a
+        # failed review on its face, and the retry is only for a
+        # reply that stated nothing readable at all.
+        case = self.cases["workflow:hunyuan-2.0-mv"]
+        self._record(case.id, artifacts="mesh")
+        seen = []
+
+        def ask(picture, prompt):
+            seen.append(prompt)
+            return "No.\n\nThe body is wrong in every view."
+
+        outcome = self._reviews(case.id, ask=ask)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertEqual(len(seen), 1)
+
+    def test_mesh_scenarios_carry_the_clay_views_note(self):
+        # Every mesh-judged case's review prompt carries the words
+        # that preempt the three recorded misreads (issue #709): the
+        # four panels are one body, a view shows only its side, and
+        # the clay has no face or features to miss.
+        for case_id in ("workflow:hunyuan-2.1", "workflow:hi3d-int8",
+                        "action:body", "action:smooth", "action:edit"):
+            case = self.cases[case_id]
+            entry = self._record(case.id)
+            text = review_mod.assemble_prompt(case, entry, [], result_count=4)
+            self.assertIn("ONE single body", text, case_id)
+            self.assertIn("not four separate", text, case_id)
+            self.assertIn("never a face", text, case_id)
+            self.assertIn("no face, no features", text, case_id)
+
     def test_a_new_shape_no_flags_with_the_defect_not_the_recitation(self):
         # The flag a new-shape No raises (#559): its Why line is the
         # short defect explanation — the scenario and the verbatim
