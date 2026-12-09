@@ -1,4 +1,4 @@
-"""Render a walk (or rest) clip from a posed blend copy: orthographic camera orbit per facing, flat clay, transparent film. The blend is not saved.
+"""Render a walk (or rest) clip from a posed blend copy: orthographic camera orbit per facing, lit clay, transparent film. The blend is not saved.
 
 Run by depthdriver.drivers.animate: blender --background [blend] --python <this> -- <spec.json>. Not imported by DepthDriver."""
 import json
@@ -57,35 +57,54 @@ if piece:
     if not found:
         raise SystemExit("missing piece " + str(piece))
 
-def uses_emission(mat):
-    if mat is None or mat.node_tree is None:
-        return False
-    return any(node.type == "EMISSION" for node in mat.node_tree.nodes)
-
 def capture_clay():
+    # Lit clay (issue #486, Variant A): a Principled clay in the old emission
+    # clay's colour, lit by the key sun below, so surfaces separate by
+    # brightness and depth stays legible in the render. The flat emission
+    # clay it replaced left front-facing motion unreadable (~0.17% finished
+    # frame difference; the lit render measures ~2.70% at peak).
     mat = bpy.data.materials.new("Clay")
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
     nodes.clear()
-    emission = nodes.new("ShaderNodeEmission")
-    emission.inputs["Color"].default_value = (0.72, 0.64, 0.55, 1.0)
-    emission.inputs["Strength"].default_value = 1.0
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = (0.72, 0.64, 0.55, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.92
     socket = nodes.new("ShaderNodeOutputMaterial")
-    links.new(emission.outputs["Emission"], socket.inputs["Surface"])
+    links.new(bsdf.outputs["BSDF"], socket.inputs["Surface"])
     return mat
 
 clay = None
 for obj in bpy.data.objects:
     if obj.type != "MESH":
         continue
-    slots = list(obj.material_slots)
-    if slots and all(uses_emission(slot.material) for slot in slots):
-        continue
     if clay is None:
         clay = capture_clay()
     obj.data.materials.clear()
     obj.data.materials.append(clay)
+# Raking key light from the front-top-side + soft world ambient (issue #486,
+# Variant A, parameters as prototyped): limbs read by brightness as they
+# rotate toward and away from the light, not by silhouette alone.
+world = scene.world
+if world is None:
+    world = bpy.data.worlds.new("World")
+    scene.world = world
+world.use_nodes = True
+_bg = world.node_tree.nodes.get("Background")
+if _bg is not None:
+    _bg.inputs[0].default_value = (0.45, 0.45, 0.48, 1.0)
+    _bg.inputs[1].default_value = 0.35
+_sun_data = bpy.data.lights.new("KeySun", "SUN")
+_sun_data.energy = 3.0
+try:
+    _sun_data.use_shadow = True
+except Exception:
+    pass
+_sun = bpy.data.objects.new("KeySun", _sun_data)
+scene.collection.objects.link(_sun)
+_sun.rotation_mode = "QUATERNION"
+_sun.rotation_quaternion = Vector((-0.30, 0.72, -0.62)).normalized().to_track_quat("-Z", "Y")
 target_z = float(spec.get("target_z", 0.983))
 distance = float(spec.get("distance", 6.0))
 
