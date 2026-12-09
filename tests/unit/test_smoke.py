@@ -4502,7 +4502,13 @@ class ReviewTests(unittest.TestCase):
         self.assertIn(case.scenario, text)
         self.assertIn(cases_mod.STILL_PROMPT, text)
         self.assertNotIn("additional attached media", text)
-        self.assertTrue(text.endswith("include an explaination of why you answered No."))
+        # Vira's template words stand; the reply contract (#559) closes
+        # the prompt: the labelled final answer first, a short
+        # defect-first explanation per No, no restating, /no_think.
+        self.assertIn("include an explaination of why you answered No.", text)
+        self.assertIn("Final Answer: <Yes or No>, <Yes or No>, <Yes or No>", text)
+        self.assertIn("Do not restate the scenario, the prompt, or the questions", text)
+        self.assertTrue(text.endswith("/no_think"))
 
     def test_template_with_references(self):
         case = self.cases["workflow:qwen-int8-edit"]
@@ -4570,8 +4576,38 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
 
     def test_parse_recovered_flux3_tail(self):
-        answers, _ = review_mod.parse_reply(self.FLUX3_TAIL)
+        answers, explanation = review_mod.parse_reply(self.FLUX3_TAIL)
         self.assertEqual(answers, {"performed": True, "looks_correct": True, "clear": True})
+        # The stored explanation shrinks to nothing (#559): the tail's
+        # prose sits before the Final Answer label — deliberation, not
+        # a No's reasons — and an all-Yes reply needs no explanation.
+        # Before the contract, the whole recitation was stored.
+        self.assertEqual(explanation, "")
+
+    # A recorded-style reply in the NEW shape the reply contract asks
+    # for (#559): the labelled final answer, then one short
+    # defect-first explanation for the No — defect, where it appears,
+    # what was expected.
+    NEW_SHAPE_NO = ("Final Answer: Yes, No, Yes\n"
+                    "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+
+    def test_parse_new_shape_stores_only_the_defect_explanation(self):
+        answers, explanation = review_mod.parse_reply(self.NEW_SHAPE_NO)
+        self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True})
+        self.assertEqual(explanation,
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+
+    def test_parse_new_shape_ignores_deliberation_before_the_label(self):
+        # Even when a reply deliberates before its label despite the
+        # contract, the stored explanation is only what follows the
+        # answers — the recitation no longer reaches the record.
+        answers, explanation = review_mod.parse_reply(
+            "The scenario asked for the circle to become yellow. The prompt sent "
+            "to the model said to change the blue circle to yellow. Looking at "
+            "panel 1 again: is the circle yellow? No, it is not.\n\n" + self.NEW_SHAPE_NO)
+        self.assertEqual(answers, {"performed": True, "looks_correct": False, "clear": True})
+        self.assertNotIn("scenario asked", explanation)
+        self.assertIn("circle is still blue", explanation)
 
     def test_parse_final_answer_variants(self):
         for text in ("final answer: yes, no, yes",
@@ -4718,6 +4754,24 @@ class ReviewTests(unittest.TestCase):
         notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
         self.assertEqual(len(notes), 1)
         self.assertEqual(notes[0]["by"], "VL review")
+
+    def test_a_new_shape_no_flags_with_the_defect_not_the_recitation(self):
+        # The flag a new-shape No raises (#559): its Why line is the
+        # short defect explanation — the scenario and the verbatim
+        # prompt the model was shown never reach the note.
+        case = self.cases["workflow:qwen-int8-edit"]
+        self._record(case.id)
+        outcome = self._reviews(case.id, ask=lambda p, t: self.NEW_SHAPE_NO)
+        self.assertEqual(outcome["results"][0]["outcome"], "fail")
+        self.assertTrue(outcome["results"][0]["flagged"])
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["explanation"],
+                         "Panel 1: the circle is still blue; the edit was asked to make it yellow.")
+        notes = notes_mod.for_case(notes_mod.load(self.notes_file), case.id)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("Why: Panel 1: the circle is still blue", notes[0]["text"])
+        self.assertNotIn(case.scenario, notes[0]["text"])
+        self.assertNotIn(cases_mod.STILL_PROMPT, notes[0]["text"])
 
     def test_audio_review_asks_over_the_drawn_sound(self):
         case = self.cases["workflow:stable-audio-3"]
