@@ -3642,6 +3642,10 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertIn("wooden door creak", req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "stable-audio-3")
+        # #610: the recorded request carries the cue's length — the sound
+        # action's declared default (2 seconds, the workflow case's length),
+        # not the graph's saved default that stretched this cue to ~8 s.
+        self.assertEqual(req["settings"].get("seconds"), 2.0)
 
     def test_preview_action_case_passes(self):
         """The preview action's own case: the walk to the export step makes
