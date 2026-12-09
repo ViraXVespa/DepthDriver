@@ -2737,6 +2737,174 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke review groups: grouped by method/model, group words on every member, group skip and review, section hidden when clear", smoke_review_groups)
 
+    def smoke_review_group_advance():
+        # After a group act, the next group presents itself (issue
+        # #687): its card stands open and in the viewport, ready to
+        # work — for the flag/comment act (the acted group stays in
+        # the queue), for mark-reviewed (it leaves), and for skip
+        # (it sinks to the back). Seeded like the groups step, with
+        # one more group: two flagged edits, a VL-failed still and a
+        # flagged masked fix — three groups by method, worked in
+        # order down the queue.
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import ledger as smoke_ledger
+        from depthdriver.smoke import notes as smoke_notes
+
+        cases = {c.id: c for c in smoke_cases.derive_cases()}
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-advance-"))
+        ledger_file = td / "smoke.json"
+        src = td / "made.png"
+        Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
+
+        def seed(case_id, note=None, vl_fail=False):
+            case = cases[case_id]
+            fields = smoke_artifacts.keep(case_id, [src], "pass", None,
+                                          at="2026-12-07T05:00:00-06:00",
+                                          ledger_file=ledger_file)
+            fields["request"] = {"prompt": "a brass compass", "negative": None,
+                                 "seed": 4242, "size": [512, 512],
+                                 "workflow": case.workflows[0], "models": [],
+                                 "settings": {}}
+            entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "e2e",
+                     "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 9.0,
+                     "vram_mib": 8000, "fingerprint": case.fingerprint,
+                     "measurements": {"saturation": 0.8}, "problems": [],
+                     "notProven": [], **fields}
+            if vl_fail:
+                entry["review"] = {
+                    "at": "2026-12-07T05:05:00-06:00",
+                    "fingerprint": case.fingerprint,
+                    "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                    "outcome": "fail",
+                    "answers": {"performed": True, "looks_correct": False, "clear": True},
+                    "explanation": "The compass is square, not round."}
+            smoke_ledger.record(case_id, entry, ledger_file)
+            return entry
+
+        entry_a = seed("workflow:qwen-int8-edit", note="The card's corner is clipped.")
+        entry_b = seed("workflow:klein-base-4b-edit", note="The corner is clipped here too.")
+        entry_c = seed("workflow:klein-base-4b", vl_fail=True)
+        entry_d = seed("workflow:proportion-fix", note="The middle does not match the edges.")
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit",
+                        "The card's corner is clipped.", flagged=True, by="Vira", entry=entry_a)
+        smoke_notes.add(notes_doc, "workflow:klein-base-4b-edit",
+                        "The corner is clipped here too.", flagged=True, by="Vira", entry=entry_b)
+        smoke_notes.add(notes_doc, "workflow:klein-base-4b",
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry_c)
+        smoke_notes.add(notes_doc, "workflow:proportion-fix",
+                        "The middle does not match the edges.", flagged=True, by="Vira", entry=entry_d)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-review-head")
+            assert "Reviewing · 4 to go" in pg.locator(".smoke-review-head").inner_text()
+            pg.locator(".smoke-review-head button", has_text="In groups").click()
+            pg.locator("details.smoke-review-group").first.wait_for()
+            for _ in range(24):
+                if pg.locator("details.smoke-review-group").count() == 3:
+                    break
+                pg.wait_for_timeout(250)
+            assert pg.locator("details.smoke-review-group").count() == 3
+
+            def cards():
+                return pg.eval_on_selector_all(
+                    "details.smoke-review-group",
+                    """els => els.map(d => { const r = d.getBoundingClientRect();
+                       return { group: d.getAttribute('data-group'), open: d.open,
+                                top: r.top, bottom: r.bottom }; })""")
+
+            def card(key):
+                return pg.locator(f'details.smoke-review-group[data-group="{key}"]')
+
+            def members_of(key):
+                return card(key).locator(".smoke-row[data-case]").evaluate_all(
+                    "els => els.map(e => e.getAttribute('data-case'))")
+
+            def presented(key):
+                # The named group's card stands open with its head in
+                # the viewport — the working surface, presented.
+                for _ in range(24):
+                    vh = pg.evaluate("window.innerHeight")
+                    hit = [c for c in cards() if c["group"] == key]
+                    if hit and hit[0]["open"] and hit[0]["top"] >= 0 \
+                            and hit[0]["top"] < vh and hit[0]["bottom"] > 0:
+                        return True
+                    pg.wait_for_timeout(250)
+                return False
+
+            def rows():
+                return {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+
+            order = [c["group"] for c in cards()]
+            g1, g2, g3 = order
+            assert cards()[0]["open"], "the first group does not start open"
+
+            # Pass 1 — flag/comment on the first group: its words
+            # land on every member, the acted card shuts, and the
+            # second group presents itself.
+            first = card(g1)
+            first.locator("textarea[data-field^='group-note-']").fill(
+                "Both corners are clipped the same way.")
+            first.locator("button", has_text="Leave it on all").click()
+            m1 = members_of(g1)
+            for _ in range(24):
+                got = rows()
+                if all(any(n["text"].startswith("Both corners are clipped")
+                           for n in got[c]["notes"]) for c in m1):
+                    break
+                pg.wait_for_timeout(250)
+            assert presented(g2), \
+                f"after the group flag/comment, the next group does not present itself: {cards()}"
+            assert [c for c in cards() if c["group"] == g1][0]["open"] is False, \
+                "the acted group still stands open after its act"
+
+            # Pass 2 — mark the presented group reviewed: it leaves
+            # the queue, and the third group presents itself.
+            second = card(g2)
+            m2 = members_of(g2)
+            second.locator("button", has_text="Mark the group reviewed").click()
+            for _ in range(24):
+                got = rows()
+                if all(got[c]["review"] is not None for c in m2):
+                    break
+                pg.wait_for_timeout(250)
+            assert pg.locator(f'details.smoke-review-group[data-group="{g2}"]').count() == 0, \
+                "the reviewed group still stands in the node"
+            assert presented(g3), \
+                f"after the group review, the next group does not present itself: {cards()}"
+
+            # Pass 3 — skip the presented group: it sinks to the
+            # back of the queue, and the stand wraps to the head —
+            # the first group presents itself again.
+            third = card(g3)
+            m3 = members_of(g3)
+            third.locator("button", has_text="Skip the group").click()
+            for _ in range(24):
+                got = rows()
+                if all(got[c]["skip"] is not None for c in m3):
+                    break
+                pg.wait_for_timeout(250)
+            assert presented(g1), \
+                f"after the group skip, the head group does not present itself: {cards()}"
+            pg.screenshot(path=str(shots / "59-smoke-review-group-advance.png"), full_page=True)
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke review group advance: after a group flag, review or skip, the next group presents itself open and in view", smoke_review_group_advance)
+
     def smoke_review_known_issue():
         # Known issues (issue #622), in real mode against this step's
         # own seeded ledger: three cases need eyes. In the review
