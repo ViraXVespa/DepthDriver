@@ -1,0 +1,88 @@
+# Reference families: the planned shape of a subject's reference pictures.
+#
+# A family is a declared set of named slots with a shared purpose — the
+# identity views, the expressions, the states a thing can be in. Together
+# the families that plan for a subject's type are its ref tree's base plan:
+# the plan says what a complete set of references for this kind of subject
+# looks like, the subject's pool says what it actually has, and the
+# difference is the gaps. The tree is computed from this file and the
+# record, never stored.
+#
+# Two-tier, like bricks and scenarios: a game's own
+# depthdriver/ref-families.yaml replaces a family here whole when it uses
+# the same id, and adds new families with new ids. A family names the
+# types it plans for (the starter types below), or `all`. Each slot ships
+# the words a fill run would need to make it (design: subject references,
+# #726) and a `core` mark: a core slot left empty is a gap; an optional
+# slot left empty is one the plan proposes.
+schema: dd.ref-families/1
+families:
+- id: identity
+  label: Identity
+  about: The views that make a generated picture this subject and no other. These are the primary references — they lead every run that is fed references.
+  types: all
+  slots:
+  - {id: front, label: Front, core: true, words: "seen from the front, facing forward"}
+  - {id: side, label: Side, core: true, words: "seen from the side, in profile"}
+  - {id: back, label: Back, words: "seen from behind"}
+  - {id: three-quarter, label: Three-quarter, words: "seen from a three-quarter angle"}
+- id: expressions
+  label: Expressions
+  about: The standing vocabulary of a face — what portrait, dialogue and story work is fed from.
+  types: [character, npc, boss, sub-boss, enemy]
+  slots:
+  - {id: neutral, label: Neutral, core: true, words: "a calm, neutral expression"}
+  - {id: happy, label: Happy, words: "smiling, pleased"}
+  - {id: angry, label: Angry, words: "angry, brows lowered, jaw set"}
+  - {id: sad, label: Sad, words: "sad, downcast"}
+  - {id: surprised, label: Surprised, words: "surprised, eyes wide, mouth slightly open"}
+  - {id: laughing, label: Laughing, words: "laughing, eyes crinkled, mouth open in a laugh"}
+  - {id: determined, label: Determined, words: "determined, chin up, eyes focused"}
+- id: reactions
+  label: Reactions
+  about: Event pictures — what just happened to her. Story and combat-adjacent work is fed from these, where expressions are the face at rest.
+  types: [character, npc, boss, sub-boss, enemy]
+  slots:
+  - {id: hurt, label: Hurt, words: "hurt, wincing in pain"}
+  - {id: startled, label: Startled, words: "startled, flinching back"}
+  - {id: triumphant, label: Triumphant, words: "triumphant, chin raised in victory"}
+  - {id: defeated, label: Defeated, words: "defeated, shoulders slumped"}
+  - {id: suspicious, label: Suspicious, words: "suspicious, eyes narrowed, glancing sideways"}
+- id: actions
+  label: Actions
+  about: The subject doing things — what animation and pose work is fed from, so she stays herself while she moves.
+  types: [character, npc, boss, sub-boss, enemy]
+  slots:
+  - {id: idle, label: Idle, core: true, words: "standing at rest, an idle pose"}
+  - {id: walk, label: Walk, words: "walking, mid-stride"}
+  - {id: run, label: Run, words: "running, mid-stride"}
+  - {id: attack, label: Attack, words: "attacking, mid-action"}
+  - {id: cast, label: Cast / use, words: "casting or using something, arms raised"}
+  - {id: rest, label: Sit / rest, words: "sitting or resting"}
+- id: states
+  label: States
+  about: The conditions a thing can be in — what the steps that depict it in a condition are fed from. A game whose things have other states replaces this family with its own.
+  types: [area, biome, building, customization, decoration, equipment, item, projectile, resource, vfx]
+  slots:
+  - {id: intact, label: Intact, core: true, words: "intact and undamaged, as made"}
+  - {id: damaged, label: Damaged, words: "damaged, scratched and worn"}
+  - {id: muddy, label: Muddy, words: "muddy, splashed with dirt"}
+  - {id: loaded, label: Loaded, words: "loaded with cargo"}
+  - {id: open, label: Open, words: "open"}
+  - {id: closed, label: Closed, words: "closed"}
+  - {id: lit, label: Lit, words: "lit, glowing with light"}
+  - {id: unlit, label: Unlit, words: "unlit and dark"}
+  - {id: day, label: Day, words: "in daylight"}
+  - {id: night, label: Night, words: "at night"}
+  - {id: wide, label: Wide view, words: "a wide view of the whole"}
+  - {id: entrance, label: Entrance, words: "the entrance, seen from outside"}
+- id: detail
+  label: Detail
+  about: Close pictures of the parts generation gets wrong at a distance — what edit and piece work is fed from.
+  types: all
+  slots:
+  - {id: face, label: Face close, words: "a close view of the face"}
+  - {id: hands, label: Hands, words: "a close view of the hands"}
+  - {id: signature, label: Signature item, words: "a close view of the signature item"}
+  - {id: material, label: Material, words: "a close view of the material and surface"}
+  - {id: marking, label: Marking, words: "a close view of the marking that must survive"}
