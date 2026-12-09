@@ -1819,7 +1819,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly five times since, deliberately, and
+    The pins have moved exactly six times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -1890,6 +1890,17 @@ class TerritoryCaseTests(unittest.TestCase):
     every case once, the currency fix's trade made again. The old
     values are kept below as PRE_JUDGE_ACTION_FINGERPRINTS so that
     read is pinned too.
+
+    The sixth move is three cases', and it is the fixture that moved,
+    not a declaration: the test card's purple rectangle was redrawn
+    ~2:1 (issue #618 — at 91x86 it read as a square, and the review
+    case's model named it one). Every case whose fingerprint hashes
+    the card's drawn bytes goes stale and re-runs, which is the
+    designed read; among the action cases those are the three that
+    feed card material — variant (card1024), palette-snap (the card)
+    and lone-cleanup (the speckled card, drawn from the card).
+    Only those three fingerprints moved. The old values are kept
+    below as PRE_618_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -1985,11 +1996,13 @@ class TerritoryCaseTests(unittest.TestCase):
     # the derivation after the judge joined the fingerprint (and
     # re-recorded once more on the merged tree when this branch took
     # in the main that had moved action:cutout's inputs again under
-    # it): an entry the laptop records under one of these reads fresh.
+    # it; the three card-feeding cases were re-recorded again for the
+    # #618 card redraw): an entry the laptop records under one of
+    # these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
-        'action:variant': '7f1a1cb2c0725f54',
+        'action:variant': 'fef51af37c72a56c',
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
         'action:body': 'eea25b6f0094893a',
@@ -2002,9 +2015,9 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:pixel': '917a783d32816f01',
         'action:frame': 'ae53be365f4768e8',
         'action:majority-vote': '60851d30f7364031',
-        'action:palette-snap': 'fd91d33db62a923d',
+        'action:palette-snap': 'a99194aefd95af76',
         'action:unfake': 'fa8111b1f90315be',
-        'action:lone-cleanup': 'e026c7d2358eb897',
+        'action:lone-cleanup': '61f181903da61cb2',
         'action:outline': '85a6b6981fba3980',
         'action:shade-steps': 'fbd1e9d3ec09ca2a',
         'action:normal-map': '1a4b7afeae5e5fa3',
@@ -2040,6 +2053,16 @@ class TerritoryCaseTests(unittest.TestCase):
     # docstring).
     PRE_487_ACTION_FINGERPRINTS = {
         'action:generate@customization/piece': '867e0729f01f9ed7',
+    }
+
+    # The fingerprints the three card-feeding action cases carried
+    # until the card's rectangle was redrawn ~2:1 (issue #618): entries
+    # the laptop recorded under one of these read stale and are owed
+    # one re-run against the redrawn card (see the class docstring).
+    PRE_618_ACTION_FINGERPRINTS = {
+        'action:variant': '7f1a1cb2c0725f54',
+        'action:palette-snap': 'fd91d33db62a923d',
+        'action:lone-cleanup': 'e026c7d2358eb897',
     }
 
     def setUp(self):
@@ -2220,6 +2243,21 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"][self.PIECE_ID], "stale")
+
+    def test_entries_recorded_before_the_618_card_redraw_read_stale(self):
+        """The same designed read for the sixth move: entries the
+        laptop recorded for the three card-feeding action cases under
+        their pre-#618 fingerprints read stale under the new
+        derivation — the redrawn card is a changed definition, so each
+        case is owed one re-run against it, rather than the old state
+        standing."""
+        old = self.PRE_618_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one
