@@ -21,7 +21,7 @@ from depthdriver import shared
 from depthdriver.comfy import workflows as comfy_workflows
 from depthdriver.config.host import host_path, load_host, update_host, who
 from depthdriver.config.load import Game
-from depthdriver.core import buildlist, catalog, chain, flow, profiles
+from depthdriver.core import buildlist, catalog, chain, flow, profiles, roadmap
 from depthdriver.core.notproven import REVIEW_NOT_PROVEN, VERIFY_NOT_PROVEN, not_proven
 from depthdriver.core.jobs import Cancelled, Job
 from depthdriver.core.backends import db_path_for
@@ -514,7 +514,7 @@ class Backend:
         "Step kinds" for kinds) so the screen can fold the long list into sections.
         `checked` counts the ones already marked, so the screen can say "X of Y marked".
         `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
-        pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
+        pending-verification in design/roadmap.yaml): the studio cannot mark those, they are confirmed by updating
         the plan, so they carry no mark buttons — only the words. Today that list is empty.
         `groups` carries each group's own marked/total for the screen's group summaries, counted
         here over the same sets the rows come from, and each pending row carries a `note`: the one
@@ -602,7 +602,7 @@ class Backend:
                             "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
-                for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
+                for i in roadmap.open_items() if i["status"] == "pending-verification"]
         return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
                 "groups": group_counts,
                 "notProven": not_proven(VERIFY_NOT_PROVEN),

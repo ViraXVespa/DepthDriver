@@ -18,7 +18,7 @@ from depthdriver import __version__
 from depthdriver.catalog import bricks as bricks_mod
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
-from depthdriver.core import buildlist, catalog, flow, profiles
+from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
@@ -548,22 +548,23 @@ def _build_tools() -> list[_Tool]:
         _Tool("build_section", "One section of the Build list, rows included. Not for counts only, use build; not for one subject's record, use get.",
               _args("section", section={"type": "string",
                                         "enum": ["broken", "unmarked", "missing", "unwired", "seams",
-                                                 "decide", "spec", "notes"],
+                                                 "decide", "notes"],
                                         "description": "which section of the Build list"},
                      **_paging({})),
               _h_build_section),
-        # The roadmap tool lists open work, so its status list is the spec
-        # item vocabulary (core.buildlist.ITEM_STATES) without "done".
-        _Tool("roadmap", "DepthDriver's open spec items: id, title, status, milestone, area, priority, needs. Not for one spec item in full, use roadmap_item.",
-              _args(milestone=_opt(_str("only items in this milestone, for example M3")),
-                     area=_opt({"type": "string", "enum": ["foundations", "studio", "agents", "art", "hardware"],
-                                "description": "only items in this area"}),
-                     status=_opt({"type": "string", "enum": [s for s in buildlist.ITEM_STATES if s != "done"],
+        # The roadmap tool lists open work, so its status list is the
+        # roadmap vocabulary (core.roadmap.OPEN_STATUSES): every status
+        # except "done". The source is design/roadmap.yaml, read through
+        # core.roadmap — GameRight renders and edits it, dd only reads.
+        _Tool("roadmap", "DepthDriver's open roadmap items: id, title, status, milestone, group, needs. Not for one roadmap item in full, use roadmap_item.",
+              _args(milestone=_opt(_str("only items in this milestone, for example M12")),
+                     group=_opt(_str("only items in this group (the piece of work the item belongs to)")),
+                     status=_opt({"type": "string", "enum": list(roadmap.OPEN_STATUSES),
                                   "description": "only items in this state"}),
                      **_paging({})),
               _h_roadmap),
-        _Tool("roadmap_item", "One spec item, whole, as written in spec.yaml. Not for listing open spec items, use roadmap.",
-              _args("id", id=_str("the spec item, for example pin-move-support")),
+        _Tool("roadmap_item", "One roadmap item, whole, as written in design/roadmap.yaml. Not for listing open roadmap items, use roadmap.",
+              _args("id", id=_str("the roadmap item, for example pin-move-fixture-regeneration")),
               _h_roadmap_item),
     ]
 
@@ -586,32 +587,31 @@ def _h_build_section(server: "Server", args: dict) -> dict:
 
 
 def _h_roadmap(server: "Server", args: dict) -> dict:
-    items = buildlist.open_items(roadmap=True)
+    items = roadmap.open_items()
     counts = {"by_milestone": {}, "by_status": {}}
     for i in items:
-        milestone = i.get("milestone") or "unscheduled"
+        milestone = i.get("milestone") or "holding pen"
         counts["by_milestone"][milestone] = counts["by_milestone"].get(milestone, 0) + 1
-        state = i.get("status", "open")
-        counts["by_status"][state] = counts["by_status"].get(state, 0) + 1
+        counts["by_status"][i["status"]] = counts["by_status"].get(i["status"], 0) + 1
     rows = items
     if args.get("milestone"):
         rows = [r for r in rows if r.get("milestone") == args["milestone"]]
-    if args.get("area"):
-        rows = [r for r in rows if r.get("area") == args["area"]]
+    if args.get("group"):
+        rows = [r for r in rows if r.get("group") == args["group"]]
     if args.get("status"):
-        rows = [r for r in rows if r.get("status", "open") == args["status"]]
-    summaries = [{"id": i["id"], "title": i.get("title", ""), "status": i.get("status", "open"),
-                  "milestone": i.get("milestone"), "area": i.get("area"), "priority": i.get("priority"),
+        rows = [r for r in rows if r["status"] == args["status"]]
+    summaries = [{"id": i["id"], "title": i.get("title", ""), "status": i["status"],
+                  "milestone": i.get("milestone"), "group": i.get("group"),
                   "needs": i.get("needs")} for i in rows]
     page, total, limit, offset = _page(summaries, args)
     return {"items": page, "total": total, "limit": limit, "offset": offset, "counts": counts}
 
 
 def _h_roadmap_item(server: "Server", args: dict) -> dict:
-    item = next((i for i in buildlist.spec().get("items") or [] if i["id"] == args["id"]), None)
-    if item is None:
-        raise ValueError(f"no spec item {args['id']!r}")
-    return dict(item)
+    found = roadmap.item(args["id"])
+    if found is None:
+        raise ValueError(f"no roadmap item {args['id']!r}")
+    return dict(found)
 
 
 def _check_tools() -> list[_Tool]:

@@ -94,8 +94,8 @@ carry the argument and return detail; this table is the complete name list.
 | `apply_scenario` | Apply one scenario: add what is missing and create its subjects, each stamped with its provenance. Needs --write. Not for finding scenarios by words, use find_scenarios. |
 | `build` | The game's Build list as counts and per-section sizes. Not for the rows of one section, use build_section. |
 | `build_section` | One section of the Build list, rows included. Not for counts only, use build; not for one subject's record, use get. |
-| `roadmap` | DepthDriver's open spec items: id, title, status, milestone, area, priority, needs. Not for one spec item in full, use roadmap_item. |
-| `roadmap_item` | One spec item, whole, as written in spec.yaml. Not for listing open spec items, use roadmap. |
+| `roadmap` | DepthDriver's open roadmap items: id, title, status, milestone, group, needs. Not for one roadmap item in full, use roadmap_item. |
+| `roadmap_item` | One roadmap item, whole, as written in design/roadmap.yaml. Not for listing open roadmap items, use roadmap. |
 | `check` | Validate the game and its catalogs: counts, problems, notes, ok. Not for the pending Verify checks, use verify. |
 | `smoke_coverage` | Live smoke coverage: which workflows, actions and models carry a fresh passing smoke run on this machine, and which are stale, failed or never run. Rows also carry a person's comments on the results, and a flagged count — a flag means someone looked at a result and objected to it, so flagged rows are triage input even when the run passed. The counts split outstanding flags by author: vl_flagged counts the flags the VL review follow-up raised when its model answered No on a result (each entry also carries its review record — the three answers and the explanation). A note that carries a resolution has been addressed and no longer counts as flagged. Not for running the smoke cases, use the dd smoke command; not for the game's own checks, use check. |
 | `smoke_note_resolve` | Mark one smoke note done: you addressed what it pointed at. Say what was done — the fix, or the verdict that it is answered and why; without that account the resolve is refused. The note stays on its case as history with the resolution on it, and stops counting as flagged. Needs --write. Not for reading the notes, use smoke_coverage; not for the game's marks, use mark. |
@@ -228,7 +228,7 @@ files are never returned whole.
 | `build` | — | `{counts: {working, broken, unmarked, missing, unwired}, sections: [{id, title, about, rows}]}` — the Build list as counts and per-section sizes. The rows themselves come from `build_section`. |
 | `build_section` | `section`, `limit?`, `offset?` | `{section, title, rows: [...], total, limit, offset}`. One section of the Build list (`broken`, `unmarked`, `missing`, `unwired`, `seams`, `decide`, `spec`, `notes`), each row as the generator builds it. |
 | `roadmap` | `milestone?`, `area?`, `status?`, `limit?`, `offset?` | `{items: [{id, title, status, milestone, area, priority, needs}], total, limit, offset, counts: {by_milestone, by_status}}`. Deliberately leaves out each item's `want` text: that is what `roadmap_item` is for. |
-| `roadmap_item` | `id` | the whole spec item, all fields, as written in `spec.yaml`. |
+| `roadmap_item` | `id` | the whole roadmap item, all fields, as written in `design/roadmap.yaml`. |
 
 **Check tool.** `check` (no arguments) returns the same result `dd check` prints, as structured
 data: `{game, root, found_by, counts: {types, recipes, roles}, problems, notes, ok}`. The

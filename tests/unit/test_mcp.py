@@ -15,7 +15,7 @@ from PIL import Image
 
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
-from depthdriver.core import buildlist
+from depthdriver.core import roadmap as roadmap_mod
 from depthdriver.data import add_link
 from depthdriver.mcp.server import Server, serve
 from depthdriver.studio.backend import Backend
@@ -403,30 +403,32 @@ class McpCase(unittest.TestCase):
         self.assertGreater(sec["total"], 2)
         self.assertEqual(self.call("build_section", {"section": "nope"})["error"]["code"], -32602)
         roadmap = self.call("roadmap", {"limit": 100})
-        # The roadmap read is the spec's open items with their counts.
-        # The expectations are derived from the spec here, through the
-        # same open-items read the tool itself serves, so a legitimate
-        # spec change (an item added, flipped done, rescheduled) cannot
-        # stale this test — only a broken reading can fail it. (The
-        # literal counts this replaced taxed three merges in one night:
-        # PRs #328, #337, and the last step of #365. Issue #350.)
-        open_items = buildlist.open_items(roadmap=True)
+        # The roadmap read is the source's open items with their counts
+        # (design/roadmap.yaml through core.roadmap, since issue #588
+        # repointed the tools from spec.yaml). The expectations are
+        # derived from the source here, through the same open-items
+        # read the tool itself serves, so a legitimate roadmap change
+        # (an item added, flipped done, rescheduled) cannot stale this
+        # test — only a broken reading can fail it. (The literal counts
+        # this replaced taxed three merges in one night: PRs #328,
+        # #337, and the last step of #365. Issue #350.)
+        open_items = roadmap_mod.open_items()
         self.assertEqual(roadmap["total"], len(open_items))
         self.assertEqual([i["id"] for i in roadmap["items"]], [i["id"] for i in open_items])
-        spec_items = {i["id"]: i for i in buildlist.spec()["items"]}
+        source_items = {i["id"]: i for i in roadmap_mod.items()}
         for i in roadmap["items"]:
-            self.assertEqual(i["milestone"], spec_items[i["id"]].get("milestone"), i["id"])
-            self.assertEqual(i["status"], spec_items[i["id"]].get("status", "open"), i["id"])
+            self.assertEqual(i["milestone"], source_items[i["id"]].get("milestone"), i["id"])
+            self.assertEqual(i["status"], source_items[i["id"]]["status"], i["id"])
+            self.assertEqual(i["group"], source_items[i["id"]].get("group"), i["id"])
         by_milestone, by_status = {}, {}
         for i in open_items:
-            key = i.get("milestone") or "unscheduled"
+            key = i.get("milestone") or "holding pen"
             by_milestone[key] = by_milestone.get(key, 0) + 1
-            state = i.get("status", "open")
-            by_status[state] = by_status.get(state, 0) + 1
+            by_status[i["status"]] = by_status.get(i["status"], 0) + 1
         self.assertEqual(roadmap["counts"]["by_milestone"], by_milestone)
         self.assertEqual(roadmap["counts"]["by_status"], by_status)
-        item = self.call("roadmap_item", {"id": "pin-move-support"})
-        self.assertIn("issue #502", item["want"])
+        item = self.call("roadmap_item", {"id": "pin-move-fixture-regeneration"})
+        self.assertIn("Issue #544", item["want"])
         self.assertTrue(self.call("roadmap_item", {"id": "nope"}).get("isError"))
 
     # ---- status, verify, feedback --------------------------------------------
