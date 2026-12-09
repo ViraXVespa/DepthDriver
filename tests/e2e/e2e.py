@@ -1113,9 +1113,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # read as one scale and mapped to no decision — Vira had it
         # removed, 2026-12-08), and the overlapping Completed/Queued
         # chips are gone: Completed and Everything are select actions
-        # over the categories now, and there is no Queued chip at all.
-        # Every expectation below is derived from the API's own rows,
-        # bucketed the way the page buckets them.
+        # over the categories now. Queued is not a chip either (issue
+        # #604): after Vira's ruling that it "should just actually
+        # show things that are waiting to be run", it stands in the
+        # fields as a figure — the still-to-run subset of the
+        # partition (Not run yet + Out of date), counted from the
+        # same bucketing, never the watcher's wider owed set whose
+        # failed re-runs made the old chip read the same number as
+        # Failed. Every expectation below is derived from the API's
+        # own rows, bucketed the way the page buckets them.
         all_rows = data["workflows"] + data["actions"] + (data.get("territory") or []) + (data.get("ops") or [])
 
         def bucket(rw):
@@ -1183,7 +1189,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert abs(sum(widths) - 100.0) < 0.6, f"the bar does not account for every case: {widths}"
         # The fields stand open by now (the browse above opened them):
         # the toggles carry the partition's counts, the two actions
-        # carry their sets' sizes, and no Queued chip exists.
+        # carry their sets' sizes, and the Queued figure reads the
+        # still-to-run subset — here the whole set, while Failed
+        # reads 0: the figure is not the failed set wearing a second
+        # name, and Failed does not absorb it (issue #604).
         chips = pg.inner_text(".smoke-filters")
         for word, k in (("Passed", "passed"), ("Failed", "failed"), ("Needs a look", "look"),
                         ("Out of date", "stale"), ("Not run yet", "notrun"),
@@ -1192,7 +1201,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         completed_n = sum(counts[k] for k in ("passed", "failed", "look", "stale"))
         assert f"Completed · {completed_n}" in chips, "the Completed action does not count its set"
         assert f"Everything · {total}" in chips, "the Everything action does not count the whole set"
-        assert "Queued ·" not in chips, "a Queued chip survived the partition"
+        assert f"Queued · {still}" in chips, "the Queued figure does not read the still-to-run subset"
+        assert pg.locator(".smoke-queued").count() == 1, "the Queued figure is missing or doubled"
+        assert pg.locator(".smoke-filters button", has_text="Queued").count() == 0, \
+            "Queued is a toggle again — it is a figure, not a category"
         shot("52c-smoke-filters", full=True)
         # The toggles drive what is listed: back on the landing first
         # (a tap there selects the one category), Failed alone shows

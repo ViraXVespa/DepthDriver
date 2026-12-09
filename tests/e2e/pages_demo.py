@@ -295,16 +295,22 @@ def main() -> int:
                 assert pg.locator(".smoke-fields").is_visible(), "tapping the bar did not open the fields"
                 # The chips are the partition's toggles plus the two
                 # select actions, Completed and Everything, whose counts
-                # are their sets' sizes — sums of the same partition.
+                # are their sets' sizes — sums of the same partition —
+                # and the Queued figure (issue #604): not a toggle, the
+                # still-to-run subset (not run yet + out of date)
+                # counted from the same buckets, standing in the row at
+                # every count, zero included.
                 chips = {c.inner_text().rsplit(" · ", 1)[0]: int(c.inner_text().rsplit(" · ", 1)[1])
                          for c in pg.locator(".smoke-filters .chip").all()}
                 assert chips == {"Passed": counts["passed"], "Failed": counts["failed"],
                                  "Needs a look": counts["look"], "Out of date": counts["stale"],
                                  "Not run yet": counts["notrun"], "Skipped": counts["skipped"],
-                                 "Can't run": counts["cantrun"],
+                                 "Can't run": counts["cantrun"], "Queued": still,
                                  "Completed": counts["passed"] + counts["failed"]
                                  + counts["look"] + counts["stale"],
                                  "Everything": total}, chips
+                assert pg.locator(".smoke-filters button", has_text="Queued").count() == 0, \
+                    "Queued is a toggle in the demo — it is a figure, not a category"
                 segs = [(s.get_attribute("class"), float((s.get_attribute("style") or "width: 0%")
                                                          .split(":")[1].strip().rstrip("%;")))
                         for s in pg.locator(".aggbar > div").all()]
