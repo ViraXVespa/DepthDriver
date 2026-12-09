@@ -246,7 +246,7 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**65 of 114 pieces done (57%), and 7 in the holding pen.**
+**65 of 114 pieces done (57%), and 4 in the holding pen (3 done).**
 
 ██████░░░░ 57%
 
@@ -262,7 +262,7 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 2 of 4 done (In Progress)
 - M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 0 of 5 done (Audited)
 - M22 — The focused test set: Stankyverse characters in the game's art style, generated through DD and standing in the game: 0 of 3 done (In Progress)
-- Holding pen — 7 not yet assigned to a milestone
+- Holding pen — 4 open (3 done), not yet assigned to a milestone
 
 Full roadmap: [ROADMAP.md](ROADMAP.md)
 <!-- roadmap:end -->
