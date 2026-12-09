@@ -56,15 +56,6 @@ REPO = Path(__file__).resolve().parents[1]
 # module named in "tool" (its render_table/table_block do the work).
 GENERATED = [
     {
-        "name": "docs/ROADMAP.md",
-        "patterns": ["docs/ROADMAP.md"],
-        "command": ["dd.py", "build-list", "--roadmap"],
-        "display": "python dd.py build-list --roadmap",
-        "sources": ["depthdriver/catalog/", "depthdriver/core/buildlist.py"],
-        "kind": "whole",
-        "stage": ["docs/ROADMAP.md"],
-    },
-    {
         "name": "the minigame fixture's BUILD.md",
         "patterns": ["tests/fixtures/minigame/depthdriver/BUILD.md"],
         "command": ["dd.py", "build-list", "--game", "tests/fixtures/minigame"],

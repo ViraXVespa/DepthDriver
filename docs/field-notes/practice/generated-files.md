@@ -41,7 +41,7 @@ change — an unguarded copy is tomorrow's stale fact.
 
 | Artifact | Source | Regeneration | Guard / verdict |
 |---|---|---|---|
-| `docs/ROADMAP.md` | `depthdriver/catalog/spec.yaml` + the catalogs | `dd build-list --roadmap` | release_check and the check_pr build-list step; the failure names the command |
+| the root `ROADMAP.md`, the README progress block, `roadmap-badge.json` | `design/roadmap.yaml` | `gameright doc roadmap render` (GameRight tooling) | `gameright doc roadmap check` via the check_pr roadmap step (tools/roadmap_check.py); replaced the retired spec.yaml → `docs/ROADMAP.md` row in issue #588 |
 | a game's `depthdriver/BUILD.md` (the fixture game's is checked in) | the workflow catalog + the game's store and config | `dd build-list --game <dir>` | the same `--check` steps, incl. on a fresh `dd init` |
 | `demo/` (the Pages snapshot) | the studio in practice mode over the fixture game | `python tools/build_pages_demo.py --out demo` | release_check rebuilds and compares; the seeded mark's stamp is pinned to the fixed demo time (#342) so the build is byte-identical in any timezone |
 | `docs/CLI.md` command table | the argparse parser | `python tools/cli_doc.py --write` | the cli_doc check in check_pr; the failure names the command |
