@@ -3293,7 +3293,10 @@ class Backend:
         field at the correct size, run after run (issue #683). A step
         whose tiles data names nothing, and a step with no tiles data at
         all, gets no words here: their asks carry their content another
-        way (a look, a view's own words, a panel's words)."""
+        way (a look, a view's own words, a panel's words). The fill
+        recipes carry the other half of the #683 fix — the surface
+        words that make the model draw a texture at all; the name
+        alone only changed the flat field's colour on the live rig."""
         tiles = (fields or {}).get("tiles")
         names: list[str] = []
         if isinstance(tiles, list):
