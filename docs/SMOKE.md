@@ -326,6 +326,28 @@ shade-step repaint may only use colours already in the picture, and a
 normal map must carry the flat normal over its flat areas with the alpha
 untouched. Where only a weak check exists, the case still runs and its
 `notProven` says plainly what it does not prove.
+The masked cases are judged on the mask, not the look. The inpaint case's
+verdict is mask adherence: outside the mask the output must be the input
+card again (a pixel counts as changed only past a re-encode tolerance, and
+more than a small share of changed unmasked pixels fails), and inside it
+what the mask covered must be gone — the ground under the fill was already
+the fill's colour, so the proof is the covered shapes' pixels changing,
+not the region's whole area. The Wang blend case is judged on placement:
+the second material's colour family (the stone fixture's near-grey) must
+cover the mask's core and the first's (the grass fixture's green) the
+core outside it, with the band around the mask's edge left out of both
+samples — the workflow blends across the edge, so placement is what the
+cores say. The segment judge's coverage check is a different claim (how
+much of the picture a mask claims, not where anything landed) and stays
+as it is.
+The flatanim case is judged on the sheet the handler packed, against the
+handler's own record of the packing: the handler returns the strip spec
+its packing step computed (frame count and cell size), the sheet must
+pack exactly the frames the case asked for at that cell size, and the
+anim judge then reads the sheet as the strip it is. The raw strip is not
+registered to be judged instead — the generation it came from is the
+frames-2d workflow case's proof; this case proves the handler's slicing,
+aligning and packing.
 Every verdict carries its `notProven` list: a passing smoke proves the
 rigging works, never that a picture looks right.
 
@@ -335,7 +357,11 @@ Results live in `smoke.json` beside this machine's host file (never in a
 repo): per case, the time, the machine, the verdict, the key measurements,
 the wall time, the peak VRAM when the poll completed, and a fingerprint of
 what was tested — the workflow file, its catalog row, the fixture material
-the case feeds and the case definition. An action case's fingerprint
+the case feeds, the judge that will read the result, and the case
+definition. (The judge joined the fingerprint with the mask and sheet
+judges: a case judged by a different judge is a different test of the same
+run, so a judge change re-proves its case — every case re-proved once
+when the component was added, the currency cost of one that was missing.) An action case's fingerprint
 covers more of what its run runs through: its action's catalog row (the
 run-relevant parts), the recipe and type template the scratch subject is
 built from, and the bytes of any workflow file it feeds.
