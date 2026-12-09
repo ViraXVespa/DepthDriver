@@ -28,9 +28,62 @@
     0
    ],
    "samples": [
-    "4",
-    2
+    "16",
+    0
    ]
+  }
+ },
+ "15": {
+  "class_type": "ImageCompositeMasked",
+  "inputs": {
+   "destination": [
+    "8",
+    0
+   ],
+   "mask": [
+    "13",
+    0
+   ],
+   "resize_source": false,
+   "source": [
+    "10",
+    0
+   ],
+   "x": 0,
+   "y": 0
+  }
+ },
+ "16": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "15",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "17": {
+  "class_type": "ImageCompositeMasked",
+  "inputs": {
+   "destination": [
+    "8",
+    0
+   ],
+   "mask": [
+    "13",
+    0
+   ],
+   "resize_source": false,
+   "source": [
+    "6",
+    0
+   ],
+   "x": 0,
+   "y": 0
   }
  },
  "2": {
@@ -74,7 +127,7 @@
   "class_type": "KSampler",
   "inputs": {
    "cfg": 1.5,
-   "denoise": 1.0,
+   "denoise": 0.8,
    "latent_image": [
     "14",
     0
@@ -115,7 +168,7 @@
   "inputs": {
    "filename_prefix": "dd/wang-masked-edit",
    "images": [
-    "6",
+    "17",
     0
    ]
   }

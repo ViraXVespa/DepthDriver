@@ -275,7 +275,7 @@ workflows:
   family: qwen
   vram_mib: null
   inputs: [DD:image, DD:mask, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
-  note: Replaces the old Python sculpt warps. A masked edit over the part that is out of range — the Qwen edit graph with a latent noise mask, so only the masked part is repainted. The mask (DD:mask) is required.
+  note: Replaces the old Python sculpt warps. A masked edit over the part that is out of range. The mask (DD:mask) is required and holds two ways (fixed #608: the Qwen encoder's own latent is empty, so a noise mask on it held nothing): the sampler's latent is the VAE encoding of the source picture with the noise mask on it, and the decoded result is composited back over the source through the same mask before saving, so only the masked part is repainted in the saved picture.
 # ---- checking ---------------------------------------------------------------------------------
 - id: qwen3-vl-int8
   kind: review
@@ -391,7 +391,7 @@ workflows:
   family: qwen
   vram_mib: null
   inputs: [DD:image, DD:image2, DD:mask, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength]
-  note: "The Qwen edit graph with a latent noise mask: DD:image is the first material, DD:image2 the second, and the mask (DD:mask, required) paints where the second material shows, so the model blends the two across the mask edge instead of a hard composite. One tile per run; Python builds the mask table and packs the sheet and the Godot TileSet."
+  note: "DD:image is the first material, DD:image2 the second, and the mask (DD:mask, required) paints where the second material shows. The mask holds two ways (fixed #608: the Qwen encoder's own latent is empty, so a noise mask on it held nothing): the two materials are composited through the mask and that composite is VAE-encoded as the sampler's latent with the noise mask on it, at saved denoise 0.8 so the placement survives the model's harmonising pass across the join, and the decoded result is composited back over the first material through the same mask before saving. One tile per run; Python builds the mask table and packs the sheet and the Godot TileSet."
 # ---- motion and video ------------------------------------------------------------------------
 - id: frames-2d
   kind: frames

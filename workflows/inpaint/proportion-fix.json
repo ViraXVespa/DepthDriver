@@ -2,7 +2,7 @@
  "id": "proportion-fix",
  "revision": 0,
  "last_node_id": 9000,
- "last_link_id": 16,
+ "last_link_id": 23,
  "nodes": [
   {
    "id": 1,
@@ -149,7 +149,11 @@
      "name": "VAE",
      "type": "VAE",
      "slot_index": 0,
-     "links": []
+     "links": [
+      2,
+      12,
+      18
+     ]
     }
    ],
    "properties": {
@@ -250,9 +254,7 @@
      "name": "LATENT",
      "type": "LATENT",
      "slot_index": 2,
-     "links": [
-      10
-     ]
+     "links": []
     }
    ],
    "properties": {
@@ -425,7 +427,9 @@
      "name": "IMAGE",
      "type": "IMAGE",
      "slot_index": 0,
-     "links": []
+     "links": [
+      21
+     ]
     }
    ],
    "properties": {
@@ -453,7 +457,7 @@
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 13
+     "link": 23
     },
     {
      "name": "filename_prefix",
@@ -509,7 +513,9 @@
      "type": "IMAGE",
      "slot_index": 0,
      "links": [
-      3
+      3,
+      17,
+      20
      ]
     }
    ],
@@ -539,7 +545,7 @@
     160
    ],
    "flags": {},
-   "order": 11,
+   "order": 8,
    "mode": 0,
    "inputs": [
     {
@@ -615,7 +621,7 @@
     180
    ],
    "flags": {},
-   "order": 12,
+   "order": 13,
    "mode": 0,
    "inputs": [],
    "outputs": [],
@@ -623,7 +629,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Fix proportions with a masked change. DD:image is the picture to fix and DD:mask paints the part that is out of range (the mask's red channel; white repaints). The prompt says what that part should become; everything outside the mask is kept as it is. The mask is required."
+    "Fix proportions with a masked change. DD:image is the picture to fix and DD:mask paints the part that is out of range (the mask's red channel; white repaints). The prompt says what that part should become; everything outside the mask is kept as it is. The mask is required. The mask holds two ways: the sampler's latent is the VAE encoding of the source picture with the noise mask on it (the Qwen encoder's own latent is empty, so a noise mask on it has no source content to hold), and the decoded result is composited back over the source through the same mask before it is saved."
    ],
    "title": "How this workflow runs"
   },
@@ -639,7 +645,7 @@
     160
    ],
    "flags": {},
-   "order": 11,
+   "order": 9,
    "mode": 0,
    "inputs": [
     {
@@ -665,7 +671,8 @@
      "type": "MASK",
      "slot_index": 0,
      "links": [
-      16
+      16,
+      22
      ]
     }
    ],
@@ -697,13 +704,13 @@
     160
    ],
    "flags": {},
-   "order": 12,
+   "order": 10,
    "mode": 0,
    "inputs": [
     {
      "name": "samples",
      "type": "LATENT",
-     "link": 10
+     "link": 19
     },
     {
      "name": "mask",
@@ -726,6 +733,129 @@
     "dd_widgets": []
    },
    "widgets_values": []
+  },
+  {
+   "id": 15,
+   "type": "VAEEncode",
+   "pos": [
+    380,
+    500
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "pixels",
+     "type": "IMAGE",
+     "link": 17
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 18
+    }
+   ],
+   "outputs": [
+    {
+     "name": "LATENT",
+     "type": "LATENT",
+     "slot_index": 0,
+     "links": [
+      19
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "VAEEncode",
+    "dd_widgets": []
+   },
+   "widgets_values": [],
+   "title": "Encode the source"
+  },
+  {
+   "id": 16,
+   "type": "ImageCompositeMasked",
+   "pos": [
+    720,
+    500
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "destination",
+     "type": "IMAGE",
+     "link": 20
+    },
+    {
+     "name": "source",
+     "type": "IMAGE",
+     "link": 21
+    },
+    {
+     "name": "x",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "x"
+     }
+    },
+    {
+     "name": "y",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "y"
+     }
+    },
+    {
+     "name": "resize_source",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "resize_source"
+     }
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 22
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      23
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageCompositeMasked",
+    "dd_widgets": [
+     "x",
+     "y",
+     "resize_source"
+    ]
+   },
+   "widgets_values": [
+    0,
+    0,
+    false
+   ],
+   "title": "Keep everything outside the mask"
   }
  ],
  "links": [
@@ -778,14 +908,6 @@
    "CONDITIONING"
   ],
   [
-   10,
-   4,
-   2,
-   14,
-   0,
-   "LATENT"
-  ],
-  [
    11,
    5,
    0,
@@ -800,14 +922,6 @@
    6,
    1,
    "VAE"
-  ],
-  [
-   13,
-   6,
-   0,
-   7,
-   0,
-   "IMAGE"
   ],
   [
    14,
@@ -832,6 +946,62 @@
    14,
    1,
    "MASK"
+  ],
+  [
+   17,
+   8,
+   0,
+   15,
+   0,
+   "IMAGE"
+  ],
+  [
+   18,
+   3,
+   0,
+   15,
+   1,
+   "VAE"
+  ],
+  [
+   19,
+   15,
+   0,
+   14,
+   0,
+   "LATENT"
+  ],
+  [
+   20,
+   8,
+   0,
+   16,
+   0,
+   "IMAGE"
+  ],
+  [
+   21,
+   6,
+   0,
+   16,
+   1,
+   "IMAGE"
+  ],
+  [
+   22,
+   13,
+   0,
+   16,
+   5,
+   "MASK"
+  ],
+  [
+   23,
+   16,
+   0,
+   7,
+   0,
+   "IMAGE"
   ]
  ],
  "groups": [],
