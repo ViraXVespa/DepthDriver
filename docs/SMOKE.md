@@ -172,7 +172,10 @@ Cases come from the catalogs, so coverage is automatic:
   wiring** — registration, seam measurement, the tileset a Wang run writes,
   the keep rules. Those are declared by hand in
   `depthdriver/catalog/smoke.yaml`, one data file, next to the other catalogs.
-  The same file holds per-workflow overrides (a size, a skip with its reason).
+  The same file holds per-workflow overrides (a size, a skip with its reason,
+  a colour waiver for a case whose correct output is near-grayscale — the
+  guide redraw's silhouette drawing, declared the way the animation family's
+  clay cases declare theirs).
   Two cases cover handlers no workflow case reaches: flatanim (its strip ask
   is the handler's own composition, not the frames workflow's) and i2v (the
   video-seed preparation).
@@ -193,6 +196,24 @@ Cases come from the catalogs, so coverage is automatic:
   boss beside the character's own cases — and generate carries them on
   the building's views step and the story-scene's panels step, the linked
   sets those steps exist to make.
+- **Ops no workflow or action reaches get op cases.** The layout bricks
+  behind the `layout-rules` op and the marching-squares dressing are
+  exercised by no saved workflow and no studio action, so derivation from
+  those catalogs could never case them; they are declared by hand in the
+  same file's `ops:` list. An op case's id names the op — `op:<op-id>` —
+  and a case that runs the op on one named thing carries that name as the
+  territory cases' `@` qualifier: `op:layout-rules@<brick>`, one case per
+  brick, plus `op:marching-squares`. An op case runs in-process (no model,
+  no ComfyUI job): the runner feeds the case's planted grid
+  (`smoke/fixtures.py`'s GRIDS, in brick notation) to the op as a
+  one-pixel-per-cell region map and judges the returned grid by exact
+  grid equality — the ops are deterministic from the recorded seed, so
+  the expected grid is part of the case's definition and its fingerprint,
+  alongside the declaration, the op's registry row and, for a brick case,
+  the brick's own files. The marching-squares case also writes the wang
+  TileSet file the dressed grid feeds. Coverage reports op cases as
+  their own rows in their own section, with their own covered count,
+  under the headline counts' rule for territory cases.
 - **The programmatic picture operations get cases of their own** — pixel,
   frame, majority-vote, palette-snap, unfake, lone-cleanup, outline,
   shade-steps, normal-map, correct and proportion. Each feeds a picture
@@ -254,8 +275,11 @@ Each case ends in one of these verdicts:
   goes back to owed. Only a watch run can end this way.
 
 Picture checks reuse what exists: the output decodes, its dimensions are what
-was asked for, it is not blank, and its mean saturation clears a floor when
-colour is expected — the grayscale bug is the founding example. Tiles add the
+was asked for, it is not blank, it is not one flat colour (a field a model
+returned empty can shimmer enough to clear the blank line — if almost every
+pixel sits at the single most common colour, nothing was drawn), and its mean
+saturation clears a floor when colour is expected — the grayscale bug is the
+founding example. Tiles add the
 seam score, guide redraws add the guide checker, meshes are parsed and
 measured with the one-body judge's numbers recorded — and on the
 workflow mesh/refine cases the one-body result is part of the verdict:

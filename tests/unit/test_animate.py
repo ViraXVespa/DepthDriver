@@ -54,6 +54,28 @@ class Pure(unittest.TestCase):
         self.assertIn('spec["ortho_scale"]', stand)
         self.assertIn("save_as_mainfile", (A.SCRIPTS / "pose.py").read_text())
 
+    def test_capture_clay_is_lit(self):
+        # Issue #486, Variant A: the capture render is a lit Principled clay
+        # under a raking key sun with a soft world ambient. The flat emission
+        # clay it replaced left front-facing motion unreadable (~0.17%
+        # finished frame difference; the lit render measured ~2.70% at peak
+        # in the #486 prototype). These pins hold the prototype's proven
+        # parameters so the behaviour cannot silently drift back to flat.
+        cap = (A.SCRIPTS / "capture.py").read_text()
+        self.assertIn("ShaderNodeBsdfPrincipled", cap)
+        self.assertIn("(0.72, 0.64, 0.55, 1.0)", cap)
+        self.assertIn('"Roughness"].default_value = 0.92', cap)
+        self.assertIn('bpy.data.lights.new("KeySun", "SUN")', cap)
+        self.assertIn("_sun_data.energy = 3.0", cap)
+        self.assertIn("Vector((-0.30, 0.72, -0.62))", cap)
+        self.assertIn("(0.45, 0.45, 0.48, 1.0)", cap)
+        self.assertIn("_bg.inputs[1].default_value = 0.35", cap)
+        self.assertNotIn("ShaderNodeEmission", cap)
+        pose = (A.SCRIPTS / "pose.py").read_text()
+        self.assertIn("ShaderNodeBsdfPrincipled", pose)
+        self.assertIn("(0.72, 0.64, 0.55, 1.0)", pose)
+        self.assertNotIn("ShaderNodeEmission", pose)
+
 
 class WithGame(unittest.TestCase):
     def setUp(self):
@@ -121,3 +143,36 @@ class Keyframes(unittest.TestCase):
         self.assertEqual(A.pick_keyframes(frames), [0, 3, 2])
         with self.assertRaises(ValueError):
             A.pick_keyframes(frames[:2])
+
+    def test_pick_never_picks_the_sheet(self):
+        # Issue #465: a packed sheet read as a frame (8x a frame's width) used
+        # to be crowned the "most different" pick on a shape sentinel, so a
+        # keyframe artifact could be the whole source sheet. A sheet in the
+        # list must change nothing: the picks are the frames' own picks.
+        from depthdriver.drivers import finish
+
+        frames = []
+        for i in range(8):
+            im = Image.new("RGBA", (16, 16), (200, 190, 170, 255))
+            if i not in (1, 5):
+                im.paste((180, 60, 60, 255), (4 + (i % 3), 3, 8 + (i % 3), 13))
+            frames.append(im)
+        sheet, _spec = finish.strip(frames)
+        self.assertEqual(sheet.size, (128, 16))
+        picked = A.pick_keyframes(frames + [sheet])
+        self.assertEqual(picked, A.pick_keyframes(frames))
+        self.assertNotIn(8, picked)
+        sheet_bytes = sheet.tobytes()
+        for i in picked:
+            self.assertEqual(frames[i].size, (16, 16))
+            self.assertNotEqual(frames[i].tobytes(), sheet_bytes)
+
+    def test_pick_refuses_when_genuine_frames_run_short(self):
+        # Two frames and a sheet are not three frames: the sheet cannot make
+        # up the count.
+        from depthdriver.drivers import finish
+
+        frames = [Image.new("RGBA", (16, 16), (v, 0, 0, 255)) for v in (0, 200)]
+        sheet, _spec = finish.strip(frames * 4)
+        with self.assertRaises(ValueError):
+            A.pick_keyframes(frames + [sheet])

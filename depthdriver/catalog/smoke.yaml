@@ -3,7 +3,9 @@
 # A case for every saved workflow is derived from workflows/catalog.yaml — this file carries only
 # what derivation cannot know:
 #   workflows: <id>: {size: [w, h]} overrides the derived run size; {skip: "reason"} declares the
-#     workflow deliberately untested, with the reason coverage shows.
+#     workflow deliberately untested, with the reason coverage shows; {color: false} declares
+#     the case's output legitimately near-grayscale, waiving the picture judge's colour floor
+#     (the same declaration the action cases below carry).
 #   actions: the action cases. An action's own wiring (registration, seam measurement, the tileset
 #     a Wang run writes, the mesh keep rules) is never exercised by a workflow case, so these are
 #     declared by hand: the studio type and step to run on, the job args, any step data to set
@@ -19,12 +21,27 @@
 #     uploaded as the subject's reference picture before the run, the way a person
 #     adds one), and `color: false` (the case's output is legitimately near-grayscale,
 #     so the picture judge's colour floor is waived for it).
+#   ops: the op cases. A programmatic op no saved workflow and no studio action
+#     exercises — the layout bricks behind the layout-rules op, and the
+#     marching-squares dressing — gets a declared case here: the op, the brick a
+#     layout-rules case runs, the planted grid fixture it feeds (fixtures.GRIDS —
+#     the expected grid is part of the fixture, so the judge is exact grid
+#     equality), and the seed the run runs from (default: the smoke seed). The id
+#     is `op:<op-id>`, or `op:<op-id>@<brick>` for a brick case — the cases under
+#     one op never share an id. An op declaration may also carry
+#     {skip: "reason"}, with the same meaning as the other kinds'.
 schema: dd.smoke/1
 workflows:
   tile-seamless: {size: [256, 256]}
   # The frames-2d case runs at strip size: 4 frames of 256x256 side by side
   # (cases.FRAMES_COUNT and the strip words in its prompt are the same 4).
   frames-2d: {size: [1024, 256]}
+  # A guide redraw's correct output is a silhouette-style drawing — the
+  # figure held against its guide, in dark line on a plain light ground —
+  # near-grayscale by nature (measured: the passing run's mean saturation
+  # was 0.006), so the case declares the colour waiver the animation
+  # family's clay cases declare (issue #463).
+  guide-redraw: {color: false}
 actions:
   # The picture actions name the canonical smoke object (the potion bottle of
   # cases.STILL_PROMPT) in the subject's Look, so the composed prompt a run
@@ -182,21 +199,28 @@ actions:
     setup:
       - {run: generate, args: {count: 1}, approve: true}
   # The cutout handler cuts a character's approved picture into a 2D rig:
-  # the setup makes the character's picture on the body step (the body
-  # recipe's one character, front view) and approves it as the front view
-  # the rig is cut from. The parts are the design doc's own example list,
-  # in back-to-front draw order. The run is the long way round the model
-  # shelf — one segmentation and one edit run per part — so the case is
-  # the pipeline's whole proof, not a shortcut through it. Like the i2v
-  # case below, walking a character to the animation step crosses the
-  # body step's measure gates; until that finding is fixed this case
+  # with no picture of its own named, it reads the subject's approved
+  # still — front first, then side, then back, then any approved still —
+  # and cuts the rig from it. No setup is declared: the runner's walk to
+  # the animation step builds the body the way a person does — generate
+  # a still, approve it as the front view, build the body, approve the
+  # mesh — and finishes the body step, so the approved front still the
+  # rig is cut from is already there when the handler runs. (The case
+  # used to declare that generate as a setup on the body step, but
+  # setups run after the walk, and the studio refuses a job on an
+  # approved step — "Body is approved. Reopen it to change it." — so the
+  # case conflicted with itself once the build succeeded; #472, the same
+  # defect as i2v's #464.) The parts are the design doc's own example
+  # list, in back-to-front draw order. The run is the long way round the
+  # model shelf — one segmentation and one edit run per part — so the
+  # case is the pipeline's whole proof, not a shortcut through it. Like
+  # the i2v case below, walking a character to the animation step crosses
+  # the body step's measure gates; until that finding is fixed this case
   # records it on its way in, and reaches the handler as soon as it is.
   - action: cutout
     type: character
     step: animation
     args: {parts: "back arm, torso, head, front arm"}
-    setup:
-      - {run: generate, step: body, args: {count: 1}, approve: front}
   # The i2v handler prepares a video seed from an approved still (the
   # animation step has no picture action of its own, so the seed fits the
   # body step's approved front still). No setup is declared: the runner's
@@ -412,10 +436,13 @@ actions:
   # holds the guide best. The case feeds it the guide fixture — the
   # same guide the workflow case is judged against — and names the
   # front facing, which is the facing the guide draws. The step offers
-  # the action since PR #343, so no `offer` is needed.
+  # the action since PR #343, so no `offer` is needed. The kept drawing
+  # is the workflow case's silhouette redraw, near-grayscale by nature,
+  # so this case declares the same colour waiver (issue #463).
   - action: guide-redraw
     type: character
     step: body
+    color: false
     inputs: {image: guide}
     args: {facing: down}
   # Tune reviews a picture against a checklist role and edits it until
@@ -752,3 +779,33 @@ actions:
         side_head_max: 2.2
         side_thigh_max: 1.1
         side_calf_max: 0.9
+ops:
+  # The layout bricks, one case each (the coverage gap audit's brick layer:
+  # the bricks ran only inside other things' runs, so a brick could break
+  # with every case green). Each case plants the grid its brick's distinctive
+  # behaviour is proven on — see fixtures.GRIDS for what each grid proves.
+  - op: layout-rules
+    brick: layout-connect
+    grid: connect
+  - op: layout-rules
+    brick: layout-grow
+    grid: grow
+  - op: layout-rules
+    brick: layout-retract
+    grid: retract
+  - op: layout-rules
+    brick: layout-smooth
+    grid: smooth
+  - op: layout-rules
+    brick: layout-sprinkle
+    grid: sprinkle
+  # The composition itself: the cleanup recipe is the bricks in sequence
+  # under one shared seed, and its case proves every stage does work in
+  # the chain — the pass-through failure a single-brick case cannot see.
+  - op: layout-rules
+    brick: layout-cleanup
+    grid: cleanup
+  # The marching-squares map step, on the same footing: a point grid whose
+  # sixteen neighbourhoods are the sixteen masks, each once.
+  - op: marching-squares
+    grid: marching

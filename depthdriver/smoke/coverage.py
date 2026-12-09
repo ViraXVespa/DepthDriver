@@ -23,6 +23,10 @@ An action may also carry territory cases (the same action on another type
 or step, `action:<name>@<type>/<step>`): those are reported as their own
 rows, with their own states and entries, and never move the headline
 counts, which count workflows and actions as they always have.
+Op cases (a programmatic op on a planted grid, `op:<op-id>` /
+`op:<op-id>@<brick>`) are reported the same way — their own rows in their
+own section, with their own states and entries, and their own covered
+count in the text report; the headline counts stay workflows and actions.
 """
 from __future__ import annotations
 
@@ -157,6 +161,13 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
                           "step": case.run["step"], "state": case_state(case, doc),
                           "case": case.id, "ask": None,
                           "entry": entry, "entry_current": _entry_current(case, entry)})
+    ops = []
+    for case in (c for c in all_cases if c.kind == "op"):
+        entry = (doc.get("cases") or {}).get(case.id)
+        ops.append({"id": case.id, "label": case.label, "op": case.run["op"],
+                    "brick": case.run["brick"], "state": case_state(case, doc),
+                    "case": case.id, "ask": None,
+                    "entry": entry, "entry_current": _entry_current(case, entry)})
     models: dict[str, dict] = {}
     for row in workflows:
         w = catalog.workflow(row["id"]) or {}
@@ -178,7 +189,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
     counts: dict[str, int] = {}
     for row in workflows + actions:
         counts[row["state"]] = counts.get(row["state"], 0) + 1
-    for row in workflows + actions + territory:
+    for row in workflows + actions + territory + ops:
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
         row["flagged"] = sum(1 for n in row_notes if notes_mod.is_outstanding(n))
@@ -191,6 +202,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
                      if notes_mod.is_outstanding(note)
                      and note.get("by") == review_mod.AUTHOR)
     return {"workflows": workflows, "actions": actions, "territory": territory,
+            "ops": ops,
             "models": [models[k] for k in sorted(models)], "counts": counts,
             "flagged": notes_mod.flagged_count(notes_doc),
             "vl_flagged": vl_flagged,
@@ -231,6 +243,9 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     if cov.get("territory"):
         lines += ["", "Territory cases (an action on another type or step):"]
         lines += [_line(r, skip_reasons) for r in cov["territory"]]
+    if cov.get("ops"):
+        lines += ["", "Op cases (a programmatic op on a planted grid):"]
+        lines += [_line(r, skip_reasons) for r in cov["ops"]]
     lines += ["", "Models:"]
     for m in cov["models"]:
         lines.append(f"  [{_STATE_WORDS.get(m['state'], m['state'])}] {m['file']} (in {', '.join(m['workflows'])})")
@@ -243,6 +258,13 @@ def render_text(cov: dict, skip_reasons: dict[str, str] | None = None) -> str:
     if counts.get("no-prompt"):
         tail += f", {counts['no-prompt']} prompt not recorded (redo queued, back of the queue)"
     lines += ["", f"Covered: {counts.get('pass', 0)} of {total} workflows and actions; {tail}."]
+    if cov.get("ops"):
+        op_states: dict[str, int] = {}
+        for r in cov["ops"]:
+            op_states[r["state"]] = op_states.get(r["state"], 0) + 1
+        lines.append(f"Op cases covered: {op_states.get('pass', 0)} of {len(cov['ops'])}; "
+                     f"{op_states.get('never', 0)} never run, {op_states.get('stale', 0)} stale, "
+                     f"{op_states.get('fail', 0)} failed.")
     person_flagged = cov.get("flagged", 0) - cov.get("vl_flagged", 0)
     if person_flagged:
         lines.append(f"Flagged for a look by a person: {person_flagged} note{'s' if person_flagged != 1 else ''} "

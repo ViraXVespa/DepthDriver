@@ -21,6 +21,21 @@ territory case's id names its territory: `action:<name>@<type>/<step>`.
 The action's own case keeps the plain id however many territory cases
 follow, so a ledger entry recorded under any existing id keeps meaning
 what it meant; territory cases get entries of their own.
+
+A third kind names a programmatic op the workflows and actions never
+reach — the layout bricks behind the `layout-rules` op and their
+marching-squares companion, which no saved workflow or studio action
+exercises, so derivation from those catalogs could never case them. An
+op case is declared in smoke.yaml's `ops:` list and its id names the op:
+`op:<op-id>`. A declaration that runs the op on one named thing carries
+that name as the same `@` qualifier territory cases use —
+`op:layout-rules@<brick>` — since the cases under one op must not share
+an id (the ledger keys entries by id, and derivation refuses a
+duplicate). An op case's fingerprint covers its declaration, the op's
+registry row (its settings' names, kinds, defaults and choices), the
+brick's own files when it runs one, and its run record — the planted
+grid, the expected grid and the recorded seed — so the case goes stale
+exactly when what it tests changed, the same rule as the other kinds.
 """
 from __future__ import annotations
 
@@ -595,9 +610,10 @@ _ACTION_SCENARIO = {
 
 @dataclass
 class Case:
-    id: str                      # workflow:<id>, action:<name>, or a territory
-                                 # case's action:<name>@<type>/<step>
-    kind: str                    # "workflow" | "action"
+    id: str                      # workflow:<id>, action:<name>, a territory
+                                 # case's action:<name>@<type>/<step>, or an
+                                 # op case's op:<op-id>[@<brick>]
+    kind: str                    # "workflow" | "action" | "op"
     label: str
     workflows: tuple[str, ...]   # catalog workflow ids the case exercises
     models: tuple[str, ...]      # weight files the case loads
@@ -620,11 +636,13 @@ class Case:
 
 def declarations() -> dict:
     if not DECL_FILE.is_file():
-        return {"workflows": {}, "actions": []}
+        return {"workflows": {}, "actions": [], "ops": []}
     doc = yamlio.load(DECL_FILE) or {}
     if not isinstance(doc, dict):
         raise ValueError(f"{DECL_FILE.name}: the smoke declarations must be a mapping")
-    return {"workflows": dict(doc.get("workflows") or {}), "actions": list(doc.get("actions") or [])}
+    return {"workflows": dict(doc.get("workflows") or {}),
+            "actions": list(doc.get("actions") or []),
+            "ops": list(doc.get("ops") or [])}
 
 
 def _hash(payload: object) -> str:
@@ -830,6 +848,11 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
                 judge=judge,
+                # A declared colour waiver, the action cases' rule: the
+                # case's output is legitimately near-grayscale (a guide
+                # redraw's silhouette drawing), so the picture judge's
+                # colour floor does not apply to it.
+                color=bool(decl.get("color", True)),
                 skip=(decl.get("skip") or None),
                 run=run, fingerprint=_hash(payload), parts=payload,
                 scenario=_WORKFLOW_SCENARIO.get(w["id"]) or _KIND_SCENARIO.get(kind, ""))
@@ -926,6 +949,24 @@ def _action_case(decl: dict, case_id: str | None = None,
            "model": str(decl["model"]) if decl.get("model") else None,
            "reference": str(decl["reference"]) if decl.get("reference") else None,
            "expect": _action_expect(action)}
+    # A setup runs after the runner's walk to the case's own step, and
+    # the walk finishes every earlier step — so a setup naming another
+    # step posts its job to a step the walk has approved and locked,
+    # and the studio refuses it (409, "… is approved. Reopen it to
+    # change it."): the case conflicts with itself, the defect #464
+    # fixed in i2v and #472 in cutout. Refuse it here, at derivation,
+    # in plain words, rather than 200+ seconds into a live run.
+    for setup in run["setup"]:
+        setup_step = str(setup.get("step") or run["step"])
+        if setup_step != run["step"]:
+            raise ValueError(
+                f"smoke case {case_id}: its setup runs {setup.get('run')} on the "
+                f"{setup_step} step, but setups run after the walk to the case's "
+                f"own step ({run['step']}), and the walk finishes every earlier "
+                "step — a job posted to a finished step is refused by the "
+                "step lock, so the case would conflict with itself; declare "
+                "the setup on the case's own step, or drop it if the walk "
+                "already leaves what the handler needs")
     # The base model is known only when the action's whole family shares one
     # (tile, wang); a family spanning several bases (generate, body) leaves it
     # unknown rather than guessed — the scheduler groups on what is known.
@@ -989,13 +1030,108 @@ def _action_case(decl: dict, case_id: str | None = None,
                 scenario=_ACTION_SCENARIO.get(action, ""))
 
 
+# What each op case tests, in plain words — the grid fixtures carry the
+# detail (fixtures.GRIDS); these say what the planted grid proves.
+_OP_SCENARIO = {
+    "layout-connect": ("A layout grid with one-cell gaps between filled cells — vertical, "
+                       "horizontal and diagonal. The gaps are bridged, and nothing else "
+                       "in the grid changes."),
+    "layout-grow": ("A layout grid where one empty cell has three filled neighbours and "
+                    "another a filled opposite pair: those two fill. Cells with two "
+                    "adjacent or one filled neighbour stay empty, and a solid block is "
+                    "untouched."),
+    "layout-retract": ("A layout with a solid body and one-cell-wide spurs pointing "
+                       "east, north and south: the spurs retract tip-first and the body "
+                       "is untouched."),
+    "layout-smooth": ("A layout with a lone cell, a one-cell hole, a notch and a tip: "
+                      "the lone cell and the tip are removed, the hole and the notch "
+                      "are filled, and nothing else changes."),
+    "layout-sprinkle": ("A layout with isolated filled cells, run from the recorded seed: "
+                        "two new cells land beside a planted cell and one lands alone in "
+                        "open field, exactly as the seed deals them, and the rest of "
+                        "the field stays empty."),
+    "layout-cleanup": ("One planted layout run through the whole cleanup recipe — "
+                       "connect, sprinkle, grow, smooth, retract in sequence under one "
+                       "shared seed. Every stage changes the grid: connect bridges a "
+                       "gap, sprinkle's fills give grow two cells no earlier stage "
+                       "could take, smooth squares the connected column and marches "
+                       "its notch fills along the spur's flanks, and retract prunes "
+                       "the dead ends left behind, the spur's tip among them."),
+    "marching-squares": ("A point grid whose sixteen 2x2 neighbourhoods are exactly the "
+                         "sixteen marching-squares masks, each once: every tile comes "
+                         "back as the mask of its corners, and the wang TileSet file "
+                         "is written."),
+}
+
+
+def _op_case(decl: dict) -> Case:
+    """One declared op case: a programmatic op run on a planted grid and
+    judged by exact grid equality (verdicts.judge_grid). The op is looked
+    up in the registry — a declaration naming no op, or a layout-rules
+    declaration naming no brick, is refused here in plain words rather
+    than failing obscurely at run time."""
+    from depthdriver.catalog import bricks as bricks_mod
+    from depthdriver.ops.core import builtin_ops
+
+    op_id = str(decl["op"])
+    op = builtin_ops().get(op_id)
+    if op is None:
+        raise ValueError(f"smoke op case: no op called {op_id!r} in the registry")
+    brick_id = str(decl["brick"]) if decl.get("brick") else None
+    seed = int(decl.get("seed") or SEED)
+    planted, expect = fixtures.grid_fixture(str(decl["grid"]))
+    brick_part = None
+    if op_id == "layout-rules":
+        if not brick_id:
+            raise ValueError("smoke op case: a layout-rules case names the brick it runs "
+                             "(brick: in smoke.yaml)")
+        # The in-repo brick the case tests: resolved with a root that has
+        # no game bricks of its own, so the shipped brick is the one found
+        # wherever derivation runs — the brick-file analog of the action
+        # cases' template hashes.
+        doc = bricks_mod.resolve_brick(PKG_DIR, brick_id)
+        rules_name = str(doc.get("rules") or "rules.yaml")
+        brick_part = {"id": brick_id, "version": doc.get("version"),
+                      "brick_file": _file_hash(Path(str(doc["_path"]))),
+                      "rules_file": _file_hash(Path(str(doc["_dir"])) / rules_name)}
+        label = f"{doc.get('label', brick_id)} (layout brick, via the layout-rules op)"
+        settings = {"brick": brick_id, "seed": seed, "cell": 16}
+        case_id = f"op:{op_id}@{brick_id}"
+        scenario = _OP_SCENARIO.get(brick_id, "")
+    elif op_id == "marching-squares":
+        label = f"{op.label} (op)"
+        settings = {"second_color": "#e6e6e6", "size": 32}
+        case_id = f"op:{op_id}"
+        scenario = _OP_SCENARIO.get(op_id, "")
+    else:
+        raise ValueError(f"smoke op case: the op-case footing covers layout-rules and "
+                         f"marching-squares, not {op_id!r} — a case for another op "
+                         "needs its planted material and judge settled first")
+    run = {"op": op_id, "brick": brick_id, "grid": str(decl["grid"]), "seed": seed,
+           "settings": settings, "planted": planted, "expect": expect}
+    # The op's registry row, fingerprinted by the parts that change what a
+    # run does — a setting's name, kind, default and choices, the workflow
+    # and action rows' idiom; the label and help prose are display and stay
+    # out. The skip stays out too, the other kinds' rule (issue #339).
+    op_part = {"id": op.id,
+               "params": [{"name": p.name, "kind": p.kind, "default": p.default,
+                           "choices": list(p.choices)} for p in op.params]}
+    payload = {"decl": {k: v for k, v in decl.items() if k != "skip"},
+               "op": op_part, "brick": brick_part, "run": run, "judge": "grid"}
+    return Case(id=case_id, kind="op", label=label, workflows=(), models=(),
+                judge="grid", color=False, run=run,
+                skip=(str(decl["skip"]) if decl.get("skip") else None),
+                fingerprint=_hash(payload), parts=payload, scenario=scenario)
+
+
 def derive_cases() -> list[Case]:
     """Every smoke case: one per saved workflow, plus the declared action cases.
     A workflow with no saved file gets no case — coverage reports it as missing.
 
     Action declarations derive in file order: the first declaration for an
     action is the action's own case (`action:<name>`); each later one is a
-    territory case (`action:<name>@<type>/<step>`). Two cases may never
+    territory case (`action:<name>@<type>/<step>`). Op declarations derive
+    after them, in file order. Two cases may never
     share an id — the ledger keys its entries by id, so a shared id would
     have two cases reading each other's runs as their own. A collision is
     refused here, in plain words, rather than corrupting the record."""
@@ -1019,6 +1155,8 @@ def derive_cases() -> list[Case]:
                 seen_actions.add(action)
                 case_id = f"action:{action}"
             out.append(_action_case(decl, case_id, material))
+        for decl in decls.get("ops") or []:
+            out.append(_op_case(decl))
     finally:
         material.close()
     by_id: dict[str, Case] = {}

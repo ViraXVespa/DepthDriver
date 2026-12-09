@@ -201,17 +201,20 @@ class DerivationTests(unittest.TestCase):
         and is refused (409), the self-conflict #464 fixed in i2v: the
         case declares no setup at all, because the walk already leaves
         the approved front still its handler seeds from. Every case's
-        setups must name the case's own step; action:cutout is the one
-        known exception, filed as #472 — when it is fixed, its line
-        comes out of the exception set."""
-        known = {"action:cutout"}
+        setups must name the case's own step. action:cutout carried the
+        identical setup and stood as the one known exception while #472
+        was open; it is fixed — its setup is gone, there are no
+        exceptions left, and derivation itself now refuses an off-step
+        setup (cases.py), so the next case written that way fails at
+        derivation instead of 200+ seconds into a live run."""
         for case in self.cases:
-            if case.kind != "action" or case.id in known:
+            if case.kind != "action":
                 continue
             for setup in case.run["setup"]:
                 self.assertEqual(setup.get("step") or case.run["step"],
                                  case.run["step"], case.id)
         self.assertEqual(self.by_id["action:i2v"].run["setup"], [])
+        self.assertEqual(self.by_id["action:cutout"].run["setup"], [])
 
     def test_declared_size_and_skip(self):
         self.assertEqual(self.by_id["workflow:tile-seamless"].run["size"], (256, 256))
@@ -646,6 +649,145 @@ class DerivationTests(unittest.TestCase):
                          {"front_head_min": 0.75, "front_head_max": 1.2})
 
 
+class OpCaseTests(unittest.TestCase):
+    """The op cases (gap audit 2, issues #443-#449): the layout bricks and
+    the marching-squares step had no case, and case identity could not name
+    an op. Each case derives from its smoke.yaml declaration, runs its op
+    on a planted grid, and is judged by exact grid equality."""
+
+    OP_IDS = ["op:layout-rules@layout-connect", "op:layout-rules@layout-grow",
+              "op:layout-rules@layout-retract", "op:layout-rules@layout-smooth",
+              "op:layout-rules@layout-sprinkle", "op:layout-rules@layout-cleanup",
+              "op:marching-squares"]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = {c.id: c for c in cases_mod.derive_cases()}
+
+    def test_op_cases_derive_with_their_ids(self):
+        for case_id in self.OP_IDS:
+            case = self.cases[case_id]
+            self.assertEqual(case.kind, "op")
+            self.assertEqual(case.judge, "grid")
+            self.assertEqual(case.workflows, ())
+            self.assertEqual(case.models, ())
+            self.assertIsNone(case.skip)
+            self.assertTrue(case.scenario, case_id)
+
+    def test_derivation_is_deterministic(self):
+        again = {c.id: c.fingerprint for c in cases_mod.derive_cases()}
+        for case_id in self.OP_IDS:
+            self.assertEqual(again[case_id], self.cases[case_id].fingerprint)
+
+    def test_a_changed_declaration_changes_the_fingerprint(self):
+        decl = {"op": "layout-rules", "brick": "layout-connect", "grid": "connect"}
+        base = cases_mod._op_case(decl)
+        reseeded = cases_mod._op_case({**decl, "seed": 7})
+        self.assertNotEqual(base.fingerprint, reseeded.fingerprint)
+        other_grid = cases_mod._op_case({**decl, "grid": "grow"})
+        self.assertNotEqual(base.fingerprint, other_grid.fingerprint)
+
+    def test_brick_files_ride_in_the_fingerprint(self):
+        """A brick case's payload names its brick's own files by hash — the
+        workflow-file analog: editing a brick's rules re-proves its case."""
+        for case_id in self.OP_IDS:
+            case = self.cases[case_id]
+            if case.run["brick"] is None:
+                continue
+            brick = case.parts["brick"]
+            self.assertEqual(brick["id"], case.run["brick"])
+            self.assertNotEqual(brick["brick_file"], "missing")
+            self.assertNotEqual(brick["rules_file"], "missing")
+
+    def test_each_brick_case_proves_its_brick(self):
+        """The planted grid, run through the brick itself at the recorded
+        seed, comes back as exactly the expected grid — and changed, so a
+        brick that stopped working fails here even before a sweep runs."""
+        from depthdriver.imaging import rewrite
+
+        for case_id in self.OP_IDS:
+            case = self.cases[case_id]
+            if case.run["op"] != "layout-rules":
+                continue
+            got, report = rewrite.apply_brick(case.run["planted"], case.run["brick"],
+                                              seed=case.run["seed"])
+            self.assertEqual(got, case.run["expect"], case_id)
+            self.assertGreater(report["changed"], 0, case_id)
+
+    def test_cleanup_case_proves_every_stage(self):
+        """The composition's named failure is a stage passing through: the
+        cleanup report names each stage's changed count, and every one of
+        the five bricks must have changed the grid in the chain."""
+        from depthdriver.imaging import rewrite
+
+        case = self.cases["op:layout-rules@layout-cleanup"]
+        got, report = rewrite.apply_brick(case.run["planted"], "layout-cleanup",
+                                          seed=case.run["seed"])
+        self.assertEqual(got, case.run["expect"])
+        stages = {p["brick"]: p["changed"] for p in report["passes"]}
+        self.assertEqual(set(stages), {"layout-connect", "layout-sprinkle", "layout-grow",
+                                       "layout-smooth", "layout-retract"})
+        for brick, changed in stages.items():
+            self.assertGreater(changed, 0, brick)
+
+    def test_marching_case_covers_all_sixteen_neighbourhoods(self):
+        from depthdriver.imaging import marching
+
+        case = self.cases["op:marching-squares"]
+        self.assertEqual(marching.dress(case.run["planted"]), case.run["expect"])
+        flat = [m for row in case.run["expect"] for m in row]
+        self.assertEqual(sorted(flat), list(range(16)))
+
+    def test_grid_judge(self):
+        expect = [[1, 0], [0, 1]]
+        self.assertEqual(verdicts.judge_grid(expect, expect)["verdict"], "pass")
+        wrong = verdicts.judge_grid([[1, 1], [0, 1]], expect, planted=[[0, 0], [0, 0]])
+        self.assertEqual(wrong["verdict"], "fail")
+        self.assertIn("(1, 0) is 1, expected 0", wrong["problems"][0])
+        self.assertEqual(wrong["measurements"]["differing"], 1)
+        self.assertEqual(verdicts.judge_grid(None, expect)["verdict"], "fail")
+        self.assertEqual(verdicts.judge_grid([[1, 0]], expect)["verdict"], "fail")
+
+    def test_op_cases_run_through_the_runner_and_ledger(self):
+        """Whole op cases through the runner against the fake: every one
+        passes, the ledger entry carries a request (so coverage reads the
+        run as judged, not as a prompt-less redo), no VRAM peak is claimed
+        for a run that loaded no model, and the marching case's kept
+        outputs include the TileSet file."""
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        base = Path(td.name)
+        made = fixtures.build(base / "fx")
+        fake = FakeComfy(made["mesh"])
+        ledger_file = base / "smoke.json"
+        outcome = runner_mod.run_cases([self.cases[i] for i in self.OP_IDS],
+                                       client=fake, ledger_file=ledger_file, wait_s=0,
+                                       progress=lambda s: None, scratch_base=base / "run")
+        rows = {r["case"]: r for r in outcome["results"]}
+        for case_id in self.OP_IDS:
+            self.assertEqual(rows[case_id]["verdict"], "pass", rows[case_id])
+            self.assertIsNone(rows[case_id]["vram_mib"])
+        doc = ledger_mod.load(ledger_file)
+        cov = coverage_mod.coverage(doc)
+        states = {r["id"]: r["state"] for r in cov["ops"]}
+        self.assertEqual(states, {i: "pass" for i in self.OP_IDS})
+        entry = doc["cases"]["op:marching-squares"]
+        self.assertEqual(entry["measurements"]["tileset_tiles"], 16)
+        kept = [a["name"] for a in entry["artifacts"]]
+        self.assertIn("tileset.tres", kept)
+
+    def test_op_cases_are_owed_on_a_fresh_ledger_and_counted_in_coverage(self):
+        cov = coverage_mod.coverage({"schema": ledger_mod.SCHEMA, "cases": {}})
+        self.assertEqual({r["id"] for r in cov["ops"]}, set(self.OP_IDS))
+        self.assertTrue(all(r["state"] == "never" for r in cov["ops"]))
+        text = coverage_mod.render_text(cov, {})
+        self.assertIn("Op cases (a programmatic op on a planted grid):", text)
+        self.assertIn("Op cases covered: 0 of 7", text)
+        # The headline counts keep their meaning: workflows and actions only.
+        self.assertEqual(sum(cov["counts"].values()),
+                         len(cov["workflows"]) + len(cov["actions"]))
+
+
 class VerdictTests(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.TemporaryDirectory()
@@ -680,6 +822,40 @@ class VerdictTests(unittest.TestCase):
         Image.new("RGB", (64, 64), (90, 90, 200)).save(blank)
         self.assertEqual(verdicts.judge_picture(blank)["verdict"], "fail")
 
+    def test_mottled_flat_field_fails(self):
+        """Issue #467: a model that draws nothing returns the background
+        colour with VAE mottling over it — varied enough to clear the
+        blank line (the real field's brightness std measured 2.74 against
+        the 2.0 floor, and the run passed) while holding no subject at
+        all. The flat-colour line is what catches it: almost every pixel
+        sits at the one most common colour."""
+        import numpy as np
+
+        rng = np.random.default_rng(467)
+        arr = np.zeros((256, 256, 3), dtype=np.int64)
+        arr[..., 0] = 233
+        arr[..., 2] = 184
+        arr += rng.normal(0, 7, arr.shape).round().astype(np.int64)
+        path = self.dir / "field.png"
+        Image.fromarray(np.clip(arr, 0, 255).astype("uint8"), "RGB").save(path)
+        stats = verdicts.picture_stats(path)
+        self.assertGreater(stats["brightness_std"], verdicts.BLANK_STD, stats)
+        self.assertLess(stats["elsewhere_share"], verdicts.FLAT_MIN_ELSEWHERE, stats)
+        got = verdicts.judge_picture(path)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("flat colour" in p for p in got["problems"]), got["problems"])
+
+    def test_small_subject_on_a_plain_ground_passes(self):
+        """The flat-colour line must not eat a real drawing for being
+        mostly background: a subject covering a small share of the frame
+        on a plain ground is still a picture of something."""
+        path = self.dir / "subject.png"
+        im = Image.new("RGB", (256, 256), (233, 0, 184))
+        ImageDraw.Draw(im).ellipse([108, 88, 148, 168], fill=(189, 24, 24))
+        im.save(path)
+        got = verdicts.judge_picture(path)
+        self.assertEqual(got["verdict"], "pass", got)
+
     def test_missing_and_undecodable_fail(self):
         self.assertEqual(verdicts.judge_picture(self.dir / "nope.png")["verdict"], "fail")
         bad = self.dir / "bad.png"
@@ -705,6 +881,62 @@ class VerdictTests(unittest.TestCase):
         Image.open(made["silhouette"]).convert("RGB").save(same)
         self.assertEqual(verdicts.judge_guide(made["guide"], same)["verdict"], "pass")
         self.assertEqual(verdicts.judge_guide(made["guide"], made["card"])["verdict"], "fail")
+
+    def test_guide_colour_waiver(self):
+        """A silhouette redraw is near-grayscale by nature: judged with
+        colour expected, the guide fixture's own drawing fails the
+        saturation floor even though it keeps its guide perfectly; with
+        the declared waiver (color=False) the same drawing passes on the
+        guide check alone (issue #463)."""
+        made = fixtures.build(self.dir / "fx")
+        drawing = self.dir / "drawing.png"
+        Image.open(made["guide"]).save(drawing)
+        got = verdicts.judge_guide(made["guide"], drawing)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("grayscale" in p for p in got["problems"]), got["problems"])
+        waived = verdicts.judge_guide(made["guide"], drawing, color=False)
+        self.assertEqual(waived["verdict"], "pass", waived)
+
+    def test_material_verdicts(self):
+        """The completeness check is about the set, not the order the run
+        saved its maps in: the full set passes in any order, and a set
+        missing a role still fails. (The regression for issue #461: the
+        sorted roles were compared against the unsorted want list, so a
+        complete set failed while the problem printed the two lists as
+        identical.)"""
+        w, h = 24, 16
+        alpha = Image.new("L", (w, h), 255)
+        ImageDraw.Draw(alpha).rectangle([w // 2, 0, w, h], fill=128)
+
+        def save(name, size, rgb):
+            im = Image.new("RGBA", size, rgb + (255,))
+            if size == (w, h):
+                im.putalpha(alpha)
+            path = self.dir / name
+            im.save(path)
+            return path
+
+        before = save("before.png", (w, h), (200, 120, 60))
+        maps = {role: save(f"{role}.png", (w, h), (100, 100, 100))
+                for role in ("height", "roughness", "emissive")}
+        lit = Image.new("RGBA", (w * 3 + 8, h), (0, 0, 0, 255))
+        draw = ImageDraw.Draw(lit)
+        for x in range(lit.width):
+            v = 20 + (200 * x) // lit.width
+            draw.line([(x, 0), (x, h)], fill=(v, v, v, 255))
+        lit_path = self.dir / "lit.png"
+        lit.save(lit_path)
+        maps["lit"] = lit_path
+        order = ["height", "roughness", "emissive", "lit"]
+        got = verdicts.judge_material(before, [maps[r] for r in order], order)
+        self.assertEqual(got["verdict"], "pass", got)
+        shuffled = ["lit", "emissive", "height", "roughness"]
+        got = verdicts.judge_material(before, [maps[r] for r in shuffled], shuffled)
+        self.assertEqual(got["verdict"], "pass", got)
+        short = ["height", "roughness", "emissive"]
+        got = verdicts.judge_material(before, [maps[r] for r in short], short)
+        self.assertEqual(got["verdict"], "fail")
+        self.assertTrue(any("full set" in p for p in got["problems"]), got["problems"])
 
     def test_mesh_verdicts(self):
         made = fixtures.build(self.dir / "fx")
@@ -1485,7 +1717,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly three times since, deliberately, and
+    The pins have moved exactly four times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -1509,7 +1741,28 @@ class TerritoryCaseTests(unittest.TestCase):
     owed the re-run that proves the fix. The old value is kept below
     as PRE_464_ACTION_FINGERPRINTS so that read is pinned too.
 
-    The third move is every case's, workflow cases included (issues
+    The third move is the same fix on the one other case that carried
+    the defect: action:cutout (issue #472). Its declaration lost the
+    identical setup — generate a still on the body step, approve it as
+    front — which could never run for the same reason: setups run
+    after the walk, and the walk finishes the body step on its way to
+    the animation step. There the 409 stayed latent rather than
+    observed: the case records an earlier walk finding on its way in,
+    so its runs never reached the setup; i2v's live failure
+    demonstrates the mechanism, and the code path proves the rest. The
+    _cutout handler reads the subject's approved still — front first,
+    then side, then back, then any still — which the walk already
+    leaves behind (its _make_mesh approves the front still before the
+    body step can finish), so the setup was redundant as well as
+    conflicting. Only cutout's fingerprint moved; the entry the laptop
+    holds under the old one reads stale and is owed the re-run that
+    proves the fix. The old value is kept below as
+    PRE_472_ACTION_FINGERPRINTS so that read is pinned too. With this
+    fix, derivation itself refuses an action case whose setup names a
+    step other than the case's own, so a fourth move of this kind
+    cannot be written.
+
+    The fourth move is every case's, workflow cases included (issues
     #458/#459/#460): the judge joined the fingerprint. A case judged
     by a different judge is a different test of the same run, and the
     fingerprint had never carried it — so the three cases that gained
@@ -1595,7 +1848,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:preview': '83b9c2c82fcdc6c4',
         'action:smooth': '7521b86cd81075fe',
         'action:flatanim': 'e6263b64825c8627',
-        'action:cutout': '332fcc2c16cf0ff8',
+        'action:cutout': 'c81097ae8685a431',
         'action:i2v': '5c37927ba2d541d8',
         'action:pixel': '4217432b950d1b38',
         'action:frame': '3024faea9411eb7e',
@@ -1612,8 +1865,10 @@ class TerritoryCaseTests(unittest.TestCase):
     }
 
     # The current fingerprint of every action case, re-recorded from
-    # the derivation after the judge joined the fingerprint: an entry
-    # the laptop records under one of these reads fresh.
+    # the derivation after the judge joined the fingerprint (and
+    # re-recorded once more on the merged tree when this branch took
+    # in the main that had moved action:cutout's inputs again under
+    # it): an entry the laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
@@ -1625,7 +1880,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:preview': 'e9bf99d7ea18bf7c',
         'action:smooth': '9728f68bfe60baf8',
         'action:flatanim': '7c8435777259ec7f',
-        'action:cutout': '5d4b0c8f54be1d5e',
+        'action:cutout': 'f88f5e0023ea2c5c',
         'action:i2v': '9a048272f0793abc',
         'action:pixel': '917a783d32816f01',
         'action:frame': 'ae53be365f4768e8',
@@ -1647,6 +1902,16 @@ class TerritoryCaseTests(unittest.TestCase):
     # owed the re-run that proves the fix (see the class docstring).
     PRE_464_ACTION_FINGERPRINTS = {
         'action:i2v': '6dc55a25b9d434ee',
+    }
+
+    # The fingerprint action:cutout carried until the #472 fix removed
+    # its self-conflicting setup — the same defect as i2v's #464, there
+    # latent behind the walk finding the case records on its way in:
+    # an entry the laptop recorded under it reads stale under the new
+    # derivation and is owed the re-run that proves the fix (see the
+    # class docstring).
+    PRE_472_ACTION_FINGERPRINTS = {
+        'action:cutout': '332fcc2c16cf0ff8',
     }
 
     def setUp(self):
@@ -1767,7 +2032,7 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(cov["cases"]["action:tile"], "stale")
 
     def test_entries_recorded_before_the_judge_move_read_stale(self):
-        """The same designed read for the third move: entries recorded
+        """The same designed read for the fourth move: entries recorded
         under pre-judge fingerprints read stale under the new
         derivation — including action:generate's and action:tile's,
         whose judges never changed. The judge component is part of
@@ -1799,6 +2064,21 @@ class TerritoryCaseTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:i2v"], "stale")
 
+    def test_the_cutout_entry_recorded_before_the_472_fix_reads_stale(self):
+        """The same designed read for cutout's move: the laptop's
+        action:cutout entry — the walk finding its runs record on
+        their way in, under the declaration whose setup could never
+        have run — was recorded under the pre-#472 fingerprint, so
+        under the new derivation it reads stale and the case is owed
+        the re-run that proves the fix, rather than the old state
+        standing."""
+        old = self.PRE_472_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:cutout": self._entry(old["action:cutout"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:cutout"], "stale")
+
     def test_territory_rows_carry_notes_and_flags(self):
         notes_doc = {"schema": "dd.smoke-notes/1", "cases": {self.PIECE_ID: [
             {"id": "n1", "at": "2026-12-07T01:00:00-06:00", "by": None,
@@ -1826,6 +2106,29 @@ class TerritoryCaseTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 cases_mod.derive_cases()
         self.assertIn(self.PIECE_ID, str(caught.exception))
+
+    def test_a_setup_on_another_step_is_refused(self):
+        """A setup naming a step other than the case's own can never
+        run: setups run after the walk to the case's own step, and the
+        walk finishes every earlier step, so the setup's job would be
+        refused by the step lock — the self-conflict #464 fixed in i2v
+        and #472 in cutout. Derivation refuses the declaration, naming
+        the case and both steps, instead of the case failing 200+
+        seconds into a live run. The declaration below is cutout's old
+        shape, restored for the refusal."""
+        from unittest import mock
+        decls = {"workflows": {}, "actions": [
+            {"action": "cutout", "type": "character", "step": "animation",
+             "args": {"parts": "back arm, torso, head, front arm"},
+             "setup": [{"run": "generate", "step": "body",
+                        "args": {"count": 1}, "approve": "front"}]},
+        ]}
+        with mock.patch.object(cases_mod, "declarations", return_value=decls):
+            with self.assertRaises(ValueError) as caught:
+                cases_mod.derive_cases()
+        self.assertIn("action:cutout", str(caught.exception))
+        self.assertIn("body", str(caught.exception))
+        self.assertIn("animation", str(caught.exception))
 
 
 class CaselessWaveTests(unittest.TestCase):
@@ -1897,6 +2200,16 @@ class CaselessWaveTests(unittest.TestCase):
         for action in ("animate", "keyframes", "sheet"):
             self.assertFalse(self.by_id[f"action:{action}"].color, action)
         self.assertTrue(self.by_id["action:generate"].color)
+
+    def test_guide_redraw_waives_the_colour_floor(self):
+        """A guide redraw's correct output is a silhouette-style drawing —
+        near-grayscale by nature (measured: the passing run's mean
+        saturation was 0.006, under the 0.05 floor) — so both guide-redraw
+        cases declare the same waiver the animation family declares,
+        while the frames strip, a coloured drawing, keeps the floor."""
+        self.assertFalse(self.by_id["workflow:guide-redraw"].color)
+        self.assertFalse(self.by_id["action:guide-redraw"].color)
+        self.assertTrue(self.by_id["workflow:frames-2d"].color)
 
     def test_preview_run_is_a_declared_disposition(self):
         case = self.by_id["action:preview-run"]
@@ -2780,19 +3093,35 @@ class RunnerFakeTests(unittest.TestCase):
         ids = ("action:generate@decoration/art", "action:generate@projectile/art",
                "action:generate@resource/art", "action:generate@ui/art",
                "action:generate@biome/art")
-        # One call per case, the watch's shape: a call shares one
-        # scratch game, and every generate case names its subject
-        # "Smoke generate", so two in one call would collide on the
-        # name (a pre-existing runner limitation, not these cases').
+        # All five in one call, a sweep's shape: a call shares one
+        # scratch game, and the runner names each case's subject for
+        # the case (issue #469), so same-action cases no longer
+        # collide on the name.
+        outcome = self._run(*ids)
+        rows = {r["case"]: r for r in outcome["results"]}
         for cid in ids:
-            row = self._run(cid)["results"][0]
-            self.assertEqual(row["verdict"], "pass", row)
+            self.assertEqual(rows[cid]["verdict"], "pass", rows[cid])
         doc = ledger_mod.load(self.ledger_file)
         for cid in ids:
             self.assertEqual(doc["cases"][cid]["verdict"], "pass", cid)
         self.assertNotIn("action:generate", doc["cases"])
         entry = doc["cases"]["action:generate@decoration/art"]
         self.assertIn("barrel", entry["request"]["prompt"])
+
+    def test_same_action_cases_share_one_call(self):
+        """Two cases for one action in ONE run_cases call (issue #469):
+        the action's own case and its piece territory case. A call
+        shares one scratch game, and the runner used to name every
+        action case's subject "Smoke <action>", so the second case's
+        subject creation was refused as a duplicate and that case
+        failed. Both now run and ledger under their own ids."""
+        outcome = self._run("action:generate", "action:generate@customization/piece")
+        rows = {r["case"]: r for r in outcome["results"]}
+        for cid in ("action:generate", "action:generate@customization/piece"):
+            self.assertEqual(rows[cid]["verdict"], "pass", rows[cid])
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertEqual(doc["cases"]["action:generate"]["verdict"], "pass")
+        self.assertEqual(doc["cases"]["action:generate@customization/piece"]["verdict"], "pass")
 
     def test_edit_case_records_the_card_it_was_given(self):
         outcome = self._run("workflow:qwen-int8-edit")
@@ -3158,6 +3487,24 @@ class RunnerFakeTests(unittest.TestCase):
             self.assertIn("the body job ended failed", text, row)
             self.assertNotIn("no step called", text, row)
             self.assertNotIn("is not an action on", text, row)
+
+    def test_a_failed_jobs_reason_reaches_the_case_entry(self):
+        """Issue #462's planted failure: the body build the animation
+        walk crosses fails against the fake (its meshes cannot pass
+        the body gates), and the case entry must carry the job's own
+        reason — the words the build itself gave — not the bare
+        'no reason given' the sweep recorded when the reason still
+        died with the job record in the scratch game."""
+        outcome = self._run("action:animate")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        text = " ".join(row.get("problems") or [])
+        self.assertIn("the body job ended failed: ", text, row)
+        self.assertNotIn("no reason given", text, row)
+        reason = text.split("the body job ended failed: ", 1)[1].strip()
+        self.assertTrue(reason, row)
+        entry = ledger_mod.load(self.ledger_file)["cases"]["action:animate"]
+        self.assertIn(reason, " ".join(entry.get("problems") or []), entry)
 
     def test_export_case_passes(self):
         """The walk finishes the item's earlier steps — the export's own
@@ -4465,6 +4812,38 @@ class ReviewTests(unittest.TestCase):
         entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
         self.assertEqual(entry["review"]["outcome"], "fail")
 
+    def test_a_review_that_cannot_run_is_recorded_on_the_entry(self):
+        """Issue #466: a review whose making fails — here the drawn
+        sound's ffmpeg step, planted with the laptop's own error —
+        leaves the failure on the case entry (the review was
+        attempted, it failed, and why) instead of only in the log,
+        while the case stays owed; a later review that runs clears
+        the record by replacing it with itself."""
+        from unittest import mock
+
+        from depthdriver.clip import ClipError
+
+        case = self.cases["workflow:stable-audio-3"]
+        self._record(case.id, artifacts="sound")
+        planted = ClipError("ffmpeg failed: Error opening output files: No such file or directory")
+        with mock.patch.object(media_mod, "audio_picture", side_effect=planted):
+            outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "error")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertNotIn("review", entry, entry)
+        failure = entry.get("review_error") or {}
+        self.assertEqual(failure.get("fingerprint"), entry["fingerprint"], entry)
+        self.assertIn("Error opening output files",
+                      " ".join(failure.get("problems") or []), entry)
+        # the record is a trace, not a verdict: the case stays owed
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+        # and a review that does run supersedes the failure record
+        outcome = self._reviews(case.id, ask=lambda p, t: self.ALL_YES)
+        self.assertEqual(outcome["results"][0]["outcome"], "pass")
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        self.assertEqual(entry["review"]["outcome"], "pass")
+        self.assertNotIn("review_error", entry, entry)
+
     def test_one_flag_per_failed_review(self):
         case = self.cases["workflow:qwen-int8"]
         entry = self._record(case.id)
@@ -4651,6 +5030,66 @@ class MediaTests(unittest.TestCase):
             self.assertTrue(path.is_file())
             self.assertIn("seconds into the clip", caption)
         self.assertIn("0.0 seconds", frames[0][1])
+
+    def test_the_sound_conversion_is_written_to_a_temp_folder(self):
+        """Issue #466: the sound conversion's ffmpeg output lands in a
+        system temp folder — ffmpeg's writes into the review's own
+        tree are what failed on the laptop — and the samples are read
+        back from there."""
+        import tempfile as tempfile_mod
+        from unittest import mock
+
+        from depthdriver import clip as clip_mod
+
+        seen = {}
+
+        def fake_run(args):
+            target = Path(args[-1])
+            seen["target"] = target
+            _tone_wav(target)
+
+        with mock.patch.object(clip_mod, "have_ffmpeg", return_value=True), \
+                mock.patch.object(clip_mod, "run", side_effect=fake_run):
+            samples, rate = media_mod.decode_audio(_tone_wav(self.base / "tone.wav"))
+        self.assertGreater(len(samples), 0)
+        self.assertEqual(rate, 22050)
+        target = seen["target"]
+        self.assertIn("dd-smoke-sound-", target.parent.name)
+        self.assertIn(Path(tempfile_mod.gettempdir()), target.parents)
+        self.assertFalse(target.exists())  # the temp folder is cleaned up
+
+    def test_video_frames_are_copied_out_of_the_temp_stage(self):
+        """Issue #466: ffmpeg extracts the frames into a temp folder
+        and Python copies the picked ones into the caller's folder —
+        the returned files live there, not in the stage that is about
+        to be cleaned up."""
+        from unittest import mock
+
+        from depthdriver import clip as clip_mod
+        from depthdriver.clip import edit as clip_edit
+
+        clip = self.base / "clip.mp4"
+        clip.write_bytes(b"\x00" * 64)
+        staged = {}
+
+        def fake_frames(src, out_dir, every=0.0):
+            staged["dir"] = Path(out_dir)
+            names = []
+            for n in range(3):
+                p = Path(out_dir) / f"frame-{n:04d}.png"
+                Image.new("RGB", (32, 32), (40 + n * 60, 0, 0)).save(p)
+                names.append(p.name)
+            return names
+
+        with mock.patch.object(clip_mod, "probe", return_value={"format": {"duration": 1.0}}), \
+                mock.patch.object(clip_edit, "frames", side_effect=fake_frames):
+            frames = media_mod.video_frames(clip, self.base / "frames")
+        self.assertTrue(frames)
+        self.assertNotEqual(staged["dir"], self.base / "frames")
+        self.assertIn("dd-smoke-frames-", staged["dir"].name)
+        for path, _caption in frames:
+            self.assertEqual(path.parent, self.base / "frames")
+            self.assertTrue(path.is_file())
 
 
 if __name__ == "__main__":

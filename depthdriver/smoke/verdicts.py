@@ -29,6 +29,18 @@ VERDICTS = JUDGED + ("interrupted", "blocked", "skipped")
 SATURATION_FLOOR = 0.05
 # A picture whose brightness barely varies is blank, whatever its colour.
 BLANK_STD = 2.0
+# A picture can clear the brightness line and still be an empty field: a
+# model that draws nothing returns the background colour with a whisper of
+# VAE mottling over it, and the mottling alone can push brightness_std past
+# BLANK_STD (issue #467's empty magenta field measured 2.74 and passed).
+# The second line is about content, not variation: if fewer than this share
+# of a picture's pixels differ from its single most common colour by more
+# than FLAT_TOLERANCE on any channel, nothing was drawn on the field.
+# Measured on #467's evidence: empty fields put 0.3–1.1% of their pixels
+# elsewhere; the most background-heavy real generation measured (a figure
+# and flat shapes on magenta) still put 16.6% elsewhere.
+FLAT_TOLERANCE = 32
+FLAT_MIN_ELSEWHERE = 0.02
 
 PICTURE_NOT_PROVEN = [
     "Whether the picture looks right, reads at game size, or matches the subject it was meant to be.",
@@ -150,17 +162,28 @@ def picture_stats(path: Path) -> dict:
     from depthdriver.imaging.color import hsv
 
     _h, sat, val = hsv(rgb)
+    # The most common colour, and the share of pixels that differ from it
+    # by more than FLAT_TOLERANCE on some channel — the "anything was
+    # actually drawn" measure the flat-field check in judge_picture reads.
+    flat = rgb.reshape(-1, 3).astype(np.int64)
+    packed = (flat[:, 0] << 16) | (flat[:, 1] << 8) | flat[:, 2]
+    _vals, counts = np.unique(packed, return_counts=True)
+    top = int(_vals[counts.argmax()])
+    modal = np.array([(top >> 16) & 255, (top >> 8) & 255, top & 255])
+    elsewhere = float((np.abs(flat - modal).max(axis=1) > FLAT_TOLERANCE).mean())
     return {"width": size[0], "height": size[1],
             "saturation": round(float(sat.mean()), 4),
-            "brightness_std": round(float(val.std() * 255.0), 2)}
+            "brightness_std": round(float(val.std() * 255.0), 2),
+            "elsewhere_share": round(elsewhere, 4)}
 
 
 def judge_picture(path: Path, *, expect_size: tuple[int, int] | None = None, color: bool = True,
                   declared=PICTURE_NOT_PROVEN) -> dict:
-    """The picture checks: exists, decodes, the size asked for, not blank, and —
-    when colour is expected — not grayscale. The grayscale line is the founding
-    example: a seamless decode once cropped the channel axis away and every
-    tile came out at saturation 0.000 while every other check passed."""
+    """The picture checks: exists, decodes, the size asked for, not blank, not
+    one flat colour, and — when colour is expected — not grayscale. The
+    grayscale line is the founding example: a seamless decode once cropped
+    the channel axis away and every tile came out at saturation 0.000 while
+    every other check passed."""
     if not Path(path).is_file():
         return _out("fail", {}, [f"no picture was saved at {Path(path).name}"], declared)
     try:
@@ -172,6 +195,9 @@ def judge_picture(path: Path, *, expect_size: tuple[int, int] | None = None, col
         problems.append(f"the picture is {stats['width']}x{stats['height']}, but {expect_size[0]}x{expect_size[1]} was asked for")
     if stats["brightness_std"] < BLANK_STD:
         problems.append("the picture is blank (its brightness barely varies)")
+    if stats["elsewhere_share"] < FLAT_MIN_ELSEWHERE:
+        problems.append(f"the picture is one flat colour (only {stats['elsewhere_share']:.1%} of its "
+                        "pixels differ from its most common colour) — nothing was drawn on the field")
     if color and stats["saturation"] < SATURATION_FLOOR:
         problems.append(f"the picture is grayscale (mean saturation {stats['saturation']:.3f}, under the {SATURATION_FLOOR} floor) "
                         "— colour was expected, so something in the path dropped the colour channels")
@@ -521,10 +547,14 @@ def judge_tile(path: Path, *, expect_size: tuple[int, int] | None = None) -> dic
     return result
 
 
-def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int] | None = None) -> dict:
+def judge_guide(guide_path: Path, out_path: Path, *, expect_size: tuple[int, int] | None = None,
+                color: bool = True) -> dict:
     """A guide redraw: the picture checks plus the guide checker against the
-    guide the run was given. Keeping the guide is the workflow's whole job."""
-    result = judge_picture(out_path, expect_size=expect_size, declared=GUIDE_NOT_PROVEN)
+    guide the run was given. Keeping the guide is the workflow's whole job.
+    A case may waive the colour floor (color=False, declared in
+    catalog/smoke.yaml): a correct redraw is a silhouette-style drawing,
+    near-grayscale by nature (issue #463)."""
+    result = judge_picture(out_path, expect_size=expect_size, color=color, declared=GUIDE_NOT_PROVEN)
     if result["verdict"] == "fail":
         return result
     from depthdriver.imaging.guidecheck import check_guide
@@ -967,7 +997,12 @@ def judge_material(before: Path, kept: list, roles: list) -> dict:
         return _out("fail", {}, [f"the input is not a readable picture ({exc})"], MATERIAL_NOT_PROVEN)
     want = ["height", "roughness", "emissive", "lit"]
     problems = []
-    if sorted(r for r in roles if r) != want:
+    # Completeness is a question about the set, not the order the run
+    # saved its maps in, so both sides are sorted before they are
+    # compared. Comparing the sorted roles against the unsorted `want`
+    # failed every complete set while printing the two lists as
+    # identical (issue #461).
+    if sorted(r for r in roles if r) != sorted(want):
         problems.append(f"the set's roles read {roles} — the full set is {want}")
     measurements = {"width": int(barr.shape[1]), "height": int(barr.shape[0])}
     by_role = dict(zip(roles, kept))
@@ -1198,8 +1233,51 @@ def judge_preview(before: Path | None, after: Path | None, out: Path) -> dict:
     return _out("pass", measurements, [], PREVIEW_NOT_PROVEN)
 
 
+GRID_NOT_PROVEN = ["Whether the resulting layout is good art — the check proves the "
+                   "transformation itself, cell for cell, not that the rules make "
+                   "layouts a person would want."]
+
+
+def judge_grid(got, expect, *, planted=None) -> dict:
+    """Exact grid equality, for the op cases: the layout bricks and the
+    marching-squares dressing are deterministic from their recorded seed,
+    so the honest bar is cell for cell against the grid the case's
+    definition records — no tolerance, no sampling. A mismatch names the
+    differing cells in plain words, first few by coordinate, so a failure
+    reads as a finding about the rules, not a score."""
+    measurements: dict = {}
+    if planted is not None:
+        measurements["cells"] = sum(len(row) for row in planted)
+        measurements["changed"] = sum(1 for y, row in enumerate(planted)
+                                      for x, cell in enumerate(row)
+                                      if got is not None and y < len(got)
+                                      and x < len(got[y]) and got[y][x] != cell)
+    if got is None:
+        return _out("fail", measurements, ["the op returned no grid"], GRID_NOT_PROVEN)
+    got = [list(row) for row in got]
+    expect = [list(row) for row in expect]
+    if len(got) != len(expect) or any(len(g) != len(e) for g, e in zip(got, expect)):
+        return _out("fail", measurements,
+                    [f"the grid came back {len(got[0]) if got else 0}x{len(got)}, "
+                     f"not the {len(expect[0])}x{len(expect)} the case planted"],
+                    GRID_NOT_PROVEN)
+    differing = [(x, y, got[y][x], expect[y][x])
+                 for y in range(len(expect)) for x in range(len(expect[0]))
+                 if got[y][x] != expect[y][x]]
+    measurements["differing"] = len(differing)
+    if not differing:
+        return _out("pass", measurements, [], GRID_NOT_PROVEN)
+    named = ", ".join(f"({x}, {y}) is {g}, expected {e}" for x, y, g, e in differing[:6])
+    more = f", and {len(differing) - 6} more" if len(differing) > 6 else ""
+    return _out("fail", measurements,
+                [f"{len(differing)} cell{'s' if len(differing) != 1 else ''} differ "
+                 f"from the expected grid: {named}{more}"],
+                GRID_NOT_PROVEN)
+
+
 JUDGES = {"picture": judge_picture, "tile": judge_tile, "guide": judge_guide,
           "anim": judge_anim, "mesh": judge_mesh, "inpaint": judge_inpaint,
           "wangmask": judge_wangmask, "downsheet": judge_sheet,
-          "review": judge_review, "audio": judge_audio, "card": judge_card}
+          "review": judge_review, "audio": judge_audio, "card": judge_card,
+          "grid": judge_grid}
 GENERIC_NOT_PROVEN = [GENERIC]

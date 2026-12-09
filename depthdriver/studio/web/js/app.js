@@ -5,7 +5,7 @@ import * as notify from "./notify.js";
 import { get, post } from "./api.js";
 import { app, loadInfo } from "./state.js";
 import { closeSheet, errorBox, h } from "./ui.js";
-import { buildPage, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
+import { attentionCount, buildPage, catalogue, coverage, home, newSubject, scenarioDoor, typeList } from "./views_home.js";
 import { verify } from "./views_verify.js";
 import { smoke } from "./views_smoke.js";
 import { bench } from "./views_bench.js";
@@ -21,6 +21,7 @@ const toHome = () => { location.replace("#/"); return { title: "" }; };
 
 const ROUTES = [
   [/^\/$/, home],
+  [/^\/start$/, catalogue],
   [/^\/type\/([\w-]+)$/, typeList],
   [/^\/new\/([\w-]+)$/, newSubject],
   [/^\/scenarios$/, scenarioDoor],
@@ -90,7 +91,7 @@ async function render() {
   // Back exists only inside a section's drill-down (design §5.1): section
   // landings have no back button — the bar and the menu are how you leave.
   const drill = path.startsWith("/s/") || path.startsWith("/type/") || path.startsWith("/new/")
-    || path === "/scenarios" || path.startsWith("/job/");
+    || path === "/scenarios" || path === "/start" || path.startsWith("/job/");
   back.hidden = !drill;
   if (path === "/jobs") unacked.clear();
   if (path.startsWith("/job/")) unacked.delete(path.slice(5));
@@ -219,11 +220,14 @@ function badges() {
   } else {
     pill.hidden = true;
   }
-  const tp = document.getElementById("tab-pending");
-  const pending = (app.subjects || []).reduce((n, s) => n + (s.pending || 0), 0);
-  tp.hidden = !pending; tp.textContent = pending;
-  const rp = document.getElementById("rail-pending");
-  if (rp) { rp.hidden = !pending; rp.textContent = pending; }
+  // The Home count is the attention list's length — the same computation
+  // Home renders (§7.1), never a second accounting of waiting pictures.
+  attentionCount().then((n) => {
+    const tp = document.getElementById("tab-pending");
+    tp.hidden = !n; tp.textContent = n;
+    const rp = document.getElementById("rail-pending");
+    if (rp) { rp.hidden = !n; rp.textContent = n; }
+  });
 }
 
 // The studio PIN (host file [studio].pin). Asked once per phone; the server keeps a cookie.

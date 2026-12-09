@@ -300,7 +300,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
     if case.judge == "card":
         return done(verdicts.judge_card(out, expect=spec.get("expect")), [out])
     if case.judge == "guide":
-        return done(verdicts.judge_guide(fixture_paths["guide"], out), [out])
+        return done(verdicts.judge_guide(fixture_paths["guide"], out, color=case.color), [out])
     if case.judge == "denoise":
         return done(verdicts.judge_denoise(images[0], out), [out])
     if case.judge == "inpaint":
@@ -331,7 +331,7 @@ def _run_workflow_case(case, game, client, fixture_paths: dict, out_root: Path,
                          "problems": [], "notProven": ["Whether the clip's motion is smooth, well timed or holds together between sampled moments — no machine check judges video; the VL review that follows sees still frames sampled to span the movement, never the motion itself, and hears no sound."]}, made)
         return done({"verdict": "fail", "measurements": {}, "problems": ["the run saved no video file"],
                      "notProven": []}, [])
-    return done(verdicts.judge_picture(out, expect_size=spec["size"]), [out])
+    return done(verdicts.judge_picture(out, expect_size=spec["size"], color=case.color), [out])
 
 
 # ---- action cases (through the studio API, the way a person drives it) ---------------
@@ -635,8 +635,57 @@ def _action_verdict(case, studio: _Studio, result: dict,
             return {"verdict": "fail", "measurements": {},
                     "problems": ["the case fed no guide to judge the drawing against"],
                     "notProven": []}, kept
-        return verdicts.judge_guide(source, first), kept
+        return verdicts.judge_guide(source, first, color=case.color), kept
     return verdicts.judge_picture(first, color=case.color), kept
+
+
+def _run_op_case(case, game, out_root: Path) -> tuple[dict, list[Path]]:
+    """One op case: the op run in-process over the case's planted grid.
+    An op is programmatic — no ComfyUI job, no model — so its run is the
+    registry call itself, fed the planted grid as a one-pixel-per-cell
+    picture (white cells filled, the ops' own reading of a region map)
+    and judged by exact grid equality. The kept outputs are the op's own
+    output picture and, for marching-squares, the wang TileSet file the
+    dressed grid feeds."""
+    from depthdriver.imaging import marching, rewrite
+    from depthdriver.ops import chains as ops_chains
+    from depthdriver.ops.core import Context, builtin_ops
+
+    spec = case.run
+    op = builtin_ops()[spec["op"]]
+    planted = spec["planted"]
+    picture = rewrite.grid_to_picture(planted, first=(24, 24, 28),
+                                      second=(255, 255, 255), cell=1)
+    result = ops_chains.run_op(op, [picture], Context.for_game(game), dict(spec["settings"]))
+    data = result.data or {}
+    got = data.get("grid")
+    folder = out_root / artifacts_mod.case_key(case.id)
+    folder.mkdir(parents=True, exist_ok=True)
+    kept: list[Path] = []
+    if result.items:
+        out_path = folder / "result.png"
+        result.items[0].save(out_path)
+        kept.append(out_path)
+    verdict = verdicts.judge_grid(got, spec["expect"], planted=planted)
+    if spec["op"] == "layout-rules":
+        # The brick's own report rides in the measurements: how much the
+        # run changed, and for the composed cleanup brick each stage's
+        # share of it by brick name — a stage that stopped working is
+        # visible in the record, not hidden inside a changed total.
+        verdict["measurements"]["report_changed"] = data.get("changed")
+        stages = {p["brick"]: p["changed"] for p in data.get("passes") or [] if "brick" in p}
+        if stages:
+            verdict["measurements"]["stages"] = stages
+    if spec["op"] == "marching-squares" and got is not None:
+        text = marching.tileset_for(got, "res://smoke/marching-tileset.png", 32,
+                                    "first", "second")
+        ts_path = folder / "tileset.tres"
+        ts_path.write_text(text, encoding="utf-8")
+        kept.append(ts_path)
+        verdict["measurements"]["tileset_tiles"] = text.count("/0 = 0")
+    verdict["request"] = {"op": spec["op"], "brick": spec["brick"], "grid": spec["grid"],
+                          "seed": spec["seed"], "settings": dict(spec["settings"])}
+    return verdict, kept
 
 
 def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, list[Path], list]:
@@ -692,7 +741,18 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
                 models.pop(kind, None)
         restores.append(_restore_model)
     try:
+        # The subject's name carries the case's identity, not just its
+        # action: one run_cases call shares one scratch game, so two
+        # cases for the same action — the action's own case and a
+        # territory case, or two territory cases — would both be
+        # "Smoke <action>" and the second subject creation would be
+        # refused as a duplicate (issue #469). A territory case's id
+        # names its type/step, and case ids are unique by construction
+        # (derive_cases refuses a shared id), so a name built with the
+        # same parts is unique per case too.
         name = f"Smoke {spec['action']}"
+        if "@" in case.id:
+            name += f" ({spec['type']}/{spec['step']})"
         doc = studio.call("POST", "/subjects", {"type": spec["type"], "name": name})["subject"]
         sid = doc["id"]
         if spec.get("reference"):
@@ -818,7 +878,11 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
             continue
         progress(f"run  {case.id} — {case.label}")
         poll = _VramPoll(client)
-        poll.start()
+        if case.kind != "op":
+            # An op case loads no model: the card's ambient usage while it
+            # runs would be recorded as the case's own peak, which it is
+            # not — its entry honestly records the peak as unknown.
+            poll.start()
         started = time.time()
         outputs: list[Path] = []
         inputs = None
@@ -828,6 +892,8 @@ def run_cases(selected: list, *, client=None, ledger_file: Path | None = None,
                     studio = _Studio(game, client)
                 studio.cancelled = cancelled
                 verdict, outputs, inputs = _run_action_case(case, studio, fixture_paths)
+            elif case.kind == "op":
+                verdict, outputs = _run_op_case(case, game, game.wip / "gen")
             else:
                 # A workflow case's inputs are known before it runs — the
                 # fixture files its definition feeds, and the very files

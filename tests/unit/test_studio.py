@@ -1705,6 +1705,35 @@ class Guards(unittest.TestCase):
         stills = [s for s in w.subject("hero")["stills"] if s.get("step") == "animation"]
         self.assertEqual(len(stills), 3)
 
+    def test_keyframes_never_picks_the_sheet(self):
+        # Issue #465: render_clip leaves the packed down-sheet.png in the clip
+        # folder beside the frames. The keyframes run must not read it as a
+        # frame: no pick may be the sheet itself.
+        from PIL import Image
+
+        from depthdriver.drivers import finish
+
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        folder = self._clip_frames(api, "walk")
+        frames = []
+        for i in range(4):
+            with Image.open(folder / f"down-{i:02d}.png") as im:
+                frames.append(im.convert("RGBA"))
+        sheet, _spec = finish.strip(frames)
+        sheet.save(folder / "down-sheet.png")
+        job = w.run("hero", "keyframes", "animation", {"clip": "walk"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(w.bad, [])
+        self.assertEqual(len(job["result"]["added"]), 3)
+        self.assertTrue(all(0 <= i < 4 for i in job["result"]["picked"]), job)
+        sheet_bytes = (folder / "down-sheet.png").read_bytes()
+        for row in job["result"]["added"]:
+            self.assertNotEqual((self.root / row["path"]).read_bytes(), sheet_bytes, job)
+            with Image.open(self.root / row["path"]) as im:
+                self.assertEqual(im.size, (64, 64), job)
+
     def test_keyframes_refuses_without_frames(self):
         api = make_api(self.game, False)
         w = Walk(api, "real")
@@ -1770,6 +1799,44 @@ class Guards(unittest.TestCase):
         self.assertEqual(job["result"]["frames"]["walk"]["count"], 4)
         self.assertTrue((self.root / job["result"]["sheets"]["walk"]).is_file(), job)
         self.assertEqual(len(job["result"]["added"]), 1)
+
+    def test_sheet_packs_the_frames_not_the_facing_strip(self):
+        # The clip folder render_clip and flatanim write holds the frames
+        # AND the facing's packed strip (down-sheet.png) side by side. The
+        # sheet action must pack the frames only: when the strip was taken
+        # for a frame, its width set the packer's cell and the sheet came
+        # out as one irregular strip — the real frames spread at the
+        # strip's pitch, the strip itself embedded as the last cell (#468).
+        from PIL import Image
+
+        from depthdriver.imaging import stack
+
+        api = make_api(self.game, False)
+        w = Walk(api, "real")
+        self._hero_animation_open(api, w)
+        folder = self._clip_frames(api, "walk")
+        strip = Image.new("RGBA", (256, 64), (0, 0, 0, 0))
+        for i in range(4):
+            with Image.open(folder / f"down-{i:02d}.png") as frame:
+                strip.paste(frame.convert("RGBA"), (i * 64, 0))
+        strip.save(folder / "down-sheet.png")
+        self._approved_clip(api, w, "walk")
+        self.assertEqual([p.name for p in api.b._clip_frames("hero", "walk")],
+                         [f"down-{i:02d}.png" for i in range(4)])
+        job = w.run("hero", "sheet", "animation", {})
+        self.assertEqual(job["status"], "done", job)
+        frames = job["result"]["frames"]["walk"]
+        self.assertEqual(frames["count"], 4)
+        self.assertEqual(frames["columns"], 4)
+        self.assertEqual((frames["w"], frames["h"]), (64, 64))
+        sheet_path = self.root / job["result"]["sheets"]["walk"]
+        with Image.open(sheet_path) as sheet:
+            self.assertEqual(sheet.size, (256, 64))
+            back = stack.unpack_sheet(sheet.convert("RGBA"), 4, 1)
+        for i, frame in enumerate(back):
+            with Image.open(folder / f"down-{i:02d}.png") as src:
+                self.assertEqual(frame.tobytes(), src.convert("RGBA").tobytes(),
+                                 f"cell {i} is frame {i}, whole and unaltered")
 
     def test_sheet_refuses_without_approved_clips(self):
         # The cable check refuses it at job start now (S4), instead of starting
@@ -4023,6 +4090,82 @@ class JobRegistry(unittest.TestCase):
         finally:
             # A job thread may still be writing as the test ends; ignore a
             # straggler so cleanup never fails the test for it.
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def _finished_job(self, reg, result):
+        import time
+
+        from depthdriver.core.jobs import Job
+
+        job = Job("body", "hero-1", {}, gpu=False, simulated=True)
+        reg.start(job, lambda j: result)
+        end = time.time() + 10
+        while time.time() < end and job.finished is None:
+            time.sleep(0.02)
+        self.assertIsNotNone(job.finished)
+        return job
+
+    def test_a_failed_jobs_reason_is_recorded_on_the_job(self):
+        """Issue #462: the build/check jobs carry their failure reason as
+        the result's `reason` (a body build's last try says why nothing
+        was kept) — the registry lifts it onto job.error, the field a
+        job's readers (the studio page, the smoke sweep) actually read,
+        and the jobs file keeps it after the run is gone."""
+        import shutil
+        import tempfile
+
+        from depthdriver.core.jobs import Registry
+
+        tmp = tempfile.mkdtemp()
+        try:
+            reg = Registry(Path(tmp) / "jobs.json")
+            job = self._finished_job(reg, {"ok": False,
+                                           "reason": "planted: the mesh came back in two pieces"})
+            self.assertEqual(job.status, "failed")
+            self.assertEqual(job.error, "planted: the mesh came back in two pieces")
+            reg.save()
+            saved = json.loads((Path(tmp) / "jobs.json").read_text(encoding="utf-8"))
+            row = next(r for r in saved["jobs"] if r["id"] == job.id)
+            self.assertEqual(row["error"], "planted: the mesh came back in two pieces")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_a_failed_job_with_an_empty_reason_still_explains_itself(self):
+        """A result that carries the reason field but leaves it empty
+        must not leave the job blank: the job says in words that no
+        reason was given, so a failed case never reads as a bare
+        status with nothing behind it."""
+        import shutil
+        import tempfile
+
+        from depthdriver.core.jobs import Registry
+
+        tmp = tempfile.mkdtemp()
+        try:
+            reg = Registry(Path(tmp) / "jobs.json")
+            job = self._finished_job(reg, {"ok": False, "reason": ""})
+            self.assertEqual(job.status, "failed")
+            self.assertEqual(job.error, "the job reported a failure without giving a reason")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_a_verdict_result_stays_error_free(self):
+        """A review's fail is a verdict, not a job error (the design the
+        API-level test of the same name states): a result carrying no
+        reason field — it speaks through its verdict — keeps job.error
+        None even though the job's status is failed."""
+        import shutil
+        import tempfile
+
+        from depthdriver.core.jobs import Registry
+
+        tmp = tempfile.mkdtemp()
+        try:
+            reg = Registry(Path(tmp) / "jobs.json")
+            job = self._finished_job(reg, {"ok": False, "verdict": "fail", "failed": ["magenta"]})
+            self.assertEqual(job.status, "failed")
+            self.assertIsNone(job.error)
+        finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
