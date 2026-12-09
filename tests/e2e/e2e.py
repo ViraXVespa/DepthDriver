@@ -1129,13 +1129,16 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
             review = (e or {}).get("review") or {}
             if rw["state"] == "fail":
                 return "failed"
+            # Staleness is decided before any flag is read (issue
+            # #646): a stale case's evidence is superseded — it is
+            # owed a run, not a review, whatever its last run did.
+            if rw["state"] == "stale":
+                return "stale"
             if (rw.get("flagged") or 0) > 0 or rw["state"] == "unjudged" or (
                     rw.get("entry_current") and review.get("outcome") in ("fail", "unparseable")):
                 return "look"
             if rw["state"] in ("pass", "workflow-only"):
                 return "passed"
-            if rw["state"] == "stale":
-                return "stale"
             if rw["state"] == "skipped":
                 return "skipped"
             if rw["state"] in ("missing", "not-wired"):
@@ -2790,6 +2793,132 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 os.environ["DD_SMOKE_FILE"] = prev_smoke_file
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke review known issue: attach + park leaves the queue but stays counted, un-park returns it, group park stamps members", smoke_review_known_issue)
+
+    def smoke_review_stale_waits():
+        # A stale case waits for its run, not a review (issue #646),
+        # in real mode against this step's own seeded ledger: two
+        # cases whose last runs were recorded under a shape of the
+        # case that no longer stands — one passed, one the checks
+        # failed — each carrying a person's outstanding flag. Neither
+        # stands in the review queue, the entry card or the eyes
+        # count; both stand in the Out of date band, counted there
+        # and in the still-to-run figure. Then the passed one's fresh
+        # run lands and still needs eyes (the VL review fails it, and
+        # the flag left on the case is still outstanding): it enters
+        # the queue, alone — the still-stale failure stays out.
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import ledger as smoke_ledger
+        from depthdriver.smoke import notes as smoke_notes
+
+        cases = {c.id: c for c in smoke_cases.derive_cases()}
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-stale-"))
+        ledger_file = td / "smoke.json"
+        src = td / "made.png"
+        Image.new("RGB", (32, 32), (200, 40, 40)).save(src)
+
+        def seed(case_id, verdict, fingerprint, review=None):
+            case = cases[case_id]
+            fields = smoke_artifacts.keep(case_id, [src], verdict, None,
+                                          at="2026-12-07T05:00:00-06:00",
+                                          ledger_file=ledger_file)
+            fields["request"] = {"prompt": "a brass compass", "negative": None,
+                                 "seed": 4242, "size": [512, 512],
+                                 "workflow": case.workflows[0], "models": [],
+                                 "settings": {}}
+            entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "e2e",
+                     "profile": "rtx3080-16gb", "verdict": verdict, "seconds": 9.0,
+                     "vram_mib": 8000, "fingerprint": fingerprint,
+                     "measurements": {"saturation": 0.8}, "problems": [],
+                     "notProven": [], **fields}
+            if review is not None:
+                entry["review"] = review
+            smoke_ledger.record(case_id, entry, ledger_file)
+            return entry
+
+        old = "an-older-shape-of-the-case"
+        entry_d = seed("workflow:qwen-int8-edit", "pass", old)
+        entry_e = seed("workflow:guide-redraw", "fail", old)
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit",
+                        "The card's corner is clipped.",
+                        flagged=True, by="Vira", entry=entry_d)
+        smoke_notes.add(notes_doc, "workflow:guide-redraw", "This one came out blank.",
+                        flagged=True, by="Vira", entry=entry_e)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+            d, e = rows["workflow:qwen-int8-edit"], rows["workflow:guide-redraw"]
+            assert d["state"] == "stale" and d["flagged"] == 1, d
+            assert e["state"] == "stale" and e["flagged"] == 1, e
+            assert e["proof_failed"] is False, \
+                "a stale failure read as proven on current evidence"
+
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            verdict = pg.locator(".smoke-verdict").inner_text()
+            assert "need your eyes" not in verdict, verdict
+            assert pg.locator(".smoke-review-entry").count() == 0, \
+                "the review entry card stands for cases that are only stale"
+
+            def band_cases(key):
+                return pg.eval_on_selector_all(
+                    f'details.smoke-band[data-group="queue:{key}"] .smoke-row',
+                    "els => els.map(e => e.dataset.case)")
+
+            assert set(band_cases("stale")) == {"workflow:qwen-int8-edit",
+                                                "workflow:guide-redraw"}, \
+                band_cases("stale")
+            assert band_cases("reviewed") == [] and band_cases("known") == [], \
+                "a stale case stands in a queue pool"
+
+            # The header counts them as what they are: Out of date —
+            # not Needs a look.
+            if pg.locator(".smoke-fields").is_hidden():
+                pg.locator("button.smoke-bar").click()
+            chips = pg.inner_text(".smoke-filters")
+            assert "Out of date · 2" in chips, chips
+            assert "Needs a look · 0" in chips, chips
+
+            # The fresh run lands for the edit case and still needs
+            # eyes: the VL review fails it, and the flag left on the
+            # case is still outstanding. It enters the queue — alone;
+            # the still-stale failure stays out.
+            case_d = cases["workflow:qwen-int8-edit"]
+            seed("workflow:qwen-int8-edit", "pass", case_d.fingerprint, review={
+                "at": "2026-12-07T06:05:00-06:00",
+                "fingerprint": case_d.fingerprint,
+                "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                "outcome": "fail",
+                "answers": {"performed": True, "looks_correct": False, "clear": True},
+                "explanation": "The compass is square, not round."})
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-review-entry")
+            entry = pg.locator(".smoke-review-entry")
+            assert "Needs your eyes · 1 case" in entry.inner_text(), entry.inner_text()
+            verdict = pg.locator(".smoke-verdict").inner_text()
+            assert "1 need your eyes" in verdict, verdict
+            entry.get_by_role("button", name="Start reviewing").click()
+            item = pg.locator(".smoke-review-item")
+            item.wait_for()
+            assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
+            assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
+            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+            pg.screenshot(path=str(shots / "60-smoke-stale-queue.png"), full_page=True)
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke review queue: a stale case waits for its run, not a review; the fresh run that still flags queues it", smoke_review_stale_waits)
 
     def smoke_status_states():
         # The one-glance status (issue #581), in real mode, derived
