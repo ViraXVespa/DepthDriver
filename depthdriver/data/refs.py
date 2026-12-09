@@ -21,11 +21,14 @@ committed with the game (Vira's ruling on #726); a picture already inside
 the subject's folder is named where it sits. The studio's upload places
 files automatically through the same verb, so the common case is one act.
 
-Selection — which refs a run is fed, by pick, by rule (ref_rules), by
-workflow or brick association — is later slices of the refs system; this
-module is the pool worked by hand, plus the `dd check` sweep that keeps
-the pool honest (a named file that is not there is a problem; a picture
-sitting in the pool folder that no entry names is a note).
+Selection — which refs a run is fed — lives here too, as `assemble_refs`:
+the layers this system builds are the per-request pick and the game
+default (the identity family), over the style lock's refs as the floor.
+Rules (ref_rules) and workflow/brick associations are later slices and
+will speak between the pick and the default. The `dd check` sweep at the
+bottom keeps the pool honest (a named file that is not there is a
+problem; a picture sitting in the pool folder that no entry names is a
+note).
 """
 from __future__ import annotations
 
@@ -252,6 +255,189 @@ def ref_tree(store: Store, type_id: str, subject_id: str) -> dict:
     return {"subject": {"id": doc["id"], "type": doc["type"], "name": doc["name"]},
             "sample": refs.get("sample"), "families": families,
             "loose": loose, "pool": entries, "counts": counts}
+
+
+# ---- selection: what one run is fed ------------------------------------------------
+
+def run_pool(store: Store, type_id: str, subject_id: str) -> list[dict]:
+    """The subject's pool as the run assembly reads it: every entry with its
+    record path, family/slot/source, the file on disk (absolute) and whether
+    it is there. Pool order is the record's order."""
+    doc = _doc(store, type_id, subject_id)
+    out = []
+    for entry in _refs_of(doc)["pool"]:
+        path = str(entry.get("path") or "")
+        file = _abs(store, path)
+        out.append({"path": path, "name": Path(path).name,
+                    "family": entry.get("family"), "slot": entry.get("slot"),
+                    "source": entry.get("source"), "file": file,
+                    "exists": file.is_file()})
+    return out
+
+
+def identity_entries(store: Store, type_id: str, subject_id: str) -> list[dict]:
+    """The game default layer: the subject's identity entries in the plan's
+    own order — the identity family's slots in declaration order, pool order
+    within a slot. Identity leads a run's references because the first
+    reference slot of a multi-ref run is read as the figure: the identity
+    family's slots ARE the primary references, as data, never a flag."""
+    families = load_families(store.game)
+    fam = family_for(families, "identity")
+    if fam is None or fam not in families_for_type(families, type_id):
+        return []
+    pool = run_pool(store, type_id, subject_id)
+    out = []
+    for slot in fam.get("slots") or []:
+        out.extend(e for e in pool if e["family"] == "identity" and e["slot"] == slot["id"])
+    return out
+
+
+def _named(pool: list[dict], name: str) -> dict | None:
+    """One pool entry named by its record path, or by its file name when
+    exactly one entry carries it (the `_find_entry` rule, on read entries)."""
+    for entry in pool:
+        if entry["path"] == name:
+            return entry
+    named = [e for e in pool if e["name"] == name]
+    return named[0] if len(named) == 1 else None
+
+
+def assemble_refs(store: Store, type_id: str, subject_id: str, style_refs,
+                  *, pick=None, drop=None, room: int | None = None,
+                  refuse_overflow: bool = False) -> dict:
+    """Assemble the reference pictures one run is fed, in layer order.
+
+    The layers, highest first (design §4 — rules and associations are
+    later slices and will speak between the pick and the default):
+
+    1. **the per-request pick** — pool entries the user named for this run
+       alone, in the order they named them;
+    2. **the game default** — the subject's identity entries, in plan
+       order;
+    3. **the style lock's refs** — `style_refs`, the composed paths, as
+       the floor beneath everything.
+
+    A picture named by two layers is fed once, credited to the higher
+    layer. `drop` names refs to leave out of this run (pool entries by
+    path or file name, style refs by path or file name); a name in both
+    the pick and the drop, a pick naming no pool entry, a pick whose file
+    is not there, and a drop naming nothing the run would be fed are all
+    refused in plain words — a run must never silently feed, or silently
+    not feed, a picture somebody named. A default entry whose file is not
+    there is skipped with a warning (the pool check flags the entry; the
+    run can still be made from the rest).
+
+    `room` is how many of the workflow's picture slots the references may
+    fill (the run's working pictures keep theirs first — they are not
+    references). When the assembly outnumbers the room, it is trimmed
+    from the bottom — style refs first, then the default, then the pick,
+    each dropped ref named in `dropped` and in a warning. With
+    `refuse_overflow` (a run carrying no working pictures, the case §4
+    states), a pick + identity that alone outnumber the room refuse the
+    run in plain words instead of being trimmed.
+
+    Returns {"fed": [...], "dropped": [...], "warnings": [...]}: fed and
+    dropped entries are {"path", "name", "chose", "family", "slot",
+    "file"} — `path` the record path for a pool entry, the content-
+    relative path (else the path as composed) for a style ref; `chose`
+    is "pick", "default" or "style".
+    """
+    pool = run_pool(store, type_id, subject_id)
+    pick_names = [str(n).strip() for n in pick or [] if str(n).strip()]
+    drop_names = [str(n).strip() for n in drop or [] if str(n).strip()]
+
+    picked: list[dict] = []
+    for name in pick_names:
+        entry = _named(pool, name)
+        if entry is None:
+            raise ValueError(f"no ref {name!r} in {subject_id}'s pool — "
+                             f"the pick names pool entries, by their path or file name")
+        if not entry["exists"]:
+            raise ValueError(f"the picked ref {name!r} names a file that is not there "
+                             f"({entry['path']}) — the run would be fed a hole; "
+                             f"dd check flags the pool entry")
+        if entry not in picked:
+            picked.append(entry)
+
+    style_in = []
+    for raw in style_refs or []:
+        path = Path(raw)
+        style_in.append({"path": _style_record_path(store, path), "name": path.name,
+                         "chose": "style", "family": None, "slot": None, "file": path})
+
+    def dropped_by_name(entry: dict) -> bool:
+        return entry["path"] in drop_names or entry["name"] in drop_names
+
+    default = identity_entries(store, type_id, subject_id)
+    for name in drop_names:
+        named = _named(pool, name)
+        if named is not None and named in picked:
+            raise ValueError(f"ref {name!r} is named both to use and to leave out of this run — "
+                             f"name it once")
+        if not (any(dropped_by_name(e) for e in picked + default)
+                or any(dropped_by_name(e) for e in style_in)):
+            raise ValueError(f"no ref {name!r} is going into this run, so there is nothing "
+                             f"to leave out")
+
+    warnings: list[str] = []
+    fed: list[dict] = []
+    seen_files: set[Path] = set()
+
+    def offer(entry: dict, chose: str) -> None:
+        key = entry["file"].resolve()
+        if key in seen_files:
+            return  # named by two layers: fed once, credited to the higher
+        seen_files.add(key)
+        fed.append({**entry, "chose": chose})
+
+    for entry in picked:
+        if not dropped_by_name(entry):
+            offer(entry, "pick")
+    for entry in default:
+        if dropped_by_name(entry):
+            continue
+        if not entry["exists"]:
+            warnings.append(f"{subject_id}'s identity ref {entry['name']} names a file that "
+                            f"is not there, so it was not fed — dd check flags the pool entry")
+            continue
+        offer(entry, "default")
+    for entry in style_in:
+        if not dropped_by_name(entry):
+            offer(entry, "style")
+
+    dropped: list[dict] = []
+    if room is not None and len(fed) > room:
+        if refuse_overflow:
+            core = [e for e in fed if e["chose"] in ("pick", "default")]
+            if len(core) > room:
+                names = ", ".join(e["name"] for e in core)
+                raise ValueError(f"the refs this run must lead with — {names} — are "
+                                 f"{len(core)} pictures, but the workflow takes {room} "
+                                 f"reference picture(s); leave some out for this run, "
+                                 f"or use a workflow with more picture slots")
+        # Trim from the bottom: the floor goes first, then the default,
+        # then the pick — the user's own words for this run are the last
+        # thing a run gives up, and every drop is named, never silent.
+        for layer in ("style", "default", "pick"):
+            for entry in list(reversed(fed)):
+                if len(fed) <= room:
+                    break
+                if entry["chose"] == layer:
+                    fed.remove(entry)
+                    dropped.append(entry)
+            if len(fed) <= room:
+                break
+        dropped.reverse()
+    return {"fed": fed, "dropped": dropped, "warnings": warnings}
+
+
+def _style_record_path(store: Store, path: Path) -> str:
+    """A style ref's path as the run record names it: relative to the
+    content root when it lives under it, else the path as composed."""
+    try:
+        return path.resolve().relative_to(_content_root(store).resolve()).as_posix()
+    except ValueError:
+        return str(path)
 
 
 # ---- writing: the verbs --------------------------------------------------------------
