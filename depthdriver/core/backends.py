@@ -135,13 +135,13 @@ def _summarize(old: dict | None, new: dict) -> list[str]:
         if osections.get(step) != nsections.get(step):
             lines.append(f"step {step} changed")
     for key, label in (("prompts", "prompts changed"), ("chain", "chain edits changed"),
-                       ("review", "review changed"), ("assets", "assets changed")):
+                       ("review", "review changed")):
         if old.get(key) != new.get(key):
             lines.append(label)
     if old.get("exported_at") != new.get("exported_at") and new.get("exported_at"):
         lines.append("sent to the game")
     handled = {"name", "facets", "links", "dirty", "sections", "prompts", "chain", "review",
-               "assets", "exported_at", "schema", "id", "type", "updated", "updated_by",
+               "exported_at", "schema", "id", "type", "updated", "updated_by",
                "template_of", "draw_scale"}
     for key in sorted(set(old) | set(new)):
         if key not in handled and old.get(key) != new.get(key):
