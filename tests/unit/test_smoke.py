@@ -2110,7 +2110,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly eight times since, deliberately, and
+    The pins have moved exactly nine times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2217,6 +2217,22 @@ class TerritoryCaseTests(unittest.TestCase):
     the old one — the grayscale fail itself — reads stale and is
     owed the re-run that proves the fix. The old value is kept below
     as PRE_611_WORKFLOW_FINGERPRINTS so that read is pinned too.
+
+    The ninth move is three cases', and it is the recipe files that
+    moved: action:tile, action:wang and the biome territory case
+    (issue #628). The starter's two material recipes — area/art and
+    biome/art — gained a declaration (`lock: false`): their asks
+    demand a material filling the whole frame, no objects, and
+    composition had stacked the game style lock's subject demand
+    ("one clear subject, clean readable silhouette") in front of
+    them. An action case's fingerprint hashes the recipe file of the
+    step it runs through, so the two cases on area/art (tile, wang)
+    and the one on biome/art (generate@biome/art, a territory case
+    outside the baseline table below) moved, and nothing else did.
+    The entries the laptop holds under the old fingerprints read
+    stale and are owed one re-run under the lock-free composition.
+    The old values of the two baseline-pinned cases are kept below
+    as PRE_628_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2313,14 +2329,15 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded once more on the merged tree when this branch took
     # in the main that had moved action:cutout's inputs again under
     # it; the three card-feeding cases were re-recorded again for the
-    # #618 card redraw): an entry the laptop records under one of
-    # these reads fresh.
+    # #618 card redraw; tile and wang were re-recorded again for the
+    # #628 lock declaration on the area/art recipe): an entry the
+    # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
-        'action:tile': '7aabcf1aafaa7457',
-        'action:wang': 'd1102014447b2f79',
+        'action:tile': '9335ba9956c1815a',
+        'action:wang': '6a5abc269b35b88b',
         'action:body': 'eea25b6f0094893a',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
@@ -2399,6 +2416,19 @@ class TerritoryCaseTests(unittest.TestCase):
     # and is owed the re-run that proves the fix.
     PRE_611_WORKFLOW_FINGERPRINTS = {
         'workflow:frames-2d': '7a2b3e3402f56f95',
+    }
+
+    # The fingerprints the two area/art action cases carried until
+    # the #628 fix declared `lock: false` on the starter's material
+    # recipes: entries the laptop recorded under one of these (runs
+    # composed under the style lock's subject demand) read stale
+    # under the new derivation and are owed one re-run under the
+    # lock-free composition (see the class docstring). The biome
+    # territory case moved by the same recipe change; it is not one
+    # of the baseline-pinned action cases, so it is not kept here.
+    PRE_628_ACTION_FINGERPRINTS = {
+        'action:tile': '7aabcf1aafaa7457',
+        'action:wang': 'd1102014447b2f79',
     }
 
     def setUp(self):
@@ -2565,6 +2595,21 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"]["action:cutout"], "stale")
+
+    def test_entries_recorded_before_the_628_lock_declaration_read_stale(self):
+        """The same designed read for the ninth move: entries the
+        laptop recorded for the two area/art action cases under their
+        pre-#628 fingerprints — runs composed under the style lock's
+        subject demand — read stale under the new derivation, so each
+        case is owed one re-run under the lock-free composition rather
+        than the old state standing."""
+        old = self.PRE_628_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
 
     def test_the_piece_entry_recorded_before_the_487_shape_reads_stale(self):
         """The same designed read for the piece case's move: the
