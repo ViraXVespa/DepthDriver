@@ -361,10 +361,27 @@ def main() -> int:
                 go("/#/coverage")
                 pg.get_by_text("game slots done", exact=False).first.wait_for()
                 go("/#/build")
-                pg.get_by_role("button", name="Build list").first.wait_for()
-                assert "Working" in pg.locator("#view").inner_text()
-                pg.get_by_role("button", name="Model setups").first.click()
-                pg.get_by_text("Model picker", exact=False).first.wait_for()
+                pg.get_by_text("setups marked working", exact=False).first.wait_for()
+                view = pg.locator("#view")
+                text = view.inner_text()
+                # §7.7: the readiness line is the page's verdict and its only
+                # count — group headings carry no numbers, and unmarked
+                # setups are listed by name as doors to Verify.
+                assert re.search(r"\d+ of \d+ setups marked working", text), text[:200]
+                for h3 in view.locator(".build-sec h3").all():
+                    assert not re.search(r"\d", h3.inner_text()), h3.inner_text()
+                unmarked = view.locator('.build-sec[data-sec="unmarked"]')
+                assert unmarked.locator('a[href="#/verify"]').count() > 0
+                go("/#/build?show=setups")
+                pg.get_by_text("This PC:", exact=False).first.wait_for()
+                # §7.8: every kind is one fold — including denoise and
+                # segment, which the old picker never listed — and the
+                # picked candidate is the checked radio inside it.
+                assert view.locator('details.kind-row[data-kind="segment"]').count() == 1
+                assert view.locator('details.kind-row[data-kind="denoise"]').count() == 1
+                still = view.locator('details.kind-row[data-kind="still"]')
+                still.locator("summary").click()
+                assert still.locator('input[type="radio"]:checked').count() == 1
                 r.check(pg, "coverage")
                 shot("coverage-build")
 
