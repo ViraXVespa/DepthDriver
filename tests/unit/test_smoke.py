@@ -3952,6 +3952,69 @@ class RunnerFakeTests(unittest.TestCase):
                          [("The picture it refined from", "silhouette.png"),
                           ("The mesh it worked on", "figure-mesh.glb")])
 
+    def test_no_prompt_cases_record_that_they_sent_no_prompt(self):
+        """The denoise, mesh and refine kinds take no text prompt, so
+        plan() sends none — and the ledger record must say so (issue
+        #629). Before the fix the recording fell back to the composed
+        text, so these entries carried the full item composition
+        ("Game art, one clear subject … This object, centered,
+        three-quarter view …") as if a model had been sent it."""
+        for cid in ("workflow:scunet-denoise", "workflow:hi3d-int8",
+                    "workflow:hunyuan-2.1"):
+            with self.subTest(case=cid):
+                self._run(cid)
+                entry = ledger_mod.load(self.ledger_file)["cases"][cid]
+                request = entry["request"]
+                self.assertIn("prompt", request)
+                self.assertIsNone(request["prompt"])
+                self.assertIsNone(request["negative"])
+                self.assertNotIn("Game art", json.dumps(request))
+
+    def test_a_prompt_case_records_exactly_what_it_sent(self):
+        """The other side of #629: a prompt-carrying kind's record is
+        the prompt the filled workflow actually held — the style lock
+        in front of the case's ask, the case's negative alongside —
+        unchanged by the no-prompt fix."""
+        self._run("workflow:qwen-int8")
+        entry = ledger_mod.load(self.ledger_file)["cases"]["workflow:qwen-int8"]
+        request = entry["request"]
+        self.assertTrue(request["prompt"].startswith("Game art, one clear subject"))
+        self.assertIn(cases_mod.STILL_PROMPT, request["prompt"])
+        self.assertEqual(request["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_request_record_keeps_a_sent_empty_prompt_distinct(self):
+        """None and "" are different facts (issue #629): a run whose
+        workflow took no prompt records None; a run that sent an empty
+        prompt records the empty string it sent. Neither falls back to
+        the composed text."""
+        from types import SimpleNamespace
+
+        def plan(sent):
+            return SimpleNamespace(
+                used={}, sent=sent,
+                composed={"prompt": "composed words", "negative": "composed avoid"},
+                workflow={"id": "fake", "models": {"files": []}})
+
+        req = runner_mod._request_from_plan(None, plan({}))
+        self.assertIsNone(req["prompt"])
+        self.assertIsNone(req["negative"])
+        req = runner_mod._request_from_plan(None, plan({"prompt": "", "negative": ""}))
+        self.assertEqual(req["prompt"], "")
+        self.assertEqual(req["negative"], "")
+
+    def test_a_no_prompt_runs_review_prompt_says_no_prompt_was_sent(self):
+        """End to end for #629: a real recorded denoise entry reaches
+        the VL review assembly, which must present its NO_PROMPT text —
+        never the composed words no model saw, under a template line
+        claiming they were sent."""
+        self._run("workflow:scunet-denoise")
+        case = self.cases["workflow:scunet-denoise"]
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        text = review_mod.assemble_prompt(case, entry, [], result_count=1)
+        self.assertIn(review_mod.NO_PROMPT, text)
+        self.assertNotIn("This object, centered, three-quarter view", text)
+        self.assertNotIn("One object, centered, plain background", text)
+
     def test_failing_case_keeps_what_it_was_given(self):
         # The fake's output does not follow the guide, so the guide judge
         # fails the run — and the failing run's guide is kept with it.
