@@ -1623,6 +1623,93 @@ def pin_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
     return r
 
 
+def name_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
+    """Issue #577: with no [me] name in the host file, the first thing a
+    person records asks for a name in a sheet. Saving writes the host file
+    (through the shared writer) and the name lands on the record; the next
+    record does not ask again. Dismissing goes ahead unnamed — the record
+    says "no name" — and is not asked again that session either."""
+    tmp = Path(tempfile.mkdtemp(prefix="dd-e2e-name-"))
+    saved_env = os.environ.get("DD_HOST_FILE")
+    merged: Run | None = None
+    try:
+        for label, host_file, save_name in (("saved", tmp / "host-a.toml", True),
+                                            ("dismissed", tmp / "host-b.toml", False)):
+            os.environ["DD_HOST_FILE"] = str(host_file)
+            server, base = start(game)
+            r = Run(base, shots, f"{tag} {label}")
+            ctx = browser.new_context(**p.devices["Pixel 7"])
+            pg = ctx.new_page()
+            pg.set_default_timeout(15000)
+            pg.on("pageerror", lambda e: r.errs.append("pageerror: " + str(e)))
+            sid = r.api("/subjects")[1]["subjects"][0]["id"]
+            doc = r.subj(sid)["subject"]
+            step = r.subj(sid)["steps"][0]["id"]
+            key = f"{doc['type']}/{step}"
+            first = f"E2E name ({label}): the first note."
+            second = f"E2E name ({label}): the second note."
+
+            def go(h: str) -> None:
+                pg.goto(base + "/#" + h)
+                pg.wait_for_timeout(450)
+
+            def save_step_note(text: str) -> None:
+                go(f"/s/{sid}/step/{step}")
+                pg.wait_for_selector(".standing-line")
+                if not pg.locator(".step-notes textarea").is_visible():
+                    pg.click("summary:has-text('Notes on this step')")
+                pg.fill(".step-notes textarea", text)
+                pg.click(".step-notes button:has-text('Save the note')")
+
+            def flow() -> None:
+                assert r.api("/info")[1]["me"] is None
+                save_step_note(first)
+                pg.wait_for_selector("#sheet:not([hidden])")
+                assert "What name goes on this?" in pg.inner_text("#sheet"), pg.inner_text("#sheet")
+                pg.screenshot(path=str(shots / f"60-name-prompt-{label}.png"))
+                if save_name:
+                    pg.fill("#sheet input", "Vira")
+                    pg.click("#sheet button:has-text('Save my name')")
+                else:
+                    pg.click("#sheet button:has-text('Not now')")
+                pg.wait_for_selector(f".step-notes li:has-text('{first}')")
+                item = pg.inner_text(f".step-notes li:has-text('{first}')")
+                notes = r.api("/status")[1]["marks"]["steps"][key]["notes"]
+                if save_name:
+                    assert "Vira" in item, item
+                    assert notes[-1].get("by") == "Vira", notes
+                    assert 'name = "Vira"' in host_file.read_text(), host_file.read_text()
+                    assert r.api("/info")[1]["me"] == "Vira"
+                else:
+                    assert "no name" in item, item
+                    assert "by" not in notes[-1], notes
+                    assert not host_file.exists(), "dismissing must not write a name"
+                # Asked once per session: the next note just saves.
+                save_step_note(second)
+                pg.wait_for_selector(f".step-notes li:has-text('{second}')")
+                assert pg.locator("#sheet:not([hidden])").count() == 0, "the name sheet came back"
+                pg.screenshot(path=str(shots / f"61-name-{label}.png"), full_page=True)
+
+            r.step(f"name {'saved at the first record' if save_name else 'dismissed: the record says no name'}", flow)
+            ctx.close()
+            server.shutdown()
+            server.server_close()
+            if merged is None:
+                merged = r
+            else:
+                merged.passed += r.passed
+                merged.fails += r.fails
+                merged.errs += r.errs
+    finally:
+        if saved_env is None:
+            os.environ.pop("DD_HOST_FILE", None)
+        else:
+            os.environ["DD_HOST_FILE"] = saved_env
+        shutil.rmtree(tmp, ignore_errors=True)
+    assert merged is not None
+    return merged
+
+
 def _seed_smoke_ledger(root: Path) -> Path:
     """A small real ledger for the real-mode scenario: two edit runs with
     the test card kept as their input, a refine run with its picture and
@@ -2365,6 +2452,14 @@ def main() -> int:
     game = tmp / src.name
     shutil.copytree(src, game, ignore=shutil.ignore_patterns("wip"))
     shots = Path(args.shots)
+    # These scenarios belong to a named person: their marks and notes carry
+    # the name, and the name prompt (issue #577) stays out of them — it has
+    # its own scenario below, run against an empty host file. A host file
+    # the caller already chose wins.
+    if not os.environ.get("DD_HOST_FILE"):
+        host = tmp / "host.toml"
+        host.write_text('[me]\nname = "E2E"\n', encoding="utf-8")
+        os.environ["DD_HOST_FILE"] = str(host)
     server, base = start(game)
     api = server.RequestHandlerClass.api
 
@@ -2381,6 +2476,7 @@ def main() -> int:
             runs.append(scenario(p, browser, base, shots, src.name, game, seed_protected))
             runs.append(pin_scenario(p, browser, game, shots, src.name + " pin"))
             runs.append(real_mode_scenario(p, browser, game, shots, src.name + " real"))
+            runs.append(name_scenario(p, browser, game, shots, src.name + " name"))
             browser.close()
     finally:
         server.shutdown()
