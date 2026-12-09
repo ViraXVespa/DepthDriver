@@ -2,9 +2,9 @@
 
 `run_check` is the whole composition `dd check` prints: the game's own
 problems, the catalogs validated, the recipe ops, the relations file, the
-subject records (their chain edits swept, authored dialog decisions,
-their named subject references, mirrored links and the data export)
-and the marks file.
+streams file, the subject records (their chain edits swept, authored
+dialog decisions, their named subject references, mirrored links and
+the data export) and the marks file.
 It returns the result as data (counts, problems, notes, ok) with
 the entries in print order, so the CLI prints from it and the MCP `check`
 tool returns it — neither holds its own copy of the composition.
@@ -18,7 +18,8 @@ from depthdriver.core.notproven import CHECK_NOT_PROVEN, not_proven
 from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
-                              known_relations, load_relations, subject_reference_problems)
+                              known_relations, load_relations, load_streams,
+                              subject_reference_problems)
 from depthdriver.data.progression import load_progression, progression_problems
 from depthdriver.catalog import scenarios as scenarios_mod
 from depthdriver.style import packs as packs_mod
@@ -118,6 +119,10 @@ def run_check(game, how: str = "") -> dict:
         problem(exc)
     try:
         load_progression(game)
+    except ValueError as exc:
+        problem(exc)
+    try:
+        load_streams(game)
     except ValueError as exc:
         problem(exc)
     for p in recipe_tag_problems(game):

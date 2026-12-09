@@ -22,7 +22,7 @@ command's own `--help`; the bigger ones have feature docs too
 | `dd clip` | video clip tools: trim, join, caption, wipe, export (needs ffmpeg) |
 | `dd mesh` | 3D model checks (dd mesh --help) |
 | `dd ops` | pipeline ops: the image tools as named steps; recipes and reviews use them (dd ops --help) |
-| `dd data` | read and write game data: facets, tags and typed links |
+| `dd data` | read and write game data: create subjects, facets, tags and typed links |
 | `dd mcp` | MCP server for agents: the whole system over one local stdio connection (read-only unless --write) |
 | `dd scenarios` | list, show, find and apply scenario routes |
 | `dd smoke` | live generation smoke: run the rigging checks against ComfyUI, or print coverage |
