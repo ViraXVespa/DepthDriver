@@ -1922,7 +1922,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly eight times since, deliberately, and
+    The pins have moved exactly nine times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2029,6 +2029,21 @@ class TerritoryCaseTests(unittest.TestCase):
     the old one — the grayscale fail itself — reads stale and is
     owed the re-run that proves the fix. The old value is kept below
     as PRE_611_WORKFLOW_FINGERPRINTS so that read is pinned too.
+
+    The ninth move is two cases', and it is the recipe that moved,
+    not a declaration: action:tile and action:wang (issue #683).
+    Both base cases run through the biome art step, whose fill
+    recipe asked for "one seamless material" and nothing else — no
+    content words reach that ask from the step's data, and Klein
+    answered it with flat fields at the correct size. The recipe
+    (and its area twin, which no base case runs through) now asks
+    for a seamless texture with a named surface, so tile's and
+    wang's fingerprints moved; the entries the laptop holds under
+    the old ones read stale and are owed the re-runs that prove the
+    fix — tile's and wang's own runs ride the same new ask, and the
+    generate territory case on the same step already re-proved
+    itself live under it. The old values are kept below as
+    PRE_683_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2131,8 +2146,8 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
-        'action:tile': '7aabcf1aafaa7457',
-        'action:wang': 'd1102014447b2f79',
+        'action:tile': '0f0b11a106cb0e29',
+        'action:wang': 'efd98fb19465cd0a',
         'action:body': 'eea25b6f0094893a',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
@@ -2211,6 +2226,17 @@ class TerritoryCaseTests(unittest.TestCase):
     # and is owed the re-run that proves the fix.
     PRE_611_WORKFLOW_FINGERPRINTS = {
         'workflow:frames-2d': '7a2b3e3402f56f95',
+    }
+
+    # The fingerprints action:tile and action:wang carried until
+    # the #683 fix rewrote the biome art step's fill recipe (a
+    # seamless texture with a named surface in place of "one
+    # seamless material"): entries the laptop recorded under these
+    # read stale under the new derivation and are owed the re-runs
+    # that prove the fix.
+    PRE_683_ACTION_FINGERPRINTS = {
+        'action:tile': '7aabcf1aafaa7457',
+        'action:wang': 'd1102014447b2f79',
     }
 
     def setUp(self):
