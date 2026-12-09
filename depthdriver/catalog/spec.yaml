@@ -29,7 +29,7 @@ milestone_states:
   M11: planned
   M12: planned
   M13: planned
-  M14: planned
+  M14: done
 items:
 - id: second-clear-readiness
   title: Second full smoke clear, then the readiness declaration
@@ -112,24 +112,33 @@ items:
   status: in-progress
   want: >-
     The from-scratch studio interface (the Forge design) finished: slices
-    1, 2 and 4 are merged and deployed, and the remaining surfaces (slices
-    3, 5, 6 and 7, issues #434-#439) land together on a cutover branch,
-    with slice 8 as the cutover acceptance pass — one cutover change
-    deletes the old interface wholesale and a single deploy follows, the
-    backend and its data contracts untouched throughout. In progress
-    2026-12-08: the remaining slices are in flight on the cutover branch.
+    1, 2 and 4 merged and deployed first; the remaining surfaces — slice 3
+    (issue #434), slice 5 (issue #436), slice 6 (issue #437) and slice 7
+    (issue #438) — landed together on a cutover branch, with slice 8
+    (issue #439) as the cutover acceptance pass over all of it. The
+    rebuild covers the studio's own payloads and stores too: where they
+    constrained the new design they were fixed in the slice that met them
+    (issues #508, #509, #517, #518 and #519, and the backend moves in
+    #492 and #497), never accommodated by bending the design. In progress
+    2026-12-08: every slice has landed on the cutover branch; what remains
+    is the one cutover change (PR #538) merging the branch to main and
+    deleting the old interface wholesale, and the single deploy that
+    follows it.
   milestone: M13
   roadmap_only: true
 - id: readme-currency
   title: README currency (proved capabilities, kept current)
   needs: none
-  status: in-progress
+  status: done
   want: >-
     The README is a living front door: its proved-capabilities account names
     only what is backed by proof that exists (a merged PR, a passing smoke
     case, a live run), and it is updated in the same flow that lands each
-    new proof. The first refresh is issue #499, in flight as this line
-    opens. Done when the refresh has landed and the update-as-we-go practice
-    is the standing habit the next version inherits.
+    new proof. The first refresh (issue #499) has landed and closed, and
+    the update-as-we-go practice is the standing habit now: the
+    feature-inventory audit (issue #530), its correction (issue #531), the
+    usage-docs walk (issues #533 and #534) and the README follow-ups in
+    PRs #532 and #535 all kept it current after #499. Done 2026-12-08: the
+    refresh landed and the practice is the habit the next version inherits.
   milestone: M14
   roadmap_only: true
