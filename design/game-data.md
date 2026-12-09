@@ -196,6 +196,21 @@ mostly prose in `design/`.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
+- **Named datastreams, left out of a read by name (shipped, slice 1).** A game may declare streams in
+  `depthdriver/streams.yaml` (`dd.streams/1`): each stream names the homes its data lives in, per subject
+  type — a whole step section (`sections.<step>`), a whole facet (`facets.<facet>`), one facet field
+  (`facets.<facet>.<field>`), the links, or the prompts; the key `all` covers every type and a type's own
+  list replaces it. A read through the shared data layer may then name streams to exclude (MCP `get` /
+  `get_many` take an `exclude` list; the Python read is `data.get(..., exclude=[...])`), and gets back a
+  **projection**: a copy of the record with those homes removed, saying which streams removed something
+  and which had nothing to remove on that type. The point is ablation — pull a subject with one stream
+  missing and measure what the stream was contributing. The stored record is never altered: exclusion is
+  a per-call parameter of a read, never a mode of the store or a flag on the record, and a projected
+  copy can never be saved (`Store.save` refuses it — validation refills missing sections and facets as
+  empty, so a saved projection would silently blank the streams' real data). Writes, `dd check`'s
+  sweeps, migration and both exports always read whole records and take no exclusion. An unknown stream
+  name, and any exclusion in a game that declares no streams, refuse in plain words — a block that
+  silently did nothing would fake an ablation result.
 - **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
   all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
   enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a
