@@ -37,6 +37,14 @@ class Selector(unittest.TestCase):
         self.assertEqual(at.select_tests(["README.md"]), set())
         self.assertEqual(at.select_tests(["docs/design/part-b.md"]), {"tests.unit.test_bricks"})
 
+    def test_a_design_doc_change_runs_the_tests_that_read_it(self):
+        # The settled designs live in design/ since the promotion (issue #589);
+        # the grep test reads them there, and the MCP doc carries the generated
+        # inventory the mcp_doc guard holds against the registry.
+        self.assertEqual(at.select_tests(["design/bricks.md"]), {"tests.unit.test_bricks"})
+        self.assertEqual(at.select_tests(["design/mcp-server.md"]),
+                         {"tests.unit.test_bricks", "tests.unit.test_mcp_doc"})
+
     def test_a_cross_cutting_change_runs_everything(self):
         # The guards still run either way; the unit step runs the full suite.
         self.assertEqual(at.select_tests(["pyproject.toml"]), at.all_test_modules())

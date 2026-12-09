@@ -1,0 +1,62 @@
+# The doors into DepthDriver's design docs, and where the code lives.
+#
+# Read by GameRight's tooling (issue #585's adoption): `gameright look
+# route` prints a door's card, `gameright prove load-graph` checks that
+# every doc named here exists and every Markdown doc under design/ is
+# named here (design/changelog/, design/refs/ and design/tasks/ are
+# exempt), and `gameright look context` assembles its packets from the
+# routed docs. One door per design doc; when a design doc is added,
+# renamed or retired, its door changes in the same change.
+#
+# code_roots names the directories that hold this repo's own code. The
+# code-map check, script-cap and the lint group read the declaration;
+# undeclared, they would look in scripts/ and tools/data/, which hold
+# none of DepthDriver's code.
+code_roots: [depthdriver, tools]
+
+doors:
+  index:
+    file: design/README.md
+    read_when: "the design index itself: what lives here, what does not, and the status of every doc"
+  studio-rebuild:
+    file: design/studio-rebuild.md
+    read_when: "working on the studio interface: its design system, screens, and verification standard"
+  benchmarks:
+    file: design/benchmarks.md
+    read_when: "how model setups are tested and scored on the same work (dd bench)"
+  bricks:
+    file: design/bricks.md
+    read_when: "bricks: the reusable step pieces a subject's workflow is assembled from"
+  cutout-rig:
+    file: design/cutout-rig.md
+    read_when: "turning one finished character picture into a 2D cutout rig"
+  dialogue-choices:
+    file: design/dialogue-choices.md
+    read_when: "authored dialogue: decision points, options, and the identity a picked option carries"
+  game-data:
+    file: design/game-data.md
+    read_when: "the game data store: where a game's things, lore, dialogue and assets live"
+  guide-redraw:
+    file: design/guide-redraw.md
+    read_when: "guide-render, redraw, verify-against-guide: views and frames that agree with each other"
+  interaction-history:
+    file: design/interaction-history.md
+    read_when: "interaction history and progression conditions: what the game can test about what happened"
+  mcp-server:
+    file: design/mcp-server.md
+    read_when: "the MCP server (dd mcp): the agent tooling surface and its tool inventory"
+  nodes-and-ops:
+    file: design/nodes-and-ops.md
+    read_when: "ComfyUI node packs vs pipeline ops: the two things called node, kept apart"
+  scenarios:
+    file: design/scenarios.md
+    read_when: "scenario routing: from a plain-words ask to the combination of features that reaches it"
+  signal-chain:
+    file: design/signal-chain.md
+    read_when: "the signal chain: a subject's stages and steps from source to finished art"
+  story-scenes:
+    file: design/story-scenes.md
+    read_when: "custom-art story scenes: authored panels drawn for the moment"
+  style-packs:
+    file: design/style-packs.md
+    read_when: "art style packs: contributable presets a game's style lock builds on"
