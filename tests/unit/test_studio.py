@@ -4670,6 +4670,37 @@ class SmokePage(unittest.TestCase):
                                     {"case": self.CASE, "resolution": "done"})
         self.assertEqual(status, 404)
 
+    def test_skip_and_review_records_ride_the_payload(self):
+        """The review queue's two acts (issue #561): Skip records the
+        case as sent to the back of the queue — still unreviewed — and
+        Mark reviewed records the person's eyes on the current run and
+        clears the skip. Both facts ride on the row the page reads."""
+        status, out = self.api.handle("POST", "/api/studio/smoke/skip", {"case": self.CASE})
+        self.assertEqual(status, 200, out)
+        self.assertEqual(out["skip"]["run"]["verdict"], "pass")
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        row = self._row(data)
+        self.assertIsNotNone(row["skip"])
+        self.assertIsNone(row["review"])
+        status, out = self.api.handle("POST", "/api/studio/smoke/review", {"case": self.CASE})
+        self.assertEqual(status, 200, out)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        row = self._row(data)
+        self.assertIsNotNone(row["review"])
+        self.assertIsNone(row["skip"])  # the review cleared it
+        # A reviewed case has left the queue: skipping it is refused.
+        status, out = self.api.handle("POST", "/api/studio/smoke/skip", {"case": self.CASE})
+        self.assertEqual(status, 400)
+        self.assertIn("has been reviewed", out["error"])
+        # A case that is not there is a plain 404, on either act.
+        for path in ("/api/studio/smoke/skip", "/api/studio/smoke/review"):
+            status, _ = self.api.handle("POST", path, {"case": "workflow:no-such"})
+            self.assertEqual(status, 404, path)
+        # A freshly failed run is proven on its face in the payload.
+        self._record("fail", self.case.fingerprint)
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertTrue(self._row(data)["proof_failed"])
+
     def _setup_smoke(self, api):
         _, info = api.handle("GET", "/api/studio/info", {})
         return info["registry"]["setups"]

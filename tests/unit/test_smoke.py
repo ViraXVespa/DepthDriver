@@ -3038,6 +3038,87 @@ class NotesTests(unittest.TestCase):
         text = coverage_mod.render_text(cov, {})
         self.assertIn("marked done: 1", text)
 
+    def test_review_and_skip_records_roundtrip(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        self.assertIsNone(notes_mod.review_of(doc, self.case.id, self.entry))
+        self.assertIsNone(notes_mod.skip_of(doc, self.case.id, self.entry))
+        skip = notes_mod.record_skip(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(skip["run"], {"at": self.entry["at"],
+                                       "fingerprint": self.case.fingerprint, "verdict": "pass"})
+        self.assertEqual(notes_mod.skip_of(doc, self.case.id, self.entry), skip)
+        review = notes_mod.record_review(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(notes_mod.review_of(doc, self.case.id, self.entry), review)
+        # A review settles the queue position: the skip is gone.
+        self.assertIsNone(notes_mod.skip_of(doc, self.case.id, self.entry))
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        self.assertEqual(notes_mod.review_of(doc, self.case.id, self.entry)["by"], "Vira")
+        self.assertEqual(doc["skips"], {})
+        # Skipping a case already reviewed for this run is refused —
+        # it has left the queue, and there is nothing to send back.
+        with self.assertRaises(ValueError):
+            notes_mod.record_skip(doc, self.case.id, entry=self.entry)
+
+    def test_review_and_skip_speak_only_about_their_run(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        notes_mod.record_review(doc, self.case.id, entry=self.entry)
+        notes_mod.record_skip(doc, "workflow:qwen-int8", entry=self.entry)
+        later = {**self.entry, "at": "2026-12-08T00:00:00-06:00"}
+        self.assertIsNone(notes_mod.review_of(doc, self.case.id, later))
+        self.assertIsNone(notes_mod.skip_of(doc, "workflow:qwen-int8", later))
+        # A record made before the case had run matches only while the
+        # case still has no run; the first run makes it history.
+        notes_mod.record_skip(doc, "workflow:sdxl", entry=None)
+        self.assertIsNotNone(notes_mod.skip_of(doc, "workflow:sdxl", None))
+        self.assertIsNone(notes_mod.skip_of(doc, "workflow:sdxl", self.entry))
+
+    def test_coverage_carries_the_queue_facts_and_the_proof_boundary(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        fail_entry = {**self.entry, "verdict": "fail",
+                      "problems": ["the picture is blank (its brightness barely varies)"]}
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**fail_entry, "machine": "testbox", "profile": "p",
+                                         "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": fail_entry["problems"], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        cov = coverage_mod.coverage(doc, notes_doc)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        # A fresh judged failure is proven on its face: no eyes needed.
+        self.assertEqual(row["state"], "fail")
+        self.assertTrue(row["proof_failed"])
+        self.assertTrue(coverage_mod.proof_failed(row))
+        self.assertIsNone(row["review"])
+        self.assertIsNone(row["skip"])
+        # A pass is not a proof of anything, and neither is an
+        # unjudged run — both still take a person's judgement.
+        for verdict in ("pass", "unjudged"):
+            doc["cases"][self.case.id] = {**self.entry, "verdict": verdict,
+                                          "machine": "testbox", "profile": "p",
+                                          "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                          "problems": [], "notProven": []}
+            row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                       if r["id"] == "klein-base-4b")
+            self.assertFalse(row["proof_failed"], verdict)
+        # The review and skip recorded for the run ride on the row;
+        # recorded against an earlier run, they do not.
+        doc["cases"][self.case.id] = {**self.entry, "machine": "testbox", "profile": "p",
+                                      "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                      "problems": [], "notProven": []}
+        notes_mod.record_skip(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["skip"])
+        notes_mod.record_review(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNotNone(row["review"])
+        self.assertIsNone(row["skip"])  # the review cleared it
+
 
 def _fake_case(cid: str, base: str | None, models: tuple[str, ...]) -> cases_mod.Case:
     return cases_mod.Case(id=cid, kind="workflow", label=cid, workflows=(), models=models,

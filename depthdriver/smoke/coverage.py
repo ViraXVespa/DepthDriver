@@ -83,6 +83,24 @@ def _entry_current(case, entry) -> bool:
                 and entry.get("fingerprint") == case.fingerprint)
 
 
+def proof_failed(row: dict) -> bool:
+    """Whether a row's failure is proven — the boundary the review
+    queue's bypass stands on (issue #561). A state of `fail` means the
+    freshest run, recorded under the case's current fingerprint, ended
+    with the ledger's verdict `fail`: a verdict the judges themselves
+    gave (verdicts.JUDGED — the checkers measured the output and found
+    it wanting) or a run the runner recorded as crashed, with the
+    exception standing in its problems. Either way the failure is a
+    machine-recorded fact with its evidence on the entry, and nothing
+    about it waits on a person's judgement — so it never queues for
+    eyes; it lands in the Reviewed pool marked failed on the proof.
+    What is NOT proof: a VL review's No (a model's opinion — the state
+    stays `pass` and the review asks a person to look), a run the
+    checkers could not judge (`unjudged`), and a person's flag. Those
+    all take a person's judgement, and they queue."""
+    return row.get("state") == "fail"
+
+
 def case_state(case, doc: dict) -> str:
     if case.skip:
         return "skipped"
@@ -109,7 +127,13 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
     flagged and still outstanding (a resolved flag is history, not a look
     still owed), and the report carries the outstanding flagged total and
     the resolved total: human judgment riding alongside the machine
-    record, never inside it."""
+    record, never inside it. Each row also carries the review queue's
+    facts from the same store (issue #561): `review` — the person's
+    review of the current run, when one was recorded; `skip` — the
+    queue skip recorded for the current run, when one was; and
+    `proof_failed` — the coverage layer's own boundary (see
+    proof_failed()): the row's failure is machine-proven and needs no
+    eyes."""
     doc = doc if doc is not None else ledger_mod.load()
     notes_doc = notes_doc if notes_doc is not None else {}
     all_cases = cases_mod.derive_cases()
@@ -193,6 +217,14 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
         row_notes = notes_mod.for_case(notes_doc, row["case"]) if row.get("case") else []
         row["notes"] = row_notes
         row["flagged"] = sum(1 for n in row_notes if notes_mod.is_outstanding(n))
+        # The review queue's facts (issue #561): a review or a skip
+        # counts only while it still speaks about the run on record —
+        # a later run is a new result and queues for eyes afresh.
+        row["review"] = (notes_mod.review_of(notes_doc, row["case"], row.get("entry"))
+                         if row.get("case") else None)
+        row["skip"] = (notes_mod.skip_of(notes_doc, row["case"], row.get("entry"))
+                       if row.get("case") else None)
+        row["proof_failed"] = proof_failed(row)
     # The outstanding flagged total splits by who flagged: a person's
     # flags and the VL review follow-up's are triaged the same way, but
     # they are not the same signal, and the counts say so. A resolved VL
