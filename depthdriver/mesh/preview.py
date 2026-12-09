@@ -121,50 +121,61 @@ def _primitives(doc: dict, blob: bytes) -> list[dict]:
              else list(range(len(nodes))))
     out: list[dict] = []
 
+    def add_prim(prim: dict, world: np.ndarray) -> None:
+        if prim.get("mode", 4) != 4:
+            return
+        attrs = prim["attributes"]
+        pos = _read(doc, blob, attrs["POSITION"])
+        hom = np.concatenate([pos, np.ones((len(pos), 1), np.float32)], 1)
+        world_p = (hom @ world.T)[:, :3].astype(np.float32)
+        nrm = None
+        if "NORMAL" in attrs:
+            raw_n = _read(doc, blob, attrs["NORMAL"])
+            nmat = np.linalg.inv(world[:3, :3]).T
+            nrm = raw_n @ nmat.T
+            ln = np.linalg.norm(nrm, axis=1, keepdims=True)
+            nrm = (nrm / np.where(ln == 0, 1, ln)).astype(np.float32)
+        uv = _read(doc, blob, attrs["TEXCOORD_0"]) if "TEXCOORD_0" in attrs else None
+        col = np.ones((len(pos), 4), np.float32)
+        if "COLOR_0" in attrs:
+            raw_c = _read(doc, blob, attrs["COLOR_0"])
+            col[:, :raw_c.shape[1]] = raw_c
+        mat = (doc.get("materials") or [{}])[prim["material"]] \
+            if "material" in prim and doc.get("materials") else {}
+        pbr = mat.get("pbrMetallicRoughness") or {}
+        # The colour the studio viewer actually shows: its own
+        # default factor is 0.8 grey when a file names none, so
+        # the effective factor is baked here and the preview's
+        # own materials declare a factor of 1 (see _write).
+        factor = np.array(pbr.get("baseColorFactor") or [0.8, 0.8, 0.8, 1], np.float32)
+        col = col * factor
+        image = None
+        if pbr.get("baseColorTexture") is not None:
+            tex = doc["textures"][pbr["baseColorTexture"]["index"]]
+            image = tex.get("source")
+        idx = _read_indices(doc, blob, prim, len(pos)).reshape(-1, 3)
+        out.append({"P": world_p, "N": nrm, "UV": uv, "C": col,
+                    "idx": idx, "image": image})
+
     def walk(ni: int, parent: np.ndarray) -> None:
         node = nodes[ni]
         world = parent @ _node_matrix(node)
         if "mesh" in node:
             for prim in doc["meshes"][node["mesh"]]["primitives"]:
-                if prim.get("mode", 4) != 4:
-                    continue
-                attrs = prim["attributes"]
-                pos = _read(doc, blob, attrs["POSITION"])
-                hom = np.concatenate([pos, np.ones((len(pos), 1), np.float32)], 1)
-                world_p = (hom @ world.T)[:, :3].astype(np.float32)
-                nrm = None
-                if "NORMAL" in attrs:
-                    raw_n = _read(doc, blob, attrs["NORMAL"])
-                    nmat = np.linalg.inv(world[:3, :3]).T
-                    nrm = raw_n @ nmat.T
-                    ln = np.linalg.norm(nrm, axis=1, keepdims=True)
-                    nrm = (nrm / np.where(ln == 0, 1, ln)).astype(np.float32)
-                uv = _read(doc, blob, attrs["TEXCOORD_0"]) if "TEXCOORD_0" in attrs else None
-                col = np.ones((len(pos), 4), np.float32)
-                if "COLOR_0" in attrs:
-                    raw_c = _read(doc, blob, attrs["COLOR_0"])
-                    col[:, :raw_c.shape[1]] = raw_c
-                mat = (doc.get("materials") or [{}])[prim["material"]] \
-                    if "material" in prim and doc.get("materials") else {}
-                pbr = mat.get("pbrMetallicRoughness") or {}
-                # The colour the studio viewer actually shows: its own
-                # default factor is 0.8 grey when a file names none, so
-                # the effective factor is baked here and the preview's
-                # own materials declare a factor of 1 (see _write).
-                factor = np.array(pbr.get("baseColorFactor") or [0.8, 0.8, 0.8, 1], np.float32)
-                col = col * factor
-                image = None
-                if pbr.get("baseColorTexture") is not None:
-                    tex = doc["textures"][pbr["baseColorTexture"]["index"]]
-                    image = tex.get("source")
-                idx = _read_indices(doc, blob, prim, len(pos)).reshape(-1, 3)
-                out.append({"P": world_p, "N": nrm, "UV": uv, "C": col,
-                            "idx": idx, "image": image})
+                add_prim(prim, world)
         for child in node.get("children") or []:
             walk(child, world)
 
-    for ni in roots:
-        walk(ni, np.eye(4))
+    if roots:
+        for ni in roots:
+            walk(ni, np.eye(4))
+    else:
+        # No scene at all (the repo's own fixture writer makes these):
+        # every mesh in the file, untransformed — the same reading
+        # depthdriver.mesh.glb.load gives it.
+        for mesh in doc.get("meshes") or []:
+            for prim in mesh["primitives"]:
+                add_prim(prim, np.eye(4))
     if not out:
         raise ValueError("GLB has no triangle mesh")
     return out
