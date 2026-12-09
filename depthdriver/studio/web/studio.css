@@ -425,7 +425,7 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-status-line { color: var(--muted); font-size: 13.5px; }
 /* The bar is the fields' tap target (issue #581): a full-width quiet
    button wearing the bar and its chevron. */
-.smoke-bar { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: none; padding: 2px 0; margin: 0; cursor: pointer; font: inherit; color: inherit; }
+.smoke-bar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap); background: none; border: none; padding: 2px 0; margin: 0; cursor: pointer; font: inherit; color: inherit; }
 .smoke-bar .aggbar { flex: 1; margin-top: 0; }
 .smoke-bar-chev { color: var(--muted); font-size: 12px; flex: none; }
 .smoke-blocked { margin-bottom: 10px; }
