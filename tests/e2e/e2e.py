@@ -1044,21 +1044,30 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # target (the browse helper below opens them on its way).
         assert pg.locator(".smoke-fields").is_hidden(), "the header fields start on show"
         assert pg.locator("button.smoke-bar").get_attribute("aria-expanded") == "false"
-        rows = pg.locator(".smoke-row").count()
-        assert rows >= data["total"], (rows, data["total"])
-        # The landing is the review queue: every case stands in one of
-        # its bands, and with nothing run and nothing flagged, the only
-        # band is the resting one — shut, so the fresh page is short.
-        band = pg.locator('details.smoke-band[data-group="queue:rest"]')
-        assert band.count() == 1, "the review queue's resting band is missing"
-        assert not band.evaluate("d => d.open"), "the resting band starts open"
-        band.locator("summary").click()
-        # Badges render in capitals (the studio's badge style), so compare loosely.
-        assert "not run yet" in pg.inner_text("#view").lower(), "practice smoke page does not show the not-run state"
-        # The catalogue arrangement — categories, comparison groups —
-        # stands behind a category selection in the header's fields.
+        # The landing is the review view, and only the review view
+        # (issue #584): Everything else is not a band on it any more,
+        # and with nothing run and nothing flagged no band stands at
+        # all — the fresh page is the header alone, and no case row
+        # stands on it. The population lives in the browse view,
+        # behind a category selection in the header's fields.
+        assert pg.locator('details.smoke-band[data-group="queue:rest"]').count() == 0, \
+            "Everything else is still a band on the landing"
+        assert pg.locator(".smoke-row").count() == 0, \
+            "case rows stand on the fresh landing"
         smoke_browse_all(pg)
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
+        # The browse view names itself and its selection in its head,
+        # and the cases stand in it grouped by method — the workflow
+        # kinds, then the actions — every case the selection selects.
+        head = pg.locator(".smoke-browse-head")
+        assert head.count() == 1, "the browse view has no head"
+        assert "grouped by method" in head.inner_text().lower(), head.inner_text()
+        rows = pg.locator(".smoke-row").count()
+        assert rows >= data["total"], (rows, data["total"])
+        pg.locator("details.verify-group").evaluate_all(
+            "els => els.forEach(d => { d.open = true; })")
+        # Badges render in capitals (the studio's badge style), so compare loosely.
+        assert "not run yet" in pg.inner_text("#view").lower(), "practice smoke page does not show the not-run state"
         # Cases that share one ask sit in a comparison group: every still
         # case under one group, its shared ask shown once for all of them,
         # one grid cell and one full row per member. A case whose ask is
@@ -1194,7 +1203,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # browsing everything at the end: the selection is a page
         # state, and the steps after this one read the full page.)
         pg.locator(".smoke-filters button", has_text="Review queue").click()
-        pg.wait_for_selector('details.smoke-band[data-group="queue:rest"]')
+        pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]',
+                             state="detached")
         pg.locator(".smoke-filters button", has_text="Failed").click()
         pg.wait_for_selector("text=No cases match this filter.")
         assert pg.locator("details.verify-group[data-group^='kind:']").count() == 0, \
@@ -1206,7 +1216,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         smoke_browse_all(pg)
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         pg.locator(".smoke-filters button", has_text="Review queue").click()
-        pg.wait_for_selector('details.smoke-band[data-group="queue:rest"]')
+        pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]',
+                             state="detached")
         smoke_browse_all(pg)
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         go("/build?show=setups")
@@ -1319,8 +1330,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         case = next(row["case"] for row in data["workflows"] if row.get("case"))
         go("/smoke")
         pg.wait_for_selector(".smoke-verdict")
-        # The categories this step reads live in the catalogue
-        # arrangement, behind a category selection in the fields.
+        # The categories this step reads live in the browse view,
+        # behind a category selection in the fields.
         smoke_browse_all(pg)
         pg.wait_for_selector("details.verify-group")
         pg.evaluate("window.__liveMark = 1")
@@ -1881,7 +1892,7 @@ def _seed_smoke_ledger(root: Path) -> Path:
 
 
 def smoke_browse_all(page) -> None:
-    """Stand the Smoke page's catalogue arrangement up: the categories
+    """Stand the Smoke page's browse view up: the categories
     live in the header's fields, behind a tap on the bar, and the
     Everything action selects them all (issue #581). Idempotent — a
     page a previous step already left browsing everything is left as
@@ -1989,12 +2000,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert data["vl_flagged"] == 1, f"the payload does not count the VL flag: {data.get('vl_flagged')}"
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector(".smoke-verdict")
-            # The row this step reads stands in the catalogue arrangement,
+            # The row this step reads stands in the browse view,
             # behind a category selection (on the landing it is the
             # review mode's to work — one representation at a time).
             smoke_browse_all(pg)
             # Attached, not visible: the row stands inside its
-            # catalogue folds, which the lines below open — and since
+            # browse folds, which the lines below open — and since
             # issue #582 the landing no longer renders a needs-eyes
             # row for a visibility wait to land on.
             pg.wait_for_selector(f'.smoke-row[data-case="{case_id}"]', state="attached")
@@ -2770,6 +2781,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             png = home / "smoke-artifacts" / f"workflow--{wid}" / "latest" / "output.png"
             png.parent.mkdir(parents=True)
             png.write_bytes(_solid_png((198, 44, 44) if i == 0 else (44, 44, 198)))
+            if i == 0:
+                # The first run kept a second output too: the browse
+                # view's glance shows a member's first kept output
+                # only (issue #584) — the whole set stands in its
+                # record, asserted below.
+                extra = png.parent / "output-2.png"
+                extra.write_bytes(_solid_png((44, 198, 44)))
             entries[c.id] = {
                 "at": "2026-12-07T08:00:00-06:00", "by": None, "machine": "e2e",
                 "profile": "16gb", "verdict": "pass", "seconds": 11.0 + i,
@@ -2780,7 +2798,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                             "negative": c.run.get("negative"), "seed": 4242, "size": [512, 512],
                             "workflow": wid, "models": list(c.models), "settings": {}},
                 "artifacts": [{"name": "output.png", "kind": "image", "slot": "latest",
-                               "path": f"smoke-artifacts/workflow--{wid}/latest/output.png"}]}
+                               "path": f"smoke-artifacts/workflow--{wid}/latest/output.png"}]
+                + ([{"name": "output-2.png", "kind": "image", "slot": "latest",
+                     "path": f"smoke-artifacts/workflow--{wid}/latest/output-2.png"}] if i == 0 else [])}
         (home / "smoke.json").write_text(json.dumps({"schema": "dd.smoke/1", "cases": entries}))
         os.environ["DD_SMOKE_FILE"] = str(home / "smoke.json")
         try:
@@ -2803,10 +2823,26 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             assert grp.evaluate("d => d.open"), "the still comparison group does not start open"
-            imgs = grp.locator(".compare-grid .compare-cell img.smoke-img")
+            # The glance (issue #584): each cell shows its member's
+            # FIRST kept output only — the first still kept two, and
+            # its cell counts the second in small print instead of
+            # stacking it in the grid; the whole set stands in the
+            # member's record, asserted below. (The glance picture is
+            # the cell's own child; the record's copies sit inside its
+            # fold, so the selector stays out of the fold.)
+            imgs = grp.locator(".compare-grid .compare-cell > a > img.smoke-img")
             assert imgs.count() == 2, f"the two kept outputs are not side by side ({imgs.count()} images)"
             pg.wait_for_function(
-                "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
+                "[...document.querySelectorAll('.compare-grid .compare-cell > a > img')]"
+                ".every(i => i.complete && i.naturalWidth > 0)")
+            first_cell = grp.locator(f'[data-case="workflow:{stills[0].workflows[0]}"]')
+            assert first_cell.count() == 1, "the first still's cell is not in the group"
+            assert "1 more in its record" in first_cell.inner_text(), \
+                "the multi-output member does not count its remaining output"
+            first_cell.evaluate(
+                "el => el.querySelectorAll('details.smoke-member').forEach(d => { d.open = true; })")
+            assert first_cell.locator("details.smoke-member img.smoke-img").count() == 2, \
+                "the member's record does not carry the whole of what its run made"
             assert grp.locator(".smoke-ask").inner_text().count("red glass potion bottle") == 1, \
                 "the shared ask is not shown exactly once above the grid"
             assert grp.locator(".smoke-row").count() >= 2, "the members themselves are not in the group"
