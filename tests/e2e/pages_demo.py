@@ -196,7 +196,7 @@ def main() -> int:
                 pg.locator("#menu-btn").click()
                 labels = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()]
                 assert labels == ["Home", "Build", "Smoke", "Verify", "Coverage",
-                                  "Benchmarks", "Model setups", "Jobs", "Feedback"], labels
+                                  "Benchmarks", "Hardware", "Model setups", "Jobs", "Feedback"], labels
                 marked = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()
                           if "on" in (a.get_attribute("class") or "")]
                 assert marked == ["Home"], marked
