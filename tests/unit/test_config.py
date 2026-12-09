@@ -184,6 +184,79 @@ class Loading(unittest.TestCase):
         self.assertEqual(load_game(Path(os.environ["DD_EXTRA_GAME"])).problems, [])
 
 
+class StarterFacets(unittest.TestCase):
+    # The starter's cast: the types whose subjects are written about and
+    # spoken for. #721: they shipped facetless, so a fresh game's cast
+    # could not hold a description, lore, dialog lines or tags until the
+    # blocks were hand-added per type.
+    CAST = ["character", "npc", "boss", "enemy", "sub-boss"]
+
+    def template_game(self):
+        game = fresh_game(TEMPLATE)
+        cfg = game / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "T"))
+        return game
+
+    def test_cast_types_declare_the_writing_facets(self):
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            self.assertEqual(g.problems, [])
+            for t in self.CAST:
+                self.assertEqual(g.facets(t), ["lore", "dialog", "tags"], t)
+                lore = g.facet_spec(t, "lore")
+                self.assertEqual([f["key"] for f in lore["fields"]], ["description", "lore"], t)
+                dialog = g.facet_spec(t, "dialog")
+                lines = dialog["fields"][0]
+                self.assertEqual(lines["kind"], "table", t)
+                self.assertEqual([c["key"] for c in lines["columns"]],
+                                 ["key", "text", "once", "when"], t)
+                self.assertEqual(g.facet_spec(t, "tags")["kind"], "list", t)
+        finally:
+            cleanup(game)
+
+    def test_fresh_starter_cast_subjects_round_trip_facets(self):
+        from depthdriver.core.store import Layout, Store
+        from depthdriver.data import set_field
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            store = Store(g, Layout.real(g))
+            lines = [{"key": "greet", "text": "Hello.", "once": True, "when": ""}]
+            for t in self.CAST:
+                sid = f"test-{t}"
+                store.create(t, f"Test {t}", sid)
+                blank = store.load(sid)
+                self.assertEqual(blank["facets"], {"lore": {}, "dialog": {}, "tags": []}, t)
+                set_field(store, t, sid, "lore.description", "A description.")
+                set_field(store, t, sid, "lore.lore", "Some lore.")
+                set_field(store, t, sid, "dialog.lines", lines)
+                set_field(store, t, sid, "tags", "one, two")
+                back = store.load(sid)
+                self.assertEqual(back["facets"]["lore"],
+                                 {"description": "A description.", "lore": "Some lore."}, t)
+                self.assertEqual(back["facets"]["dialog"]["lines"], lines, t)
+                self.assertEqual(back["facets"]["tags"], ["one", "two"], t)
+        finally:
+            cleanup(game)
+
+    def test_steps_that_name_a_facet_have_it_declared(self):
+        # #735: npc shipped a dialog step but no dialog facet, so its lines
+        # had no facet home while the other cast types' lines did. Any
+        # starter step named after a facet the starter itself uses must
+        # find that facet declared on its own type.
+        game = self.template_game()
+        try:
+            g = load_game(game)
+            facet_ids = {fid for t in g.type_ids() for fid in g.facets(t)}
+            self.assertIn("dialog", facet_ids)  # the vocabulary this pins exists
+            missing = [(t, s) for t in g.type_ids() for s in g.steps(t)
+                       if s in facet_ids and s not in g.facets(t)]
+            self.assertEqual(missing, [])
+        finally:
+            cleanup(game)
+
+
 class StyleLoras(unittest.TestCase):
     def test_fixture_lock_names_a_lora(self):
         g = load_game(MINIGAME)
