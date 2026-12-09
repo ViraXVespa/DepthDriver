@@ -141,6 +141,7 @@ workflows:
   family: zimage
   vram_mib: 12616   # measured 2026-12-07 on the 16 GB card at 512x512 (12.32 GB in the starter-model comparison)
   vram_est_mib: null
+  native_px: 1024
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: One reference picture steers the composition through the Fun ControlNet, wired the same way the edit file wires it; with no picture the control chain is spliced out at run time, so it also runs text-only.
 - id: zimage-turbo-edit
@@ -153,6 +154,7 @@ workflows:
   family: zimage
   vram_mib: 12616   # measured 2026-12-07 on the 16 GB card at 512x512 (the still run; the edit variant shares the model and settings)
   vram_est_mib: null
+  native_px: 1024
   inputs: [DD:height, DD:image, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
 - id: krea2-turbo
   kind: multi-ref-still
@@ -163,6 +165,7 @@ workflows:
   models: {plain: "Krea 2 Turbo fp8, text encoder on the CPU", files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors], download: {"krea2_turbo_fp8_scaled.safetensors": {repo: Comfy-Org/Krea-2, path: diffusion_models/krea2_turbo_fp8_scaled.safetensors, folder: diffusion_models, size: 13141730784, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "qwen3vl_4b_fp8_scaled.safetensors": {repo: Comfy-Org/Krea-2, path: text_encoders/qwen3vl_4b_fp8_scaled.safetensors, folder: text_encoders, size: 5242467968, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "qwen_image_vae.safetensors": {repo: Comfy-Org/Krea-2, path: vae/qwen_image_vae.safetensors, folder: vae, size: 253806246, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}}}
   family: krea
   vram_mib: 14449
+  native_px: 1024
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:width]
   note: A still that can take up to 3 reference pictures, wired into the text encode the same way the Krea edit file wires them; unused slots are dropped at run time, so it also runs text-only. The pictures steer the subject and composition; the words say what to make. CFG 1; the negative goes through NAG. The peak above was measured on the edit variant (the same model) at 512x512 on the 16 GB card.
 - id: krea2-turbo-edit
@@ -174,6 +177,7 @@ workflows:
   models: {plain: Krea 2 Turbo fp8, files: [krea2_turbo_fp8_scaled.safetensors, qwen3vl_4b_fp8_scaled.safetensors, qwen_image_vae.safetensors, krea2_style_reference.safetensors], download: {"krea2_turbo_fp8_scaled.safetensors": {repo: Comfy-Org/Krea-2, path: diffusion_models/krea2_turbo_fp8_scaled.safetensors, folder: diffusion_models, size: 13141730784, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "qwen3vl_4b_fp8_scaled.safetensors": {repo: Comfy-Org/Krea-2, path: text_encoders/qwen3vl_4b_fp8_scaled.safetensors, folder: text_encoders, size: 5242467968, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "qwen_image_vae.safetensors": {repo: Comfy-Org/Krea-2, path: vae/qwen_image_vae.safetensors, folder: vae, size: 253806246, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}, "krea2_style_reference.safetensors": {repo: Comfy-Org/Krea-2, path: loras/krea2_style_reference.safetensors, folder: loras, size: 457111760, license: "Krea 2 Community License", page: "https://huggingface.co/krea/Krea-2-Turbo", gated: true}}}
   family: krea
   vram_mib: 14449
+  native_px: 1024
   inputs: [DD:height, DD:image, DD:image2, DD:image3, DD:lora, DD:lora_strength, DD:negative, DD:prompt, DD:save, DD:seed, DD:steps, DD:strength, DD:width]
   note: The pictures go in as references (up to three, wired into the text encode) and the model generates a fresh picture from them plus the prompt — a repaint by reference, not a pixel-preserving edit. CFG 1; the negative goes through NAG. The LoRA it ships with (krea2_style_reference) is its default; a style lock LoRA replaces it when the game names one. Measured peak 14,449 MiB at 512x512 on the 16 GB card (2026-12-06) — three runs peaked between 13.83 and 14.11 GB, and the highest is the one listed.
 - id: sdxl
