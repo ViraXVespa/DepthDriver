@@ -65,7 +65,12 @@ _VIEWS = (
     ("the mesh from above", (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
 )
 
-_CLAY_SIZE = 512
+# The clay drawings are made at 768 and the review sheet keeps them
+# at that size (review.py passes the matching cell for mesh sheets):
+# at 512 the thin structures a side view is made of — a leg in
+# profile, an arm lying along the torso — reached the reviewer a few
+# pixels wide and read as paper-thin or merged (issue #709).
+_CLAY_SIZE = 768
 _CLAY_BG = (238, 238, 238)
 
 

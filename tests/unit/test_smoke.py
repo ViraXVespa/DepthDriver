@@ -6340,7 +6340,7 @@ class MediaTests(unittest.TestCase):
         arrays = []
         for path, _c in views:
             with Image.open(path) as im:
-                self.assertEqual(im.size, (512, 512))
+                self.assertEqual(im.size, (768, 768))
                 arrays.append(np.asarray(im.convert("L"), dtype=float))
             self.assertGreater(arrays[-1].std(), 1.0)  # a body, not a blank field
         # the asymmetric body reads differently from the front and the side
