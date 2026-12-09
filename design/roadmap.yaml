@@ -860,7 +860,7 @@ items:
     title: "action:wang fails flat: material setups generate desaturated, indistinguishable materials under the current tile ask"
     milestone: M11
     issue: 752
-    status: planned
+    status: done
     group: second-clear-readiness
   - id: fastapi-slice-1-shell
     title: "Serving migration slice 1: FastAPI shell for static + file/media routes"
