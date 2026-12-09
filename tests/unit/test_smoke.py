@@ -599,11 +599,15 @@ class DerivationTests(unittest.TestCase):
         # carry it — it is part of the definition, so those cases'
         # fingerprints moved and they re-run under it. The texture
         # kinds (tile, wang-tile) carry it too, under their own test
-        # below (issue #623); no other workflow case does.
+        # below (issue #623), and the frames-2d workflow carries it
+        # under its own test below that (issue #627 — scoped to the
+        # workflow, not the frames kind, so guide-redraw does not);
+        # no other workflow case does.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
-            if case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile"):
+            if case.run["driver_kind"] in ("edit", "inpaint", "tile", "wang-tile") \
+                    or case.id == "workflow:frames-2d":
                 self.assertIs(case.run.get("solo"), True, case.id)
             else:
                 self.assertNotIn("solo", case.run, case.id)
@@ -734,6 +738,68 @@ class DerivationTests(unittest.TestCase):
             self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
                             still.composed["prompt"])
             self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_frames_strip_case_asks_alone_guide_redraw_keeps_the_lock(self):
+        """The composition the frames-2d case's run actually sends
+        (issue #627, the smoke prompt audit — the #572 family): the
+        case runs as type `item`, so the still-life lock ("one clear
+        subject … One object, centered, plain background") was stacked
+        in front of a strip ask, and the item recipe's negative
+        ("extra subject, crowd, collage, …") negated the arrangement
+        the ask exists to draw — the same subject drawn four times,
+        side by side in one horizontal strip. The strip ask is not an
+        item ask, so it travels alone the way the edit and texture
+        asks do. The declaration is scoped to the frames-2d workflow,
+        not the frames kind: guide-redraw shares the kind, and its
+        ask — one standing figure, centred — is what the lock
+        describes, so its composition stands."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            strip = self.by_id["workflow:frames-2d"]
+            self.assertIs(strip.run.get("solo"), True)
+            plan = planned(strip)
+            # The final prompt is the strip ask, exactly — the colour
+            # words included, word for word as the case declares it:
+            # no style lock in front of it, no one-object instruction
+            # anywhere in it, and the words that reached the filled
+            # workflow are the ask unchanged.
+            self.assertEqual(plan.composed["prompt"], cases_mod.FRAMES_STRIP_PROMPT)
+            self.assertNotIn("One object", plan.composed["prompt"])
+            self.assertNotIn("one clear subject", plan.composed["prompt"])
+            self.assertEqual(plan.sent.get("prompt"), cases_mod.FRAMES_STRIP_PROMPT)
+            # The case carries no negative of its own, so none
+            # travels — the item recipe's avoid list, "extra subject"
+            # and "collage" included, no longer negates the strip.
+            self.assertEqual(plan.composed["negative"], "")
+            self.assertNotIn("collage", plan.composed["negative"])
+            # The other frames workflow keeps its composition: the
+            # lock and the item extension in front of its single-figure
+            # ask, the recipe's negative intact.
+            redraw = planned(self.by_id["workflow:guide-redraw"])
+            self.assertNotIn("solo", self.by_id["workflow:guide-redraw"].run)
+            self.assertTrue(redraw.composed["prompt"].startswith(
+                "Game art, one clear subject"), redraw.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          redraw.composed["prompt"])
+            self.assertTrue(redraw.composed["prompt"].endswith(
+                cases_mod.GUIDE_REDRAW_PROMPT), redraw.composed["prompt"])
+            self.assertIn("collage", redraw.composed["negative"])
 
     def test_body_and_smooth_cases_declare_sane_bands(self):
         """The two cases judged by the body step's proportion gates declare
