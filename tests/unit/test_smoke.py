@@ -419,15 +419,15 @@ class DerivationTests(unittest.TestCase):
         self.assertEqual(inpaint.judge, "inpaint")
         self.assertEqual(inpaint.run["pictures"], ["card"])
         self.assertEqual(inpaint.run["mask"], "mask")
-        self.assertEqual(inpaint.parts["judge"], "inpaint")
+        self.assertEqual(inpaint.parts["judge"]["kind"], "inpaint")
         wang = self.by_id["workflow:wang-masked-edit"]
         self.assertEqual(wang.judge, "wangmask")
         self.assertEqual(wang.run["pictures"], ["grass", "stone"])
         self.assertEqual(wang.run["mask"], "mask")
-        self.assertEqual(wang.parts["judge"], "wangmask")
+        self.assertEqual(wang.parts["judge"]["kind"], "wangmask")
         flat = self.by_id["action:flatanim"]
         self.assertEqual(flat.judge, "downsheet")
-        self.assertEqual(flat.parts["judge"], "downsheet")
+        self.assertEqual(flat.parts["judge"]["kind"], "downsheet")
         self.assertEqual(flat.run["args"]["frames"], cases_mod.FRAMES_COUNT)
 
     def test_denoise_case_feeds_the_noised_card(self):
@@ -3308,7 +3308,11 @@ class FingerprintPrincipleTests(unittest.TestCase):
     in PR #389. A third missing component — the judge itself — was found
     by gap audit 2 (issues #458/#459/#460): a case judged by a different
     judge is a different test, and the fingerprint had never carried it.
-    The missing components' pins are the last tests in this class."""
+    A fourth — the judge's identity, not only its name — was found by
+    the post-#688 re-run wave (issue #717): the fingerprint carried
+    which judge, never which version of it, so a measure fix left the
+    old judge's verdicts standing. The missing components' pins are the
+    last tests in this class."""
 
     def setUp(self):
         from depthdriver.core import catalog
@@ -3730,7 +3734,39 @@ class FingerprintPrincipleTests(unittest.TestCase):
         # fingerprint is made of, for every action case (and the
         # TerritoryCaseTests pins record what its arrival cost).
         for case in cases_mod.derive_cases():
-            self.assertEqual(case.parts["judge"], case.judge, case.id)
+            self.assertEqual(case.parts["judge"]["kind"], case.judge, case.id)
+
+    def test_the_judges_identity_is_fingerprinted(self):
+        """The judge part is an identity, not only a name (issue #717):
+        which judge, a hash of the code behind its verdict, and — for
+        the cases the VL review reads — the review's identity. A judge
+        whose code changed is a different judge, so its cases re-prove;
+        before the identity arrived, the part was the bare name and a
+        measure fix (issue #688's chest yardstick) left verdicts the
+        broken ruler gave standing as covered passes.
+
+        The entries below are recorded the pre-identity way — the same
+        payload with the bare name in the judge part's place, hashed
+        the way the old derivation hashed it — and they read stale
+        under the new derivation, on the workflow path and on the
+        action path alike. That one-time wave is the mechanism working:
+        every standing verdict is re-proved once under the judge as it
+        now stands, and from then on a judge change stales exactly the
+        cases that judge reads."""
+        from depthdriver.smoke import judgeid
+
+        part = self.base.parts["judge"]
+        self.assertEqual(part["kind"], self.base.judge)
+        self.assertEqual(part["code"], judgeid.machine_identity(self.base.judge))
+        self.assertEqual(part["review"], judgeid.review_identity())
+        body = cases_mod._action_case(copy.deepcopy(self._action_decl("body")))
+        self.assertEqual(body.parts["judge"]["code"], judgeid.machine_identity("mesh"))
+        for case in (self.base, body):
+            old_parts = {**case.parts, "judge": case.judge}
+            entry = {**self._entry(case),
+                     "fingerprint": cases_mod._hash(old_parts), "parts": old_parts}
+            doc = {"cases": {case.id: entry}}
+            self.assertEqual(coverage_mod.case_state(case, doc), "stale", case.id)
 
 
 class NotesTests(unittest.TestCase):
