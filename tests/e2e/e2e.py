@@ -754,13 +754,21 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector("text=game slots")
         shot("23-coverage-slots", full=True)
         go("/build")
-        pg.wait_for_selector("text=Missing actions")
+        pg.wait_for_selector("text=setups marked working")
         heads = pg.locator(".build-sec h3").all_inner_texts()
         assert heads[0].lower().startswith("broken"), heads
+        # The readiness line is the page's only count (§7.7.1, C3): no group
+        # heading repeats a number.
+        for hd in heads:
+            assert not any(ch.isdigit() for ch in hd), hd
         if state.get("broken"):
             assert broken_note in pg.locator(".build-sec[data-sec=broken]").inner_text(), "Broken row lacks its note"
-        # The not-marked queue is only counted on the Build page; it is worked on Verify.
-        assert "Go to Verify" in pg.locator(".build-sec[data-sec=unmarked]").inner_text()
+        # Unmarked setups are listed by name on the Build page, each row a
+        # door to Verify — the one place marks are made. The list shows the
+        # plan; it does not grow a second marking ritual (§7.7.2).
+        unmarked = pg.locator(".build-sec[data-sec=unmarked]")
+        if unmarked.count():
+            assert unmarked.locator('a[href="#/verify"]').count() > 0, "unmarked setups are not listed as Verify doors"
         # The hardware split headings show only where a section mixes both
         # kinds; the Missing workflows section is all one kind, so it shows
         # none — the heading would only repeat over every row.
@@ -769,7 +777,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # One row per catalog workflow with no saved file yet. The expected set
         # is derived from the catalog here, not pinned as a count, so saving a
         # workflow (frames-2d and wan2.2-ti2v-5b were the last two, saved with
-        # the M7 animation batch) updates this check by itself.
+        # the M7 animation batch) updates this check by itself. An empty set
+        # means the section is absent — a healthy area is silent (§7.7.3).
         from depthdriver import shared
 
         expected_missing = sorted(w["id"] for w in catalog.workflows()
@@ -777,22 +786,20 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                                   or not (shared("workflows") / w["file"]).is_file())
         missing = pg.locator(".build-sec[data-sec=missing] .build-group .item").count()
         assert missing == len(expected_missing), (missing, expected_missing)
-        missing_text = pg.locator(".build-sec[data-sec=missing]").inner_text()
-        for wid in expected_missing:
-            assert wid in missing_text, (wid, missing_text)
+        if expected_missing:
+            labels = {w["id"]: w["label"] for w in catalog.workflows()}
+            missing_text = pg.locator(".build-sec[data-sec=missing]").inner_text()
+            for wid in expected_missing:
+                title = re.split(r" \(|\. ", labels[wid])[0].strip()
+                assert title in missing_text, (wid, missing_text)
         shot("24-build-list", full=True)
-        go("/build?show=setups")
-        pg.wait_for_selector("section[data-kind='still']")
-        # Non-picked setups sit behind the kind's "more setups" fold; open it
-        # before reaching for a row inside, and again after each redraw.
-        def open_more_setups():
-            fold = pg.locator("section[data-kind='still'] details.more-setups")
-            if fold.count():
-                fold.evaluate("el => { el.open = true; }")
-        open_more_setups()
-        pg.locator("[data-workflow='qwen-bf16'] button.chip").click()
-        pg.wait_for_selector("#sheet:has-text('Right now')")
-        pg.click("#sheet button.good:has-text('It works')")
+        # Marking happens on Verify, the one ritual: mark qwen-bf16 there,
+        # and the mark lands in /status and rewrites BUILD.md.
+        go("/verify")
+        vrow = pg.locator(".verify-row[data-key='qwen-bf16']")
+        vrow.wait_for(state="attached")
+        vrow.evaluate("el => { const d = el.closest('details'); if (d) d.open = true; }")
+        vrow.locator("button:has-text('It works')").click()
         pg.wait_for_timeout(600)
         marks = r.api("/status")[1]["marks"]["workflows"]
         assert any(v.get("state") == "working" for v in marks.values()), marks
@@ -800,47 +807,60 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         text = (sim_root / "BUILD.md").read_text(encoding="utf-8")
         assert text.index("## Broken") < text.index("## Not marked yet") < text.index("## Missing workflows") < text.index("## Game seams")
         assert r.api("/build")[1]["current"], "BUILD.md was not rewritten after a mark"
-        picker = pg.locator("section[data-kind='still']")
-        open_more_setups()
-        picker.locator("[data-workflow='zimage-turbo'] button:has-text('Pick')").click()
-        pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
+        go("/build?show=setups")
+        pg.wait_for_selector("details.kind-row[data-kind='still']")
+        still = pg.locator("details.kind-row[data-kind='still']")
+        # Each kind is one fold; open it before reaching for a row inside,
+        # and again after a redraw that may have rebuilt it.
+        def open_fold(loc):
+            loc.evaluate("el => { el.open = true; }")
+        open_fold(still)
+        # The pick is the checked radio in the kind's candidate list:
+        # choosing zimage-turbo's radio makes it the game's pick, and the
+        # fold's summary line names it.
+        still.locator("[data-workflow='zimage-turbo'] input[type=radio]").click()
+        pg.wait_for_function("() => document.querySelector(\"details.kind-row[data-kind='still'] summary\").textContent.includes('Z-Image Turbo')")
         assert r.api("/info")[1]["registry"]["picks"]["still"] == {"id": "zimage-turbo", "by": "game"}
         shot("37-model-picker-picked", full=True)
-        lora_card = pg.locator("div.card:has(b:has-text('Style lock LoRAs'))")
-        assert lora_card.count() == 1, "Build page lacks the LoRA card"
-        assert "Takes a LoRA" in lora_card.inner_text()
+        lora_fold = pg.locator("details.kind-row[data-kind='loras']")
+        assert lora_fold.count() == 1, "Setups page lacks the LoRA row"
+        open_fold(lora_fold)
+        assert "Takes a LoRA" in lora_fold.inner_text()
         for lora in r.api("/info")[1]["registry"]["loras"]:
-            assert lora["name"] in lora_card.inner_text(), "Build page lacks the lock's LoRA"
-        lora_card.locator("input[type=text]").fill("e2e-added.safetensors")
-        lora_card.locator("input[type=number]").fill("0.6")
-        lora_card.locator("button:has-text('Add')").click()
+            assert lora["name"] in lora_fold.inner_text(), "Setups page lacks the lock's LoRA"
+        lora_fold.locator("input[type=text]").fill("e2e-added.safetensors")
+        lora_fold.locator("input[type=number]").fill("0.6")
+        lora_fold.locator("button:has-text('Add')").click()
         pg.wait_for_selector("text=e2e-added.safetensors")
         assert any(l["name"] == "e2e-added.safetensors" for l in r.api("/info")[1]["registry"]["loras"])
-        lora_card.locator("button:has-text('Remove')").last.click()
+        lora_fold.locator("button:has-text('Remove')").last.click()
         pg.wait_for_timeout(600)
-        assert "e2e-added.safetensors" not in lora_card.inner_text()
+        assert "e2e-added.safetensors" not in lora_fold.inner_text()
         shot("50-lora-card", full=True)
-        pack_card = pg.locator("div.card:has(b:has-text('Style pack'))")
-        assert pack_card.count() == 1, "Build page lacks the style pack card"
-        assert "Pixel art" in pack_card.inner_text(), "Build page lacks the shipped pixel-art pack"
-        pack_card.locator("select").select_option("pixel-art@1.0.0")
+        pack_fold = pg.locator("details.kind-row[data-kind='style-pack']")
+        assert pack_fold.count() == 1, "Setups page lacks the style pack row"
+        open_fold(pack_fold)
+        assert "Pixel art" in pack_fold.inner_text(), "Setups page lacks the shipped pixel-art pack"
+        pack_fold.locator("label.cand:has-text('Pixel art') input[type=radio]").click()
         pg.wait_for_selector("text=Preview: crisp")
         assert r.api("/info")[1]["registry"]["pack"]["id"] == "pixel-art"
-        # The pack's suggested setups say so in the picker, not only on the pack card.
-        open_more_setups()
-        assert "Suggested by" in pg.locator("[data-workflow='qwen-int8']").inner_text()
+        # The pack's suggested setups say so in the kind's candidate list,
+        # not only on the pack row.
+        open_fold(still)
+        assert "Suggested by" in still.locator("[data-workflow='qwen-int8']").inner_text()
         assert "preview-crisp" in pg.evaluate("document.body.className"), "picking a crisp pack did not set the preview class"
         shot("51-pack-card", full=True)
-        pack_card.locator("select").select_option("")
-        pg.wait_for_selector("text=No pack: the style lock stands on its own")
+        open_fold(pack_fold)
+        pack_fold.locator("label.cand:has-text('No pack') input[type=radio]").click()
+        pg.wait_for_selector("text=The style lock stands on its own")
         assert r.api("/info")[1]["registry"]["pack"] is None
         assert "preview-crisp" not in pg.evaluate("document.body.className")
         go("/build?show=setups")  # same page: reloads, so the pick must survive a fresh /info
-        pg.wait_for_selector("text=Picked: Picture from a description (Z-Image Turbo)")
+        pg.wait_for_selector("details.kind-row[data-kind='still'] summary:has-text('Z-Image Turbo')")
         go("/jobs")
         pg.wait_for_selector("text=Tell me when work finishes")
         shot("25-work-list")
-    r.step("coverage: game slots; the Build page (list Broken first, mark a setup from the picker); work list", coverage)
+    r.step("coverage: game slots; the Build page (list Broken first, mark a setup on Verify, pick on Model setups); work list", coverage)
 
     def verify():
         before = r.api("/verify")[1]
@@ -954,21 +974,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.locator(".smoke-filters button", has_text="Everything").click()
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         go("/build?show=setups")
-        pg.wait_for_selector("text=Model picker")
-        # Non-picked setups sit behind each kind's fold; open them all, as a
-        # person checking the badges would, before reading the page's text.
-        pg.locator("#view details.more-setups").evaluate_all("els => els.forEach(d => { d.open = true; })")
+        pg.wait_for_selector("text=This PC:")
+        # Every kind is one fold; open them all, as a person checking the
+        # states would, before reading the page's text.
+        pg.locator("#view details.kind-row").evaluate_all("els => els.forEach(d => { d.open = true; })")
         picker_text = pg.inner_text("#view").lower()
-        # Derive which smoke badges the picker should show from the API's own
-        # per-setup states instead of assuming a setup lacks a case: which
-        # workflows are saved changes as workflows land (frames-2d was the
-        # last unsaved one), and the badges must match the states either way.
+        # Derive which smoke states the setups page should show from the
+        # API's own per-setup states instead of assuming a setup lacks a
+        # case: which workflows are saved changes as workflows land
+        # (frames-2d was the last unsaved one), and the page must match
+        # the states either way — stated once at the top when every setup
+        # shares one state, badged per candidate when they differ (§7.8.4).
         states = {s["smoke"]["state"] for s in r.api("/info")[1]["registry"]["setups"].values()
                   if s.get("smoke")}
         assert ("not run yet" in picker_text) == ("never" in states), \
-            "the model picker does not show the not-run-yet smoke state"
+            "the setups page does not show the not-run-yet smoke state"
         assert ("can't run" in picker_text) == ("missing" in states), \
-            "the picker's can't-run badge does not match the API's states"
+            "the setups page's can't-run state does not match the API's states"
         shot("53-build-setups-smoke", full=True)
     r.step("smoke: the page lists every case with its state; practice shows none run", smoke_page)
 
