@@ -1051,8 +1051,15 @@ class Backend:
         removed by hand is a note on the page, never a broken picture."""
         from depthdriver.smoke import artifacts as smoke_artifacts
 
-        return {**ref, "exists": smoke_artifacts.locate(ref) is not None,
-                "url": smoke_artifacts.file_url(ref)}
+        out = {**ref, "exists": smoke_artifacts.locate(ref) is not None,
+               "url": smoke_artifacts.file_url(ref)}
+        # A mesh also names its preview-grade copy: the viewer judges
+        # shape from the light derivative, and the true file stays one
+        # tap away at `url` (issue #708).
+        preview_url = smoke_artifacts.preview_file_url(ref)
+        if preview_url and out["exists"]:
+            out["preview_url"] = preview_url
+        return out
 
     def resolve_smoke_file(self, key: str, slot: str, name: str) -> Path:
         """A kept smoke output the page may read, named by its case, slot and
@@ -1063,6 +1070,34 @@ class Backend:
             return smoke_artifacts.resolve(key, slot, name)
         except ValueError as exc:
             raise ApiError(404, str(exc)) from None
+
+    def resolve_smoke_preview(self, key: str, slot: str, name: str) -> Path:
+        """A kept mesh's preview-grade copy, generated and cached on first
+        ask (see depthdriver.mesh.preview). The kept file is only read.
+        A mesh no preview can be made from serves as itself — the review
+        must never break because a derivative failed."""
+        import hashlib
+
+        from depthdriver.mesh import preview as mesh_preview
+        from depthdriver.smoke import artifacts as smoke_artifacts
+
+        try:
+            src = smoke_artifacts.resolve(key, slot, name)
+        except ValueError as exc:
+            raise ApiError(404, str(exc)) from None
+        stat = src.stat()
+        fingerprint = hashlib.sha256(
+            f"{stat.st_size}:{stat.st_mtime_ns}".encode()).hexdigest()[:12]
+        dest = smoke_artifacts.preview_cache_path(key, slot, name, fingerprint)
+        if not dest.is_file():
+            try:
+                mesh_preview.build_preview(src, dest)
+            except Exception:
+                return src
+            for stale in dest.parent.glob(f"{src.stem}.*.glb"):
+                if stale != dest:
+                    stale.unlink(missing_ok=True)
+        return dest
 
     # ---- benchmarks -------------------------------------------------------------
     def _bench_doc(self) -> dict:

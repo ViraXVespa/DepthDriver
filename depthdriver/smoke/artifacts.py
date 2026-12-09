@@ -222,6 +222,30 @@ def file_url(ref: dict) -> str | None:
     return "/api/studio/smoke-file?" + urlencode({"case": parts[1], "slot": parts[2], "name": parts[3]})
 
 
+PREVIEW_DIR = "preview-cache"
+
+
+def preview_file_url(ref: dict) -> str | None:
+    """The studio URL that serves a kept mesh's preview-grade copy (see
+    depthdriver.mesh.preview), built from its reference. Only meshes
+    have previews; anything else gets None."""
+    if (ref or {}).get("kind") != "mesh":
+        return None
+    parts = str((ref or {}).get("path") or "").split("/")
+    if len(parts) != 4 or parts[0] != ROOT_NAME:
+        return None
+    return "/api/studio/smoke-preview?" + urlencode({"case": parts[1], "slot": parts[2], "name": parts[3]})
+
+
+def preview_cache_path(key: str, slot: str, name: str, fingerprint: str,
+                       ledger_file: Path | None = None) -> Path:
+    """Where a kept mesh's preview copy is cached: beside the kept store,
+    under its case and slot, named for the source file and the
+    fingerprint of the source it was built from — a replaced run's
+    preview never serves for its successor."""
+    return root(ledger_file) / PREVIEW_DIR / key / slot / f"{Path(name).stem}.{fingerprint}.glb"
+
+
 def resolve(key: str, slot: str, name: str, ledger_file: Path | None = None) -> Path:
     """Serve one kept file, named by its parts. Every part is checked: the
     slot is one of ours, the name is a bare file name, and the result stays
