@@ -454,6 +454,11 @@ ul.notes li.resolved { opacity: 0.62; }
    one-at-a-time item, and the grouped arrangement's group cards. */
 .smoke-review-entry .row { align-items: center; }
 .smoke-review-entry p { margin: 6px 0 0; }
+/* The browse view (issue #584): its head card names the view and the
+   selection it is browsing; the method groups below it are the
+   page's standing group folds. */
+.smoke-browse-head .row { align-items: center; }
+.smoke-browse-head p { margin: 6px 0 0; }
 .smoke-review-head .smoke-review-modes { margin-top: 10px; }
 .smoke-review-browser { margin-top: 10px; }
 .smoke-review-browser > summary { font-weight: 600; color: var(--text); }
