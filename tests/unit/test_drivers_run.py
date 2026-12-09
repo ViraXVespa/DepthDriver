@@ -350,7 +350,18 @@ class Plan(Base):
         source's own size composited in through the same mask — so the
         sampler latent carries no covered content to preserve (the
         coordinator's flat-fill probe replaced 92% of the covered content,
-        against ~1% for the untouched-source latent)."""
+        against ~1% for the untouched-source latent).
+
+        Round 3: the pre-fill alone was not enough either — live proof of
+        round 2 replaced only 9.1% of the covered content. The covered
+        content is anchored twice: once in the fed latent, and again in
+        the positive encode's reference image, and with that reference
+        present the model reconstructs the covered region instead of
+        changing it. The positive encode therefore takes NO reference
+        image: the picture still reaches the sampler through its
+        pre-filled latent, so the encode's second, semantic copy is the
+        one that goes away (probe D — pre-fill plus reference dropped —
+        replaced 91.7%, over the 90% bar)."""
         p = R.plan(self.game, "inpaint", type_id="coin", step="art", workflow="proportion-fix",
                    images=[Path("card.png")], mask=Path("mask.png"), seed=7,
                    prompt="Fill the masked centre with the plain green background.")
@@ -378,9 +389,20 @@ class Plan(Base):
         self.assertEqual(fill["inputs"]["width"], [size_id, 0])
         self.assertEqual(fill["inputs"]["height"], [size_id, 1])
         self.assertEqual(noise_mask["inputs"]["mask"], [mask_id, 0])
+        # Round 3: the positive encode (DD:prompt, the sampler's positive)
+        # carries no image input at all — in particular no images.image_1
+        # linked from the DD:image loader. The latent path above still
+        # starts from that same image (through the pre-fill composite), so
+        # the picture reaches the sampler only through its latent.
+        sampler = W.by_class(api, "KSampler")[0][1]
+        positive_id, positive = W.by_title(api, "DD:prompt")
+        self.assertEqual(sampler["inputs"]["positive"], [positive_id, 0])
+        self.assertEqual(positive["class_type"], "TextEncodeQwenImage21")
+        self.assertFalse([k for k in positive["inputs"] if k.startswith("images.")],
+                         f"positive encode still takes a reference image: {positive['inputs']}")
+        self.assertNotIn([image_id, 0], list(positive["inputs"].values()))
         # Denoise stays at the saved 1.0 — the anchoring was the latent's
         # content, not the strength.
-        sampler = W.by_class(api, "KSampler")[0][1]
         self.assertEqual(sampler["inputs"]["denoise"], 1.0)
         # Exactly two composites: the pre-fill and the decode-side one.
         self.assertEqual(len(W.by_class(api, "ImageCompositeMasked")), 2)
