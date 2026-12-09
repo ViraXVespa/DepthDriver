@@ -1079,6 +1079,7 @@
     });
     var checked = snap.total - pending.length;
     return { checked: checked, pending: pending, total: snap.total, plan: snap.plan || [],
+      notProven: snap.notProven || [],
       new_reports: (S.feedback.reports || []).filter(function (r) { return r.state === "new"; }).length };
   }
 
