@@ -833,6 +833,25 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # cases once and they re-run under it; a negative the case
         # carries (the repaints') still travels with its ask.
         run["solo"] = True
+    if kind == "inpaint":
+        # The inpaint case's ask is the same class as the edit ask: a
+        # complete instruction about the given picture ("Fill the masked
+        # centre … Keep the red square, the blue circle, the yellow
+        # triangle and the purple rectangle exactly as they are"), so it
+        # travels alone too. The #596 solo was keyed to the edit kind
+        # only, so this case still composed under the still-life lock —
+        # "one clear subject … One object, centered, plain background" in
+        # front of an instruction whose whole point is the four shapes
+        # already there — with the item recipe's "extra subject" negative
+        # negating those protected shapes a second time: the #572
+        # pattern, on the inpaint kind (issue #624). Declared here, in
+        # the definition, so the changed composition fingerprints the
+        # case and it stales once and re-runs under it; the case names no
+        # negative of its own, so none travels. Production inpaint runs
+        # keep the lock: a run passes solo only when its ask is the whole
+        # composition, and a production ask is composed from the recipe,
+        # not a complete instruction standing on its own.
+        run["solo"] = True
     # The skip is not part of the fingerprint: it is scheduling state (whether
     # the case runs, and why not), not part of what the case tests — the rest
     # of the declaration (size, model steer) changes what a run does and
