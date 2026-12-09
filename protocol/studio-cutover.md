@@ -62,3 +62,25 @@ slice-by-slice landing order is replaced by the branch + cutover
 above, and the design's "the backend and its API contracts stay" is
 read with the payload/store rule above — the studio's own API surface
 is part of the interface layer being rebuilt.
+
+## Outcome
+
+The cutover ran as prescribed: PR #538 merged to main on 2026-12-08,
+deleting the old UI wholesale and landing the complete new studio as
+a single event, and one `deploy-studio` job followed the merge. The
+operation this protocol governed is complete; the standing rules it
+taught — an instruction's purpose is part of the instruction, the
+studio's own payloads and stores are part of a rebuild of the
+studio, the generation backend and the game-data store seam survive
+— remain in force beyond the rebuild.
+
+## Decided
+
+- 2026-12-08 04:05 (Vira): the burn-down order — the old UI is
+  burned down so the new UI is not influenced by the old systems
+  remaining in place.
+- 2026-12-08 18:35 (Vira): the slice-by-slice takeover is replaced
+  by a hard delete + one cutover on the `studio-cutover` branch; one
+  cutover PR deletes the old UI wholesale and one deploy follows.
+  Where this protocol and `design/studio-rebuild.md` §12 disagree,
+  this protocol governs the build.

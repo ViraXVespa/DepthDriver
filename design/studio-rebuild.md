@@ -761,6 +761,24 @@ It stands in the fields' row at every count, zero included —
 keeps its own wording ("owed a run") in the status and the
 heartbeat, so no two numbers on the page share the name.
 
+**Out of date waits for its run, not a review** (Vira's catch of
+2026-12-09, issue #646 — her first review session opened on a
+queue of nothing but out-of-date cases): a stale case does not
+stand in the review queue, however its last run ended. Its
+evidence is superseded — the watcher already owes it a fresh run —
+so a verdict now would land on a run that no longer stands, and
+the fresh run would need reviewing again anyway. In the one
+bucketing, staleness is decided before any flag is read: a stale
+case counts as Out of date (and in Queued, the still-to-run
+figure), never as Needs a look, and it stands in none of the
+queue's pools — the split of the failed/needs-a-look categories
+stays eyes + reviewed + known. Nothing about the case is lost:
+its flags and notes are keyed to the case and ride forward, its
+review/skip/park records stay visible in its record as the
+superseded run's history, and when the fresh run lands and still
+needs eyes — a flag still outstanding, a review still failing —
+the case enters the queue then, on evidence that is current.
+
 **The item view** (amended by Vira's notes of 2026-12-08, issue
 #583 — the record one case opens into, in the review mode and in a
 row's fold alike): the run's bookkeeping — when it ran, who and
