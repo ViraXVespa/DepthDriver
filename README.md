@@ -304,8 +304,8 @@ problems as described in [SECURITY.md](SECURITY.md).
 
 DepthDriver is one of three projects developed in tandem:
 
-- **[WhatDwellsBelow](https://github.com/ViraXVespa/WhatDwellsBelow)** — the game DepthDriver builds
-  content for; play it on [itch.io](https://viraxvespa.itch.io/wdb).
+- **[WhatDwellsBelow](https://github.com/ViraXVespa/WhatDwellsBelow)** — the game DepthDriver builds <!-- release-check: allow -->
+  content for; play it on [itch.io](https://viraxvespa.itch.io/wdb). <!-- release-check: allow -->
 - **[GameRight](https://github.com/ViraXVespa/GameRight)** — the portable agent coding harness both
   projects are built with.
 
