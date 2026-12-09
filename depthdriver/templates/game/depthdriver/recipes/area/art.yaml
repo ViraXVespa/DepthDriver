@@ -2,9 +2,16 @@
 # the whole frame with a material, so the style lock's subject words
 # ("one clear subject, clean readable silhouette") do not go in front of
 # it; they would contradict the ask word for word (issue #628).
+# The surface words are the material's own on purpose: the ask must name
+# surface detail spread across the frame or the model draws a flat field
+# (issue #683), but a fixed prescription (fine grain, cracks, speckles)
+# describes one pale gritty surface whatever the material is — two
+# materials made from it came back the same pale beige and a Wang blend
+# of them had nothing to blend (issue #752). Naming the material's own
+# detail lets the material named in the run's ask carry the difference.
 schema: dd.recipe/1
 role: fill
 lock: false
-prompt: One seamless texture that fills the whole frame, top-down, covered in fine grain, cracks and speckles with natural variation across the whole surface, even light, no objects, no text.
+prompt: One seamless texture that fills the whole frame, top-down, covered in the material's own fine surface detail, with natural variation across the whole surface, even light, no objects, no text.
 negative: text, letters, watermark, border, characters
 model: null
