@@ -111,21 +111,19 @@ steps:
   - key: hp
     label: Health
     kind: number
+    help: Optional — an enemy the player never fights leaves the stats blank.
     min: 1
     step: 1
-    required: true
   - key: damage
     label: Damage
     kind: number
     min: 0
     step: 1
-    required: true
   - key: speed
     label: Speed
     kind: number
     min: 0
     step: 0.05
-    required: true
 - id: animation
   fields:
   - key: clips

@@ -1,4 +1,4 @@
-"""Studio server, the FastAPI shell (serving migration slices 1–2, #713/#754).
+"""Studio server, the FastAPI shell (serving migration slices 1–3, #713/#754/#755).
 
 The same studio through a new front door. Vira ruled (issue #710, Option A)
 that the hand-rolled stdlib server gives way to FastAPI + uvicorn, migrated
@@ -20,13 +20,26 @@ gradually behind the existing API contract:
   the table has no entry for, where its own "no route" 404 is the answer
   either way. tests/unit/test_studio.py's ShellParity sweeps the surfaces
   against both shells and compares the answers.
+- Slice 3 (#755): live push. A websocket at /api/studio/live streams the
+  jobs list, per-job views and the smoke watcher's state as they change —
+  every payload produced by Api's own reads, so the pushed state is the
+  polling state. This shell's only: the stdlib handler has no websocket,
+  and the page keeps polling there (and whenever the socket is down).
+  The one answer that differs by shell is info's `live_push` capability
+  word (True here, False there — the page attempts the socket only where
+  it is offered, so a shell without the channel is never asked noisily);
+  ShellParity pins it as a named divergence beside the SPA fallback.
 - Byte-compatibility is deliberate, not aspirational: files are read whole
   and sent as one response, exactly like the stdlib handler — no range or
   streaming yet. Those are later slices' unlocks, landed on purpose, not
   smuggled into a substitution that promises identical answers. The one
   named divergence: a path that is nothing on disk answers with the SPA
   entry page instead of the 404 page (the SPA fallback, #714) — client-side
-  routing needs it, and the shell is its permanent home.
+  routing needs it, and the shell is its permanent home. Its sibling,
+  landed with SPA step 0 (#757): the /app/ tree — the new app's committed
+  bundle, served with its own fallback inside the app — exists only here;
+  the stdlib shell predates the app and answers its 404 for those paths,
+  exactly as it does for the fallback. The parity tests name both.
 
 Run story: `dd studio` starts this shell by default (uvicorn, ONE worker —
 the jobs registry lives in this process, exactly as it did under the stdlib
@@ -40,6 +53,7 @@ event loop.
 """
 from __future__ import annotations
 
+import asyncio
 import email.utils
 import hashlib
 import hmac
@@ -59,7 +73,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 from starlette.convertors import CONVERTOR_TYPES, Convertor
@@ -69,7 +83,7 @@ from depthdriver.config.load import Game
 
 from .api import Api
 from .backend import ApiError
-from .server import COOKIE, MAX_BODY, WEB_DIR, make_api
+from .server import APP_DIST_DIR, COOKIE, MAX_BODY, WEB_DIR, make_api
 
 
 # ---- replies, in server.py's exact shapes ---------------------------------------
@@ -102,9 +116,9 @@ def _error_page(code: int, message: str | None = None) -> Response:
 
 # ---- the static files, with SimpleHTTPRequestHandler's semantics -----------------
 
-def _translate_path(raw_path: str) -> Path:
+def _translate_path(raw_path: str, base: Path = WEB_DIR) -> Path:
     """http.server's translate_path: strip query/fragment, unquote, normalise,
-    and drop every part that could climb out of the web directory."""
+    and drop every part that could climb out of the base directory."""
     path = raw_path.split("?", 1)[0].split("#", 1)[0]
     try:
         path = unquote(path, errors="surrogateescape")
@@ -113,7 +127,7 @@ def _translate_path(raw_path: str) -> Path:
     trailing_slash = path.rstrip().endswith("/")
     words = [w for w in posixpath.normpath(path).split("/")
              if w and not os.path.dirname(w) and w not in (os.curdir, os.pardir)]
-    out = WEB_DIR.joinpath(*words) if words else WEB_DIR
+    out = base.joinpath(*words) if words else base
     return Path(str(out) + "/") if trailing_slash and words else out
 
 
@@ -212,6 +226,33 @@ def _static(request: Request) -> Response:
     return _serve_file(request, path)
 
 
+def _app_static(request: Request) -> Response:
+    """The SPA's own tree (SPA step 0, #757): the committed bundle under
+    /app/, with the fallback inside the app — an address under /app/ that
+    is not a file on disk is a route the client-side router owns, so it
+    answers with the app's entry page. The entry page itself stays
+    no-cache (it is what names the current hashed assets); the assets
+    are served immutable, their names being their content hashes."""
+    raw = request.scope["path"]
+    sub = raw[len("/app"):] or "/"
+    path = _translate_path(sub, APP_DIST_DIR)
+    if path.is_dir():
+        if not sub.endswith("/"):
+            return Response(status_code=301, headers={"Location": raw + "/"})
+        candidate = path / "index.html"
+        if candidate.exists():
+            return _serve_file(request, candidate)
+    elif path.exists():
+        response = _serve_file(request, path)
+        if sub.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+    index = APP_DIST_DIR / "index.html"
+    if index.exists():
+        return _serve_file(request, index)
+    return _error_page(404, "File not found")
+
+
 # ---- the JSON API surfaces (slice 2, #754) -----------------------------------------
 #
 # Api.routes is the API's single source of truth: (method, regex, function)
@@ -269,17 +310,120 @@ def _template(pattern: str) -> str:
     return "/api/studio" + _GROUP_RE.sub(swap, pattern)
 
 
+# ---- live push (slice 3, #755) ------------------------------------------------------
+#
+# The studio's live state — job progress and the smoke watcher's activity —
+# reaches the page by polling today: jobs.js re-reads each running job about
+# once a second, and the open page re-reads its whole payload on a slow beat
+# to catch the watcher's writes. This shell adds the push channel the
+# migration planned: a websocket at /api/studio/live. On connect it sends
+# one snapshot (the jobs list and the watcher state, exactly what the
+# polling reads return); afterwards it sends only what changed — a "jobs"
+# message when the list changes, a "job" message carrying a job's view with
+# the events since the last push for that job, a "watcher" message when the
+# watcher's state changes.
+#
+# Parity is by construction, not by re-implementation: every payload is
+# produced by Api.handle itself (the very reads the polling page makes),
+# and the watcher state is Api.watcher's read — the same read the Smoke
+# payload carries. A pushed job view is therefore the polling view, sliced
+# by `since` exactly the way the poll loop slices it; the client merges
+# the slices with the same merge it already applies to poll answers.
+#
+# The channel is this shell's only: the stdlib handler has no websocket,
+# so under `--server stdlib` the path is not served and the page keeps
+# polling — the rollback's behaviour is the pre-slice behaviour, whole.
+# Polling also remains the page's fallback whenever the socket is down
+# (jobs.js: the poll loops run unless the socket is live).
+
+_LIVE_TICK = 0.5  # seconds between change checks on one connection
+
+
+def _fingerprint(payload) -> str:
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+class _LiveFeed:
+    """One connection's pushed state: what this client has already been
+    told, so each tick sends only the difference. All reads run through
+    Api.handle / Api.watcher, so nothing here can drift from the API."""
+
+    def __init__(self, api: Api) -> None:
+        self.api = api
+        self._rows_fp = ""
+        self._watcher_fp = ""
+        self._sent: dict[str, tuple] = {}  # job id -> (last seq, status, answered)
+
+    def _jobs(self) -> list:
+        _, payload = self.api.handle("GET", "/api/studio/jobs", {})
+        return payload["jobs"]
+
+    def _job_view(self, jid: str, since: int) -> dict | None:
+        status, payload = self.api.handle("GET", f"/api/studio/jobs/{jid}?since={since}", {})
+        return payload if status == 200 else None
+
+    def _job_key(self, job) -> tuple:
+        last = job.events[-1]["seq"] if job.events else 0
+        return (last, job.status, job.answer is not None)
+
+    def snapshot(self) -> list[dict]:
+        rows = self._jobs()
+        self._rows_fp = _fingerprint(rows)
+        watcher = self.api.watcher()
+        self._watcher_fp = _fingerprint(watcher)
+        messages = [{"type": "snapshot", "jobs": rows, "watcher": watcher}]
+        for job in list(self.api.jobs.jobs.values()):
+            self._sent[job.id] = self._job_key(job)
+            if job.status in ("queued", "running"):
+                view = self._job_view(job.id, 0)
+                if view is not None:
+                    messages.append({"type": "job", "job": view})
+        return messages
+
+    def diff(self) -> list[dict]:
+        messages: list[dict] = []
+        rows = self._jobs()
+        fp = _fingerprint(rows)
+        if fp != self._rows_fp:
+            self._rows_fp = fp
+            messages.append({"type": "jobs", "jobs": rows})
+        watcher = self.api.watcher()
+        fp = _fingerprint(watcher)
+        if fp != self._watcher_fp:
+            self._watcher_fp = fp
+            messages.append({"type": "watcher", "watcher": watcher})
+        live = set()
+        for job in list(self.api.jobs.jobs.values()):
+            live.add(job.id)
+            key = self._job_key(job)
+            if self._sent.get(job.id) == key:
+                continue
+            since = self._sent[job.id][0] if job.id in self._sent else 0
+            view = self._job_view(job.id, since)
+            if view is not None:
+                messages.append({"type": "job", "job": view})
+            self._sent[job.id] = key
+        for jid in list(self._sent):
+            if jid not in live:
+                del self._sent[jid]
+        return messages
+
+
 # ---- the app ----------------------------------------------------------------------
 
 class _NoCache:
     """Every stdlib response carries Cache-Control: no-cache (its end_headers
-    adds it unconditionally); so does every response here."""
+    adds it unconditionally); so does every response here. The one exception
+    is the SPA's hashed assets (/app/assets/): their names are their content
+    hashes, so the app route serves them immutable and this middleware
+    leaves them alone (SPA design §3.1)."""
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] != "http" or scope.get("path", "").startswith("/app/assets/"):
             await self.app(scope, receive, send)
             return
 
@@ -295,6 +439,7 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     pin = str(pin or "")
     token = hashlib.sha256((pin + secrets.token_hex(16)).encode()).hexdigest() if pin else ""
     api: Api = make_api(game, simulate)
+    api.live_push = True  # this shell serves /api/studio/live (#755); info says so
 
     # No docs/openapi routes: /docs is a static path here, and the stdlib
     # server 404s it. The shell must not invent pages the old one never had.
@@ -428,6 +573,36 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
             api.handle, request.method, raw_path(request), body)
         return _json(status, payload)
 
+    # -- live push (slice 3, #755) ------------------------------------------------
+    async def live_ws(ws: WebSocket) -> None:
+        await ws.accept()
+        # The PIN gate, in websocket terms: no cookie, no channel — the
+        # handshake completes and the channel is closed before any state
+        # is sent, with private-use code 4401 (the HTTP gate's 401,
+        # carried over). (Closing before accept would surface as a 403
+        # handshake rejection instead — uvicorn's, not ours.)
+        if not authed(ws):
+            await ws.close(code=4401)
+            return
+        feed = _LiveFeed(api)
+        try:
+            for message in await run_in_threadpool(feed.snapshot):
+                await ws.send_json(message)
+            while True:
+                # A short receive wait doubles as the tick: client pings
+                # are drained (and answered), a close ends the loop, and
+                # silence just means it is time to check for changes.
+                try:
+                    text = await asyncio.wait_for(ws.receive_text(), timeout=_LIVE_TICK)
+                    if text == "ping":
+                        await ws.send_json({"type": "pong"})
+                except asyncio.TimeoutError:
+                    pass
+                for message in await run_in_threadpool(feed.diff):
+                    await ws.send_json(message)
+        except WebSocketDisconnect:
+            pass
+
     # -- everything else is the static site --------------------------------------
     async def static_route(request: Request) -> Response:
         if request.method == "GET":
@@ -455,7 +630,17 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
         app.add_api_route("/api/studio/smoke-preview", smoke_preview_route, methods=["GET"])
     for _method, _pattern, _fn in api.routes:
         app.add_api_route(_template(_pattern), surface(_method, _fn), methods=[_method])
+    app.add_api_websocket_route("/api/studio/live", live_ws)
     app.add_api_route("/api/studio/{rest:path}", delegate, methods=["GET", "POST"])
+    # -- the SPA's tree, before the catch-all (SPA step 0, #757) --------------
+    async def app_root(request: Request) -> Response:
+        return Response(status_code=301, headers={"Location": "/app/"})
+
+    async def app_route(request: Request) -> Response:
+        return await run_in_threadpool(_app_static, request)
+
+    app.add_api_route("/app", app_root, methods=["GET", "HEAD"])
+    app.add_api_route("/app/{path:path}", app_route, methods=["GET", "HEAD"])
     app.add_api_route("/{path:path}", static_route,
                       methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
     app.add_middleware(_NoCache)

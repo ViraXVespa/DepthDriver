@@ -1,0 +1,247 @@
+@import "tailwindcss";
+
+/* The committed build output is not a content source: if Tailwind's
+   automatic detection scanned dist/, the bundle's own class strings
+   would feed back into the CSS and the build's hashes would never
+   settle (the freshness guard in tools/build_app.py rebuilds and
+   diffs, so the build must be byte-deterministic). */
+@source not "../dist";
+
+/* DepthDriver studio — the Ember Forge design system, carried into the
+   SPA (rebuild design §2.1; SPA design §2.1). The token table below is
+   the old studio.css token block moved across with names, values and
+   jobs unchanged: hex values appear ONLY here, a component names a
+   meaning and receives the colour. Tailwind v4 reads the same tokens
+   through the @theme mapping further down, and shadcn/ui's semantic
+   variables are pointed at the forge tokens, so a copied-in component
+   arrives wearing the forge's colours instead of the shop's grey. */
+:root {
+  /* §2.1 Ember Forge palette */
+  --bg: #131020;
+  --panel: #1f1a2e;
+  --panel-top: #241e35;
+  --panel-2: #2a2340;
+  --line: #3c3355;
+  --ink: #f4f0fa;
+  --ink-2: #ada4c4;
+  --ink-3: #726a8c;
+  --brand: #eec04f;
+  --brand-deep: #dd8f2a;
+  --ok: #45c87c;
+  --warn: #f07f2e;
+  --fail: #ef6157;
+  --run: #6ea9ec;
+  --unknown: #8d86a6;
+  /* §2.3 spacing (4/8/12/16/24/32), shape, elevation, motion */
+  --r: 14px;
+  --r-ctl: 10px;
+  --r-badge: 6px;
+  --r-sheet: 18px;
+  --sh1: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.22);
+  --sh2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.3);
+  --sh3: 0 6px 18px rgba(0, 0, 0, 0.45), 0 22px 54px rgba(0, 0, 0, 0.4);
+  --dur-1: 0.12s;
+  --dur-2: 0.2s;
+  --dur-3: 0.38s;
+  --dur-bar: 0.6s;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.2, 1.4, 0.3, 1);
+  /* Layout tokens: every chrome dimension derives from these. */
+  --tap: 44px;
+  --header-h: 56px;
+  --banner-h: 30px;
+  --tabbar-h: 62px;
+  --rail-w: 232px;
+
+  /* shadcn/ui's semantic variables, pointed at the forge tokens. (In
+     shadcn's vocabulary --accent is a subtle hover surface; the old
+     tree's legacy --accent alias for brand does not carry across.) */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--panel);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #241a00;
+  --secondary: var(--panel-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--panel-2);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--panel-2);
+  --accent-foreground: var(--ink);
+  --destructive: var(--fail);
+  --destructive-foreground: #2a0503;
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--brand);
+  --radius: var(--r-ctl);
+
+  font-family:
+    system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* The design's motion rule: prefers-reduced-motion collapses the
+   durations to ~0, app-wide, from the tokens themselves. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0.01s;
+    --dur-2: 0.01s;
+    --dur-3: 0.01s;
+    --dur-bar: 0.01s;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-top: var(--panel-top);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-fail: var(--fail);
+  --color-run: var(--run);
+  --color-unknown: var(--unknown);
+  /* shadcn/ui semantic names, same tokens */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-card: var(--r);
+  --radius-ctl: var(--r-ctl);
+  --radius-badge: var(--r-badge);
+  --radius-sheet: var(--r-sheet);
+  --shadow-card: var(--sh1);
+  --shadow-raised: var(--sh2);
+  --shadow-sheet: var(--sh3);
+  --font-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* §2.2 type steps — five, no others. These live in the base layer,
+   with the element rules below: unlayered author CSS beats Tailwind's
+   layered utilities outright, which would silently disarm every text
+   and font utility in the app. Base is where hand-written rules
+   belong; utilities still outrank them, as they should. */
+@layer base {
+.t-display {
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.t-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.t-body {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.t-small {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.t-micro {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+}
+
+@layer base {
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+body {
+  min-height: 100vh;
+  font-size: 15px;
+  line-height: 1.35;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (min-width: 1000px) {
+  html {
+    background:
+      radial-gradient(
+        720px 320px at 50% -120px,
+        rgba(238, 192, 79, 0.03),
+        transparent 70%
+      ),
+      var(--bg);
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+a {
+  color: var(--brand);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+}
+
+/* The two sanctioned pieces of chrome motion (design §2.3): the jobs
+   ring spins only while jobs are live, the ticker dot pulses only
+   while the server is working. */
+@keyframes dd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes dd-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes dd-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dd-live-spin,
+  .dd-live-pulse {
+    animation: none;
+  }
+}
