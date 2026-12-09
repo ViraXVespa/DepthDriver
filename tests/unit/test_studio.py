@@ -470,6 +470,32 @@ class PracticeWalk(unittest.TestCase):
         self.assertEqual(prompts["types"]["coin"], "One shiny coin.")
 
 
+    def test_run_plan_resolves_recipe_model_size_and_settings(self):
+        # The pre-flight card's setup line reads the resolved run record:
+        # a recipe naming its own model and size wins over the registry,
+        # and the step's saved settings override the size per side.
+        recipe = self.root / "depthdriver/recipes/coin/art.yaml"
+        recipe.write_text(
+            recipe.read_text(encoding="utf-8").replace("model: null", "model: zimage-turbo")
+            + "size: 256x256\n", encoding="utf-8")
+        w = Walk(make_api(load_game(self.root), True), "sim")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        code, out = w.call("GET", "/subjects/gold/run-plan?step=art&cmd=generate")
+        self.assertEqual(code, 200, out)
+        plan = out["plan"]
+        self.assertIsNotNone(plan, out)
+        self.assertEqual(plan["workflow"], "zimage-turbo")
+        self.assertEqual(plan["model"], "Z-Image Turbo int8")
+        self.assertEqual((plan["width"], plan["height"]), (256, 256))
+        w.call("POST", "/subjects/gold/overrides", {"step": "art", "settings": {"width": 512}})
+        code, out = w.call("GET", "/subjects/gold/run-plan?step=art&cmd=generate")
+        self.assertEqual((out["plan"]["width"], out["plan"]["height"]), (512, 256))
+        code, out = w.call("GET", "/subjects/gold/run-plan?step=art&cmd=bogus")
+        self.assertIsNone(out["plan"])
+        self.assertEqual(w.bad, [])
+
+
 class PanelArt(unittest.TestCase):
     """Story-scene panel art (issue #228, docs/design/story-scenes.md): the
     panels step makes one picture per panel row — the row's words as the

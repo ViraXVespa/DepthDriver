@@ -11,7 +11,7 @@ import { smoke } from "./views_smoke.js";
 import { bench } from "./views_bench.js";
 import { feedback, feedbackSheet } from "./views_feedback.js";
 import { step, subject } from "./views_subject.js";
-import { action, adjust, picture } from "./views_picture.js";
+import { action, picture } from "./views_picture.js";
 import { jobView, jobsView } from "./views_media.js";
 import { actionLabel } from "./subject_ui.js";
 import { askSheet } from "./marks.js";
@@ -29,7 +29,15 @@ const ROUTES = [
   [/^\/s\/([\w-]+)\/pic$/, ({ params, query }) => picture({ params: [params[0], null], query })],
   [/^\/s\/([\w-]+)\/step\/([\w-]+)$/, step],
   [/^\/s\/([\w-]+)\/step\/([\w-]+)\/pic$/, picture],
-  [/^\/s\/([\w-]+)\/step\/([\w-]+)\/adjust$/, adjust],
+  // Adjust is a sheet over the step page now (§7.6), not a screen: the old
+  // address lands on the step with the sheet summoned, its errand kept.
+  [/^\/s\/([\w-]+)\/step\/([\w-]+)\/adjust$/, ({ params, query }) => {
+    const qs = new URLSearchParams({ adjust: "1" });
+    if (query.then) qs.set("then", query.then);
+    if (query.from) qs.set("from", query.from);
+    location.replace(`#/s/${params[0]}/step/${params[1]}?${qs}`);
+    return { title: "" };
+  }],
   [/^\/s\/([\w-]+)\/step\/([\w-]+)\/do\/([\w-]+)$/, action],
   [/^\/s\/([\w-]+)\/(?:sec\/[\w-]+|prompts|ref|export|review|gen\/[\w-]+)$/, toSubject],
   [/^\/(?:still|preview)\/([\w-]+)$/, toSubject],
