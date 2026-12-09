@@ -69,7 +69,7 @@ carry the argument and return detail; this table is the complete name list.
 | `get` | One subject record, whole, with every facet. Not for searching or listing subjects, use find; not for several records at once, use get_many. |
 | `get_many` | Several subject records in one call, in order. Not for one record only, use get. |
 | `find` | Subjects by type, tag or name: the public summary rows. Not for one subject's whole record, use get. |
-| `set` | Set one facet field on one subject, for example lore.description or the tags facet. Not for changing everything a search matches, use set_many. |
+| `set` | Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines. Not for changing everything a search matches, use set_many. |
 | `set_many` | Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. Not for one subject only, use set. |
 | `link` | Link one subject to another, creating a named relation between them. Not for viewing a subject's existing links and neighbours, use graph. |
 | `graph` | One subject and its neighbours: the subjects it links to and the subjects that link to it. Not for creating a link, use link. |
@@ -177,7 +177,7 @@ carry the argument and return detail; this table is the complete name list.
 | `get` | `type`, `id` | the whole record (same as `dd data get type/id --json`). The record is the record: use `find` when a summary will do. |
 | `get_many` | `subjects: [{type, id}]` | `{subjects: [{type, id, subject} or {type, id, error}]}` — one entry per subject asked for, in order. A subject that is not there reports its error in its entry instead of failing the whole call. |
 | `find` | `type?`, `tag?`, `name?`, `limit?`, `offset?` | `{subjects: [{id, type, name, tags}], total, limit, offset}` — the public summary rows. |
-| `set` | `type`, `id`, `path`, `value`, `by?` | the whole updated record. `path` is `facet.field`, or a list facet such as `tags`; `value` is words, a number, true/false, a list or an object — the same rule as `dd data set`. Refused in plain words when the value does not fit the field the type declares. |
+| `set` | `type`, `id`, `path`, `value`, `by?` | the whole updated record. `path` is `facet.field`, a list facet such as `tags`, or `sections.<step>.<field>` for one field of a step's own data; `value` is words, a number, true/false, a list or an object — the same rule as `dd data set`. Refused in plain words when the value does not fit the field the type (or the step) declares. |
 | `set_many` | `type?`, `tag?`, `name?`, `path`, `value`, `by?` | `{applied: [{type, id}], refused: {type, id, reason} or null, skipped: [{type, id}]}`. This is the bulk form game-data.md §3.5 left undesigned: one change applied to everything a `find` matches, through the same `set_field` validation per subject. It applies in order and stops at the first refusal, so the answer says exactly what changed, what was refused and why, and what was never attempted. No matches means nothing applied and no refusal. |
 | `link` | `type`, `id`, `rel`, `target`, `props?`, `by?` | the whole updated record. `target` is `type/id`; `props` is an object of plain values. Refused in plain words when the link does not fit the relation the game declares. |
 | `graph` | `type`, `id` | `{subject: {id, type, name, tags}, neighbours: [{rel, id, type, name, direction, props}]}`. Links in read under the inverse relation when the game declares one. |
