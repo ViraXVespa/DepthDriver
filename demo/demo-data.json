@@ -278,6 +278,8 @@
         "id": "qwen-int8",
         "kind": "still",
         "label": "Picture from a description (Qwen Image)",
+        "mark": "working",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -288,6 +290,8 @@
         "id": "qwen-int8-edit",
         "kind": "edit",
         "label": "Change a picture (Qwen Image)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -298,6 +302,8 @@
         "id": "qwen-bf16",
         "kind": "still",
         "label": "Picture from a description (Qwen Image, full size)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -308,6 +314,8 @@
         "id": "qwen-bf16-edit",
         "kind": "edit",
         "label": "Change a picture (Qwen Image, full size)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -318,6 +326,8 @@
         "id": "klein-base-4b",
         "kind": "multi-ref-still",
         "label": "Picture from a description (Flux 2 Klein)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make",
           "style"
@@ -328,6 +338,8 @@
         "id": "klein-base-4b-edit",
         "kind": "edit",
         "label": "Change a picture (Flux 2 Klein)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make",
           "tune"
@@ -338,6 +350,8 @@
         "id": "flux3-klein",
         "kind": "still",
         "label": "Picture from a description (Flux 3 Klein)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -348,6 +362,8 @@
         "id": "flux3-klein-edit",
         "kind": "edit",
         "label": "Change a picture (Flux 3 Klein)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -358,6 +374,8 @@
         "id": "zimage-turbo",
         "kind": "still",
         "label": "Picture from a description (Z-Image Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -368,6 +386,8 @@
         "id": "zimage-turbo-edit",
         "kind": "edit",
         "label": "Change a picture (Z-Image Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -378,6 +398,8 @@
         "id": "krea2-turbo",
         "kind": "multi-ref-still",
         "label": "Picture from a description (Krea 2 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -388,6 +410,8 @@
         "id": "krea2-turbo-edit",
         "kind": "edit",
         "label": "Change a picture (Krea 2 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -398,6 +422,8 @@
         "id": "sdxl",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -408,6 +434,8 @@
         "id": "sdxl-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion XL)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -418,6 +446,8 @@
         "id": "sdxl-turbo",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -428,6 +458,8 @@
         "id": "sd15",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 1.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -438,6 +470,8 @@
         "id": "sd15-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 1.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -448,6 +482,8 @@
         "id": "sd3",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 3.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -458,6 +494,8 @@
         "id": "sd3-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 3.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -468,6 +506,8 @@
         "id": "proportion-fix",
         "kind": "inpaint",
         "label": "Fix proportions with a masked change",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -475,6 +515,8 @@
         "id": "qwen3-vl-int8",
         "kind": "review",
         "label": "Check a picture (Qwen3-VL)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -482,6 +524,8 @@
         "id": "hunyuan-2.1",
         "kind": "mesh",
         "label": "3D model from a front picture (Hunyuan3D 2.1)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -489,6 +533,8 @@
         "id": "hunyuan-2.0-mv",
         "kind": "mesh",
         "label": "3D model from four pictures (Hunyuan3D 2.0)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -496,6 +542,8 @@
         "id": "hunyuan-2.0-mv-turbo",
         "kind": "mesh",
         "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -503,6 +551,8 @@
         "id": "pixal3d-mv",
         "kind": "mesh",
         "label": "3D model from four pictures (Pixal3D)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -510,6 +560,8 @@
         "id": "hi3d-int8",
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Hi3D)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -517,6 +569,8 @@
         "id": "direct3d-v3-1536",
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Direct3D-V3)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -524,6 +578,8 @@
         "id": "scunet-denoise",
         "kind": "denoise",
         "label": "Clean noise and grain from a picture (SCUNet)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -533,6 +589,8 @@
         "id": "tile-seamless",
         "kind": "tile",
         "label": "Seamless tile",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -542,6 +600,8 @@
         "id": "wang-masked-edit",
         "kind": "wang-tile",
         "label": "One Wang tile from two seamless materials and a mask",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -549,6 +609,8 @@
         "id": "frames-2d",
         "kind": "frames",
         "label": "Frames for a flat effect or object",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -558,6 +620,8 @@
         "id": "guide-redraw",
         "kind": "frames",
         "label": "Redraw a frame over its guide render",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make"
         ]
@@ -567,6 +631,8 @@
         "id": "wan2.2-ti2v-5b",
         "kind": "video",
         "label": "Short video from a picture (Wan 2.2 5B)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -574,6 +640,8 @@
         "id": "stable-audio-3",
         "kind": "audio",
         "label": "Sound effect (Stable Audio)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -581,6 +649,8 @@
         "id": "ace-step-1.5-turbo",
         "kind": "audio",
         "label": "Music and ambience (ACE-Step 1.5 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -588,6 +658,8 @@
         "id": "sam3-segment",
         "kind": "segment",
         "label": "Find a named part (SAM 3)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       }
     ],
@@ -1746,11 +1818,12 @@
     }
   },
   "coverage": {
-    "missing": [
+    "all": [
       {
         "exported": false,
         "id": "gold",
         "source": "assets/coins/gold.coin",
+        "state": "empty",
         "subject": false,
         "type": "coin"
       },
@@ -1758,6 +1831,25 @@
         "exported": false,
         "id": "silver",
         "source": "assets/coins/silver.coin",
+        "state": "empty",
+        "subject": false,
+        "type": "coin"
+      }
+    ],
+    "missing": [
+      {
+        "exported": false,
+        "id": "gold",
+        "source": "assets/coins/gold.coin",
+        "state": "empty",
+        "subject": false,
+        "type": "coin"
+      },
+      {
+        "exported": false,
+        "id": "silver",
+        "source": "assets/coins/silver.coin",
+        "state": "empty",
         "subject": false,
         "type": "coin"
       }
