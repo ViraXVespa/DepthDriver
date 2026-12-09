@@ -73,6 +73,22 @@ class ReleaseCheck(unittest.TestCase):
         # silently on the public Pages site.
         self.assertEqual(rc.stale_demo(), [])
 
+    def test_demo_check_ignores_the_machines_own_host_name(self):
+        # #666: the comparison build runs under a pinned nameless host
+        # file, so a machine whose host.toml carries a [me] name must read
+        # the same verdict as CI (nameless) — before the pin, the build
+        # inherited the ambient host file, wrote the name into the
+        # snapshot's note records (updated_by), and a fresh demo reported
+        # stale on exactly the machines people develop on.
+        import os
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            named = Path(tmp) / "host.toml"
+            named.write_text('[me]\nname = "Some Developer"\n', encoding="utf-8")
+            with mock.patch.dict(os.environ, {"DD_HOST_FILE": str(named)}):
+                self.assertEqual(rc.stale_demo(), [])
+
     def test_packages_must_be_listed(self):
         self.assertEqual(rc.stale_packages(), [])
 
