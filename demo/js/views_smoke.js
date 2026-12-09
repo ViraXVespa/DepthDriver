@@ -20,7 +20,7 @@ import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection,
-  getSelection, inReviewed, needsEyes, reviewQueue, selectCategories,
+  getSelection, inKnown, inReviewed, knownResurfaced, needsEyes, reviewQueue, selectCategories,
   selectionMatches, smokeCounts, toggleCategory } from "./smoke_categories.js";
 import { viewer } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
@@ -455,9 +455,9 @@ function blockedNotice(d, rows, c) {
 // page. Every clause is a count from the one partition, so the
 // numbers add back to the total the first clause names: passing, the
 // queue's split of the failed/needs-a-look categories (need your eyes
-// + reviewed), still to run (not run yet + out of date — no current
-// verdict either way), and the declared resting states, each named
-// only when it stands.
+// + reviewed + known issues), still to run (not run yet + out of date
+// — no current verdict either way), and the declared resting states,
+// each named only when it stands.
 function verdictText(d, c) {
   const practice = d.simulated ? " Practice — nothing here ran on a PC." : "";
   const still = c.notrun + c.stale;
@@ -468,6 +468,7 @@ function verdictText(d, c) {
   const parts = [`${c.passed} of ${c.total} passing`];
   if (c.eyes) parts.push(`${c.eyes} need your eyes`);
   if (c.reviewed) parts.push(`${c.reviewed} reviewed`);
+  if (c.known) parts.push(`${c.known} known issue${c.known === 1 ? "" : "s"}`);
   if (still) parts.push(`${still} still to run`);
   if (c.skipped) parts.push(`${c.skipped} skipped`);
   if (c.cantrun) parts.push(`${c.cantrun} can't run`);
@@ -580,6 +581,8 @@ function rowHead(row, ui, opts = {}) {
       row.flagged ? badge("needs_look", "Flagged for a look") : null,
       vlBadge(e),
       row.review ? badge("reviewed") : null,
+      inKnown(row) ? badge("known_issue") : null,
+      knownResurfaced(row) ? badge("needs_look", "Issue closed — back for a look") : null,
       row.proof_failed ? badge("failed", "Proven by the checks") : null,
       badge(row.state)))];
   if (opts.meta) {
@@ -618,6 +621,12 @@ function faceNote(row, skipReasons) {
   // the back of the review queue, and its face says so where it sits.
   if (row.skip && needsEyes(row))
     return h("p", { class: "small muted" }, "Skipped for now — this one sits at the back of the queue.");
+  // A parked case (issue #622): out of the queue on the record of the
+  // issue that tracks its fix — its face says so where it sits, in the
+  // Known issues pool, so the park is never a silent disappearance.
+  if (inKnown(row))
+    return h("p", { class: "small muted" },
+      "Parked as a known issue — the fix is tracked on the attached issue, in its record below.");
   return null;
 }
 
@@ -625,6 +634,60 @@ function faceNote(row, skipReasons) {
 // changed, what was interrupted, what the run did not record, and the
 // two derived states that explain themselves.
 const RECORD_NOTE_STATES = ["stale", "interrupted", "no-prompt", "workflow-only", "uncovered"];
+
+// ---- known issues: the attached GitHub issues and the park (issue #622) --------
+// A queue case's problem is sometimes already understood and filed:
+// its record carries the attach — one or more GitHub issues, by
+// number — and the park that takes the case out of the active queue
+// while an attached issue tracks the fix. The block stands in the
+// record wherever the case stands (the queue, the Known issues pool,
+// the catalogue): one representation, like the notes. An attached
+// issue's state rides on the row from the payload, read where the
+// page's data is built; a parked case with an attached issue read as
+// closed is back in the queue, and the block says why.
+
+function knownBlock(row, ui) {
+  const k = row.known || null;
+  if (!row.case || (!k && !needsEyes(row))) return null;
+  const kids = [];
+  const issues = (k && k.issues) || [];
+  for (const issue of issues) {
+    kids.push(h("div", { class: "row smoke-known-issue" },
+      h("span", { class: "grow" },
+        h("b", {}, `Issue #${issue.number}`),
+        issue.title ? ` — ${issue.title}` : "",
+        issue.state ? h("span", { class: "small muted" }, ` · ${issue.state}`) : null,
+        h("small", { class: "muted" },
+          ` attached ${when(issue.at)}${issue.by ? ` by ${issue.by}` : ""}`)),
+      h("button", { class: "btn ghost small-btn",
+        onclick: () => ui.onKnownDetach(row.case, issue.number) }, "Detach")));
+  }
+  if (k && k.parked && !k.resurfaced)
+    kids.push(h("p", { class: "small" },
+      `Parked as a known issue ${when(k.parked.at)}${k.parked.by ? ` by ${k.parked.by}` : ""} — ` +
+      "out of the review queue while the attached issue tracks the fix."));
+  if (knownResurfaced(row))
+    kids.push(h("p", { class: "small" },
+      "An attached issue has closed, so this case is back in the queue — " +
+      "the fix it was waiting on needs a fresh look."));
+  const numBox = h("input", { type: "text", inputmode: "numeric", "data-field": "known-number",
+    placeholder: "Issue number", "aria-label": "Issue number" });
+  const titleBox = h("input", { type: "text", "data-field": "known-title",
+    placeholder: "Its title (optional)", "aria-label": "Issue title" });
+  kids.push(h("div", { class: "smoke-known-form" }, numBox, titleBox,
+    h("button", { class: "btn small-btn", onclick: () =>
+      ui.onKnownAttach(row.case, numBox.value, titleBox.value, numBox) }, "Attach issue")));
+  if (k && k.parked && !k.resurfaced)
+    kids.push(h("div", { class: "btn-row" },
+      h("button", { class: "btn ghost small-btn", onclick: () => ui.onKnownUnpark(row.case) },
+        "Un-park — back in the queue")));
+  else if (issues.length && (needsEyes(row) || inKnown(row)))
+    kids.push(h("div", { class: "btn-row" },
+      h("button", { class: "btn ghost small-btn", onclick: () => ui.onKnownPark(row.case) },
+        "Park as a known issue")));
+  return h("div", { class: "smoke-known" },
+    h("p", { class: "small" }, h("b", {}, "Known issue")), ...kids);
+}
 
 // ---- the item view's own arrangement (issue #583) ------------------------------
 // How one case's record presents what the run was given against what
@@ -714,6 +777,11 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
   if (row.review)
     detail.push(h("p", { class: "small muted" },
       `Reviewed ${when(row.review.at)}${row.review.by ? ` by ${row.review.by}` : ""} — this run has had a person's eyes.`));
+  // The known-issue block (issue #622): the attached issues and the
+  // park, in the record wherever the case stands — in the queue, in
+  // the Known issues pool, in the catalogue.
+  const known = knownBlock(row, ui);
+  if (known) detail.push(known);
   if (e) {
     // The run's timing, machine and measures are not here any more:
     // they stand behind the run-details fold towards the record's
@@ -1135,10 +1203,12 @@ function queueBand(key, label, rows, skipReasons, ui, open) {
 }
 
 function queueBody(rows, skipReasons, ui) {
+  const inBand = (r, bs) => bs.includes(categoryOf(r));
   return [
     reviewEntry(rows),
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
-    queueBand("stale", "Out of date", rows.filter((r) => categoryOf(r) === "stale"), skipReasons, ui, true),
+    queueBand("known", "Known issues", rows.filter(inKnown), skipReasons, ui, false),
+    queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
   ];
 }
 
@@ -1243,6 +1313,7 @@ function reviewBrowser(queue) {
           onclick: jump(r) },
         h("span", { class: "grow" }, r.label),
         r.skip ? h("span", { class: "small muted" }, "skipped") : null,
+        knownResurfaced(r) ? h("span", { class: "small muted" }, "issue closed") : null,
         badge(r.state)))));
 }
 
@@ -1284,6 +1355,12 @@ function reviewGroupCard(g, skipReasons, ui) {
     placeholder: "What do these all show?" });
   const flag = h("input", { type: "checkbox", "data-field": `group-flag-${g.key}` });
   flag.checked = true;
+  const issueBox = h("input", { type: "text", inputmode: "numeric",
+    "data-field": `group-issue-${g.key}`, placeholder: "Issue number",
+    "aria-label": "Issue number" });
+  const issueTitle = h("input", { type: "text",
+    "data-field": `group-issue-title-${g.key}`, placeholder: "Its title (optional)",
+    "aria-label": "Issue title" });
   const det = h("details", { class: "card smoke-review-group",
       "data-group": `review:${g.key}`, open: g.key === reviewGroupOpen || undefined },
     h("summary", {}, `${g.label} · ${n} case${n === 1 ? "" : "s"}`),
@@ -1299,7 +1376,17 @@ function reviewGroupCard(g, skipReasons, ui) {
         h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupSkip(g) },
           "Skip the group"),
         h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupReview(g) },
-          "Mark the group reviewed"))),
+          "Mark the group reviewed")),
+      h("div", { class: "smoke-review-group-known" },
+        h("span", { class: "small" }, h("b", {}, "Known issue"),
+          " — the group's problem is already filed: attach its issue to every member, then park them all."),
+        h("div", { class: "smoke-known-form" }, issueBox, issueTitle,
+          h("button", { class: "btn small-btn", onclick: () =>
+            ui.onGroupKnownAttach(g, issueBox.value, issueTitle.value, issueBox) },
+            `Attach to all ${n}`)),
+        h("div", { class: "btn-row" },
+          h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupKnownPark(g) },
+            "Park the group as known issues")))),
     h("div", { class: "list" }, g.rows.map((r) => caseRow(r, skipReasons, ui))));
   det.addEventListener("toggle", () => { if (det.open) reviewGroupOpen = g.key; });
   return det;
@@ -1534,8 +1621,76 @@ export async function smoke() {
     toast("Marked the group reviewed");
     liveRefresh();
   };
+  // The known-issue acts (issue #622): attach and park, per case and
+  // per group — the group forms land as per-case records through the
+  // same endpoints, like the other group acts. Parking the case
+  // standing in the one-at-a-time arrangement advances the mode, as
+  // a verdict does: the parked case has left the queue.
+  const issueNumber = (text, box) => {
+    const digits = String(text || "").trim().replace(/^#/, "");
+    if (!/^\d+$/.test(digits) || parseInt(digits, 10) <= 0) {
+      box.focus();
+      toast("Give the issue's number.");
+      return null;
+    }
+    return parseInt(digits, 10);
+  };
+  const knownAttach = async (caseId, numberText, titleText, box) => {
+    const number = issueNumber(numberText, box);
+    if (number === null) return;
+    await ensureName();
+    const res = await post("/smoke/known/attach",
+      { case: caseId, number, title: (titleText || "").trim() || undefined });
+    if (!res.ok) return showError(res);
+    toast(`Issue #${number} attached`);
+    liveRefresh();
+  };
+  const knownDetach = async (caseId, number) => {
+    const res = await post("/smoke/known/detach", { case: caseId, number });
+    if (!res.ok) return showError(res);
+    toast(`Issue #${number} detached`);
+    liveRefresh();
+  };
+  const knownPark = async (caseId) => {
+    await ensureName();
+    const res = await post("/smoke/known/park", { case: caseId });
+    if (!res.ok) return showError(res);
+    toast("Parked as a known issue — out of the queue");
+    if (reviewOpen && reviewKind === "one") advanceFrom(caseId);
+    else liveRefresh();
+  };
+  const knownUnpark = async (caseId) => {
+    const res = await post("/smoke/known/unpark", { case: caseId });
+    if (!res.ok) return showError(res);
+    toast("Back in the review queue");
+    liveRefresh();
+  };
+  const groupKnownAttach = async (g, numberText, titleText, box) => {
+    const number = issueNumber(numberText, box);
+    if (number === null) return;
+    await ensureName();
+    for (const r of g.rows) {
+      const res = await post("/smoke/known/attach",
+        { case: r.case, number, title: (titleText || "").trim() || undefined });
+      if (!res.ok) return showError(res);
+    }
+    toast(`Issue #${number} attached to all ${g.rows.length} cases`);
+    liveRefresh();
+  };
+  const groupKnownPark = async (g) => {
+    await ensureName();
+    for (const r of g.rows) {
+      const res = await post("/smoke/known/park", { case: r.case });
+      if (!res.ok) return showError(res);
+    }
+    toast("Parked the group as known issues — out of the queue");
+    liveRefresh();
+  };
   const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase,
-    onGroupApply: groupApply, onGroupSkip: groupSkip, onGroupReview: groupReview };
+    onGroupApply: groupApply, onGroupSkip: groupSkip, onGroupReview: groupReview,
+    onKnownAttach: knownAttach, onKnownDetach: knownDetach, onKnownPark: knownPark,
+    onKnownUnpark: knownUnpark, onGroupKnownAttach: groupKnownAttach,
+    onGroupKnownPark: groupKnownPark };
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's

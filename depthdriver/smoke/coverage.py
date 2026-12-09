@@ -130,7 +130,10 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
     record, never inside it. Each row also carries the review queue's
     facts from the same store (issue #561): `review` — the person's
     review of the current run, when one was recorded; `skip` — the
-    queue skip recorded for the current run, when one was; and
+    queue skip recorded for the current run, when one was; `known` —
+    the known-issue record for the current run, when one was made
+    (issue #622: the attached GitHub issues and the park that takes
+    the case out of the active queue while they track its fix); and
     `proof_failed` — the coverage layer's own boundary (see
     proof_failed()): the row's failure is machine-proven and needs no
     eyes."""
@@ -224,6 +227,8 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None) -> dict:
                          if row.get("case") else None)
         row["skip"] = (notes_mod.skip_of(notes_doc, row["case"], row.get("entry"))
                        if row.get("case") else None)
+        row["known"] = (notes_mod.known_of(notes_doc, row["case"], row.get("entry"))
+                        if row.get("case") else None)
         row["proof_failed"] = proof_failed(row)
     # The outstanding flagged total splits by who flagged: a person's
     # flags and the VL review follow-up's are triaged the same way, but

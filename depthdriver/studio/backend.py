@@ -288,6 +288,7 @@ class Backend:
         self.profile = profiles.active(self.host)
         self.comfy_client = None  # tests inject a fake ComfyUI client here; None runs against the real server
         self._comfy_cache: tuple[float, dict] | None = None  # (monotonic time, last queue read) for the header ticker
+        self._issue_cache: dict[int, tuple[float, float, dict | None]] = {}  # issue number -> (read at, ttl, {state, title} or None)
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
@@ -748,6 +749,158 @@ class Backend:
         self._save_smoke_notes_doc(doc)
         return {"skip": record}
 
+    # ---- smoke known issues: attached GitHub issues + the parked state ------
+    # A review item's problem is sometimes already understood and filed:
+    # the person attaches the GitHub issue that tracks its fix and parks
+    # the case as a known issue (issue #622), so the queue stops asking
+    # for eyes on it. The records live in the notes store beside the
+    # reviews and skips; the issue *states* are not stored — they are
+    # read from GitHub where this payload is built (see _issue_lookup),
+    # so a parked case whose issue has closed reads as resurfaced and
+    # the page puts it back in the queue for a fresh look at the fix.
+
+    def smoke_known_attach(self, case_id: str, body: dict) -> dict:
+        """Attach a GitHub issue to a case's current run. The attach is
+        by number; where the issue's state can be read (see
+        _issue_lookup) and no title was given, the issue's own title is
+        recorded with it, so the record names what was attached."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        entry = (self._smoke_doc().get("cases") or {}).get(case_id)
+        title = str(body.get("title") or "").strip() or None
+        try:
+            number = smoke_notes.clean_issue_number(body.get("number"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        if title is None:
+            found = self._issue_lookup(number)
+            if found:
+                title = found.get("title")
+        try:
+            record = smoke_notes.attach_issue(
+                doc, case_id, number, title=title,
+                by=str(body.get("by") or who() or "") or None, entry=entry)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"known": record}
+
+    def smoke_known_detach(self, case_id: str, body: dict) -> dict:
+        """Detach one issue from a case. Detaching the last one removes
+        the known-issue record whole — park and all — and the case is a
+        queue case again."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        try:
+            record = smoke_notes.detach_issue(doc, case_id, body.get("number"))
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"known": record}
+
+    def smoke_known_park(self, case_id: str, body: dict) -> dict:
+        """Park a case as a known issue: out of the active review queue
+        while its attached issue(s) track the fix."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        entry = (self._smoke_doc().get("cases") or {}).get(case_id)
+        try:
+            record = smoke_notes.park_known(
+                doc, case_id, by=str(body.get("by") or who() or "") or None, entry=entry)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"known": record}
+
+    def smoke_known_unpark(self, case_id: str, body: dict) -> dict:
+        """Return a parked case to the active review queue; its issues
+        stay attached."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        entry = (self._smoke_doc().get("cases") or {}).get(case_id)
+        try:
+            record = smoke_notes.unpark_known(doc, case_id, entry=entry)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"known": record}
+
+    def _github_repo(self) -> str:
+        """The GitHub repo review items attach issues from — the host
+        file's [github] repo, as owner/name. Empty when unset or not in
+        that shape: attaching still works by number, but no issue state
+        can be read, so nothing resurfaces on its own (the limit is
+        stated where the setting is documented, docs/CONFIG.md)."""
+        repo = str((self.host.get("github") or {}).get("repo") or "").strip()
+        parts = repo.split("/")
+        if len(parts) != 2 or not all(parts) or any(c.isspace() for c in repo):
+            return ""
+        return repo
+
+    def _issue_lookup(self, number: int) -> dict | None:
+        """An attached issue's live state and title — {"state", "title"}
+        — read from GitHub's API for the configured repo, or None when
+        no state can be read: no repo configured, practice mode (which
+        never touches the network), an unreachable or refusing API, or
+        no such issue. None means *unknown*, and unknown never
+        resurfaces a parked case: only a read that says "closed" does.
+        Reads are cached on the backend — hits for ten minutes, misses
+        for one — because the payload that consumes them is rebuilt on
+        the page's live beat, and the set of attached issues is small."""
+        repo = self._github_repo()
+        if not repo or self.simulated:
+            return None
+        now_mono = time.monotonic()
+        cached = self._issue_cache.get(number)
+        if cached and now_mono - cached[0] < cached[1]:
+            return cached[2]
+        found = self._fetch_issue(repo, number)
+        self._issue_cache[number] = (now_mono, 600.0 if found else 60.0, found)
+        return found
+
+    def _fetch_issue(self, repo: str, number: int) -> dict | None:
+        """One issue read against GitHub's API. Any failure — network,
+        status, shape — reads as None (unknown); this runs inside the
+        Smoke payload's build, where a GitHub problem must never become
+        a page problem."""
+        import urllib.request
+        from urllib.error import URLError
+
+        url = f"https://api.github.com/repos/{repo}/issues/{number}"
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "DepthDriver", "Accept": "application/vnd.github+json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                doc = json.loads(resp.read().decode("utf-8"))
+        except (OSError, URLError, ValueError):
+            return None
+        if not isinstance(doc, dict) or doc.get("state") not in ("open", "closed"):
+            return None
+        return {"state": doc["state"],
+                "title": str(doc.get("title") or "").strip() or None}
+
+    def _known_with_states(self, record: dict) -> dict:
+        """A known-issue record as the page reads it: the stored record,
+        copied, with each attached issue's live state beside it (None
+        where no state can be read) and the record's resurfaced flag —
+        parked, with at least one attached issue read as closed, so
+        the case is back in the queue for a fresh look at the fix."""
+        out = {**record,
+               "issues": [{**issue,
+                           "state": (self._issue_lookup(issue["number"]) or {}).get("state")}
+                          for issue in record.get("issues") or []]}
+        out["resurfaced"] = bool(record.get("parked")) and any(
+            issue["state"] == "closed" for issue in out["issues"])
+        return out
+
     def smoke(self) -> dict:
         """The Smoke page: this machine's live smoke ledger read as coverage —
         the same record `dd smoke` writes and the MCP smoke_coverage tool
@@ -814,8 +967,18 @@ class Backend:
                    for c in smoke_cases.derive_cases()}
 
         def rows(rs: list[dict]) -> list[dict]:
-            return [{**r, "expects_inputs": expects.get(r.get("case") or "", False),
-                     "entry": self._smoke_entry(r.get("entry"))} for r in rs]
+            out = []
+            for r in rs:
+                row = {**r, "expects_inputs": expects.get(r.get("case") or "", False),
+                       "entry": self._smoke_entry(r.get("entry"))}
+                # A known-issue record rides with its issues' live
+                # states read in (and the resurfaced flag they decide):
+                # the stored record itself never carries a state, so a
+                # closed issue is seen the next time the page is built.
+                if row.get("known"):
+                    row["known"] = self._known_with_states(row["known"])
+                out.append(row)
+            return out
 
         counts = cov["counts"]
         return {"simulated": self.simulated, "watcher": self._watcher_state(),

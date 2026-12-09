@@ -706,6 +706,28 @@ tap away. Which arrangement is the default is Vira's open choice,
 held open on the issue until she has seen both; the mode opens one
 at a time meanwhile.
 
+**Known issues** (Vira's direction of 2026-12-09, issue #622): a
+queue case whose problem is already understood and filed does not
+keep asking for eyes. From its record — in the mode, one at a time
+or inside its group — one or more GitHub issues attach to the case
+(by number; the record carries who attached each, and when), and
+with at least one attached the case can be **parked as a known
+issue**: out of the active queue, into a Known issues pool on the
+landing, and named in the verdict line ("· 2 known issues") — the
+queue's split of the failed/needs-a-look categories is then eyes +
+reviewed + known, still reconciling with the one partition, the
+parked case still counting in its category. A group attach/park
+lands as per-case records, like the other group acts. The park is
+reversible two ways: un-parking returns the case to the queue with
+its issues still attached, and detaching the last issue removes
+the record whole. And it is not forever: the payload reads each
+attached issue's state where the page data is built (from the host
+file's `[github] repo`, when one is set), and a parked case with an
+attached issue read as closed **resurfaces** into the queue — the
+fix it was waiting on needs a fresh look. With no repo set, states
+read unknown and nothing resurfaces on its own; the park then lifts
+only by hand.
+
 **The item view** (amended by Vira's notes of 2026-12-08, issue
 #583 — the record one case opens into, in the review mode and in a
 row's fold alike): the run's bookkeeping — when it ran, who and
