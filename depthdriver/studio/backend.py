@@ -3105,6 +3105,10 @@ class Backend:
             side = int(self.game.export.get("icon_px") or 128)
             size = (side, side)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
+        # A generate run names the step's materials in its ask when the
+        # step declares them (see _material_words): a material ask that
+        # names no material draws a flat field (issue #683).
+        material_words = self._material_words(fields) if job.cmd == "generate" else ""
         made: list[Path] = []
         used: list[dict] = []  # one entry per picture made, parallel to `made`
         for i in range(count):
@@ -3125,7 +3129,7 @@ class Backend:
             try:
                 plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
                                   type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
-                                  adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
+                                  adjust=str(args.get("text") or "") if job.cmd == "variant" else material_words,
                                   prompt=run_prompt or panel_words or None, negative=run_negative, size=size,
                                   settings=over.get("settings"), store=self.store,
                                   cancelled=lambda: job.cancel_requested)
@@ -3270,6 +3274,44 @@ class Backend:
         return entry
 
     # ---- tiles (M6) -----------------------------------------------------------------
+
+    def _material_words(self, fields: dict) -> str:
+        """The material words a generate run's ask carries, from the step's
+        tiles data — or "" when the step declares no materials.
+
+        The tiles data comes in two shapes: a table whose rows name a
+        material per piece (the area art step, the biome rooms step), and
+        a pick of pieces (the biome art step's floor / wall / path /
+        roof). Both declare what the step's materials ARE, and a run that
+        makes one of them names them in its ask — the tile action's rule
+        for its one material ("a floor and a path generated from one
+        nameless ask could come out indistinguishable"), owed to generate
+        too: the biome art step's fields carry no words of their own (no
+        look, nothing compose speaks), so its generate ask was the style
+        lock, the type line and "one seamless material" — framing with
+        nothing named to draw — and the model returned a flat grey-green
+        field at the correct size, run after run (issue #683). A step
+        whose tiles data names nothing, and a step with no tiles data at
+        all, gets no words here: their asks carry their content another
+        way (a look, a view's own words, a panel's words). The fill
+        recipes carry the other half of the #683 fix — the surface
+        words that make the model draw a texture at all; the name
+        alone only changed the flat field's colour on the live rig."""
+        tiles = (fields or {}).get("tiles")
+        names: list[str] = []
+        if isinstance(tiles, list):
+            for entry in tiles:
+                if isinstance(entry, dict):
+                    name = str(entry.get("name") or entry.get("piece") or "").strip()
+                else:
+                    name = str(entry or "").strip()
+                if name and name not in names:
+                    names.append(name)
+        if not names:
+            return ""
+        if len(names) == 1:
+            return f"The material is {names[0]}."
+        return f"The materials are {', '.join(names)}."
 
     def _tile(self, job: Job, subject_id: str, args: dict) -> dict:
         """Make one seamless material tile through the tile workflow, then measure its seam.
