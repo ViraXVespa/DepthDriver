@@ -57,7 +57,7 @@ are dropped, and a setup that takes no LoRA keeps its own saved default, if it h
 shows selectors near the model picker on the Build page, and the picture screen's adjust panel shows
 the lock's LoRAs. The recorded LoRA shows on a result's Details, under Settings used.
 | `[ops]` | `folder` | Ignored. A leftover `folder = true` does not load ops and is noted by `dd check` and `dd doctor`. Game-folder ops are turned on in the [host file](#host-file-this-machine-only), so a cloned repo cannot enable its own code |
-| `[release]` | `denylist_file` | |
+| `[release]` | `denylist_file` | No command reads this yet. The denylist the release check actually uses lives with the release tooling (`tools/denylist.sha256`, see `tools/release_check.py`) |
 
 ## The style lock
 
@@ -159,7 +159,7 @@ only, not on a game's Build list.
 
 ## Host file (this machine only)
 
-`DD_HOST_FILE`, else `%APPDATA%\DepthDriver\host.toml` on Windows, else `~/.config/depthdriver/host.toml`.
+`DD_HOST_FILE`, else `%APPDATA%\DepthDriver\host.toml` on Windows, else `$XDG_CONFIG_HOME/depthdriver/host.toml` (falling back to `~/.config/depthdriver/host.toml` when `XDG_CONFIG_HOME` is unset).
 Never commit it. `dd init` writes a template. `dd setup` edits it in place — and only the values it names:
 the `[gpu]` profile and card size it picked, and `[telemetry] enabled` when (and only when) you answer yes
 to its telemetry question. Its comments and every other line survive the edit.
