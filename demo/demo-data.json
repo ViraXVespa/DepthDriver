@@ -5354,6 +5354,16 @@
             "name": "text",
             "options": null,
             "required": false
+          },
+          {
+            "advanced": true,
+            "ask": "How long the sound lasts",
+            "default": 2.0,
+            "kind": "number",
+            "label": "Length in seconds",
+            "name": "seconds",
+            "options": null,
+            "required": false
           }
         ],
         "gpu": true,
