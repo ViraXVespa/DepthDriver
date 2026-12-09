@@ -340,7 +340,17 @@ class Plan(Base):
         """#608, the inpaint sibling: the noise mask sits on the VAE encoding
         of the source picture (not the Qwen encoder's empty latent), and the
         save reads the decode composited back over the source through the
-        mask, so unmasked pixels reach the saved picture unchanged."""
+        mask, so unmasked pixels reach the saved picture unchanged.
+
+        Round 2: the encoding is NOT of the raw source. Live proof showed
+        this Qwen path preserves whatever latent it is fed in the masked
+        region even at denoise 1.0, so the covered content survived the
+        fill (~2% changed). The graph therefore erases the covered region
+        to flat neutral grey BEFORE the encode — a solid EmptyImage at the
+        source's own size composited in through the same mask — so the
+        sampler latent carries no covered content to preserve (the
+        coordinator's flat-fill probe replaced 92% of the covered content,
+        against ~1% for the untouched-source latent)."""
         p = R.plan(self.game, "inpaint", type_id="coin", step="art", workflow="proportion-fix",
                    images=[Path("card.png")], mask=Path("mask.png"), seed=7,
                    prompt="Fill the masked centre with the plain green background.")
@@ -349,9 +359,31 @@ class Plan(Base):
         encode = api[noise_mask["inputs"]["samples"][0]]
         self.assertEqual(encode["class_type"], "VAEEncode")
         image_id = W.by_title(api, "DD:image")[0]
-        self.assertEqual(encode["inputs"]["pixels"], [image_id, 0])
         mask_id = W.by_class(api, "LoadImageMask")[0][0]
+        # The encode is fed by the pre-fill composite, never the raw source.
+        prefill_id, prefill = W.by_title(api, "Erase the covered content before encoding")
+        self.assertEqual(encode["inputs"]["pixels"], [prefill_id, 0])
+        self.assertEqual(prefill["class_type"], "ImageCompositeMasked")
+        self.assertEqual(prefill["inputs"]["destination"], [image_id, 0])
+        self.assertEqual(prefill["inputs"]["mask"], [mask_id, 0])
+        # The fill it composites in is a flat neutral grey at the source's
+        # own size: an EmptyImage (0x808080) sized by GetImageSize(DD:image).
+        fill = api[prefill["inputs"]["source"][0]]
+        self.assertEqual(fill["class_type"], "EmptyImage")
+        self.assertEqual(fill["inputs"]["color"], 0x808080)
+        self.assertEqual(fill["inputs"]["batch_size"], 1)
+        size_id = fill["inputs"]["width"][0]
+        self.assertEqual(api[size_id]["class_type"], "GetImageSize")
+        self.assertEqual(api[size_id]["inputs"]["image"], [image_id, 0])
+        self.assertEqual(fill["inputs"]["width"], [size_id, 0])
+        self.assertEqual(fill["inputs"]["height"], [size_id, 1])
         self.assertEqual(noise_mask["inputs"]["mask"], [mask_id, 0])
+        # Denoise stays at the saved 1.0 — the anchoring was the latent's
+        # content, not the strength.
+        sampler = W.by_class(api, "KSampler")[0][1]
+        self.assertEqual(sampler["inputs"]["denoise"], 1.0)
+        # Exactly two composites: the pre-fill and the decode-side one.
+        self.assertEqual(len(W.by_class(api, "ImageCompositeMasked")), 2)
         save = W.by_class(api, "SaveImage")[0][1]
         final = api[save["inputs"]["images"][0]]
         self.assertEqual(final["class_type"], "ImageCompositeMasked")

@@ -515,7 +515,8 @@
      "links": [
       3,
       17,
-      20
+      20,
+      24
      ]
     }
    ],
@@ -621,7 +622,7 @@
     180
    ],
    "flags": {},
-   "order": 13,
+   "order": 16,
    "mode": 0,
    "inputs": [],
    "outputs": [],
@@ -629,7 +630,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "Fix proportions with a masked change. DD:image is the picture to fix and DD:mask paints the part that is out of range (the mask's red channel; white repaints). The prompt says what that part should become; everything outside the mask is kept as it is. The mask is required. The mask holds two ways: the sampler's latent is the VAE encoding of the source picture with the noise mask on it (the Qwen encoder's own latent is empty, so a noise mask on it has no source content to hold), and the decoded result is composited back over the source through the same mask before it is saved."
+    "Fix proportions with a masked change. DD:image is the picture to fix and DD:mask paints the part that is out of range (the mask's red channel; white repaints). The prompt says what that part should become; everything outside the mask is kept as it is. The mask is required. The mask holds three ways: the covered part of the source is first erased to flat neutral grey (a solid EmptyImage at the source's own size, composited in through the mask), because this Qwen path preserves whatever latent it is fed in the masked region - a VAE encoding of the untouched source kept the covered content anchored and the fill never took; the sampler's latent is the VAE encoding of that pre-filled picture with the noise mask on it (the Qwen encoder's own latent is empty, so a noise mask on it has no source content to hold); and the decoded result is composited back over the source through the same mask before it is saved."
    ],
    "title": "How this workflow runs"
   },
@@ -672,7 +673,8 @@
      "slot_index": 0,
      "links": [
       16,
-      22
+      22,
+      29
      ]
     }
    ],
@@ -752,7 +754,7 @@
     {
      "name": "pixels",
      "type": "IMAGE",
-     "link": 17
+     "link": 30
     },
     {
      "name": "vae",
@@ -775,7 +777,7 @@
     "dd_widgets": []
    },
    "widgets_values": [],
-   "title": "Encode the source"
+   "title": "Encode the pre-filled picture"
   },
   {
    "id": 16,
@@ -856,6 +858,196 @@
     false
    ],
    "title": "Keep everything outside the mask"
+  },
+  {
+   "id": 17,
+   "type": "GetImageSize",
+   "pos": [
+    40,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 24
+    }
+   ],
+   "outputs": [
+    {
+     "name": "INT",
+     "type": "INT",
+     "slot_index": 0,
+     "links": [
+      25
+     ]
+    },
+    {
+     "name": "INT",
+     "type": "INT",
+     "slot_index": 1,
+     "links": [
+      26
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "GetImageSize",
+    "dd_widgets": []
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 18,
+   "type": "EmptyImage",
+   "pos": [
+    380,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "width",
+     "type": "INT",
+     "link": 25
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "link": 26
+    },
+    {
+     "name": "batch_size",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "batch_size"
+     }
+    },
+    {
+     "name": "color",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "color"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      27
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "EmptyImage",
+    "dd_widgets": [
+     "batch_size",
+     "color"
+    ]
+   },
+   "widgets_values": [
+    1,
+    8421504
+   ],
+   "title": "Flat neutral grey fill"
+  },
+  {
+   "id": 19,
+   "type": "ImageCompositeMasked",
+   "pos": [
+    720,
+    880
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "destination",
+     "type": "IMAGE",
+     "link": 17
+    },
+    {
+     "name": "source",
+     "type": "IMAGE",
+     "link": 27
+    },
+    {
+     "name": "x",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "x"
+     }
+    },
+    {
+     "name": "y",
+     "type": "INT",
+     "link": null,
+     "widget": {
+      "name": "y"
+     }
+    },
+    {
+     "name": "resize_source",
+     "type": "BOOLEAN",
+     "link": null,
+     "widget": {
+      "name": "resize_source"
+     }
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 29
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      30
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ImageCompositeMasked",
+    "dd_widgets": [
+     "x",
+     "y",
+     "resize_source"
+    ]
+   },
+   "widgets_values": [
+    0,
+    0,
+    false
+   ],
+   "title": "Erase the covered content before encoding"
   }
  ],
  "links": [
@@ -951,7 +1143,7 @@
    17,
    8,
    0,
-   15,
+   19,
    0,
    "IMAGE"
   ],
@@ -1000,6 +1192,54 @@
    16,
    0,
    7,
+   0,
+   "IMAGE"
+  ],
+  [
+   24,
+   8,
+   0,
+   17,
+   0,
+   "IMAGE"
+  ],
+  [
+   25,
+   17,
+   0,
+   18,
+   0,
+   "INT"
+  ],
+  [
+   26,
+   17,
+   1,
+   18,
+   1,
+   "INT"
+  ],
+  [
+   27,
+   18,
+   0,
+   19,
+   1,
+   "IMAGE"
+  ],
+  [
+   29,
+   13,
+   0,
+   19,
+   5,
+   "MASK"
+  ],
+  [
+   30,
+   19,
+   0,
+   15,
    0,
    "IMAGE"
   ]
