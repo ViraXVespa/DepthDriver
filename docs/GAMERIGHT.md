@@ -30,6 +30,22 @@ python3 -m venv ~/.venvs/gameright
 ~/.venvs/gameright/bin/pip install -r tools/requirements-gameright.txt
 ```
 
+## Where the roadmap lives in the tooling split
+
+- **Editing and rendering** the roadmap is the tooling's job:
+  `gameright doc roadmap` (add / set / render / check) over
+  `design/roadmap.yaml`, the single source of truth (issue #587).
+- **The gate** is `tools/roadmap_check.py` (run by `tools/check_pr.py`):
+  it locates the pinned install and runs `gameright doc roadmap check`,
+  which validates the source and fails when the renders (root
+  `ROADMAP.md`, the README progress block, `roadmap-badge.json`) are
+  stale. It replaced the retired `dd build-list --roadmap --check`
+  gate in issue #588.
+- **Reading inside `dd`** is `depthdriver/core/roadmap.py`: the MCP
+  `roadmap` / `roadmap_item` tools and the studio's Verify plan list
+  read `design/roadmap.yaml` directly with PyYAML. Nothing in the
+  shipped package imports GameRight.
+
 ## The changelog surface (2026-12-09, issue #592)
 
 The changelog discipline runs from the 0.3.0 line: a root
