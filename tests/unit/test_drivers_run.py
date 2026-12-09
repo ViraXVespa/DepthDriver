@@ -123,6 +123,21 @@ class Plan(Base):
         self.assertTrue(p.composed["prompt"].endswith(ask))
         self.assertTrue(p.composed["prompt"].startswith(self.game.style_for("coin")["prompt"]))
 
+    def test_frames_without_solo_keeps_the_lock(self):
+        # Solo is the caller's declaration, not the kind's: a production
+        # frames run (the strip draw the flatanim path composes) does not
+        # pass it, so its ask rides inside the composition as usual — the
+        # style lock in front of it. Only the frames-2d smoke case
+        # declares solo, in its definition (issue #627).
+        ask = ("A standing figure facing the camera, full body, drawn as one "
+               "horizontal strip of 4 animation frames of the same subject, "
+               "side by side in order.")
+        p = R.plan(self.game, "frames", type_id="coin", step="art",
+                   workflow="frames-2d", images=[Path("a.png")], prompt=ask, seed=1)
+        self.assertNotEqual(p.composed["prompt"], ask)
+        self.assertTrue(p.composed["prompt"].endswith(ask))
+        self.assertTrue(p.composed["prompt"].startswith(self.game.style_for("coin")["prompt"]))
+
     def test_solo_keeps_a_negative_the_caller_named(self):
         # A caller's own avoid list is part of its ask (the smoke repaint
         # edits carry theirs, written out beside their prompt), so solo
