@@ -495,7 +495,10 @@ function aggBar(c) {
 // it is between cases; and, when no live watch is reporting (none
 // running, or one from before activity recording), the freshest true
 // state the ledger holds, worded as it stands. How many cases it
-// still owes rides on every form. A watcher that owes work and has
+// still owes rides on every form, worded as owed a run — the
+// watcher's list is wider than the header's Queued figure (it
+// re-runs failed cases too, issue #604), and the two counts never
+// share a name. A watcher that owes work and has
 // not run in a long while wears the warning colour — a dead or stuck
 // watcher is visible on the page whose numbers depend on it.
 function heartbeat(d, rows, c) {
@@ -516,18 +519,18 @@ function heartbeat(d, rows, c) {
     // takes the warning colour, so the age is never hidden.
     const stuck = act.since && (Date.now() - Date.parse(act.since)) > 6 * 3600 * 1000;
     text = stuck
-      ? `Watcher: ${verb.toLowerCase()} ${name} — started ${when(act.since)} · ${c.owed} queued.`
-      : `Watcher: ${verb.toLowerCase()} ${name} now · ${c.owed} queued.`;
+      ? `Watcher: ${verb.toLowerCase()} ${name} — started ${when(act.since)} · ${c.owed} owed a run.`
+      : `Watcher: ${verb.toLowerCase()} ${name} now · ${c.owed} owed a run.`;
     warn = stuck && c.owed > 0;
   } else if (act && act.kind === "waiting") {
     text = last
-      ? `Watcher: waiting for a quiet moment · last case ran ${when(last)} · ${c.owed} queued.`
-      : `Watcher: waiting for a quiet moment · no case has run yet · ${c.owed} queued.`;
+      ? `Watcher: waiting for a quiet moment · last case ran ${when(last)} · ${c.owed} owed a run.`
+      : `Watcher: waiting for a quiet moment · no case has run yet · ${c.owed} owed a run.`;
     warn = c.owed > 0 && longAgo;
   } else {
     text = last
-      ? `Watcher: last case ran ${when(last)} · ${c.owed} queued.`
-      : `Watcher: no case has run yet · ${c.owed} queued.`;
+      ? `Watcher: last case ran ${when(last)} · ${c.owed} owed a run.`
+      : `Watcher: no case has run yet · ${c.owed} owed a run.`;
     warn = c.owed > 0 && longAgo;
   }
   return h("p", { class: "small smoke-heartbeat" + (warn ? " warn" : " muted") }, text);
@@ -1126,9 +1129,12 @@ function category(key, label, rows, skipReasons, open, ui) {
 // categories with a current result, Everything selects them all, and
 // tapping one while its set stands deselects back to the landing.
 // Their counts are their sets' sizes — sums of the one partition, so
-// they reconcile with the category counts beside them. The landing is
-// not a chip: it is the review queue (see queueBody), and while a
-// selection stands, a Review queue button returns to it.
+// they reconcile with the category counts beside them. Queued is not
+// a category either (issue #604): it is a figure in the row — the
+// partition's still-to-run subset, Not run yet + Out of date — with
+// no tap on it, so the row's only accounting stays the partition's.
+// The landing is not a chip: it is the review queue (see queueBody),
+// and while a selection stands, a Review queue button returns to it.
 
 let smokeRedraw = null;
 let smokeFieldsOpen = false;
@@ -1160,6 +1166,17 @@ function categoryChips(c) {
         onclick: () => { toggleCategory(cat.key); redraw(); } },
       h("span", { class: `fdot tone-${cat.tone}` }),
       `${cat.word} · ${c[cat.key]}`));
+  // Queued (issue #604): not a toggle and not an eighth category — a
+  // figure standing in the row, the still-to-run subset of the
+  // partition beside it (Not run yet + Out of date), drawn from the
+  // same counts so it reconciles by construction and never absorbs
+  // Failed the way the old chip did. It always stands, at zero
+  // included: "Queued · 0" is the truthful read when nothing waits.
+  kids.push(h("span",
+    { class: "chip smoke-queued",
+      title: "Cases waiting to be run — Out of date + Not run yet. Already counted in those categories; Queued is their still-to-run total, not a category of its own." },
+    h("span", { class: "fdot tone-run" }),
+    `Queued · ${c.queued}`));
   const completedN = COMPLETED_CATEGORIES.reduce((n, k) => n + c[k], 0);
   kids.push(h("button",
     { class: "chip smoke-select" + (sel && sel.size === COMPLETED_CATEGORIES.length
