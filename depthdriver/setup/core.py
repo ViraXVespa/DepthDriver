@@ -1,0 +1,175 @@
+"""The shared core of `dd setup`: hardware poll, profile choice, download plans.
+
+Nothing here prints or prompts — the CLI (and, later, the Studio) drives the
+words. Downloads are the only network act, and a file's source is never
+guessed: it comes from the `download` entry the workflow catalog records for
+that file (HF repo + path, ComfyUI folder, exact size, license, gated flag).
+A file with no recorded source is reported as a manual download, in the open.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+from depthdriver import __version__
+from depthdriver.core import catalog, profiles
+
+NEAR_GB = 2  # Vira's rule: a profile counts as covering a card within 2 GB of its size.
+HF_BASE = "https://huggingface.co"
+
+
+# ---- hardware poll ----------------------------------------------------------------
+
+def poll_gpu(runner=subprocess.run) -> dict | None:
+    """This machine's NVIDIA card: {name, vram_mib, vram_gb}. None when no card answers.
+
+    The same nvidia-smi read `dd doctor` makes; setup just needs it as data.
+    """
+    smi = shutil.which("nvidia-smi")
+    if not smi:
+        return None
+    try:
+        out = runner([smi, "--query-gpu=name,memory.total", "--format=csv,noheader"],
+                     capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    first = out.splitlines()[0] if out else ""
+    name, _, mem = first.rpartition(",")
+    try:
+        mib = int(mem.strip().split()[0])
+    except (ValueError, IndexError):
+        return None
+    return {"name": name.strip(), "vram_mib": mib, "vram_gb": mib / 1024}
+
+
+def comfy_up(url: str, opener=urlopen) -> bool:
+    """Is a ComfyUI answering at this URL? Setup never starts or installs one."""
+    try:
+        with opener(url, timeout=2) as resp:
+            return bool(resp.status)
+    except Exception:
+        return False
+
+
+# ---- profile choice ---------------------------------------------------------------
+
+def is_verified(profile: dict) -> bool:
+    """A profile is verified when it has actually been run and measured on that
+    size of card. Only the reference profile carries that status today; every
+    community profile is an untested recommendation until someone's runs land."""
+    return profile.get("status") == "reference"
+
+
+def assess(vram_gb: float, all_profiles: dict[str, dict] | None = None) -> dict:
+    """What setup can offer a card of `vram_gb` GB, under the ±2 GB rule.
+
+    Returns {auto, near_untested, highest, below_all}:
+    - auto: the verified profile within NEAR_GB of the card, when one exists
+      (the closest such profile; the default flow takes it without asking).
+    - near_untested: untested profiles within NEAR_GB, nearest first — offered
+      as a choice, never taken silently.
+    - highest: the largest profile shipped, offered as the other choice.
+    - below_all: the card is smaller than every profile, beyond NEAR_GB of the
+      smallest — no shipped profile is a honest offer; a new profile is the
+      route (the Studio's profile setup), not a forced pick.
+    """
+    profs = sorted((all_profiles or profiles.all_profiles()).values(),
+                   key=lambda p: (int(p["vram_gb"]), p["id"]))
+    near = [p for p in profs if abs(int(p["vram_gb"]) - vram_gb) <= NEAR_GB]
+    verified_near = [p for p in near if is_verified(p)]
+    auto = min(verified_near, key=lambda p: (abs(int(p["vram_gb"]) - vram_gb), -int(p["vram_gb"])), default=None)
+    near_untested = sorted((p for p in near if not is_verified(p)),
+                           key=lambda p: (abs(int(p["vram_gb"]) - vram_gb), int(p["vram_gb"])))
+    return {
+        "auto": auto,
+        "near_untested": near_untested,
+        "highest": profs[-1] if profs else None,
+        "below_all": bool(profs) and vram_gb < int(profs[0]["vram_gb"]) and not near,
+    }
+
+
+def profile_workflows(profile: dict) -> list[str]:
+    """The workflow ids a profile picks, one per kind, in kind order."""
+    picks = profile.get("models") or {}
+    return [picks[k] for k in profiles.KINDS if k in picks]
+
+
+# ---- download plans ---------------------------------------------------------------
+
+def plan_files(workflow_ids: list[str], models_dir: Path | None) -> list[dict]:
+    """One row per model file the given workflows need, deduped by file name.
+
+    Row: {file, workflows, source, state, dest}. state is "ready" (present, and
+    the size matches the recorded source when one is known), "wrong-size"
+    (present but not the recorded size — never overwritten silently),
+    "missing", or "unknown" (no models folder to look in). Presence is judged
+    the way `dd doctor` judges it: the file name anywhere under the models
+    folder. dest is where a download lands: <models>/<folder>/<file>.
+    """
+    present: dict[str, Path] = {}
+    if models_dir is not None and models_dir.is_dir():
+        present = {p.name: p for p in models_dir.rglob("*") if p.is_file()}
+    rows: dict[str, dict] = {}
+    for wid in workflow_ids:
+        w = catalog.workflow(wid)
+        if w is None:
+            continue
+        models = w.get("models") or {}
+        sources = models.get("download") or {}
+        for fname in models.get("files") or []:
+            row = rows.setdefault(fname, {"file": fname, "workflows": [], "source": sources.get(fname)})
+            if wid not in row["workflows"]:
+                row["workflows"].append(wid)
+    for row in rows.values():
+        src = row["source"]
+        row["dest"] = (models_dir / src["folder"] / row["file"]) if (src and models_dir is not None) else None
+        have = present.get(row["file"])
+        if models_dir is None:
+            row["state"] = "unknown"
+        elif have is None:
+            row["state"] = "missing"
+        elif src and src.get("size") and have.stat().st_size != int(src["size"]):
+            row["state"] = "wrong-size"
+        else:
+            row["state"] = "ready"
+    return [rows[k] for k in sorted(rows)]
+
+
+def download_url(source: dict) -> str:
+    return f"{HF_BASE}/{source['repo']}/resolve/main/{source['path']}"
+
+
+def fetch(source: dict, dest: Path, opener=urlopen, token: str | None = None) -> Path:
+    """Download one file to `dest`, via a .part file so a stopped run never
+    leaves a half file at the real name (re-running setup resumes cleanly:
+    finished files are skipped, partial ones start over). The size is checked
+    against the catalog's recorded size when it has one. `token` is the user's
+    own Hugging Face token (HF_TOKEN), sent only to Hugging Face, never stored.
+    """
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
+    headers = {"User-Agent": f"DepthDriver/{__version__}"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = Request(download_url(source), headers=headers)
+    try:
+        with opener(req, timeout=60) as resp, open(part, "wb") as fh:
+            shutil.copyfileobj(resp, fh, length=1024 * 1024)
+    except Exception:
+        part.unlink(missing_ok=True)
+        raise
+    if source.get("size") and part.stat().st_size != int(source["size"]):
+        size = part.stat().st_size
+        part.unlink(missing_ok=True)
+        raise URLError(f"downloaded {size} bytes, the catalog records {source['size']} — the file was not kept")
+    part.replace(dest)
+    return dest
+
+
+def hf_token(env: dict | None = None) -> str | None:
+    env = os.environ if env is None else env
+    return env.get("HF_TOKEN") or None

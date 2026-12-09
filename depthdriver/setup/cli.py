@@ -1,0 +1,289 @@
+"""``dd setup``: set this machine up for DepthDriver, in plain words.
+
+Default flow: poll the hardware, take the verified hardware profile that
+fits it, download that profile's model files, and finish with the doctor's
+checks. When no verified profile covers the card (the ±2 GB rule in
+core.assess), setup says so and offers the untested profiles near the card,
+or the highest tier available — each paired with the telemetry + benchmark
+ask, because a volunteer's runs are how an untested profile becomes a
+tested one. A card below every shipped profile is pointed at the Studio's
+profile setup instead of being forced onto a profile that cannot fit.
+
+License-gated files are flagged before any download: the license is named,
+the page where the user accepts it is given, and the download only happens
+after the user confirms the acceptance was their own act. DepthDriver never
+accepts a license for anyone. ComfyUI itself is never installed by setup —
+when it is missing, setup says so and points at installing it.
+
+Exit codes: 0 = everything chosen is downloaded and checked; 1 = something
+is still missing, undecided, or refused (the output says what and why).
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from urllib.error import HTTPError, URLError
+
+from depthdriver import NAME
+from depthdriver.config.find import GameNotFound, find_game
+from depthdriver.config.host import host_path, load_host, update_host
+from depthdriver.core import catalog, profiles
+from depthdriver.setup import core
+
+
+def _ask(prompt: str) -> str:
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        return ""
+
+
+def _yes(answer: str) -> bool:
+    return answer.lower() in ("y", "yes")
+
+
+def _models_dir(host: dict) -> Path | None:
+    if host["comfy"].get("models"):
+        return Path(host["comfy"]["models"]).expanduser()
+    if host["comfy"].get("root"):
+        return Path(host["comfy"]["root"]).expanduser() / "models"
+    return None
+
+
+def _gb(value: float) -> str:
+    return f"{value:g}" if value == int(value) else f"{value:.1f}"
+
+
+# ---- the profile decision -----------------------------------------------------------
+
+def _offer_telemetry(host_file: Path, profile: dict) -> None:
+    """The ask that rides with every unverified pick (Vira's point 2): would
+    you turn on telemetry and benchmark this setup, so your runs are the
+    evidence that tests it? Telemetry is written on ONLY on an explicit yes."""
+    print(f"The {profile['id']} profile is untested: nobody has run it on a {profile['vram_gb']} GB card yet.")
+    print("You can change that. Telemetry is anonymous numbers only (which models ran, how much")
+    print("of the card they used, how long they took, pass/fail — never prompts, pictures or paths),")
+    print("it is off unless you turn it on, and `dd telemetry preview` shows every report before it")
+    print("is sent (docs/TELEMETRY.md). Benchmarking the setup is one command: `dd bench`.")
+    if _yes(_ask("Enable telemetry and benchmark this setup to support development? [y/N] ")):
+        update_host(host_file, {("telemetry", "enabled"): True})
+        print("Telemetry is on. After setup, run `dd bench` once ComfyUI is up and your runs will count.")
+    else:
+        print("Telemetry stays off. You can turn it on any time in the host file ([telemetry] enabled = true).")
+
+
+def _choose_profile(gpu: dict, host_file: Path, interactive: bool) -> dict | None:
+    """The profile for this card, or None when setup cannot honestly pick one."""
+    verdict = core.assess(gpu["vram_gb"])
+    allp = profiles.all_profiles()
+    if interactive:
+        ids = list(allp)
+        print("Hardware profiles:")
+        for i, pid in enumerate(ids, 1):
+            p = allp[pid]
+            mark = "tested" if core.is_verified(p) else "untested"
+            print(f"  {i}. {p['label']} ({pid}, {mark})")
+        auto = verdict["auto"]
+        default = ids.index(auto["id"]) + 1 if auto else ""
+        answer = _ask(f"Which profile? [number{', Enter for the tested fit' if auto else ''}] ")
+        if not answer and auto:
+            return auto
+        if answer.isdigit() and 1 <= int(answer) <= len(ids):
+            return allp[ids[int(answer) - 1]]
+        print("That is not one of the numbers. Nothing was changed.")
+        return None
+    if verdict["auto"] is not None:
+        p = verdict["auto"]
+        print(f"A tested profile covers your card: {p['label']} ({p['id']}). Using it.")
+        return p
+    print(f"No tested profile covers a card within {core.NEAR_GB} GB of yours ({_gb(gpu['vram_gb'])} GB).")
+    if verdict["below_all"]:
+        print("Your card is smaller than every profile DepthDriver ships, so no shipped profile is")
+        print("an honest fit. The route for a card like yours is a new hardware profile, made in the")
+        print("Studio: run `dd studio` and open its hardware profile setup, where you can build a")
+        print("profile around the models your card can hold. Nothing was changed.")
+        return None
+    options: list[dict] = []
+    for p in verdict["near_untested"]:
+        options.append(p)
+        print(f"  {len(options)}. Use the untested {p['label']} profile ({p['id']}) — made for "
+              f"{p['vram_gb']} GB cards, near yours, but never run on one.")
+    highest = verdict["highest"]
+    if highest is not None and highest not in options:
+        options.append(highest)
+        print(f"  {len(options)}. Use the highest tier available: {highest['label']} ({highest['id']})"
+              + ("" if core.is_verified(highest) else " — also untested on its card size."))
+    answer = _ask("Which would you like? [number, or Enter to stop] ")
+    if not (answer.isdigit() and 1 <= int(answer) <= len(options)):
+        print("Nothing was changed. Run `dd setup` again when you have decided.")
+        return None
+    return options[int(answer) - 1]
+
+
+# ---- the downloads ------------------------------------------------------------------
+
+def _download_rows(rows: list[dict], models_dir: Path) -> dict[str, list[dict]]:
+    """Download what can be downloaded; return the rows grouped by outcome.
+    Gated files are flagged and confirmed before any of them is fetched."""
+    outcome: dict[str, list[dict]] = {"downloaded": [], "failed": [], "waiting": [], "manual": [], "wrong-size": []}
+    token = core.hf_token()
+    todo = [r for r in rows if r["state"] == "missing"]
+    outcome["wrong-size"] = [r for r in rows if r["state"] == "wrong-size"]
+    gated = [r for r in todo if r["source"] and r["source"].get("gated")]
+    plain = [r for r in todo if r["source"] and not r["source"].get("gated")]
+    outcome["manual"] = [r for r in todo if not r["source"]]
+
+    def fetch_row(row: dict) -> None:
+        try:
+            core.fetch(row["source"], row["dest"], token=token)
+            print(f"  downloaded {row['file']}")
+            outcome["downloaded"].append(row)
+        except HTTPError as exc:
+            if exc.code in (401, 403) and row["source"].get("gated"):
+                print(f"  {row['file']}: Hugging Face refused the download ({exc.code}). The license "
+                      f"acceptance may not be in place, or the download needs you signed in: set HF_TOKEN "
+                      f"to your Hugging Face token after accepting at {row['source'].get('page')}")
+            else:
+                print(f"  {row['file']}: download failed (HTTP {exc.code})")
+            outcome["failed"].append(row)
+        except (URLError, OSError) as exc:
+            print(f"  {row['file']}: download failed ({exc})")
+            outcome["failed"].append(row)
+
+    for row in plain:
+        fetch_row(row)
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for row in gated:
+        groups.setdefault((row["source"].get("license") or "a license", row["source"].get("page") or ""), []).append(row)
+    for (license_name, page), grows in groups.items():
+        print(f"License check before downloading: {', '.join(r['file'] for r in grows)}")
+        print(f"  License: {license_name}")
+        print(f"  Accept or check it yourself here: {page}")
+        print("  DepthDriver never accepts a license for you. Downloading starts only after you")
+        print("  confirm the acceptance is done and is your own act.")
+        if _yes(_ask("  Have you accepted this license yourself? [y/N] ")):
+            for row in grows:
+                fetch_row(row)
+        else:
+            print("  Skipped. Accept the license, then run `dd setup` again — finished files are")
+            print("  skipped, so the run picks up where this one stopped.")
+            outcome["waiting"].extend(grows)
+    return outcome
+
+
+def _pick_workflows_interactive(profile: dict) -> list[str] | None:
+    """The pick-and-choose list: every setup that has model files, numbered."""
+    rows = []
+    for w in catalog.workflows():
+        files = (w.get("models") or {}).get("files") or []
+        if files:
+            rows.append(w)
+    picks = set(core.profile_workflows(profile))
+    print("Model setups (the ones your profile picks are marked *):")
+    for i, w in enumerate(rows, 1):
+        print(f"  {i:>2}. {'*' if w['id'] in picks else ' '} {w['label']} ({w['id']})")
+    answer = _ask("Which setups? [comma numbers, 'profile' for the profile's picks, 'all'] ")
+    if answer.lower() in ("profile", ""):
+        return core.profile_workflows(profile)
+    if answer.lower() == "all":
+        return [w["id"] for w in rows]
+    try:
+        chosen = [rows[int(p) - 1]["id"] for p in answer.split(",") if p.strip()]
+    except (ValueError, IndexError):
+        print("That list does not parse. Nothing was downloaded.")
+        return None
+    return chosen or None
+
+
+# ---- the command --------------------------------------------------------------------
+
+def cmd_setup(a) -> int:
+    host_file = host_path()
+    host = load_host()
+    if not host["_exists"]:
+        from depthdriver.config.host import write_template
+        write_template(host_file)
+        host = load_host()
+        print(f"Wrote this machine's host file: {host_file}")
+    gpu = core.poll_gpu()
+    if gpu is None:
+        print("No NVIDIA card answered (nvidia-smi not found or not answering), so setup cannot")
+        print("poll your hardware. If this machine has a card, check the driver; you can also pick")
+        print("by hand with `dd setup --interactive` once a card answers.")
+        return 1
+    print(f"Your card: {gpu['name']} — {_gb(gpu['vram_gb'])} GB of video memory.")
+    profile = _choose_profile(gpu, host_file, a.interactive)
+    if profile is None:
+        return 1
+    update_host(host_file, {("gpu", "profile"): profile["id"], ("gpu", "vram_gb"): int(round(gpu["vram_gb"]))})
+    print(f"Host file: profile set to {profile['id']}.")
+    if not core.is_verified(profile):
+        _offer_telemetry(host_file, profile)
+    host = load_host()
+
+    if a.interactive:
+        workflow_ids = _pick_workflows_interactive(profile)
+        if workflow_ids is None:
+            return 1
+    else:
+        workflow_ids = core.profile_workflows(profile)
+
+    models_dir = _models_dir(host)
+    comfy_url = host["comfy"]["url"]
+    if models_dir is None:
+        print("ComfyUI's models folder is not set in the host file, so nothing can be downloaded yet.")
+        print("If ComfyUI is not installed, install it first (https://www.comfy.org or the ComfyUI")
+        print("project page) — setup does not install it for you. Then set [comfy] root in the host")
+        print(f"file ({host_file}) to the ComfyUI folder and run `dd setup` again.")
+        return 1
+    if not models_dir.is_dir():
+        print(f"ComfyUI's models folder does not exist: {models_dir}")
+        print("That usually means ComfyUI is not installed there. Install ComfyUI")
+        print("(https://www.comfy.org or the ComfyUI project page) — setup does not install it")
+        print("for you — then check [comfy] root in the host file and run `dd setup` again.")
+        return 1
+    if not core.comfy_up(comfy_url):
+        print(f"Note: ComfyUI is not answering at {comfy_url} right now. Downloads do not need it")
+        print("running, but generation does — start ComfyUI before running models.")
+
+    rows = core.plan_files(workflow_ids, models_dir)
+    ready = [r for r in rows if r["state"] == "ready"]
+    for row in ready:
+        print(f"  already here: {row['file']}")
+    outcome = _download_rows(rows, models_dir)
+
+    print("Setup report")
+    after = {r["file"]: r for r in core.plan_files(workflow_ids, models_dir)}
+    still = 0
+    for row in rows:
+        now = after[row["file"]]["state"]
+        label = ", ".join(catalog.workflow(w)["label"] for w in row["workflows"])
+        if now == "ready":
+            print(f"  ready: {row['file']} (for {label})")
+        else:
+            still += 1
+            why = {"missing": "not downloaded", "wrong-size": "the file here is not the size the catalog records — left alone; replace it by hand if it is the wrong file",
+                   "unknown": "no models folder to check"}[now]
+            if not row["source"]:
+                why = "no download source is recorded for it yet — get it by hand from docs/MODELS.md and put it in the models folder"
+            print(f"  missing: {row['file']} (for {label}) — {why}")
+    code = 1 if still else 0
+
+    try:
+        find_game(None)
+    except GameNotFound:
+        print("Run `dd doctor` inside a game for the full machine + game check.")
+    else:
+        from depthdriver.cli.main import cmd_doctor
+        print("Doctor's check:")
+        if cmd_doctor(SimpleNamespace(game=None)):
+            code = 1
+    return code
+
+
+def add_parser(sub) -> None:
+    s = sub.add_parser("setup", help="set up this machine: poll the hardware, pick its profile, download its models")
+    s.add_argument("--interactive", action="store_true",
+                   help="pick the profile and the model setups yourself instead of taking the profile's picks")
+    s.set_defaults(fn=cmd_setup)
