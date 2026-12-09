@@ -1,0 +1,301 @@
+"""The mesh corroboration layer (#798): the claim vocabulary and its checks,
+against the recorded #709/#718 claim corpus and constructed defects.
+
+The fixtures are welded-box humanoids built here. The whole figure stands
+in for the pinned hunyuan case (one connected body, an asymmetric
+reference pose — one arm out, one down — that the reviewers condemned
+reading after reading); the reference picture is its own front
+silhouette, as the pinned case's reference matches its mesh. Every
+manufactured charge in the corpus must come out refuted or
+indeterminate, never corroborated; the corpus's real defects must
+corroborate.
+"""
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from depthdriver.drivers import proportion
+from depthdriver.mesh import corroborate as cor
+from depthdriver.mesh import glb
+
+STEP = 0.05
+
+
+def _axis(a, b):
+    n = int(round((b - a) / STEP))
+    return [a + i * STEP for i in range(n + 1)]
+
+
+class _Builder:
+    """Surface-grid boxes welded on a shared lattice: boxes that touch
+    share vertices, so a figure built from them is one connected piece."""
+
+    def __init__(self):
+        self.pts: dict[tuple, int] = {}
+        self.faces: list[list[int]] = []
+
+    def _idx(self, p):
+        key = (round(p[0], 4), round(p[1], 4), round(p[2], 4))
+        if key not in self.pts:
+            self.pts[key] = len(self.pts)
+        return self.pts[key]
+
+    def _quad(self, a, b, c, d):
+        self.faces.append([self._idx(a), self._idx(b), self._idx(c)])
+        self.faces.append([self._idx(a), self._idx(c), self._idx(d)])
+
+    def box(self, x0, x1, y0, y1, z0, z1):
+        xs, ys, zs = _axis(x0, x1), _axis(y0, y1), _axis(z0, z1)
+        for i in range(len(xs) - 1):
+            for j in range(len(ys) - 1):
+                self._quad((xs[i], ys[j], z0), (xs[i + 1], ys[j], z0), (xs[i + 1], ys[j + 1], z0), (xs[i], ys[j + 1], z0))
+                self._quad((xs[i], ys[j], z1), (xs[i + 1], ys[j], z1), (xs[i + 1], ys[j + 1], z1), (xs[i], ys[j + 1], z1))
+            for k in range(len(zs) - 1):
+                self._quad((xs[i], y0, zs[k]), (xs[i + 1], y0, zs[k]), (xs[i + 1], y0, zs[k + 1]), (xs[i], y0, zs[k + 1]))
+                self._quad((xs[i], y1, zs[k]), (xs[i + 1], y1, zs[k]), (xs[i + 1], y1, zs[k + 1]), (xs[i], y1, zs[k + 1]))
+        for j in range(len(ys) - 1):
+            for k in range(len(zs) - 1):
+                self._quad((x0, ys[j], zs[k]), (x0, ys[j + 1], zs[k]), (x0, ys[j + 1], zs[k + 1]), (x0, ys[j], zs[k + 1]))
+                self._quad((x1, ys[j], zs[k]), (x1, ys[j + 1], zs[k]), (x1, ys[j + 1], zs[k + 1]), (x1, ys[j], zs[k + 1]))
+        return self
+
+    def build(self):
+        pts = np.array([k for k in self.pts], dtype=np.float64)
+        order = np.argsort([self.pts[tuple(p)] for p in pts])
+        pts = pts[order]
+        return pts, np.array(self.faces, dtype=np.int64)
+
+
+PARTS = {
+    "leg_l": (-0.30, -0.05, 0.0, 0.90, -0.10, 0.10),
+    "leg_r": (0.05, 0.30, 0.0, 0.90, -0.10, 0.10),
+    "torso": (-0.40, 0.40, 0.85, 1.50, -0.10, 0.10),
+    "neck": (-0.05, 0.05, 1.45, 1.60, -0.05, 0.05),
+    "head": (-0.15, 0.15, 1.55, 2.00, -0.15, 0.15),
+    "arm_l": (-0.55, -0.40, 0.90, 1.45, -0.05, 0.05),
+    "arm_r": (0.40, 0.95, 1.30, 1.45, -0.05, 0.05),
+}
+DECLARED = ["head", "arm", "leg"]
+
+
+def figure(names=None, **overrides):
+    b = _Builder()
+    for name, box in PARTS.items():
+        if names is not None and name not in names:
+            continue
+        b.box(*overrides.get(name, box))
+    return b.build()
+
+
+def headless(pts, faces):
+    """The #718 recipe: drop every face whose vertices all sit above 80%
+    of the body's height, and prune the vertices they leave behind."""
+    top = pts[:, 1].max()
+    keep = [f for f in faces if not (pts[f, 1] > 0.8 * top).all()]
+    faces = np.array(keep, dtype=np.int64)
+    used = np.unique(faces)
+    remap = {old: new for new, old in enumerate(used)}
+    return pts[used], np.vectorize(remap.get)(faces)
+
+
+def fragmented(pts, faces, cut=0.95):
+    """Split the figure at a height band and offset the top piece."""
+    upper = [i for i, f in enumerate(faces) if pts[f, 1].mean() > cut]
+    upper_verts = np.unique(faces[upper])
+    shifted = pts[upper_verts] + np.array([0.8, 0.0, 0.0])
+    remap = {old: len(pts) + n for n, old in enumerate(upper_verts)}
+    faces = faces.copy()
+    for i in upper:
+        faces[i] = [remap[v] for v in faces[i]]
+    return np.vstack([pts, shifted]), faces
+
+
+# The recorded corpus. (sentence, claim class, the outcome the artifact
+# settles) — sources: the #709 pinned-case proofs and diagnosis, the
+# #718 grid readings, as tabulated in the #791 design §1.
+MANUFACTURED = [
+    ("The left arm appears to be a separate, detached piece.", "detachment"),          # M1
+    ("The body produced four separate, disconnected views that are not part of a single, unified mesh.", "detachment"),  # M2
+    ("The arms are not symmetrically attached.", "pose"),                              # M3
+    ("The top view shows impossible geometry; the figure looks flat and collapsed from above.", "thinness"),  # M4
+    ("The left view shows collapsed geometry.", "thinness"),                           # M5
+    ("The back view shows both arms extended.", "pose"),                               # M6
+    ("The top-view arm does not match the reference.", "pose"),                        # M7
+    ("The right arm is missing in the front view.", "missing_part"),                   # M8
+    ("The left arm is missing in the back view.", "missing_part"),                     # M8
+    ("The extended arm is missing, tucked against the torso in all frames.", "missing_part"),  # M8
+    ("The top view is missing the head.", "missing_part"),                             # M9
+    ("The model is missing a head and facial features in all views.", "missing_part"),  # M10
+    ("The model is missing a head and facial features in all views.", "demanded_detail"),  # M10
+    ("The results are flat, 2D silhouettes, not solid 3D meshes.", "solidity"),        # M11
+    ("The mesh appears collapsed and paper-thin in the side views.", "thinness"),      # M5, Gemma
+]
+
+
+class Corroborate(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.TemporaryDirectory()
+        d = Path(cls.dir.name)
+        pts, faces = figure()
+        cls.whole = glb.write_glb(d / "whole.glb", pts, faces)
+        # The reference picture: the figure's own front silhouette.
+        mask = proportion._raster([tuple(p) for p in pts.tolist()],
+                                  [tuple(f) for f in faces.tolist()], 0, 180)
+        img = Image.new("L", (180, 180), 255)
+        px = img.load()
+        for y in range(180):
+            for x in range(180):
+                if mask[y * 180 + x]:
+                    px[x, y] = 0
+        cls.reference = d / "reference.png"
+        img.resize((360, 360), Image.NEAREST).save(cls.reference)
+        cls.ctx = cor.load_context(cls.whole, cls.reference)
+        cls.ctx_bare = cor.load_context(cls.whole)
+
+        hp, hf = headless(pts, faces)
+        cls.headless_path = glb.write_glb(d / "headless.glb", hp, hf)
+        cls.ctx_headless = cor.load_context(cls.headless_path, cls.reference)
+
+        fp, ff = fragmented(pts, faces)
+        cls.ctx_fragmented = cor.load_context(glb.write_glb(d / "fragmented.glb", fp, ff), cls.reference)
+
+        wp, wf = figure(head=(-0.35, 0.35, 1.55, 2.00, -0.15, 0.15))
+        cls.ctx_wide = cor.load_context(glb.write_glb(d / "wide.glb", wp, wf), cls.reference)
+
+        tp, tf = figure()
+        b = _Builder()
+        for name, box in PARTS.items():
+            b.box(*box)
+        b.box(0.25, 0.55, 1.55, 2.00, -0.15, 0.15)
+        tp, tf = b.build()
+        cls.ctx_two_heads = cor.load_context(glb.write_glb(d / "twoheads.glb", tp, tf), cls.reference)
+
+        ap, af = figure(names=[n for n in PARTS if n != "arm_r"])
+        cls.ctx_armless = cor.load_context(glb.write_glb(d / "armless.glb", ap, af), cls.reference)
+
+        pp, pf = figure()
+        b = _Builder()
+        for name, box in PARTS.items():
+            b.box(*box)
+        b.box(-0.90, 0.90, 0.0, 2.00, -0.30, -0.25)
+        pp, pf = b.build()
+        cls.ctx_panel = cor.load_context(glb.write_glb(d / "panel.glb", pp, pf), cls.reference)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.dir.cleanup()
+
+    def settle(self, sentence, ctx, **kw):
+        kw.setdefault("declared_parts", DECLARED)
+        kw.setdefault("one_body", True)
+        return cor.corroborate(sentence, ctx, **kw)
+
+    # -- the corpus ----------------------------------------------------
+
+    def test_every_manufactured_charge_is_refuted_never_corroborated(self):
+        for sentence, cls_name in MANUFACTURED:
+            with self.subTest(sentence=sentence, claim=cls_name):
+                results = self.settle(sentence, self.ctx)
+                mine = [r for r in results if r["class"] == cls_name]
+                self.assertTrue(mine, f"no {cls_name} claim classified from {sentence!r}: {results}")
+                for r in mine:
+                    self.assertEqual(r["outcome"], cor.REFUTED,
+                                     f"{sentence!r} -> {r['class']}: {r['reason']} {r['measurements']}")
+
+    def test_a_claim_free_reply_raises_no_claims(self):
+        text = ("The result does not look correct, and the image contains "
+                "generation errors and evidence of model failures.")
+        self.assertEqual(cor.classify_text(text), [])
+
+    def test_an_unclassifiable_sentence_raises_no_claims(self):
+        self.assertEqual(cor.classify_text("The overall impression is unconvincing."), [])
+
+    # -- the real defects ----------------------------------------------
+
+    def test_missing_head_corroborates_and_the_gates_cannot_see_it(self):
+        rep = glb.check(self.headless_path)
+        self.assertTrue(rep["ok"], rep)  # R1: the gates pass the headless mesh
+        results = self.settle("The model is missing a head.", self.ctx_headless)
+        mine = [r for r in results if r["class"] == "missing_part"]
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(mine[0]["outcome"], cor.CORROBORATED, mine[0])
+        self.assertGreater(mine[0]["measurements"]["mesh_head_step"], 0.9)
+
+    def test_structural_suspicions_fire_on_the_headless_mesh_only(self):
+        fired = cor.structural_suspicions(self.ctx_headless, declared_parts=DECLARED)
+        self.assertTrue(any(s["class"] == "missing_part" and s["part"] == "head" for s in fired), fired)
+        self.assertEqual(cor.structural_suspicions(self.ctx, declared_parts=DECLARED), [])
+
+    def test_fragmentation_corroborates_detachment(self):
+        results = self.settle("The mesh is fragmented into separate pieces.", self.ctx_fragmented)
+        mine = [r for r in results if r["class"] == "detachment"]
+        self.assertEqual(mine[0]["outcome"], cor.CORROBORATED, mine[0])
+        self.assertLess(mine[0]["measurements"]["largest_share"], 0.6)
+
+    def test_a_tolerated_extra_piece_does_not_corroborate_detachment(self):
+        # hi3d's shape: a body plus small extra pieces its judge tolerates.
+        b = _Builder()
+        for name, box in PARTS.items():
+            b.box(*box)
+        b.box(1.30, 1.40, 0.0, 0.10, 0.0, 0.10)
+        b.box(1.30, 1.40, 0.30, 0.40, 0.0, 0.10)
+        pts, faces = b.build()
+        with tempfile.TemporaryDirectory() as d:
+            ctx = cor.load_context(glb.write_glb(Path(d) / "extra.glb", pts, faces), self.reference)
+        results = self.settle("Parts of the mesh appear detached.", ctx)
+        mine = [r for r in results if r["class"] == "detachment"]
+        self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
+        self.assertGreaterEqual(mine[0]["measurements"]["largest_share"], 0.6)
+
+    def test_proportion_corroborates_against_the_declared_measure(self):
+        gates = proportion.gates_for({"measures": [{"id": "head", "view": "front", "min": 0.2, "max": 0.6}]})
+        wide = self.settle("The head is too wide.", self.ctx_wide, gates=gates)
+        mine = [r for r in wide if r["class"] == "proportion"]
+        self.assertEqual(mine[0]["outcome"], cor.CORROBORATED, mine[0])
+        held = self.settle("The head is too wide.", self.ctx, gates=gates)
+        mine = [r for r in held if r["class"] == "proportion"]
+        self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
+
+    def test_a_duplicated_head_corroborates(self):
+        results = self.settle("The figure has two heads.", self.ctx_two_heads)
+        mine = [r for r in results if r["class"] == "duplicated_part"]
+        self.assertEqual(mine[0]["outcome"], cor.CORROBORATED, mine[0])
+        held = self.settle("The figure has two heads.", self.ctx)
+        mine = [r for r in held if r["class"] == "duplicated_part"]
+        self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
+
+    def test_a_removed_arm_corroborates_missing_part(self):
+        results = self.settle("The right arm is missing.", self.ctx_armless)
+        mine = [r for r in results if r["class"] == "missing_part"]
+        self.assertEqual(mine[0]["outcome"], cor.CORROBORATED, mine[0])
+
+    def test_a_panel_corroborates(self):
+        results = self.settle("A flat panel is attached behind the figure.", self.ctx_panel)
+        mine = [r for r in results if r["class"] == "panel"]
+        self.assertEqual(mine[0]["outcome"], cor.CORROBORATED, mine[0])
+        held = self.settle("A flat panel is attached behind the figure.", self.ctx)
+        mine = [r for r in held if r["class"] == "panel"]
+        self.assertEqual(mine[0]["outcome"], cor.REFUTED, mine[0])
+
+    # -- the opt-in rule -------------------------------------------------
+
+    def test_no_declared_structure_no_part_verdict(self):
+        results = self.settle("The model is missing a head.", self.ctx_headless,
+                              declared_parts=["leg"])
+        mine = [r for r in results if r["class"] == "missing_part"]
+        self.assertEqual(mine[0]["outcome"], cor.INDETERMINATE, mine[0])
+        self.assertEqual(cor.structural_suspicions(self.ctx_headless, declared_parts=None), [])
+        self.assertEqual(cor.structural_suspicions(self.ctx_headless, declared_parts=[]), [])
+
+    def test_no_reference_no_part_verdict(self):
+        results = self.settle("The model is missing a head.", self.ctx_bare)
+        mine = [r for r in results if r["class"] == "missing_part"]
+        self.assertEqual(mine[0]["outcome"], cor.INDETERMINATE, mine[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
