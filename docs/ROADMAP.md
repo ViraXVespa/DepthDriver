@@ -26,10 +26,10 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M7 | Animation, rigging, 2D frames, image-to-video | Done | ██████████ 13 of 13 done |
 | M8 | Sound, Godot export, Preview v1 | Done | ██████████ 9 of 9 done |
 | M9 | Switch-over for existing users | Planned | — |
-| M11 | The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration | In Progress | ░░░░░░░░░░ 0 of 1 done |
+| M11 | The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration | Planned | ░░░░░░░░░░ 0 of 1 done |
 | M12 | The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline | Planned | ░░░░░░░░░░ 0 of 4 done |
-| M13 | The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8) | In Progress | ░░░░░░░░░░ 0 of 1 done |
-| M14 | The front door kept current: the README's proved-capabilities account, updated as proof lands | In Progress | ░░░░░░░░░░ 0 of 1 done |
+| M13 | The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8) | Planned | ░░░░░░░░░░ 0 of 1 done |
+| M14 | The front door kept current: the README's proved-capabilities account, updated as proof lands | Planned | ░░░░░░░░░░ 0 of 1 done |
 
 ## Initial Work Completed
 
