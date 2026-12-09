@@ -193,8 +193,14 @@ def _request_from_plan(case, plan) -> dict:
     size = None
     if used.get("width") is not None and used.get("height") is not None:
         size = [used["width"], used["height"]]
-    return {"prompt": sent.get("prompt", plan.composed.get("prompt")),
-            "negative": sent.get("negative", plan.composed.get("negative")),
+    # What `sent` does not carry was not sent: a workflow whose kind takes
+    # no text prompt (denoise, mesh, refine) fills no prompt values, so
+    # its record says None — never the composed text, which the run
+    # composed but no model ever saw (issue #629). A prompt a run did
+    # send stands exactly as sent, an empty one as the empty string it
+    # was: None and "" are different facts and the record keeps them so.
+    return {"prompt": sent.get("prompt"),
+            "negative": sent.get("negative"),
             "seed": used.get("seed"), "size": size,
             "workflow": plan.workflow.get("id"),
             "models": list((plan.workflow.get("models") or {}).get("files") or []),

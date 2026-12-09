@@ -33,7 +33,12 @@ exception is a reply that opens with a bare overall "No.": that is a
 failed review on its face (a flag needs any No, and an overall No is
 one), recorded as a fail with the answers left unread rather than
 invented. A bare overall Yes is not taken as a pass — passing is
-earned in the asked form, three answers.
+earned in the asked form, three answers. A reply that yields no
+answers at all is asked once more before it is recorded as failed to
+judge, with a note that the first reply could not be read (issue
+#709: the mesh reviews answered all three questions in prose
+sentences and recorded as "couldn't judge"); the record of a review
+that needed the second ask carries `asks: 2`.
 
 Any No also adds a flagged note to the case in the smoke-notes store,
 authored "VL review" so it is distinct from a person's flags and from
@@ -551,6 +556,24 @@ def result_panels(case, entry: dict, *, sheet_dir: Path,
     return images, ["RESULT"] * len(images)
 
 
+# The note a second ask carries (see review_entry): the first reply
+# could not be read, so say so, and point at the form the prompt
+# already asked for. The note rides before the closing /no_think —
+# the mark only does its work as the prompt's last line.
+_RETRY_NOTE = ("Note: a previous reply to this same review could not be read — it never "
+               "stated the three answers in the Final Answer form above. Reply again, "
+               "and begin with the Final Answer line, in exactly the form above.")
+
+
+def _retry_prompt(prompt: str) -> str:
+    """The same review prompt, with the retry note carried before the
+    closing /no_think."""
+    base = prompt.rstrip()
+    if base.endswith("/no_think"):
+        base = base[: -len("/no_think")].rstrip()
+    return f"{base}\n\n{_RETRY_NOTE}\n/no_think"
+
+
 def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
                  fixture_paths: dict | None = None, ledger_file: Path | None = None,
                  workflow: str | None = None, model: str | None = None) -> dict | None:
@@ -569,11 +592,33 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
     else:
         captions = (result_captions
                     + [f"REFERENCE — {desc.rstrip('.')}" for _path, desc in references])
+        # A mesh sheet keeps its clay drawings at the size they are
+        # drawn (768): fitted into the standard 512 cell, the thin
+        # structures of a side view reached the reviewer a few pixels
+        # wide and read as paper-thin or merged (issue #709).
         picture = build_sheet(panels, sheet_dir / f"{artifacts_mod.case_key(case.id)}-sheet.png",
-                              captions=captions)
+                              captions=captions,
+                              cell=768 if case.judge == "mesh" else 512)
     prompt = assemble_prompt(case, entry, references, result_count=len(images))
     reply = ask(picture, prompt)
     answers, explanation = parse_reply(reply)
+    asks = 1
+    if answers is None and summary_verdict(reply) is not False:
+        # The reply stated no readable answers and did not open with
+        # an overall No either: it has not judged in the asked form.
+        # The shape this takes in practice (issue #709) is an essay
+        # that answers the questions in prose sentences — the mesh
+        # reviews answered all three that way and recorded as
+        # "couldn't judge" — or a reply that looped without ever
+        # landing its answer. The parser does not guess from prose
+        # (issue #559), so ask once more, saying the first reply
+        # could not be read — the production review driver's "reply
+        # unusable, asking again" is the precedent — and read the
+        # second reply exactly as strictly as the first. A second
+        # unreadable reply records unparseable, as a single one did.
+        reply = ask(picture, _retry_prompt(prompt))
+        answers, explanation = parse_reply(reply)
+        asks = 2
     if answers is not None:
         outcome = "pass" if all(answers.values()) else "fail"
     elif summary_verdict(reply) is False:
@@ -584,9 +629,12 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         outcome = "fail"
     else:
         outcome = "unparseable"
-    return {"at": ledger_mod.now_iso(), "fingerprint": entry.get("fingerprint"),
-            "workflow": workflow, "model": model, "outcome": outcome,
-            "answers": answers, "explanation": explanation}
+    record = {"at": ledger_mod.now_iso(), "fingerprint": entry.get("fingerprint"),
+              "workflow": workflow, "model": model, "outcome": outcome,
+              "answers": answers, "explanation": explanation}
+    if asks > 1:
+        record["asks"] = asks
+    return record
 
 
 def record_review(case_id: str, review: dict, ledger_file: Path | None = None) -> dict | None:

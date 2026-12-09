@@ -2071,7 +2071,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # this step's own seeded ledger: a run a person reviews leaves
         # the queue for the Reviewed pool; Skip sends a case to the
         # back of the queue without judging it, and the mode advances;
-        # the given / made sections are folds, open by default; and a
+        # the given / made areas are standing sections, not folds
+        # (issue #698); and a
         # failure the checks prove never queues for eyes at all — it
         # stands in the Reviewed pool on that proof. The env is swapped
         # and restored exactly as the VL review step above does it.
@@ -2213,16 +2214,28 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # leads with its pictures and its working controls — the
             # flag/comment box stands open on the surface — while
             # the full record stands folded away: its fold starts
-            # shut, and the record's contents (the recorded prompt,
-            # the VL review's words) are not rendered on the surface.
+            # shut, and the record's contents (the VL review's words)
+            # are not rendered on the surface. The one record fact
+            # that does stand on the surface is the ask (issue
+            # #691): what the case was asked is the standard the
+            # made picture is judged against, so it stands in plain
+            # sight with the pictures, outside the record's fold —
+            # read here from the held payload, with the fold shut.
             assert item.locator("textarea[data-field='note-new']").is_visible(), \
                 "the flag/comment box does not stand on the judging surface"
             record_fold = item.locator("details.smoke-review-record")
             assert record_fold.count() == 1, "the full record's fold is missing"
             assert record_fold.evaluate("d => d.open") is False, \
                 "the full record starts open in review mode"
+            ask_stand = item.locator(".smoke-ask-stand")
+            assert ask_stand.count() == 1, "the ask does not stand on the judging surface"
+            assert record_fold.locator(".smoke-ask-stand").count() == 0, \
+                "the standing ask is inside the record's fold, not in plain sight"
+            assert ask_stand.is_visible(), "the standing ask is not visible"
+            ask_text = ask_stand.inner_text()
+            assert "What it was asked" in ask_text, ask_text
+            assert "a brass compass" in ask_text, ask_text
             surface_text = item.inner_text()
-            assert "a brass compass" not in surface_text, surface_text
             assert "The compass is square" not in surface_text, surface_text
             other = "workflow:qwen-int8-edit" if first == "workflow:klein-base-4b" \
                 else "workflow:klein-base-4b"
@@ -2247,18 +2260,24 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
 
-            # The given / made sections are folds, expanded by
-            # default, standing open on the item's surface: on B both
-            # stand open, and the made fold closes at its summary.
-            folds = {}
+            # The given / made areas are standing sections, not
+            # folds (issue #698): on B both stand on the item's
+            # surface under their headings, no fold stands on
+            # either, and the made pictures are on show with
+            # nothing to open — the results are never hidden.
+            assert item.locator("details.smoke-fold").count() == 0, \
+                "a given/made area is still a fold"
+            heads = []
             for _ in range(4):
-                folds = {s.inner_text(): s.evaluate("s => s.parentElement.open")
-                         for s in item.locator("details.smoke-fold > summary").all()}
-                if folds.get("What it was given") is True and folds.get("What it made") is True:
+                heads = item.locator(
+                    ".smoke-media > .smoke-media-head").all_inner_texts()
+                if "What it was given" in heads and "What it made" in heads:
                     break
                 pg.wait_for_timeout(300)
-            assert folds.get("What it was given") is True, folds
-            assert folds.get("What it made") is True, folds
+            assert "What it was given" in heads and "What it made" in heads, heads
+            made = item.locator(".smoke-media", has_text="What it made")
+            assert made.locator("img.smoke-img").first.is_visible(), \
+                "the made pictures are not on show"
 
             # Same size means the frames are the same size (issue
             # #694): B's made picture is wide (96x32) and its given
@@ -2269,20 +2288,22 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # the made frame's 300px in this item view. With
             # same-sizing off, each frame follows its own picture's
             # shape again. The rects are read directly: bounding_box()
-            # waits for visibility and stability, which a fold's
-            # redraw can outwait; the rect is the fact being measured.
+            # waits for visibility and stability, which a redraw can
+            # outwait; the rect is the fact being measured.
             pair = item.locator(".smoke-pair")
             assert "eq" in (pair.get_attribute("class") or "").split(), \
                 "same size does not start on"
 
             def pair_chip(word):
-                # The step's own chip() helper is defined further
-                # down; this stretch needs the same buttons now.
-                return item.locator(".smoke-item-controls").locator("button", has_text=word)
-            given_img = item.locator("details.smoke-fold", has_text="What it was given") \
+                # The view switches stand on the Reviewing banner
+                # (issue #698); the step's own chip() helper is
+                # defined further down against the same banner.
+                return pg.locator(".smoke-review-head .smoke-item-controls") \
+                    .locator("button", has_text=word)
+
+            given_img = item.locator(".smoke-media", has_text="What it was given") \
                 .locator(".smoke-img").first
-            made_img = item.locator("details.smoke-fold", has_text="What it made") \
-                .locator(".smoke-img").first
+            made_img = made.locator(".smoke-img").first
 
             def pair_boxes():
                 def rect(img):
@@ -2324,9 +2345,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                         pg.wait_for_timeout(250)
             assert "eq" in (pair.get_attribute("class") or "").split(), \
                 "same size did not come back on"
-            item.locator("details.smoke-fold > summary", has_text="What it made").click()
-            made = item.locator("details.smoke-fold", has_text="What it made")
-            assert made.evaluate("d => d.open") is False, "the made fold did not close"
 
             # The item view (issue #583): the run's bookkeeping —
             # timing, machine and measures — is not on show by
@@ -2369,35 +2387,65 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert details_fold.get_by_text("Saturation", exact=False).is_visible()
 
             # Given and made stand as one pair — side by side and
-            # sized the same by default — under the item view's own
-            # controls.
+            # sized the same by default. The item view's controls
+            # stand on the Reviewing banner (issue #698), not in
+            # the case's area: the item itself carries none, and
+            # the banner's toggles govern it from there.
             pair = item.locator(".smoke-pair")
             assert pair.count() == 1, "given and made do not stand as a pair"
             pair_class = pair.get_attribute("class") or ""
             assert "side" in pair_class and "eq" in pair_class, pair_class
-            controls = item.locator(".smoke-item-controls")
-            assert controls.count() == 1, "the item view's controls are missing"
+            assert item.locator(".smoke-item-controls").count() == 0, \
+                "the item view's controls still stand in the case's area"
+            controls = pg.locator(".smoke-review-head .smoke-item-controls")
+            assert controls.count() == 1, "the item view's controls are not on the banner"
 
             def chip(word):
                 return controls.locator("button", has_text=word)
 
-            # The reference pictures switch off: the given fold
-            # leaves the record, the made fold stays. And back on.
+            # The node is one node in one order (issue #698): the
+            # banner, then the case being worked, then Browse the
+            # queue — in document order, inside the one node.
+            in_order = pg.evaluate("""() => {
+              const q = (s) => document.querySelector(s);
+              const before = (a, b) => !!(a && b &&
+                (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+              return before(q('.smoke-review-head'), q('.smoke-review-item'))
+                && before(q('.smoke-review-item'), q('.smoke-review-browser'));
+            }""")
+            assert in_order, "the node's pieces are out of order"
+
+            # The reference pictures switch off: the given section
+            # leaves the surface — and the media headings go with
+            # the references (issue #698): no "What it was given",
+            # no "What it made", no "The test card"; the made
+            # section stands alone, unlabelled, its pictures still
+            # on show. The standing ask is not a media heading: it
+            # stays. And back on: the given returns, headings and
+            # all.
             chip("Reference images").click()
             for _ in range(8):
-                if item.locator("details.smoke-fold", has_text="What it was given").count() == 0:
+                if item.locator(".smoke-media", has_text="What it was given").count() == 0:
                     break
                 pg.wait_for_timeout(250)
-            assert item.locator("details.smoke-fold", has_text="What it was given").count() == 0, \
-                "the given fold stands with the references switched off"
-            assert item.locator("details.smoke-fold", has_text="What it made").count() == 1
+            assert item.locator(".smoke-input").count() == 0, \
+                "the given pictures stand with the references switched off"
+            assert item.locator(".smoke-media-head").count() == 0, \
+                "a media heading stands with the references switched off"
+            media_text = " ".join(
+                item.locator(".smoke-media").all_inner_texts())
+            assert "The test card" not in media_text, media_text
+            assert item.locator(".smoke-media .smoke-img").first.is_visible(), \
+                "the results are not on show with the references switched off"
+            assert item.locator(".smoke-ask-stand").count() == 1, \
+                "the standing ask left with the reference pictures"
             chip("Reference images").click()
             for _ in range(8):
-                if item.locator("details.smoke-fold", has_text="What it was given").count() == 1:
+                if item.locator(".smoke-media", has_text="What it was given").count() == 1:
                     break
                 pg.wait_for_timeout(250)
-            assert item.locator("details.smoke-fold", has_text="What it was given").count() == 1, \
-                "the given fold did not come back with the references"
+            assert item.locator(".smoke-media", has_text="What it was given").count() == 1, \
+                "the given section did not come back with the references"
 
             # Same size off: the pair loses its equal sizing. And on.
             chip("Same size").click()
@@ -2432,8 +2480,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     break
                 pg.wait_for_timeout(250)
             assert item.get_attribute("data-case") == first
-            pressed = item.locator(
-                '.smoke-item-controls button[aria-pressed="true"]').all_inner_texts()
+            pressed = pg.locator(
+                '.smoke-review-head .smoke-item-controls '
+                'button[aria-pressed="true"]').all_inner_texts()
             assert any("Top and bottom" in t for t in pressed), pressed
             b_index = next(i for i, t in enumerate(jump_texts) if b_label in t)
             pg.locator(".smoke-review-jump").nth(b_index).click()
@@ -2461,7 +2510,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_selector(".smoke-review-item")
             item = pg.locator(".smoke-review-item")
             assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
-            controls = item.locator(".smoke-item-controls")
+            controls = pg.locator(".smoke-review-head .smoke-item-controls")
 
             def chip(word):
                 return controls.locator("button", has_text=word)
@@ -2472,7 +2521,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 "the reference toggle did not survive the reload"
             assert chip("Same size").get_attribute("aria-pressed") == "false", \
                 "the same-size toggle did not survive the reload"
-            assert item.locator("details.smoke-fold",
+            assert item.locator(".smoke-media",
                                 has_text="What it was given").count() == 0, \
                 "the given stands with the references switched off after the reload"
             chip("Reference images").click()
@@ -2508,7 +2557,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
             # The flag/comment box, worked from the surface (issue
             # #650): words and a flag, left without opening anything,
-            # land on the standing case as its own flagged note.
+            # land on the standing case as its own flagged note — and
+            # the note is the review (issue #693): the case is
+            # reviewed as its note lands, with no separate Mark
+            # reviewed tap, and the mode advances to the case left.
             item.locator("textarea[data-field='note-new']").fill(
                 "The highlight is blown out.")
             item.locator("input[data-field='note-new-flag']").check()
@@ -2518,54 +2570,75 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
                 notes_b = rows["workflow:qwen-int8-edit"]["notes"]
                 if any(n["text"] == "The highlight is blown out." and n["flagged"]
-                       for n in notes_b):
+                       for n in notes_b) and \
+                        rows["workflow:qwen-int8-edit"]["review"] is not None:
                     break
                 pg.wait_for_timeout(250)
             assert any(n["text"] == "The highlight is blown out." and n["flagged"]
                        for n in notes_b), notes_b
-
-            # Back to the head of the queue, and Skip it: the mode
-            # advances to the other case, the skipped one goes to the
-            # back of the queue (last in the browser), unjudged.
-            a_index = next(i for i, t in enumerate(jump_texts)
-                           if rows[first]["label"] in t)
-            pg.locator(".smoke-review-jump").nth(a_index).click()
+            assert rows["workflow:qwen-int8-edit"]["review"] is not None, \
+                "the note did not mark its case reviewed"
+            left = "workflow:klein-base-4b"
             for _ in range(24):
-                if item.get_attribute("data-case") == first:
+                if item.get_attribute("data-case") == left and \
+                        "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text():
                     break
                 pg.wait_for_timeout(250)
+            assert item.get_attribute("data-case") == left, \
+                "the mode did not advance to the case left after the note"
+            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+            assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
+
+            # A flag alone is not a verdict (issue #693): the flag
+            # ticked with no words on the case left leaves it exactly
+            # where it was — still standing, still unreviewed.
+            item.locator("input[data-field='note-new-flag']").check()
+            item.locator("button", has_text="Save the note").click()
+            for _ in range(24):
+                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+                if any(n["flagged"] and not n["text"] for n in rows[left]["notes"]):
+                    break
+                pg.wait_for_timeout(250)
+            assert any(n["flagged"] and not n["text"] for n in rows[left]["notes"]), \
+                rows[left]["notes"]
+            assert rows[left]["review"] is None, "a flag alone marked the case reviewed"
+            assert item.get_attribute("data-case") == left
+            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+
+            # Skip the case left: it carries the skip, unjudged, and
+            # sits at the back of the queue — alone in it, that is
+            # where it already stands, its progress line saying so.
             item.locator("button", has_text="Skip for now").click()
             for _ in range(24):
-                if item.get_attribute("data-case") == other:
+                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+                if rows[left]["skip"] is not None:
                     break
                 pg.wait_for_timeout(250)
-            assert item.get_attribute("data-case") == other, \
-                "skip did not advance the mode to the next case"
-            row = {r_["case"]: r_ for r_ in r.api("/smoke")[1]["workflows"]}[first]
+            row = rows[left]
             assert row["skip"] is not None and row["review"] is None, row
-            jump_texts = pg.eval_on_selector_all(".smoke-review-jump",
-                                                 "els => els.map(e => e.textContent)")
-            assert rows[first]["label"] in jump_texts[-1], jump_texts
-            assert "skipped" in jump_texts[-1], jump_texts
+            assert item.get_attribute("data-case") == left
+            for _ in range(8):
+                if "skipped earlier" in pg.locator(".smoke-review-progress").inner_text():
+                    break
+                pg.wait_for_timeout(250)
+            assert "skipped earlier" in pg.locator(".smoke-review-progress").inner_text()
 
-            # Mark reviewed on the case now standing: it leaves the
-            # queue for the Reviewed pool, and the mode stands on the
-            # one case left — the skipped one, at the back.
+            # Mark reviewed on the case left: the queue empties, so
+            # the node is gone from the page entirely, and the
+            # verdict counts all three cases reviewed.
             item.locator("button", has_text="Mark reviewed").click()
             for _ in range(24):
-                if item.get_attribute("data-case") == first and \
-                        "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text():
+                if pg.locator(".smoke-review-node").count() == 0:
                     break
                 pg.wait_for_timeout(250)
-            assert item.get_attribute("data-case") == first
-            assert "Case 1 of 1" in pg.locator(".smoke-review-progress").inner_text()
+            assert pg.locator(".smoke-review-node").count() == 0, \
+                "the review node stands with nothing to review"
             verdict = pg.locator(".smoke-verdict").inner_text()
-            assert "1 need your eyes" in verdict and "2 reviewed" in verdict, verdict
+            assert "3 reviewed" in verdict, verdict
 
-            # The reviewed case stands in the pool, and the node's
-            # head now counts the one case left.
-            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
-            assert set(band_cases("reviewed")) == {"workflow:guide-redraw", other}, \
+            # The case the note reviewed stands in the Reviewed pool
+            # beside the proven failure and the case just reviewed.
+            assert set(band_cases("reviewed")) == {"workflow:guide-redraw", other, first}, \
                 band_cases("reviewed")
             # The reviewed case's face likewise carries its current
             # state only (issue #661) — no Reviewed badge stacked on
@@ -2595,7 +2668,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             else:
                 os.environ["DD_SMOKE_FILE"] = prev_smoke_file
             shutil.rmtree(td, ignore_errors=True)
-    r.step("smoke review queue: reviewed pool, skip-to-bottom, collapsible given/made, proven failures bypass", smoke_review_queue)
+    r.step("smoke review queue: reviewed pool, skip-to-bottom, standing given/made sections, proven failures bypass", smoke_review_queue)
 
     def smoke_review_groups():
         # The review mode's grouped arrangement (issue #582), in real
@@ -2603,7 +2676,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # need eyes — two edits a person flagged, one still the VL
         # review failed. Grouped by method they form two groups;
         # the same words land on every member of the edit group as
-        # per-case notes naming the group; grouped by model each
+        # per-case notes naming the group, and the note reviews
+        # each member as it lands (issue #693); grouped by model each
         # case stands under its own setup; a group skip stamps every
         # member; and when the last case is reviewed the mode says
         # so, and the landing carries no review section at all.
@@ -2620,12 +2694,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         src = td / "made.png"
         Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
 
-        def seed(case_id, verdict, review=None):
+        def seed(case_id, verdict, review=None, prompt="a brass compass"):
             case = cases[case_id]
             fields = smoke_artifacts.keep(case_id, [src], verdict, None,
                                           at="2026-12-07T05:00:00-06:00",
                                           ledger_file=ledger_file)
-            fields["request"] = {"prompt": "a brass compass", "negative": None,
+            fields["request"] = {"prompt": prompt, "negative": None,
                                  "seed": 4242, "size": [512, 512],
                                  "workflow": case.workflows[0], "models": [],
                                  "settings": {}}
@@ -2647,7 +2721,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "answers": {"performed": True, "looks_correct": False, "clear": True},
             "explanation": "The compass is square, not round."})
         entry_b = seed("workflow:qwen-int8-edit", "pass")
-        entry_c = seed("workflow:klein-base-4b-edit", "pass")
+        # The second edit was asked a different thing from the first:
+        # the ask assertions below read the difference (issue #691).
+        entry_c = seed("workflow:klein-base-4b-edit", "pass",
+                       prompt="a silver astrolabe")
         notes_doc = smoke_notes.load(td / "smoke-notes.json")
         smoke_notes.add(notes_doc, "workflow:klein-base-4b",
                         "VL review flagged this result — the reviewing model answered No.",
@@ -2707,34 +2784,71 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert edit_card.locator(".smoke-review-shot img.smoke-img").count() == 2, \
                 "the members' made pictures are not in the group's grid"
 
-            # The same words on the whole edit group: each member's
-            # own record gains a note carrying the words and naming
-            # the group — no group-only shadow state.
+            # The banner's toggles govern the grouped arrangement
+            # too (issue #698): with the reference pictures off, a
+            # member's record keeps its made picture but loses the
+            # heading that labels it, and the group's grid of made
+            # pictures stands untouched. Back on, the heading
+            # returns.
             edit = open_group("2 cases")
-            edit.locator("textarea[data-field^='group-note-']").fill(
-                "Both corners are clipped the same way.")
-            edit.locator("button", has_text="Leave it on all 2").click()
-            # The words land member by member (each is its own note
-            # write), so the wait is for the note on BOTH members —
-            # reading the second member from the snapshot that first
-            # shows the first member's note races the writes.
-            edit_label = None
-            for _ in range(24):
-                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                hits = {cid: [n for n in rows[cid]["notes"]
-                              if n["text"].startswith("Both corners are clipped the same way.")]
-                        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")}
-                if all(hits.values()):
-                    edit_label = hits["workflow:qwen-int8-edit"][0]["text"]
+            member_fold = edit.locator(".smoke-row details.smoke-member").first
+            if member_fold.evaluate("d => d.open") is False:
+                member_fold.locator(":scope > summary").click()
+            for _ in range(8):
+                if member_fold.locator(".smoke-media-head",
+                                       has_text="What it made").count() == 1:
                     break
                 pg.wait_for_timeout(250)
-            assert edit_label and "Left for the whole group:" in edit_label, edit_label
-            for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
-                notes = rows[cid]["notes"]
-                mine = [n for n in notes if n["text"] == edit_label]
-                assert len(mine) == 1 and mine[0]["flagged"], (cid, notes)
-            still_notes = rows["workflow:klein-base-4b"]["notes"]
-            assert not any("Both corners" in n["text"] for n in still_notes), still_notes
+            assert member_fold.locator(".smoke-media-head",
+                                       has_text="What it made").count() == 1
+            refs_chip = pg.locator(
+                ".smoke-review-head .smoke-item-controls button",
+                has_text="Reference images")
+            refs_chip.click()
+            for _ in range(8):
+                if member_fold.locator(".smoke-media-head").count() == 0:
+                    break
+                pg.wait_for_timeout(250)
+            assert member_fold.locator(".smoke-media-head").count() == 0, \
+                "a media heading stands in a member's record with the references off"
+            assert member_fold.locator(".smoke-media .smoke-img").count() >= 1, \
+                "the member's made picture left with the references"
+            assert edit_card.locator(".smoke-review-shot img.smoke-img").count() == 2, \
+                "the group's grid lost a made picture with the references off"
+            refs_chip.click()
+            for _ in range(8):
+                if member_fold.locator(".smoke-media-head",
+                                       has_text="What it made").count() == 1:
+                    break
+                pg.wait_for_timeout(250)
+            assert member_fold.locator(".smoke-media-head",
+                                       has_text="What it made").count() == 1, \
+                "the heading did not return with the references"
+
+            # The ask stands in the grouped arrangement too (issue
+            # #691), from the held payload: the two edits were asked
+            # different things, so no ask stands at their group —
+            # each member stands on its own ask, in its own row, in
+            # plain sight. The still is a group of one, sharing its
+            # ask with itself: the ask stands once, at the group,
+            # and the member does not repeat it.
+            edit = open_group("2 cases")
+            member_asks = edit.locator(".smoke-row .smoke-ask-stand")
+            assert member_asks.count() == 2, \
+                "the edit group's members do not each stand on their own ask"
+            ask_texts = member_asks.all_inner_texts()
+            assert any("a brass compass" in t for t in ask_texts), ask_texts
+            assert any("a silver astrolabe" in t for t in ask_texts), ask_texts
+            assert edit.locator(":scope > .smoke-ask-stand").count() == 0, \
+                "an ask stands at a group whose members were asked different things"
+            solo = open_group("1 case")
+            group_ask = solo.locator(":scope > .smoke-ask-stand")
+            assert group_ask.count() == 1, "the shared ask does not stand at the group"
+            group_ask_text = group_ask.inner_text()
+            assert "What they were all asked" in group_ask_text, group_ask_text
+            assert "a brass compass" in group_ask_text, group_ask_text
+            assert solo.locator(".smoke-row .smoke-ask-stand").count() == 0, \
+                "the member repeats an ask the group already stands"
 
             # By model, each case stands under its own setup.
             pg.locator(".smoke-review-head button", has_text="By model").click()
@@ -2750,6 +2864,51 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert pg.locator("details.smoke-review-group").count() == 2
 
+            # The same words on the whole edit group: each member's
+            # own record gains a note carrying the words and naming
+            # the group — no group-only shadow state — and the note
+            # is the review (issue #693): both members are reviewed
+            # as the words land, with no separate Mark the group
+            # reviewed tap, and the group leaves the queue.
+            edit = open_group("2 cases")
+            edit.locator("textarea[data-field^='group-note-']").fill(
+                "Both corners are clipped the same way.")
+            edit.locator("button", has_text="Leave it on all 2").click()
+            # The words land member by member (each is its own note
+            # write, then its own review), so the wait is for the
+            # note AND the review on BOTH members — reading the
+            # second member from the snapshot that first shows the
+            # first member's note races the writes.
+            edit_label = None
+            for _ in range(24):
+                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+                hits = {cid: [n for n in rows[cid]["notes"]
+                              if n["text"].startswith("Both corners are clipped the same way.")]
+                        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")}
+                if all(hits.values()) and all(
+                        rows[cid]["review"] is not None for cid in hits):
+                    edit_label = hits["workflow:qwen-int8-edit"][0]["text"]
+                    break
+                pg.wait_for_timeout(250)
+            assert edit_label and "Left for the whole group:" in edit_label, edit_label
+            for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
+                notes = rows[cid]["notes"]
+                mine = [n for n in notes if n["text"] == edit_label]
+                assert len(mine) == 1 and mine[0]["flagged"], (cid, notes)
+                assert rows[cid]["review"] is not None, \
+                    "the group note did not mark its member reviewed"
+            still_notes = rows["workflow:klein-base-4b"]["notes"]
+            assert not any("Both corners" in n["text"] for n in still_notes), still_notes
+            assert rows["workflow:klein-base-4b"]["review"] is None
+            for _ in range(24):
+                if pg.locator("details.smoke-review-group").count() == 1 and \
+                        "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text():
+                    break
+                pg.wait_for_timeout(250)
+            assert pg.locator("details.smoke-review-group").count() == 1, \
+                "the noted group did not leave the queue"
+            assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
+
             # Skip the group of one (the still): its member carries
             # the skip, unjudged, and the group sinks in the order.
             solo = open_group("1 case")
@@ -2761,21 +2920,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             a = rows["workflow:klein-base-4b"]
             assert a["skip"] is not None and a["review"] is None, a
-
-            # Review the edit group whole: both members leave the
-            # queue on their own review records.
-            edit = open_group("2 cases")
-            edit.locator("button", has_text="Mark the group reviewed").click()
-            # Member by member again: the wait is for BOTH members'
-            # review records, not the first one's.
-            for _ in range(24):
-                rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                if all(rows[cid]["review"] is not None
-                       for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")):
-                    break
-                pg.wait_for_timeout(250)
-            for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
-                assert rows[cid]["review"] is not None, rows[cid]
 
             # One case left — the skipped still. Work it one at a
             # time: the node stands on it, and reviewing it empties
@@ -2919,25 +3063,29 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             g1, g2, g3 = order
             assert cards()[0]["open"], "the first group does not start open"
 
-            # Pass 1 — flag/comment on the first group: its words
-            # land on every member, the acted card shuts, and the
-            # second group presents itself.
+            # Pass 1 — flag the first group, with no words: the
+            # flag lands on every member, the acted card shuts, and
+            # the second group presents itself. Flag-only, because
+            # words would make it a note — and a note is the review
+            # (issue #693), which would take the group out of the
+            # queue this step is walking; a flag is not a verdict,
+            # so the group stands for pass 3 to come back to.
             first = card(g1)
             m1 = members_of(g1)
             assert m1, "the first group shows no members to act on"
-            first.locator("textarea[data-field^='group-note-']").fill(
-                "Both corners are clipped the same way.")
             first.locator("button", has_text="Leave it on all").click()
             for _ in range(24):
                 got = rows()
-                if all(any(n["text"].startswith("Both corners are clipped")
+                if all(any(n["flagged"] and n["text"].startswith("Flagged with the whole group")
                            for n in got[c]["notes"]) for c in m1):
                     break
                 pg.wait_for_timeout(250)
             got = rows()
-            assert all(any(n["text"].startswith("Both corners are clipped")
+            assert all(any(n["flagged"] and n["text"].startswith("Flagged with the whole group")
                            for n in got[c]["notes"]) for c in m1), \
-                "the group's words never landed on every member"
+                "the group's flag never landed on every member"
+            assert all(got[c]["review"] is None for c in m1), \
+                "the group's flag alone marked a member reviewed"
             assert presented(g2), \
                 f"after the group flag/comment, the next group does not present itself: {cards()}"
             assert [c for c in cards() if c["group"] == g1][0]["open"] is False, \
@@ -3210,6 +3358,173 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 os.environ["DD_SMOKE_FILE"] = prev_smoke_file
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke review known issue: attach + park leaves the queue but stays counted, un-park returns it, group park stamps members", smoke_review_known_issue)
+
+    def smoke_review_dispositioned_stands_down():
+        # Dispositioned cases stand down (issue #695), in real mode
+        # against this step's own seeded ledger: three cases need
+        # eyes — one on the VL review's flag alone, one on a person's
+        # outstanding flag, one on both. Resolving the first case's
+        # VL flag with a filed-issue disposition takes it out of the
+        # queue into the Dispositioned pool: the verdict line names
+        # it, its face and record carry the disposition, and it stays
+        # in the browse view under its category. Resolving the third
+        # case's VL flag changes nothing — the person's flag is still
+        # outstanding, so the case stays in the queue. Then the first
+        # case's fresh run lands, flagged again by a new review, and
+        # the case is back in the queue on its own merits.
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import ledger as smoke_ledger
+        from depthdriver.smoke import notes as smoke_notes
+
+        cases = {c.id: c for c in smoke_cases.derive_cases()}
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-dispositioned-"))
+        ledger_file = td / "smoke.json"
+        src = td / "made.png"
+        Image.new("RGB", (32, 32), (40, 120, 200)).save(src)
+        A = "workflow:klein-base-4b"
+        B = "workflow:qwen-int8-edit"
+        C = "workflow:klein-base-4b-edit"
+
+        def seed(case_id, at, review_at=None):
+            case = cases[case_id]
+            fields = smoke_artifacts.keep(case_id, [src], "pass", None,
+                                          at=at, ledger_file=ledger_file)
+            fields["request"] = {"prompt": "a brass compass", "negative": None,
+                                 "seed": 4242, "size": [512, 512],
+                                 "workflow": case.workflows[0], "models": [],
+                                 "settings": {}}
+            entry = {"at": at, "by": None, "machine": "e2e",
+                     "profile": "rtx3080-16gb", "verdict": "pass", "seconds": 9.0,
+                     "vram_mib": 8000, "fingerprint": case.fingerprint,
+                     "measurements": {"saturation": 0.8}, "problems": [],
+                     "notProven": [], **fields}
+            if review_at is not None:
+                entry["review"] = {
+                    "at": review_at, "fingerprint": case.fingerprint,
+                    "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf",
+                    "outcome": "fail",
+                    "answers": {"performed": True, "looks_correct": False, "clear": True},
+                    "explanation": "The compass is square, not round."}
+            smoke_ledger.record(case_id, entry, ledger_file)
+            return entry
+
+        entry_a = seed(A, "2026-12-07T05:00:00-06:00", "2026-12-07T05:05:00-06:00")
+        entry_b = seed(B, "2026-12-07T05:00:00-06:00")
+        entry_c = seed(C, "2026-12-07T05:00:00-06:00", "2026-12-07T05:05:00-06:00")
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, A,
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry_a)
+        smoke_notes.add(notes_doc, B, "The card's corner is clipped.",
+                        flagged=True, by="Vira", entry=entry_b)
+        smoke_notes.add(notes_doc, C,
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry_c)
+        smoke_notes.add(notes_doc, C, "This one looks melted to me.",
+                        flagged=True, by="Vira", entry=entry_c)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+
+        def vl_note_id(case_id):
+            doc = json.loads((td / "smoke-notes.json").read_text(encoding="utf-8"))
+            return next(n["id"] for n in doc["cases"][case_id] if n.get("by") == "VL review")
+
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+
+            def band_cases(key):
+                return pg.eval_on_selector_all(
+                    f'details.smoke-band[data-group="queue:{key}"] .smoke-row',
+                    "els => els.map(e => e.dataset.case)")
+
+            # Resolve A's VL flag with a filed-issue disposition, the
+            # burn-down's own act, through the same endpoint the
+            # page's Mark done posts to.
+            status, _ = r.api(f"/smoke/notes/{vl_note_id(A)}/resolve",
+                              {"case": A, "resolution":
+                               "Filed as issue #682 — the fault is understood, its fix "
+                               "is in flight, and this case re-runs when it lands."})
+            assert status == 200, status
+            pg.reload()
+            pg.wait_for_selector(".smoke-verdict")
+
+            # A is out of the queue; the verdict line names the
+            # stand-down, and the Dispositioned pool holds A alone.
+            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+            verdict = pg.locator(".smoke-verdict").inner_text()
+            assert "2 need your eyes" in verdict and "1 dispositioned" in verdict, verdict
+            assert band_cases("dispositioned") == [A], band_cases("dispositioned")
+
+            # A's face in the pool says it stands down, and its record
+            # quotes the disposition account.
+            band = pg.locator('details.smoke-band[data-group="queue:dispositioned"]')
+            if band.evaluate("d => d.open") is False:
+                band.locator(":scope > summary").click()
+            a_row = pg.locator(f'details.smoke-band[data-group="queue:dispositioned"] '
+                               f'.smoke-row[data-case="{A}"]')
+            assert "waits for its re-run" in a_row.inner_text(), a_row.inner_text()
+            fold = a_row.locator("details.smoke-member")
+            if fold.evaluate("d => d.open") is False:
+                fold.locator(":scope > summary").click()
+            record_text = a_row.inner_text()
+            assert "Dispositioned" in record_text and "issue #682" in record_text, record_text
+
+            # A stays in the browse view under its category: open the
+            # counts, tap Needs a look, and A's row stands there.
+            pg.locator("button.smoke-bar").click()
+            pg.locator("button.chip", has_text="Needs a look").click()
+            pg.wait_for_selector(".smoke-browse-head")
+            assert pg.locator(f'.smoke-row[data-case="{A}"]').count() == 1
+            pg.locator("button.smoke-queue-btn", has_text="Review queue").click()
+            pg.wait_for_selector(".smoke-review-head")
+
+            # Resolving C's VL flag changes nothing: Vira's own flag
+            # on C is still outstanding, so C stays in the queue and
+            # out of the Dispositioned pool.
+            status, _ = r.api(f"/smoke/notes/{vl_note_id(C)}/resolve",
+                              {"case": C, "resolution":
+                               "Filed as issue #682 — same fault as the case above."})
+            assert status == 200, status
+            pg.reload()
+            pg.wait_for_selector(".smoke-verdict")
+            assert "Reviewing · 2 to go" in pg.locator(".smoke-review-head").inner_text()
+            assert band_cases("dispositioned") == [A], band_cases("dispositioned")
+            browser = pg.locator("details.smoke-review-browser")
+            if browser.evaluate("d => d.open") is False:
+                browser.locator(":scope > summary").click()
+            assert pg.locator(".smoke-review-jump").count() == 2, \
+                pg.locator(".smoke-review-jump").all_inner_texts()
+
+            # A's fresh run lands, flagged again by a new review: the
+            # disposition was the old run's, and A is back in the
+            # queue on the new run's merits — the pool empties.
+            entry_a2 = seed(A, "2026-12-07T06:00:00-06:00", "2026-12-07T06:05:00-06:00")
+            notes_doc = smoke_notes.load(td / "smoke-notes.json")
+            smoke_notes.add(notes_doc, A,
+                            "VL review flagged this result — the reviewing model answered No.",
+                            flagged=True, by="VL review", entry=entry_a2)
+            smoke_notes.save(notes_doc, td / "smoke-notes.json")
+            pg.reload()
+            pg.wait_for_selector(".smoke-verdict")
+            assert "Reviewing · 3 to go" in pg.locator(".smoke-review-head").inner_text()
+            assert pg.locator('details.smoke-band[data-group="queue:dispositioned"]').count() == 0, \
+                "the Dispositioned pool stands with nothing dispositioned"
+            pg.screenshot(path=str(shots / "63-smoke-dispositioned.png"), full_page=True)
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke review dispositioned: a resolved VL flag stands the case down to the Dispositioned pool, an outstanding person flag keeps its case queued, a fresh flagged run returns", smoke_review_dispositioned_stands_down)
 
     def smoke_review_stale_waits():
         # A stale case waits for its run, not a review (issue #646),

@@ -137,6 +137,36 @@ def mannequin(path, head_half):
     glb.write_glb(path, pts, tris)
 
 
+def posed_mannequin(path, head_half, torso_half, *, arms="bar", fused=False):
+    """A box body whose widths are known exactly: head 2*head_half wide,
+    torso 2*torso_half. arms="bar" adds the outstretched arm bar; "none"
+    leaves the arms off entirely; fused=True adds arm boxes hanging flush
+    against the torso, so the silhouette's torso band is 2*torso_half + 0.20
+    wide — the shape a mesh built from a cut-out still actually has."""
+    parts = [box(0, -head_half, head_half, 1.55, 1.95, -0.18, 0.18),
+             box(8, -torso_half, torso_half, 1.05, 1.50, -0.14, 0.14),
+             box(16, -0.24, -0.12, 0.45, 1.02, -0.08, 0.08),
+             box(24, 0.12, 0.24, 0.45, 1.02, -0.08, 0.08),
+             box(32, -0.20, -0.12, 0.05, 0.42, -0.06, 0.06),
+             box(40, 0.12, 0.20, 0.05, 0.42, -0.06, 0.06)]
+    if arms == "bar":
+        parts.append(box(48, -1.0, 1.0, 1.40, 1.52, -0.04, 0.04))
+    if fused:
+        parts.append(box(48, -torso_half - 0.10, -torso_half, 0.55, 1.45, -0.09, 0.09))
+        parts.append(box(56, torso_half, torso_half + 0.10, 0.55, 1.45, -0.09, 0.09))
+    pts, tris = [], []
+    for v, f in parts:
+        pts += v
+        tris += f
+    glb.write_glb(path, pts, tris)
+
+
+def reading_gates():
+    """Head gate wide open: these tests assert the reading itself."""
+    return P.gates_for({"measures": [{"id": "head", "view": "front", "min": 0.05, "max": 5.0},
+                                     {"id": "head", "view": "side", "min": 0.05, "max": 5.0}]})
+
+
 def form_spec():
     """The same gates as spec(), in the shape the studio form stores: the
     picked names plus the bands group (front_head_min and friends)."""
@@ -365,6 +395,61 @@ class Mesh(unittest.TestCase):
             path = Path(tmp) / "body.glb"
             mannequin(path, 0.20)
             self.assertIsNone(P.panel_verdict(path))
+
+
+class KnownBodies(unittest.TestCase):
+    """#682: the chest yardstick against bodies whose widths are known.
+
+    The old chest read walked down from the widest row below the head until
+    the rows narrowed to 42% of it. On a body whose torso never narrows that
+    far — no outstretched arms, or arms fused to the torso, which is every
+    body the pipeline actually builds — the walk read a leg as the chest
+    (ratios of 2.25–3.75 against truths of 0.37–0.83) or, on a gapless mesh
+    silhouette, the widest belly band (the fresh body meshes' front head
+    0.39–0.49 against side 0.92–1.09). The chest is now the band just under
+    the head, and these fixtures pin it to the known widths."""
+
+    def _front(self, path, head_half, torso_half, **kw):
+        posed_mannequin(path, head_half, torso_half, **kw)
+        return P.check_glb(path, reading_gates())["front"]
+
+    def test_hanging_arms_read_the_torso_not_a_leg(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            front = self._front(Path(tmp) / "b.glb", 0.20, 0.30, arms="none")
+        self.assertAlmostEqual(front["head_ratio"], 0.40 / 0.60, delta=0.10)
+        self.assertGreater(front["chest_px"], 30)  # the torso (~50 px), not a leg (~11 px)
+
+    def test_a_wide_torso_reads_wide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            front = self._front(Path(tmp) / "b.glb", 0.20, 0.45, arms="none")
+        self.assertAlmostEqual(front["head_ratio"], 0.40 / 0.90, delta=0.08)
+
+    def test_fused_arms_count_in_the_band_they_fill(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            front = self._front(Path(tmp) / "b.glb", 0.20, 0.30, arms="none", fused=True)
+            small = self._front(Path(tmp) / "s.glb", 0.15, 0.30, arms="none", fused=True)
+        self.assertAlmostEqual(front["head_ratio"], 0.40 / 0.80, delta=0.08)
+        self.assertAlmostEqual(small["head_ratio"], 0.30 / 0.80, delta=0.08)
+
+    def test_outstretched_arms_are_not_the_chest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            front = self._front(Path(tmp) / "b.glb", 0.20, 0.30, arms="bar")
+        self.assertAlmostEqual(front["head_ratio"], 0.40 / 0.60, delta=0.10)
+
+    def test_a_drawn_hanging_arm_figure_reads_its_chest(self):
+        w, h = 220, 320
+        mask = bytearray(w * h)
+        cx = w // 2
+        _stamp(mask, w, cx - 20, cx + 20, 16, 74)      # head, 40 wide
+        _stamp(mask, w, cx - 8, cx + 8, 66, 96)        # neck
+        _stamp(mask, w, cx - 30, cx + 30, 92, 158)     # chest, 60 wide, no arm bar
+        _stamp(mask, w, cx - 30, cx - 10, 168, 236)    # thighs
+        _stamp(mask, w, cx + 10, cx + 30, 168, 236)
+        _stamp(mask, w, cx - 26, cx - 14, 228, 286)    # calves
+        _stamp(mask, w, cx + 14, cx + 26, 228, 286)
+        got = P.measure_mask(mask, w, h, reading_gates(), view="front")
+        self.assertAlmostEqual(got["head_ratio"], 40 / 60, delta=0.10)
+        self.assertGreater(got["chest_px"], 40)
 
 
 if __name__ == "__main__":
