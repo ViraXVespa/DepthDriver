@@ -1,5 +1,7 @@
 # Design index
 
+Status: index
+
 This is the design home for DepthDriver itself: the settled designs for
 the tool — what it is, how its parts are shaped, and why. A design that
 governs build work is written here (and its open questions answered by
@@ -9,12 +11,26 @@ lives in the roadmap (`design/roadmap.yaml`, rendered to `ROADMAP.md`)
 and the repo's issue record — this index names only documents that
 exist.
 
-Status key: **settled** = decided and in force; **in build** = decided,
-being built; **open** = questions still Vira's to answer. The vocabulary
-is closed, and it is declared in the two folder indexes and nowhere
-else. In the tables below, a doc's status is its lifecycle word; a
-short note after a dash may add where it stands ("settled — built",
-"settled — in build") without changing the word.
+## Status key
+
+Two axes, kept separate — a doc's *kind* (what it is) and its
+*lifecycle* (where it stands). Neither is free text: both vocabularies
+are closed, so a new word is a deliberate amendment to this key, never
+a drift. The kind vocabulary is declared here; the lifecycle words are
+declared here and in `protocol/README.md` and nowhere else.
+
+Kinds (the `Status:` header in a design doc): `current plan`
+(a design the project is building to), `index` (a front door
+like this one), `record` (a measured or decided record of
+what stands).
+
+Lifecycle (the Status column in this index's tables):
+`settled` (decided and in force), `in build` (decided, being
+built), `open` (questions still Vira's to answer). The Status
+column carries the lifecycle word alone; where a doc stands in
+more detail is said in its Covers text, not hung off the word.
+
+## House rules
 
 Rules that apply to every doc here:
 
@@ -73,23 +89,23 @@ Rules that apply to every doc here:
 
 | Doc | Covers | Status |
 |---|---|---|
-| `studio-rebuild.md` | The studio interface layer, designed as if the old UI does not exist: §§2–6 the system (palette, colour semantics, state vocabulary, navigation, components), §7 every screen, §8 the responsive system, §9 the failings register, §10 the extension rules, §13 the verification standard. | settled — in build |
+| `studio-rebuild.md` | The studio interface layer, designed as if the old UI does not exist: §§2–6 the system (palette, colour semantics, state vocabulary, navigation, components), §7 every screen, §8 the responsive system, §9 the failings register, §10 the extension rules, §13 the verification standard. | in build |
 
 ## The tool's designs (promoted from `docs/design/`, 2026-12-09)
 
 | Doc | Covers | Status |
 |---|---|---|
-| `benchmarks.md` | The benchmark system: testing and scoring model setups on the same work, batches run from the studio, results feeding hardware profiles and Working / Broken marks. | settled — built |
-| `bricks.md` | Bricks: the reusable step pieces combined and rearranged to add or remove steps in a subject's final workflow. | settled — built |
-| `code-map.md` | The code map: one row per system, naming its live files, checked against the tree by the GameRight tooling (`gameright doc code-map check`). | settled — built |
-| `cutout-rig.md` | 2D cutout rigs: turning one finished character picture into named full-canvas layers plus the parts data an engine needs to pose them. | settled — built in the M7 pass |
-| `dialogue-choices.md` | Authored dialogue decisions: the points where a conversation offers options, and the identity a picked option carries so conditions can test it. | settled — in build |
-| `game-data.md` | The game data store: a game's things, descriptions, lore, dialogue, tags, typed relationships and assets in one place. | settled — built |
-| `guide-redraw.md` | Guide-render → redraw → verify-against-guide: making views and frames that agree with each other. | settled — built |
-| `interaction-history.md` | Interaction history and progression conditions: what interactions subjects can have had, the game's global flags, and compound conditions over both. | settled — built |
-| `mcp-server.md` | The MCP server (`dd mcp`): the agent tooling surface for the whole system; its tool inventory table is generated from the registry by `tools/mcp_doc.py`. | settled — built |
-| `nodes-and-ops.md` | Nodes and pipeline ops: the two different things called "node", and how each is declared and checked. | settled — built |
-| `scenarios.md` | Scenario routing: from a plain-words ask to the combination of subject types, bricks, workflows, nodes and style packs that reaches it. | settled — built |
-| `signal-chain.md` | The signal chain: a subject's stages and steps from source material to finished art; replaces the first draft's "finish action". | settled — decided and shipped 2026-12-06 |
-| `story-scenes.md` | Custom-art story scenes: authored panels drawn for the moment, in a treatment deliberately different from the game's regular art. | settled — built; three questions remain open in the doc for Vira, and the end-to-end confirmation is game-side |
-| `style-packs.md` | Art style packs: contributable presets a game's style lock builds on, with their default chains and LoRA connections. | settled — built; its one in-text PENDING tag (question 34) was decided 2026-12-08 |
+| `benchmarks.md` | The benchmark system: testing and scoring model setups on the same work, batches run from the studio, results feeding hardware profiles and Working / Broken marks. | settled |
+| `bricks.md` | Bricks: the reusable step pieces combined and rearranged to add or remove steps in a subject's final workflow. | settled |
+| `code-map.md` | The code map: one row per system, naming its live files, checked against the tree by the GameRight tooling (`gameright doc code-map check`). | settled |
+| `cutout-rig.md` | 2D cutout rigs: turning one finished character picture into named full-canvas layers plus the parts data an engine needs to pose them. Built in the M7 pass. | settled |
+| `dialogue-choices.md` | Authored dialogue decisions: the points where a conversation offers options, and the identity a picked option carries so conditions can test it. | in build |
+| `game-data.md` | The game data store: a game's things, descriptions, lore, dialogue, tags, typed relationships and assets in one place. | settled |
+| `guide-redraw.md` | Guide-render → redraw → verify-against-guide: making views and frames that agree with each other. | settled |
+| `interaction-history.md` | Interaction history and progression conditions: what interactions subjects can have had, the game's global flags, and compound conditions over both. | settled |
+| `mcp-server.md` | The MCP server (`dd mcp`): the agent tooling surface for the whole system; its tool inventory table is generated from the registry by `tools/mcp_doc.py`. | settled |
+| `nodes-and-ops.md` | Nodes and pipeline ops: the two different things called "node", and how each is declared and checked. | settled |
+| `scenarios.md` | Scenario routing: from a plain-words ask to the combination of subject types, bricks, workflows, nodes and style packs that reaches it. | settled |
+| `signal-chain.md` | The signal chain: a subject's stages and steps from source material to finished art; replaces the first draft's "finish action". Decided and shipped 2026-12-06. | settled |
+| `story-scenes.md` | Custom-art story scenes: authored panels drawn for the moment, in a treatment deliberately different from the game's regular art. Three questions remain open in the doc for Vira, and the end-to-end confirmation is game-side. | settled |
+| `style-packs.md` | Art style packs: contributable presets a game's style lock builds on, with their default chains and LoRA connections. Its one in-text PENDING tag (question 34) was decided 2026-12-08. | settled |

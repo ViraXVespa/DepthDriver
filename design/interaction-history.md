@@ -1,5 +1,7 @@
 # Interaction history and progression conditions
 
+Status: current plan
+
 The design for roadmap item `interaction-history`: how DepthDriver
 authors what interactions subjects can have had, the game's global
 progression flags, and compound conditions over both — and where the

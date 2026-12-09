@@ -1,5 +1,7 @@
 # 2D cutout rigs
 
+Status: current plan
+
 The recipe for turning one finished character picture into a 2D cutout
 rig: named parts as full-canvas aligned layers, plus the parts data an
 engine needs to pose them. Built in the M7 pass (the spec item

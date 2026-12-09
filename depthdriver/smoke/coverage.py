@@ -245,7 +245,7 @@ def coverage(doc: dict | None = None, notes_doc: dict | None = None,
     vl_flagged = sum(1 for case_notes in (notes_doc.get("cases") or {}).values()
                      for note in case_notes
                      if notes_mod.is_outstanding(note)
-                     and note.get("by") == review_mod.AUTHOR)
+                     and note.get("by") in (review_mod.AUTHOR, review_mod.CORROBORATION_AUTHOR))
     return {"workflows": workflows, "actions": actions, "territory": territory,
             "ops": ops,
             "models": [models[k] for k in sorted(models)], "counts": counts,
