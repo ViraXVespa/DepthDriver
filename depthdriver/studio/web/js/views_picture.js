@@ -501,11 +501,11 @@ export async function action({ params, query }) {
   const stepSettings = ((data.overrides || {})[stepId] || {}).settings || {};
   if (stepSettings.width && stepSettings.height) setupParts.push(`${stepSettings.width} × ${stepSettings.height}`);
   const rp = await get(`/subjects/${sid}/run-plan?step=${encodeURIComponent(stepId)}&cmd=${encodeURIComponent(cmd)}`);
-  const plan = rp.ok && rp.data ? rp.data.plan : null;
-  if (plan) {
+  const runPlan = rp.ok && rp.data ? rp.data.plan : null;
+  if (runPlan) {
     setupParts.length = 0;
-    if (plan.model) setupParts.push(plan.model);
-    if (plan.width && plan.height) setupParts.push(`${plan.width} × ${plan.height}`);
+    if (runPlan.model) setupParts.push(runPlan.model);
+    if (runPlan.width && runPlan.height) setupParts.push(`${runPlan.width} × ${runPlan.height}`);
   }
   const node = h("div", { class: "card preflight" },
     whatLine,
