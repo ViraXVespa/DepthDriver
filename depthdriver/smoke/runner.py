@@ -43,12 +43,74 @@ class CaseInterrupted(Exception):
 
 # ---- scratch game -------------------------------------------------------------------
 
+# Clearing the old scratch game can lose a brief race with a process that
+# still holds its files — on Windows an open SQLite store cannot be deleted
+# at all — so the delete is retried for a few seconds before the setup
+# gives up: a holder finishing its own shutdown is the common case.
+_DELETE_ATTEMPTS = 6
+_DELETE_WAIT_S = 0.5
+
+
+def _watch_holder(dest: Path) -> str | None:
+    """Plain words naming the resident watcher, when it is the scratch
+    game's likely holder — read from the watch's own lock record
+    (watch.status). Only the default scratch home has a watcher to name:
+    a custom scratch base belongs to a test or a tool, and its holder is
+    worded generically by the caller."""
+    if dest.parent != ledger_mod.ledger_path().parent / "smoke-run":
+        return None
+    from . import watch as watch_mod
+
+    live = watch_mod.status()
+    if not live:
+        return None
+    words = (f"the smoke watcher is running (pid {live['pid']}, "
+             f"started {live.get('started', 'at an unknown time')})")
+    activity = live.get("activity") or {}
+    if activity.get("kind") in ("running", "reviewing") and activity.get("case"):
+        words += f" and is {activity['kind']} {activity['case']} now"
+    return words
+
+
+def _clear_scratch(dest: Path) -> None:
+    """Delete the old scratch game, tolerating a holder that is on its way
+    out. A holder that stays — the resident watcher mid-pass, a second run
+    or review — is a setup problem in plain words (SmokeError), never a
+    raw PermissionError traceback: the scratch game is DepthDriver's own,
+    so whatever holds it is another DepthDriver process."""
+    last: OSError | None = None
+    for attempt in range(_DELETE_ATTEMPTS):
+        try:
+            shutil.rmtree(dest)
+            return
+        except OSError as exc:
+            if not dest.exists():
+                return  # the race cleared it for us; nothing left to do
+            last = exc
+            if attempt + 1 < _DELETE_ATTEMPTS:
+                time.sleep(_DELETE_WAIT_S)
+    if not isinstance(last, PermissionError):
+        raise SmokeError(f"the old smoke scratch game at {dest} could not be cleared: {last}")
+    held = f" — the file it could not clear is {last.filename}" if last.filename else ""
+    holder = _watch_holder(dest)
+    if holder:
+        raise SmokeError(f"the smoke scratch game at {dest} is in use{held}: "
+                         f"{holder}, and it holds the scratch game's files. "
+                         "Wait for it to finish, or stop it, and run this again.")
+    raise SmokeError(f"the smoke scratch game at {dest} is in use{held}: another "
+                     "DepthDriver process (the smoke watcher, or a smoke run or "
+                     "review already going) is holding its files. Wait for it to "
+                     "finish, or stop it, and run this again.")
+
+
 def scratch_game(base: Path):
     """A fresh game built from the shipped starter template, so a smoke run
-    never touches a real game's subjects. Rebuilt every sweep."""
+    never touches a real game's subjects. Rebuilt every sweep. A scratch
+    game another DepthDriver process still holds is a SmokeError in plain
+    words (see _clear_scratch), not a traceback."""
     dest = base / "game"
     if dest.exists():
-        shutil.rmtree(dest)
+        _clear_scratch(dest)
     shutil.copytree(PKG_DIR / "templates" / "game", dest)
     cfg = dest / "depthdriver.toml"
     cfg.write_text(cfg.read_text(encoding="utf-8").replace("{name}", "Smoke test"), encoding="utf-8")
