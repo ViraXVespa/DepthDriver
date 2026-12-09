@@ -4472,7 +4472,14 @@ class Backend:
         honest to ask for, and the run refuses in plain words rather than sending
         the style lock's picture words to a sound model. The adjust panel's own
         prompt and settings ride the way they do for a picture run, and the job's
-        cancel flag reaches the driver's wait the same way."""
+        cancel flag reaches the driver's wait the same way.
+
+        The run's length is the action's own business, not the workflow's saved
+        default: a cue is a short sound effect, so the run carries the length
+        the job asked for, or the sound action's declared default (2 seconds —
+        the length the workflow case proves) when it asked for none. Without
+        that, the saved graph's default decided and a two-event cue came back
+        as an ~8-second file that was mostly silence (issue #610)."""
         from depthdriver.comfy.client import ComfyCancelled
         from depthdriver.drivers import run as runner
 
@@ -4480,6 +4487,17 @@ class Backend:
         step = job.step or ""
         cue = str(args.get("cue") or "").strip()
         text = str(args.get("text") or "").strip()
+        raw_seconds = args.get("seconds")
+        if raw_seconds in (None, ""):
+            field = next((f for f in catalog.actions()["sound"].get("fields") or []
+                          if f.get("name") == "seconds"), {})
+            raw_seconds = field.get("default")
+        try:
+            seconds = float(raw_seconds)
+        except (TypeError, ValueError):
+            raise ApiError(400, "the sound's length must be a number of seconds") from None
+        if seconds <= 0:
+            raise ApiError(400, "the sound's length must be more than zero seconds")
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         if not text:
             for row in fields.get("sounds") or []:
@@ -4496,7 +4514,7 @@ class Backend:
         try:
             plan = runner.run(self.game, "audio", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              adjust=text, prompt=run_prompt,
+                              adjust=text, prompt=run_prompt, seconds=seconds,
                               negative=run_negative, settings=over.get("settings"),
                               store=self.store, cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
