@@ -50,9 +50,9 @@ class Api:
             ("GET", rf"/subjects/{sid}", lambda q, body, sid: self.show(sid)),
             ("GET", rf"/subjects/{sid}/run-plan", lambda q, body, sid: self.b.run_plan(
                 sid, q.get("step") or "", q.get("cmd") or "",
-                pick=[p for raw in (q.get("pick") or []) for p in raw.split(",") if p.strip()],
-                drop=[p for raw in (q.get("drop") or []) for p in raw.split(",") if p.strip()],
-                working=int((q.get("working") or ["0"])[0] or 0))),
+                pick=[p.strip() for p in (q.get("pick") or "").split(",") if p.strip()],
+                drop=[p.strip() for p in (q.get("drop") or "").split(",") if p.strip()],
+                working=int(q.get("working") or 0))),
             ("POST", rf"/subjects/{sid}/steps/(?P<step>[a-z0-9_.-]+)", lambda q, body, sid, step: self.b.set_step(sid, step, body)),
             ("POST", rf"/subjects/{sid}/compile", lambda q, body, sid: self.b.compile_chain(sid)),
             ("POST", rf"/subjects/{sid}/chain", lambda q, body, sid: self.b.set_chain(sid, body)),
