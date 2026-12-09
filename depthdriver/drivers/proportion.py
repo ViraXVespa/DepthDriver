@@ -520,22 +520,27 @@ def _widest(row: list[int]) -> int:
 
 
 def _chest_width(spans: list[int], runs: list[list[int]], top: int, bottom: int, head_end: int) -> int:
-    """Torso width just under the outstretched arms. The arm span is not the chest."""
+    """Chest width: the median widest run in the band just under the head.
+
+    The band runs from the neck down a fixed slice of the figure's height —
+    the shoulders into the upper chest. Outstretched arms cross that band in
+    a few rows only, and the median reads past them, so the arm span is not
+    the chest; arms hanging at the sides or fused to the torso are part of
+    the mass the band honestly measures. The same band on a still and on a
+    mesh of that still reads the same anatomical width.
+
+    This replaces a walk that started at the widest row below the head (the
+    arm span) and stepped down until the rows narrowed to 42% of it (#682).
+    On a figure whose torso never narrows that far — hanging arms, a robe, a
+    mesh whose arms are fused to its body — the walk either kept going into
+    the legs and read a leg as the chest (a mannequin with a known 0.67
+    head-to-torso ratio read 3.27), or reached its floor still wide and read
+    the widest belly band instead (the body meshes built since the cutout
+    fix, whose front head read 0.39–0.49 against side 0.92–1.09). The band
+    cannot wander."""
     height = bottom - top + 1
-    arm_lo = head_end
-    arm_hi = min(bottom, top + int(height * 0.75))
-    if arm_hi <= arm_lo:
-        arm_lo = top
-    arm_y = max(range(arm_lo, arm_hi), key=lambda y: _widest(runs[y]))
-    arm = _widest(runs[arm_y])
-    under = arm_y
-    floor = min(bottom, top + int(height * 0.62))
-    while under < floor and arm and _widest(runs[under]) > arm * 0.42:
-        under += 1
-    if arm and _widest(runs[min(under, bottom)]) > arm * 0.42:
-        under = min(bottom, top + int(height * 0.40))
-    end = min(bottom + 1, under + max(3, int(height * 0.08)))
-    widths = [max(runs[y]) for y in range(under, end) if runs[y]]
+    y1 = min(bottom + 1, head_end + max(4, int(height * 0.16)))
+    widths = [_widest(runs[y]) for y in range(head_end, y1) if runs[y]]
     return _median(widths) if widths else 0
 
 
@@ -561,19 +566,6 @@ def _ear_lobes(spans: list[int], top: int, neck_y: int) -> bool:
         if width < valley:
             valley = width
         rebound = max(rebound, width - valley)
-
-def _torso_band(runs: list[list[int]], neck_y: int, top: int, height: int) -> int:
-    """Chest depth when the arms are not outstretched in this view."""
-    y1 = top + int(height * 0.48)
-    if y1 <= neck_y:
-        y1 = neck_y + max(3, int(height * 0.08))
-    widths = [_widest(runs[y]) for y in range(neck_y, min(y1, len(runs))) if runs[y]]
-    if not widths:
-        return 0
-    peak = max(widths)
-    solid = [width for width in widths if width >= peak * 0.6]
-    return _median(solid or widths)
-
 
 def _limb(runs: list[list[int]], top: int, height: int, start: float, stop: float) -> tuple[int, bool]:
     """Median width of the thicker leg in a height band, and whether the legs are two masses."""
@@ -677,15 +669,8 @@ def _silhouette(mask: bytearray, w: int, h: int, view: str | None) -> dict | Non
         return None
     top, bottom = occupied[0], occupied[-1]
     height = bottom - top + 1
-    head_px, head_end, flared = _head_width(spans, top, height)
-    arm_hi = min(bottom, top + int(height * 0.55))
-    arm = 0
-    if arm_hi > head_end:
-        arm = max(_widest(runs[y]) for y in range(head_end, arm_hi))
-    if flared and arm > head_px * 1.4:
-        chest_px = _chest_width(spans, runs, top, bottom, head_end)
-    else:
-        chest_px = _torso_band(runs, head_end, top, height)
+    head_px, head_end, _necked = _head_width(spans, top, height)
+    chest_px = _chest_width(spans, runs, top, bottom, head_end)
     thigh_px, split = _limb(runs, top, height, 0.62, 0.70)
     calf_px, _calf_split = _limb(runs, top, height, 0.80, 0.88)
     # An explicit back stays back. Front bands and the ear flag are not applied to it.
