@@ -31,7 +31,7 @@
   "class_type": "VAEEncode",
   "inputs": {
    "pixels": [
-    "8",
+    "19",
     0
    ],
    "vae": [
@@ -54,6 +54,50 @@
    "resize_source": false,
    "source": [
     "6",
+    0
+   ],
+   "x": 0,
+   "y": 0
+  }
+ },
+ "17": {
+  "class_type": "GetImageSize",
+  "inputs": {
+   "image": [
+    "8",
+    0
+   ]
+  }
+ },
+ "18": {
+  "class_type": "EmptyImage",
+  "inputs": {
+   "batch_size": 1,
+   "color": 8421504,
+   "height": [
+    "17",
+    1
+   ],
+   "width": [
+    "17",
+    0
+   ]
+  }
+ },
+ "19": {
+  "class_type": "ImageCompositeMasked",
+  "inputs": {
+   "destination": [
+    "8",
+    0
+   ],
+   "mask": [
+    "13",
+    0
+   ],
+   "resize_source": false,
+   "source": [
+    "18",
     0
    ],
    "x": 0,
