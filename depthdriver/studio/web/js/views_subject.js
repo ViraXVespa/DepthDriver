@@ -5,6 +5,7 @@ import * as jobs from "./jobs.js";
 import { fieldsEditor, schemaEditor } from "./fields.js";
 import { app, command, go, loadSubjects } from "./state.js";
 import { loadMarks, markOf, stepNotes } from "./marks.js";
+import { ensureName, sign } from "./me.js";
 import { closeSheet, errorBox, h, holdable, openSheet, showError, toast, when } from "./ui.js";
 import { badge, jobStateKey, stateWord } from "./states.js";
 import {
@@ -35,7 +36,8 @@ function facetBlock(doc, spec, sourceFile) {
     area.value = (Array.isArray(current) ? current : []).join("\n");
     const readTags = () => area.value.split("\n").map((s) => s.trim()).filter(Boolean);
     const saveTags = async () => {
-      const r = await post(`/data/${doc.type}/${doc.id}`, { path: spec.id, value: readTags() });
+      await ensureName();
+      const r = await post(`/data/${doc.type}/${doc.id}`, sign({ path: spec.id, value: readTags() }));
       if (!r.ok) return err.replaceChildren(errorBox(r.data));
       toast("Saved");
       if (r.data.flagged && r.data.flagged.length) toast(`Connected things might need a look: ${r.data.flagged.map((f) => f.name || human(f.id)).join(", ")}`, 4000);
@@ -81,9 +83,11 @@ function facetBlock(doc, spec, sourceFile) {
   const saveFields = async () => {
     const values = ed.read();
     let flagged = [];
+    let asked = false;
     for (const [key, value] of Object.entries(values)) {
       if (JSON.stringify(value) === JSON.stringify((current || {})[key])) continue;
-      const r = await post(`/data/${doc.type}/${doc.id}`, { path: `${spec.id}.${key}`, value });
+      if (!asked) { await ensureName(); asked = true; }
+      const r = await post(`/data/${doc.type}/${doc.id}`, sign({ path: `${spec.id}.${key}`, value }));
       if (!r.ok) return err.replaceChildren(errorBox(r.data));
       if (r.data.flagged && r.data.flagged.length) flagged = r.data.flagged;
     }
@@ -127,7 +131,8 @@ function typedLinkForm(doc, rels) {
       else if (kind === "number") { if (input.value !== "") props[key] = Number(input.value); }
       else if (input.value.trim()) props[key] = input.value.trim();
     }
-    const r = await post(`/data/${doc.type}/${doc.id}/links`, { rel: rel.id, target: toSel.value, props });
+    await ensureName();
+    const r = await post(`/data/${doc.type}/${doc.id}/links`, sign({ rel: rel.id, target: toSel.value, props }));
     if (!r.ok) return err.replaceChildren(errorBox(r.data));
     toast("Connected"); refresh();
   };

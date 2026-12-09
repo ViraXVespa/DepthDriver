@@ -3,6 +3,7 @@
 // in the Build list. A mark is a person's claim, not a test result — run proof
 // lives in the smoke ledger and wears its own words.
 import { get, post } from "./api.js";
+import { ensureName, sign } from "./me.js";
 import { app } from "./state.js";
 import { closeSheet, h, openSheet, showError, toast, when } from "./ui.js";
 
@@ -28,13 +29,9 @@ export function markChip(state) {
   return h("span", { class: "chip mark-" + state }, MARK[state] || state);
 }
 
-function signed(body) {
-  const me = app.info && app.info.me;
-  return me ? { ...body, by: me } : body;
-}
-
 async function send(body) {
-  const res = await post("/status", signed(body));
+  await ensureName();
+  const res = await post("/status", sign(body));
   if (!res.ok) { showError(res); return null; }
   app.marks = res.data.marks;
   return res.data;
@@ -47,7 +44,7 @@ function noteBox(placeholder) {
 function noteList(scope, key, notes, onChange) {
   if (!notes.length) return h("p", { class: "small muted" }, "No notes yet.");
   return h("ul", { class: "notes" }, notes.map((n, i) => h("li", {},
-    h("span", { class: "grow" }, n.text, h("small", { class: "muted" }, n.at ? ` - ${when(n.at)}` : "")),
+    h("span", { class: "grow" }, n.text, h("small", { class: "muted" }, ` - ${n.by || "no name"}${n.at ? ` - ${when(n.at)}` : ""}`)),
     h("button", { class: "btn ghost small-btn", "aria-label": "Remove this note", onclick: async () => {
       const res = await post("/status/notes/delete", { scope, key, index: i });
       if (!res.ok) return showError(res);
@@ -135,7 +132,8 @@ export function askCard(job, { onDone } = {}) {
     if (state === "broken" && !box.value.trim()) { box.focus(); return toast("Say what went wrong first."); }
     const body = { state, note: box.value.trim() || null };
     if (setup && !markModel.checked) body.marks = ["action"];
-    const res = await post(`/jobs/${job.id}/worked`, signed(body));
+    await ensureName();
+    const res = await post(`/jobs/${job.id}/worked`, sign(body));
     if (!res.ok) return showError(res);
     await loadMarks();
     toast(state === "working" ? "Marked working" : state === "broken" ? "Marked broken. It is at the top of the Build list." : "OK");
