@@ -194,6 +194,10 @@ input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; }
 /* Previews follow the active style pack: a crisp pack draws pixels hard, otherwise smooth. */
 body.preview-crisp .thumb img, body.preview-crisp .big-img, body.preview-crisp .compare img { image-rendering: pixelated; }
 .viewer { position: relative; width: 100%; aspect-ratio: 1; max-height: 62vh; border-radius: 10px; overflow: hidden; background: #0f0d13; touch-action: none; }
+/* One shared stage (issue #708): the canvas cluster moves into the one
+   viewer being looked at; every other viewer is its labelled face. */
+.viewer .stage { width: 100%; height: 100%; }
+.viewer .viewer-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
 .viewer canvas { width: 100%; height: 100%; display: block; }
 .viewer .hud { position: absolute; left: 8px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
 .viewer .hud-r { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; }
@@ -563,6 +567,12 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-pair > .smoke-media { margin-top: 0; }
 .smoke-pair.eq .smoke-img { width: 100%; height: 230px; object-fit: contain; }
 .smoke-pair.eq .smoke-input { max-width: none; flex: 1 1 0; }
+/* Same size means the pair's frames are the same size (issue #694):
+   a given picture's own cap (240px, for its standing column outside
+   a pair) must not shrink it below the pair's shared height — with
+   the cap live, the review item's given frame stood 240 tall beside
+   the made frame's 300, and the pair read as two different sizes. */
+.smoke-pair.eq .smoke-input .smoke-img { max-height: none; }
 .smoke-run-details { margin-top: 8px; }
 /* Comparison groups: one shared ask, the members' outputs side by side. */
 .smoke-group { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 10px 0; }

@@ -24,7 +24,7 @@ import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection, dispositi
   getSelection, inDispositioned, inKnown, inReviewed, isDispositioned, knownResurfaced, needsEyes,
   reviewQueue, selectCategories, selectionMatches, smokeCounts,
   toggleCategory } from "./smoke_categories.js";
-import { viewer } from "./glb.js";
+import { viewer, present } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
 
 
@@ -79,7 +79,11 @@ function meshView(ref) {
   const holder = h("div");
   const det = h("details", { class: "details" }, h("summary", {}, "Look at the mesh"), holder);
   det.addEventListener("toggle", () => {
-    if (det.open && !holder.childNodes.length) holder.append(viewer(ref.url, () => {}));
+    // The viewer judges shape from the preview-grade copy when the
+    // backend made one; the true file stays at ref.url (issue #708).
+    // Opening the fold presents its mesh on the shared stage at once.
+    if (det.open && !holder.childNodes.length) holder.append(viewer(ref.preview_url || ref.url, () => {}));
+    if (det.open) present(holder.firstChild);
   });
   return det;
 }

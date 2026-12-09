@@ -2065,6 +2065,110 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart", smoke_vl_review)
 
+    def smoke_mesh_stage():
+        # The shared mesh stage (issue #708): a page full of mesh cases
+        # holds lightweight stand-ins and exactly one WebGL context —
+        # the stage moves into the mesh being looked at, claiming it
+        # releases the previous model, and closing the fold lets the
+        # stage go. Seeded like the VL step: this step's own ledger,
+        # a dozen workflow cases each keeping the fixture mesh.
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import fixtures as smoke_fixtures
+        from depthdriver.smoke import ledger as smoke_ledger
+
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-mesh-"))
+        ledger_file = td / "smoke.json"
+        fx = smoke_fixtures.build(td / "fixtures")
+        workflow_cases = [c for c in smoke_cases.derive_cases() if c.id.startswith("workflow:")][:12]
+        assert len(workflow_cases) == 12, "the seeded dozen needs twelve workflow cases"
+        for case in workflow_cases:
+            fields = smoke_artifacts.keep(case.id, [fx["figure_mesh"]], "pass", None,
+                                          at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
+            fields["request"] = {"prompt": case.run.get("prompt"), "negative": case.run.get("negative"),
+                                 "seed": 4242, "size": None, "workflow": case.workflows[0],
+                                 "models": [], "settings": {}}
+            smoke_ledger.record(case.id, {"at": "2026-12-07T05:00:00-06:00", "by": None,
+                                          "machine": "e2e", "profile": "16gb", "verdict": "pass",
+                                          "seconds": 9.5, "vram_mib": 8000,
+                                          "fingerprint": case.fingerprint,
+                                          "measurements": {"saturation": 0.8},
+                                          "problems": [], "notProven": [], **fields}, ledger_file)
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            pg.add_init_script("""
+              window.__glContexts = 0;
+              const orig = HTMLCanvasElement.prototype.getContext;
+              HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+                if (String(type).includes('webgl')) window.__glContexts++;
+                return orig.call(this, type, ...rest);
+              };
+            """)
+            pg.goto(base + "/#/smoke")
+            # A hash-only hop from the home page would keep the old
+            # document, and the init script above would never run in
+            # it; a reload guarantees a fresh document carrying the
+            # counter, wherever the scenario left the browser.
+            pg.reload()
+            pg.wait_for_selector(".smoke-verdict")
+            smoke_browse_all(pg)
+
+            def open_mesh_fold(case_id):
+                row = pg.locator(f'.smoke-row[data-case="{case_id}"]')
+                row.wait_for(state="attached")
+                summary = row.locator("summary", has_text="Look at the mesh").first
+                summary.evaluate("""s => {
+                  let d = s.parentElement;
+                  while (d) { if (d.tagName === 'DETAILS') d.open = true; d = d.parentElement; }
+                  let own = s.closest('details');
+                  if (own) own.open = false;
+                }""")
+                summary.click()
+                return row.locator(".viewer").first
+
+            first, second = workflow_cases[0].id, workflow_cases[1].id
+            v1 = open_mesh_fold(first)
+            v1.wait_for(state="visible")
+            pg.wait_for_function("document.querySelectorAll('.viewer canvas').length === 1")
+            pg.wait_for_selector('.viewer[data-loaded="1"]')
+            assert pg.evaluate("window.__glContexts") == 1, "one mesh open must mean one WebGL context"
+            assert pg.evaluate("document.querySelectorAll('.stage').length") == 1, "exactly one stage cluster exists"
+            served = pg.evaluate("performance.getEntriesByType('resource').map(e => e.name)")
+            assert any("smoke-preview" in u for u in served), f"the viewer did not fetch the preview copy: {served}"
+            assert not any("smoke-file" in u and u.endswith(".glb") for u in served), \
+                "the viewer fetched the raw mesh file instead of its preview"
+
+            v2 = open_mesh_fold(second)
+            v2.wait_for(state="visible")
+            pg.wait_for_function("document.querySelectorAll('.viewer canvas').length === 1")
+            assert pg.evaluate("window.__glContexts") == 1, "a second mesh must not grow a second context"
+            assert v1.locator("canvas").count() == 0, "the first mesh kept the stage after the second claimed it"
+            assert v1.locator(".viewer-face").is_visible(), "the first mesh did not fall back to its stand-in face"
+            pg.screenshot(path=str(shots / "57-smoke-mesh-stage.png"))
+
+            # Closing the fold lets the stage go: no canvas stands on the page.
+            row2 = pg.locator(f'.smoke-row[data-case="{second}"]')
+            row2.locator("summary", has_text="Look at the mesh").first.click()
+            pg.wait_for_function("document.querySelectorAll('.viewer canvas').length === 0")
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+            # Whatever happened above, leave the browser at home: the
+            # next step's goto to /#/smoke must be a real navigation,
+            # not a same-address no-op still showing this step's ledger.
+            try:
+                pg.goto(base + "/")
+                pg.wait_for_selector("a.start-row", timeout=10000)
+            except Exception:
+                pass
+    r.step("smoke mesh stage: a dozen mesh cases share one stage and one context, claiming releases the last model", smoke_mesh_stage)
+
     def smoke_review_queue():
         # The review queue's four behaviours (issue #561), worked on
         # the review mode's surface (issue #582), in real mode against
@@ -2089,9 +2193,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         src = td / "made.png"
         Image.new("RGB", (32, 32), (200, 40, 40)).save(src)
 
-        def seed(case_id, verdict, review=None, problems=(), with_inputs=False):
+        def seed(case_id, verdict, review=None, problems=(), with_inputs=False, made_src=None):
             case = cases[case_id]
-            fields = smoke_artifacts.keep(case_id, [src], verdict, None,
+            fields = smoke_artifacts.keep(case_id, [made_src or src], verdict, None,
                                           at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
             if with_inputs:
                 fields.update(smoke_artifacts.keep_inputs(
@@ -2117,7 +2221,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             "answers": {"performed": True, "looks_correct": False, "clear": True},
             "explanation": "The compass is square, not round."})
         # B: a pass a person flagged — needs eyes; it was given the card.
-        entry_b = seed("workflow:qwen-int8-edit", "pass", with_inputs=True)
+        # Its made picture is wide where the card it was given is square:
+        # the pair's same-size frames must come out equal anyway (issue
+        # #694 — the made file's aspect differing from its given's is
+        # exactly the case the setting exists for).
+        wide = td / "made-wide.png"
+        Image.new("RGB", (96, 32), (40, 200, 40)).save(wide)
+        entry_b = seed("workflow:qwen-int8-edit", "pass", with_inputs=True, made_src=wide)
         # C: a judged failure — the checks prove it; no eyes needed.
         seed("workflow:guide-redraw", "fail",
              problems=["the picture is blank (its brightness barely varies)"])
@@ -2272,6 +2382,73 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             made = item.locator(".smoke-media", has_text="What it made")
             assert made.locator("img.smoke-img").first.is_visible(), \
                 "the made pictures are not on show"
+
+            # Same size means the frames are the same size (issue
+            # #694): B's made picture is wide (96x32) and its given
+            # card square (32x32), and with same-sizing on — the
+            # default this item opened with — the two pictures'
+            # frames must still measure equal: the given picture's
+            # own 240px cap once left its frame 60px shorter than
+            # the made frame's 300px in this item view. With
+            # same-sizing off, each frame follows its own picture's
+            # shape again. The rects are read directly: bounding_box()
+            # waits for visibility and stability, which a redraw can
+            # outwait; the rect is the fact being measured.
+            pair = item.locator(".smoke-pair")
+            assert "eq" in (pair.get_attribute("class") or "").split(), \
+                "same size does not start on"
+
+            def pair_chip(word):
+                # The view switches stand on the Reviewing banner
+                # (issue #698); the step's own chip() helper is
+                # defined further down against the same banner.
+                return pg.locator(".smoke-review-head .smoke-item-controls") \
+                    .locator("button", has_text=word)
+
+            given_img = item.locator(".smoke-media", has_text="What it was given") \
+                .locator(".smoke-img").first
+            made_img = made.locator(".smoke-img").first
+
+            def pair_boxes():
+                def rect(img):
+                    return img.evaluate(
+                        "el => { const r = el.getBoundingClientRect(); "
+                        "return { width: r.width, height: r.height }; }")
+                return rect(given_img), rect(made_img)
+
+            boxes = ({"width": 0}, {"width": 0})
+            for _ in range(8):
+                boxes = pair_boxes()
+                if boxes[0]["width"] and boxes[1]["width"]:
+                    break
+                pg.wait_for_timeout(250)
+            gb, mb = boxes
+            assert gb["width"] and mb["width"], "the pair's pictures have no boxes to measure"
+            assert abs(gb["width"] - mb["width"]) <= 1 and abs(gb["height"] - mb["height"]) <= 1, \
+                f"same size is on but the pair's frames differ: given {gb}, made {mb}"
+            try:
+                pair_chip("Same size").click()
+                for _ in range(8):
+                    if "eq" not in (pair.get_attribute("class") or "").split():
+                        break
+                    pg.wait_for_timeout(250)
+                gb, mb = pair_boxes()
+                assert abs(mb["width"] / mb["height"] - 3.0) < 0.3, \
+                    f"same size off: the wide made picture does not stand at its own shape: {mb}"
+                assert abs(gb["width"] / gb["height"] - 1.0) < 0.3, \
+                    f"same size off: the square given picture does not stand at its own shape: {gb}"
+            finally:
+                # Whatever the measurements found, the setting goes
+                # back on: the steps after this one meet the pair as
+                # they left it.
+                if "eq" not in (pair.get_attribute("class") or "").split():
+                    pair_chip("Same size").click()
+                    for _ in range(8):
+                        if "eq" in (pair.get_attribute("class") or "").split():
+                            break
+                        pg.wait_for_timeout(250)
+            assert "eq" in (pair.get_attribute("class") or "").split(), \
+                "same size did not come back on"
 
             # The item view (issue #583): the run's bookkeeping —
             # timing, machine and measures — is not on show by
@@ -2467,6 +2644,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     break
                 pg.wait_for_timeout(250)
             assert "side" in pair_class and "eq" in pair_class.split(), pair_class
+
             # The reload shut the queue browser, which the steps
             # above had standing open: open it again for what
             # follows (its jump buttons are the way back to the

@@ -22,8 +22,8 @@ from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import (add_link, find, get, graph, set_field, set_many, tag_pool,
-                              upload_lore, write_data_export)
+from depthdriver.data import (add_link, create_subject, find, get, graph, set_field, set_many,
+                              tag_pool, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
 from depthdriver.imaging.cli import TOOLS as IMG_TOOLS
@@ -155,6 +155,10 @@ def _obj(desc: str) -> dict:
     return {"type": "object", "description": desc}
 
 
+def _strs(desc: str) -> dict:
+    return {"type": "array", "items": {"type": "string"}, "description": desc}
+
+
 def _opt(schema: dict) -> dict:
     return schema
 
@@ -279,19 +283,26 @@ class _Tool:
 
 def _data_tools() -> list[_Tool]:
     return [
-        _Tool("get", "One subject record, whole, with every facet. Not for searching or listing subjects, use find; not for several records at once, use get_many.",
-              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
-              lambda s, a: get(s.backend.store, a["type"], a["id"])),
-        _Tool("get_many", "Several subject records in one call, in order. Not for one record only, use get.",
+        _Tool("get", "One subject record, whole, with every facet; exclude leaves named streams out of the read. Not for searching or listing subjects, use find; not for several records at once, use get_many.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id"),
+                    exclude=_opt(_strs("stream names to leave out of this read (the game names them in streams.yaml)"))),
+              _h_get),
+        _Tool("get_many", "Several subject records in one call, in order; one exclude list applies to every record. Not for one record only, use get.",
               _args("subjects", subjects={"type": "array", "description": "the subjects to read",
                                            "items": _args("type", "id", type=_str("the subject type"),
-                                                          id=_str("the subject id"))}),
-              lambda s, a: {"subjects": [_get_one(s, item) for item in a["subjects"]]}),
+                                                          id=_str("the subject id"))},
+                    exclude=_opt(_strs("stream names to leave out of every record in this call"))),
+              lambda s, a: {"subjects": [_get_one(s, item, a.get("exclude")) for item in a["subjects"]]}),
         _Tool("find", "Subjects by type, tag or name: the public summary rows. Not for one subject's whole record, use get.",
               _args(type=_opt(_str("only this type")), tag=_opt(_str("only subjects with this tag")),
                      name=_opt(_str("only subjects whose name holds these words")),
                      **_paging({})),
               _h_find),
+        _Tool("create", "Create a new subject of a type: blank, or copied from a template subject of the same type. Its id comes from the name unless id says otherwise. Needs --write. Not for uploading a lore file as a subject, use upload_lore; not for adding what a scenario brings, use apply_scenario.",
+              _args("type", "name", type=_str("the subject type"), name=_str("the new subject's name"),
+                     id=_opt(_str("the new subject's id (default: the name as a slug)")),
+                     template=_opt(_str("the id of a subject of the same type to copy"))),
+              _h_create),
         _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet. Not for changing everything a search matches, use set_many.",
               _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
                      path=_str("facet.field, or a list facet such as tags"),
@@ -343,10 +354,23 @@ def _data_tools() -> list[_Tool]:
     ]
 
 
-def _get_one(server: "Server", item: dict) -> dict:
+def _h_get(server: "Server", args: dict) -> dict:
+    exclude = args.get("exclude")
+    if exclude is None:
+        return get(server.backend.store, args["type"], args["id"])
+    doc = get(server.backend.store, args["type"], args["id"], exclude=exclude)
+    return {"subject": doc, "excluded": getattr(doc, "excluded", []),
+            "absent": getattr(doc, "absent", [])}
+
+
+def _get_one(server: "Server", item: dict, exclude=None) -> dict:
     try:
-        return {"type": item["type"], "id": item["id"],
-                "subject": get(server.backend.store, item["type"], item["id"])}
+        doc = get(server.backend.store, item["type"], item["id"], exclude=exclude)
+        out = {"type": item["type"], "id": item["id"], "subject": doc}
+        if exclude is not None:
+            out["excluded"] = getattr(doc, "excluded", [])
+            out["absent"] = getattr(doc, "absent", [])
+        return out
     except ValueError as exc:
         return {"type": item["type"], "id": item["id"], "error": str(exc)}
 
@@ -355,6 +379,12 @@ def _h_find(server: "Server", args: dict) -> dict:
     rows = find(server.backend.store, args.get("type"), args.get("tag"), args.get("name"))
     page, total, limit, offset = _page(rows, args)
     return {"subjects": page, "total": total, "limit": limit, "offset": offset}
+
+
+def _h_create(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return create_subject(server.backend.store, args["type"], args["name"],
+                          subject_id=args.get("id"), template=args.get("template"))
 
 
 def _h_set(server: "Server", args: dict) -> dict:

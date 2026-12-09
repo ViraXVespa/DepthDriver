@@ -1,9 +1,9 @@
 """`dd data`: read and write game data from the command line.
 
-The same layer as the studio JSON API (`/data/...`): facets, tags and typed
-links on subject records. Writes refuse in plain words when the value does
-not fit the field the type declares, or the link does not fit the relation
-the game declares.
+The same layer as the studio JSON API (`/data/...`): creating subjects,
+facets, tags and typed links on subject records. Writes refuse in plain
+words when the value does not fit the field the type declares, or the link
+does not fit the relation the game declares.
 """
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
-from depthdriver.data import (LORE_EXTS, add_link, find, get, graph, linked_flags, set_field,
-                              tag_pool, upload_lore, write_data_export)
+from depthdriver.data import (LORE_EXTS, add_link, create_subject, find, get, graph, linked_flags,
+                              set_field, tag_pool, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
 
@@ -77,6 +77,20 @@ def cmd_get(args) -> int:
         print(json.dumps(doc, indent=1))
     else:
         _show(doc)
+    return 0
+
+
+def cmd_create(args) -> int:
+    try:
+        doc = create_subject(_store(args), args.type, args.name,
+                             subject_id=args.id, template=args.template)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc, indent=1))
+    else:
+        print(f"created {doc['type']}/{doc['id']}: {doc['name']}")
     return 0
 
 
@@ -363,7 +377,7 @@ def cmd_export_dataset(args) -> int:
 
 
 def add_parser(sub) -> None:
-    s = sub.add_parser("data", help="read and write game data: facets, tags and typed links")
+    s = sub.add_parser("data", help="read and write game data: create subjects, facets, tags and typed links")
     s.add_argument("--game", help="the game folder (default: this folder or its parents)")
     d = s.add_subparsers(dest="data_cmd", required=True)
     g = d.add_parser("get", help="show one subject")
@@ -371,6 +385,14 @@ def add_parser(sub) -> None:
     g.add_argument("--game", default=argparse.SUPPRESS)
     g.add_argument("--json", action="store_true", help="print the whole record")
     g.set_defaults(fn=cmd_get)
+    n = d.add_parser("create", help="create a new subject of a type, blank or copied from a template subject")
+    n.add_argument("type", help="the subject type, for example hero")
+    n.add_argument("name", help="the new subject's name (its id comes from the name unless --id says otherwise)")
+    n.add_argument("--id", help="the new subject's id (default: the name as a slug)")
+    n.add_argument("--template", help="the id of a subject of the same type to copy")
+    n.add_argument("--game", default=argparse.SUPPRESS)
+    n.add_argument("--json", action="store_true", help="print the whole record")
+    n.set_defaults(fn=cmd_create)
     f = d.add_parser("find", help="list subjects by type, tag or name")
     f.add_argument("--type", help="only this type")
     f.add_argument("--tag", help="only subjects with this tag")
