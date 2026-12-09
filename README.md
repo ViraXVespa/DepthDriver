@@ -246,11 +246,11 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**64 of 114 pieces done (56%), and 7 in the holding pen.**
+**65 of 114 pieces done (57%), and 7 in the holding pen.**
 
-██████░░░░ 56%
+██████░░░░ 57%
 
-- M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 30 of 34 done (In Progress)
+- M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 31 of 34 done (In Progress)
 - M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 0 of 10 done (Audited)
 - M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 15 of 15 done (Done)
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
