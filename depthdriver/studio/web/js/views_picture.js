@@ -34,6 +34,15 @@ function queueFor(sid, stepId, pics, pic) {
   return q;
 }
 
+// Words chosen for one run only (§7.4): when the Adjust sheet's scope is
+// "For this run only", the words are stashed here instead of being saved
+// to the step. The pre-flight card shows them as the run's words, and
+// starting the run sends them as the job's own prompt/negative — the
+// driver prefers them over the step's saved words for that run alone,
+// and the step's words are never written. Keyed by subject and step.
+const runWords = new Map();
+const runWordsKey = (sid, stepId) => `${sid}|${stepId}`;
+
 // What a picture is, in one word or two: the side it shows, the panel or
 // map it is, the kind of thing it is.
 export const picKindWord = (pic) => pic.kind === "mesh" ? "3D model"
@@ -54,7 +63,8 @@ function provenanceLine(pic, data) {
   const spec = pic.cmd ? command(pic.cmd) : null;
   if (spec && spec.prompt) {
     const ov = (data.overrides || {})[pic.step] || {};
-    parts.push(ov.prompt || ov.negative ? "words: adjusted for this step" : "words: the step's standard words");
+    parts.push(pic.words === "run" ? "words: adjusted for this run"
+      : ov.prompt || ov.negative ? "words: adjusted for this step" : "words: the step's standard words");
   }
   if (when(pic.mtime)) parts.push(when(pic.mtime));
   return parts.join(" · ");
@@ -261,6 +271,7 @@ export function adjustSheet({ sid, stepId, then = "", from = "" }) {
         h("button", { class: "btn primary full", onclick: closeSheet }, "Done"));
     }
     const open = s.available && s.status !== "done";
+    const cont = then && s.actions.includes(then) && !guarded(sid).includes(then) ? then : null;
     const scope = h("p", { class: "small muted" }, `These settings apply to new pictures on ${s.label} for ${doc.name} only.`);
     if (!open) {
       return openSheet(title, scope, h("div", { class: "note-box small" }, "This step is not open right now."),
@@ -270,27 +281,74 @@ export function adjustSheet({ sid, stepId, then = "", from = "" }) {
     const p = shared.ok ? shared.data : {};
     const std = standardWords(doc, p);
     const mine = overrides[stepId] || {};
+    // A run waiting on this panel (the pre-flight card's "Change the
+    // words", Regenerate's "Adjust first") gives the words a scope
+    // (§7.4): for this run only, or for this step from now on. Words
+    // stashed for a run by an earlier visit to this panel open in the
+    // fields, under the run scope they were chosen with.
+    const stashed = cont ? runWords.get(runWordsKey(sid, stepId)) : undefined;
+    let wordScope = stashed ? "run" : "step";
+    let wordsDirty = false;
     // The panel is built from the catalog's DD input declarations (app.info.adjust_fields):
     // text fields are the step's prompt and negative, number fields its settings.
     const fields = app.info.adjust_fields || [];
     const texts = {}, numbers = {};
     for (const f of fields) {
-      const c = adjustControl(f, { value: f.in === "settings" ? (mine.settings || {})[f.name] ?? "" : mine[f.name] ?? std[f.name] ?? "", onInput: () => changed() });
-      (f.in === "settings" ? numbers : texts)[f.name] = { f, ...c };
+      const isText = f.in !== "settings";
+      const c = adjustControl(f, { value: isText ? (stashed && stashed[f.name]) ?? mine[f.name] ?? std[f.name] ?? "" : (mine.settings || {})[f.name] ?? "", onInput: () => changed(isText) });
+      (isText ? texts : numbers)[f.name] = { f, ...c };
     }
+    // The word changes against the standard words, whichever scope they
+    // take: the what-changed summary reads from this; the save reads
+    // collect(), which routes the words by their scope.
+    const wordDiff = () => {
+      const out = {};
+      for (const [k, c] of Object.entries(texts)) if (c.get().trim() !== (std[k] || "").trim()) out[k] = c.get().trim();
+      return out;
+    };
     const collect = () => {
       const out = { step: stepId, settings: {} };
-      for (const [k, c] of Object.entries(texts)) if (c.get().trim() !== (std[k] || "").trim()) out[k] = c.get().trim();
+      if (cont && wordScope === "run") {
+        // The save replaces the step's entry whole, so the step's saved
+        // words ride along exactly as they were: the run's words live in
+        // the stash, and leaving the saved ones out here would erase them.
+        if (mine.prompt) out.prompt = mine.prompt;
+        if (mine.negative) out.negative = mine.negative;
+      } else {
+        Object.assign(out, wordDiff());
+      }
       for (const [k, c] of Object.entries(numbers)) if (c.get() !== "") out.settings[k] = Number(c.get());
       return out;
     };
     const status = h("p", { class: "small adj-status" });
     const changes = h("div", { class: "adj-changes" });
     const err = h("div");
+    // The scope choice (§7.4), at the head of the words group, stated at
+    // the moment of change (§7.6): the words apply to the run that waits
+    // on this panel, or are saved for the step — this run included.
+    const scopeNote = h("p", { class: "small muted" }, "");
+    const drawScopeNote = () => {
+      scopeNote.textContent = wordScope === "run"
+        ? "These words apply to this run only — the step keeps its saved words."
+        : "These words are saved for this step — this run included.";
+    };
+    const scopeSeg = h("div", { class: "seg" });
+    const drawScope = () => {
+      scopeSeg.replaceChildren(...[["run", "For this run only"], ["step", "For this step from now on"]].map(([v, label]) =>
+        h("button", { class: v === wordScope ? "on" : "", onclick: () => {
+          if (wordScope === v) return;
+          wordScope = v;
+          drawScope(); drawScopeNote(); drawChanges();
+          if (v === "step" && wordsDirty) { wordsDirty = false; changed(false); }
+        } }, label)));
+    };
+    const scopeBlock = cont ? h("div", {}, scopeSeg, scopeNote) : null;
+    if (cont) { drawScope(); drawScopeNote(); }
     const drawChanges = () => {
       const c = collect();
+      const d = wordDiff();
       const rows = [];
-      for (const [k, t] of Object.entries(texts)) if (c[k] !== undefined) rows.push([k === "prompt" ? "Description" : t.f.label, k === "prompt" ? "changed" : c[k] || "cleared"]);
+      for (const [k, t] of Object.entries(texts)) if (d[k] !== undefined) rows.push([k === "prompt" ? "Description" : t.f.label, k === "prompt" ? "changed" : d[k] || "cleared"]);
       for (const [k, n] of Object.entries(numbers)) if (c.settings[k] !== undefined) rows.push([n.f.label, String(c.settings[k])]);
       changes.replaceChildren(rows.length ? h("ul", { class: "small" }, rows.map(([a, b]) => h("li", {}, h("b", {}, a + ": "), b))) : h("p", { class: "small muted" }, "Nothing changed. The standard settings are used."));
     };
@@ -313,10 +371,17 @@ export function adjustSheet({ sid, stepId, then = "", from = "" }) {
       })();
       return saving;
     };
-    const changed = () => {
+    const changed = (fromWords = false) => {
+      drawChanges();
+      if (fromWords && cont && wordScope === "run") {
+        // Words scoped to the run are not the step's to save: they wait
+        // in the fields for Continue, which stashes them for the run.
+        wordsDirty = true;
+        status.textContent = "Words will apply to this run only.";
+        return;
+      }
       dirty = true;
       status.textContent = "Not saved yet";
-      drawChanges();
       clearTimeout(timer);
       timer = setTimeout(saveNow, 600);
     };
@@ -341,26 +406,37 @@ export function adjustSheet({ sid, stepId, then = "", from = "" }) {
       h("p", { class: "small muted" }, "From this subject and what it links to. Tap one to add it to the description."),
       h("div", { class: "row" }, tags.map((t) => h("button", { class: "chip", title: `from ${t.name}`, onclick: () => {
         if (!promptInput.value.includes(t.tag)) promptInput.value = (promptInput.value.trim() + " " + t.tag).trim();
-        changed();
+        changed(true);
       } }, t.tag)))) : null;
     const groups = ADJUST_GROUPS.map(([id, label]) => {
       const members = fields.filter((f) => adjustGroupOf(f) === id);
       if (!members.length) return null;
       return h("div", { class: "adj-group" }, h("h3", { class: "t-micro" }, label),
+        id === "words" ? scopeBlock : null,
         members.flatMap((f) => [(f.in === "settings" ? numbers : texts)[f.name].el, f.name === "prompt" ? tagChips : null]),
         id === "words" ? lockBlock : null);
     });
-    const cont = then && s.actions.includes(then) && !guarded(sid).includes(then) ? then : null;
     const finish = async () => {
       clearTimeout(timer);
       if (saving) await saving;
-      if (dirty && !(await saveNow())) return; // the error stands in the sheet; stay
+      if (cont && wordScope === "run") {
+        // The words as they stand become the waiting run's own words;
+        // the step's saved words were never written. The panel's
+        // settings still save to the step, as they always have.
+        const stash = {};
+        for (const [k, c] of Object.entries(texts)) { const v = c.get().trim(); if (v) stash[k] = v; }
+        if (Object.keys(stash).length) runWords.set(runWordsKey(sid, stepId), stash);
+        else runWords.delete(runWordsKey(sid, stepId));
+        if (dirty && !(await saveNow())) return; // the error stands in the sheet; stay
+      } else {
+        if (dirty && !(await saveNow())) return; // the error stands in the sheet; stay
+        runWords.delete(runWordsKey(sid, stepId)); // the step's words now speak for the run
+      }
       closeSheet();
       if (cont) go(`#/s/${sid}/step/${stepId}/do/${cont}${from ? "?from=" + encodeURIComponent(from) : ""}`);
       else refresh();
     };
     openSheet(title, scope,
-      cont ? h("p", { class: "small" }, "Changes apply to this step from now on — this run included.") : null,
       status, changes, groups, err,
       h("button", { class: "btn primary full", onclick: finish }, cont ? `Continue to ${actionLabel(cont)}` : "Done"),
       h("button", { class: "btn ghost full", onclick: async () => {
@@ -368,6 +444,7 @@ export function adjustSheet({ sid, stepId, then = "", from = "" }) {
         if (!ok) return;
         const r = await post(`/subjects/${sid}/overrides`, { step: stepId, reset: true });
         if (!r.ok) return showError(r);
+        runWords.delete(runWordsKey(sid, stepId)); // standard words speak for the run too
         toast("Back to standard");
         adjustSheet({ sid, stepId, then, from });
       } }, "Reset to standard"));
@@ -429,16 +506,28 @@ export async function action({ params, query }) {
   const gate = (cmd === "body" || cmd === "mesh") ? data.gates[cmd] : null;
   const blocked = gate && !gate.ok;
   const err = h("div");
+  // Words stashed for this run only (§7.4): they ride as the job's own
+  // prompt/negative, ahead of the step's saved words, and are spent when
+  // the run starts — the next visit to this card speaks with the step's
+  // words again.
+  const wordStash = runWords.get(runWordsKey(sid, stepId));
   const run = h("button", { class: "btn primary full", disabled: blocked }, actionLabel(cmd));
   run.onclick = async () => {
     const args = {};
     for (const [k, r] of Object.entries(read)) { const v = r(); if (v !== "" && v !== null && v !== false) args[k] = v; }
     const missing = missingMessage(spec.fields, args);
     if (missing) return err.replaceChildren(errorBox({ error: missing }));
+    if (wordStash) {
+      if (wordStash.prompt) args.prompt = wordStash.prompt;
+      if (wordStash.negative) args.negative = wordStash.negative;
+    }
     run.disabled = true;
     const job = await jobs.start(cmd, sid, args, { step: stepId });
     run.disabled = false;
-    if (job) go(`#/job/${job.id}`);
+    if (job) {
+      if (wordStash) runWords.delete(runWordsKey(sid, stepId));
+      go(`#/job/${job.id}`);
+    }
   };
   // ---- the pre-flight card (§7.4) -------------------------------------------
   // The card states the whole commitment before its button: what, with
@@ -465,7 +554,8 @@ export async function action({ params, query }) {
   } else {
     whatLine = h("p", { class: "what-line" }, `${spec.label} for ${doc.name}.`);
   }
-  // With what words: the actual words the run will use — the step's saved
+  // With what words: the actual words the run will use — words stashed
+  // for this run only when there are any, else the step's saved
   // adjustments over the standard words — in a quoted block, two lines
   // with the rest behind Show all. "Change the words" opens the Adjust
   // sheet over this card; continuing from it returns here (§7.6).
@@ -474,7 +564,7 @@ export async function action({ params, query }) {
     const shared = await get("/prompts");
     const std = standardWords(doc, shared.ok ? shared.data : {});
     const ov = (data.overrides || {})[stepId] || {};
-    const words = { prompt: ov.prompt ?? std.prompt, negative: ov.negative ?? std.negative };
+    const words = { prompt: (wordStash && wordStash.prompt) ?? ov.prompt ?? std.prompt, negative: (wordStash && wordStash.negative) ?? ov.negative ?? std.negative };
     const quote = h("div", { class: "words-quote" },
       h("div", { class: "words-text" }, words.prompt || "—"),
       words.negative ? h("div", { class: "words-text" }, `Not: ${words.negative}`) : null);
@@ -485,7 +575,7 @@ export async function action({ params, query }) {
       h("div", { class: "row" },
         h("button", { class: "btn ghost", onclick: () => adjustSheet({ sid, stepId, then: cmd, from: query.from || "" }) }, "Change the words"),
         long ? h("button", { class: "btn ghost", onclick: (e) => { quote.classList.toggle("open"); e.currentTarget.textContent = quote.classList.contains("open") ? "Show less" : "Show all"; } }, "Show all") : null,
-        h("span", { class: "small muted" }, ov.prompt || ov.negative ? "Your adjusted words for this step." : "The step's standard words.")));
+        h("span", { class: "small muted" }, wordStash ? "Your words for this run only." : ov.prompt || ov.negative ? "Your adjusted words for this step." : "The step's standard words.")));
   }
   // With what setup: the resolved run record's answer — the setup the
   // run will actually use (a recipe may name its own model) and the size
