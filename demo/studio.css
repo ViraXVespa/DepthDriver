@@ -556,3 +556,58 @@ ul.notes li.resolved { opacity: 0.62; }
 /* The PIN gate is a gate: no header, no menu, no bars, no banner. */
 body.gated .top, body.gated .tabs, body.gated .rail, body.gated .sim-banner, body.gated .menu, body.gated .menu-back { display: none !important; }
 body.gated { padding: 0; }
+
+/* Build + Model setups (slice 6, design §§7.7–7.8). The verdict line is
+   each page's first element and its only count; group headings below it
+   never repeat one. Fit is a property in §3's words: neutral ink when a
+   setup fits, --warn when it runs with a cost, --fail when it does not
+   fit — and no fit text at all when no size stands behind it. */
+.verdict-line { margin: 4px 0 14px; }
+.verdict-line .badge { vertical-align: middle; margin-left: 8px; }
+.build-sec { margin: 18px 0; }
+.plain-row { padding: 10px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.plain-row b { display: block; }
+.plain-row small { display: block; color: var(--muted); margin-top: 2px; }
+.plain-row .details { margin-top: 4px; }
+.fold-body { padding-top: 8px; }
+.fit { font-size: 13px; }
+.fit-warn { color: var(--warn); }
+.fit-fail { color: var(--fail); }
+.b-kind { display: none; }
+.top-note { margin: 6px 0; }
+.setups-tools { margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
+.index-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kind-grid { display: flex; flex-direction: column; gap: 8px; }
+.kind-row { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.kind-row[hidden] { display: none; }
+.kind-row > summary { padding: 4px 12px; color: var(--ink); gap: 10px; }
+.kind-row > .fold-body { padding: 0 12px 12px; }
+.kind-pick { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.kind-tops { display: none; }
+.cand { display: flex; gap: 10px; align-items: flex-start; padding: 10px 8px; min-height: var(--tap); border-radius: 8px; cursor: pointer; }
+.cand:hover { background: var(--panel2); }
+.cand input[type=radio] { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--accent); }
+.cand .grow b { display: block; }
+.cand .grow small { display: block; margin-top: 2px; }
+.cand-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 3px; }
+.pack-facts { margin-top: 6px; }
+
+@media (min-width: 1000px) {
+  /* Build at desktop (§7.7): the readiness line becomes a summary strip,
+     and the listed rows take a table-like grid — item, kind, action. */
+  .verdict-line { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+  .brow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+  .b-kind { display: block; color: var(--muted); font-size: 13px; }
+  .b-kind-inline { display: none; }
+  /* Model setups at desktop (§7.8): the kinds form a two-column grid,
+     each row shows its leading candidates without opening, and the
+     search + index stay pinned while the list scrolls. */
+  .setups-tools { position: sticky; top: calc(var(--header-h) + 8px); z-index: 5; background: var(--bg); padding: 6px 0; }
+  .kind-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  /* The candidate-names line takes its own row under the summary's
+     first line (kind — pick — fit — chevron); as a flex sibling in the
+     first row it starved the pick's name to a word-per-line column. */
+  .kind-row > summary { flex-wrap: wrap; }
+  .kind-row > summary .fit { flex: none; }
+  .kind-tops { display: block; flex: 1 1 100%; order: 3; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+}
