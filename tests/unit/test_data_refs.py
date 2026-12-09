@@ -226,5 +226,77 @@ class Sweep(RefsBase):
         self.assertTrue(any("ref subjects/hero/hero/pool/front.png" in t for t in texts), texts)
 
 
+def run(*argv):
+    import io
+    from contextlib import redirect_stdout
+
+    from depthdriver.cli.main import main
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = main(list(argv))
+    return code, out.getvalue()
+
+
+class Cli(RefsBase):
+    def test_the_whole_hand_flow_from_the_command_line(self):
+        pic = self.pic("sheet.png")
+        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero", str(pic),
+                        "--family", "identity", "--slot", "front")
+        self.assertEqual(code, 0, out)
+        self.assertIn("subjects/hero/hero/pool/sheet.png", out)
+        code, out = run("data", "refs-seed", "--game", str(self.root), "hero/hero", "sheet.png")
+        self.assertEqual(code, 0, out)
+        code, out = run("data", "refs", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Front: sheet.png", out)
+        self.assertIn("Side: gap", out)
+        code, out = run("data", "refs-place", "--game", str(self.root), "hero/hero", "sheet.png")
+        self.assertEqual(code, 0, out)
+        self.assertIn("loose pool", out)
+        code, out = run("data", "refs-remove", "--game", str(self.root), "hero/hero", "sheet.png")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.pool(), [])
+
+    def test_a_refusal_prints_plain_words_and_exits_1(self):
+        code, out = run("data", "refs-add", "--game", str(self.root), "hero/hero",
+                        str(self.outside / "gone.png"))
+        self.assertEqual(code, 1)
+        self.assertIn("no picture at", out)
+
+
+class Mcp(RefsBase):
+    def call(self, name, args=None, write=False):
+        import io
+        import json
+
+        from depthdriver.mcp.server import serve
+        from depthdriver.studio.backend import Backend
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(Backend(self.game), write=write, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_refs_reads_the_tree_and_writes_need_write_mode(self):
+        tree = self.call("refs", {"type": "hero", "id": "hero"})
+        self.assertEqual([f["id"] for f in tree["families"]], ["identity", "detail"])
+        refused = self.call("refs_add", {"type": "hero", "id": "hero",
+                                         "file": str(self.pic("sheet.png"))})
+        self.assertTrue(refused.get("isError"), refused)
+        self.assertEqual(self.pool(), [])
+        doc = self.call("refs_add", {"type": "hero", "id": "hero",
+                                     "file": str(self.pic("sheet.png")),
+                                     "family": "identity", "slot": "front"}, write=True)
+        self.assertEqual(doc["refs"]["pool"][0]["path"], "subjects/hero/hero/pool/sheet.png")
+        doc = self.call("refs_seed", {"type": "hero", "id": "hero", "name": "sheet.png"}, write=True)
+        self.assertEqual(doc["refs"]["sample"], "subjects/hero/hero/pool/sheet.png")
+        doc = self.call("refs_remove", {"type": "hero", "id": "hero", "name": "sheet.png"}, write=True)
+        self.assertEqual(doc["refs"]["pool"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

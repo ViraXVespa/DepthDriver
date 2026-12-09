@@ -22,7 +22,8 @@ from depthdriver.core import buildlist, catalog, flow, profiles, roadmap
 from depthdriver.core import status as status_mod
 from depthdriver.core.check import run_check
 from depthdriver.core.jobs import Registry
-from depthdriver.data import (add_link, create_subject, find, get, graph, set_field, set_many,
+from depthdriver.data import (add_link, add_ref, create_subject, find, get, graph, place_ref,
+                              ref_tree, remove_ref, seed_ref, set_field, set_many,
                               tag_pool, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.imaging import NeedsOpenCV, NeedsTesseract
@@ -342,6 +343,35 @@ def _data_tools() -> list[_Tool]:
         _Tool("conditions", "The game's named compound conditions from progression.yaml: check trees (all/any/not over flag, history, picked and game-key checks) that content names by key and the game evaluates at runtime. Not for the flags themselves, use flags.",
               _args(),
               lambda s, a: {"conditions": load_progression(s.backend.store.game)["conditions"]}),
+        _Tool("refs", "One subject's reference pool against its planned tree: the families that plan for its type, each slot's state (filled, gap, proposed) and entries, the loose pool, and the sample source. The plan is computed from the reference families, never stored. Not for the subject's generated pictures, use get; not for changing the pool, use refs_add, refs_place, refs_remove or refs_seed.",
+              _args("type", "id", type=_str("the subject type"), id=_str("the subject id")),
+              lambda s, a: ref_tree(s.backend.store, a["type"], a["id"])),
+        _Tool("refs_add", "Add a picture to a subject's reference pool: a path on this machine, copied into the subject's pool folder unless it already lives in the subject's folder; placed in a family slot when family and slot say so, else loose. Needs --write. Not for moving a picture already in the pool, use refs_place.",
+              _args("type", "id", "file", type=_str("the subject type"), id=_str("the subject id"),
+                    file=_str("the picture's path on this machine"),
+                    family=_opt(_str("the reference family, for example identity (with slot)")),
+                    slot=_opt(_str("the slot in the family, for example front")),
+                    source=_opt(_str("where the picture came from: provided, generated or kept (default provided)")),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_add),
+        _Tool("refs_place", "Put one pool picture in a family slot, or back in the loose pool (no family). The picture is named by its record path or its file name. Needs --write. Not for adding a new picture, use refs_add.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the ref's path in the record, or its file name"),
+                    family=_opt(_str("the reference family, for example expressions (with slot; omit both to loosen)")),
+                    slot=_opt(_str("the slot in the family, for example happy")),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_place),
+        _Tool("refs_remove", "Take one picture out of a subject's pool; a copy the pool folder holds goes with it, a picture elsewhere in the subject's folder stays. Removing the sample source clears the sample. Needs --write.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the ref's path in the record, or its file name"),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_remove),
+        _Tool("refs_seed", "Name one pool picture as the subject's sample source — the picture generated fills are made from; a loose sample is also filed under identity, in the slot it depicts (front by default). Needs --write.",
+              _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
+                    name=_str("the ref's path in the record, or its file name"),
+                    slot=_opt(_str("the identity slot the sample depicts (default front)")),
+                    by=_opt(_str("who wrote it"))),
+              _h_refs_seed),
         _Tool("export_data", "Regenerate the game's data export (subjects, facets and links) in the export folder. Needs --write.",
               _args(), _h_export_data),
         _Tool("export_dataset", "Build a LoRA training dataset from the game's approved pictures only: matte squares at native buckets, a caption per picture from its subject's record, and a manifest of what went in and what was left out and why. Needs --write.",
@@ -409,6 +439,33 @@ def _h_upload_lore(server: "Server", args: dict) -> dict:
     server._need_write()
     return upload_lore(server.backend.store, args["filename"], args["text"],
                        name=args.get("name"), by=args.get("by") or server.by)
+
+
+def _h_refs_add(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return add_ref(server.backend.store, args["type"], args["id"], args["file"],
+                   family=args.get("family"), slot=args.get("slot"),
+                   source_kind=args.get("source") or "provided",
+                   by=args.get("by") or server.by)
+
+
+def _h_refs_place(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return place_ref(server.backend.store, args["type"], args["id"], args["name"],
+                     family=args.get("family"), slot=args.get("slot"),
+                     by=args.get("by") or server.by)
+
+
+def _h_refs_remove(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return remove_ref(server.backend.store, args["type"], args["id"], args["name"],
+                      by=args.get("by") or server.by)
+
+
+def _h_refs_seed(server: "Server", args: dict) -> dict:
+    server._need_write()
+    return seed_ref(server.backend.store, args["type"], args["id"], args["name"],
+                    slot=args.get("slot") or "front", by=args.get("by") or server.by)
 
 
 def _h_export_data(server: "Server", args: dict) -> dict:
