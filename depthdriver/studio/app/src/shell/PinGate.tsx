@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiFailure, login } from "../api";
+import { ApiFailure, PinRequired, login } from "../api";
 
 // The PIN gate renders no chrome at all (design §5.2): no header, no
 // menu, no ticker, no bug button. A gate screen's only job is to be a
@@ -20,7 +20,12 @@ export function PinGate() {
       // The login set the cookie; re-reading /info now passes the gate.
       await queryClient.invalidateQueries({ queryKey: ["info"] });
     } catch (err) {
-      setError(err instanceof ApiFailure ? err.message : "The studio could not be reached.");
+      // A refused login answers 401 with pin_required set, which the API
+      // layer reads as PinRequired; at the gate it means the PIN was
+      // wrong, and the words are the server's own for exactly that.
+      setError(err instanceof ApiFailure ? err.message
+        : err instanceof PinRequired ? "That PIN is not right."
+        : "The studio could not be reached.");
       setBusy(false);
     }
   };

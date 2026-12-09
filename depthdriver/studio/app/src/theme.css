@@ -139,7 +139,12 @@
     system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-/* §2.2 type steps — five, no others. */
+/* §2.2 type steps — five, no others. These live in the base layer,
+   with the element rules below: unlayered author CSS beats Tailwind's
+   layered utilities outright, which would silently disarm every text
+   and font utility in the app. Base is where hand-written rules
+   belong; utilities still outrank them, as they should. */
+@layer base {
 .t-display {
   font-size: 24px;
   font-weight: 750;
@@ -166,7 +171,9 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+}
 
+@layer base {
 * {
   box-sizing: border-box;
 }
@@ -206,6 +213,7 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
 }
 
 /* The two sanctioned pieces of chrome motion (design §2.3): the jobs
