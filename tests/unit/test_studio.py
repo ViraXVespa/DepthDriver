@@ -4536,6 +4536,18 @@ class SmokePage(unittest.TestCase):
     def _row(self, data):
         return next(r for r in data["workflows"] if r["id"] == "klein-base-4b")
 
+    def test_payload_carries_the_op_cases(self):
+        # Op cases are cases (#490): coverage computes their rows, and
+        # the payload must carry them or the page's one population
+        # silently excludes a whole kind of proof.
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ops"], "the payload carries no op rows")
+        for row in data["ops"]:
+            self.assertTrue(row["id"].startswith("op:"), row)
+            self.assertIn("state", row)
+            self.assertFalse(row["expects_inputs"])
+
     def test_page_shows_the_run_and_its_kept_output(self):
         status, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertEqual(status, 200)
@@ -4941,6 +4953,20 @@ class SmokeNotes(unittest.TestCase):
         self.assertEqual(data["notes"], [])
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertEqual(data["flagged"], 0)
+
+    def test_one_tap_flag_through_the_api_needs_no_words(self):
+        # The row's Flag button posts exactly this (#491): no text, the
+        # flag set. The store must accept it — a flag is an act, not a
+        # form — while a wordless comment is still refused.
+        status, data = self._add(text="", flagged=True)
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["note"]["text"], "")
+        self.assertTrue(data["note"]["flagged"])
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(self._row(data)["flagged"], 1)
+        self.assertEqual(data["flagged"], 1)
+        status, data = self._add(text="", flagged=False)
+        self.assertEqual(status, 400, data)
 
     def test_a_flag_stays_on_its_run_when_the_case_runs_again(self):
         _, data = self._add(text="Wrong pose.", flagged=True)

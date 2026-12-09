@@ -114,9 +114,15 @@ def _clean_text(text: str) -> str:
 def add(doc: dict, case_id: str, text: str, *, flagged: bool = False,
         by: str | None = None, entry: dict | None = None) -> dict:
     """Append one note to a case and return it. `entry` is the case's
-    current ledger entry, snapshotted onto the note."""
+    current ledger entry, snapshotted onto the note.
+
+    A flag is an act, not a comment (design §7.11): a flagged note may
+    carry no words yet — the flag itself is the message, and words are
+    added after through edit(). A comment still needs its words: an
+    unflagged note with empty text is refused by _clean_text."""
+    cleaned = "" if (flagged and not (text or "").strip()) else _clean_text(text)
     note = {"id": secrets.token_hex(4), "at": ledger_mod.now_iso(),
-            "by": by or None, "text": _clean_text(text), "flagged": bool(flagged),
+            "by": by or None, "text": cleaned, "flagged": bool(flagged),
             "run": run_snapshot(entry)}
     doc.setdefault("cases", {}).setdefault(case_id, []).append(note)
     return note
@@ -135,7 +141,13 @@ def edit(doc: dict, case_id: str, note_id: str, *, text: str | None = None,
     when it was written never change; an edit is stamped as an edit."""
     note = _find(doc, case_id, note_id)
     if text is not None:
-        note["text"] = _clean_text(text)
+        # Empty words are allowed only while the note stays flagged —
+        # a wordless flag is a flag, not a comment (see add()). Clearing
+        # the words and the flag together would leave a note that says
+        # nothing and means nothing, so that still goes through
+        # _clean_text and is refused.
+        stays_flagged = note.get("flagged") if flagged is None else bool(flagged)
+        note["text"] = "" if (stays_flagged and not text.strip()) else _clean_text(text)
     if flagged is not None:
         note["flagged"] = bool(flagged)
     note["edited_at"] = ledger_mod.now_iso()

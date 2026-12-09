@@ -748,7 +748,7 @@ class Backend:
                 "covered": counts.get("pass", 0),
                 "total": len(cov["workflows"]) + len(cov["actions"]),
                 "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
-                "territory": rows(cov["territory"]),
+                "territory": rows(cov["territory"]), "ops": rows(cov["ops"]),
                 "models": cov["models"], "cases": cov["cases"],
                 "skip_reasons": {c.id: c.skip for c in smoke_cases.derive_cases() if c.skip}}
 
