@@ -108,5 +108,99 @@ class Plan(PipelineCase):
             cleanup(root)
 
 
+class StudioLoad(PipelineCase):
+    def setUp(self):
+        super().setUp()
+        self.backend = Backend(self.game)
+        set_field(self.store, "hero", "hero", "dialog.lines",
+                  [{"key": "greet", "text": "Hello.", "once": True, "when": ""}])
+
+    def test_args_parse_as_a_list_or_a_comma_string(self):
+        self.assertEqual(self.backend._exclude_streams({}), [])
+        self.assertEqual(self.backend._exclude_streams({"exclude_streams": ["words"]}), ["words"])
+        self.assertEqual(self.backend._exclude_streams({"exclude_streams": "words, relations"}),
+                         ["words", "relations"])
+
+    def test_malformed_args_refuse_in_plain_words(self):
+        with self.assertRaisesRegex(ApiError, "must be a list of stream names"):
+            self.backend._exclude_streams({"exclude_streams": 42})
+        with self.assertRaisesRegex(ApiError, "names no streams"):
+            self.backend._exclude_streams({"exclude_streams": ["", " "]})
+
+    def test_the_run_loads_the_projection_and_the_store_stays_whole(self):
+        doc = self.backend._load_for_run("hero", ["words"])
+        self.assertNotIn("dialog", doc["facets"])
+        self.assertNotIn("animation", doc["sections"])
+        whole = self.store.load("hero")
+        self.assertEqual(whole["facets"]["dialog"]["lines"][0]["text"], "Hello.")
+        self.assertIn("animation", whole["sections"])
+
+    def test_no_exclusion_loads_the_whole_record(self):
+        doc = self.backend._load_for_run("hero", [])
+        self.assertIn("dialog", doc["facets"])
+
+    def test_an_unknown_stream_refuses_as_a_bad_request(self):
+        with self.assertRaisesRegex(ApiError, "unknown stream 'dialouge'"):
+            self.backend._load_for_run("hero", ["dialouge"])
+
+    def test_used_entry_carries_the_exclusion_beside_the_prompt(self):
+        plan = SimpleNamespace(
+            used={"seed": 3, "steps": 20},
+            sent={"prompt": "the sent words", "negative": "the sent avoid-list"},
+            composed={"prompt": "the sent words", "negative": "the sent avoid-list"},
+            workflow={"id": "klein-base-4b"}, streams_excluded=["relations"])
+        entry = self.backend._used_entry(plan, self.root / "made.png")
+        self.assertEqual(entry["streams_excluded"], ["relations"])
+        self.assertEqual(entry["prompt"], "the sent words")
+        plan.streams_excluded = []
+        entry = self.backend._used_entry(plan, self.root / "made.png")
+        self.assertNotIn("streams_excluded", entry)
+
+
+class CliRun(PipelineCase):
+    def dry_run(self, *extra):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            main(["run", "still", "--game", str(self.root), "--type", "coin",
+                  "--step", "art", "--subject", "gold", "--dry-run", *extra])
+        return json.loads(out.getvalue())
+
+    def test_dry_run_names_the_exclusion_and_drops_the_pool(self):
+        out = self.dry_run("--exclude-streams", "relations")
+        self.assertEqual(out["streams_excluded"], ["relations"])
+        self.assertNotIn("brave", out["prompt"])
+        self.assertIn("shiny", out["prompt"])
+
+    def test_dry_run_whole_names_no_exclusion(self):
+        out = self.dry_run()
+        self.assertNotIn("streams_excluded", out)
+        self.assertIn("brave", out["prompt"])
+
+    def test_an_unknown_stream_fails_the_command_in_plain_words(self):
+        with self.assertRaisesRegex(SystemExit, "unknown stream 'dialouge'"):
+            self.dry_run("--exclude-streams", "dialouge")
+
+
+class SmokeRecord(unittest.TestCase):
+    def test_action_request_carries_the_used_entrys_exclusion(self):
+        result = {"used": [{"prompt": "P", "negative": "N", "seed": 1, "settings": {},
+                            "workflow": "klein-base-4b", "streams_excluded": ["words"]}]}
+        req = _request_from_result({"action": "generate", "args": {}}, result)
+        self.assertEqual(req["streams_excluded"], ["words"])
+
+    def test_action_request_without_an_exclusion_stays_as_before(self):
+        result = {"used": [{"prompt": "P", "negative": "N", "seed": 1, "settings": {},
+                            "workflow": "klein-base-4b"}]}
+        req = _request_from_result({"action": "generate", "args": {}}, result)
+        self.assertNotIn("streams_excluded", req)
+
+    def test_workflow_request_carries_the_plans_exclusion(self):
+        plan = SimpleNamespace(used={"seed": 1}, sent={"prompt": "P", "negative": "N"},
+                               workflow={"id": "klein-base-4b", "models": {"files": []}},
+                               streams_excluded=["kit"])
+        req = _request_from_plan(None, plan)
+        self.assertEqual(req["streams_excluded"], ["kit"])
+
+
 if __name__ == "__main__":
     unittest.main()
