@@ -5935,6 +5935,241 @@
       "slime": "Tiny test sprite."
     }
   },
+  "recipes": {
+    "coin/art": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "icon",
+          "label": "Make the inventory icon"
+        },
+        {
+          "id": "tile",
+          "label": "Make a seamless tile"
+        },
+        {
+          "id": "wang",
+          "label": "Make Wang tileset"
+        },
+        {
+          "id": "pixel",
+          "label": "Turn into pixel art"
+        },
+        {
+          "id": "ingest",
+          "label": "Bring in outside art"
+        }
+      ],
+      "exists": true,
+      "model": null,
+      "negative": "extra coins",
+      "ops": 0,
+      "path": "depthdriver/recipes/coin/art.yaml",
+      "prepare": 0,
+      "prompt": "One coin, centered.",
+      "role": "isolated",
+      "sheet": false,
+      "simulated": true,
+      "step": "art",
+      "step_label": "Art",
+      "text": "schema: dd.recipe/1\nrole: isolated\nprompt: One coin, centered.\nnegative: extra coins\nmodel: null\n",
+      "type": "coin",
+      "type_label": "Coin",
+      "views": []
+    },
+    "coin/stats": {
+      "actions": [
+        {
+          "id": "sound",
+          "label": "Make a sound"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/coin/stats.yaml",
+      "simulated": true,
+      "step": "stats",
+      "step_label": "Stats",
+      "type": "coin",
+      "type_label": "Coin"
+    },
+    "hero/animation": {
+      "actions": [
+        {
+          "id": "keyframes",
+          "label": "Make reference frames"
+        },
+        {
+          "id": "animate",
+          "label": "Make the animation"
+        },
+        {
+          "id": "pixel",
+          "label": "Turn into pixel art"
+        },
+        {
+          "id": "sheet",
+          "label": "Pack the frames for the game"
+        },
+        {
+          "id": "rig",
+          "label": "Probe the rigger"
+        },
+        {
+          "id": "ingest",
+          "label": "Bring in outside art"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/animation.yaml",
+      "simulated": true,
+      "step": "animation",
+      "step_label": "Animation",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "hero/body": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "tune",
+          "label": "Auto-tune a picture"
+        },
+        {
+          "id": "review",
+          "label": "Check a picture"
+        },
+        {
+          "id": "frame",
+          "label": "Center and trim a picture"
+        },
+        {
+          "id": "smooth",
+          "label": "Make the four body pictures"
+        },
+        {
+          "id": "body",
+          "label": "Build the 3D body"
+        },
+        {
+          "id": "mesh",
+          "label": "Check the 3D model"
+        },
+        {
+          "id": "proportion",
+          "label": "Measure proportions"
+        },
+        {
+          "id": "edit",
+          "label": "Change something"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/body.yaml",
+      "simulated": true,
+      "step": "body",
+      "step_label": "Body",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "hero/details": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/details.yaml",
+      "simulated": true,
+      "step": "details",
+      "step_label": "Details",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "lore/text": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/lore/text.yaml",
+      "simulated": true,
+      "step": "text",
+      "step_label": "Text",
+      "type": "lore",
+      "type_label": "Lore"
+    },
+    "slime/big": {
+      "actions": [
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/big.yaml",
+      "simulated": true,
+      "step": "big",
+      "step_label": "Big",
+      "type": "slime",
+      "type_label": "Slime"
+    },
+    "slime/details": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/details.yaml",
+      "simulated": true,
+      "step": "details",
+      "step_label": "Details",
+      "type": "slime",
+      "type_label": "Slime"
+    },
+    "slime/look": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        },
+        {
+          "id": "review",
+          "label": "Check a picture"
+        }
+      ],
+      "exists": true,
+      "model": null,
+      "negative": "extra slimes",
+      "ops": 0,
+      "path": "depthdriver/recipes/slime/look.yaml",
+      "prepare": 0,
+      "prompt": "One slime, centered.",
+      "role": "isolated",
+      "sheet": false,
+      "simulated": true,
+      "step": "look",
+      "step_label": "Look",
+      "text": "schema: dd.recipe/1\nrole: isolated\nprompt: One slime, centered.\nnegative: extra slimes\nmodel: null\n",
+      "type": "slime",
+      "type_label": "Slime",
+      "views": []
+    },
+    "slime/small": {
+      "actions": [
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/small.yaml",
+      "simulated": true,
+      "step": "small",
+      "step_label": "Small",
+      "type": "slime",
+      "type_label": "Slime"
+    }
+  },
   "scenarios": {
     "broken": [],
     "reports": {

@@ -387,6 +387,32 @@ def main() -> int:
 
             r.step("coverage renders slots; the Build page renders the list and the model setups", coverage)
 
+            def recipe() -> None:
+                # §7.7.4's second door, completed by #497: a missing recipe's
+                # fold opens the recipe sheet; the sheet says in words that
+                # there is none yet, and creating it from the starter makes
+                # the Build row leave the list.
+                go("/#/build")
+                pg.get_by_text("setups marked working", exact=False).first.wait_for()
+                view = pg.locator("#view")
+                fold = view.locator('.build-sec[data-sec="recipes"] details.fold-row').first
+                fold.locator("summary").click()
+                fold.get_by_role("button", name="Open the recipe").click()
+                sheet = pg.locator("#sheet")
+                sheet.get_by_text("This step has no recipe yet.").wait_for()
+                box = sheet.locator("textarea")
+                box.fill(box.input_value().replace('prompt: ""', 'prompt: "One hero, front view, full body."'))
+                sheet.get_by_role("button", name="Create the recipe").click()
+                sheet.get_by_text("The words it fills the run form with").wait_for()
+                assert "One hero, front view, full body." in sheet.inner_text()
+                r.check(pg, "recipe sheet")
+                shot("recipe-sheet")
+                sheet.get_by_role("button", name="Close").click()
+                pg.wait_for_timeout(600)
+                assert "Make pictures on Hero > Body" not in view.inner_text(), view.inner_text()[:400]
+
+            r.step("build: a missing recipe opens in its sheet and is created from the starter", recipe)
+
             def verify() -> None:
                 go("/#/verify")
                 pg.get_by_text(re.compile(r"\d+ of \d+ marked")).first.wait_for()

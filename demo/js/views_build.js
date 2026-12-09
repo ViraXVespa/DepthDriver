@@ -9,7 +9,8 @@
 // made — the list shows the plan, it does not grow a second ritual, C8),
 // a missing workflow wears plain text because its work is not in the
 // studio, and a missing action or recipe expands in place with the
-// deepest door the studio has (open the step).
+// deepest doors the studio has (open the step; open the recipe — the
+// recipe sheet is the viewer + editor, §7.7.4 completed by #497).
 //
 // Model setups answers "what runs each kind of work, and is it safe
 // here?": the PC in one line, then one collapsed row per kind — kind,
@@ -180,10 +181,87 @@ function unwiredFold(r) {
       }))));
 }
 
+// ---- the recipe sheet: viewer + editor (§7.7.4's "open the recipe") --------
+//
+// One sheet, summoned from the Build page's recipe door. The top half is
+// the viewer: the recipe's contents in plain words — the words it fills
+// the run form with, the avoid-list, its own model pick, and the parts
+// the sheet does not edit (ops, matched views, review views, the sheet
+// block) named as counts, never hidden. Below it, the editor: the recipe
+// file itself as YAML, saved through the backend's recipe loading — a
+// save the loader would refuse comes back with the reasons in words and
+// nothing is written. A step with no recipe yet gets the same sheet: the
+// viewer says so, and the editor starts from a starter recipe, so saving
+// creates the file the Build row is missing.
+function recipeStarter(r) {
+  const labels = (r.actions || []).map((a) => a.label).join(", ");
+  return "# The default recipe for this step. The style lock goes in front of the words.\n" +
+    "schema: dd.recipe/1\n" +
+    "role: isolated\n" +
+    "prompt: \"\"\n" +
+    "negative: \"\"\n" +
+    "model: null\n" +
+    (labels ? `# This step's actions: ${labels}. The words above are what they run with.\n` : "");
+}
+
+export async function recipeSheet(typeId, stepId, onSaved) {
+  openSheet(h("h2", {}, "Recipe"), h("p", { class: "muted" }, "Loading…"));
+  const res = await get(`/recipes/${typeId}/${stepId}`);
+  if (!res.ok) { showError(res); closeSheet(); return; }
+  const draw = (r, text) => {
+    const facts = [];
+    if (r.exists) {
+      if (r.role) facts.push(`Made as: ${r.role}`);
+      facts.push(r.model ? `Its own model: ${r.model}` : "Model: the step's usual setup");
+      if (r.ops) facts.push(`${r.ops} picture step${r.ops === 1 ? "" : "s"} run on what it makes`);
+      if (r.views && r.views.length) facts.push(`Matched views: ${r.views.join(", ")}`);
+      if (r.prepare) facts.push(`${r.prepare} review view${r.prepare === 1 ? "" : "s"} prepared before a check`);
+      if (r.sheet) facts.push("Makes a turnaround sheet");
+    }
+    const box = h("textarea", { class: "json", rows: "14", spellcheck: "false" }, text);
+    const errLine = h("p", { class: "small recipe-error", hidden: true });
+    const saveBtn = h("button", { class: "btn primary full" }, r.exists ? "Save the recipe" : "Create the recipe");
+    saveBtn.onclick = async () => {
+      saveBtn.disabled = true;
+      errLine.hidden = true;
+      const out = await post(`/recipes/${typeId}/${stepId}`, { text: box.value });
+      if (!out.ok) {
+        errLine.textContent = (out.data && out.data.error) || "That did not work.";
+        errLine.hidden = false;
+        saveBtn.disabled = false;
+        return;
+      }
+      toast(r.exists ? "Recipe saved" : "Recipe created");
+      draw(out.data.recipe, out.data.text);
+      if (onSaved) onSaved();
+    };
+    openSheet(
+      h("h2", {}, `${r.step_label} — the recipe`),
+      h("p", { class: "small muted" }, `${r.type_label} > ${r.step_label}`),
+      r.simulated ? h("p", { class: "small muted" }, "Practice mode — saves stay in practice; the game's real recipe files are not touched.") : null,
+      r.exists
+        ? h("div", {},
+            h("label", { class: "field" }, h("span", {}, "The words it fills the run form with"), h("p", { class: "recipe-words" }, r.prompt || "No words yet.")),
+            r.negative ? h("label", { class: "field" }, h("span", {}, "Words to avoid"), h("p", { class: "recipe-words" }, r.negative)) : null,
+            facts.length ? h("p", { class: "small muted" }, facts.join(" · ") + ".") : null)
+        : h("p", { class: "small" }, "This step has no recipe yet. " +
+            (r.actions && r.actions.length
+              ? `Its actions (${r.actions.map((a) => a.label).join(", ")}) run with the words a recipe gives them. Saving the recipe below creates it.`
+              : "Saving the recipe below creates it.")),
+      h("label", { class: "field" }, h("span", {}, "The recipe file (YAML)"), box),
+      h("p", { class: "small muted mono" }, `Recipe file: ${r.path}`),
+      errLine,
+      saveBtn,
+      h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: closeSheet }, "Close"));
+  };
+  const r = res.data.recipe;
+  draw(r, r.exists ? r.text : recipeStarter(r));
+}
+
 // A missing recipe, expanded in place (§7.7.4): what the action is, the
 // step that offers it, what its default recipe means, and the deepest
 // door — open the step.
-function recipeFold(r) {
+function recipeFold(r, onChange) {
   const reg = app.info.registry;
   // The row carries the ids and the recipe path itself (#508); the label
   // scan below is only a fallback for snapshots older than that fix.
@@ -210,7 +288,9 @@ function recipeFold(r) {
       h("p", { class: "small" }, "A recipe is the step's saved set of defaults: it fills the run form, " +
         "so the step can run without anyone choosing each field. This step has none yet."),
       found ? h("p", { class: "small muted mono" }, `Recipe file: ${found.path}`) : null,
-      door ? h("a", { class: "btn", href: door.href }, door.label) : null));
+      h("div", { class: "row" },
+        found ? h("button", { class: "btn", onclick: () => recipeSheet(found.t, found.step, onChange) }, "Open the recipe") : null,
+        door ? h("a", { class: "btn", href: door.href }, door.label) : null)));
 }
 
 // One section's rows under their hardware subgroups — the same split as
@@ -243,7 +323,7 @@ async function buildList(onChange) {
   const groups = [];
   const add = (id, title, rows, render) => { if (rows.length) groups.push(buildGroup(id, title, render(rows))); };
   add("broken", "Broken", sec("broken").rows, (rows) => buildGroups({ ...sec("broken"), rows }, onChange));
-  add("recipes", "Missing recipes", recipes, (rows) => h("div", { class: "list" }, rows.map(recipeFold)));
+  add("recipes", "Missing recipes", recipes, (rows) => h("div", { class: "list" }, rows.map((r) => recipeFold(r, onChange))));
   add("unmarked", "Not marked yet", sec("unmarked").rows, (rows) => unmarkedGroups({ ...sec("unmarked"), rows }));
   add("unwired", "Missing actions", missingActions, (rows) => h("div", { class: "list" }, rows.map(unwiredFold)));
   add("missing", "Missing workflows", sec("missing").rows, (rows) => buildGroups({ ...sec("missing"), rows }, onChange));

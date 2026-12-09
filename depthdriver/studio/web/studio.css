@@ -584,6 +584,8 @@ body.gated { padding: 0; }
 .plain-row small { display: block; color: var(--muted); margin-top: 2px; }
 .plain-row .details { margin-top: 4px; }
 .fold-body { padding-top: 8px; }
+.recipe-words { margin: 0; white-space: pre-wrap; }
+.recipe-error { color: var(--fail); white-space: pre-wrap; }
 .fit { font-size: 13px; }
 .fit-warn { color: var(--warn); }
 .fit-fail { color: var(--fail); }
