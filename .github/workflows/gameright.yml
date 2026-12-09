@@ -68,14 +68,22 @@ jobs:
       - name: Check the CLI contracts
         run: gameright prove contracts
 
-  # Advisory until GameRight #143 is answered: on an idiomatic Python
-  # package tree, prove file-cap's duplicate-basename rule flags every
-  # package's __init__.py / cli.py / runner.py with no per-tree way to
-  # answer it, so the check cannot pass here yet (0.1.5 rechecked,
-  # DD issue #593). The job runs on every PR and its verdict stays
-  # visible; it just does not block a merge. This edit is the one
-  # deliberate drift from a fresh `gameright setup ci` generation —
-  # `setup ci --check` reports it, by design.
+  # Advisory until DD's pin reaches a GameRight release carrying the
+  # dupe-scope fix (DD issue #677). The size half is answered: design/
+  # routes.yaml declares the tree's file_types with honest per-type
+  # limits, and the check reads over=0. What still fails is dupes=12 —
+  # the pinned tooling counts duplicate basenames across the whole
+  # code-root set, so every package's __init__.py / cli.py / runner.py
+  # flags on an idiomatic Python tree with no per-tree answer.
+  # GameRight fixed that on its main (#173: per-type dupe scopes,
+  # python defaults to package scope) slated for its 0.1.7; no
+  # published release (0.1.6 latest, hash-checked 2026-12-09) carries
+  # it yet. When the pin moves to a carrying release, this job goes
+  # back to the generated blocking shape and `setup ci --check`
+  # reads clean. Until then the job runs on every PR and its verdict
+  # stays visible; it just does not block a merge. This edit is the
+  # one deliberate drift from a fresh `gameright setup ci`
+  # generation — `setup ci --check` reports it, by design.
   file-cap:
     continue-on-error: true
     runs-on: ubuntu-latest
