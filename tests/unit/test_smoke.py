@@ -582,13 +582,15 @@ class DerivationTests(unittest.TestCase):
         front of their ask: one clear subject is their point."""
         from depthdriver.drivers import run as run_driver
 
-        # The declaration itself: every edit case carries it, no other
-        # workflow case does — it is part of the definition, so the edit
-        # cases' fingerprints moved and they re-run under it.
+        # The declaration itself: every edit case carries it — it is
+        # part of the definition, so the edit cases' fingerprints moved
+        # and they re-run under it. The texture kinds (tile, wang-tile)
+        # carry it too, under their own test below (issue #623); no
+        # other workflow case does.
         for case in self.cases:
             if case.kind != "workflow":
                 continue
-            if case.run["driver_kind"] == "edit":
+            if case.run["driver_kind"] in ("edit", "tile", "wang-tile"):
                 self.assertIs(case.run.get("solo"), True, case.id)
             else:
                 self.assertNotIn("solo", case.run, case.id)
@@ -637,6 +639,69 @@ class DerivationTests(unittest.TestCase):
             # A still case's composition is unchanged: the game's lock
             # and the item extension in front of the canonical still ask.
             still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertTrue(still.composed["prompt"].startswith(
+                "Game art, one clear subject"), still.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          still.composed["prompt"])
+            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                            still.composed["prompt"])
+            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
+
+    def test_texture_cases_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each texture case's run actually sends (issue
+        #623, the smoke prompt audit — the #572 family #596 fixed for
+        the edit kind only): the tile and Wang workflow cases run as
+        type `item`, so the still-life lock ("one clear subject … One
+        object, centered, plain background") was stacked in front of
+        asks that demand the exact opposite — a texture "filling the
+        whole frame edge to edge … no objects", a blend that "fills the
+        whole frame, no objects" — and the item recipe's negative
+        negated "scenery" in front of a ground texture. A texture ask
+        is not an item ask, so it travels alone the way the edit asks
+        do; the still (item) cases keep the lock — one clear subject
+        is their point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            for cid, ask in (("workflow:tile-seamless", cases_mod.TILE_PROMPT),
+                             ("workflow:wang-masked-edit", cases_mod.WANG_PROMPT)):
+                case = self.by_id[cid]
+                self.assertIs(case.run.get("solo"), True, cid)
+                plan = planned(case)
+                # The final prompt is the case's ask, exactly: no style
+                # lock in front of it, no one-object instruction anywhere
+                # in it, and the words that reached the filled workflow
+                # are the ask unchanged.
+                self.assertEqual(plan.composed["prompt"], ask, cid)
+                self.assertNotIn("One object", plan.composed["prompt"], cid)
+                self.assertNotIn("one clear subject", plan.composed["prompt"], cid)
+                self.assertEqual(plan.sent.get("prompt"), ask, cid)
+                # Neither case carries a negative of its own, so none
+                # travels — the item recipe's avoid list, "scenery"
+                # included, no longer negates the ground texture the
+                # ask asks for.
+                self.assertEqual(plan.composed["negative"], "", cid)
+                self.assertNotIn("scenery", plan.composed["negative"], cid)
+            # An item case's composition is unchanged: the game's lock
+            # and the item extension still stand in front of the
+            # canonical still ask, with its negative intact.
+            still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertNotIn("solo", self.by_id["workflow:qwen-int8"].run)
             self.assertTrue(still.composed["prompt"].startswith(
                 "Game art, one clear subject"), still.composed["prompt"])
             self.assertIn("One object, centered, plain background.",
