@@ -97,12 +97,12 @@ class StarterRelations(unittest.TestCase):
             self.assertEqual(sorted(rel["from"]), sorted(CAST), rel_id)
             self.assertEqual(sorted(rel["to"]), sorted(CAST), rel_id)
 
-    # The stance words are the researched recommendation (Arcanum's reaction
-    # words and their kin), PROVISIONAL: Vira has not ruled on the list. They
-    # are one `values` line per relation, hers to change; the grammar does
-    # not depend on the specific words.
-    STANCE_WORDS = ["fond", "devoted", "dutiful", "instrumental",
-                    "resentful", "wary", "hostile", "lethal"]
+    # The stance words are the ruled defaults (Vira, 2026-12-09): the
+    # researched set, ordered as a disposition scale from lowest to
+    # highest like Arcanum's reaction words — the order is part of the
+    # ruling, so the declaration carries the list in scale sequence.
+    STANCE_WORDS = ["lethal", "hostile", "resentful", "wary",
+                    "instrumental", "dutiful", "fond", "devoted"]
     STANCE_RELATIONS = ("drives", "dispatches", "protects", "hunts",
                         "opposes", "employs")
 
