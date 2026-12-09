@@ -173,7 +173,8 @@ export function dispositionOf(row) {
   const e = row.entry;
   if (!e || !row.entry_current) return null;
   for (const n of row.notes || []) {
-    if (n.by !== VL_FLAG_AUTHOR || !n.flagged || !n.resolution) continue;
+    if (n.by !== VL_FLAG_AUTHOR || !n.flagged
+      || !n.resolution || typeof n.resolution !== "object") continue;
     const run = n.run || {};
     if (run.at !== e.at || run.fingerprint !== e.fingerprint) continue;
     const review = e.review || {};
