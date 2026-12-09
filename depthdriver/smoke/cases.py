@@ -212,6 +212,18 @@ SD_REFERENCE_PROMPT = ("Flat coloured shapes on a plain green background — a r
                        "a blue circle, a yellow triangle and a purple rectangle — in the "
                        "flat, bold style of the reference picture, flat colours, simple "
                        "shapes, clean edges, no text.")
+# The workflows whose still case is the reference-steered one above.
+SD_REFERENCE_STILLS = ("sdxl", "sd15", "sdxl-turbo")
+# The SD reference stills' own negative: the still's avoid list minus
+# the three entries that negate the ask itself. The ask names four
+# separate shapes as the picture's content, so "extra subject" and
+# "crowd" forbid what it asks for and "collage" forbids the shapes
+# sitting together as one arrangement (issue #626, the smoke prompt
+# audit — the #572 family). The rest of the list fights nothing the
+# ask wants — a plain ground, no text, no border — so it stays, the
+# way the canonical still keeps its own. (SDXL Turbo's graph takes no
+# negative at all; for it this list is simply never sent.)
+SD_REFERENCE_NEGATIVE = ("scenery, text, letters, watermark, border, frame, blurry")
 # The frames-2d case asks the way the flatanim handler asks: the subject
 # named first, then the strip words — one horizontal strip of frames of
 # the same subject. The count here, the run's `frames` and the declared
@@ -258,7 +270,7 @@ MULTI_REF_PROMPT = ("The standing figure from the first reference picture, with 
 # give: review asks REVIEW_ASK; mesh, refine and denoise take no text
 # prompt at all (their saved workflows have no prompt input).
 _KIND_ASK = {"still": (STILL_PROMPT, STILL_NEGATIVE),
-             "multi-ref-still": (MULTI_REF_PROMPT, STILL_NEGATIVE),
+             "multi-ref-still": (MULTI_REF_PROMPT, None),
              "edit": (EDIT_PROMPT, None),
              "inpaint": (INPAINT_PROMPT, None),
              "wang-tile": (WANG_PROMPT, None),
@@ -339,6 +351,36 @@ GENERIC_SCENARIO = ("A content generation test: the setup was given the prompt b
                     "does the work the prompt asks for, looks correct for that work, "
                     "and shows no generation errors.")
 
+# What the clay views of one body do and do not show, said once for
+# every mesh-judged scenario (the mesh and refine kinds below, the
+# body, smooth and edit actions further down). The live mesh reviews
+# (issue #709) misread the sheets in three set ways the scenarios
+# never preempted: the four panels taken for four separate results;
+# one view judged as a whole picture (the view from above faulted
+# for showing no face, a side view for an arm lying along the body);
+# and the clay faulted for detail it never carries (faces,
+# features). The note answers all three in the scenario's own place,
+# beside the words that name the views.
+_CLAY_VIEWS_NOTE = (
+    "The result panels are drawings of ONE single body — the first shows it "
+    "from the front three-quarter, and the rest show the same body from the "
+    "front, the left, the back and above — not separate "
+    "results, so judge the one body across the panels together. Each view "
+    "shows only what its side shows: from above you see the top of the head as a "
+    "round shape with the shoulders and the body's edges around it, never a "
+    "face; from the side, a limb lying along the body merges into its outline; "
+    "and a part that appears in several views is one part seen more than once, "
+    "not a duplicate and not an inconsistency. How long a part looks changes "
+    "with the view: from above, an arm held out to the side shows its full "
+    "length while an arm hanging down shows only its top end, and in the front "
+    "and back views a hanging arm lies against the torso and reads narrower "
+    "than an arm held out. Judge the body against the reference's pose, "
+    "differences included: if the reference figure holds one arm out and the "
+    "other down, the body is meant to do the same, and that difference is the "
+    "pose done right, not a misalignment. The clay is shape only — it has no "
+    "face, no features, no colour and no surface detail, and none of those are "
+    "missing: they are not part of what is being judged.")
+
 _KIND_SCENARIO = {
     "still": ("A text-to-picture generation test: the setup was given only the prompt "
               "below and had to produce the picture it describes. A successful result "
@@ -382,18 +424,22 @@ _KIND_SCENARIO = {
     "mesh": ("A 3D mesh generation test: the setup was given the attached reference "
              "media and asked to build a three-dimensional body of the subject it "
              "shows. The attached results are that body drawn in plain grey clay "
-             "from four sides — front, left, back and above — with no colour or "
-             "texture, because what is being judged is the body's shape. A "
-             "successful result is one coherent solid body whose shape matches the "
+             "from the front three-quarter and from four sides — front, left, back and above — with no colour or "
+             "texture, because what is being judged is the body's shape. "
+             + _CLAY_VIEWS_NOTE +
+             " A successful result is one coherent solid body whose shape matches the "
              "subject in the reference — the same overall form and proportions — "
              "complete, with no missing parts, no extra bodies, and no collapsed, "
              "melted or paper-thin geometry."),
     "refine": ("A 3D mesh refinement test: the setup was given the attached reference "
                "media and an existing three-dimensional body of its subject, and "
                "asked to refine that body. The attached results are the refined "
-               "body drawn in plain grey clay from four sides — front, left, back "
+               "body drawn in plain grey clay from the front three-quarter and "
+               "from four sides — front, left, back "
                "and above — with no colour or texture, because what is being "
-               "judged is the body's shape. A successful result is one coherent "
+               "judged is the body's shape. "
+               + _CLAY_VIEWS_NOTE +
+               " A successful result is one coherent "
                "solid body, cleaner and closer to the subject in the reference — "
                "the same overall form and proportions, complete, with no missing "
                "parts, no extra bodies, and no collapsed, melted or paper-thin "
@@ -544,17 +590,23 @@ _ACTION_SCENARIO = {
                 "complete, with nothing else in the picture."),
     "body": ("A studio body-building test: the body action built a three-dimensional "
              "body for a subject from its approved picture, the attached reference. "
-             "The attached results are that body drawn in plain grey clay from four "
+             "The attached results are that body drawn in plain grey clay from the "
+             "front three-quarter and from four "
              "sides — front, left, back and above — with no colour or texture, "
-             "because what is being judged is the body's shape. A successful result "
+             "because what is being judged is the body's shape. "
+             + _CLAY_VIEWS_NOTE +
+             " A successful result "
              "is one coherent solid body matching the reference subject's form and "
              "proportions, complete, with no missing parts, no extra bodies, and no "
              "collapsed or melted geometry."),
     "smooth": ("A studio mesh-smoothing test: the smooth action took a subject's "
                "existing three-dimensional body and smoothed it. The attached "
-               "results are the smoothed body drawn in plain grey clay from four "
+               "results are the smoothed body drawn in plain grey clay from the "
+               "front three-quarter and from four "
                "sides — front, left, back and above — with no colour or texture, "
-               "because what is being judged is the body's shape. A successful "
+               "because what is being judged is the body's shape. "
+               + _CLAY_VIEWS_NOTE +
+               " A successful "
                "result is the same body with a cleaner, more even shape — its form "
                "and proportions kept, nothing melted away, pinched or collapsed."),
     "sound": ("A studio sound test: the sound action was asked, through a subject's "
@@ -610,9 +662,12 @@ _ACTION_SCENARIO = {
     "edit": ("A studio mesh-edit test: the edit action drew the change the prompt "
              "below names on a subject's whole-body picture, then refined a copy "
              "of its three-dimensional body to match. The attached results are "
-             "that refined body drawn in plain grey clay from four sides — "
+             "that refined body drawn in plain grey clay from the front "
+             "three-quarter and from four sides — "
              "front, left, back and above — with no colour or texture, because "
-             "what is being judged is the body's shape. A successful result is "
+             "what is being judged is the body's shape. "
+             + _CLAY_VIEWS_NOTE +
+             " A successful result is "
              "one coherent solid body, the same figure the picture showed, "
              "complete, with no missing parts, no extra bodies, and no "
              "collapsed or melted geometry."),
@@ -782,6 +837,8 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         prompt = _WORKFLOW_ASK[w["id"]]
     if w["id"] in REPAINT_EDITS:
         negative = REPAINT_NEGATIVE
+    if w["id"] in SD_REFERENCE_STILLS:
+        negative = SD_REFERENCE_NEGATIVE
     if kind == "review":
         prompt = REVIEW_ASK
     run = {"driver_kind": kind, "workflow": w["id"], "size": _run_size(w, decl),
@@ -816,7 +873,7 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # pose and placement the Fun ControlNet holds the generation
         # to — so the case feeds it even though the kind is still.
         run["pictures"] = ["silhouette"]
-    if w["id"] in ("sdxl", "sd15", "sdxl-turbo"):
+    if w["id"] in SD_REFERENCE_STILLS:
         # A reference-steered still: its reference is the test card —
         # the flat shapes and colours the IPAdapter chain steers the
         # generation toward — so the case feeds it even though the
@@ -887,6 +944,43 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         # no negative of their own the recipe's does not ride along.
         # Declared here, in the definition, so the changed composition
         # stales the two texture cases once and they re-run under it.
+        run["solo"] = True
+    if kind == "multi-ref-still":
+        # A multi-reference case's ask is an arrangement, not an item
+        # ask: the standing figure from the first reference with the
+        # second reference's four named shapes arranged around it —
+        # five subjects by design. The still-life lock the still cases
+        # keep ("one clear subject … One object, centered, plain
+        # background") contradicts it word for word — its "plain
+        # background" even stands in front of the ask's own specified
+        # magenta ground — and the still negative the kind used to
+        # carry negates "extra subject" and "collage" against the very
+        # arrangement the positive asks for (issue #625, the smoke
+        # prompt audit — the #572 family #596 fixed for edits, #623
+        # for the texture kinds). So this ask travels alone too: the
+        # prompt stands as written, and the kind carries no negative
+        # of its own (see _KIND_ASK above), so the still negative —
+        # which stays the still kind's alone — no longer rides along.
+        # Declared here, in the definition, so the changed composition
+        # stales the two multi-ref cases once and they re-run under it.
+        run["solo"] = True
+    if w["id"] in SD_REFERENCE_STILLS:
+        # A reference-steered still's ask names its picture's whole
+        # content — four separate shapes on a green ground, taken from
+        # the reference — so the still-life lock contradicts it the
+        # same way it contradicted the edit and texture asks above:
+        # "one clear subject … One object, centered, plain background"
+        # in front of "a red square, a blue circle, a yellow triangle
+        # and a purple rectangle" tells the model to centre one object
+        # where the ask puts four shapes on a ground that is not the
+        # lock's plain one (issue #626, the smoke prompt audit — the
+        # #572 family). The ask travels alone, the way the edit asks
+        # do; the negative it carries is its own (SD_REFERENCE_NEGATIVE,
+        # above), the still's list with the entries that negate a
+        # four-shape arrangement removed. The canonical still cases
+        # keep the lock — one clear subject is their point. Declared
+        # here, in the definition, so the changed composition stales
+        # the three cases once and they re-run under it.
         run["solo"] = True
     # The skip is not part of the fingerprint: it is scheduling state (whether
     # the case runs, and why not), not part of what the case tests — the rest

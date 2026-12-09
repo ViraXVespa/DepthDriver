@@ -5,10 +5,10 @@ medium reaches it as a picture this module draws of the result — never as
 a claim that the picture is the result:
 
 - A mesh becomes clay renders: the body drawn in plain grey clay from
-  four sides (front, left, back, above), flat-shaded from its own
-  geometry. Shape is what they show; texture, colour and surface detail
-  are not in them and the review is told so (the case scenarios in
-  cases.py carry the words).
+  the front three-quarter and from four sides (front, left, back,
+  above), flat-shaded from its own geometry. Shape is what they show;
+  texture, colour and surface detail are not in them and the review is
+  told so (the case scenarios in cases.py carry the words).
 - A video becomes sampled frames, picked by the frame-diff sampler
   below: sequential frames are compared against the last kept frame and
   near-duplicates dropped (a frame that shows nothing new carries no
@@ -49,18 +49,28 @@ from PIL import Image, ImageDraw, ImageFont
 
 # ---- a mesh, drawn in clay -------------------------------------------------------------
 
-# The four sides a mesh is drawn from: (caption words, direction from the
-# body to the viewer, world-up hint for that view). glTF bodies stand on
-# Y and face +Z; the top view's hint keeps the body's front pointing up
-# the picture.
+# The drawings a mesh is judged from: (caption words, direction from
+# the body to the viewer, world-up hint for that view). The front
+# three-quarter comes first — one drawing a reviewer can take in as a
+# whole body before the four flat sides corroborate it (issue #709:
+# judged from the flat sides alone, the reviewer read the four panels
+# as four separate results and faulted single views for what their
+# side cannot show). glTF bodies stand on Y and face +Z; the top
+# view's hint keeps the body's front pointing up the picture.
 _VIEWS = (
+    ("the mesh from the front three-quarter", (0.65, 0.5, 1.0), (0.0, 1.0, 0.0)),
     ("the mesh from the front", (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)),
     ("the mesh from the left", (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
     ("the mesh from the back", (0.0, 0.0, -1.0), (0.0, 1.0, 0.0)),
     ("the mesh from above", (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
 )
 
-_CLAY_SIZE = 512
+# The clay drawings are made at 768 and the review sheet keeps them
+# at that size (review.py passes the matching cell for mesh sheets):
+# at 512 the thin structures a side view is made of — a leg in
+# profile, an arm lying along the torso — reached the reviewer a few
+# pixels wide and read as paper-thin or merged (issue #709).
+_CLAY_SIZE = 768
 _CLAY_BG = (238, 238, 238)
 
 
@@ -112,10 +122,11 @@ def _clay_render(points: np.ndarray, faces: np.ndarray, to_viewer: np.ndarray,
 
 
 def mesh_views(path: Path, out_dir: Path) -> list[tuple[Path, str]]:
-    """Draw a kept mesh (.glb) in clay from four sides; returns
-    (file, caption words) pairs. A mesh that does not load renders
-    nothing — its machine judge has already failed it on exactly that,
-    so the review step simply has nothing to show."""
+    """Draw a kept mesh (.glb) in clay — a front three-quarter first,
+    then the four sides; returns (file, caption words) pairs. A mesh
+    that does not load renders nothing — its machine judge has already
+    failed it on exactly that, so the review step simply has nothing
+    to show."""
     from depthdriver.mesh import glb
 
     try:

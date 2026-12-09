@@ -727,7 +727,7 @@ actions:
     data:
       look: A rectangular wooden panel with carved corners and a small brass name plate.
   # The biome's art step carries no Look — its recipe asks for one
-  # seamless material — so the case pins the step's required tiles
+  # seamless texture — so the case pins the step's required tiles
   # field to the floor tile, the material the run makes, instead of
   # leaving the field to the walk's sample fill.
   - action: generate
