@@ -2489,14 +2489,18 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             edit.locator("textarea[data-field^='group-note-']").fill(
                 "Both corners are clipped the same way.")
             edit.locator("button", has_text="Leave it on all 2").click()
+            # The words land member by member (each is its own note
+            # write), so the wait is for the note on BOTH members —
+            # reading the second member from the snapshot that first
+            # shows the first member's note races the writes.
             edit_label = None
             for _ in range(24):
                 rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                notes_b = rows["workflow:qwen-int8-edit"]["notes"]
-                hit = [n for n in notes_b
-                       if n["text"].startswith("Both corners are clipped the same way.")]
-                if hit:
-                    edit_label = hit[0]["text"]
+                hits = {cid: [n for n in rows[cid]["notes"]
+                              if n["text"].startswith("Both corners are clipped the same way.")]
+                        for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")}
+                if all(hits.values()):
+                    edit_label = hits["workflow:qwen-int8-edit"][0]["text"]
                     break
                 pg.wait_for_timeout(250)
             assert edit_label and "Left for the whole group:" in edit_label, edit_label
@@ -2537,9 +2541,12 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             # queue on their own review records.
             edit = open_group("2 cases")
             edit.locator("button", has_text="Mark the group reviewed").click()
+            # Member by member again: the wait is for BOTH members'
+            # review records, not the first one's.
             for _ in range(24):
                 rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
-                if rows["workflow:qwen-int8-edit"]["review"] is not None:
+                if all(rows[cid]["review"] is not None
+                       for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit")):
                     break
                 pg.wait_for_timeout(250)
             for cid in ("workflow:qwen-int8-edit", "workflow:klein-base-4b-edit"):
