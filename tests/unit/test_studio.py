@@ -4985,6 +4985,26 @@ class SmokeNotes(unittest.TestCase):
         _, data = self.api.handle("GET", "/api/studio/smoke", {})
         self.assertEqual(data["flagged"], 0)
 
+    def test_add_without_by_signs_from_a_bom_host_file(self):
+        # #579, the live failure: the laptop's host file carried a UTF-8
+        # byte-order mark (an outside editor wrote it), and a flagged note
+        # saved without an explicit `by` reads the name from that file.
+        # Before the fix the save raised "Invalid statement (at line 1,
+        # column 1)" — tomllib rejecting the mark — and the note was lost.
+        host_file = Path(self.td) / "host.toml"
+        host_file.write_bytes(b'\xef\xbb\xbf[me]\nname = "Vira"\n')
+        with mock.patch.dict(os.environ, {"DD_HOST_FILE": str(host_file)}):
+            api = make_api(load_game(self.root), False)
+            status, data = self._add(api=api, text="The shapes moved.",
+                                     flagged=True)
+        self.assertEqual(status, 200, data)
+        self.assertTrue(data["note"]["flagged"])
+        self.assertEqual(data["note"]["by"], "Vira")
+        from depthdriver.smoke import notes as notes_mod
+
+        saved = notes_mod.for_case(notes_mod.load(self.notes_file), self.CASE)
+        self.assertEqual([n["id"] for n in saved], [data["note"]["id"]])
+
     def test_one_tap_flag_through_the_api_needs_no_words(self):
         # The row's Flag button posts exactly this (#491): no text, the
         # flag set. The store must accept it — a flag is an act, not a
