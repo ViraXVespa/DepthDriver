@@ -1967,6 +1967,29 @@ class Backend:
             raise ApiError(400, "exclude_streams names no streams")
         return names
 
+    def _ref_pick(self, args: dict) -> tuple[list[str], list[str]]:
+        """The per-request reference pick a job's args carry (`pick_refs`:
+        pool entries the user chose for this run, leading its references;
+        `drop_refs`: refs the user left out of this run), each a list of
+        names in the user's order, or [] when the job names none. The pick
+        is spent with the run — the pool and the defaults underneath are
+        untouched (issue #766, design Job 7). A malformed ask refuses in
+        plain words, like the stream exclusion beside it."""
+        out: list[list[str]] = []
+        for key in ("pick_refs", "drop_refs"):
+            raw = (args or {}).get(key)
+            if raw is None or raw == "" or raw == []:
+                out.append([])
+                continue
+            if isinstance(raw, str):
+                names = [part.strip() for part in raw.split(",")]
+            elif isinstance(raw, (list, tuple)):
+                names = [str(part).strip() for part in raw]
+            else:
+                raise ApiError(400, f"{key} must be a list of reference names")
+            out.append([name for name in names if name])
+        return out[0], out[1]
+
     def _load_for_run(self, subject_id: str, exclude: list[str]) -> dict:
         """The record a generation run reads: whole, or — when the job leaves
         streams out — the projection (see data.project_record), so the fields
@@ -2223,7 +2246,9 @@ class Backend:
         own = bool(str(args.get("prompt") or "").strip() or str(args.get("negative") or "").strip())
         return prompt, negative, own
 
-    def run_plan(self, subject_id: str, step: str, cmd: str) -> dict:
+    def run_plan(self, subject_id: str, step: str, cmd: str,
+                 pick: list[str] | None = None, drop: list[str] | None = None,
+                 working: int = 0) -> dict:
         """The resolved run record for the pre-flight card (design §7.4): the
         setup a run of this action on this step would actually use — the
         workflow the driver's own choose() picks (a recipe may name its own
@@ -2231,7 +2256,17 @@ class Backend:
         declares, with the step's saved settings overriding per side. A pure
         read: nothing is queued and nothing is written. When no workflow can
         be chosen (not set up yet, no pick for the kind), the plan is null
-        and the card falls back to the registry's words."""
+        and the card falls back to the registry's words.
+
+        The plan also carries the run's reference assembly (issue #766):
+        what a run would be fed from the subject's pool and the style lock,
+        and who chose each ref — computed by the same `assemble_refs` the
+        driver's plan() runs, over the pick and drop the card sends, so the
+        card cannot promise what the run will not do. `working` is how many
+        of the workflow's picture slots the run's own pictures take (a
+        variant's source picture is one); the assembly's room is what is
+        left. A pick the assembly refuses is carried as the refs' `error`,
+        in the assembly's own plain words, for the card to show."""
         from depthdriver.drivers import run as runner
 
         doc = self._load(subject_id)
@@ -2247,8 +2282,60 @@ class Backend:
         settings = self.overrides_for(subject_id, step).get("settings") or {}
         width = settings.get("width") or (size[0] if size else None)
         height = settings.get("height") or (size[1] if size else None)
-        return {"plan": {"setup": w["label"], "model": (w.get("models") or {}).get("plain", ""),
-                         "workflow": w["id"], "width": width, "height": height}}
+        plan = {"setup": w["label"], "model": (w.get("models") or {}).get("plain", ""),
+                "workflow": w["id"], "width": width, "height": height,
+                "refs": self._run_refs(doc, step, w, pick or [], drop or [], working)}
+        return {"plan": plan}
+
+    def _run_refs(self, doc: dict, step: str, w: dict,
+                  pick: list[str], drop: list[str], working: int) -> dict | None:
+        """The reference assembly a run of the chosen workflow would be fed,
+        for the pre-flight card's refs line: the fed refs with who chose
+        each, the refs selected but not fed, and the subject's pool (so the
+        card can offer the rest for this run). None when the workflow takes
+        no reference pictures at all. The style layer is composed the way
+        plan() composes it; a composition that refuses (a tag name with no
+        pool behind it) lends no style refs here — the run itself will say
+        so in its own words when it is planned."""
+        from depthdriver import shared
+        from depthdriver.comfy import workflows as W
+        from depthdriver.data.refs import assemble_refs, run_pool
+        from depthdriver.style import compose as compose_mod
+        from depthdriver.style.compose import PICTURE_KINDS
+
+        if w["kind"] not in PICTURE_KINDS:
+            return None
+        try:
+            ui = W.load(shared("workflows") / w["file"])
+            slots = len(W.picture_slots(ui))
+        except Exception:
+            return None
+        fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
+        try:
+            style_paths = [Path(r) for r in compose_mod.compose(
+                self.game, doc["type"], step, kind=w["kind"], fields=fields)["refs"]
+                if Path(r).is_file()]
+        except Exception:
+            style_paths = []
+        try:
+            pool = run_pool(self.store, doc["type"], doc["id"])
+        except ValueError:
+            pool = []
+        shown_pool = [{"path": e["path"], "name": e["name"], "family": e["family"],
+                       "slot": e["slot"], "source": e["source"], "exists": e["exists"]}
+                      for e in pool]
+        try:
+            assembly = assemble_refs(self.store, doc["type"], doc["id"], style_paths,
+                                     pick=pick, drop=drop,
+                                     room=max(0, slots - working),
+                                     refuse_overflow=not working)
+        except ValueError as exc:
+            return {"error": str(exc), "pool": shown_pool, "slots": slots}
+        keep = ("path", "name", "chose", "family", "slot")
+        return {"fed": [{k: e[k] for k in keep} for e in assembly["fed"]],
+                "dropped": [{k: e[k] for k in keep} for e in assembly["dropped"]],
+                "warnings": assembly["warnings"],
+                "pool": shown_pool, "slots": slots}
 
     def compile_chain(self, subject_id: str) -> dict:
         """S2's other half: the subject's chain as ONE ComfyUI workflow.
@@ -3217,6 +3304,7 @@ class Backend:
         from depthdriver.drivers import run as runner
 
         exclude = self._exclude_streams(args)
+        pick, drop = self._ref_pick(args)
         doc = self._load_for_run(subject_id, exclude)
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
@@ -3295,6 +3383,7 @@ class Backend:
                                   prompt=run_prompt or panel_words or None, negative=run_negative, size=size,
                                   settings=over.get("settings"), store=self.store,
                                   exclude_streams=exclude or None,
+                                  pick=pick or None, drop=drop or None,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
                 raise Cancelled() from None
@@ -3434,6 +3523,15 @@ class Backend:
             # The ablation's name, beside the prompt: a made thing whose run
             # left streams out of its subject says so on its own record.
             entry["streams_excluded"] = list(plan.streams_excluded)
+        if getattr(plan, "refs_used", None):
+            # What the run was fed, and who chose each ref (issue #766):
+            # when a picture comes out wrong, the first diagnostic question
+            # — was it even shown the right refs? — is answered here, not
+            # from memory. Refs selected but not fed (the slots ran out)
+            # stand beside them as dropped, never silently absent.
+            entry["refs"] = [dict(r) for r in plan.refs_used]
+        if getattr(plan, "refs_dropped", None):
+            entry["refs_dropped"] = [dict(r) for r in plan.refs_dropped]
         if note:
             entry["note"] = note
         if words:
@@ -3656,6 +3754,10 @@ class Backend:
                     "settings": {k: v for k, v in plan.used.items() if k != "seed"}}
             if plan.streams_excluded:
                 used["streams_excluded"] = list(plan.streams_excluded)
+            if plan.refs_used:
+                used["refs"] = [dict(r) for r in plan.refs_used]
+            if plan.refs_dropped:
+                used["refs_dropped"] = [dict(r) for r in plan.refs_dropped]
             if best is None or check["iou"] > best[1]["iou"]:
                 if best is not None:
                     best[0].unlink(missing_ok=True)  # the worse drawing is discarded, never kept or warped
