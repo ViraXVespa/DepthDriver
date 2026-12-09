@@ -2173,15 +2173,26 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert band_cases("reviewed") == ["workflow:guide-redraw"], band_cases("reviewed")
             reviewed_band = pg.locator('details.smoke-band[data-group="queue:reviewed"]')
             assert reviewed_band.evaluate("d => d.open") is False, "the Reviewed pool starts open"
+            # The face carries the case's current state only (issue
+            # #661): one badge — Failed — and no history on it. The
+            # proof itself is said once, in the record, behind its
+            # fold: open the fold and read it there.
+            band_open("reviewed")
+            crow = pg.locator('.smoke-row[data-case="workflow:guide-redraw"]')
+            crow_head = crow.locator(".smoke-head").inner_text().lower()
+            assert "proven by the checks" not in crow_head, crow_head
+            crow_badges = crow.locator(".smoke-head .badge")
+            assert crow_badges.count() == 1, crow_badges.all_inner_texts()
+            assert "failed" in crow_badges.first.inner_text().lower()
             crow_text = ""
             for _ in range(8):
-                band_open("reviewed")
-                crow_text = pg.locator(
-                    '.smoke-row[data-case="workflow:guide-redraw"]').inner_text()
-                if "proven by the checks" in crow_text.lower():
+                crow.evaluate("el => el.querySelectorAll('details.smoke-member')"
+                              ".forEach(d => { d.open = true; })")
+                crow_text = crow.inner_text()
+                if "checks proved this failure" in crow_text.lower():
                     break
                 pg.wait_for_timeout(250)
-            assert "proven by the checks" in crow_text.lower(), crow_text
+            assert "checks proved this failure" in crow_text.lower(), crow_text
 
             # The node stands in the page: one at a time, the head
             # of the queue standing on the judging surface — there
@@ -2484,16 +2495,25 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert "Reviewing · 1 to go" in pg.locator(".smoke-review-head").inner_text()
             assert set(band_cases("reviewed")) == {"workflow:guide-redraw", other}, \
                 band_cases("reviewed")
+            # The reviewed case's face likewise carries its current
+            # state only (issue #661) — no Reviewed badge stacked on
+            # it; that it has had a person's eyes is said in its
+            # record, behind the fold.
+            orow = pg.locator(
+                f'details.smoke-band[data-group="queue:reviewed"] '
+                f'.smoke-row[data-case="{other}"]')
             orow_text = ""
             for _ in range(8):
                 band_open("reviewed")
-                orow_text = pg.locator(
-                    f'details.smoke-band[data-group="queue:reviewed"] '
-                    f'.smoke-row[data-case="{other}"]').inner_text()
-                if "reviewed" in orow_text.lower():
+                orow.evaluate("el => el.querySelectorAll('details.smoke-member')"
+                              ".forEach(d => { d.open = true; })")
+                orow_text = orow.inner_text()
+                if "person's eyes" in orow_text.lower():
                     break
                 pg.wait_for_timeout(250)
-            assert "reviewed" in orow_text.lower(), orow_text
+            assert "person's eyes" in orow_text.lower(), orow_text
+            assert orow.locator(".smoke-head .badge").count() == 1, \
+                orow.locator(".smoke-head").inner_text()
             pg.screenshot(path=str(shots / "57-smoke-review-queue.png"), full_page=True)
             pg.goto(base + "/")
             pg.wait_for_selector("a.start-row")
@@ -3050,6 +3070,172 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke review queue: a stale case waits for its run, not a review; the fresh run that still flags queues it", smoke_review_stale_waits)
 
+    def smoke_browse_passed_and_find():
+        # The non-review flow (issues #655, #661, and the audit's
+        # J3): the passed cases are viewable — the verdict line's
+        # passing clause is itself the door, and the single-category
+        # browse stands with its method folds open — a case's face
+        # carries its current state as its one badge, and the
+        # browse view's find narrows the catalogue to a case whose
+        # method the reader does not know. Seeded like the status
+        # step: two passes in two methods, one plain failure, and
+        # one pass the VL review failed (its face used to stack
+        # three badges; it now carries one, with the review as its
+        # qualifier).
+        import datetime
+
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import notes as smoke_notes
+
+        all_cases = {c.id: c for c in smoke_cases.derive_cases()}
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-browse-"))
+        ledger_file = td / "smoke.json"
+        now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+        def entry(case, verdict="pass", review=None):
+            e = {"at": now, "by": None, "machine": "e2e", "profile": "16gb",
+                 "verdict": verdict, "seconds": 9.0, "vram_mib": 8000,
+                 "fingerprint": case.fingerprint,
+                 "measurements": {"saturation": 0.8}, "problems": [], "notProven": [],
+                 "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                             "size": [512, 512],
+                             "workflow": case.workflows[0] if case.workflows else None,
+                             "models": [], "settings": {}},
+                 "artifacts": []}
+            if review is not None:
+                e["review"] = review
+            return e
+
+        a = all_cases["workflow:klein-base-4b"]       # a still pass
+        b = all_cases["workflow:qwen-int8-edit"]      # an edit pass
+        c = all_cases["workflow:guide-redraw"]        # a plain failure
+        d = next(case for cid, case in sorted(all_cases.items())
+                 if cid.startswith("workflow:") and cid not in
+                 ("workflow:klein-base-4b", "workflow:qwen-int8-edit",
+                  "workflow:guide-redraw") and case.workflows)
+        entry_d = entry(d, review={
+            "at": now, "fingerprint": d.fingerprint,
+            "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf", "outcome": "fail",
+            "answers": {"performed": True, "looks_correct": False, "clear": True},
+            "explanation": "The result is not what was asked for."})
+        ledger_file.write_text(json.dumps({"schema": "dd.smoke/1", "cases": {
+            a.id: entry(a), b.id: entry(b), c.id: entry(c, "fail"), d.id: entry_d}}),
+            encoding="utf-8")
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, d.id,
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry_d)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            data = r.api("/smoke")[1]
+            rows = {row["case"]: row for row in data["workflows"]}
+            all_rows = (data["workflows"] + data["actions"]
+                        + (data.get("territory") or []) + (data.get("ops") or []))
+
+            def bucket(rw):
+                # The one bucketing, mirrored (smoke_categories.js):
+                # a failure first, then staleness, then a flag or a
+                # VL review asking for eyes, then the rest.
+                e = rw.get("entry") or {}
+                review = e.get("review") or {}
+                if rw["state"] == "fail":
+                    return "failed"
+                if rw["state"] == "stale":
+                    return "stale"
+                if (rw.get("flagged") or 0) > 0 or rw["state"] == "unjudged" or (
+                        rw.get("entry_current") and review.get("outcome") in ("fail", "unparseable")):
+                    return "look"
+                if rw["state"] in ("pass", "workflow-only"):
+                    return "passed"
+                if rw["state"] == "skipped":
+                    return "skipped"
+                if rw["state"] in ("missing", "not-wired"):
+                    return "cantrun"
+                return "notrun"
+
+            passed_rows = [rw for rw in all_rows if bucket(rw) == "passed"]
+            assert {a.id, b.id} <= {rw["case"] for rw in passed_rows}, \
+                [rw["case"] for rw in passed_rows]
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            verdict = pg.locator(".smoke-verdict").inner_text()
+            # The failure is machine-proven (it stands in Reviewed);
+            # only the VL-failed pass needs eyes.
+            assert "1 need your eyes" in verdict, verdict
+            assert pg.locator(".smoke-verdict-link").inner_text() == \
+                f"{len(passed_rows)} of {len(all_rows)} passing", verdict
+
+            # The VL-failed pass stands in the review node: stand on
+            # it through the queue browser and read its face — one
+            # badge (its current state, Needs a look) and the review
+            # as its qualifier, not a stack of three badges.
+            browser = pg.locator("details.smoke-review-browser")
+            browser.locator(":scope > summary").click()
+            jump = pg.locator(".smoke-review-jump", has_text=rows[d.id]["label"])
+            jump.click()
+            item = pg.locator(".smoke-review-item")
+            for _ in range(24):
+                if item.get_attribute("data-case") == d.id:
+                    break
+                pg.wait_for_timeout(250)
+            assert item.get_attribute("data-case") == d.id
+            head = item.locator(".smoke-head")
+            head_badges = head.locator(".badge")
+            assert head_badges.count() == 1, head_badges.all_inner_texts()
+            assert "needs a look" in head_badges.first.inner_text().lower()
+            assert "vl review: needs a look" in head.inner_text().lower(), \
+                head.inner_text()
+
+            # The verdict's passing clause is the door (issue #655):
+            # tapping it stands the browse view on the passed cases,
+            # their method folds open, both faces on show.
+            pg.locator(".smoke-verdict-link").click()
+            pg.wait_for_selector(".smoke-browse-head")
+            head_text = pg.locator(".smoke-browse-head").inner_text()
+            assert "Passed" in head_text, head_text
+            folds = pg.locator("details.verify-group")
+            assert folds.count() >= 1, "the passed browse stands no method folds"
+            for i in range(folds.count()):
+                assert folds.nth(i).evaluate("d => d.open"), \
+                    "a single-category browse fold stands shut"
+            a_row = pg.locator(f'.smoke-row[data-case="{a.id}"]')
+            assert a_row.locator(".smoke-head .badge").count() == 1
+            assert "passed" in a_row.locator(".smoke-head .badge").first.inner_text().lower()
+            pg.screenshot(path=str(shots / "62-smoke-browse-passed.png"), full_page=True)
+
+            # The find (the audit's J3): typing the other pass's
+            # model narrows the catalogue to it alone, the count on
+            # the control says so, and Clear restores the set.
+            n = len(passed_rows)
+            find = pg.locator('[data-field="smoke-find"]')
+            find.fill("qwen")
+            for _ in range(24):
+                if pg.locator(".smoke-find-count").inner_text() == f"1 of {n}":
+                    break
+                pg.wait_for_timeout(250)
+            assert pg.locator(".smoke-find-count").inner_text() == f"1 of {n}", \
+                pg.locator(".smoke-find-count").inner_text()
+            assert pg.locator(f'.smoke-row[data-case="{b.id}"]').count() == 1
+            assert pg.locator(f'.smoke-row[data-case="{a.id}"]').count() == 0
+            pg.locator(".smoke-browse-head button", has_text="Clear").click()
+            for _ in range(24):
+                if pg.locator(".smoke-find-count").inner_text() == f"{n} of {n}":
+                    break
+                pg.wait_for_timeout(250)
+            assert pg.locator(f'.smoke-row[data-case="{a.id}"]').count() == 1
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke browse: passed viewable from the verdict, one badge per face, the find narrows the catalogue", smoke_browse_passed_and_find)
+
     def smoke_status_states():
         # The one-glance status (issue #581), in real mode, derived
         # from the watch's own record beside this step's ledger: owed
@@ -3099,6 +3285,15 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert "blocked" in pg.locator(".smoke-status-word").inner_text().lower()
             notice = pg.locator(".smoke-blocked").inner_text()
             assert "dd smoke --watch" in notice, notice
+            # One name names one number (issue #662): the status
+            # sentence spends the watcher's owed count in its own
+            # words — "owed a run" — and never in the verdict
+            # line's "still to run", which names the partition's
+            # smaller subset on the same screen.
+            status_line = pg.locator(".smoke-status-line").inner_text()
+            assert "owed a run" in status_line, status_line
+            assert "still to run" not in status_line, status_line
+            assert "still to run" in pg.locator(".smoke-verdict").inner_text()
             pg.screenshot(path=str(shots / "58-smoke-status-blocked.png"), full_page=True)
 
             write_lock({"kind": "running", "case": one.id, "label": one.label, "since": now})
@@ -3111,7 +3306,10 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             write_lock({"kind": "waiting", "since": now})
             pg.reload()
             pg.wait_for_selector('.smoke-status[data-status="waiting"]')
-            assert "waiting for a quiet moment" in pg.locator(".smoke-status-line").inner_text()
+            waiting_line = pg.locator(".smoke-status-line").inner_text()
+            assert "waiting for a quiet moment" in waiting_line, waiting_line
+            assert "owed a run" in waiting_line, waiting_line
+            assert "still to run" not in waiting_line, waiting_line
 
             write_ledger({c.id: entry(c) for c in all_cases if not c.skip})
             pg.reload()
