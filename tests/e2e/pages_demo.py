@@ -46,8 +46,8 @@ TECH = re.compile(r"\.png\b|\.glb\b|\.json\b|\bwip/|\bhard\b|\bsoft\b|\bnot_wire
 # leaked list still trips on the ids around them.
 from depthdriver.core import catalog, chain  # noqa: E402
 
-_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "pixel", "preview",
-                   "proportion", "reference", "review", "smooth", "sound", "tile", "tune", "variant", "wang"}
+_PLAIN_ID_WORDS = {"body", "edit", "export", "frame", "generate", "icon", "mesh", "outline", "pixel", "preview",
+                   "proportion", "reference", "review", "rig", "sheet", "smooth", "sound", "tile", "tune", "variant", "wang"}
 _ID_WORDS = sorted((set(catalog.actions()) | set(chain.kinds())) - _PLAIN_ID_WORDS)
 TECH_IDS = re.compile(r"\b(" + "|".join(re.escape(w) for w in _ID_WORDS) + r")\b")
 
@@ -88,9 +88,18 @@ class Run:
 
     def check(self, pg, name: str) -> None:
         pg.wait_for_timeout(250)
-        plain = pg.evaluate("""() => { const v = document.querySelector('#view').cloneNode(true);
+        # The pruned clone is attached off-screen before its innerText is
+        # read: a detached clone has no layout, so its innerText glues
+        # block neighbours together and \\b-bounded tech words (null,
+        # .png at an edge) slip past the scan (#529).
+        plain = pg.evaluate("""() => { const src = document.querySelector('#view');
+            const v = src.cloneNode(true);
             v.querySelectorAll('details.details, details.card.details').forEach(d => d.remove());
-            const s = document.querySelector('#sheet'); return [v.innerText, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
+            v.style.cssText = 'position:absolute; left:-99999px; top:0; opacity:0; pointer-events:none; width:' + src.clientWidth + 'px;';
+            document.body.appendChild(v);
+            const t = v.innerText;
+            v.remove();
+            const s = document.querySelector('#sheet'); return [t, s.hidden ? '' : s.innerText, document.querySelector('#title').innerText].join('\\n'); }""")
         bad = TECH.findall(plain)
         if bad:
             raise AssertionError(f"technical words on {name}: {sorted(set(bad))}")
@@ -213,7 +222,10 @@ def main() -> int:
                 # handed — and the rendered verdict line, chip counts,
                 # bar segments and queue bands must match them exactly.
                 payload = json.loads((out / "demo-data.json").read_text())["smoke"]
-                rows = payload["workflows"] + payload["actions"] + payload.get("territory", [])
+                # The whole population the page counts: op cases joined it
+                # with #490 — leaving them out here made the test expect a
+                # smaller denominator than the page's (correct) one.
+                rows = payload["workflows"] + payload["actions"] + payload.get("territory", []) + payload.get("ops", [])
 
                 def bucket(rw) -> str:
                     e = rw.get("entry")
