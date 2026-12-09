@@ -196,6 +196,11 @@ mostly prose in `design/`.
 - A subject's step changes are data too: `dd data set <type>/<id> chain.edits '<json list>'` replaces the
   subject's chain edits (the same list the studio's steps editor writes), checked against the chain before
   anything is written; `dd check` sweeps every subject's edits and names the ones that no longer fit.
+- A step's own data is writable too: `dd data set <type>/<id> sections.<step>.<field> <value>` sets one
+  field of the record's section for that step (the dialog step's lines, the animation step's clips),
+  checked against the field the step declares with the same validation a facet field goes through;
+  anything that does not fit is refused in plain words and nothing is written. The MCP `set` tool takes
+  the same path.
 - **Tuning has to be a few calls** (question 13). Anything an agent may need to tune, stats and drop tables above
   all, is editable with one or two commands: for example `dd data set enemy/wolf stats.hp 40`, `dd data link
   enemy/wolf drops item/wolf-pelt --chance 0.3`, and a bulk form that applies one change to everything matching a

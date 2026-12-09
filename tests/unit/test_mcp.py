@@ -213,6 +213,21 @@ class McpCase(unittest.TestCase):
                                  "target": "coin/gold"}, write=True)
         self.assertIn({"rel": "carries", "id": "gold"}, doc["links"])
 
+    def test_set_section_field(self):
+        doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
+                                "value": ["idle", "jump"]}, write=True)
+        self.assertEqual(doc["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
+        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.nope.clips",
+                                "value": []}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("has no step 'nope'", got["text"])
+        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
+                                "value": ["fly"]}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("is not in idle, walk, jump", got["text"])
+        self.assertEqual(self.store.load("hero")["sections"]["animation"]["data"]["clips"],
+                         ["idle", "jump"], "a refused set writes nothing")
+
     def test_upload_lore_and_tag_pool(self):
         doc = self.call("upload_lore", {"filename": "fall.md", "text": "# The Fall\n\nAsh covered the city."}, write=True)
         self.assertEqual((doc["type"], doc["id"], doc["name"]), ("lore", "the-fall", "The Fall"))
