@@ -3151,6 +3151,106 @@ class NotesTests(unittest.TestCase):
         self.assertIsNotNone(notes_mod.skip_of(doc, "workflow:sdxl", None))
         self.assertIsNone(notes_mod.skip_of(doc, "workflow:sdxl", self.entry))
 
+    def test_known_issue_records_roundtrip(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, self.entry))
+        record = notes_mod.attach_issue(doc, self.case.id, 607,
+                                        title="Proportion measurer degenerates",
+                                        by="Vira", entry=self.entry)
+        self.assertEqual(record["run"], {"at": self.entry["at"],
+                                         "fingerprint": self.case.fingerprint,
+                                         "verdict": "pass"})
+        self.assertEqual([i["number"] for i in record["issues"]], [607])
+        self.assertEqual(record["issues"][0]["by"], "Vira")
+        self.assertIsNone(record["parked"])
+        # A second attach joins the same record; re-attaching a number
+        # already there only fills in its title.
+        notes_mod.attach_issue(doc, self.case.id, "608", by="Vira", entry=self.entry)
+        record = notes_mod.attach_issue(doc, self.case.id, "#608",
+                                        title="Masked-edit mask does not hold",
+                                        entry=self.entry)
+        self.assertEqual([i["number"] for i in record["issues"]], [607, 608])
+        self.assertEqual(record["issues"][1]["title"], "Masked-edit mask does not hold")
+        # Park, un-park, park again: the park is a stamp, the issues stay.
+        record = notes_mod.park_known(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(record["parked"]["by"], "Vira")
+        record = notes_mod.unpark_known(doc, self.case.id, entry=self.entry)
+        self.assertIsNone(record["parked"])
+        notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        record = notes_mod.known_of(doc, self.case.id, self.entry)
+        self.assertEqual([i["number"] for i in record["issues"]], [607, 608])
+        self.assertIsNotNone(record["parked"])
+        # Detaching one issue keeps the record and the park; detaching
+        # the last removes the record whole — the case is a queue case.
+        record = notes_mod.detach_issue(doc, self.case.id, 607)
+        self.assertEqual([i["number"] for i in record["issues"]], [608])
+        self.assertIsNotNone(record["parked"])
+        self.assertIsNone(notes_mod.detach_issue(doc, self.case.id, 608))
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, self.entry))
+        self.assertEqual(doc["known"], {})
+
+    def test_known_issue_refusals(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        # Parking takes an attached issue first.
+        with self.assertRaises(ValueError):
+            notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        # Un-parking takes a park; detaching takes an attachment.
+        with self.assertRaises(ValueError):
+            notes_mod.unpark_known(doc, self.case.id, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.detach_issue(doc, self.case.id, 607)
+        # An issue is its number: anything else is refused in plain words.
+        for bad in ("", "abc", "12.5", 0, -3, None, True):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                notes_mod.attach_issue(doc, self.case.id, bad, entry=self.entry)
+        notes_mod.attach_issue(doc, self.case.id, 607, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.detach_issue(doc, self.case.id, 608)
+        # A reviewed case has left the queue: parking it is refused,
+        # like skipping it is.
+        notes_mod.record_review(doc, self.case.id, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.park_known(doc, self.case.id, entry=self.entry)
+
+    def test_known_issue_speaks_only_about_its_run(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        notes_mod.attach_issue(doc, self.case.id, 607, entry=self.entry)
+        notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        later = {**self.entry, "at": "2026-12-08T00:00:00-06:00"}
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, later))
+        # Attaching against the new run starts a fresh record for it:
+        # the old run's issues and park do not speak for the new result.
+        record = notes_mod.attach_issue(doc, self.case.id, 622, entry=later)
+        self.assertEqual([i["number"] for i in record["issues"]], [622])
+        self.assertIsNone(record["parked"])
+        self.assertEqual(notes_mod.known_of(doc, self.case.id, later), record)
+
+    def test_coverage_carries_the_known_record(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                        "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": [], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["known"])
+        notes_mod.attach_issue(notes_doc, self.case.id, 607, entry=self.entry)
+        notes_mod.park_known(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertEqual([i["number"] for i in row["known"]["issues"]], [607])
+        self.assertIsNotNone(row["known"]["parked"])
+
     def test_coverage_carries_the_queue_facts_and_the_proof_boundary(self):
         from depthdriver.smoke import notes as notes_mod
 
