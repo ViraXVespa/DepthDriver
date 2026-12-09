@@ -26,6 +26,13 @@ The rules it lives by:
 - **One watch per machine.** A lock file beside the ledger names the
   holder's pid; a second watch refuses in plain words. A lock whose pid
   is gone is stale and is taken over.
+- **It says what it is doing.** The holder keeps the lock file current
+  with its activity — the case it is running or reviewing, or that it
+  is waiting — so a reader of the lock (the studio's Smoke page, via
+  `status()` below) can name the watch's present work instead of
+  guessing from the ledger's last finished entry. The record is a
+  state, not a log: only transitions are written, and a case in flight
+  keeps the moment it started.
 - **Clean stops.** SIGINT/SIGTERM set the stop flag: the case in flight
   is interrupted the same way a yield interrupts it, the ledger keeps
   every finished entry (it is written atomically, per case), and the
@@ -257,6 +264,43 @@ class WatchLock:
                 pass
             self.acquired = False
 
+    def note_activity(self, activity: dict) -> None:
+        """Record what the holder is doing now, in the lock itself: the
+        case being run or reviewed ({"kind", "case", "label", "since"}),
+        or {"kind": "waiting", "since"} between cases. The pid and the
+        start time are preserved; the write is atomic (a sibling temp
+        file, replaced over the lock) so a reader never sees a torn
+        record. Only the holder writes — a lock this process does not
+        hold is left alone."""
+        if not self.acquired:
+            return
+        doc = self._holder()
+        doc.update({"pid": os.getpid(), "activity": activity})
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
+        os.replace(tmp, self.path)
+
+
+def status(ledger_file: Path | None = None) -> dict | None:
+    """The live watch's own record, for surfaces that report on it (the
+    studio's Smoke page): the lock document of a watch whose pid is
+    alive — {pid, started, activity?} — or None when no watch is
+    running: no lock, an unreadable lock, or a stale lock whose holder
+    is gone. A watch from before activity recording holds a lock with
+    no "activity"; that absence is itself the truth (a watch is alive,
+    its present work unrecorded), and the caller words it as such."""
+    path = lock_path(ledger_file)
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(doc, dict):
+        return None
+    pid = doc.get("pid")
+    if not isinstance(pid, int) or not _pid_alive(pid):
+        return None
+    return doc
+
 
 # ---- knowing whether our own code is still the checkout's code -------------------------
 
@@ -304,7 +348,7 @@ class Watcher:
                  recheck_seconds: float = DEFAULT_RECHECK_SECONDS,
                  clock=time.monotonic, sleep=time.sleep, progress=print,
                  ledger_file: Path | None = None, scratch_base: Path | None = None,
-                 review_ask=None, stamp=None) -> None:
+                 review_ask=None, stamp=None, activity=None) -> None:
         self.tracked = TrackedClient(client)
         self.idle_seconds = float(idle_seconds)
         self.poll_seconds = float(poll_seconds)
@@ -333,6 +377,12 @@ class Watcher:
         # builds the review driver's own asker.
         self.session_review_failed: set[str] = set()
         self.review_ask = review_ask
+        # The activity seam: a callable the watch tells what it is doing
+        # (see _set_activity). Production passes the lock's
+        # note_activity, so the record rides in the lock file the studio
+        # reads; the tests pass a recorder; None silences it.
+        self.activity = activity
+        self._activity_now: dict | None = None
         # The code-currency probe (see checkout_head): the checkout HEAD
         # the running code belongs to. `stamp` is the tests' seam;
         # production leaves it None and the watch reads git itself.
@@ -345,6 +395,32 @@ class Watcher:
 
     def stop(self) -> None:
         self.stop_event.set()
+
+    def _set_activity(self, kind: str, case=None) -> None:
+        """Record what the watch is doing now, through the activity seam:
+        running or reviewing a named case, or waiting between cases.
+        Only transitions are written — the same work continuing keeps
+        its original `since`, so the record says when this work began,
+        not when it was last re-announced. A failed write is said in the
+        log and never stops the watch: the record is a courtesy to the
+        studio, the cases are the work."""
+        if self.activity is None:
+            return
+        now = self._activity_now
+        if (now is not None and now.get("kind") == kind
+                and now.get("case") == (case.id if case is not None else None)):
+            return
+        record: dict = {"kind": kind, "since": ledger_mod.now_iso()}
+        if case is not None:
+            record["case"] = case.id
+            record["label"] = case.label
+        self._activity_now = record
+        try:
+            self.activity(record)
+        except Exception as exc:
+            self.progress(f"smoke watch: I could not record what I am doing "
+                          f"({type(exc).__name__}: {exc}); the studio cannot "
+                          "show my present work until the record writes again")
 
     # -- is the code this process is running still the checkout's code?
     def _moved_head(self) -> str | None:
@@ -401,6 +477,7 @@ class Watcher:
         session (see __init__), and one the yield interrupted stays
         owed — both are False, and neither is the case's fault."""
         self.progress(f"smoke watch: reviewing {case.id} — {case.label}")
+        self._set_activity("reviewing", case)
         self.guard.begin_case()
         try:
             outcome = review_mod.run_reviews(
@@ -522,6 +599,7 @@ class Watcher:
             # the card back at the re-read below.
             reviews = [] if owed else self.review_owed_cases()
             if not owed and not reviews:
+                self._set_activity("waiting")
                 if self.session_failed:
                     tried = len(self.session_failed)
                     self.progress(f"smoke watch: {tried} case{'s' if tried != 1 else ''} "
@@ -534,6 +612,7 @@ class Watcher:
                     break
                 continue
             if need_gate:
+                self._set_activity("waiting")
                 if not self._wait_for_idle_window(len(owed) + len(reviews)):
                     break
                 need_gate = False
@@ -562,6 +641,7 @@ class Watcher:
             case = owed[0]
             self.progress(f"smoke watch: running {case.id} — {case.label} "
                           f"({len(owed)} owed)")
+            self._set_activity("running", case)
             self.guard.begin_case()
             try:
                 outcome = runner_mod.run_cases([case], client=self.tracked,

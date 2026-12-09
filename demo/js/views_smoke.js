@@ -428,10 +428,15 @@ function aggBar(c) {
     seg(c.passed, "seg-ok"), seg(c.look + c.stale, "seg-warn"), seg(c.failed, "seg-fail"));
 }
 
-// The watcher heartbeat (real mode only): when a case last ran, and
-// how many the watcher still owes. A watcher that owes work and has
-// not run in a long while wears the warning colour — a dead watcher is
-// visible on the page whose numbers depend on it.
+// The watcher heartbeat (real mode only): what the watcher is doing
+// now, in its own record — the case it is running or reviewing at
+// this moment, named in the present tense; that it is waiting, when
+// it is between cases; and, when no live watch is reporting (none
+// running, or one from before activity recording), the freshest true
+// state the ledger holds, worded as it stands. How many cases it
+// still owes rides on every form. A watcher that owes work and has
+// not run in a long while wears the warning colour — a dead or stuck
+// watcher is visible on the page whose numbers depend on it.
 function heartbeat(d, rows, c) {
   if (d.simulated) return null;
   let last = null;
@@ -439,10 +444,32 @@ function heartbeat(d, rows, c) {
     if (r.entry && r.entry.at && (last === null || Date.parse(r.entry.at) > Date.parse(last)))
       last = r.entry.at;
   const longAgo = !last || (Date.now() - Date.parse(last)) > 6 * 3600 * 1000;
-  const text = last
-    ? `Watcher: last case ran ${when(last)} · ${c.queued} queued.`
-    : `Watcher: no case has run yet · ${c.queued} queued.`;
-  return h("p", { class: "small smoke-heartbeat" + (c.queued > 0 && longAgo ? " warn" : " muted") }, text);
+  const act = (d.watcher && d.watcher.activity) || null;
+  let text, warn = false;
+  if (act && (act.kind === "running" || act.kind === "reviewing")) {
+    const row = rows.find((r) => r.case === act.case);
+    const name = row ? row.label : (act.label || act.case || "a case");
+    const verb = act.kind === "running" ? "Running" : "Reviewing";
+    // One case holding the card for hours is a stuck watch, not a
+    // working one: the start time joins the sentence and the line
+    // takes the warning colour, so the age is never hidden.
+    const stuck = act.since && (Date.now() - Date.parse(act.since)) > 6 * 3600 * 1000;
+    text = stuck
+      ? `Watcher: ${verb.toLowerCase()} ${name} — started ${when(act.since)} · ${c.queued} queued.`
+      : `Watcher: ${verb.toLowerCase()} ${name} now · ${c.queued} queued.`;
+    warn = stuck && c.queued > 0;
+  } else if (act && act.kind === "waiting") {
+    text = last
+      ? `Watcher: waiting for a quiet moment · last case ran ${when(last)} · ${c.queued} queued.`
+      : `Watcher: waiting for a quiet moment · no case has run yet · ${c.queued} queued.`;
+    warn = c.queued > 0 && longAgo;
+  } else {
+    text = last
+      ? `Watcher: last case ran ${when(last)} · ${c.queued} queued.`
+      : `Watcher: no case has run yet · ${c.queued} queued.`;
+    warn = c.queued > 0 && longAgo;
+  }
+  return h("p", { class: "small smoke-heartbeat" + (warn ? " warn" : " muted") }, text);
 }
 
 // Model files are not on this page — at most one line here, when

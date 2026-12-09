@@ -4563,6 +4563,66 @@ class SmokePage(unittest.TestCase):
         self.assertEqual(setups["frames-2d"]["smoke"]["state"], "missing")
 
 
+class SmokeWatcherState(unittest.TestCase):
+    """The Smoke page's watcher line reads the watch's own record, served
+    on the payload as `watcher`: a live watch's activity (the case it is
+    running right now) is carried through; a dead holder's lock reads as
+    no watch at all, however current its record claims to be; and
+    practice mode reports no watcher — the machine's real work is not
+    practice content."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.td = tempfile.mkdtemp(prefix="dd-smoke-watcher-")
+        self.ledger_file = Path(self.td) / "smoke.json"
+        self.env = mock.patch.dict(os.environ, {"DD_SMOKE_FILE": str(self.ledger_file)})
+        self.env.start()
+        self.api = make_api(load_game(self.root), False)
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.td, ignore_errors=True)
+        cleanup(self.root)
+
+    def _lock(self, doc):
+        (Path(self.td) / "smoke-watch.lock").write_text(json.dumps(doc), encoding="utf-8")
+
+    def test_payload_names_the_case_the_watch_is_running(self):
+        self._lock({"pid": os.getpid(), "started": "2026-12-08T09:00:00-06:00",
+                    "activity": {"kind": "running", "case": "workflow:klein-base-4b",
+                                 "label": "Flux Klein 4B, base",
+                                 "since": "2026-12-08T10:00:00-06:00"}})
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["watcher"]["started"], "2026-12-08T09:00:00-06:00")
+        self.assertEqual(data["watcher"]["activity"]["kind"], "running")
+        self.assertEqual(data["watcher"]["activity"]["case"], "workflow:klein-base-4b")
+        self.assertEqual(data["watcher"]["activity"]["since"], "2026-12-08T10:00:00-06:00")
+
+    def test_no_watch_and_a_dead_watch_both_read_as_none(self):
+        status, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["watcher"])
+        import subprocess
+        import sys
+
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        self._lock({"pid": proc.pid, "started": "earlier",
+                    "activity": {"kind": "running", "case": "workflow:klein-base-4b",
+                                 "label": "Flux Klein 4B, base", "since": "earlier"}})
+        _, data = self.api.handle("GET", "/api/studio/smoke", {})
+        self.assertIsNone(data["watcher"])
+
+    def test_practice_reports_no_watcher(self):
+        self._lock({"pid": os.getpid(), "started": "2026-12-08T09:00:00-06:00",
+                    "activity": {"kind": "waiting", "since": "2026-12-08T10:00:00-06:00"}})
+        sim = make_api(load_game(self.root), True)
+        status, data = sim.handle("GET", "/api/studio/smoke", {})
+        self.assertEqual(status, 200)
+        self.assertIsNone(data["watcher"])
+
+
 class SmokeInputsPage(unittest.TestCase):
     """What a run was given, on the Smoke page: a run's recorded inputs are
     served beside its outputs with their roles, the kept input files
