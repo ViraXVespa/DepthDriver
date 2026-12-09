@@ -143,9 +143,11 @@ export async function jobView({ params }) {
     job = j;
     head.replaceChildren(h("div", { class: "row between" }, h("div", {}, h("b", {}, actionLabel(j.cmd)), h("div", { class: "small muted" }, `${j.subject ? subjectName(j.subject) + " - " : ""}${when(j.created)}`)),
       badge(jobStateKey(j.status))));
-    bar.replaceChildren(
+    // Spread-and-filter, never a bare null argument: replaceChildren
+    // stringifies null into a "null" text node (#528) where h() skips it.
+    bar.replaceChildren(...[
       jobs.isActive(j) ? h("p", {}, j.stage || "Waiting") : null,
-      h("div", { class: "bar job-bar" + (jobs.isActive(j) ? "" : " done") }, h("div", { style: { width: `${j.pct}%` } })));
+      h("div", { class: "bar job-bar" + (jobs.isActive(j) ? "" : " done") }, h("div", { style: { width: `${j.pct}%` } }))].filter(Boolean));
     log.textContent = (j.events || []).filter((e) => e.kind === "log" || e.kind === "stage").map((e) => (e.kind === "stage" ? "== " : "") + e.msg).join("\n");
     tech.replaceChildren(techRows([["command", j.cmd], ["job", j.id], ["step", j.step || "-"], ["settings", j.args || {}], j.result ? ["result", j.result] : null]));
     result.replaceChildren(...[j.error ? errorBox({ error: j.error }) : null, !jobs.isActive(j) && j.result ? resultView(j) : null].filter(Boolean));

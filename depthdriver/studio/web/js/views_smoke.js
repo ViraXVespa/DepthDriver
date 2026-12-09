@@ -13,6 +13,7 @@ import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 import { viewer } from "./glb.js";
+import { KIND_WORD } from "./views_build.js";
 
 
 // Model rows name the workflows that load a file by their labels, like
@@ -675,11 +676,13 @@ function caseRow(row, skipReasons, ui) {
 // taxonomy. Each heading carries its own counts; the header's accounting
 // stays global, over the one population.
 
-const KIND_WORDS = { still: "Pictures", edit: "Changing pictures", "multi-ref-still": "Pictures from several references",
-  review: "Checking pictures", mesh: "3D models", refine: "Refining 3D", inpaint: "Masked fixes",
-  denoise: "Denoising", tile: "Tiles", "wang-tile": "Tile edges", frames: "Flat frames", video: "Video", audio: "Sound" };
+// The kind words are the studio's one table (views_build.js's KIND_WORD,
+// mirroring the catalog's): this page kept a hand copy once and it drifted
+// — denoise worded "Denoising" here and "Cleaning pictures" everywhere
+// else, segment missing entirely (#527). One taxonomy, read from its home.
+const KIND_WORDS = KIND_WORD;
 const KIND_ORDER = ["still", "edit", "multi-ref-still", "inpaint", "denoise", "review",
-  "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video"];
+  "mesh", "refine", "tile", "wang-tile", "frames", "audio", "video", "segment"];
 
 function kindOf(row) {
   const id = String(row.case || "").replace(/^workflow:/, "");

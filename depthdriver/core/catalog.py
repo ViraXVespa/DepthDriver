@@ -68,7 +68,7 @@ def workflow(wid: str) -> dict | None:
 KIND_WORDS = {"still": "Pictures", "edit": "Changing pictures", "multi-ref-still": "Pictures from several references",
               "review": "Checking pictures", "mesh": "3D models", "refine": "Refining 3D", "inpaint": "Masked fixes",
               "tile": "Tiles", "wang-tile": "Tile edges", "frames": "Flat frames", "video": "Video", "audio": "Sound",
-              "denoise": "Cleaning pictures"}
+              "denoise": "Cleaning pictures", "segment": "Cutting out"}
 
 
 def workflow_file_state(w: dict) -> str:

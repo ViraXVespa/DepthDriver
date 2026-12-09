@@ -11050,6 +11050,106 @@
         ]
       }
     ],
+    "ops": [
+      {
+        "ask": null,
+        "brick": "layout-connect",
+        "case": "op:layout-rules@layout-connect",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-connect",
+        "label": "Connect a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-grow",
+        "case": "op:layout-rules@layout-grow",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-grow",
+        "label": "Grow a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-retract",
+        "case": "op:layout-rules@layout-retract",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-retract",
+        "label": "Retract dead ends (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-smooth",
+        "case": "op:layout-rules@layout-smooth",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-smooth",
+        "label": "Smooth a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-sprinkle",
+        "case": "op:layout-rules@layout-sprinkle",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-sprinkle",
+        "label": "Sprinkle a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-cleanup",
+        "case": "op:layout-rules@layout-cleanup",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-cleanup",
+        "label": "Clean up a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:marching-squares",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:marching-squares",
+        "label": "Dress a region map into tiles (op)",
+        "notes": [],
+        "op": "marching-squares",
+        "state": "never"
+      }
+    ],
     "simulated": true,
     "skip_reasons": {
       "action:preview-run": "Its live proof \u2014 filming a change inside a copy of the game \u2014 is deferred until after the game's content checklist (Vira's decision); a case would run that proof on every sweep."
@@ -12255,6 +12355,10 @@
         "marked": 0,
         "total": 1
       },
+      "Cutting out": {
+        "marked": 0,
+        "total": 1
+      },
       "Flat frames": {
         "marked": 0,
         "total": 2
@@ -12336,10 +12440,6 @@
         "total": 1
       },
       "Video": {
-        "marked": 0,
-        "total": 1
-      },
-      "segment": {
         "marked": 0,
         "total": 1
       }
@@ -12727,7 +12827,7 @@
       },
       {
         "about": "",
-        "group": "segment",
+        "group": "Cutting out",
         "how": "Run a step that uses Find a named part (SAM 3) once, look at what it makes, then say if it worked.",
         "key": "sam3-segment",
         "kind": "workflow",
