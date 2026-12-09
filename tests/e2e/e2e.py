@@ -2065,6 +2065,97 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart", smoke_vl_review)
 
+    def smoke_mesh_stage():
+        # The shared mesh stage (issue #708): a page full of mesh cases
+        # holds lightweight stand-ins and exactly one WebGL context —
+        # the stage moves into the mesh being looked at, claiming it
+        # releases the previous model, and closing the fold lets the
+        # stage go. Seeded like the VL step: this step's own ledger,
+        # a dozen workflow cases each keeping the fixture mesh.
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import fixtures as smoke_fixtures
+        from depthdriver.smoke import ledger as smoke_ledger
+
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-mesh-"))
+        ledger_file = td / "smoke.json"
+        fx = smoke_fixtures.build(td / "fixtures")
+        workflow_cases = [c for c in smoke_cases.derive_cases() if c.id.startswith("workflow:")][:12]
+        assert len(workflow_cases) == 12, "the seeded dozen needs twelve workflow cases"
+        for case in workflow_cases:
+            fields = smoke_artifacts.keep(case.id, [fx["figure_mesh"]], "pass", None,
+                                          at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
+            fields["request"] = {"prompt": case.run.get("prompt"), "negative": case.run.get("negative"),
+                                 "seed": 4242, "size": None, "workflow": case.workflows[0],
+                                 "models": [], "settings": {}}
+            smoke_ledger.record(case.id, {"at": "2026-12-07T05:00:00-06:00", "by": None,
+                                          "machine": "e2e", "profile": "16gb", "verdict": "pass",
+                                          "seconds": 9.5, "vram_mib": 8000,
+                                          "fingerprint": case.fingerprint,
+                                          "measurements": {"saturation": 0.8},
+                                          "problems": [], "notProven": [], **fields}, ledger_file)
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            pg.add_init_script("""
+              window.__glContexts = 0;
+              const orig = HTMLCanvasElement.prototype.getContext;
+              HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+                if (String(type).includes('webgl')) window.__glContexts++;
+                return orig.call(this, type, ...rest);
+              };
+            """)
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            smoke_browse_all(pg)
+
+            def open_mesh_fold(case_id):
+                row = pg.locator(f'.smoke-row[data-case="{case_id}"]')
+                row.wait_for(state="attached")
+                summary = row.locator("summary", has_text="Look at the mesh").first
+                summary.evaluate("""s => {
+                  let d = s.parentElement;
+                  while (d) { if (d.tagName === 'DETAILS') d.open = true; d = d.parentElement; }
+                  let own = s.closest('details');
+                  if (own) own.open = false;
+                }""")
+                summary.click()
+                return row.locator(".viewer").first
+
+            first, second = workflow_cases[0].id, workflow_cases[1].id
+            v1 = open_mesh_fold(first)
+            v1.wait_for(state="visible")
+            pg.wait_for_function("document.querySelectorAll('.viewer canvas').length === 1")
+            pg.wait_for_selector('.viewer[data-loaded="1"]')
+            assert pg.evaluate("window.__glContexts") == 1, "one mesh open must mean one WebGL context"
+            assert pg.evaluate("document.querySelectorAll('.stage').length") == 1, "exactly one stage cluster exists"
+            served = pg.evaluate("performance.getEntriesByType('resource').map(e => e.name)")
+            assert any("smoke-preview" in u for u in served), f"the viewer did not fetch the preview copy: {served}"
+            assert not any("smoke-file" in u and u.endswith(".glb") for u in served), \
+                "the viewer fetched the raw mesh file instead of its preview"
+
+            v2 = open_mesh_fold(second)
+            v2.wait_for(state="visible")
+            pg.wait_for_function("document.querySelectorAll('.viewer canvas').length === 1")
+            assert pg.evaluate("window.__glContexts") == 1, "a second mesh must not grow a second context"
+            assert v1.locator("canvas").count() == 0, "the first mesh kept the stage after the second claimed it"
+            assert v1.locator(".viewer-face").is_visible(), "the first mesh did not fall back to its stand-in face"
+            pg.screenshot(path=str(shots / "57-smoke-mesh-stage.png"))
+
+            # Closing the fold lets the stage go: no canvas stands on the page.
+            row2 = pg.locator(f'.smoke-row[data-case="{second}"]')
+            row2.locator("summary", has_text="Look at the mesh").first.click()
+            pg.wait_for_function("document.querySelectorAll('.viewer canvas').length === 0")
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke mesh stage: a dozen mesh cases share one stage and one context, claiming releases the last model", smoke_mesh_stage)
+
     def smoke_review_queue():
         # The review queue's four behaviours (issue #561), worked on
         # the review mode's surface (issue #582), in real mode against
