@@ -53,18 +53,32 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .title-block { flex: 1 1 auto; min-width: 40%; display: flex; flex-direction: column; justify-content: center; gap: 1px; overflow: hidden; }
 .eyebrow { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top h1 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.activity { display: flex; align-items: center; gap: 8px; flex: none; }
-/* The collapse order (design §5.2), tested at 360px and 412px: ticker
-   words shed first, then the jobs percent, then the eyebrow. The menu
-   button, the bug button and the title's 40% floor never shed. */
+.activity { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; }
+/* The collapse order (design §5.2), tested at 360px and 412px with
+   every element present: as space runs out the ticker words give
+   ground first — they truncate, and the cluster shrinks around
+   them — then the jobs percent gives its slot to the count, then
+   the eyebrow; the words themselves are the last resort, shed only
+   at the 360px floor, and only when the jobs indicator is also
+   present competing for the same width. A bare dot on an otherwise
+   open header is D6 (status lying by silence): the words are the
+   ticker. The menu button, the bug button and the title's 40%
+   floor never shed. The cluster's own floor is its fixed content
+   (the pill, the bug button, the ticker's dot): it may shrink only
+   by what the ticker's words give back, never below that floor —
+   a cluster shrunk past its content pushes the bug button off the
+   header's right edge (the e2e's sideways-overflow check caught
+   exactly that), so the cluster keeps its automatic minimum. */
 .jobs-ind .pill-count { display: none; }
-@media (max-width: 560px) { .eyebrow { display: none; } }
 @media (max-width: 480px) {
   .top { gap: 6px; padding: 0 8px; }
   .activity { gap: 6px; }
-  .comfy-ticker .ticker-words { display: none; }
   .jobs-ind .pill-pct { display: none; }
   .jobs-ind .pill-count { display: inline; }
+}
+@media (max-width: 380px) { .eyebrow { display: none; } }
+@media (max-width: 360px) {
+  .activity:has(.jobs-ind:not([hidden])) .comfy-ticker .ticker-words { display: none; }
 }
 .icon-btn { width: var(--tap); height: var(--tap); flex: none; border: 0; border-radius: var(--r-ctl); background: var(--panel); font-size: 26px; line-height: 1; cursor: pointer; }
 .jobs-ind { display: inline-flex; align-items: center; gap: 7px; min-height: var(--tap); border: 0; border-radius: 999px; padding: 6px 12px; background: var(--panel-2); color: var(--ink); font-weight: 700; font-size: 13px; cursor: pointer; }
@@ -75,13 +89,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* The header's ComfyUI ticker: a dot and a few words saying what the
    generation server is up to. It never grows the header — the title
    truncates first, then the ticker's own words. */
-.comfy-ticker { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; min-width: 0; }
+.comfy-ticker { display: inline-grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; flex: 0 1 auto; min-width: 0; }
 .comfy-ticker .comfy-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--unknown); flex: none; }
 .comfy-ticker[data-state="idle"] .comfy-dot { background: var(--ok); }
 .comfy-ticker[data-state="working"] .comfy-dot { background: var(--run); animation: comfy-pulse 1.6s ease-in-out infinite; }
 .comfy-ticker[data-state="down"] .comfy-dot { background: var(--fail); }
 .comfy-ticker[data-state="unknown"] { color: var(--unknown); }
-.comfy-ticker #comfy-text { overflow: hidden; text-overflow: ellipsis; }
+.comfy-ticker #comfy-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 @keyframes comfy-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .bug-btn { width: var(--tap); height: var(--tap); flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1; padding: 0; }
 /* The hamburger menu: the sections that left the bottom bar live here —
@@ -138,24 +152,13 @@ h4.stage { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transf
 .chip:active { transform: scale(.95); }
 .chip.hard { background: #4a1d1b; border-color: var(--bad); }
 .chip.soft { background: #4a3417; border-color: var(--warn); }
-.chip.ok { background: #183a26; border-color: var(--good); }
-.chip.sim { background: #3a2a18; border-color: var(--accent); color: #f0d9a0; }
 .chip.link { background: #1d2c40; border-color: var(--info); }
-.chip.fit-fits { background: #183a26; border-color: var(--good); cursor: default; }
-.chip.fit-tight { background: #4a3417; border-color: var(--warn); cursor: default; }
-.profile-card .chip { white-space: nowrap; }
 .badge { --tone: var(--unknown); display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-badge); background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .badge.tone-ok { --tone: var(--ok); }
 .badge.tone-warn { --tone: var(--warn); }
 .badge.tone-fail { --tone: var(--fail); }
 .badge.tone-run { --tone: var(--run); }
 .badge.tone-unknown { --tone: var(--unknown); }
-.badge.pending { --tone: var(--warn); }
-.badge.approved, .badge.pass, .badge.done, .badge.workflow-only { --tone: var(--ok); }
-.badge.rejected, .badge.fail, .badge.failed, .badge.error, .badge.lost { --tone: var(--fail); }
-.badge.running, .badge.queued { --tone: var(--run); }
-.badge.stale, .badge.flagged, .badge.no-prompt { --tone: var(--warn); }
-.badge.unjudged, .badge.interrupted, .badge.never, .badge.skipped, .badge.missing, .badge.uncovered, .badge.not-wired, .badge.skeleton { --tone: var(--unknown); }
 label.field { display: block; margin: 10px 0; }
 label.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 input[type=text], input[type=number], input[type=url], select, textarea { width: 100%; min-height: var(--tap); padding: 10px 12px; border-radius: 10px;
@@ -193,8 +196,6 @@ body.preview-crisp .thumb img, body.preview-crisp .big-img, body.preview-crisp .
    0% looks like "not started", not like a rendering glitch. */
 .bar { height: 10px; background: #141118; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .bar > div { height: 100%; background: linear-gradient(90deg, #c9962e, var(--accent)); width: 0; transition: width var(--dur-3) var(--ease-out); }
-.bar.celebrate > div { animation: bar-grow var(--dur-bar) var(--ease-out); }
-@keyframes bar-grow { from { width: 0; } }
 pre.log { max-height: 280px; overflow: auto; background: #0f0d13; padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
 table.checks { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.checks td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-align: top; }
@@ -262,19 +263,6 @@ details[open] > summary::after { transform: rotate(45deg); }
 .step-row .num.st-needs_ok { background: var(--warn); color: #241a00; }
 .step-row .num.st-in_progress { background: var(--info); color: #0b1420; }
 .step-row.locked { opacity: .55; }
-.step-head { margin-bottom: 10px; }
-.dots { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-/* The visible bar stays slim; the tap area is a full finger tall (padding, clipped background).
-   On a fresh render the dots fill in sequence, so finishing a step reads as progress. */
-.dot { width: 26px; height: 26px; padding: 9px 0; border-radius: 4px; background-color: var(--panel2); background-clip: content-box; }
-.dot.st-done { background-color: var(--good); animation: dot-done var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.dot.st-needs_ok { background-color: var(--warn); animation: dot-ok var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.dot.st-in_progress { background-color: var(--info); animation: dot-prog var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
-@keyframes dot-done { from { background-color: var(--panel2); } }
-@keyframes dot-ok { from { background-color: var(--panel2); } }
-@keyframes dot-prog { from { background-color: var(--panel2); } }
-.dot.st-locked { background-color: var(--line); opacity: .6; }
-.dot.here { outline: 2px solid var(--text); outline-offset: 2px; }
 .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 .banner span { flex: 1 1 60%; }
 .banner.redo { background: #4a1d1b; border: 1px solid var(--bad); }
@@ -282,9 +270,7 @@ details[open] > summary::after { transform: rotate(45deg); }
 .btn.small-btn { min-height: 40px; padding: 4px 10px; font-size: 13px; }
 .btn.tiny { min-height: 36px; min-width: 36px; padding: 0 10px; font-size: 15px; }
 .locked-card b { font-size: 17px; }
-.more summary, .details summary { cursor: pointer; font-weight: 600; }
-.details summary { color: var(--muted); }
-.more .list { margin-top: 8px; }
+.details summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 .item.disabled, button.item:disabled { opacity: .55; }
 button.item { width: 100%; border: 1px solid var(--line); text-align: left; color: inherit; }
 .ok-text { color: var(--good); font-weight: 600; }
@@ -325,18 +311,59 @@ label.check.card { display: flex; gap: 10px; align-items: flex-start; }
 .welcome-card h2 { margin-top: 0; }
 
 /* Picture screen: the art as large as the screen allows; on desktop the
-   verdict and the buttons ride in a rail beside it. Approving stamps the art. */
+   queue rides as a filmstrip in a rail beside it. Nothing floats over a
+   picture (§7.5): the old verdict stamp is gone. */
 .media-wrap { position: relative; }
-.stamp { position: absolute; top: 14px; right: 14px; z-index: 3; padding: 6px 14px; border: 3px solid var(--good); border-radius: 10px;
-  color: var(--good); background: rgba(10, 18, 12, .82); font-weight: 800; font-size: 18px; letter-spacing: .05em; text-transform: uppercase;
-  opacity: 0; transform: rotate(10deg) scale(2.4); pointer-events: none; }
-.stamp.bad { border-color: var(--bad); color: var(--bad); background: rgba(24, 8, 7, .82); }
-.stamp.on { animation: stamp-in .45s var(--ease-spring) forwards; }
-@keyframes stamp-in { to { opacity: 1; transform: rotate(-7deg) scale(1); } }
 .pic-layout { display: grid; gap: 12px; }
 .pic-main { min-width: 0; }
 .pic-rail { display: flex; flex-direction: column; gap: 0; min-width: 0; }
-.pic-progress { margin: 10px 0 2px; }
+
+/* The loop (slice 3, §7.3–7.6). */
+/* Step page: the standing line heads the workbench; on desktop the fields
+   stand in the right column while the workbench reads down the left. */
+.step-page { display: grid; gap: 0; }
+.step-page > * { min-width: 0; }
+.standing-line { margin: 2px 0 10px; }
+.st-primary, .st-waits, .st-actions, .st-settings { margin-bottom: 12px; }
+.approve-note { color: var(--warn); font-weight: 600; margin: 8px 0 0; }
+.actions-list .mark-broken { color: var(--fail); font-weight: 600; }
+.field.missing input, .field.missing textarea, .field.missing select { border-color: var(--fail); }
+.field-miss { color: var(--fail); font-size: 12.5px; margin-top: 4px; }
+.btn.switch[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); font-weight: 700; }
+@media (min-width: 1000px) {
+  .step-page { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; align-items: start; }
+  .step-page > .standing-line, .step-page > .st-banners { grid-column: 1 / -1; }
+  .step-page > .fields-fold, .step-page > .st-fields, .step-page > .st-preview { grid-column: 2; }
+  .step-page > *:not(.standing-line):not(.st-banners):not(.fields-fold):not(.st-fields):not(.st-preview) { grid-column: 1; }
+}
+/* Judging queue: the filmstrip rows wear their verdict on the left edge —
+   approved green, rejected red, the current picture in brand. */
+.queue-pos { margin: 2px 0 8px; }
+.queue-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.q-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: var(--panel-2);
+  border-left: 3px solid transparent; color: inherit; text-decoration: none; min-height: var(--tap); }
+.q-row.on { border-left-color: var(--brand); background: var(--panel); }
+.q-row.approved { border-left-color: var(--ok); }
+.q-row.rejected { border-left-color: var(--fail); }
+.q-row .grow { flex: 1; min-width: 0; font-weight: 600; }
+.done-view { text-align: center; padding: 56px 16px; }
+.done-view .btn { margin-top: 20px; }
+/* Provenance: one line on the surface; the detail expands from it. */
+.prov { margin: 10px 0; }
+.prov > summary { min-height: 36px; font-size: 13px; color: var(--muted); }
+.prov-body { padding: 4px 0 8px; }
+/* Pre-flight card: the What sentence carries the count as an input. */
+.preflight .what-line { font-size: 17px; font-weight: 600; margin: 0 0 10px; }
+.preflight input.count-in { width: 58px; min-height: 36px; display: inline-block; vertical-align: middle; text-align: center; padding: 2px 4px; }
+.words-quote { background: var(--panel-2); border-radius: 10px; padding: 10px 12px; margin: 6px 0 8px; }
+.words-quote .words-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.words-quote.open .words-text { -webkit-line-clamp: unset; }
+.setup-line { margin: 6px 0 10px; }
+/* Adjust sheet: groups in her vocabulary, the receipt at the head. */
+.adj-group { margin: 14px 0; }
+.adj-group h3 { margin: 0 0 6px; color: var(--muted); }
+.adj-status { font-weight: 600; margin: 8px 0 2px; }
+.adj-changes ul { margin: 4px 0; }
 .in-game { text-align: center; }
 .in-game h2 { color: var(--accent); margin-top: 2px; }
 .in-game .big-img { max-height: 46vh; margin: 6px 0; }
@@ -368,8 +395,6 @@ ul.notes li.resolved { opacity: 0.62; }
 /* Verify groups fold like the Build list's sections; the summary carries the count. */
 .verify-group > summary { font-weight: 600; color: var(--text); }
 .verify-group .list { margin-top: 8px; }
-.count-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.count-pills .chip { white-space: nowrap; cursor: default; }
 /* The combined bar (design §3's aggregate pattern): one track, one
    denominator — passed / needs a look or out of date / failed filled
    in, the unfilled remainder not completed. It carries no numbers;
@@ -446,9 +471,6 @@ ul.notes li.resolved { opacity: 0.62; }
   .sheet { max-width: 680px; }
   .pic-layout { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
   .pic-screen .big-img { max-height: 72vh; }
-  .art-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
-  .picker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
-  .picker-grid > .card { margin-bottom: 0; }
 }
 
 /* Home + subject page (rebuild slice 2, design §§7.1–7.2). The attention
@@ -487,6 +509,69 @@ ul.notes li.resolved { opacity: 0.62; }
   .steps-groups .stage-group { flex: 1 1 0; min-width: 0; }
 }
 
+/* Verify (rebuild slice 5, design §7.12). The header is one line and its
+   bar: the marked share of the one population, filled with the
+   done-and-good colour — never the brand gradient, which is the maker's
+   mark, not a state. Group summaries carry the same single-proportion
+   fill, small; on desktop the groups stand in two columns while the
+   search and the header line span both. */
+.bar.marked > div { background: var(--ok); }
+.verify-reports { margin: 0 2px 12px; }
+.verify-limits { margin: 0 2px 12px; color: var(--ink-2); }
+.verify-search { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
+.verify-search label.field { flex: 1; min-width: 0; margin: 0; }
+.verify-count { font-size: 13px; color: var(--ink-2); white-space: nowrap; padding-bottom: 13px; }
+.verify-group > summary .g-name { flex: 1; min-width: 0; }
+.bar.mini { display: block; width: 72px; height: 6px; flex: none; margin-left: 10px; }
+.bar.mini > span { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+.verify-groups { display: grid; gap: 12px; }
+.verify-groups .card { margin-bottom: 0; }
+@media (min-width: 1000px) {
+  .verify-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
+
+/* Coverage (rebuild slice 7, design §7.9). Words first: the filled
+   count is the page's first line and there is no bar. A slot row holds
+   the name, what the game needs it for, its state badge and the one
+   action; on desktop the rows become a grid of slot cards with the
+   same content (§7.9). */
+.slot-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.slot-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: var(--tap); border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--sh1); }
+.slot-row .grow small { display: block; color: var(--muted); font-size: 12.5px; }
+@media (min-width: 1000px) {
+  .slot-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+}
+
+/* Benchmarks (rebuild slice 7, design §7.10). The comparison table is
+   the page: shared columns, the pick wearing the maker's mark, headers
+   that sort. Its second-rank columns exist only at desktop width,
+   where the table takes the full width and gains them. */
+.bench-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); box-shadow: var(--sh1); }
+.bench-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bench-table th, .bench-table td { padding: 10px 12px; text-align: left; border-top: 1px solid var(--line); white-space: nowrap; }
+.bench-table thead th { border-top: 0; }
+.bench-table td:first-child { white-space: normal; min-width: 140px; }
+.bench-table .rank2 { display: none; }
+.th-sort { border: 0; background: transparent; padding: 6px 2px; min-height: 40px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; text-transform: uppercase; letter-spacing: .05em; font-size: 12px; }
+.th-sort.on { color: var(--brand); }
+.pick-tag { display: inline-block; margin-left: 8px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--brand); }
+.pick-row td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+.prov-line { margin: 10px 2px; }
+@media (min-width: 1000px) {
+  .bench-table .rank2 { display: table-cell; }
+}
+
+/* Jobs (rebuild slice 7, design §7.13). A job's bar wears the running
+   colour while it runs and the done colour when it lands (§6 Bar) —
+   never the brand gradient, which is the maker's mark. Cancel is
+   danger-quiet: failure-coloured text with no fill, arming to a filled
+   confirm on the first tap. */
+.bar.job-bar > div { background: var(--run); }
+.bar.job-bar.done > div { background: var(--ok); }
+.btn.danger-quiet { background: transparent; border-color: transparent; color: var(--fail); }
+.btn.danger-quiet[data-armed] { background: var(--fail); border-color: transparent; color: #2a0503; font-weight: 700; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; }
 }
@@ -494,3 +579,60 @@ ul.notes li.resolved { opacity: 0.62; }
 /* The PIN gate is a gate: no header, no menu, no bars, no banner. */
 body.gated .top, body.gated .tabs, body.gated .rail, body.gated .sim-banner, body.gated .menu, body.gated .menu-back { display: none !important; }
 body.gated { padding: 0; }
+
+/* Build + Model setups (slice 6, design §§7.7–7.8). The verdict line is
+   each page's first element and its only count; group headings below it
+   never repeat one. Fit is a property in §3's words: neutral ink when a
+   setup fits, --warn when it runs with a cost, --fail when it does not
+   fit — and no fit text at all when no size stands behind it. */
+.verdict-line { margin: 4px 0 14px; }
+.verdict-line .badge { vertical-align: middle; margin-left: 8px; }
+.build-sec { margin: 18px 0; }
+.plain-row { padding: 10px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.plain-row b { display: block; }
+.plain-row small { display: block; color: var(--muted); margin-top: 2px; }
+.plain-row .details { margin-top: 4px; }
+.fold-body { padding-top: 8px; }
+.recipe-words { margin: 0; white-space: pre-wrap; }
+.recipe-error { color: var(--fail); white-space: pre-wrap; }
+.fit { font-size: 13px; }
+.fit-warn { color: var(--warn); }
+.fit-fail { color: var(--fail); }
+.b-kind { display: none; }
+.top-note { margin: 6px 0; }
+.setups-tools { margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
+.index-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kind-grid { display: flex; flex-direction: column; gap: 8px; }
+.kind-row { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.kind-row[hidden] { display: none; }
+.kind-row > summary { padding: 4px 12px; color: var(--ink); gap: 10px; }
+.kind-row > .fold-body { padding: 0 12px 12px; }
+.kind-pick { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+.kind-tops { display: none; }
+.cand { display: flex; gap: 10px; align-items: flex-start; padding: 10px 8px; min-height: var(--tap); border-radius: 8px; cursor: pointer; }
+.cand:hover { background: var(--panel2); }
+.cand input[type=radio] { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--accent); }
+.cand .grow b { display: block; }
+.cand .grow small { display: block; margin-top: 2px; }
+.cand-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 3px; }
+.pack-facts { margin-top: 6px; }
+
+@media (min-width: 1000px) {
+  /* Build at desktop (§7.7): the readiness line becomes a summary strip,
+     and the listed rows take a table-like grid — item, kind, action. */
+  .verdict-line { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+  .brow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+  .b-kind { display: block; color: var(--muted); font-size: 13px; }
+  .b-kind-inline { display: none; }
+  /* Model setups at desktop (§7.8): the kinds form a two-column grid,
+     each row shows its leading candidates without opening, and the
+     search + index stay pinned while the list scrolls. */
+  .setups-tools { position: sticky; top: calc(var(--header-h) + 8px); z-index: 5; background: var(--bg); padding: 6px 0; }
+  .kind-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  /* The candidate-names line takes its own row under the summary's
+     first line (kind — pick — fit — chevron); as a flex sibling in the
+     first row it starved the pick's name to a word-per-line column. */
+  .kind-row > summary { flex-wrap: wrap; }
+  .kind-row > summary .fit { flex: none; }
+  .kind-tops { display: block; flex: 1 1 100%; order: 3; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+}

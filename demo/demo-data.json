@@ -278,6 +278,8 @@
         "id": "qwen-int8",
         "kind": "still",
         "label": "Picture from a description (Qwen Image)",
+        "mark": "working",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -288,6 +290,8 @@
         "id": "qwen-int8-edit",
         "kind": "edit",
         "label": "Change a picture (Qwen Image)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -298,6 +302,8 @@
         "id": "qwen-bf16",
         "kind": "still",
         "label": "Picture from a description (Qwen Image, full size)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -308,6 +314,8 @@
         "id": "qwen-bf16-edit",
         "kind": "edit",
         "label": "Change a picture (Qwen Image, full size)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -318,6 +326,8 @@
         "id": "klein-base-4b",
         "kind": "multi-ref-still",
         "label": "Picture from a description (Flux 2 Klein)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make",
           "style"
@@ -328,6 +338,8 @@
         "id": "klein-base-4b-edit",
         "kind": "edit",
         "label": "Change a picture (Flux 2 Klein)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make",
           "tune"
@@ -338,6 +350,8 @@
         "id": "flux3-klein",
         "kind": "still",
         "label": "Picture from a description (Flux 3 Klein)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -348,6 +362,8 @@
         "id": "flux3-klein-edit",
         "kind": "edit",
         "label": "Change a picture (Flux 3 Klein)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -358,6 +374,8 @@
         "id": "zimage-turbo",
         "kind": "still",
         "label": "Picture from a description (Z-Image Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -368,6 +386,8 @@
         "id": "zimage-turbo-edit",
         "kind": "edit",
         "label": "Change a picture (Z-Image Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -378,6 +398,8 @@
         "id": "krea2-turbo",
         "kind": "multi-ref-still",
         "label": "Picture from a description (Krea 2 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -388,6 +410,8 @@
         "id": "krea2-turbo-edit",
         "kind": "edit",
         "label": "Change a picture (Krea 2 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -398,6 +422,8 @@
         "id": "sdxl",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -408,6 +434,8 @@
         "id": "sdxl-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion XL)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -418,6 +446,8 @@
         "id": "sdxl-turbo",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -428,6 +458,8 @@
         "id": "sd15",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 1.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -438,6 +470,8 @@
         "id": "sd15-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 1.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -448,6 +482,8 @@
         "id": "sd3",
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 3.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "style"
@@ -458,6 +494,8 @@
         "id": "sd3-edit",
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 3.5)",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make",
           "tune"
@@ -468,6 +506,8 @@
         "id": "proportion-fix",
         "kind": "inpaint",
         "label": "Fix proportions with a masked change",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -475,6 +515,8 @@
         "id": "qwen3-vl-int8",
         "kind": "review",
         "label": "Check a picture (Qwen3-VL)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -482,6 +524,8 @@
         "id": "hunyuan-2.1",
         "kind": "mesh",
         "label": "3D model from a front picture (Hunyuan3D 2.1)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -489,6 +533,8 @@
         "id": "hunyuan-2.0-mv",
         "kind": "mesh",
         "label": "3D model from four pictures (Hunyuan3D 2.0)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -496,6 +542,8 @@
         "id": "hunyuan-2.0-mv-turbo",
         "kind": "mesh",
         "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -503,6 +551,8 @@
         "id": "pixal3d-mv",
         "kind": "mesh",
         "label": "3D model from four pictures (Pixal3D)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -510,6 +560,8 @@
         "id": "hi3d-int8",
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Hi3D)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -517,6 +569,8 @@
         "id": "direct3d-v3-1536",
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Direct3D-V3)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -524,6 +578,8 @@
         "id": "scunet-denoise",
         "kind": "denoise",
         "label": "Clean noise and grain from a picture (SCUNet)",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -533,6 +589,8 @@
         "id": "tile-seamless",
         "kind": "tile",
         "label": "Seamless tile",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -542,6 +600,8 @@
         "id": "wang-masked-edit",
         "kind": "wang-tile",
         "label": "One Wang tile from two seamless materials and a mask",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -549,6 +609,8 @@
         "id": "frames-2d",
         "kind": "frames",
         "label": "Frames for a flat effect or object",
+        "mark": "untested",
+        "pick": true,
         "tasks": [
           "make"
         ]
@@ -558,6 +620,8 @@
         "id": "guide-redraw",
         "kind": "frames",
         "label": "Redraw a frame over its guide render",
+        "mark": "untested",
+        "pick": false,
         "tasks": [
           "make"
         ]
@@ -567,6 +631,8 @@
         "id": "wan2.2-ti2v-5b",
         "kind": "video",
         "label": "Short video from a picture (Wan 2.2 5B)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -574,6 +640,8 @@
         "id": "stable-audio-3",
         "kind": "audio",
         "label": "Sound effect (Stable Audio)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       },
       {
@@ -581,6 +649,8 @@
         "id": "ace-step-1.5-turbo",
         "kind": "audio",
         "label": "Music and ambience (ACE-Step 1.5 Turbo)",
+        "mark": "untested",
+        "pick": false,
         "tasks": []
       },
       {
@@ -588,6 +658,8 @@
         "id": "sam3-segment",
         "kind": "segment",
         "label": "Find a named part (SAM 3)",
+        "mark": "untested",
+        "pick": true,
         "tasks": []
       }
     ],
@@ -1570,32 +1642,48 @@
             "needs": "gpu",
             "rows": [
               {
+                "action": "generate",
                 "kind": "recipe",
                 "label": "Make pictures on Hero > Body",
                 "md": "- Make pictures on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/hero/body.yaml",
+                "step": "body",
+                "text": "Needs its default recipe.",
+                "type": "hero"
               },
               {
+                "action": "tune",
                 "kind": "recipe",
                 "label": "Auto-tune a picture on Hero > Body",
                 "md": "- Auto-tune a picture on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/hero/body.yaml",
+                "step": "body",
+                "text": "Needs its default recipe.",
+                "type": "hero"
               },
               {
+                "action": "variant",
                 "kind": "recipe",
                 "label": "Make a variant on Slime > Big",
                 "md": "- Make a variant on **Slime > Big** needs a recipe (`depthdriver/recipes/slime/big.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/slime/big.yaml",
+                "step": "big",
+                "text": "Needs its default recipe.",
+                "type": "slime"
               },
               {
+                "action": "variant",
                 "kind": "recipe",
                 "label": "Make a variant on Slime > Small",
                 "md": "- Make a variant on **Slime > Small** needs a recipe (`depthdriver/recipes/slime/small.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/slime/small.yaml",
+                "step": "small",
+                "text": "Needs its default recipe.",
+                "type": "slime"
               }
             ],
             "title": "Needs a GPU / ComfyUI"
@@ -1604,32 +1692,48 @@
         "id": "unwired",
         "rows": [
           {
+            "action": "generate",
             "kind": "recipe",
             "label": "Make pictures on Hero > Body",
             "md": "- Make pictures on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/hero/body.yaml",
+            "step": "body",
+            "text": "Needs its default recipe.",
+            "type": "hero"
           },
           {
+            "action": "tune",
             "kind": "recipe",
             "label": "Auto-tune a picture on Hero > Body",
             "md": "- Auto-tune a picture on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/hero/body.yaml",
+            "step": "body",
+            "text": "Needs its default recipe.",
+            "type": "hero"
           },
           {
+            "action": "variant",
             "kind": "recipe",
             "label": "Make a variant on Slime > Big",
             "md": "- Make a variant on **Slime > Big** needs a recipe (`depthdriver/recipes/slime/big.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/slime/big.yaml",
+            "step": "big",
+            "text": "Needs its default recipe.",
+            "type": "slime"
           },
           {
+            "action": "variant",
             "kind": "recipe",
             "label": "Make a variant on Slime > Small",
             "md": "- Make a variant on **Slime > Small** needs a recipe (`depthdriver/recipes/slime/small.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/slime/small.yaml",
+            "step": "small",
+            "text": "Needs its default recipe.",
+            "type": "slime"
           }
         ],
         "title": "Missing actions"
@@ -1714,11 +1818,12 @@
     }
   },
   "coverage": {
-    "missing": [
+    "all": [
       {
         "exported": false,
         "id": "gold",
         "source": "assets/coins/gold.coin",
+        "state": "empty",
         "subject": false,
         "type": "coin"
       },
@@ -1726,6 +1831,25 @@
         "exported": false,
         "id": "silver",
         "source": "assets/coins/silver.coin",
+        "state": "empty",
+        "subject": false,
+        "type": "coin"
+      }
+    ],
+    "missing": [
+      {
+        "exported": false,
+        "id": "gold",
+        "source": "assets/coins/gold.coin",
+        "state": "empty",
+        "subject": false,
+        "type": "coin"
+      },
+      {
+        "exported": false,
+        "id": "silver",
+        "source": "assets/coins/silver.coin",
+        "state": "empty",
         "subject": false,
         "type": "coin"
       }
@@ -5901,6 +6025,241 @@
       "hero": "Tiny test sprite.",
       "lore": "Tiny test sprite.",
       "slime": "Tiny test sprite."
+    }
+  },
+  "recipes": {
+    "coin/art": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "icon",
+          "label": "Make the inventory icon"
+        },
+        {
+          "id": "tile",
+          "label": "Make a seamless tile"
+        },
+        {
+          "id": "wang",
+          "label": "Make Wang tileset"
+        },
+        {
+          "id": "pixel",
+          "label": "Turn into pixel art"
+        },
+        {
+          "id": "ingest",
+          "label": "Bring in outside art"
+        }
+      ],
+      "exists": true,
+      "model": null,
+      "negative": "extra coins",
+      "ops": 0,
+      "path": "depthdriver/recipes/coin/art.yaml",
+      "prepare": 0,
+      "prompt": "One coin, centered.",
+      "role": "isolated",
+      "sheet": false,
+      "simulated": true,
+      "step": "art",
+      "step_label": "Art",
+      "text": "schema: dd.recipe/1\nrole: isolated\nprompt: One coin, centered.\nnegative: extra coins\nmodel: null\n",
+      "type": "coin",
+      "type_label": "Coin",
+      "views": []
+    },
+    "coin/stats": {
+      "actions": [
+        {
+          "id": "sound",
+          "label": "Make a sound"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/coin/stats.yaml",
+      "simulated": true,
+      "step": "stats",
+      "step_label": "Stats",
+      "type": "coin",
+      "type_label": "Coin"
+    },
+    "hero/animation": {
+      "actions": [
+        {
+          "id": "keyframes",
+          "label": "Make reference frames"
+        },
+        {
+          "id": "animate",
+          "label": "Make the animation"
+        },
+        {
+          "id": "pixel",
+          "label": "Turn into pixel art"
+        },
+        {
+          "id": "sheet",
+          "label": "Pack the frames for the game"
+        },
+        {
+          "id": "rig",
+          "label": "Probe the rigger"
+        },
+        {
+          "id": "ingest",
+          "label": "Bring in outside art"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/animation.yaml",
+      "simulated": true,
+      "step": "animation",
+      "step_label": "Animation",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "hero/body": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "tune",
+          "label": "Auto-tune a picture"
+        },
+        {
+          "id": "review",
+          "label": "Check a picture"
+        },
+        {
+          "id": "frame",
+          "label": "Center and trim a picture"
+        },
+        {
+          "id": "smooth",
+          "label": "Make the four body pictures"
+        },
+        {
+          "id": "body",
+          "label": "Build the 3D body"
+        },
+        {
+          "id": "mesh",
+          "label": "Check the 3D model"
+        },
+        {
+          "id": "proportion",
+          "label": "Measure proportions"
+        },
+        {
+          "id": "edit",
+          "label": "Change something"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/body.yaml",
+      "simulated": true,
+      "step": "body",
+      "step_label": "Body",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "hero/details": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/hero/details.yaml",
+      "simulated": true,
+      "step": "details",
+      "step_label": "Details",
+      "type": "hero",
+      "type_label": "Hero"
+    },
+    "lore/text": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/lore/text.yaml",
+      "simulated": true,
+      "step": "text",
+      "step_label": "Text",
+      "type": "lore",
+      "type_label": "Lore"
+    },
+    "slime/big": {
+      "actions": [
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/big.yaml",
+      "simulated": true,
+      "step": "big",
+      "step_label": "Big",
+      "type": "slime",
+      "type_label": "Slime"
+    },
+    "slime/details": {
+      "actions": [],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/details.yaml",
+      "simulated": true,
+      "step": "details",
+      "step_label": "Details",
+      "type": "slime",
+      "type_label": "Slime"
+    },
+    "slime/look": {
+      "actions": [
+        {
+          "id": "generate",
+          "label": "Make pictures"
+        },
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        },
+        {
+          "id": "review",
+          "label": "Check a picture"
+        }
+      ],
+      "exists": true,
+      "model": null,
+      "negative": "extra slimes",
+      "ops": 0,
+      "path": "depthdriver/recipes/slime/look.yaml",
+      "prepare": 0,
+      "prompt": "One slime, centered.",
+      "role": "isolated",
+      "sheet": false,
+      "simulated": true,
+      "step": "look",
+      "step_label": "Look",
+      "text": "schema: dd.recipe/1\nrole: isolated\nprompt: One slime, centered.\nnegative: extra slimes\nmodel: null\n",
+      "type": "slime",
+      "type_label": "Slime",
+      "views": []
+    },
+    "slime/small": {
+      "actions": [
+        {
+          "id": "variant",
+          "label": "Make a variant"
+        }
+      ],
+      "exists": false,
+      "path": "depthdriver/recipes/slime/small.yaml",
+      "simulated": true,
+      "step": "small",
+      "step_label": "Small",
+      "type": "slime",
+      "type_label": "Slime"
     }
   },
   "scenarios": {
@@ -10691,6 +11050,106 @@
         ]
       }
     ],
+    "ops": [
+      {
+        "ask": null,
+        "brick": "layout-connect",
+        "case": "op:layout-rules@layout-connect",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-connect",
+        "label": "Connect a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-grow",
+        "case": "op:layout-rules@layout-grow",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-grow",
+        "label": "Grow a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-retract",
+        "case": "op:layout-rules@layout-retract",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-retract",
+        "label": "Retract dead ends (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-smooth",
+        "case": "op:layout-rules@layout-smooth",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-smooth",
+        "label": "Smooth a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-sprinkle",
+        "case": "op:layout-rules@layout-sprinkle",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-sprinkle",
+        "label": "Sprinkle a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": "layout-cleanup",
+        "case": "op:layout-rules@layout-cleanup",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:layout-rules@layout-cleanup",
+        "label": "Clean up a tile layout (layout brick, via the layout-rules op)",
+        "notes": [],
+        "op": "layout-rules",
+        "state": "never"
+      },
+      {
+        "ask": null,
+        "brick": null,
+        "case": "op:marching-squares",
+        "entry": null,
+        "entry_current": false,
+        "expects_inputs": false,
+        "flagged": 0,
+        "id": "op:marching-squares",
+        "label": "Dress a region map into tiles (op)",
+        "notes": [],
+        "op": "marching-squares",
+        "state": "never"
+      }
+    ],
     "simulated": true,
     "skip_reasons": {
       "action:preview-run": "Its live proof \u2014 filming a change inside a copy of the game \u2014 is deferred until after the game's content checklist (Vira's decision); a case would run that proof on every sweep."
@@ -10969,6 +11428,7 @@
     ],
     "total": 74,
     "vl_flagged": 0,
+    "watcher": null,
     "workflows": [
       {
         "ask": {
@@ -11862,6 +12322,128 @@
   },
   "verify": {
     "checked": 1,
+    "groups": {
+      "3D models": {
+        "marked": 0,
+        "total": 4
+      },
+      "Changing pictures": {
+        "marked": 0,
+        "total": 9
+      },
+      "Checking pictures": {
+        "marked": 0,
+        "total": 1
+      },
+      "Cleaning pictures": {
+        "marked": 0,
+        "total": 1
+      },
+      "Coin > Art": {
+        "marked": 0,
+        "total": 6
+      },
+      "Coin > Send to the game": {
+        "marked": 0,
+        "total": 3
+      },
+      "Coin > Start": {
+        "marked": 0,
+        "total": 1
+      },
+      "Coin > Stats": {
+        "marked": 0,
+        "total": 1
+      },
+      "Cutting out": {
+        "marked": 0,
+        "total": 1
+      },
+      "Flat frames": {
+        "marked": 0,
+        "total": 2
+      },
+      "Hero > Animation": {
+        "marked": 0,
+        "total": 6
+      },
+      "Hero > Body": {
+        "marked": 0,
+        "total": 9
+      },
+      "Hero > Send to the game": {
+        "marked": 0,
+        "total": 3
+      },
+      "Hero > Start": {
+        "marked": 0,
+        "total": 1
+      },
+      "Lore > Send to the game": {
+        "marked": 0,
+        "total": 3
+      },
+      "Lore > Start": {
+        "marked": 0,
+        "total": 1
+      },
+      "Masked fixes": {
+        "marked": 0,
+        "total": 1
+      },
+      "Pictures": {
+        "marked": 1,
+        "total": 8
+      },
+      "Pictures from several references": {
+        "marked": 0,
+        "total": 2
+      },
+      "Refining 3D": {
+        "marked": 0,
+        "total": 2
+      },
+      "Slime > Big": {
+        "marked": 0,
+        "total": 1
+      },
+      "Slime > Look": {
+        "marked": 0,
+        "total": 3
+      },
+      "Slime > Send to the game": {
+        "marked": 0,
+        "total": 3
+      },
+      "Slime > Small": {
+        "marked": 0,
+        "total": 1
+      },
+      "Slime > Start": {
+        "marked": 0,
+        "total": 1
+      },
+      "Sound": {
+        "marked": 0,
+        "total": 2
+      },
+      "Step kinds": {
+        "marked": 0,
+        "total": 24
+      },
+      "Tile edges": {
+        "marked": 0,
+        "total": 1
+      },
+      "Tiles": {
+        "marked": 0,
+        "total": 1
+      },
+      "Video": {
+        "marked": 0,
+        "total": 1
+      }
+    },
     "new_reports": 2,
     "notProven": [
       "That a workflow or action works every time \u2014 a Working mark records that it worked when someone ran it and looked.",
@@ -11875,6 +12457,7 @@
         "how": "Run a step that uses Change a picture (Qwen Image) once, look at what it makes, then say if it worked.",
         "key": "qwen-int8-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 int8 edit",
         "title": "Change a picture (Qwen Image)"
@@ -11885,6 +12468,7 @@
         "how": "Run a step that uses Picture from a description (Qwen Image, full size) once, look at what it makes, then say if it worked.",
         "key": "qwen-bf16",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 bf16",
         "title": "Picture from a description (Qwen Image, full size)"
@@ -11895,6 +12479,7 @@
         "how": "Run a step that uses Change a picture (Qwen Image, full size) once, look at what it makes, then say if it worked.",
         "key": "qwen-bf16-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 bf16 edit",
         "title": "Change a picture (Qwen Image, full size)"
@@ -11905,6 +12490,7 @@
         "how": "Run a step that uses Picture from a description (Flux 2 Klein) once, look at what it makes, then say if it worked.",
         "key": "klein-base-4b",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Flux 2 Klein base 4B fp8",
         "title": "Picture from a description (Flux 2 Klein)"
@@ -11915,6 +12501,7 @@
         "how": "Run a step that uses Change a picture (Flux 2 Klein) once, look at what it makes, then say if it worked.",
         "key": "klein-base-4b-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Flux 2 Klein base 4B fp8",
         "title": "Change a picture (Flux 2 Klein)"
@@ -11925,6 +12512,7 @@
         "how": "Run a step that uses Picture from a description (Flux 3 Klein) once, look at what it makes, then say if it worked.",
         "key": "flux3-klein",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Flux 3 Image Klein 5.6B int8 (distilled), with the Qwen3.5 prompt upsampler",
         "title": "Picture from a description (Flux 3 Klein)"
@@ -11935,6 +12523,7 @@
         "how": "Run a step that uses Change a picture (Flux 3 Klein) once, look at what it makes, then say if it worked.",
         "key": "flux3-klein-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Flux 3 Image Klein 5.6B int8 (distilled) edit, with the Qwen3.5 prompt upsampler",
         "title": "Change a picture (Flux 3 Klein)"
@@ -11945,6 +12534,7 @@
         "how": "Run a step that uses Picture from a description (Z-Image Turbo) once, look at what it makes, then say if it worked.",
         "key": "zimage-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Z-Image Turbo int8",
         "title": "Picture from a description (Z-Image Turbo)"
@@ -11955,6 +12545,7 @@
         "how": "Run a step that uses Change a picture (Z-Image Turbo) once, look at what it makes, then say if it worked.",
         "key": "zimage-turbo-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Z-Image Turbo int8",
         "title": "Change a picture (Z-Image Turbo)"
@@ -11965,6 +12556,7 @@
         "how": "Run a step that uses Picture from a description (Krea 2 Turbo) once, look at what it makes, then say if it worked.",
         "key": "krea2-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Krea 2 Turbo fp8, text encoder on the CPU",
         "title": "Picture from a description (Krea 2 Turbo)"
@@ -11975,6 +12567,7 @@
         "how": "Run a step that uses Change a picture (Krea 2 Turbo) once, look at what it makes, then say if it worked. It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries.",
         "key": "krea2-turbo-edit",
         "kind": "workflow",
+        "note": "It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries.",
         "scope": "workflows",
         "specs": "Krea 2 Turbo fp8",
         "title": "Change a picture (Krea 2 Turbo)"
@@ -11985,6 +12578,7 @@
         "how": "Run a step that uses Picture from a description (Stable Diffusion XL) once, look at what it makes, then say if it worked.",
         "key": "sdxl",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion XL base 1.0, with the fixed SDXL VAE",
         "title": "Picture from a description (Stable Diffusion XL)"
@@ -11995,6 +12589,7 @@
         "how": "Run a step that uses Change a picture (Stable Diffusion XL) once, look at what it makes, then say if it worked.",
         "key": "sdxl-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion XL base 1.0, with the fixed SDXL VAE",
         "title": "Change a picture (Stable Diffusion XL)"
@@ -12005,6 +12600,7 @@
         "how": "Run a step that uses Picture from a description (Stable Diffusion XL Turbo) once, look at what it makes, then say if it worked.",
         "key": "sdxl-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion XL Turbo (distilled; the VAE is in the checkpoint)",
         "title": "Picture from a description (Stable Diffusion XL Turbo)"
@@ -12015,6 +12611,7 @@
         "how": "Run a step that uses Picture from a description (Stable Diffusion 1.5) once, look at what it makes, then say if it worked.",
         "key": "sd15",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)",
         "title": "Picture from a description (Stable Diffusion 1.5)"
@@ -12025,6 +12622,7 @@
         "how": "Run a step that uses Change a picture (Stable Diffusion 1.5) once, look at what it makes, then say if it worked.",
         "key": "sd15-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion 1.5 (v1.5 pruned, EMA only; the VAE is in the checkpoint)",
         "title": "Change a picture (Stable Diffusion 1.5)"
@@ -12035,6 +12633,7 @@
         "how": "Run a step that uses Picture from a description (Stable Diffusion 3.5) once, look at what it makes, then say if it worked.",
         "key": "sd3",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder",
         "title": "Picture from a description (Stable Diffusion 3.5)"
@@ -12045,6 +12644,7 @@
         "how": "Run a step that uses Change a picture (Stable Diffusion 3.5) once, look at what it makes, then say if it worked.",
         "key": "sd3-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Diffusion 3.5 Medium, split build: the checkpoint carries the diffusion model and the VAE; the text encoders are three separate files (CLIP-L, CLIP-G and T5-XXL fp8) in the text_encoders folder",
         "title": "Change a picture (Stable Diffusion 3.5)"
@@ -12055,6 +12655,7 @@
         "how": "Run a step that uses Fix proportions with a masked change once, look at what it makes, then say if it worked.",
         "key": "proportion-fix",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 int8 inpaint",
         "title": "Fix proportions with a masked change"
@@ -12065,6 +12666,7 @@
         "how": "Run a step that uses Check a picture (Qwen3-VL) once, look at what it makes, then say if it worked.",
         "key": "qwen3-vl-int8",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen3-VL 8B int8",
         "title": "Check a picture (Qwen3-VL)"
@@ -12075,6 +12677,7 @@
         "how": "Run a step that uses 3D model from a front picture (Hunyuan3D 2.1) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.1",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Hunyuan3D 2.1",
         "title": "3D model from a front picture (Hunyuan3D 2.1)"
@@ -12085,6 +12688,7 @@
         "how": "Run a step that uses 3D model from four pictures (Hunyuan3D 2.0) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.0-mv",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Hunyuan3D 2.0 multi-view fp16",
         "title": "3D model from four pictures (Hunyuan3D 2.0)"
@@ -12095,6 +12699,7 @@
         "how": "Run a step that uses Faster 3D model from four pictures (Hunyuan3D 2.0 turbo) once, look at what it makes, then say if it worked.",
         "key": "hunyuan-2.0-mv-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Hunyuan3D 2.0 multi-view turbo fp16",
         "title": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)"
@@ -12105,6 +12710,7 @@
         "how": "Run a step that uses 3D model from four pictures (Pixal3D) once, look at what it makes, then say if it worked.",
         "key": "pixal3d-mv",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Pixal3D multiview int8",
         "title": "3D model from four pictures (Pixal3D)"
@@ -12115,6 +12721,7 @@
         "how": "Run a step that uses Refine a 3D model from a picture (Hi3D) once, look at what it makes, then say if it worked.",
         "key": "hi3d-int8",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Hi3D v1.0 int8",
         "title": "Refine a 3D model from a picture (Hi3D)"
@@ -12125,6 +12732,7 @@
         "how": "Run a step that uses Refine a 3D model from a picture (Direct3D-V3) once, look at what it makes, then say if it worked.",
         "key": "direct3d-v3-1536",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Direct3D-V3 stage 1536 int8",
         "title": "Refine a 3D model from a picture (Direct3D-V3)"
@@ -12135,6 +12743,7 @@
         "how": "Run a step that uses Clean noise and grain from a picture (SCUNet) once, look at what it makes, then say if it worked.",
         "key": "scunet-denoise",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "SCUNet real-world denoise (PSNR; the GAN file is sharper but invents detail)",
         "title": "Clean noise and grain from a picture (SCUNet)"
@@ -12145,6 +12754,7 @@
         "how": "Run a step that uses Seamless tile once, look at what it makes, then say if it worked.",
         "key": "tile-seamless",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 int8, text encoder kept on the CPU",
         "title": "Seamless tile"
@@ -12155,6 +12765,7 @@
         "how": "Run a step that uses One Wang tile from two seamless materials and a mask once, look at what it makes, then say if it worked.",
         "key": "wang-masked-edit",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Qwen Image 2.1 int8, text encoder kept on the CPU",
         "title": "One Wang tile from two seamless materials and a mask"
@@ -12165,6 +12776,7 @@
         "how": "Run a step that uses Frames for a flat effect or object once, look at what it makes, then say if it worked.",
         "key": "frames-2d",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Z-Image Turbo int8 + Fun ControlNet Union",
         "title": "Frames for a flat effect or object"
@@ -12175,6 +12787,7 @@
         "how": "Run a step that uses Redraw a frame over its guide render once, look at what it makes, then say if it worked.",
         "key": "guide-redraw",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Z-Image Turbo int8 + Fun ControlNet Union",
         "title": "Redraw a frame over its guide render"
@@ -12185,6 +12798,7 @@
         "how": "Run a step that uses Short video from a picture (Wan 2.2 5B) once, look at what it makes, then say if it worked.",
         "key": "wan2.2-ti2v-5b",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Wan 2.2 TI2V 5B",
         "title": "Short video from a picture (Wan 2.2 5B)"
@@ -12195,6 +12809,7 @@
         "how": "Run a step that uses Sound effect (Stable Audio) once, look at what it makes, then say if it worked.",
         "key": "stable-audio-3",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "Stable Audio 3",
         "title": "Sound effect (Stable Audio)"
@@ -12205,16 +12820,18 @@
         "how": "Run a step that uses Music and ambience (ACE-Step 1.5 Turbo) once, look at what it makes, then say if it worked.",
         "key": "ace-step-1.5-turbo",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "ACE-Step 1.5 Turbo",
         "title": "Music and ambience (ACE-Step 1.5 Turbo)"
       },
       {
         "about": "",
-        "group": "segment",
+        "group": "Cutting out",
         "how": "Run a step that uses Find a named part (SAM 3) once, look at what it makes, then say if it worked.",
         "key": "sam3-segment",
         "kind": "workflow",
+        "note": "",
         "scope": "workflows",
         "specs": "SAM 3.1 multiplex fp16",
         "title": "Find a named part (SAM 3)"
@@ -12225,6 +12842,7 @@
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
         "key": "hero/start/reference",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Read the reference picture on Hero > Start"
       },
@@ -12234,6 +12852,7 @@
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "hero/body/generate",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make pictures on Hero > Body"
       },
@@ -12243,6 +12862,7 @@
         "how": "Run it from the step (start picture, checklist role, the step's recipe) and check the result looks right.",
         "key": "hero/body/tune",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Auto-tune a picture on Hero > Body"
       },
@@ -12252,6 +12872,7 @@
         "how": "Run it from the step (picture, checklist role) and check the result looks right.",
         "key": "hero/body/review",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Check a picture on Hero > Body"
       },
@@ -12261,6 +12882,7 @@
         "how": "Run it from the step (picture) and check the result looks right.",
         "key": "hero/body/frame",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Center and trim a picture on Hero > Body"
       },
@@ -12270,6 +12892,7 @@
         "how": "Run it from the step (the subject's body measures) and check the result looks right.",
         "key": "hero/body/smooth",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make the four body pictures on Hero > Body"
       },
@@ -12279,6 +12902,7 @@
         "how": "Run it from the step (an approved front picture. The four-view choices need front, left, back, and right pictures) and check the result looks right.",
         "key": "hero/body/body",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Build the 3D body on Hero > Body"
       },
@@ -12288,6 +12912,7 @@
         "how": "Run it from the step (3D model) and check the result looks right.",
         "key": "hero/body/mesh",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Check the 3D model on Hero > Body"
       },
@@ -12297,6 +12922,7 @@
         "how": "Run it from the step (picture or 3D model, the subject's measures) and check the result looks right.",
         "key": "hero/body/proportion",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Measure proportions on Hero > Body"
       },
@@ -12306,6 +12932,7 @@
         "how": "Run it from the step (what should change, the kept 3D model) and check the result looks right.",
         "key": "hero/body/edit",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Change something on Hero > Body"
       },
@@ -12315,6 +12942,7 @@
         "how": "Run it from the step (clip frames already on disk) and check the result looks right.",
         "key": "hero/animation/keyframes",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make reference frames on Hero > Animation"
       },
@@ -12324,6 +12952,7 @@
         "how": "Run it from the step (a posed blend, clip name, directions) and check the result looks right.",
         "key": "hero/animation/animate",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make the animation on Hero > Animation"
       },
@@ -12333,6 +12962,7 @@
         "how": "Run it from the step (picture or frames) and check the result looks right.",
         "key": "hero/animation/pixel",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Turn into pixel art on Hero > Animation"
       },
@@ -12342,6 +12972,7 @@
         "how": "Run it from the step (approved clips) and check the result looks right.",
         "key": "hero/animation/sheet",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Pack the frames for the game on Hero > Animation"
       },
@@ -12351,6 +12982,7 @@
         "how": "Run it from the step (optional 3D model. The probe does not launch a rigger) and check the result looks right.",
         "key": "hero/animation/rig",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Probe the rigger on Hero > Animation"
       },
@@ -12360,6 +12992,7 @@
         "how": "Run it from the step (an uploaded sprite sheet or picture, the grid it slices by, an optional clip name) and check the result looks right.",
         "key": "hero/animation/ingest",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Bring in outside art on Hero > Animation"
       },
@@ -12369,6 +13002,7 @@
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "hero/export/export",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Send to the game on Hero > Send to the game"
       },
@@ -12378,6 +13012,7 @@
         "how": "Run it from the step (pictures already in review) and check the result looks right.",
         "key": "hero/export/preview",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview in the game on Hero > Send to the game"
       },
@@ -12387,6 +13022,7 @@
         "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
         "key": "hero/export/preview-run",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview run in the game on Hero > Send to the game"
       },
@@ -12396,6 +13032,7 @@
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
         "key": "slime/start/reference",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Read the reference picture on Slime > Start"
       },
@@ -12405,6 +13042,7 @@
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "slime/look/generate",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make pictures on Slime > Look"
       },
@@ -12414,6 +13052,7 @@
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/look/variant",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a variant on Slime > Look"
       },
@@ -12423,6 +13062,7 @@
         "how": "Run it from the step (picture, checklist role) and check the result looks right.",
         "key": "slime/look/review",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Check a picture on Slime > Look"
       },
@@ -12432,6 +13072,7 @@
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/big/variant",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a variant on Slime > Big"
       },
@@ -12441,6 +13082,7 @@
         "how": "Run it from the step (approved picture, what should differ) and check the result looks right.",
         "key": "slime/small/variant",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a variant on Slime > Small"
       },
@@ -12450,6 +13092,7 @@
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "slime/export/export",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Send to the game on Slime > Send to the game"
       },
@@ -12459,6 +13102,7 @@
         "how": "Run it from the step (pictures already in review) and check the result looks right.",
         "key": "slime/export/preview",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview in the game on Slime > Send to the game"
       },
@@ -12468,6 +13112,7 @@
         "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
         "key": "slime/export/preview-run",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview run in the game on Slime > Send to the game"
       },
@@ -12477,6 +13122,7 @@
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
         "key": "coin/start/reference",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Read the reference picture on Coin > Start"
       },
@@ -12486,6 +13132,7 @@
         "how": "Run it from the step (subject prompt layers, the step's adjusted settings, count) and check the result looks right.",
         "key": "coin/art/generate",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make pictures on Coin > Art"
       },
@@ -12495,6 +13142,7 @@
         "how": "Run it from the step (approved picture or description) and check the result looks right.",
         "key": "coin/art/icon",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make the inventory icon on Coin > Art"
       },
@@ -12504,6 +13152,7 @@
         "how": "Run it from the step (tile kind) and check the result looks right.",
         "key": "coin/art/tile",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a seamless tile on Coin > Art"
       },
@@ -12513,6 +13162,7 @@
         "how": "Run it from the step (two material names, the variant, tile size, layout) and check the result looks right.",
         "key": "coin/art/wang",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make Wang tileset on Coin > Art"
       },
@@ -12522,6 +13172,7 @@
         "how": "Run it from the step (picture or frames) and check the result looks right.",
         "key": "coin/art/pixel",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Turn into pixel art on Coin > Art"
       },
@@ -12531,6 +13182,7 @@
         "how": "Run it from the step (an uploaded sprite sheet or picture, the grid it slices by, an optional clip name) and check the result looks right.",
         "key": "coin/art/ingest",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Bring in outside art on Coin > Art"
       },
@@ -12540,6 +13192,7 @@
         "how": "Run it from the step (cue name, description) and check the result looks right.",
         "key": "coin/stats/sound",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Make a sound on Coin > Stats"
       },
@@ -12549,6 +13202,7 @@
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "coin/export/export",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Send to the game on Coin > Send to the game"
       },
@@ -12558,6 +13212,7 @@
         "how": "Run it from the step (pictures already in review) and check the result looks right.",
         "key": "coin/export/preview",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview in the game on Coin > Send to the game"
       },
@@ -12567,6 +13222,7 @@
         "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
         "key": "coin/export/preview-run",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview run in the game on Coin > Send to the game"
       },
@@ -12576,6 +13232,7 @@
         "how": "Run it from the step (a local picture, or a picture already stored on the subject) and check the result looks right.",
         "key": "lore/start/reference",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Read the reference picture on Lore > Start"
       },
@@ -12585,6 +13242,7 @@
         "how": "Run it from the step (every approved step) and check the result looks right.",
         "key": "lore/export/export",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Send to the game on Lore > Send to the game"
       },
@@ -12594,6 +13252,7 @@
         "how": "Run it from the step (pictures already in review) and check the result looks right.",
         "key": "lore/export/preview",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview in the game on Lore > Send to the game"
       },
@@ -12603,6 +13262,7 @@
         "how": "Run it from the step (a copy of the game, filmed) and check the result looks right.",
         "key": "lore/export/preview-run",
         "kind": "action",
+        "note": "",
         "scope": "actions",
         "title": "Preview run in the game on Lore > Send to the game"
       },
@@ -12612,6 +13272,7 @@
         "how": "Run a step that uses Make the animation once, look at what it makes, then say if it worked.",
         "key": "animate",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make the animation"
       },
@@ -12621,6 +13282,7 @@
         "how": "Run a step that uses Build the 3D body once, look at what it makes, then say if it worked.",
         "key": "body",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Build the 3D body"
       },
@@ -12630,6 +13292,7 @@
         "how": "Run a step that uses Change something once, look at what it makes, then say if it worked.",
         "key": "edit",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Change something"
       },
@@ -12639,6 +13302,7 @@
         "how": "Run a step that uses Send to the game once, look at what it makes, then say if it worked.",
         "key": "export",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Send to the game"
       },
@@ -12648,6 +13312,7 @@
         "how": "Run a step that uses Center and trim a picture once, look at what it makes, then say if it worked.",
         "key": "frame",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Center and trim a picture"
       },
@@ -12657,6 +13322,7 @@
         "how": "Run a step that uses Make pictures once, look at what it makes, then say if it worked.",
         "key": "generate",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make pictures"
       },
@@ -12666,6 +13332,7 @@
         "how": "Run a step that uses Make the inventory icon once, look at what it makes, then say if it worked.",
         "key": "icon",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make the inventory icon"
       },
@@ -12675,6 +13342,7 @@
         "how": "Run a step that uses Bring in outside art once, look at what it makes, then say if it worked.",
         "key": "ingest",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Bring in outside art"
       },
@@ -12684,6 +13352,7 @@
         "how": "Run a step that uses Make reference frames once, look at what it makes, then say if it worked.",
         "key": "keyframes",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make reference frames"
       },
@@ -12693,6 +13362,7 @@
         "how": "Run a step that uses Check the 3D model once, look at what it makes, then say if it worked.",
         "key": "mesh",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Check the 3D model"
       },
@@ -12702,6 +13372,7 @@
         "how": "Run a step that uses Turn into pixel art once, look at what it makes, then say if it worked.",
         "key": "pixelate",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Turn into pixel art"
       },
@@ -12711,6 +13382,7 @@
         "how": "Run a step that uses Preview in the game once, look at what it makes, then say if it worked.",
         "key": "preview",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Preview in the game"
       },
@@ -12720,6 +13392,7 @@
         "how": "Run a step that uses Preview run in the game once, look at what it makes, then say if it worked.",
         "key": "preview-run",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Preview run in the game"
       },
@@ -12729,6 +13402,7 @@
         "how": "Run a step that uses Measure proportions once, look at what it makes, then say if it worked.",
         "key": "proportion",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Measure proportions"
       },
@@ -12738,6 +13412,7 @@
         "how": "Run a step that uses Read the reference picture once, look at what it makes, then say if it worked.",
         "key": "reference",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Read the reference picture"
       },
@@ -12747,6 +13422,7 @@
         "how": "Run a step that uses Check a picture once, look at what it makes, then say if it worked.",
         "key": "review",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Check a picture"
       },
@@ -12756,6 +13432,7 @@
         "how": "Run a step that uses Probe the rigger once, look at what it makes, then say if it worked.",
         "key": "rig",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Probe the rigger"
       },
@@ -12765,6 +13442,7 @@
         "how": "Run a step that uses Pack the frames for the game once, look at what it makes, then say if it worked.",
         "key": "sheet",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Pack the frames for the game"
       },
@@ -12774,6 +13452,7 @@
         "how": "Run a step that uses Make the four body pictures once, look at what it makes, then say if it worked.",
         "key": "smooth",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make the four body pictures"
       },
@@ -12783,6 +13462,7 @@
         "how": "Run a step that uses Make a sound once, look at what it makes, then say if it worked.",
         "key": "sound",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make a sound"
       },
@@ -12792,6 +13472,7 @@
         "how": "Run a step that uses Make a seamless tile once, look at what it makes, then say if it worked.",
         "key": "tile",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make a seamless tile"
       },
@@ -12801,6 +13482,7 @@
         "how": "Run a step that uses Auto-tune a picture once, look at what it makes, then say if it worked.",
         "key": "tune",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Auto-tune a picture"
       },
@@ -12810,6 +13492,7 @@
         "how": "Run a step that uses Make a variant once, look at what it makes, then say if it worked.",
         "key": "variant",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make a variant"
       },
@@ -12819,6 +13502,7 @@
         "how": "Run a step that uses Make Wang tileset once, look at what it makes, then say if it worked.",
         "key": "wang",
         "kind": "kind",
+        "note": "",
         "scope": "kinds",
         "title": "Make Wang tileset"
       }

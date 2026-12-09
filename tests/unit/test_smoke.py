@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -2896,6 +2897,29 @@ class NotesTests(unittest.TestCase):
             notes_mod.remove(doc, self.case.id, "no-such-id")
         self.assertEqual(notes_mod.for_case(doc, self.case.id)[0]["id"], note["id"])
 
+    def test_a_flag_needs_no_words_but_a_comment_still_does(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        # One tap, no words: the flag itself is the message (#491).
+        note = notes_mod.add(doc, self.case.id, "", flagged=True)
+        self.assertEqual(note["text"], "")
+        self.assertTrue(note["flagged"])
+        self.assertEqual(notes_mod.flagged_count(doc), 1)
+        # Words are addable after, through the edit flow.
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="The sword is bent.")
+        self.assertEqual(edited["text"], "The sword is bent.")
+        # An edit may also leave the words empty while the flag stands.
+        edited = notes_mod.edit(doc, self.case.id, note["id"], text="")
+        self.assertEqual(edited["text"], "")
+        self.assertTrue(edited["flagged"])
+        # But words and flag cleared together leave a note that says
+        # nothing: still refused, like a wordless comment.
+        with self.assertRaises(ValueError):
+            notes_mod.edit(doc, self.case.id, note["id"], text="", flagged=False)
+        with self.assertRaises(ValueError):
+            notes_mod.add(doc, self.case.id, "", flagged=False)
+
     def test_damaged_notes_file_is_a_plain_error(self):
         from depthdriver.smoke import notes as notes_mod
 
@@ -4218,6 +4242,45 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(self.fake.first_queue_at)
         self.assertFalse(self.ledger_file.is_file())
 
+    def test_activity_writes_only_on_transitions(self):
+        """The activity record is a state, not a log: the same work
+        continuing writes nothing more, and its `since` stays the moment
+        the work began — a new case, or waiting, is a new record."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append)
+        case = next(c for c in cases_mod.derive_cases() if c.id == "workflow:qwen-int8")
+        watcher._set_activity("waiting")
+        watcher._set_activity("waiting")
+        watcher._set_activity("running", case)
+        watcher._set_activity("running", case)
+        watcher._set_activity("reviewing", case)
+        watcher._set_activity("waiting")
+        self.assertEqual([r["kind"] for r in records],
+                         ["waiting", "running", "reviewing", "waiting"])
+        self.assertEqual(records[1]["case"], "workflow:qwen-int8")
+        self.assertEqual(records[1]["label"], case.label)
+        self.assertIn("since", records[1])
+        self.assertNotIn("case", records[0])
+
+    def test_activity_names_the_case_while_it_runs(self):
+        """End to end: the gate's wait is recorded first, then the case
+        itself, named, while it runs — the record the studio's Smoke
+        page words for the user."""
+        records: list[dict] = []
+        watcher = self._make_watcher(activity=records.append)
+        self._only(watcher, "workflow:qwen-int8")
+
+        def progress(line):
+            self._progress(line)
+            if line.startswith("PASS"):
+                watcher.stop()
+
+        watcher.progress = progress
+        watcher.run()
+        kinds = [(r["kind"], r.get("case")) for r in records]
+        self.assertEqual(kinds[0], ("waiting", None))
+        self.assertIn(("running", "workflow:qwen-int8"), kinds)
+
     def test_a_moved_checkout_head_restarts_the_watch_between_cases(self):
         """The 2026-12-08 incident, pinned: the checkout moves WHILE a
         case is running. The case in flight finishes and is recorded
@@ -4425,6 +4488,59 @@ class LockTests(unittest.TestCase):
         lock = watch_mod.WatchLock(self.path)
         self.assertIsNone(lock.acquire())
         lock.release()
+
+    def test_activity_is_recorded_in_the_lock(self):
+        """The holder's activity rides in its own lock — what it is doing
+        now, beside the pid and the start it began with — so a reader of
+        the lock (the studio's Smoke page) can name the watch's present
+        work instead of guessing from the ledger."""
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_activity({"kind": "running", "case": "workflow:qwen-int8",
+                            "label": "Qwen image, int8",
+                            "since": "2026-12-08T10:00:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["pid"], os.getpid())
+        self.assertIn("started", doc)
+        self.assertEqual(doc["activity"]["kind"], "running")
+        self.assertEqual(doc["activity"]["case"], "workflow:qwen-int8")
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["activity"],
+                         {"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        lock.release()
+
+    def test_activity_from_a_non_holder_writes_nothing(self):
+        """Only the holder records: a lock this process never acquired is
+        not written, and no file appears."""
+        lock = watch_mod.WatchLock(self.path)
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        self.assertFalse(self.path.exists())
+
+    def test_status_reads_the_live_watch(self):
+        ledger = Path(self.td.name) / "smoke.json"
+        self.assertIsNone(watch_mod.status(ledger))  # no lock at all
+        lock = watch_mod.WatchLock(self.path)
+        self.assertIsNone(lock.acquire())
+        lock.note_activity({"kind": "waiting", "since": "2026-12-08T10:05:00-06:00"})
+        doc = watch_mod.status(ledger)
+        self.assertIsNotNone(doc)
+        self.assertEqual(doc["activity"]["kind"], "waiting")
+        lock.release()
+        self.assertIsNone(watch_mod.status(ledger))  # released: no watch
+
+    def test_status_of_a_dead_holder_is_no_watch(self):
+        """A stale lock's activity is not a live watch's work: a holder
+        whose pid is gone reads as no watch, however fresh its record
+        claims to be."""
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait()
+        self.path.write_text(json.dumps(
+            {"pid": proc.pid, "started": "earlier",
+             "activity": {"kind": "running", "case": "workflow:qwen-int8",
+                          "label": "Qwen image, int8", "since": "earlier"}}),
+            encoding="utf-8")
+        self.assertIsNone(watch_mod.status(Path(self.td.name) / "smoke.json"))
 
 
 class ReviewTests(unittest.TestCase):

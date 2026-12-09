@@ -474,24 +474,40 @@ class Backend:
         `checked` counts the ones already marked, so the screen can say "X of Y marked".
         `plan` holds the repo plan items waiting for someone with the hardware to confirm (status
         pending-verification in spec.yaml): the studio cannot mark those, they are confirmed by updating
-        the plan, so they carry no mark buttons — only the words. Today that list is empty."""
+        the plan, so they carry no mark buttons — only the words. Today that list is empty.
+        `groups` carries each group's own marked/total for the screen's group summaries, counted
+        here over the same sets the rows come from, and each pending row carries a `note`: the one
+        special thing about it (a setup's LoRA note, an action's not-set-up note), or empty."""
         marks = self.marks()
         wf_marks, act_marks = marks.get("workflows", {}), marks.get("actions", {})
         pending, checked = [], 0
+        group_counts: dict = {}
+
+        def count(group: str, marked: bool) -> None:
+            g = group_counts.setdefault(group, {"marked": 0, "total": 0})
+            g["total"] += 1
+            if marked:
+                g["marked"] += 1
+
         for w in catalog.workflows():
+            group = KIND_WORDS.get(w["kind"], w["kind"])
             state = (wf_marks.get(w["id"]) or {}).get("state")
             if state in ("working", "broken"):
                 checked += 1
+                count(group, True)
                 continue
             if catalog.workflow_file_state(w) == "missing":
                 continue
+            note = ("It takes a LoRA from the style lock, so run it with a LoRA the lock names "
+                    "and check the look carries." if "DD:lora" in (w.get("inputs") or []) else "")
+            count(group, False)
             pending.append({"scope": "workflows", "key": w["id"], "kind": "workflow", "title": w["label"],
-                            "group": KIND_WORDS.get(w["kind"], w["kind"]),
+                            "group": group,
                             "about": "",
                             "specs": (w.get("models") or {}).get("plain") or "",
+                            "note": note,
                             "how": f"Run a step that uses {w['label']} once, look at what it makes, then say if it worked."
-                            + (" It takes a LoRA from the style lock, so run it with a LoRA the lock names and check the look carries."
-                               if "DD:lora" in (w.get("inputs") or []) else "")})
+                            + (f" {note}" if note else "")})
         acts = catalog.actions()
         for t in self.game.type_ids():
             for st in flow.plan(self.game, t):
@@ -501,18 +517,24 @@ class Backend:
                     state = (act_marks.get(key) or {}).get("state")
                     if state in ("working", "broken"):
                         checked += 1
+                        count(where, True)
                         continue
                     spec = acts.get(a) or {}
                     if not spec.get("wired"):
-                        how = ("Not set up yet in real mode, so it cannot be confirmed there. In practice mode it runs "
-                               "with made-up results: run it from the step and check the result looks right.")
+                        base = ("Not set up yet in real mode, so it cannot be confirmed there. "
+                                "In practice mode it runs with made-up results")
+                        note = base + "."
+                        how = base + ": run it from the step and check the result looks right."
                     elif spec.get("inputs"):
+                        note = ""
                         how = f"Run it from the step ({spec['inputs']}) and check the result looks right."
                     else:
+                        note = ""
                         how = "Run it from the step and check the result looks right."
+                    count(where, False)
                     pending.append({"scope": "actions", "key": key, "kind": "action", "group": where,
                                     "title": f"{spec.get('label', a)} on {where}",
-                                    "about": spec.get("about", ""), "how": how})
+                                    "about": spec.get("about", ""), "note": note, "how": how})
         kind_marks = marks.get("kinds", {})
         all_kinds = chain.kinds()
         used, places = {}, {}
@@ -528,17 +550,20 @@ class Backend:
             state = (kind_marks.get(kind) or {}).get("state")
             if state in ("working", "broken"):
                 checked += 1
+                count("Step kinds", True)
                 continue
             named = places.get(kind, [])
             about = "Used on " + ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
+            count("Step kinds", False)
             pending.append({"scope": "kinds", "key": kind, "kind": "kind", "group": "Step kinds",
                             "title": spec["label"],
-                            "about": about,
+                            "about": about, "note": "",
                             "how": f"Run a step that uses {spec['label']} once, look at what it makes, then say if it worked."})
         plan = [{"key": i["id"], "title": i["title"], "about": i["want"],
                  "how": "Needs the real hardware to run or confirm. Confirm it by updating the plan in the repo."}
                 for i in buildlist.open_items(roadmap=True) if i.get("status") == "pending-verification"]
         return {"checked": checked, "pending": pending, "total": checked + len(pending), "plan": plan,
+                "groups": group_counts,
                 "notProven": not_proven(VERIFY_NOT_PROVEN),
                 "new_reports": self.feedback_new_count()}
 
@@ -679,6 +704,25 @@ class Backend:
                           "verdict": (r.get("entry") or {}).get("verdict")}
                 for r in cov["workflows"]}
 
+    def _watcher_state(self) -> dict | None:
+        """The smoke watch's own record of what it is doing, read from
+        its lock beside the ledger (depthdriver/smoke/watch.py's
+        status()): {"started", "activity"} for a live watch — the
+        activity naming the case being run or reviewed right now, or
+        that the watch is waiting — and None when no watch is running.
+        A live watch from before activity recording holds a lock with
+        no activity; the page words that absence as it stands rather
+        than guessing. Practice mode has no watch to report: the banner
+        owns that fact, and the page hides the line."""
+        if self.simulated:
+            return None
+        from depthdriver.smoke import watch as smoke_watch
+
+        doc = smoke_watch.status()
+        if doc is None:
+            return None
+        return {"started": doc.get("started"), "activity": doc.get("activity")}
+
     def _smoke_payload(self, doc: dict) -> dict:
         from depthdriver.smoke import cases as smoke_cases
         from depthdriver.smoke import coverage as smoke_coverage
@@ -698,12 +742,13 @@ class Backend:
                      "entry": self._smoke_entry(r.get("entry"))} for r in rs]
 
         counts = cov["counts"]
-        return {"simulated": self.simulated, "counts": counts, "flagged": cov["flagged"],
+        return {"simulated": self.simulated, "watcher": self._watcher_state(),
+                "counts": counts, "flagged": cov["flagged"],
                 "vl_flagged": cov["vl_flagged"],
                 "covered": counts.get("pass", 0),
                 "total": len(cov["workflows"]) + len(cov["actions"]),
                 "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
-                "territory": rows(cov["territory"]),
+                "territory": rows(cov["territory"]), "ops": rows(cov["ops"]),
                 "models": cov["models"], "cases": cov["cases"],
                 "skip_reasons": {c.id: c.skip for c in smoke_cases.derive_cases() if c.skip}}
 
@@ -790,10 +835,21 @@ class Backend:
                 setups_payload[setup_id] = tasks_payload
             payload_batch["setups"] = setups_payload
         state = self._bench_state()
+        # The Run sheet's smart default (§7.10) is computed from the same
+        # sources the Build page reads: the pick for each kind (the game's
+        # own pick, else this machine's profile) and the setups' marks.
+        picks = {}
+        for kind in profiles.KINDS:
+            wid, _by = profiles.pick(kind, self.model_picks(), self.profile)
+            if wid:
+                picks[kind] = wid
+        marks = self.marks()
         return {"batch": payload_batch,
                 "rows": bench_report.rows(batch) if batch else [],
                 "setups": [{"id": s.id, "label": s.label, "kind": s.kind,
-                            "tasks": list(s.tasks), "excluded": s.excluded}
+                            "tasks": list(s.tasks), "excluded": s.excluded,
+                            "pick": picks.get(s.kind) == s.id,
+                            "mark": self.status.state("workflows", s.id, marks)}
                            for s in bench_suite.derive_setups()],
                 "run": {"running": state["running"], "lines": state["lines"][-30:],
                         "error": state["error"], "batch": state["batch"]},
@@ -1043,6 +1099,96 @@ class Backend:
             out["types"][t], out["negatives"][t] = style["prompt"], style["negative"]
             out["loras"][t] = self.effective_loras(t)
         return out
+
+    # ---- recipes (the Build page's "open the recipe" door, §7.7.4) ------------
+
+    def _recipe_source(self, type_id: str, step: str) -> Path | None:
+        """The file a recipe read comes from, or None when the step has none.
+        Real mode reads the game's own recipe file; practice mode reads its
+        own saved copy first and falls back to the game's file."""
+        from depthdriver.config.load import recipe_file
+
+        real = recipe_file(self.game, type_id, step)
+        if self.simulated:
+            mine = self._practice_recipe_file(type_id, step)
+            if mine.is_file():
+                return mine
+        return real if real.is_file() else None
+
+    def _practice_recipe_file(self, type_id: str, step: str) -> Path:
+        """Practice mode's own recipe copies, under the practice store root —
+        a practice save never touches the game's real recipe files (the
+        _set_practice_model pattern)."""
+        return self.layout.subjects.parent / "recipes" / type_id / f"{step}.yaml"
+
+    def recipe(self, type_id: str, step: str) -> dict:
+        """One step's default recipe, for the viewer/editor sheet: the file's
+        contents in plain words (the words, the model pick, the counts of the
+        parts the sheet does not edit), the raw YAML the editor works on, and
+        the step's action labels — a missing recipe's sheet says what the
+        step's actions would fill it with. A step or type the game does not
+        have is a 404 in words."""
+        from depthdriver import yamlio
+        from depthdriver.config.load import recipe_file
+
+        if type_id not in self.game.types:
+            raise ApiError(404, f"This game has no type {type_id!r}.")
+        if step not in self.game.steps(type_id):
+            raise ApiError(404, f"{type_id} has no step {step!r}.")
+        spec = self.game.step_spec(type_id, step)
+        actions = [{"id": a, "label": (self.commands.get(a) or {}).get("label") or a}
+                   for a in spec.get("actions") or []]
+        source = self._recipe_source(type_id, step)
+        out: dict = {"type": type_id, "step": step,
+                     "type_label": self.game.types[type_id]["label"],
+                     "step_label": flow.label(self.game, type_id, step),
+                     "path": self.rel(recipe_file(self.game, type_id, step)),
+                     "actions": actions, "exists": source is not None,
+                     "simulated": self.simulated}
+        if source is None:
+            return out
+        try:
+            doc = yamlio.load(source)
+            text = source.read_text(encoding="utf-8")
+        except Exception as exc:  # a damaged file is read as words, not a crash
+            raise ApiError(500, f"The recipe file cannot be read: {exc}") from None
+        if not isinstance(doc, dict):
+            raise ApiError(500, "The recipe file is not a recipe: it does not hold a set of named settings.")
+        out.update({"text": text, "prompt": doc.get("prompt") or "",
+                    "negative": doc.get("negative") or "",
+                    "role": doc.get("role"), "model": doc.get("model"),
+                    "ops": len(doc.get("ops") or []),
+                    "views": sorted((doc.get("views") or {}).keys()),
+                    "prepare": len(doc.get("prepare") or []),
+                    "sheet": bool(doc.get("sheet"))})
+        return out
+
+    def save_recipe(self, type_id: str, step: str, body: dict) -> dict:
+        """Save one recipe from the editor: the YAML text the sheet sends is
+        parsed and written through the generation backend's recipe loading
+        (config.load.save_recipe — the recipe schema plus the ops-chain
+        checks). A recipe that would not load is refused with the reasons in
+        words and the file is left exactly as it was."""
+        import yaml
+
+        from depthdriver import yamlio
+        from depthdriver.config.load import save_recipe as write_recipe
+
+        text = body.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise ApiError(400, "The recipe is empty — there is nothing to save.")
+        try:
+            doc = yaml.safe_load(text)
+        except yaml.YAMLError as exc:
+            raise ApiError(400, f"The recipe cannot be saved: the YAML does not parse — {exc}") from None
+        target = self._practice_recipe_file(type_id, step) if self.simulated else None
+        try:
+            write_recipe(self.game, type_id, step, doc, path=target)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self.write_build()
+        return {"recipe": self.recipe(type_id, step), "build": self.build(),
+                "text": yamlio.dumps(doc)}
 
     def lock_loras(self) -> list[dict]:
         """The game-wide style lock's LoRAs, with the practice overlay in practice mode."""
@@ -1430,6 +1576,52 @@ class Backend:
     def overrides_for(self, subject_id: str, step: str) -> dict:
         return ((self._load(subject_id).get(UI_KEY) or {}).get("overrides") or {}).get(step) or {}
 
+    def run_words(self, subject_id: str, step: str, args: dict) -> tuple[str | None, str | None, bool]:
+        """The words a run will use: (prompt, negative, for_this_run).
+
+        A job may carry its own words — the run form's "For this run only"
+        scope (§7.4): each of the job's prompt/negative wins over the step's
+        saved adjustment for this run alone, the resolution guide-redraw's
+        per-facing words first used (its job's prompt was once silently
+        dropped for the composed words — issue #289). The step's saved
+        adjustments are only read here, never written: a per-run change
+        leaves them exactly as they were, so the next run speaks with the
+        step's words again. `for_this_run` says either word came from the
+        job, so the run's record can say the words were adjusted for this
+        run."""
+        over = self.overrides_for(subject_id, step)
+        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
+        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
+        own = bool(str(args.get("prompt") or "").strip() or str(args.get("negative") or "").strip())
+        return prompt, negative, own
+
+    def run_plan(self, subject_id: str, step: str, cmd: str) -> dict:
+        """The resolved run record for the pre-flight card (design §7.4): the
+        setup a run of this action on this step would actually use — the
+        workflow the driver's own choose() picks (a recipe may name its own
+        model, which the registry alone cannot know) and the size the recipe
+        declares, with the step's saved settings overriding per side. A pure
+        read: nothing is queued and nothing is written. When no workflow can
+        be chosen (not set up yet, no pick for the kind), the plan is null
+        and the card falls back to the registry's words."""
+        from depthdriver.drivers import run as runner
+
+        doc = self._load(subject_id)
+        kind = (self.commands.get(cmd) or {}).get("workflow_kind")
+        if not kind:
+            return {"plan": None}
+        recipe = self.game.recipe(doc["type"], step) or {}
+        try:
+            w = runner.choose(self.game, kind, recipe_model=recipe.get("model"), host=self.host)
+            size = runner.recipe_size(recipe)
+        except Exception:
+            return {"plan": None}
+        settings = self.overrides_for(subject_id, step).get("settings") or {}
+        width = settings.get("width") or (size[0] if size else None)
+        height = settings.get("height") or (size[1] if size else None)
+        return {"plan": {"setup": w["label"], "model": (w.get("models") or {}).get("plain", ""),
+                         "workflow": w["id"], "width": width, "height": height}}
+
     def compile_chain(self, subject_id: str) -> dict:
         """S2's other half: the subject's chain as ONE ComfyUI workflow.
 
@@ -1815,9 +2007,15 @@ class Backend:
         if acted and Path(str(acted)).suffix.lower() in STILL_EXT and str(acted) not in paths:
             paths.append(str(acted))
         by_image: dict[str, dict] = {}
+        states: dict[str, str] = {}
         if job.subject:
             try:
-                by_image = {r.get("image"): r for r in self.reviews(self._load(job.subject))}
+                doc = self._load(job.subject)
+                by_image = {r.get("image"): r for r in self.reviews(doc)}
+                # Each picture's judgement state rides along (§7.13): the
+                # job screen counts what is left to judge from this, and
+                # asks its question only when the count reaches none.
+                states = {r.get("path"): r.get("state") for r in self.stills(doc)}
             except ApiError:
                 by_image = {}
         out = []
@@ -1827,7 +2025,7 @@ class Backend:
                 mtime = (self.root / path).stat().st_mtime
             except OSError:
                 mtime = 0
-            out.append({"path": path, "mtime": mtime,
+            out.append({"path": path, "mtime": mtime, "state": states.get(path) or "pending",
                         "checks": review.get("checks") or [],
                         "notProven": review.get("notProven") or [],
                         "clauses": review.get("clauses") or {}})
@@ -1932,8 +2130,17 @@ class Backend:
     def coverage(self) -> dict:
         doc = self.store.coverage()
         subjects = {r["id"] for r in self.store.list_subjects()}
+
+        def view(s: dict) -> dict:
+            # The state the Coverage page renders (§7.9): Sent once one
+            # made here has gone to the game; In progress while a subject
+            # stands in the slot; Empty until then.
+            state = "sent" if s["exported"] else "in_progress" if s["id"] in subjects else "empty"
+            return {**s, "subject": s["id"] in subjects, "state": state}
+
         return {"slots": doc["slots"], "open": doc["open"], "simulated": self.simulated,
-                "missing": [{**s, "subject": s["id"] in subjects} for s in doc["missing"]]}
+                "missing": [view(s) for s in doc["missing"]],
+                "all": [view(s) for s in doc["all"]]}
 
     # ---- jobs --------------------------------------------------------------------
     def precheck(self, cmd: str, subject_id: str | None, args: dict) -> None:
@@ -2297,6 +2504,10 @@ class Backend:
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        # The job's own words, when it carries any, win over the step's saved
+        # adjustments for this run only (§7.4); the panel's words stay the
+        # fallback behind both, as they were behind the step's.
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         panel, panel_words, layer = self._panel_for(job, doc, step, fields, args)
         kind = "edit" if job.cmd == "variant" else "still"
         count = 1
@@ -2360,7 +2571,7 @@ class Backend:
                 plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
                                   type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
                                   adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
-                                  prompt=over.get("prompt") or panel_words or None, negative=over.get("negative") or None, size=size,
+                                  prompt=run_prompt or panel_words or None, negative=run_negative, size=size,
                                   settings=over.get("settings"), store=self.store,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
@@ -2380,7 +2591,8 @@ class Backend:
                     note = self._palette_note(images[0], p, str(args.get("text") or ""))
                     if note:
                         job.emit("log", f"variant: {note}")
-                used.append(self._used_entry(plan, p, note=note or cast_note))
+                used.append(self._used_entry(plan, p, note=note or cast_note,
+                                             words="run" if for_this_run else None))
         job.check_cancel()
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
@@ -2388,7 +2600,8 @@ class Backend:
                                        extra={**({"panel": panel} if panel else {}),
                                               **({"layer": layer} if layer else {}),
                                               **({"view_for": str(view_row["id"])} if view_row is not None else {})} or None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used}
 
     def _variant_colour_change(self, job: Job, subject_id: str, doc: dict, step: str,
@@ -2475,7 +2688,7 @@ class Backend:
                 f"colour to change from and to (\"change the blue circle to a yellow "
                 f"circle\") lets DepthDriver make that change exactly")
 
-    def _used_entry(self, plan, path: Path, note: str | None = None) -> dict:
+    def _used_entry(self, plan, path: Path, note: str | None = None, words: str | None = None) -> dict:
         """One made thing's record in a job result: where it is, the seed and
         settings that actually reached the workflow — and the prompt the filled
         workflow actually held, read back from it at plan time, with the
@@ -2485,7 +2698,11 @@ class Backend:
         has no read-back; the composed words stand in for it there.)
         A `note` rides along when the run has something plain to say about
         how the picture was (or was not) made — the variant's exact colour
-        change, or a change that does not show."""
+        change, or a change that does not show. `words` names where the
+        run's words came from when that is worth saying on the picture's
+        own record: "run" when the job carried its own words (§7.4's
+        for-this-run scope), so provenance can say they were adjusted for
+        this run rather than for the step."""
         entry = {"path": self.rel(path), "seed": plan.used.get("seed"),
                  "settings": {k: v for k, v in plan.used.items() if k != "seed"},
                  "prompt": plan.sent.get("prompt", plan.composed.get("prompt")),
@@ -2493,6 +2710,8 @@ class Backend:
                  "workflow": plan.workflow.get("id")}
         if note:
             entry["note"] = note
+        if words:
+            entry["words"] = words
         return entry
 
     # ---- tiles (M6) -----------------------------------------------------------------
@@ -2519,6 +2738,7 @@ class Backend:
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", f"Making the {args.get('kind') or 'seamless'} tile", 20)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
@@ -2528,7 +2748,7 @@ class Backend:
         try:
             plan = runner.run(self.game, "tile", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                              prompt=run_prompt, negative=run_negative,
                               adjust=f"The material is {material}." if material else "",
                               settings=over.get("settings"), store=self.store,
                               cancelled=lambda: job.cancel_requested)
@@ -2554,10 +2774,11 @@ class Backend:
                  "seam": "a visible seam shows when it repeats"}
         job.emit("log", f"tile: saved {made.name}; seam check: {words.get(seam['verdict'], seam['verdict'])} "
                         f"(edge step {seam['worst']}x the usual step inside the picture)")
-        used = [self._used_entry(plan, p) for p in new]
+        used = [self._used_entry(plan, p, words="run" if for_this_run else None) for p in new]
         return {"ok": True, "outs": [self.rel(p) for p in new], "seam": seam,
                 "added": self.register(subject_id, new, job, extra={"material": material} if material else None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used}
 
     def _guide_redraw(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -2596,12 +2817,12 @@ class Backend:
         # One facing's words are per-run data, like the guide picture itself: a job
         # may carry its own prompt (a driver redrawing four facings sends four
         # different prompts), and those words win over the step's stored panel
-        # words, which stay the fallback. Before this was honoured, a job's prompt
-        # was silently dropped and the run fell back to the composed recipe words
-        # — no facing words, no background instruction — which is what failed the
-        # real-guide proof recorded on issue #289.
-        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
-        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
+        # words, which stay the fallback — the shared resolution in run_words.
+        # Before this was honoured, a job's prompt was silently dropped and the
+        # run fell back to the composed recipe words — no facing words, no
+        # background instruction — which is what failed the real-guide proof
+        # recorded on issue #289.
+        prompt, negative, _own = self.run_words(subject_id, step, args)
         # The facing the caller picked is spoken in the run's words: the guide
         # holds the geometry loosely, and a prompt that never names the viewpoint
         # lets the model draw its own favourite angle inside the guide's massing.
@@ -3705,13 +3926,14 @@ class Backend:
             raise ApiError(400, f"unknown refiner {refiner}")
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, _own = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Drawing the change on a whole-body picture", 25)
         try:
             plan = runner.run(self.game, "edit", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              images=[picture], adjust=text, prompt=over.get("prompt") or None,
-                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              images=[picture], adjust=text, prompt=run_prompt,
+                              negative=run_negative, settings=over.get("settings"),
                               store=self.store, cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
@@ -3940,24 +4162,26 @@ class Backend:
             raise ApiError(400, "say what it sounds like: write the description on the sheet, "
                                 "or give this cue one in the step's sounds table")
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Making the sound", 30)
         try:
             plan = runner.run(self.game, "audio", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              adjust=text, prompt=over.get("prompt") or None,
-                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              adjust=text, prompt=run_prompt,
+                              negative=run_negative, settings=over.get("settings"),
                               store=self.store, cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
         for warning in plan.warnings:
             job.emit("log", warning)
         made = Path(plan.dest)
-        used = self._used_entry(plan, made)
+        used = self._used_entry(plan, made, words="run" if for_this_run else None)
         job.emit("log", f"sound: saved {made.name} for the {cue} cue")
         return {"ok": True, "cue": cue, "outs": [self.rel(made)],
                 "added": self.register(subject_id, [made], job,
-                                       extras=[{"seed": used["seed"], "settings": used["settings"]}]),
+                                       extras=[{"seed": used["seed"], "settings": used["settings"],
+                                                **({"words": used["words"]} if used.get("words") else {})}]),
                 "used": [used]}
 
     def _pick_changed(self, doc: dict, args: dict, rows: list[dict], pool: list[dict]) -> dict:
@@ -4174,7 +4398,7 @@ class Backend:
                                if f.get("kind") in ("long", "text")
                                and isinstance(fields.get(f.get("key")), str)).strip()
         body = f"{description}, drawn as {strip_words}" if description else strip_words
-        user_prompt = over.get("prompt") or None
+        user_prompt, run_negative, _own = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", f"Drawing {count} frames from the key picture", 20)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
@@ -4184,7 +4408,7 @@ class Backend:
                               fields=fields, images=[key_path],
                               adjust=strip_words if user_prompt else "",
                               prompt=user_prompt or body,
-                              negative=over.get("negative") or None,
+                              negative=run_negative,
                               size=(fw * count, fh), settings=over.get("settings"), store=self.store,
                               cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:

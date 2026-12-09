@@ -3,14 +3,15 @@
 import { fileUrl, get, post } from "./api.js";
 import * as jobs from "./jobs.js";
 import { fieldsEditor, schemaEditor } from "./fields.js";
-import { app, go, loadSubjects } from "./state.js";
-import { loadMarks, markChipButton, markOf, stepNotes } from "./marks.js";
+import { app, command, go, loadSubjects } from "./state.js";
+import { loadMarks, markOf, stepNotes } from "./marks.js";
 import { closeSheet, errorBox, h, holdable, openSheet, showError, toast, when } from "./ui.js";
 import { badge, jobStateKey, stateWord } from "./states.js";
 import {
-  actionLabel, banners, checkLabel, details, faceOf, finishStep, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
+  actionLabel, banners, checkLabel, faceOf, firstOpenStep, gateText, guarded, human, loadSubject, openEditSheet, primaryFor, reopenStep,
   notReady, PICTURE_STATE, runAction, statusChip, STATUS, techRows, thumb,
 } from "./subject_ui.js";
+import { adjustSheet } from "./views_picture.js";
 
 const refresh = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
 const typeWord = (t) => human(t).toLowerCase();
@@ -476,7 +477,45 @@ export async function subject({ params }) {
 export const jobWord = (s) => stateWord(jobStateKey(s));
 
 // ---- step screen -------------------------------------------------------------------
-export async function step({ params }) {
+// The workbench (§7.3), always in this order: the standing line, the
+// primary slot, what waits, the step's fields, the other actions as a
+// plain list of verbs, notes folded last. A section that is empty for a
+// step's kind does not exist on its page. Form steps put their Approve
+// after the fields (item 4); every other step's primary stands in the
+// slot (item 2). No dots, no Next link, no raw record, no mark pills.
+
+const NUM_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+export const numWord = (n) => NUM_WORDS[n] || String(n);
+
+// Whether the step's saved Adjust values change anything for its runs.
+export function hasOverrides(data, stepId) {
+  const ov = (data.overrides || {})[stepId] || {};
+  return Boolean(ov.prompt || ov.negative || Object.keys(ov.settings || {}).length);
+}
+
+// The standing line's clause: where this step stands, as the second half
+// of one sentence ("Body — front picture approved; the 3D body can be
+// built"). The step's own finish_message is the blocker's plain words.
+function standingClause(data, s, next) {
+  if (s.job) return "work is running on this step";
+  if (s.status === "done") return `approved ${when(s.done_at)}${next ? `; ${next.label} can start` : ""}`;
+  const mine = (data.stills || []).filter((x) => x.step === s.id);
+  const pending = mine.filter((x) => x.state === "pending").length;
+  const approved = mine.filter((x) => x.state === "approved").length;
+  const word = s.media_word || "pictures";
+  if (pending) return `${pending} ${word} waiting for your OK${approved ? `, ${approved} approved` : ""}`;
+  if (s.can_finish) return approved ? `${approved} ${word} approved; ready to approve` : "ready to approve";
+  if (s.finish_message) return s.finish_message.charAt(0).toLowerCase() + s.finish_message.slice(1);
+  if (approved) return `${approved} ${word} approved`;
+  return s.status === "in_progress" || s.status === "needs_ok" ? "in progress" : "not started yet";
+}
+
+// A pictures step's fields fold remembers the reader's choice per
+// subject+step, the way the subject page's doors do (§8): a re-render
+// never flips it, and approving never opens or closes it (§7.3).
+const fieldsFoldOpen = {};
+
+export async function step({ params, query }) {
   const [sid, stepId] = params;
   const res = await loadSubject(sid);
   if (!res.ok) return { title: "Not found", node: errorBox(res.data), back: "#/" };
@@ -490,126 +529,195 @@ export async function step({ params }) {
   const next = steps[idx + 1];
   const locked = !s.available && s.status !== "done";
   const readOnly = s.status === "done";
-  const head = h("div", { class: "step-head" },
-    h("div", { class: "row between" }, h("span", { class: "small muted" }, `Step ${idx + 1} of ${steps.length}`), s.job ? badge("running") : statusChip(s)),
-    h("div", { class: "dots" }, steps.map((x, i) => h("a", { class: "dot st-" + (!x.available && x.status !== "done" ? "locked" : x.status) + (i === idx ? " here" : ""), href: `#/s/${sid}/step/${x.id}`, "aria-label": x.label, style: `--i:${i}` }))));
+  const clauseEl = h("span", {}, standingClause(data, s, next));
+  const chip = s.job ? badge("running") : statusChip(s);
+  const head = h("div", { class: "row between standing-line" },
+    h("div", { class: "t-body" }, h("b", {}, `Step ${idx + 1} of ${steps.length} — ${s.label}`), h("span", {}, ": "), clauseEl),
+    chip);
+  const openAdjust = () => { if (query && query.adjust === "1") adjustSheet({ sid, stepId: s.id, then: query.then || "", from: query.from || "" }); };
   if (locked) {
-    const node = h("div", {}, head,
+    const node = h("div", { class: "step-page" }, head,
       h("div", { class: "card locked-card" }, h("b", {}, `Finish ${s.blocked_by_label} first`),
         h("p", { class: "muted" }, "Steps are approved in order. This one opens when every step before it is done."),
         h("a", { class: "btn primary full", href: `#/s/${sid}/step/${s.blocked_by}` }, `Go to ${s.blocked_by_label}`)));
+    openAdjust();
     return { title: `${doc.name}: ${s.label}`, node, back: `#/s/${sid}`, tab: "home" };
   }
 
-  let body, beforeFinish = null;
-  if (s.kind === "start") body = startPanel(data, s);
-  else if (s.kind === "export") body = exportPanel(data, s);
-  if (s.kind === "fields" || s.kind === "pictures") {
-    const ed = sectionEditor(doc, s, readOnly, data.stills.some((x) => x.step === s.id && x.state === "pending"));
-    beforeFinish = ed.save;
-    body = [s.open_question ? h("div", { class: "note-box small" }, h("b", {}, "Still to decide: "), s.open_question) : null,
-      s.kind === "pictures" || data.stills.some((x) => x.step === s.id) ? picturesPanel(data, s, readOnly) : null, ed.node];
-  }
+  const editor = (s.kind === "fields" || s.kind === "pictures") ? sectionEditor(doc, s, readOnly) : null;
+  let fieldsFold = null;
+
+  // ---- Approve, with the confirm rule (§7.3) -------------------------------
+  // The tap first settles the fields' save — waiting out one in flight,
+  // never silently refusing. If the save flagged connected subjects, the
+  // button itself becomes the warning and only a second, deliberate tap
+  // finishes. A refusal is answered where the tap happened: the missing
+  // fields are marked in place and the button's own line counts them.
+  const note = h("p", { class: "approve-note", hidden: true });
+  const setNote = (text) => { note.hidden = !text; note.textContent = text || ""; };
+  let armed = false;
+  let approveBtn = null;
+  const labelToKey = (entry) => {
+    const f = (s.fields || []).find((x) => entry === x.label || entry.startsWith(x.label + ":"));
+    return f ? f.key : null;
+  };
+  const ensureSaved = async () => {
+    if (!editor) return true;
+    for (let i = 0; i < 60; i++) {
+      if (!editor.busy()) {
+        if (await editor.save()) return true;
+        if (!editor.busy()) return false; // the save failed; its message stands by the fields
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return !editor.busy();
+  };
+  const doFinish = async () => {
+    approveBtn.disabled = true;
+    const r = await post(`/subjects/${sid}/steps/${s.id}`, { action: "finish" });
+    if (r.ok) {
+      toast(`${s.label} approved`);
+      const nxt = r.data.steps.find((x) => x.status !== "done");
+      go(nxt ? `#/s/${sid}/step/${nxt.id}` : `#/s/${sid}`);
+      return;
+    }
+    approveBtn.disabled = false;
+    const d = r.data || {};
+    if (d.reason === "fields" && Array.isArray(d.missing) && editor && editor.markMissing) {
+      if (fieldsFold) fieldsFold.open = true;
+      editor.markMissing(d.missing.map(labelToKey).filter(Boolean));
+      setNote(`${numWord(d.missing.length)} thing${d.missing.length === 1 ? "" : "s"} to fill in first.`);
+    } else setNote(d.error || "That did not work.");
+  };
+  const approve = async () => {
+    if (armed) { armed = false; approveBtn.textContent = "Approve this step"; setNote(""); return doFinish(); }
+    setNote("");
+    if (!(await ensureSaved())) { setNote("Your changes have not saved yet — see the note by the fields."); return; }
+    const flagged = editor ? editor.flagged() : [];
+    if (flagged.length) {
+      armed = true;
+      const names = flagged.map((f) => f.name || human(f.id));
+      const list = names.length <= 3 ? names.join(", ").replace(/, ([^,]*)$/, " and $1") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+      approveBtn.textContent = `This also changes ${list} — approve anyway?`;
+      return;
+    }
+    return doFinish();
+  };
+  if (editor && !readOnly) editor.node.addEventListener("input", () => {
+    // The backend's word lags until the save lands; the screen reads In
+    // progress from the first change (§7.3), and any edit disarms a
+    // pending confirm — the warning was about the words as they stood.
+    if (armed && approveBtn) { armed = false; approveBtn.textContent = "Approve this step"; }
+    if (!s.job) { chip.textContent = STATUS.in_progress; chip.className = "chip st-in_progress"; clauseEl.textContent = "in progress"; }
+  });
 
   const primary = primaryFor(data, s, next);
-  const primaryBtn = primary ? h("button", { class: "btn primary full", onclick: async () => {
-    if (primary.label === "Approve this step") return finishStep(sid, s, beforeFinish);
-    primary.run();
-  } }, primary.label) : null;
-
-  const more = [];
-  if (!readOnly) {
-    // The step's actions live in one list only — the "Does it work?" card below,
-    // where a row runs the action and its mark chip marks it. This fold keeps the
-    // things that are not markable actions.
-    if (PROMPTED.some((a) => s.actions.includes(a))) more.push(h("a", { class: "item", href: `#/s/${sid}/step/${s.id}/adjust` }, h("div", { class: "grow" }, h("b", {}, "Adjust how pictures are made"),
-      Object.keys(data.overrides[s.id] || {}).length > 1 ? h("small", {}, "Adjusted for this step") : null)));
-    if (s.kind !== "export" && s.kind !== "start" && primary?.label !== "Approve this step") {
-      more.push(h("button", { class: "item", onclick: () => finishStep(sid, s, beforeFinish), disabled: !s.can_finish && s.finish_blocker !== "fields" && s.finish_blocker !== "empty" },
-        h("div", { class: "grow" }, h("b", {}, "Approve this step"), !s.can_finish && s.finish_message ? h("small", {}, s.finish_message) : null)));
-    }
-  } else if (s.available) {
-    more.push(h("button", { class: "item", onclick: () => reopenStep(sid, s) }, h("div", { class: "grow" }, h("b", {}, s.id === "export" ? "Reopen to send again" : "Reopen this step"),
-      h("small", {}, "Lets you change it again."))));
+  let primarySlot = null;
+  if (primary) {
+    const isApprove = primary.label === "Approve this step";
+    if (isApprove) approveBtn = h("button", { class: "btn primary full", onclick: () => approve() }, primary.label);
+    primarySlot = h("div", { class: "st-primary" },
+      isApprove ? approveBtn : h("button", { class: "btn primary full", onclick: () => primary.run() }, primary.label),
+      isApprove ? note : null);
   }
+  const formStep = Boolean(editor) && s.kind !== "pictures";
 
-  const node = h("div", {}, head,
-    banners(doc, s, refresh),
-    readOnly ? h("div", { class: "note-box small" }, `Approved ${when(s.done_at)}. Reopen it to change it.`) : null,
-    primaryBtn,
-    !readOnly && s.available && TUNABLE.some((a) => s.actions.includes(a)) ? autotuneRow(sid, s) : null,
-    more.length ? h("details", { class: "card more" }, h("summary", {}, "More actions"), h("div", { class: "list" }, more)) : null,
-    body,
-    s.preview ? h("div", { class: "card" }, h("b", {}, "Picture after this step"), h("img", { class: "big-img", src: fileUrl(s.preview) })) : null,
-    marksCard(doc, s, data, primary, readOnly),
-    next ? h("a", { class: "btn ghost full", href: `#/s/${sid}/step/${next.id}`, style: { marginTop: "12px" } }, `Next: ${next.label}`) : null,
-    details("Details", techRows([["step", s.id], ["kind", s.kind], ["actions", s.actions.map(actionLabel).join(", ") || "-"],
-      ["not set up", (s.not_ready || []).map(actionLabel).join(", ") || "-"], ["status", STATUS[s.status] || s.status],
-      ["approved", s.done_at ? when(s.done_at) : "-"], ["section data", sectionSummary(doc, s)]])));
+  const kids = [head, h("div", { class: "st-banners" }, banners(doc, s, refresh))];
+  if (primarySlot && !formStep) kids.push(primarySlot);
+  if (s.kind === "start") kids.push(h("div", { class: "st-body" }, startPanel(data, s)));
+  else if (s.kind === "export") kids.push(h("div", { class: "st-body" }, exportPanel(data, s)));
+  else {
+    if (s.open_question) kids.push(h("div", { class: "note-box small st-body" }, h("b", {}, "Still to decide: "), s.open_question));
+    if (s.kind === "pictures" || data.stills.some((x) => x.step === s.id)) kids.push(h("div", { class: "st-waits" }, picturesPanel(data, s, readOnly)));
+    if (editor) {
+      if (s.kind === "pictures") {
+        const summary = sectionSummary(doc, s);
+        fieldsFold = h("details", { class: "card fields-fold", open: fieldsFoldOpen[`${sid}:${s.id}`] ? true : undefined },
+          h("summary", {}, `What the game needs — ${summary === "-" ? "nothing filled in yet" : summary}`),
+          editor.node);
+        fieldsFold.addEventListener("toggle", () => { fieldsFoldOpen[`${sid}:${s.id}`] = fieldsFold.open; });
+        kids.push(fieldsFold);
+      } else kids.push(h("div", { class: "st-fields" }, editor.node));
+    }
+    if (primarySlot && formStep) kids.push(primarySlot);
+  }
+  if (s.preview) kids.push(h("div", { class: "card st-preview" }, h("b", {}, "Picture after this step"), h("img", { class: "big-img", src: fileUrl(s.preview) })));
+  if (!readOnly && s.available) {
+    const list = actionsList(data, s, primary);
+    if (list) kids.push(list);
+    if (TUNABLE.some((a) => s.actions.includes(a))) kids.push(autotuneRow(sid, s));
+  }
+  if (readOnly && s.available) kids.push(h("button", { class: "btn ghost full", onclick: () => reopenStep(sid, s) },
+    s.id === "export" ? "Reopen to send again" : "Reopen this step"));
+  kids.push(h("details", { class: "card notes-fold" }, h("summary", {}, "Notes on this step"), stepNotes(`${doc.type}/${s.id}`)));
+
+  const node = h("div", { class: "step-page" }, kids);
+  openAdjust();
   return { title: `${doc.name}: ${s.label}`, node, back: `#/s/${sid}`, tab: "home" };
 }
 
-// One list for the step's actions: tap a row to run the action, tap its mark to say
-// whether it works. This is the only list of actions on the page — the step used to
-// list the same actions twice, once to run and once to mark, with no word about why.
-// The card is titled by the making and stands open: running an action again is the
-// playful door on this page, not something to unfold. On an approved step the rows
-// offer the mark only; running waits for a reopen.
-function marksCard(doc, s, data, primary, readOnly) {
-  const key = `${doc.type}/${s.id}`;
-  const sid = doc.id;
-  const acts = s.actions.filter((cmd) => !guarded(sid).includes(cmd) && cmd !== "export"
-    && !(primary && primary.label === actionLabel(cmd)));
-  const broken = acts.filter((cmd) => markOf("actions", `${key}/${cmd}`).state === "broken").length;
-  const notes = markOf("steps", key).notes.length;
-  const summary = [broken ? `${broken} broken` : null, notes ? `${notes} note${notes === 1 ? "" : "s"}` : null].filter(Boolean).join(", ");
-  const rowFor = (cmd) => {
+// The other actions (§7.3 item 5): a plain list of verbs. No mark pills —
+// a broken action says so on its own row, because that changes what she
+// should do; a blocked action states its blocker once, on its row, and
+// nowhere else on the page. Adjust leads the list on a pictures step: it
+// is how the step's words and settings change.
+function actionsList(data, s, primary) {
+  const sid = data.subject.id;
+  const key = `${data.subject.type}/${s.id}`;
+  const rows = [];
+  if (s.kind === "pictures" && (s.actions || []).some((cmd) => { const spec = command(cmd); return spec && spec.prompt; })) {
+    rows.push(h("button", { class: "item", onclick: () => adjustSheet({ sid, stepId: s.id }) },
+      h("div", { class: "grow" }, h("b", {}, "Adjust how pictures are made"),
+        hasOverrides(data, s.id) ? h("small", {}, "Adjusted for this step") : null)));
+  }
+  for (const cmd of s.actions || []) {
+    if (guarded(sid).includes(cmd) || cmd === "export") continue;
+    if (primary && primary.label === actionLabel(cmd)) continue;
     const gate = (cmd === "body" || cmd === "mesh") ? data.gates[cmd] : null;
-    const gateLine = gate && !gate.ok ? h("small", {}, gateText(gate)) : null;
+    const broken = markOf("actions", `${key}/${cmd}`).state === "broken" ? h("small", { class: "mark-broken" }, "Broken") : null;
     if (notReady(s, cmd)) {
-      return h("div", { class: "item" }, h("div", { class: "grow" }, h("b", {}, actionLabel(cmd))), h("span", { class: "chip locked" }, "Not set up yet"));
+      rows.push(h("div", { class: "item" }, h("div", { class: "grow" }, h("b", {}, actionLabel(cmd)), h("small", {}, "Not set up yet"), broken)));
+    } else if (gate && !gate.ok) {
+      rows.push(h("div", { class: "item" }, h("div", { class: "grow" }, h("b", {}, actionLabel(cmd)), h("small", {}, gateText(gate)), broken)));
+    } else {
+      rows.push(h("a", { class: "item", href: `#/s/${sid}/step/${s.id}/do/${cmd}` }, h("div", { class: "grow" }, h("b", {}, actionLabel(cmd)), broken)));
     }
-    const chip = markChipButton({ scope: "actions", key: `${key}/${cmd}`, title: actionLabel(cmd),
-      about: `${actionLabel(cmd)} on ${s.label} for every ${human(doc.type).toLowerCase()}.`, onChange: refresh });
-    if (readOnly) {
-      return h("div", { class: "item" }, h("div", { class: "grow" }, h("b", {}, actionLabel(cmd)), gateLine), chip);
-    }
-    return h("div", { class: "item" },
-      h("a", { class: "grow", href: gate && !gate.ok ? undefined : `#/s/${sid}/step/${s.id}/do/${cmd}`, style: { color: "inherit", textDecoration: "none" } },
-        h("b", {}, actionLabel(cmd)), gateLine),
-      chip);
-  };
-  return h("details", { class: "card marks-card", open: true },
-    h("summary", {}, "Make more" + (summary ? ` (${summary})` : "")),
-    h("p", { class: "small muted" }, readOnly
-      ? "This step is approved, so these run again once it is reopened. You can still tap a mark to say whether each one works."
-      : "Tap an action to run it — make more, or try a different one. Tap its mark to say whether it works — things with no mark still run, and Broken ones go to the top of the Build list."),
-    acts.length ? h("div", { class: "list" }, acts.map(rowFor)) : h("p", { class: "small muted" }, "Nothing on this step runs yet."),
-    h("h3", {}, "Notes on this step"),
-    stepNotes(key));
+  }
+  if (!rows.length) return null;
+  return h("div", { class: "st-actions" }, h("h3", {}, "Other actions"), h("div", { class: "list actions-list" }, rows));
 }
 
-const PROMPTED = ["generate", "tune", "smooth", "body", "edit", "variant", "icon", "tile"];
 const TUNABLE = ["generate", "variant", "icon", "tile"];
 
+// A setting, not an action (§7.3): a labelled switch in a settings row,
+// written as its current state — never the primary, never a header.
 function autotuneRow(sid, s) {
-  const box = h("input", { type: "checkbox" });
-  box.checked = !!s.autotune;
-  box.onchange = async () => {
-    const r = await post(`/subjects/${sid}/steps/${s.id}`, { action: "autotune", on: box.checked });
-    if (!r.ok) { box.checked = !box.checked; return showError(r); }
-    toast(box.checked ? "New pictures will be checked on their own" : "New pictures will come straight to you");
+  const btn = h("button", { class: "btn switch", "aria-pressed": String(!!s.autotune) }, s.autotune ? "On" : "Off");
+  btn.onclick = async () => {
+    const on = btn.getAttribute("aria-pressed") !== "true";
+    const r = await post(`/subjects/${sid}/steps/${s.id}`, { action: "autotune", on });
+    if (!r.ok) return showError(r);
+    btn.setAttribute("aria-pressed", String(on));
+    btn.textContent = on ? "On" : "Off";
+    toast(on ? "New pictures will be checked before they reach you" : "New pictures will come straight to you");
   };
-  return h("label", { class: "check card" }, box, h("span", {}, h("b", {}, "Check new pictures on their own"),
-    h("small", { class: "help" }, " After a job makes pictures here, each new one is checked and retried until it passes. Off: pictures come straight to you.")));
+  return h("div", { class: "card row between st-settings" },
+    h("div", { class: "grow" }, h("b", {}, "Check new pictures before they reach me"),
+      h("small", { class: "help" }, " After a job makes pictures here, each new one is checked and retried until it passes. Off: pictures come straight to you.")),
+    btn);
 }
 
-function sectionEditor(doc, s, readOnly, foldWhileWaiting = false) {
+function sectionEditor(doc, s, readOnly) {
   const sid = doc.id;
   const nameIn = h("input", { type: "text", value: doc.name, disabled: readOnly });
   let lastSaved = JSON.stringify({ d: sectionData(doc, s.id), n: doc.name });
   const err = h("div");
   let saving = false;
+  // The subjects the last save flagged as connected to this one's words.
+  // The step screen's Approve reads this at the moment of commit, so the
+  // side effect is confirmed on the button itself (§7.3), not only in a
+  // toast that floats away.
+  let lastFlagged = [];
   async function save() {
     if (readOnly) return true;
     const next = ed.read();
@@ -626,8 +734,9 @@ function sectionEditor(doc, s, readOnly, foldWhileWaiting = false) {
     saving = false;
     if (!r.ok) { err.replaceChildren(errorBox(r.data)); return false; }
     err.replaceChildren(); lastSaved = snap; ed.syncRaw();
+    lastFlagged = r.data.flagged || [];
     toast("Saved");
-    if (r.data.flagged && r.data.flagged.length) toast(`Connected things might need a look: ${r.data.flagged.map((f) => f.name || human(f.id)).join(", ")}`, 4000);
+    if (lastFlagged.length) toast(`Connected things might need a look: ${lastFlagged.map((f) => f.name || human(f.id)).join(", ")}`, 4000);
     return true;
   }
   const ed = (s.fields || []).length ? schemaEditor(s.fields, sectionData(doc, s.id), { readOnly, onChange: () => save() })
@@ -642,15 +751,14 @@ function sectionEditor(doc, s, readOnly, foldWhileWaiting = false) {
   const inner = [
     s.id === "details" ? h("label", { class: "field" }, h("span", {}, "Name"), nameIn) : null,
     ed.node, err,
-    h("details", { class: "card details" }, h("summary", {}, "Edit as text"), ed.details),
+    // No "Edit as text" in the loop (§7.3): every field she can change is a
+    // labelled control above. (The subject page's facets keep theirs.)
     readOnly ? null : h("p", { class: "small muted" }, "Changes save on their own.")];
-  // While a picture waits for its OK, the waiting picture and the actions are
-  // the step's work and the form is its settings: the form folds behind its
-  // own heading, so it stops standing between the two.
-  const node = foldWhileWaiting
-    ? h("details", { class: "card" }, h("summary", {}, "What the game needs"), ...inner)
-    : h("div", {}, s.kind === "pictures" ? h("h3", {}, "What the game needs") : null, ...inner);
-  return { node, save };
+  // The step screen decides where the editor stands (in the open on a form
+  // step, folded behind "What the game needs" on a pictures step, §7.3);
+  // the editor itself is just the fields and their save.
+  const node = h("div", {}, ...inner);
+  return { node, save, busy: () => saving, flagged: () => lastFlagged, markMissing: ed.markMissing };
 }
 
 // A sound on its step: playable in place, with its state and a way through to
@@ -679,13 +787,13 @@ function picturesPanel(data, s, readOnly) {
     return state === "hidden" ? h("details", { class: "card" }, h("summary", {}, `${title} (${rows.length})`), ...parts) : [h("h3", {}, `${title} (${rows.length})`), ...parts];
   };
   const checks = data.reviews.filter((r) => mine.some((m) => m.path === r.image || (r.image && m.path.endsWith(r.image))));
-  const gate = s.actions.includes("body") ? data.gates.body : null;
   const emptyWords = s.needs.includes("clips") ? "No animations on this step yet."
     : s.needs.includes("panels") ? "No panel pictures on this step yet."
     : s.kind !== "pictures" && s.actions.includes("sound") ? "No sounds on this step yet."
     : "No pictures on this step yet.";
+  // No gate note here: a blocked action states its blocker once, on its
+  // own row in the actions list, and nowhere else on the page (§7.3).
   return h("div", {},
-    gate && !gate.ok && !readOnly ? h("div", { class: "note-box small" }, "To build the 3D body: " + gateText(gate)) : null,
     mine.length ? [group("pending", "Waiting for your OK"), group("approved", "Approved"), group("rejected", "Rejected"), group("hidden", "Hidden")]
       : h("p", { class: "muted" }, emptyWords),
     checks.length ? h("details", { class: "card" }, h("summary", {}, `Check results (${checks.length})`), checks.map(checkCard)) : null);

@@ -2,10 +2,9 @@
 // still runs; after a run the studio asks "Did that work?" and the answer lands
 // in the Build list. A mark is a person's claim, not a test result — run proof
 // lives in the smoke ledger and wears its own words.
-import { fileUrl, get, post } from "./api.js";
+import { get, post } from "./api.js";
 import { app } from "./state.js";
 import { closeSheet, h, openSheet, showError, toast, when } from "./ui.js";
-import { checkTrait, checkerMissSheet } from "./views_feedback.js";
 
 export const MARK = { working: "Working", broken: "Broken", untested: "Not marked" };
 const MARK_ABOUT = {
@@ -121,8 +120,12 @@ export function stepNotes(key, onChange) {
     } }, "Save the note"));
 }
 
-// "Did that work?" for one finished job. Resolves with the answered job, or null for "Not now".
-export function askCard(job, { onDone, compact } = {}) {
+// "Did that work?" for one finished job — asked once, on the job
+// screen, after the last picture of the run is judged (§7.13). The
+// pictures themselves, and what the checker said about them, are read
+// and judged on the picture screen (§7.5); this card is the question
+// alone, with the setup it used and where the answer lands.
+export function askCard(job, { onDone } = {}) {
   const about = job.ask_about || {};
   const setup = about.workflow && app.info.registry.setups[about.workflow];
   const box = noteBox();
@@ -138,52 +141,16 @@ export function askCard(job, { onDone, compact } = {}) {
     toast(state === "working" ? "Marked working" : state === "broken" ? "Marked broken. It is at the top of the Build list." : "OK");
     onDone && onDone(res.data);
   };
-  // The pictures this job made or checked. Their checklist traits are listed
-  // once for the whole job, not once per picture: a multi-try run used to repeat
-  // the same list under every try. A trait the checker failed on any picture is
-  // listed as failed, with that picture's reason. Each picture keeps its own
-  // "The checker missed this" button — a miss is about one picture.
-  const pics = (job.pictures || []).filter((p) => p && p.path);
-  const passed = (c) => c.pass !== false && c.ok !== false && c.result !== "fail";
-  const traits = new Map();
-  for (const pic of pics) {
-    for (const c of pic.checks || []) {
-      const { label } = checkTrait(c, pic.clauses || {});
-      const cur = traits.get(label) || { label, failed: false, reason: "" };
-      if (!passed(c)) { cur.failed = true; cur.reason = cur.reason || c.reason || c.note || c.why || ""; }
-      traits.set(label, cur);
-    }
-  }
-  const picRows = pics.map((pic) => h("div", { class: "card" },
-    h("img", { class: "big-img", src: fileUrl(pic.path, pic.mtime), alt: "picture" }),
-    (pic.checks || []).length ? h("button", { class: "btn ghost full", onclick: () => checkerMissSheet({
-      sid: job.subject, stepId: job.step, image: pic.path, checks: pic.checks, clauses: pic.clauses || {},
-    }) }, "The checker missed this") : null));
-  return h("div", { class: compact ? "" : "card ask-card" },
+  return h("div", { class: "card ask-card" },
     h("h2", {}, "Did that work?"),
     h("p", { class: "small muted" }, "Your answer goes on the Build list, so whoever sets things up knows what to fix first."),
-    ...picRows,
-    traits.size
-      ? h("div", {}, h("p", { class: "small muted" }, pics.length > 1 ? `What the checker said, across the ${pics.length} pictures:` : "What the checker said:"),
-          h("ul", { class: "small" }, [...traits.values()].map((t) =>
-            h("li", {}, h("b", {}, t.label), ` — checker ${t.failed ? "failed" : "passed"} it${t.failed && t.reason ? ` — ${t.reason}` : ""}`))))
-      : pics.length ? h("p", { class: "small muted" }, "No checklist review for these pictures yet.") : null,
     setup ? h("p", { class: "small" }, "It used: ", h("b", {}, setup.label)) : null,
     setup ? h("label", { class: "check card" }, markModel, h("span", {}, h("b", {}, "Mark the model too"),
       h("small", { class: "help" }, " On: your answer marks this step's action and the model setup it used. Off: only the action is marked."))) : null,
     h("label", { class: "field" }, h("span", {}, "Notes"), box),
     h("div", { class: "btn-row" },
       h("button", { class: "btn good", onclick: () => answer("working") }, "It worked"),
-      h("button", { class: "btn bad", onclick: () => answer("broken") }, "It's broken")),
-    compact ? h("button", { class: "btn ghost full", style: { marginTop: "8px" }, onclick: () => { closeSheet(); onDone && onDone(null); } }, "Not now") : null);
-}
-
-export function askSheet(job, label) {
-  return new Promise((resolve) => {
-    const done = (v) => { closeSheet(); resolve(v); };
-    openSheet(h("p", { class: "small muted" }, label), askCard(job, { compact: true, onDone: done }));
-    document.getElementById("sheet-back").onclick = () => done(null);
-  });
+      h("button", { class: "btn bad", onclick: () => answer("broken") }, "It's broken")));
 }
 
 export function answerLine(job) {

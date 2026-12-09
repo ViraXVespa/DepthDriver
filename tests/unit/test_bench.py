@@ -327,6 +327,23 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ApiError):
             backend.resolve_bench_file("..", "klein-base-4b", "make", "seed-101.png")
 
+    def test_setups_carry_the_pick_and_mark_for_the_smart_default(self):
+        # §7.10's Run sheet starts from the smart default — the pick per
+        # kind plus named challengers — and offers an "Unmarked" set:
+        # both facts ride on the payload, from the Build page's sources
+        # (#519). At most one setup per kind is the pick.
+        from depthdriver.studio.backend import Backend
+
+        payload = Backend(self.game).bench()
+        picks = {}
+        for s in payload["setups"]:
+            self.assertIn("pick", s)
+            self.assertIn(s["mark"], ("working", "broken", "untested"))
+            if s["pick"]:
+                self.assertNotIn(s["kind"], picks, "two picks for one kind")
+                picks[s["kind"]] = s["id"]
+        self.assertTrue(picks, "no setup is the pick for its kind")
+
     def test_practice_backend_shows_a_practice_batch_and_refuses_runs(self):
         from depthdriver.studio.backend import ApiError
         from depthdriver.studio.sim import SimBackend
