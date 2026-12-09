@@ -4632,7 +4632,7 @@ def main() -> int:
         host.write_text('[me]\nname = "E2E"\n', encoding="utf-8")
         os.environ["DD_HOST_FILE"] = str(host)
     server, base = start(game)
-    api = server.RequestHandlerClass.api
+    api = server.api
 
     def seed_protected(sid: str, type_id: str) -> None:  # a protected id is also reserved, so it is made behind the API
         api.b.store.save(api.b.store.blank(type_id, sid, sid.capitalize()), propagate=False)
