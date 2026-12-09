@@ -289,6 +289,7 @@ class Backend:
         self.comfy_client = None  # tests inject a fake ComfyUI client here; None runs against the real server
         self._comfy_cache: tuple[float, dict] | None = None  # (monotonic time, last queue read) for the header ticker
         self._issue_cache: dict[int, tuple[float, float, dict | None]] = {}  # issue number -> (read at, ttl, {state, title} or None)
+        self._smoke_cases_cache: tuple[tuple, list] | None = None  # (input signature, derived cases) — see _smoke_cases
 
     def _layout(self) -> Layout:
         return Layout.real(self.game)
@@ -635,10 +636,48 @@ class Backend:
 
         return smoke_notes.save(doc)
 
-    def _smoke_case(self, case_id: str) -> None:
+    # ---- smoke case definitions: derived once, re-derived on change -------
+    # Deriving the smoke cases is the expensive part of every smoke
+    # read — it re-reads the declarations, re-renders the fixture
+    # drawings and re-hashes every workflow file — and a derivation
+    # only changes when the files that define the cases change: the
+    # declarations file (catalog/smoke.yaml) and the workflow files
+    # under shared/workflows. The derivation is therefore cached on
+    # the backend against a signature of those files (name, size and
+    # mtime of each); an edit, an addition or a removal changes the
+    # signature and the next read re-derives. The ledger and the
+    # notes are NOT cached — other processes write them (the watcher,
+    # the CLI) and they are re-read on every payload, so the numbers
+    # a page shows stay live-true (issue #647).
+    def _smoke_case_signature(self) -> tuple:
         from depthdriver.smoke import cases as smoke_cases
 
-        if not any(c.id == case_id for c in smoke_cases.derive_cases()):
+        def stamp(path: Path) -> tuple:
+            try:
+                st = path.stat()
+            except OSError:
+                return (str(path), 0, 0)
+            return (str(path), st.st_size, st.st_mtime_ns)
+
+        files = [stamp(smoke_cases.DECL_FILE)]
+        wf_dir = shared("workflows")
+        if wf_dir.is_dir():
+            files += [stamp(p) for p in sorted(wf_dir.rglob("*")) if p.is_file()]
+        return tuple(files)
+
+    def _smoke_cases(self) -> list:
+        from depthdriver.smoke import cases as smoke_cases
+
+        signature = self._smoke_case_signature()
+        cached = self._smoke_cases_cache
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+        derived = smoke_cases.derive_cases()
+        self._smoke_cases_cache = (signature, derived)
+        return derived
+
+    def _smoke_case(self, case_id: str) -> None:
+        if not any(c.id == case_id for c in self._smoke_cases()):
             raise ApiError(404, f"no smoke case called {case_id}")
 
     def _smoke_note(self, doc: dict, case_id: str, note_id: str) -> dict:
@@ -927,7 +966,7 @@ class Backend:
             doc = self._smoke_doc()
         except ValueError:
             doc = {"schema": "dd.smoke/1", "cases": {}}
-        cov = smoke_coverage.coverage(doc)
+        cov = smoke_coverage.coverage(doc, cases=self._smoke_cases())
         return {r["id"]: {"state": r["state"],
                           "at": (r.get("entry") or {}).get("at"),
                           "verdict": (r.get("entry") or {}).get("verdict")}
@@ -953,10 +992,10 @@ class Backend:
         return {"started": doc.get("started"), "activity": doc.get("activity")}
 
     def _smoke_payload(self, doc: dict) -> dict:
-        from depthdriver.smoke import cases as smoke_cases
         from depthdriver.smoke import coverage as smoke_coverage
 
-        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc())
+        cases = self._smoke_cases()
+        cov = smoke_coverage.coverage(doc, self._smoke_notes_doc(), cases=cases)
         # Which cases are fed media at all — a workflow case's fixture
         # pictures/mask/mesh, an action case's setup jobs — so the page can
         # tell a run that was fed nothing (recorded, empty) from a run
@@ -964,7 +1003,7 @@ class Backend:
         # recording landed) and say the second in plain words.
         expects = {c.id: bool((c.run.get("pictures") or []) or c.run.get("mask")
                               or c.run.get("mesh") or c.run.get("setup"))
-                   for c in smoke_cases.derive_cases()}
+                   for c in cases}
 
         def rows(rs: list[dict]) -> list[dict]:
             out = []
@@ -989,7 +1028,7 @@ class Backend:
                 "workflows": rows(cov["workflows"]), "actions": rows(cov["actions"]),
                 "territory": rows(cov["territory"]), "ops": rows(cov["ops"]),
                 "models": cov["models"], "cases": cov["cases"],
-                "skip_reasons": {c.id: c.skip for c in smoke_cases.derive_cases() if c.skip}}
+                "skip_reasons": {c.id: c.skip for c in cases if c.skip}}
 
     def _smoke_entry(self, entry: dict | None) -> dict | None:
         if not entry:
