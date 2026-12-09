@@ -11,6 +11,7 @@ import { buildPage } from "./views_build.js";
 import { verify } from "./views_verify.js";
 import { smoke } from "./views_smoke.js";
 import { bench } from "./views_bench.js";
+import { hardware } from "./views_hardware.js";
 import { feedback, feedbackSheet } from "./views_feedback.js";
 import { step, subject } from "./views_subject.js";
 import { action, picture } from "./views_picture.js";
@@ -48,6 +49,7 @@ const ROUTES = [
   [/^\/verify$/, verify],
   [/^\/smoke$/, smoke],
   [/^\/bench$/, bench],
+  [/^\/hardware$/, hardware],
   [/^\/feedback$/, feedback],
   [/^\/jobs$/, jobsView],
   [/^\/job\/([a-f0-9]+)$/, jobView],
@@ -141,6 +143,7 @@ function markMenu(path, query, tab) {
     : path === "/verify" ? "verify"
     : path === "/coverage" ? "coverage"
     : path === "/bench" ? "bench"
+    : path === "/hardware" ? "hardware"
     : path === "/feedback" ? "feedback"
     : path === "/jobs" || path.startsWith("/job/") ? "jobs"
     : tab || (path === "/" ? "home" : "");

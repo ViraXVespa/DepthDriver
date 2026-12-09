@@ -144,6 +144,7 @@ def build(out: Path, game_dir: Path) -> dict:
             "verify": call("GET", "/verify"),
             "smoke": call("GET", "/smoke"),
             "bench": call("GET", "/bench"),
+            "hardware": call("GET", "/hardware")["hardware"],
             "comfy": call("GET", "/comfy"),
             "prompts": call("GET", "/prompts"),
             "marks": call("GET", "/status")["marks"],

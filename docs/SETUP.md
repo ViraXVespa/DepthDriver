@@ -68,6 +68,25 @@ you signed in), set `HF_TOKEN` to your own Hugging Face token and re-run;
 finished files are skipped, so the run resumes. The token is sent only to
 Hugging Face and never stored.
 
+## The Studio's Hardware page
+
+The same setup, as a page: the studio's **Hardware** page shows this PC
+and its card, what the ±2 GB rule honestly offers it, every profile with
+its picks and how they fit, and every model setup with its files — which
+are here, which are missing, and which are license-gated (flagged with
+their license and its page wherever they appear). It is where a card
+below every shipped profile builds a new one: the form asks for the card
+size, the pick for each kind of work, and a line on why — a built profile
+is untested (community) by construction, is saved in the profiles folder
+in the shipped shape, validated by the same checks `dd profiles --check`
+runs, and is then picked up by `dd profiles`, `dd setup` and the studio
+like any other. Taking a profile up writes the host file's `[gpu]`
+profile. Downloads from the page follow the same license rule as the
+terminal: a gated setup's sheet names each license and waits for your
+own "I accepted this license myself" per license before anything
+downloads — and the server refuses a download that skips the
+confirmation, so the gate is not just the page's manners.
+
 ## Picking your own (`--interactive`)
 
 `dd setup --interactive` lists the hardware profiles and then every model
