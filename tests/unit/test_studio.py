@@ -476,6 +476,48 @@ class PracticeWalk(unittest.TestCase):
         finally:
             cleanup(tmpl)
 
+    def test_template_narrative_boss_walks_without_stats(self):
+        # #725: a boss who is story, not a fight, walks the whole studio
+        # in practice mode — generating its pictures, smoothing its
+        # mesh, animating its clips — and finishes its stats step on
+        # the strength of its writing alone: the stats section stays
+        # empty from creation to export, and no placeholder number is
+        # ever invented for it. Before the fix the stats finish was
+        # refused ("Fill in: Health, Damage") and the animation and
+        # export steps stayed blocked behind it.
+        tmpl = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        try:
+            cfg = tmpl / "depthdriver.toml"
+            cfg.write_text(cfg.read_text().replace("{name}", "T"))
+            w = Walk(make_api(load_game(tmpl), True), "template")
+            code, out = w.call("POST", "/subjects",
+                               {"type": "boss", "name": "Officer Jenkins", "id": "jenkins"})
+            self.assertEqual(code, 200, out)
+            lines = [{"key": "meet", "text": "Stop right there.", "once": True, "when": ""}]
+            for path, value in (("lore.description", "An unkillable officer."),
+                                ("lore.lore", "The story needs him alive."),
+                                ("dialog.lines", lines)):
+                code, out = w.call("POST", "/data/boss/jenkins", {"path": path, "value": value})
+                self.assertEqual(code, 200, out)
+            for sid in ("start", "details", "description", "model", "phases"):
+                row = w.row("jenkins", sid)
+                data = w.fill("jenkins", row) if row["fields"] else {}
+                w.make("jenkins", w.row("jenkins", sid), data)
+            w.finish("jenkins", "stats")
+            self.assertEqual(w.row("jenkins", "stats")["status"], "done")
+            row = w.row("jenkins", "animation")
+            data = w.fill("jenkins", row)
+            w.make("jenkins", w.row("jenkins", "animation"), data)
+            w.run("jenkins", "export", "export", {})
+            self.assertEqual(w.row("jenkins", "export")["status"], "done")
+            self.assertEqual(w.bad, [])
+            code, got = w.call("GET", "/data/boss/jenkins")
+            self.assertEqual(code, 200, got)
+            self.assertEqual(got["subject"]["sections"]["stats"]["data"], {})
+            self.assertEqual(got["subject"]["facets"]["lore"]["lore"], "The story needs him alive.")
+        finally:
+            cleanup(tmpl)
+
     @unittest.skipUnless(os.environ.get("DD_EXTRA_GAME"), "set DD_EXTRA_GAME to also walk a real game's config")
     def test_extra_game_walks(self):
         src = Path(os.environ["DD_EXTRA_GAME"])
@@ -4546,7 +4588,7 @@ class PinFastAPI(Pin):
 
 
 class ShellParity(unittest.TestCase):
-    """Serving migration slice 1 (#713): the FastAPI shell is a pure
+    """Serving migration slices 1–2 (#713, #754): the FastAPI shell is a pure
     serving-layer substitution for the stdlib handler — one matrix of
     requests, both servers, identical answers (status, content type, body).
     The single named divergence is the SPA fallback (#714): a path that is
@@ -4583,6 +4625,19 @@ class ShellParity(unittest.TestCase):
 
     def both(self, method, path, **kw):
         a, b = self.req(0, method, path, **kw), self.req(1, method, path, **kw)
+        self.assertEqual(a[0], b[0], f"{method} {path}: status {a[0]} != {b[0]}")
+        self.assertEqual(a[1].get("content-type"), b[1].get("content-type"),
+                         f"{method} {path}: content type differs")
+        self.assertEqual(a[1].get("cache-control"), "no-cache")
+        self.assertEqual(b[1].get("cache-control"), "no-cache")
+        self.assertEqual(a[2], b[2], f"{method} {path}: body differs")
+        return a
+
+    def both_authed(self, jars, method, path, **kw):
+        """both(), with each shell's own PIN cookie (the tokens differ per
+        server start, so one jar cannot serve both)."""
+        a = self.req(0, method, path, cookie=jars[0], **kw)
+        b = self.req(1, method, path, cookie=jars[1], **kw)
         self.assertEqual(a[0], b[0], f"{method} {path}: status {a[0]} != {b[0]}")
         self.assertEqual(a[1].get("content-type"), b[1].get("content-type"),
                          f"{method} {path}: content type differs")
@@ -4632,7 +4687,7 @@ class ShellParity(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(json.loads(data)["game"], "Minigame")
             answers.append((status, data))
-        self.assertEqual(answers[0], answers[1])  # the delegated answer, byte for byte
+        self.assertEqual(answers[0], answers[1])  # the surface's answer, byte for byte
 
     def test_api_and_file_routes_match(self):
         jars = self.login_jars()
@@ -4656,6 +4711,106 @@ class ShellParity(unittest.TestCase):
                              (404, "no route POST /api/studio/info"))
         self.both("POST", "/")  # outside the API: the stdlib 404 page
         self.both("PUT", "/index.html")  # and its 501 page
+
+    def test_json_api_reads_match(self):
+        """Slice 2 (#754): every JSON API surface is a FastAPI route of its
+        own in the new shell — one sweep of reads over the shared practice
+        game, byte for byte against the stdlib shell's answers, including
+        the shapes the route table has no entry for (an extra segment, an
+        out-of-alphabet id, a trailing slash), which keep Api's own 404."""
+        jars = self.login_jars()
+        _, _, data = self.req(0, "GET", "/api/studio/subjects", cookie=jars[0])
+        first = json.loads(data)["subjects"][0]
+        sid, stype = first["id"], first["type"]
+        reads = [
+            "/api/studio/info", "/api/studio/comfy", "/api/studio/prompts",
+            "/api/studio/coverage", "/api/studio/subjects", "/api/studio/status",
+            "/api/studio/scenarios", "/api/studio/scenarios/find?q=hero",
+            "/api/studio/scenarios/nope", "/api/studio/build", "/api/studio/verify",
+            "/api/studio/smoke", "/api/studio/bench", "/api/studio/hardware",
+            "/api/studio/feedback", "/api/studio/jobs", "/api/studio/jobs/abcdef",
+            "/api/studio/data", "/api/studio/data?type=hero", "/api/studio/data?name=zzz",
+            f"/api/studio/data/{stype}/{sid}", f"/api/studio/data/{stype}/{sid}/graph",
+            f"/api/studio/data/{stype}/{sid}/tags",
+            f"/api/studio/data/{stype}/{sid}/tag-suggestions",
+            "/api/studio/data/nope/nope", "/api/studio/data/nope/nope/graph",
+            f"/api/studio/subjects/{sid}", f"/api/studio/subjects/{sid}/run-plan",
+            f"/api/studio/subjects/{sid}/run-plan?step=body&cmd=generate",
+            "/api/studio/subjects/nope", f"/api/studio/recipes/{stype}/body",
+            "/api/studio/recipes/nope/nope",
+            "/api/studio/data/hero/hero/extra", "/api/studio/data/HERO/hero",
+            "/api/studio/info/", "/api/studio/subjects/",
+        ]
+        for path in reads:
+            self.both_authed(jars, "GET", path)
+
+    def test_json_api_refusals_match(self):
+        """The write surfaces' refusal shapes, on the shared game: unknown
+        commands, missing jobs and subjects, malformed asks — each answered
+        before anything is written, so both shells can be asked the same
+        question and must give the same answer. (The writes themselves are
+        swept on separate games in ShellParityWrites.)"""
+        jars = self.login_jars()
+        posts = [
+            ("/api/studio/jobs", {"cmd": "nope"}),
+            ("/api/studio/jobs", {"cmd": "generate", "args": []}),
+            ("/api/studio/jobs/abcdef/cancel", {}),
+            ("/api/studio/jobs/abcdef/worked", {"state": "working"}),
+            ("/api/studio/subjects/nope/compile", {}),
+            ("/api/studio/data/nope/nope", {"path": "x", "value": 1}),
+            ("/api/studio/smoke/notes", {}),
+            ("/api/studio/bench/cancel", {}),
+            ("/api/studio/feedback/abcdef12/seen", {}),
+            ("/api/studio/scenarios/nope/apply", {}),
+            ("/api/studio/status/notes/delete", {}),
+        ]
+        for path, body in posts:
+            self.both_authed(jars, "POST", path, body=body)
+
+    def test_bench_file_matches(self):
+        """bench-file (a slice-1 miss, carried natively in slice 2): the
+        refusals match — in practice mode the backend itself refuses (it
+        keeps no benchmark pictures), and both shells carry that refusal
+        identically, bad parts and all."""
+        jars = self.login_jars()
+        for path in ("/api/studio/bench-file?batch=x&setup=y&task=z&name=n.png",
+                     "/api/studio/bench-file?batch=..&setup=y&task=z&name=n.png",
+                     "/api/studio/bench-file"):
+            self.both_authed(jars, "GET", path)
+
+    def test_bench_file_serves_a_kept_picture_on_both_shells(self):
+        """The bench-file success case, on real-mode shells (practice mode
+        keeps no pictures): a kept file beside a throwaway bench store is
+        served whole, same bytes and content type, by each shell."""
+        tmp = tempfile.mkdtemp()
+        root = fresh_game()
+        servers = []
+        try:
+            kept = Path(tmp) / "benchmark-artifacts" / "bench-x" / "klein-base-4b" / "make"
+            kept.mkdir(parents=True)
+            (kept / "seed-101.png").write_bytes(b"\x89PNG swept")
+            with mock.patch.dict(os.environ,
+                                 {"DD_BENCH_FILE": str(Path(tmp) / "benchmarks.json")}):
+                for factory in (make_server, make_fastapi_server):
+                    server = factory(load_game(root), host="127.0.0.1", port=0,
+                                     simulate=False)
+                    threading.Thread(target=server.serve_forever, daemon=True).start()
+                    servers.append(server)
+                answers = []
+                for server in servers:
+                    c = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+                    c.request("GET", "/api/studio/bench-file?batch=bench-x"
+                                     "&setup=klein-base-4b&task=make&name=seed-101.png")
+                    r = c.getresponse()
+                    answers.append((r.status, r.getheader("Content-Type"), r.read()))
+            self.assertEqual(answers[0], answers[1])
+            self.assertEqual(answers[0], (200, "image/png", b"\x89PNG swept"))
+        finally:
+            for server in servers:
+                server.shutdown()
+                server.server_close()
+            shutil.rmtree(tmp, ignore_errors=True)
+            cleanup(root)
 
     def test_spa_fallback_is_the_one_divergence(self):
         index = (WEB_DIR / "index.html").read_bytes()
@@ -4765,6 +4920,64 @@ class SpaShell(unittest.TestCase):
         self.assertEqual(status, 200)
         status, _, _ = self.req(1, "GET", "/api/studio/info")
         self.assertEqual(status, 401)
+
+
+class ShellParityWrites(unittest.TestCase):
+    """Slice 2 (#754): the write surfaces, run as one sequence against two
+    identical practice games, a shell apiece. Answers compare as parsed
+    JSON: a record's key order follows its store's file order — a property
+    of the data both shells inherit, not of the serving layer. Job starts
+    are left out on purpose: a job's id is a fresh uuid and each shell
+    keeps its own registry, so that answer is unique by construction; the
+    surface is proven per shell by the rest of the suite and its refusals
+    ride in ShellParity's sweep."""
+
+    def setUp(self):
+        self.roots, self.servers = [], []
+        for factory in (make_server, make_fastapi_server):
+            root = fresh_game()
+            server = factory(load_game(root), host="127.0.0.1", port=0, simulate=True)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.roots.append(root)
+            self.servers.append(server)
+
+    def tearDown(self):
+        for server in self.servers:
+            server.shutdown()
+            server.server_close()
+        for root in self.roots:
+            cleanup(root)
+
+    def req(self, which, method, path, body=None):
+        c = HTTPConnection("127.0.0.1", self.servers[which].server_address[1], timeout=10)
+        c.request(method, path, json.dumps(body) if body is not None else None,
+                  {"Content-Type": "application/json"})
+        r = c.getresponse()
+        return r.status, json.loads(r.read())
+
+    def test_write_sequence_matches(self):
+        ops = [
+            ("POST", "/api/studio/subjects", {"type": "hero", "name": "Parity Pal"}),
+            ("GET", "/api/studio/subjects/parity-pal", None),
+            ("POST", "/api/studio/data/hero/parity-pal",
+             {"path": "lore.description", "value": "A test knight."}),
+            ("GET", "/api/studio/data/hero/parity-pal", None),
+            ("POST", "/api/studio/subjects", {"type": "slime", "name": "Green Slime"}),
+            ("POST", "/api/studio/subjects", {"type": "coin", "name": "Gold"}),
+            ("POST", "/api/studio/data/slime/green-slime/links",
+             {"rel": "drops", "target": "coin/gold", "props": {"chance": 0.25}}),
+            ("GET", "/api/studio/subjects/gold", None),
+            ("POST", "/api/studio/subjects/green-slime/mark", {"reason": "swept"}),
+            ("POST", "/api/studio/subjects/green-slime/clear",
+             {"kind": "hard", "reason": "swept"}),
+            ("POST", "/api/studio/data/lore/upload",
+             {"filename": "fall.md", "data": "IyBUaGUgRmFsbA=="}),
+            ("GET", "/api/studio/subjects/the-fall", None),
+        ]
+        for method, path, body in ops:
+            a = self.req(0, method, path, body)
+            b = self.req(1, method, path, body)
+            self.assertEqual(a, b, f"{method} {path}")
 
 
 class PlainWordsAndGroups(unittest.TestCase):
