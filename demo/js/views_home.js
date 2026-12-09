@@ -1,6 +1,7 @@
 // Home picker, type lists, new subject.
 import { fileUrl, get, post } from "./api.js";
 import * as live from "./live.js";
+import { ensureName } from "./me.js";
 import { app, go, loadSubjects } from "./state.js";
 import { closeSheet, errorBox, h, holdable, openSheet, toast, when } from "./ui.js";
 import { faceOf, firstOpenStep, human, openEditSheet } from "./subject_ui.js";
@@ -255,6 +256,7 @@ function uploadCard() {
     const f = file.files[0];
     if (!f) return toast("Pick a markdown file");
     const b64 = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(f); });
+    await ensureName();
     const res = await post("/data/lore/upload", { filename: f.name, data: b64, name: name.value.trim() || null });
     if (!res.ok) return err.replaceChildren(errorBox(res.data));
     toast(`Uploaded ${res.data.subject.name}`);

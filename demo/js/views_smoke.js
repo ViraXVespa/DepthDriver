@@ -9,6 +9,7 @@
 // and a case's full record — notes included — behind its own fold, opened on demand.
 import { get, post } from "./api.js";
 import * as live from "./live.js";
+import { ensureName } from "./me.js";
 import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
@@ -267,14 +268,14 @@ function notesBlock(row, refresh) {
         if (resolvingNotes.get(row.case) === n.id) return h("li", {}, noteResolver(n));
         const done = n.resolution || null;
         const meta = [!done && n.flagged ? "Flagged for a look" : null, when(n.at),
-          n.by ? `by ${n.by}` : null, n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
+          n.by ? `by ${n.by}` : "no name", n.edited_at ? "edited" : null].filter(Boolean).join(" · ");
         const li = h("li", done ? { class: "resolved" } : {},
           h("span", { class: "grow" }, n.text || null,
             h("small", { class: "muted" }, n.text ? ` — ${meta}` : meta),
             runLine(n, e) ? h("small", { class: "muted" }, ` ${runLine(n, e)}`) : null,
             done ? h("small", { class: "note-resolution" },
               ` Addressed: ${done.text}` +
-              `${done.by ? ` — ${done.by}` : ""} · ${when(done.at)}`) : null),
+              ` — ${done.by || "no name"} · ${when(done.at)}`) : null),
           done ? null : h("button", { class: "btn ghost small-btn", onclick: () => resolveNote(n, li) }, "Mark done"),
           h("button", { class: "btn ghost small-btn", onclick: () => editNote(n, li) }, "Edit"),
           h("button", { class: "btn ghost small-btn", onclick: async () => {
@@ -304,6 +305,7 @@ function notesBlock(row, refresh) {
           h("small", { class: "help" }, " The checks passed this, but it is wrong — flag it so it gets looked at."))),
         h("button", { class: "btn small-btn", onclick: async () => {
           if (!box.value.trim() && !flag.checked) { box.focus(); return toast("Write the note first."); }
+          await ensureName();
           const res = await post("/smoke/notes", { case: row.case, text: box.value.trim(), flagged: flag.checked });
           if (!res.ok) return showError(res);
           toast(flag.checked
@@ -322,6 +324,7 @@ function notesBlock(row, refresh) {
       h("div", { class: "btn-row" },
         h("button", { class: "btn small-btn", onclick: async () => {
           if (!box.value.trim()) { box.focus(); return toast("Say what was done about it first."); }
+          await ensureName();
           const res = await post(`/smoke/notes/${n.id}/resolve`,
             { case: row.case, resolution: box.value.trim() });
           if (!res.ok) return showError(res);
@@ -982,6 +985,7 @@ export async function smoke() {
   // the case's head and notes redraw with the flag standing on them.
   // Words are added after, from that note's Edit in the record.
   const flagCase = async (caseId) => {
+    await ensureName();
     const res = await post("/smoke/notes", { case: caseId, text: "", flagged: true });
     if (!res.ok) return showError(res);
     toast("Flagged for a look");
