@@ -179,7 +179,11 @@ def cmd_smoke(a) -> int:
         return 2
     from . import runner
 
-    outcome = runner.run_cases(picked, client=client, wait_s=0 if a.no_wait else a.wait)
+    try:
+        outcome = runner.run_cases(picked, client=client, wait_s=0 if a.no_wait else a.wait)
+    except runner.SmokeError as exc:
+        print(f"smoke: {exc}")
+        return 2
     rows = outcome["results"]
     counts: dict[str, int] = {}
     for row in rows:
@@ -212,8 +216,13 @@ def _review_phase(cases: list, client, *, force: bool = False) -> int:
     code carries a flagged review the way it carries a failed case: a
     No from the reviewer is a finding the operator should see."""
     from . import review as review_mod
+    from . import runner as runner_mod
 
-    outcome = review_mod.run_reviews(cases, client=client, force=force)
+    try:
+        outcome = review_mod.run_reviews(cases, client=client, force=force)
+    except runner_mod.SmokeError as exc:
+        print(f"smoke: {exc}")
+        return 2
     counts: dict[str, int] = {}
     for row in outcome["results"]:
         counts[row["outcome"]] = counts.get(row["outcome"], 0) + 1
