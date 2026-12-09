@@ -354,7 +354,7 @@ def _data_tools() -> list[_Tool]:
                     source=_opt(_str("where the picture came from: provided, generated or kept (default provided)")),
                     by=_opt(_str("who wrote it"))),
               _h_refs_add),
-        _Tool("refs_place", "Put one pool picture in a family slot, or back in the loose pool (no family). The picture is named by its record path or its file name. Needs --write. Not for adding a new picture, use refs_add.",
+        _Tool("refs_place", "Move one pool picture into a family slot, or back into the loose pool (no family). The picture is named by its record path or its file name. Needs --write. Not for adding a new picture, use refs_add.",
               _args("type", "id", "name", type=_str("the subject type"), id=_str("the subject id"),
                     name=_str("the ref's path in the record, or its file name"),
                     family=_opt(_str("the reference family, for example expressions (with slot; omit both to loosen)")),
