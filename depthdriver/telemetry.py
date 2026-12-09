@@ -41,6 +41,7 @@ _MAX_SPOOL_LINES = 500
 _FLUSH_LIMIT = 50
 
 _lock = threading.Lock()
+_flush_guard = threading.Lock()
 _flush_thread: threading.Thread | None = None
 
 
@@ -182,37 +183,51 @@ def _post(endpoint: str, body: dict, opener) -> bool:
 def flush(host: dict | None = None, *, opener=None) -> tuple[int, int]:
     """Post pending reports, oldest first. Returns (sent, kept). Stops at
     the first failure and keeps the rest (and everything after it) in the
-    spool for the next flush. Never raises."""
-    opener = opener or urllib.request.urlopen
-    cfg = settings(host)
-    with _lock:
-        bodies = pending(host)
-    if not cfg["enabled"]:
-        return (0, len(bodies))
-    if not bodies:
-        return (0, 0)
-    sent = 0
-    for body in bodies[:_FLUSH_LIMIT]:
-        if not _post(cfg["endpoint"], body, opener):
-            break
-        sent += 1
-    with _lock:
-        # The lock is not held while posting, so new reports may have been
-        # spooled meanwhile: drop exactly one spool entry per posted body
-        # and keep everything else, new arrivals included.
-        kept = pending(host)
-        for body in bodies[:sent]:
-            with contextlib.suppress(ValueError):
-                kept.remove(body)
-        path = spool_path(host)
-        try:
-            if kept:
-                path.write_text("".join(json.dumps(b) + "\n" for b in kept), encoding="utf-8")
-            elif path.is_file():
-                path.unlink()
-        except Exception:
-            pass
-        return (sent, len(kept))
+    spool for the next flush. Never raises.
+
+    Exactly one flush sends at a time, whichever path called it — the
+    background kick from report() or an explicit `dd telemetry send`.
+    A flush that arrives while another is already sending claims
+    nothing and returns at once: the in-flight flush owns the pending
+    reports, so one spooled report is posted by exactly one flush, and
+    anything that flush cannot send stays spooled for the next one."""
+    if not _flush_guard.acquire(blocking=False):
+        with _lock:
+            return (0, len(pending(host)))
+    try:
+        opener = opener or urllib.request.urlopen
+        cfg = settings(host)
+        with _lock:
+            bodies = pending(host)
+        if not cfg["enabled"]:
+            return (0, len(bodies))
+        if not bodies:
+            return (0, 0)
+        sent = 0
+        for body in bodies[:_FLUSH_LIMIT]:
+            if not _post(cfg["endpoint"], body, opener):
+                break
+            sent += 1
+        with _lock:
+            # The spool lock is not held while posting, so new reports
+            # may have been spooled meanwhile: drop exactly one spool
+            # entry per posted body and keep everything else, new
+            # arrivals included.
+            kept = pending(host)
+            for body in bodies[:sent]:
+                with contextlib.suppress(ValueError):
+                    kept.remove(body)
+            path = spool_path(host)
+            try:
+                if kept:
+                    path.write_text("".join(json.dumps(b) + "\n" for b in kept), encoding="utf-8")
+                elif path.is_file():
+                    path.unlink()
+            except Exception:
+                pass
+            return (sent, len(kept))
+    finally:
+        _flush_guard.release()
 
 
 def _kick_flush(host: dict | None) -> None:
