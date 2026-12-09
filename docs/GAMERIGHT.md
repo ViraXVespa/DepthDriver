@@ -12,7 +12,7 @@ DepthDriver is a non-Godot project, so the pin follows GameRight's
 non-Godot (generic) path: only the six generic toolsets, no Godot
 toolsets, no metapackage. The pin lives in
 [`tools/requirements-gameright.txt`](../tools/requirements-gameright.txt)
-at **0.1.4**, all six dists at the matched version:
+at **0.1.5**, all six dists at the matched version:
 
 - `gameright-core` (arrives with any toolset; listed for completeness)
 - `gameright-look`, `gameright-prove`, `gameright-doc`,
@@ -20,7 +20,8 @@ at **0.1.4**, all six dists at the matched version:
 
 The six are pinned by direct wheel URL + sha256 (from PyPI's JSON API)
 because pip's simple index intermittently served a stale edge that did
-not know 0.1.4 existed; direct URLs bypass the index for these packages.
+not know the pinned release existed; direct URLs bypass the index for
+these packages.
 Their own dependencies still resolve from the index.
 
 Install into its **own** environment — never the repo venv:
@@ -79,6 +80,58 @@ GameRight #143 is answered; the workflow file itself records
 why). The pin those jobs install is the generator's own 0.1.5;
 the tree pin in `tools/requirements-gameright.txt` moves to
 0.1.5 with issue #606.
+
+## The 0.1.5 bump: roadmap v3 and the issue tagging integration (2026-12-09, issue #606)
+
+The pin moved to **0.1.5** and the roadmap went onto the v3
+machinery the release carries:
+
+- **Period and pace.** `design/roadmap.yaml` declares
+  `mode: milestones` and carries the roadmap's period natively —
+  `start: 2026-12-08`, `deadline: 2026-12-10` (the 48-hour deadline
+  window; the deadline moment is 2026-12-10 14:50 CST). `list` /
+  `show` and ROADMAP.md's Pace section read expected-vs-actual
+  progress against it. As rendered by this change: *"As of
+  2026-12-09: 52 of 65 pieces done; the schedule expects ~32 by
+  now — ahead by ~20 piece(s). At the current rate the remaining
+  work lands around 2026-12-10."*
+- **The GitHub tie.** Every item names the issue it tracks in an
+  `issue:` field, and the issues of each milestone carry the
+  `milestone:<id>` label on GitHub (labels are a human act — the
+  tooling never writes to GitHub; this change created
+  `milestone:M11`–`milestone:M15` and applied them to exactly the
+  65 issues the milestoned items claim). The holding pen's items
+  carry `issue:` fields but no label — the pen has no group.
+  `gameright doc roadmap issues` is the read-only drift read;
+  `sync` is the one bridge back (tag on GitHub, sync, render).
+- **Stretch.** The post-sprint items (#565, #566, #567) sit in the
+  holding pen with `stretch: true` (Vira's 2026-12-09 ruling):
+  beyond the plan, counted only once every non-stretch item is
+  done.
+- **New items.** The roadmap also caught up with the board: the
+  Smoke review surfaces (#581–#584, #604, #622) are items under
+  M13, and the adoption steps (#586–#593) are the new milestone
+  M15. The in-`dd` reader (`depthdriver/core/roadmap.py`) is
+  unchanged — it reads items and milestone ids only, and the sync
+  machinery supersedes no piece of it.
+
+The RESULT lines as they came back from the pinned 0.1.5 install:
+
+```
+$ gameright doc roadmap check --root .
+RESULT PASS action=check milestones=5 items=65 done=52 pen=7 problems=0
+
+$ gameright doc roadmap issues --root .
+RESULT PASS action=issues repo=ViraXVespa/DepthDriver issues=72 drift=0
+
+$ gameright doc roadmap sync --root .
+RESULT PASS action=sync repo=ViraXVespa/DepthDriver issues=72 changed=0 pulled=0 imported=0 conflicts=0 dry_run=False
+```
+
+The gate (`tools/roadmap_check.py`) reads the pinned version from
+the pin file's wheel names, so the bump flows through it: with the
+0.1.5 install it judges and passes; with an older install it says
+so in plain words and does not judge.
 
 ## First checks on this tree (2026-12-09, issue #586)
 

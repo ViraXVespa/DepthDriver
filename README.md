@@ -243,15 +243,16 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**40 of 51 pieces done (78%), and 4 in the holding pen.**
+**52 of 65 pieces done (80%), and 7 in the holding pen.**
 
-████████░░ 78%
+████████░░ 80%
 
 - M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 30 of 31 done (In Progress)
 - M12 — The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline: 0 of 10 done (Audited)
-- M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 9 of 9 done (Done)
+- M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 15 of 15 done (Done)
 - M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
-- Holding pen — 4 not yet assigned to a milestone
+- M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 6 of 8 done (In Progress)
+- Holding pen — 7 not yet assigned to a milestone
 
 Full roadmap: [ROADMAP.md](ROADMAP.md)
 <!-- roadmap:end -->
