@@ -2450,11 +2450,15 @@ class Backend:
         from depthdriver.data import PIC_EXTS
 
         tree = ref_tree(self.store, doc["type"], doc["id"])
+        # Entry paths are relative to the content root of THIS layout (the
+        # real content folder, or practice mode's simulated one) — the same
+        # root the data layer resolves them against.
+        content_root = self.layout.subjects.parent
         pooled = set()
         for entry in tree["pool"]:
-            pooled.add((self.game.content / entry["path"]).resolve())
+            pooled.add((content_root / entry["path"]).resolve())
             entry["name"] = Path(entry["path"]).name
-            entry["file"] = self.rel(self.game.content / entry["path"]) if entry["exists"] else None
+            entry["file"] = self.rel(content_root / entry["path"]) if entry["exists"] else None
         folder = self.layout.subjects / doc["type"] / doc["id"]
         addable = []
         if folder.is_dir():
