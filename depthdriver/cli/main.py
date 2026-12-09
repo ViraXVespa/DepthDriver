@@ -350,13 +350,10 @@ def cmd_studio(args) -> int:
 
 
 # ---- build list -------------------------------------------------------------------------
-ROADMAP_FILE = REPO_DIR / "docs" / buildlist.ROADMAP_NAME
-
-
 def _write_or_check(path: Path, text: str, check: bool) -> int:
     if check:
         if not path.is_file() or path.read_text(encoding="utf-8") != text:
-            print(f"{path} is stale. Run `dd build-list{' --roadmap' if path == ROADMAP_FILE else ''}` and commit it.")
+            print(f"{path} is stale. Run `dd build-list` and commit it.")
             return 1
         print(f"{path} is current")
         return 0
@@ -366,10 +363,6 @@ def _write_or_check(path: Path, text: str, check: bool) -> int:
 
 
 def cmd_build_list(args) -> int:
-    if args.roadmap:
-        if not (REPO_DIR / "dd.py").is_file():
-            raise SystemExit(f"{NAME}: --roadmap runs from a DepthDriver checkout")
-        return _write_or_check(ROADMAP_FILE, buildlist.roadmap_markdown(), args.check)
     game, _ = _game(args)
     lay = Layout.real(game)
     try:
@@ -560,11 +553,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--port", type=int)
     s.add_argument("--pin")
     s.set_defaults(fn=cmd_studio)
-    s = sub.add_parser("build-list", help="write the game's depthdriver/BUILD.md (or DepthDriver's docs/ROADMAP.md)")
+    s = sub.add_parser("build-list", help="write the game's depthdriver/BUILD.md")
     s.add_argument("--game")
     s.add_argument("--check", action="store_true", help="fail when the file is stale instead of writing it")
     s.add_argument("--print", action="store_true", help="print the list instead of writing it")
-    s.add_argument("--roadmap", action="store_true", help="DepthDriver's own docs/ROADMAP.md, not a game's list")
     s.set_defaults(fn=cmd_build_list)
     s = sub.add_parser("status", help="list the game's Working / Broken marks and notes (read only)")
     s.add_argument("--game")

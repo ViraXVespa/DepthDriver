@@ -30,17 +30,23 @@ cli_doc = load_tool("cli_doc")
 
 class Registry(unittest.TestCase):
     def test_the_known_generated_paths_classify(self):
-        for path in ["docs/ROADMAP.md",
-                     "tests/fixtures/minigame/depthdriver/BUILD.md",
+        for path in ["tests/fixtures/minigame/depthdriver/BUILD.md",
                      "demo/demo-data.json",
                      "demo/js/views_smoke.js",
                      "workflows/api/klein-base-4b.json",
                      "docs/CLI.md",
-                     "docs/design/mcp-server.md"]:
+                     "design/mcp-server.md"]:
             self.assertIsNotNone(resolve_generated.entry_for(path), path)
 
     def test_sources_and_code_do_not_classify(self):
-        for path in ["depthdriver/catalog/spec.yaml",
+        # docs/ROADMAP.md classifies no longer either: it is a
+        # hand-written pointer since issue #587 (the generated roadmap
+        # lives at the root, rendered by the GameRight tooling, which
+        # this registry — resolvers run with this interpreter — cannot
+        # drive; the roadmap gate guards its freshness instead).
+        for path in ["docs/ROADMAP.md",
+                     "ROADMAP.md",
+                     "design/roadmap.yaml",
                      "depthdriver/core/buildlist.py",
                      "workflows/edit/some-workflow.json",
                      "docs/GOLDEN.md",
@@ -64,10 +70,10 @@ class Registry(unittest.TestCase):
                 self.assertTrue((REPO / "tools" / f"{entry['tool']}.py").is_file())
 
     def test_a_conflicted_source_refuses_its_generated_file(self):
-        entry = resolve_generated.entry_for("docs/ROADMAP.md")
-        unmerged = ["docs/ROADMAP.md", "depthdriver/catalog/spec.yaml"]
+        entry = resolve_generated.entry_for("tests/fixtures/minigame/depthdriver/BUILD.md")
+        unmerged = ["tests/fixtures/minigame/depthdriver/BUILD.md", "depthdriver/core/buildlist.py"]
         self.assertEqual(resolve_generated.blocked_by(entry, unmerged),
-                         ["depthdriver/catalog/spec.yaml"])
+                         ["depthdriver/core/buildlist.py"])
 
     def test_an_entry_is_not_blocked_by_its_own_outputs(self):
         entry = resolve_generated.entry_for("workflows/api/x.json")

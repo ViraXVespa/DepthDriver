@@ -268,15 +268,14 @@ class TestNoSubflowNames(unittest.TestCase):
             root / "depthdriver" / "catalog" / "bricks.py",  # the alias itself
             # the migration note: "subflow" survives in the bricks doc header
             # and in the MCP spec's `brick` tool row.
-            root / "docs" / "design" / "bricks.md",
-            root / "docs" / "design" / "mcp-server.md",
+            root / "design" / "bricks.md",
+            root / "design" / "mcp-server.md",
             Path(__file__).resolve(),  # this test must spell the old name to test the alias
         }
         # The done spec item's title names the rename itself; it is history, not a live name.
-        # The generated roadmap's What's done list carried that same title, so it was
-        # filtered there too; since the 0.2.0 cleanout (issue #513) the title's home is
-        # the frozen archive, docs/ROADMAP-0.2.0.md, filtered the same way.
-        spec_title = "title: Rename subflows to bricks in code"
+        # The title lived in spec.yaml and the generated roadmap's What's done list; both
+        # are gone (the 0.2.0 cleanout, issue #513; spec.yaml retired, issue #588), so its
+        # only remaining home is the frozen archive, docs/ROADMAP-0.2.0.md, filtered here.
         bad = []
         for path in repo_files(root):
             if path in allowed:
@@ -285,8 +284,6 @@ class TestNoSubflowNames(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError):
                 continue
-            if path == root / "depthdriver" / "catalog" / "spec.yaml":
-                text = "\n".join(ln for ln in text.splitlines() if spec_title not in ln)
             if path in (root / "docs" / "ROADMAP.md", root / "docs" / "ROADMAP-0.2.0.md"):
                 text = "\n".join(ln for ln in text.splitlines()
                                  if "Rename subflows to bricks in code" not in ln)
