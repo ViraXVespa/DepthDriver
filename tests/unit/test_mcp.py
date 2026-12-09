@@ -124,6 +124,95 @@ class McpCase(unittest.TestCase):
         self.assertEqual(self.call("find", {"limit": 0})["error"]["code"], -32602)
         self.assertEqual(self.call("find", {"limit": 500})["error"]["code"], -32602)
 
+    def test_malformed_argument_shapes_across_the_surface(self):
+        """Issue #732: whatever shape the damage takes — arguments that are
+        not an object, params that are not an object, a nested item missing
+        its fields — the answer is an immediate -32602 naming the problem,
+        never silence."""
+        server = Server(self.backend)
+
+        def raw(params, mid=1):
+            line = server.handle(json.dumps({"jsonrpc": "2.0", "id": mid, "method": "tools/call",
+                                             "params": params}))
+            self.assertIsNotNone(line, params)
+            return json.loads(line)
+
+        for name in ("get", "find", "set", "job", "img_info"):
+            for bad in (["x"], "words", 42, True):
+                row = raw({"name": name, "arguments": bad})
+                self.assertEqual(row["error"]["code"], -32602, (name, bad))
+        # A falsy non-object collapses to "no arguments" (the `or {}`
+        # leniency), so it only fails where the tool has required arguments.
+        for name in ("get", "set", "job", "img_info"):
+            row = raw({"name": name, "arguments": []})
+            self.assertEqual(row["error"]["code"], -32602, name)
+        for bad_params in ([], "get", 42):
+            row = raw(bad_params)
+            self.assertEqual(row["error"]["code"], -32602, bad_params)
+        row = raw({"name": "get_many", "arguments": {"subjects": [{"type": "hero"}]}})
+        self.assertEqual(row["error"]["code"], -32602)
+        self.assertIn("missing argument 'id'", row["error"]["message"])
+        row = raw({"name": "get", "arguments": {"type": "hero", "id": None}})
+        self.assertEqual(row["error"]["code"], -32602)
+        self.assertIn("missing argument 'id'", row["error"]["message"])
+
+    def test_a_dispatch_failure_is_an_error_answer_and_the_session_survives(self):
+        """Issue #732: an unexpected failure inside dispatch (here the
+        validator itself blows up) must come back as a -32603 error answer
+        on that call — and the same session must keep answering after it.
+        Before the fix the exception escaped handle() and killed serve(),
+        so the call sat unanswered and every later call with it."""
+        server = Server(self.backend)
+        with mock.patch("depthdriver.mcp.server._validate",
+                        side_effect=RuntimeError("boom in validation")):
+            row = json.loads(server.handle(json.dumps(
+                {"jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                 "params": {"name": "get", "arguments": {"type": "hero", "id": "hero"}}})))
+        self.assertEqual(row["id"], 7)
+        self.assertEqual(row["error"]["code"], -32603)
+        self.assertIn("boom in validation", row["error"]["message"])
+        doc = self.call_server(server, "get", {"type": "hero", "id": "hero"}, mid=8)
+        self.assertEqual(doc["name"], "Hero")
+
+    def test_an_unserialisable_result_is_an_error_answer_not_a_dead_session(self):
+        """Issue #732: a tool result the protocol cannot serialise used to
+        raise out of handle() at the final json.dumps and end the session.
+        Now it is a -32603 answer on that call, and the session lives."""
+        from depthdriver.mcp.server import _Tool
+        server = Server(self.backend)
+        server._tools["bogus_result"] = _Tool(
+            "bogus_result", "a tool whose result is not JSON", {"type": "object", "properties": {}},
+            lambda s, a: {"when": object()})
+        row = json.loads(server.handle(json.dumps(
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+             "params": {"name": "bogus_result", "arguments": {}}})))
+        self.assertEqual(row["error"]["code"], -32603)
+        doc = self.call_server(server, "get", {"type": "hero", "id": "hero"}, mid=4)
+        self.assertEqual(doc["name"], "Hero")
+
+    def test_serve_answers_every_request_line(self):
+        """Issue #732, at the stdio loop: a run of damaged lines in a row —
+        not JSON, an unknown method, a malformed call — each gets exactly
+        one response line, and a good request after them is still served."""
+        text = "\n".join([
+            "not json",
+            json.dumps(self.req(2, "resources/list")),
+            json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                        "params": {"name": "get", "arguments": {}}}),
+            json.dumps(self.req(4, "ping")),
+        ]) + "\n"
+        out = io.StringIO()
+        code = serve(self.backend, inp=io.StringIO(text), out=out)
+        self.assertEqual(code, 0)
+        rows = [json.loads(line) for line in out.getvalue().splitlines()]
+        self.assertEqual(len(rows), 4)
+        by_id = {r.get("id"): r for r in rows}
+        self.assertEqual(by_id[None]["error"]["code"], -32700)
+        self.assertEqual(by_id[2]["error"]["code"], -32601)
+        self.assertEqual(by_id[3]["error"]["code"], -32602)
+        self.assertEqual(by_id[3]["error"]["message"], "missing argument 'type'")
+        self.assertEqual(by_id[4]["result"], {})
+
     def test_tools_list_names_and_schemas(self):
         got = self.drive(self.req(1, "tools/list"))
         names = [t["name"] for t in got[1]["result"]["tools"]]
