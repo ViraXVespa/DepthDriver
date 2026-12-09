@@ -246,9 +246,9 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 ![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
 
 <!-- roadmap:begin -->
-**62 of 114 pieces done (54%), and 7 in the holding pen.**
+**64 of 114 pieces done (56%), and 7 in the holding pen.**
 
-█████░░░░░ 54%
+██████░░░░ 56%
 
 - M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 30 of 34 done (In Progress)
 - M12 — Generation in production, re-scoped: the focused test set first, then the game's content program on the new serving layer: 0 of 10 done (Audited)
@@ -257,9 +257,9 @@ kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardw
 - M15 — GameRight adopted: the roadmap, protocol, code map, design documentation and changelog on GameRight's machinery: 8 of 10 done (In Progress)
 - M16 — The serving layer moved: the studio on FastAPI + uvicorn, migrated slice by slice: 1 of 4 done (In Progress)
 - M17 — The studio front-end rebuilt: a full SPA, landed surface by surface: 0 of 9 done (Audited)
-- M18 — The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed: 6 of 11 done (In Progress)
+- M18 — The contest findings: the agent-surface and data-model gaps the Stankyverse stress test surfaced, closed: 7 of 11 done (In Progress)
 - M19 — The refs system: planned ref trees and pools, scenario rules, generated gap fills: 0 of 8 done (In Progress)
-- M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 1 of 4 done (In Progress)
+- M20 — Stream exclusion: named datastreams a consumer can switch off at the store: 2 of 4 done (In Progress)
 - M21 — The relation model completed: vocabulary, prop grammar, and queryable links: 0 of 5 done (Audited)
 - M22 — The focused test set: Stankyverse characters in the game's art style, generated through DD and standing in the game: 0 of 3 done (In Progress)
 - Holding pen — 7 not yet assigned to a milestone
