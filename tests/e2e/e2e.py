@@ -1891,27 +1891,41 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     f'details.smoke-band[data-group="queue:{key}"] .smoke-row',
                     "els => els.map(e => e.dataset.case)")
 
+            # A band's summary carries its count, so the live beat's
+            # fold preservation — keyed on the summary's words — loses
+            # a band whose membership changed; opening one is a summary
+            # click, repeated until it stands open to read.
+            def band_open(key):
+                band = pg.locator(f'details.smoke-band[data-group="queue:{key}"]')
+                if band.evaluate("d => d.open") is False:
+                    band.locator(":scope > summary").click()
+
             eyes = band_cases("eyes")
             assert set(eyes) == {"workflow:klein-base-4b", "workflow:qwen-int8-edit"}, eyes
             assert band_cases("reviewed") == ["workflow:guide-redraw"], band_cases("reviewed")
             reviewed_band = pg.locator('details.smoke-band[data-group="queue:reviewed"]')
             assert reviewed_band.evaluate("d => d.open") is False, "the Reviewed pool starts open"
-            reviewed_band.evaluate("d => { d.open = true; }")
-            crow = pg.locator('.smoke-row[data-case="workflow:guide-redraw"]')
-            assert "proven by the checks" in crow.inner_text().lower(), crow.inner_text()
+            crow_text = ""
+            for _ in range(8):
+                band_open("reviewed")
+                crow_text = pg.locator(
+                    '.smoke-row[data-case="workflow:guide-redraw"]').inner_text()
+                if "proven by the checks" in crow_text.lower():
+                    break
+                pg.wait_for_timeout(250)
+            assert "proven by the checks" in crow_text.lower(), crow_text
 
             # The given / made sections are folds, expanded by default:
             # on B's row both stand open, and the made fold closes at
             # its summary. The record sits behind the row's own record
             # fold, so open that first, the way a reader does.
-            brow = pg.locator('details.smoke-band[data-group="queue:eyes"] '
-                              '.smoke-row[data-case="workflow:qwen-int8-edit"]')
-            brow.evaluate("el => el.querySelectorAll('details.smoke-member')"
-                          ".forEach(d => { d.open = true; })")
             folds = {}
             for _ in range(4):
                 brow = pg.locator('details.smoke-band[data-group="queue:eyes"] '
                                   '.smoke-row[data-case="workflow:qwen-int8-edit"]')
+                member = brow.locator("details.smoke-member")
+                if member.count() and member.evaluate("d => d.open") is False:
+                    member.locator(":scope > summary").click()
                 folds = {s.inner_text(): s.evaluate("s => s.parentElement.open")
                          for s in brow.locator("details.smoke-fold > summary").all()}
                 if folds.get("What it was given") is True and folds.get("What it made") is True:
@@ -1919,6 +1933,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(300)
             assert folds.get("What it was given") is True, folds
             assert folds.get("What it made") is True, folds
+            brow = pg.locator('details.smoke-band[data-group="queue:eyes"] '
+                              '.smoke-row[data-case="workflow:qwen-int8-edit"]')
             brow.locator("details.smoke-fold > summary", has_text="What it made").click()
             made = brow.locator("details.smoke-fold", has_text="What it made")
             assert made.evaluate("d => d.open") is False, "the made fold did not close"
@@ -1935,8 +1951,13 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     break
                 pg.wait_for_timeout(250)
             assert order[-1] == first and len(order) == 2, f"skip did not reorder the queue: {order}"
-            skipped_row = pg.locator(f'.smoke-row[data-case="{first}"]')
-            assert "Skipped for now" in skipped_row.inner_text(), skipped_row.inner_text()
+            skipped_text = ""
+            for _ in range(8):
+                skipped_text = pg.locator(f'.smoke-row[data-case="{first}"]').inner_text()
+                if "Skipped for now" in skipped_text:
+                    break
+                pg.wait_for_timeout(250)
+            assert "Skipped for now" in skipped_text, skipped_text
             row = {r_["case"]: r_ for r_ in r.api("/smoke")[1]["workflows"]}[first]
             assert row["skip"] is not None and row["review"] is None, row
 
@@ -1954,9 +1975,18 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             assert left == [first], f"the reviewed case did not leave the queue: {left}"
             assert set(band_cases("reviewed")) == {"workflow:guide-redraw", other}, \
                 band_cases("reviewed")
-            orow = pg.locator(f'details.smoke-band[data-group="queue:reviewed"] '
-                              f'.smoke-row[data-case="{other}"]')
-            assert "reviewed" in orow.inner_text().lower(), orow.inner_text()
+            # The pool's count changed with the move, so the band
+            # stands shut again after the redraw; open it to read.
+            orow_text = ""
+            for _ in range(8):
+                band_open("reviewed")
+                orow_text = pg.locator(
+                    f'details.smoke-band[data-group="queue:reviewed"] '
+                    f'.smoke-row[data-case="{other}"]').inner_text()
+                if "reviewed" in orow_text.lower():
+                    break
+                pg.wait_for_timeout(250)
+            assert "reviewed" in orow_text.lower(), orow_text
             verdict = pg.locator(".smoke-verdict").inner_text()
             assert "1 need your eyes" in verdict and "2 reviewed" in verdict, verdict
             pg.screenshot(path=str(shots / "57-smoke-review-queue.png"), full_page=True)
