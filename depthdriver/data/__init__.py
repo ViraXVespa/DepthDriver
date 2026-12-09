@@ -393,19 +393,52 @@ def set_chain_edits(store: Store, type_id: str, subject_id: str, edits: object,
     return store.save(doc, propagate=False)
 
 
+def set_section_field(store: Store, type_id: str, subject_id: str, step: str,
+                      field_key: str, value: object, by: str | None = None) -> dict:
+    """Set one field of one step's section (`sections.dialog.lines`).
+
+    A record holds each step's own data under `sections` — the lines an NPC
+    says, the clips it animates with, the notes on its details step. The
+    value must fit the field the step declares, checked with the same
+    `check_value` a facet field goes through; anything else is refused in
+    plain words and nothing is written. The section's other fields are left
+    as they are.
+    """
+    doc = get(store, type_id, subject_id)
+    if step not in store.game.steps(type_id):
+        raise ValueError(f"{type_id} has no step {step!r}")
+    spec = store.game.step_spec(type_id, step)
+    fields = {f["key"]: f for f in spec.get("fields") or [] if f.get("key")}
+    field = fields.get(field_key)
+    if field is None:
+        raise ValueError(f"{type_id} step {step} has no field {field_key!r}")
+    check_value(field, value, f"{step}.{field_key}")
+    section = doc.setdefault("sections", {}).setdefault(step, {"data": {}})
+    section.setdefault("data", {})[field_key] = value
+    _sign(doc, by)
+    return store.save(doc, propagate=False)
+
+
 def set_field(store: Store, type_id: str, subject_id: str, path: str,
               value: object, by: str | None = None) -> dict:
     """Set one facet field (`lore.description`) or a whole list facet (`tags`).
 
     The value must fit the field the type declares; anything else is refused
     in plain words and nothing is written. The path `chain.edits` sets the
-    subject's chain edits instead (a list of changes; see `set_chain_edits`).
+    subject's chain edits instead (a list of changes; see `set_chain_edits`),
+    and `sections.<step>.<field>` sets one field of a step's section (see
+    `set_section_field`).
     """
     if path and path.strip() == "chain.edits":
         return set_chain_edits(store, type_id, subject_id, value, by=by)
     if not path or not path.strip():
         raise ValueError("say which facet field to set, for example lore.description")
     parts = path.strip().split(".")
+    if parts[0] == "sections":
+        if len(parts) != 3:
+            raise ValueError(f"{path!r} does not name a section field: say sections.<step>.<field>, "
+                             "for example sections.dialog.lines")
+        return set_section_field(store, type_id, subject_id, parts[1], parts[2], value, by=by)
     if len(parts) > 2:
         raise ValueError(f"{path!r} is too deep: set one facet field, for example lore.description")
     doc = get(store, type_id, subject_id)
