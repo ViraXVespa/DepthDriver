@@ -1,10 +1,13 @@
 """Mesh and refine runs with the one-body check, proportion measures, a smaller retry and the keep-file rule.
 
 `plate()` frames a keyed subject on a black square (the long side fills canvas/1.1, the largest mass only) the way
-the image-to-3D models expect. `run_mesh()` runs the catalog's `mesh` workflow through ``stages`` (each a set of
-titled-widget overrides, tried in order; an out-of-memory error moves to the next, smaller one), checks the .glb
-is one body (depthdriver.mesh.glb) and, when the asset lists measures, its front/side proportions
-(drivers/proportion.py). `run_refine()` does the same for a `refine` workflow (a mesh plus a picture; Hi3D passes
+the image-to-3D models expect: a picture carrying no real transparency is first cut off its flat background (the
+cutout driver's keying), because a generated still arrives opaque on its coloured plate and the mesh step fed the
+whole frame bakes that background into the mesh as a solid panel (#641). `run_mesh()` runs the catalog's `mesh`
+workflow through ``stages`` (each a set of titled-widget overrides, tried in order; an out-of-memory error moves
+to the next, smaller one), checks the .glb is one body (depthdriver.mesh.glb), refuses a mesh carrying a
+background panel under the panel's own name (drivers/proportion.py) and, when the asset lists measures, checks its
+front/side proportions. `run_refine()` does the same for a `refine` workflow (a mesh plus a picture; Hi3D passes
 can be cut). A passing mesh is copied to ``<wip>/gen/<subject>-<step>.glb``; when that file exists the new one is
 ``-next.glb``, and a waiting ``-next.glb`` is never replaced. Every try is kept with a report.json.
 """
@@ -49,10 +52,20 @@ def largest_mass(im: Image.Image, alpha_min: int = 128) -> Image.Image:
 
 
 def plate(im: Image.Image, *, canvas: int = PLATE, span: float = SPAN) -> tuple[Image.Image, int]:
-    """A transparent subject on a black square, long side canvas/span. Returns (RGB plate, subject height px)."""
+    """A transparent subject on a black square, long side canvas/span. Returns (RGB plate, subject height px).
+
+    A picture with no real transparency is cut off its flat background
+    first (the cutout driver's keying, the house key): the body path's
+    stills arrive opaque on their coloured plate, and plating the whole
+    frame would hand the mesh step the background along with the figure —
+    the step then bakes the background into the mesh as a solid panel
+    (#641). A picture that already carries transparency is plated as it
+    stands."""
     if span <= 1:
         raise ValueError("span must be greater than 1")
-    solid = im.convert("RGBA")
+    from depthdriver.drivers.cutout import keyed
+
+    solid = keyed(im)
     solid.putalpha(solid.getchannel("A").point(lambda v: 255 if v >= 128 else 0))
     solid = largest_mass(solid)
     box = crop.bbox(solid, 24)
@@ -79,7 +92,12 @@ def keep_path(wip: Path, subject: str, step: str) -> Path:
 
 
 def judge(path: Path, gates: dict | None = None, **glb_kw) -> dict:
-    """One-body check, then the asset's proportion measures when it lists any."""
+    """One-body check, then a background panel, then the asset's proportion measures when it lists any.
+
+    The panel check (drivers/proportion.py) runs whether or not the asset
+    lists measures: a mesh carrying its background as a plaque (#641) is
+    not a body, and its verdict names the panel instead of reading the
+    plaque's shape as proportion failures."""
     rep = glb.check(path, **glb_kw)
     out = {"ok": bool(rep["ok"]), "mesh": str(path), "verts": rep.get("verts"), "share": rep.get("share"),
            "pieces": rep.get("pieces"), "reason": rep.get("reason", "")}
@@ -88,6 +106,11 @@ def judge(path: Path, gates: dict | None = None, **glb_kw) -> dict:
         out["proportion"] = sized["reason"]
         if not sized["ok"]:
             out["ok"], out["reason"] = False, sized["reason"]
+    elif out["ok"]:
+        panel = proportion.panel_verdict(Path(path))
+        if panel:
+            out["ok"], out["reason"] = False, panel["reason"]
+            out["panel"] = panel
     return out
 
 

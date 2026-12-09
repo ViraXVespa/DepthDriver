@@ -938,8 +938,67 @@ def _skip(view: str) -> dict:
     return {"ok": True, "view": view, "failed": [], "reason": f"{view} not requested", **_blank_ratios()}
 
 
+# A background panel baked into a mesh reads, from the front, as a solid
+# rectangle: it fills (nearly) its whole outline box, where a figure —
+# however bulky — leaves the gaps between head, arms and legs empty. It
+# also covers much of the frame; a small solid part does neither at once.
+_PANEL_FILL = 0.90
+_PANEL_COVER = 0.40
+
+
+def panel_reading(mask: bytearray, size: int) -> dict | None:
+    """The front projection's panel reading, or None when it is not a panel.
+
+    The readings (the outline box's fill, the frame's cover) ride along so
+    the verdict can quote them."""
+    total = sum(mask)
+    if not total:
+        return None
+    rows = [y for y in range(size) if any(mask[y * size:(y + 1) * size])]
+    if not rows:
+        return None
+    top, bottom = rows[0], rows[-1]
+    left = min(x for y in range(top, bottom + 1) for x in range(size) if mask[y * size + x])
+    right = max(x for y in range(top, bottom + 1) for x in range(size) if mask[y * size + x])
+    fill = total / ((bottom - top + 1) * (right - left + 1))
+    cover = total / (size * size)
+    if fill >= _PANEL_FILL and cover >= _PANEL_COVER:
+        return {"fill": round(fill, 3), "cover": round(cover, 3)}
+    return None
+
+
+def _panel_reason(reading: dict) -> str:
+    return ("the mesh carries its background as a solid panel: the front projection fills "
+            f"{reading['fill']:.0%} of its outline, a plaque rather than a figure, "
+            "so there are no proportions to measure")
+
+
+def panel_verdict(path: Path) -> dict | None:
+    """One mesh file's panel verdict ({fill, cover, reason}), or None when it carries no panel.
+
+    For judges that run without measure gates: a plaque is not a body,
+    whatever would have been measured on it."""
+    from depthdriver.mesh import glb
+
+    pts, tris = glb.load(path)
+    if not len(tris):
+        return None
+    points = [tuple(float(v) for v in p) for p in pts.tolist()]
+    faces = [tuple(int(v) for v in f) for f in tris.tolist()]
+    reading = panel_reading(_raster(points, faces, 0), 180)
+    if reading is None:
+        return None
+    return {**reading, "reason": _panel_reason(reading)}
+
+
 def check_glb(path: Path, gates: dict) -> dict:
-    """Project a GLB and judge the views this asset listed. A fragment is the mesh check's job."""
+    """Project a GLB and judge the views this asset listed. A fragment is the mesh check's job.
+
+    A mesh carrying its background as a panel (#641) fails the front under
+    its own name — background_panel — before any proportion is read off
+    it: a plaque's 1.00/1.00/1.00 ratios are the panel's shape, not a
+    body's, and naming them as proportion failures sends the fix to the
+    wrong place."""
     from depthdriver.mesh import glb
 
     pts, tris = glb.load(path)
@@ -949,14 +1008,23 @@ def check_glb(path: Path, gates: dict) -> dict:
         "front": any(item["view"] in ("front", "any") for item in gates["measures"]),
         "side": any(item["view"] in ("side", "any") for item in gates["measures"]),
     }
+    panel = None
     if not faces:
         front = _closed(gates, "front", "mesh has no triangles") if wants["front"] else _skip("front")
         side = _closed(gates, "side", "mesh has no triangles") if wants["side"] else _skip("side")
     else:
-        front = measure_mask(_raster(points, faces, 0), 180, 180, gates, view="front") if wants["front"] else _skip("front")
+        front_mask = _raster(points, faces, 0)
+        panel = panel_reading(front_mask, 180)
+        if panel is not None:
+            front = {"ok": False, "view": "front", "failed": ["background_panel"],
+                     "reason": _panel_reason(panel), **_blank_ratios()}
+        elif wants["front"]:
+            front = measure_mask(front_mask, 180, 180, gates, view="front")
+        else:
+            front = _skip("front")
         side = measure_mask(_raster(points, faces, 2), 180, 180, gates, view="side") if wants["side"] else _skip("side")
     failed: list[str] = []
-    if wants["front"]:
+    if wants["front"] or panel is not None:
         failed.extend(f"front {cid}" for cid in front["failed"])
     if wants["side"]:
         failed.extend(f"side {cid}" for cid in side["failed"])

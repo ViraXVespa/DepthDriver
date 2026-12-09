@@ -42,6 +42,21 @@ def write_split(path):
     glb.write_glb(path, a + b, fa + fb)
 
 
+def write_plaque(path):
+    """One piece: a figure column standing in front of a full-frame thin
+    panel — the #641 specimen's shape. A joining triangle makes the two
+    boxes one piece, as the baked mesh is one surface, and a ladder of
+    vertices down the panel's face fills every height band, as the real
+    mesh's vertices do."""
+    v, f = box(0, -0.97, 0.98, -0.98, 0.98, -0.24, -0.20)
+    extra_v, extra_f = box(len(v), -0.18, 0.18, -0.90, 0.95, -0.05, 0.25)
+    base = len(v) + len(extra_v)
+    ladder = [(0.0, -0.88 + i * 0.196, -0.22) for i in range(10)]
+    rungs = [(0, base + i, base + i + 1) for i in range(len(ladder) - 1)]
+    glb.write_glb(path, v + extra_v + ladder,
+                  f + extra_f + [(0, len(v), len(v) + 1)] + rungs)
+
+
 class Plate(unittest.TestCase):
     def test_largest_mass_and_span(self):
         im = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
@@ -52,6 +67,48 @@ class Plate(unittest.TestCase):
         self.assertEqual(out.size, (220, 220))
         self.assertAlmostEqual(height, 200, delta=3)
         self.assertEqual(out.getpixel((2, 2)), (0, 0, 0))
+
+    def test_opaque_still_is_cut_off_its_background_first(self):
+        # A generated front still: the figure on its flat magenta plate, no
+        # transparency anywhere. The plate must hand the mesh step the
+        # figure alone — the whole frame used to go through, and the mesh
+        # step baked the background into the mesh as a panel (#641).
+        im = Image.new("RGB", (200, 200), (255, 0, 255))
+        im.paste((235, 200, 180), (80, 40, 120, 160))
+        out, height = M.plate(im, canvas=220)
+        self.assertEqual(out.getpixel((2, 2)), (0, 0, 0))
+        self.assertEqual(out.getpixel((110, 110)), (235, 200, 180))
+        filled = sum(1 for px in out.getdata() if px != (0, 0, 0)) / (220 * 220)
+        self.assertGreater(filled, 0.1)
+        self.assertLess(filled, 0.5)  # the figure alone, not the whole frame
+
+
+class Judge(unittest.TestCase):
+    def setUp(self):
+        self.root = fresh_game()
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def test_plaque_fails_with_the_panels_own_reason(self):
+        from depthdriver.drivers import proportion as P
+
+        path = Path(self.root) / "plaque.glb"
+        write_plaque(path)
+        plain = M.judge(path)
+        self.assertFalse(plain["ok"])
+        self.assertIn("solid panel", plain["reason"])
+        self.assertIn("panel", plain)
+        gates = P.gates_for({"measures": [{"id": "head", "view": "front", "min": 0.75, "max": 1.2},
+                                          {"id": "head", "view": "side", "min": 0.9, "max": 1.9}]})
+        gated = M.judge(path, gates)
+        self.assertFalse(gated["ok"])
+        self.assertIn("solid panel", gated["proportion"])
+
+    def test_a_plain_body_passes_the_judge(self):
+        path = Path(self.root) / "tower.glb"
+        write_tower(path)
+        self.assertTrue(M.judge(path)["ok"])
 
 
 class Runs(unittest.TestCase):
