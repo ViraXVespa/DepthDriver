@@ -918,6 +918,283 @@ class Backend:
         except ValueError as exc:
             raise ApiError(404, str(exc)) from None
 
+    # ---- hardware: profiles and models for this PC --------------------------------
+    # The studio's half of `dd setup` (#536, #539): this machine's card, the
+    # profiles it can use, a form for building a new one, and the model files
+    # behind every setup. `dd setup` already sends a person whose card is
+    # below every shipped profile here. Everything reuses the setup core
+    # (poll, the ±2 GB assessment, file plans, the fetcher) and the profile
+    # module (fit, render, validate, write) — the studio adds the surface,
+    # never a second copy of the logic. License-gated files are flagged
+    # wherever they appear, and a download that includes them cannot start
+    # until the person confirms, per license, that the acceptance was their
+    # own act: DepthDriver never accepts a license for anyone.
+
+    def hw_profiles_dir(self) -> Path | None:
+        """Where a profile this studio makes is written; None = the profiles folder itself."""
+        return None
+
+    def _hw_extra_dir(self) -> Path | None:
+        """An extra folder of made profiles to list (practice mode's own)."""
+        return None
+
+    def _hw_machine(self) -> dict | None:
+        from depthdriver.setup import core as setup_core
+
+        return setup_core.poll_gpu()
+
+    def _hw_models_dir(self) -> Path | None:
+        comfy = self.host.get("comfy") or {}
+        if comfy.get("models"):
+            return Path(str(comfy["models"])).expanduser()
+        if comfy.get("root"):
+            return Path(str(comfy["root"])).expanduser() / "models"
+        return None
+
+    def _hw_active_id(self) -> str:
+        return profiles.active_id(self.host)
+
+    def _hw_apply_active(self, pid: str) -> None:
+        from depthdriver.config.host import host_path, update_host
+
+        update_host(host_path(), {("gpu", "profile"): pid})
+        self.host = load_host()
+        self.profile = profiles.active(self.host)
+
+    def _hw_profile_row(self, doc: dict, active_id: str) -> dict:
+        picks = []
+        for kind in profiles.KINDS:
+            wid = (doc.get("models") or {}).get(kind)
+            if not wid:
+                continue
+            w = catalog.workflow(str(wid))
+            picks.append({"kind": kind, "workflow": str(wid),
+                          "label": w["label"] if w else str(wid),
+                          "fit": profiles.fit(doc, w) if w else None,
+                          "why": (doc.get("why") or {}).get(kind, "")})
+        left_out = [{"kind": k, "why": v} for k, v in (doc.get("why") or {}).items()
+                    if k not in (doc.get("models") or {})]
+        return {"id": doc.get("id"), "label": doc.get("label", ""),
+                "status": doc.get("status", ""), "tested": doc.get("status") == "reference",
+                "vram_gb": doc.get("vram_gb"), "ram_gb": doc.get("ram_gb"),
+                "about": doc.get("about", ""), "origin": doc.get("origin", "shipped"),
+                "active": doc.get("id") == active_id,
+                "picks": picks, "left_out": left_out, "offload": doc.get("offload") or {}}
+
+    def _hw_setup_rows(self, docs: list[dict], active_id: str, models_dir: Path | None) -> list[dict]:
+        from depthdriver.setup import core as setup_core
+
+        active_doc = next((d for d in docs if d.get("id") == active_id), None)
+        ids = [w["id"] for w in catalog.workflows() if (w.get("models") or {}).get("files")]
+        plan = {row["file"]: row for row in setup_core.plan_files(ids, models_dir)}
+        out = []
+        for wid in ids:
+            w = catalog.workflow(wid)
+            files, licenses = [], {}
+            for fname in (w.get("models") or {}).get("files") or []:
+                row = plan.get(fname) or {}
+                src = row.get("source") or {}
+                files.append({"file": fname, "state": row.get("state", "unknown"),
+                              "gated": bool(src.get("gated")), "license": src.get("license"),
+                              "page": src.get("page"), "has_source": bool(src)})
+                if src.get("gated"):
+                    licenses[src.get("page") or ""] = {"name": src.get("license") or "a license",
+                                                        "page": src.get("page") or ""}
+            out.append({"id": wid, "label": w["label"], "kind": w["kind"],
+                        "fit": profiles.fit(active_doc, w),
+                        "files": files, "licenses": list(licenses.values()),
+                        "gated": bool(licenses)})
+        return out
+
+    def _hw_form_kinds(self) -> list[dict]:
+        """The kinds a new profile may pick for: the profile schema's own list,
+        each with the setups of that kind the catalog offers (a still pick may
+        also be a multi-reference setup, as profiles.problems allows)."""
+        from depthdriver.config.schema import schema
+
+        kinds = schema("profile")["properties"]["models"]["propertyNames"]["enum"]
+        out = []
+        for kind in kinds:
+            setups = [{"id": w["id"], "label": w["label"]} for w in catalog.workflows() if w["kind"] == kind]
+            if kind == "still":
+                setups += [{"id": w["id"], "label": w["label"]}
+                           for w in catalog.workflows() if w["kind"] == "multi-ref-still"]
+            if setups:
+                out.append({"kind": kind, "setups": setups})
+        return out
+
+    def _hw_download_state(self) -> dict:
+        if not hasattr(self, "_hw_dl_state"):
+            self._hw_dl_state = {"running": False, "lines": [], "error": None, "done": [], "failed": []}
+        return self._hw_dl_state
+
+    def _hw_download_view(self) -> dict:
+        state = self._hw_download_state()
+        return {"running": state["running"], "lines": state["lines"][-30:],
+                "error": state["error"], "done": state["done"], "failed": state["failed"]}
+
+    def hardware(self) -> dict:
+        """The Hardware page: this PC and its card, what setup can honestly
+        offer it (the ±2 GB assessment, in data), every profile with its
+        picks and how they fit, and every setup with its model files —
+        which are here, which are missing, and which need a license first."""
+        from depthdriver.setup import core as setup_core
+
+        docs = profiles.collect(self._hw_extra_dir())
+        active_id = self._hw_active_id()
+        machine = self._hw_machine()
+        assessment = None
+        if machine:
+            verdict = setup_core.assess(float(machine["vram_gb"]),
+                                        {str(d["id"]): d for d in docs})
+            assessment = {"auto": verdict["auto"]["id"] if verdict["auto"] else None,
+                          "near_untested": [p["id"] for p in verdict["near_untested"]],
+                          "highest": verdict["highest"]["id"] if verdict["highest"] else None,
+                          "below_all": bool(verdict["below_all"]), "near_gb": setup_core.NEAR_GB}
+        models_dir = self._hw_models_dir()
+        return {"simulated": self.simulated, "machine": machine, "assessment": assessment,
+                "active": active_id,
+                "profiles": [self._hw_profile_row(d, active_id) for d in docs],
+                "kinds": self._hw_form_kinds(),
+                "setups": self._hw_setup_rows(docs, active_id, models_dir),
+                "models_dir": str(models_dir) if models_dir else None,
+                "download": self._hw_download_view()}
+
+    def hardware_create_profile(self, body: dict) -> dict:
+        """Build a new hardware profile from the form and save it, validated
+        by the same problems() `dd profiles --check` runs. A made profile is
+        community (untested) by construction. Nothing lands when the checks
+        refuse it — the page gets the reasons, in the check's own words."""
+        doc: dict = {"schema": "dd.profile/1", "status": "community",
+                     "id": str(body.get("id") or "").strip(),
+                     "label": str(body.get("label") or "").strip()}
+        for key, words in (("vram_gb", "the card size"), ("ram_gb", "the RAM size")):
+            try:
+                doc[key] = int(body.get(key))
+            except (TypeError, ValueError):
+                raise ApiError(400, f"{words} must be a whole number of GB") from None
+        if str(body.get("about") or "").strip():
+            doc["about"] = str(body["about"]).strip()
+        models: dict[str, str] = {}
+        why: dict[str, str] = {}
+        for row in body.get("picks") or []:
+            kind = str(row.get("kind") or "")
+            wid = str(row.get("workflow") or "")
+            line = str(row.get("why") or "").strip()
+            if kind not in profiles.KINDS:
+                raise ApiError(400, f"unknown model kind {kind!r}")
+            if wid:
+                if not line:
+                    raise ApiError(400, f"the {kind} pick needs its why line — one line on why this "
+                                        "setup, so the next person can judge the pick")
+                models[kind] = wid
+            if line:
+                why[kind] = line
+        if not models:
+            raise ApiError(400, "pick at least one setup — a profile that picks nothing runs nothing")
+        doc["models"], doc["why"] = models, why
+        offload_in = body.get("offload") or {}
+        doc["offload"] = {"text_encoder": "gpu" if offload_in.get("text_encoder") == "gpu" else "cpu",
+                          "free_between_families": bool(offload_in.get("free_between_families", True)),
+                          "lowvram": bool(offload_in.get("lowvram"))}
+        probs = profiles.write_profile(doc, self.hw_profiles_dir())
+        if probs:
+            raise ApiError(400, "That profile was not saved:", problems=probs)
+        return {"hardware": self.hardware(), "created": doc["id"]}
+
+    def hardware_set_active(self, body: dict) -> dict:
+        """Make one of this machine's profiles the active one: the host
+        file's [gpu] profile, written by the shared host writer."""
+        pid = str(body.get("profile") or "")
+        known = {str(d["id"]) for d in profiles.collect(self._hw_extra_dir())}
+        if pid not in known:
+            raise ApiError(400, f"no profile {pid!r} on this machine")
+        self._hw_apply_active(pid)
+        return {"hardware": self.hardware()}
+
+    def hardware_download(self, body: dict) -> dict:
+        """Download the chosen setups' missing model files, on a background
+        thread (the page follows through hardware()). The license gate is
+        checked before the thread starts: a gated file whose license page
+        is not in the body's confirmations refuses the whole start, so no
+        download of anything begins ahead of an acceptance."""
+        import threading
+        from urllib.error import HTTPError, URLError
+
+        from depthdriver.setup import core as setup_core
+
+        state = self._hw_download_state()
+        if state["running"]:
+            raise ApiError(409, "A download is already running — wait for it to finish.")
+        wanted = [str(s) for s in body.get("setups") or []]
+        if not wanted:
+            raise ApiError(400, "pick at least one setup to download")
+        bad = [s for s in wanted if catalog.workflow(s) is None]
+        if bad:
+            raise ApiError(400, f"no model setup {bad[0]!r}")
+        models_dir = self._hw_models_dir()
+        if models_dir is None:
+            raise ApiError(400, "ComfyUI's models folder is not set in the host file, so nothing "
+                                "can be downloaded yet. Set [comfy] root in the host file first — "
+                                "`dd setup` in a terminal walks through it.")
+        if not models_dir.is_dir():
+            raise ApiError(400, f"ComfyUI's models folder does not exist: {models_dir}. That usually "
+                                "means ComfyUI is not installed there — setup never installs it.")
+        rows = setup_core.plan_files(wanted, models_dir)
+        accepted = {str(p) for p in body.get("accepted") or []}
+        gated = [r for r in rows if r["state"] == "missing" and r["source"] and r["source"].get("gated")]
+        unaccepted: dict[str, dict] = {}
+        for r in gated:
+            page = r["source"].get("page") or ""
+            if page not in accepted:
+                unaccepted[page] = {"name": r["source"].get("license") or "a license", "page": page}
+        if unaccepted:
+            names = "; ".join(f"{v['name']} ({v['page']})" for v in unaccepted.values())
+            raise ApiError(400, f"License check first: {names}. Open each license page, accept it "
+                                "yourself, then confirm here — no download starts before that, and "
+                                "DepthDriver never accepts a license for you.",
+                           licenses=list(unaccepted.values()))
+        todo = [r for r in rows if r["state"] == "missing" and r["source"]]
+        state.update({"running": True, "lines": [], "error": None, "done": [], "failed": []})
+        token = setup_core.hf_token()
+
+        def line(msg: str) -> None:
+            state["lines"].append(str(msg))
+
+        def work() -> None:
+            try:
+                for r in [r for r in rows if r["state"] == "missing" and not r["source"]]:
+                    line(f"{r['file']}: no download source is recorded for it yet — get it by hand "
+                         "from docs/MODELS.md and put it in the models folder.")
+                    state["failed"].append(r["file"])
+                for r in [r for r in rows if r["state"] == "wrong-size"]:
+                    line(f"{r['file']}: the file here is not the size the catalog records — left "
+                         "alone; replace it by hand if it is the wrong file.")
+                    state["failed"].append(r["file"])
+                for r in todo:
+                    try:
+                        setup_core.fetch(r["source"], r["dest"], token=token)
+                        line(f"downloaded {r['file']}")
+                        state["done"].append(r["file"])
+                    except HTTPError as exc:
+                        if exc.code in (401, 403) and r["source"].get("gated"):
+                            line(f"{r['file']}: Hugging Face refused the download ({exc.code}). The "
+                                 f"license acceptance may not be in place, or the download needs you "
+                                 f"signed in: set HF_TOKEN after accepting at {r['source'].get('page')}")
+                        else:
+                            line(f"{r['file']}: download failed (HTTP {exc.code})")
+                        state["failed"].append(r["file"])
+                    except (URLError, OSError) as exc:
+                        line(f"{r['file']}: download failed ({exc})")
+                        state["failed"].append(r["file"])
+            except Exception as exc:  # noqa: BLE001 — the page reports it in plain words
+                state["error"] = f"{type(exc).__name__}: {exc}"
+            finally:
+                state["running"] = False
+
+        threading.Thread(target=work, daemon=True).start()
+        return {"hardware": self.hardware()}
+
     # ---- feedback ------------------------------------------------------------
     def feedback_dir(self) -> Path:
         """Where reports live: the game content folder in real mode, the practice store in practice mode,

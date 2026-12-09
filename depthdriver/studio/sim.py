@@ -87,6 +87,46 @@ class SimBackend(Backend):
         raise ApiError(409, "Practice mode can't run a benchmark — a batch needs a real "
                             "ComfyUI. The scores above are a made-up practice batch.")
 
+    # ---- hardware (practice): a made-up card below every shipped profile, so
+    # the page's whole errand — build a profile for a card nothing covers —
+    # can be walked. Made profiles land in the practice store's own profiles
+    # folder and the practice active pick is practice state; the machine's
+    # real profiles folder and host file are never touched, and the demo
+    # snapshot stays deterministic (no builder machine's card leaks in).
+
+    def _hw_machine(self) -> dict:
+        return {"name": "Practice graphics card", "vram_mib": 5120, "vram_gb": 5.0}
+
+    def _hw_models_dir(self) -> None:
+        return None
+
+    def hw_profiles_dir(self) -> Path:
+        return self.layout.subjects.parent / "profiles"
+
+    def _hw_extra_dir(self) -> Path:
+        return self.hw_profiles_dir()
+
+    def _practice_profile_path(self) -> Path:
+        return self.layout.subjects.parent / "profile.json"
+
+    def _hw_active_id(self) -> str:
+        try:
+            data = json.loads(self._practice_profile_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return super()._hw_active_id()
+        return str(data.get("profile") or super()._hw_active_id())
+
+    def _hw_apply_active(self, pid: str) -> None:
+        path = self._practice_profile_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"profile": pid}, indent=2) + "\n", encoding="utf-8")
+
+    def hardware_download(self, body: dict) -> dict:
+        # 409, on purpose, like bench_run above: the page asks for the
+        # refusal and shows its words.
+        raise ApiError(409, "Practice mode can't download models — a download needs a real "
+                            "ComfyUI models folder. The file states above are made up to show the page.")
+
     def resolve_bench_file(self, batch: str, setup: str, task: str, name: str) -> Path:
         raise ApiError(404, "practice mode keeps no benchmark pictures")
 
