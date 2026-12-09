@@ -449,6 +449,25 @@ ul.notes li.resolved { opacity: 0.62; }
 .edge-unknown { box-shadow: inset 3px 0 0 var(--line); }
 .smoke-band > summary { font-weight: 600; color: var(--text); }
 .smoke-band > .list { margin-top: 10px; }
+/* The review mode (issue #582): the entry card on the landing, the
+   mode's head with its arrangement chips and queue browser, the
+   one-at-a-time item, and the grouped arrangement's group cards. */
+.smoke-review-entry .row { align-items: center; }
+.smoke-review-entry p { margin: 6px 0 0; }
+.smoke-review-head .smoke-review-modes { margin-top: 10px; }
+.smoke-review-browser { margin-top: 10px; }
+.smoke-review-browser > summary { font-weight: 600; color: var(--text); }
+.smoke-review-jumps { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.smoke-review-jump { display: flex; align-items: center; gap: 8px; text-align: left;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 10px; color: var(--text); cursor: pointer; }
+.smoke-review-jump.on { border-color: var(--accent); }
+.smoke-review-jump .grow { flex: 1; min-width: 0; }
+.smoke-review-progress { margin: 10px 2px 6px; }
+.smoke-review-group { margin-bottom: 10px; }
+.smoke-review-group > summary { font-weight: 600; color: var(--text); }
+.smoke-review-group-actions { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.smoke-review-group > .list { margin-top: 10px; }
 .smoke-member { margin-top: 8px; }
 .smoke-prompt { white-space: pre-wrap; }
 .smoke-setup-request { margin-top: 8px; }

@@ -83,6 +83,20 @@ const EYES_CATEGORIES = ["failed", "look"];
 export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed;
 export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && (!!row.review || !!row.proof_failed);
 
+// The review queue's working order (issues #561, #582): the cases
+// that need eyes, unskipped first in the order the payload carries
+// them, then the skipped ones in the order they were skipped — a
+// skip sends a case to the back of the queue, and the last skipped
+// sits last. The review mode works this order, the browser lists it,
+// and the groupings are formed over it, so there is one queue order
+// anywhere on the page.
+export function reviewQueue(rows) {
+  const eyes = rows.filter(needsEyes);
+  return [...eyes.filter((r) => !r.skip),
+    ...eyes.filter((r) => r.skip)
+      .sort((a, b) => String(a.skip.at).localeCompare(String(b.skip.at)))];
+}
+
 // The header's counts, from the one bucketing: one count per category
 // (they sum to `total`), the queue's split of the failed/look
 // categories (eyes + reviewed = failed + look), and the watcher's
