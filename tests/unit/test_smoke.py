@@ -745,6 +745,94 @@ class DerivationTests(unittest.TestCase):
                             still.composed["prompt"])
             self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
 
+    def test_action_texture_cases_ask_without_the_lock(self):
+        """The composition each action texture case's run actually sends
+        (issue #628, the smoke prompt audit — the #572 family): the tile,
+        Wang and biome generate cases run through steps whose recipes ask
+        for one seamless material filling the whole frame, no objects —
+        and composition stacked the game style lock in front of them
+        ("one clear subject, clean readable silhouette"), a subject the
+        ask forbids. The workflow texture pair shed the same lock by
+        travelling solo (#623), but an action run's ask lives in its
+        step's recipe, not in a case definition, so the recipe declares
+        it: `lock: false` on the starter's two material recipes
+        (area/art, biome/art), and compose stands those asks without the
+        style layer — the recipe's words and the run's adjust words, the
+        recipe's own negative, no lock and no type extension in front.
+        A generate run on a step whose recipe declares no such thing
+        (item/art) keeps the lock: one clear subject is its point."""
+        from depthdriver.drivers import run as run_driver
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            # The declarations themselves, on the files the action cases
+            # fingerprint — so the three cases stale once and re-run
+            # under the new composition. The item recipe declares none.
+            area = game.recipe("area", "art")
+            biome = game.recipe("biome", "art")
+            self.assertIs(area.get("lock"), False)
+            self.assertIs(biome.get("lock"), False)
+            self.assertNotIn("lock", game.recipe("item", "art") or {})
+            for cid in ("action:tile", "action:wang", "action:generate@biome/art"):
+                self.assertIn(cid, self.by_id)
+
+            # action:tile, composed the way its handler composes it: the
+            # recipe ask plus the material's name as the adjust words.
+            tile = run_driver.plan(game, "tile", type_id="area", step="art",
+                                   seed=cases_mod.SEED,
+                                   adjust="The material is smoke grass.")
+            ask = area["prompt"] + " The material is smoke grass."
+            self.assertEqual(tile.composed["prompt"], ask)
+            self.assertEqual(tile.sent.get("prompt"), ask)
+            self.assertEqual(tile.composed["negative"], area["negative"])
+            self.assertNotIn("one clear subject", tile.composed["prompt"])
+            self.assertNotIn("One environment view", tile.composed["prompt"])
+
+            # action:wang: the same recipe, the mask words as adjust.
+            wang = run_driver.plan(game, "wang-tile", type_id="area", step="art",
+                                   seed=cases_mod.SEED,
+                                   images=[made["card"], made["card"]],
+                                   mask=made["mask"],
+                                   adjust="Where the mask is white the material is "
+                                          "smoke stone; everywhere else it is "
+                                          "smoke grass.")
+            ask = (area["prompt"] + " Where the mask is white the material is "
+                   "smoke stone; everywhere else it is smoke grass.")
+            self.assertEqual(wang.composed["prompt"], ask)
+            self.assertEqual(wang.sent.get("prompt"), ask)
+            self.assertEqual(wang.composed["negative"], area["negative"])
+            self.assertNotIn("one clear subject", wang.composed["prompt"])
+
+            # action:generate@biome/art: the biome recipe's ask stands
+            # alone — no lock, no type extension in front of it.
+            gen = run_driver.plan(game, "still", type_id="biome", step="art",
+                                  seed=cases_mod.SEED)
+            self.assertEqual(gen.composed["prompt"], biome["prompt"])
+            self.assertEqual(gen.sent.get("prompt"), biome["prompt"])
+            self.assertEqual(gen.composed["negative"], biome["negative"])
+            self.assertNotIn("one clear subject", gen.composed["prompt"])
+            self.assertNotIn("One environment and its materials",
+                              gen.composed["prompt"])
+
+            # The control: a generate run on the item step composes as it
+            # always has — the lock and the item extension in front of
+            # the recipe's ask and the subject's Look.
+            item = run_driver.plan(game, "still", type_id="item", step="art",
+                                   seed=cases_mod.SEED,
+                                   fields={"look": "A single red glass potion "
+                                                   "bottle with a round body "
+                                                   "and a cork stopper."})
+            self.assertTrue(item.composed["prompt"].startswith(
+                "Game art, one clear subject"), item.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          item.composed["prompt"])
+            self.assertTrue(item.composed["prompt"].endswith(
+                "A single red glass potion bottle with a round body and "
+                "a cork stopper."), item.composed["prompt"])
+
     def test_sd_reference_stills_ask_alone_still_cases_keep_the_lock(self):
         """The composition each SD reference still's run actually sends
         (issue #626, the smoke prompt audit — the #572 family): the
