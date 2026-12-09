@@ -437,6 +437,10 @@ ul.notes li.resolved { opacity: 0.62; }
 .fdot.tone-fail { --tone: var(--fail); }
 .fdot.tone-run { --tone: var(--run); }
 .smoke-filters { margin-top: 10px; }
+/* Queued is a figure in the filter row, not a toggle (issue #604):
+   it wears the queued dashed edge and offers no pointer affordance. */
+.chip.smoke-queued { cursor: default; border-style: dashed; }
+.chip.smoke-queued:active { transform: none; }
 .smoke-verdict { margin: 0; }
 .smoke-heartbeat.warn { color: var(--warn); }
 .smoke-face-meta { margin-top: 2px; }

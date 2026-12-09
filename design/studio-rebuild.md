@@ -671,12 +671,14 @@ accounting below is unchanged in spirit and stricter in fact):
    the ones with a current result; Everything selects all), and their
    counts are their sets' sizes. (The older Completed/Queued chips
    overlapped the buckets — a failed case counted in both — and are
-   gone; the watcher's owed set is the watcher's own count, carried by
-   the status and the heartbeat.) Practice, in practice mode, is one
+   gone as chips; Queued returns as a figure in the row, per the
+   amendment below, and the watcher's owed set is the watcher's own
+   count, carried by the status and the heartbeat, worded as owed a
+   run.) Practice, in practice mode, is one
    clause in the verdict line ("Practice — nothing here ran on a PC")
    and nowhere else on the page. The **watcher heartbeat** (Small,
    muted, real mode only) stands in the fields: "Watcher: last case
-   ran 12 min ago · 84 queued." If the watcher owes work and has not
+   ran 12 min ago · 84 owed a run." If the watcher owes work and has not
    run in a long while, this line wears `--warn`. A dead watcher is
    visible on the page whose numbers depend on it — as Blocked, at the
    top.
@@ -727,6 +729,19 @@ attached issue read as closed **resurfaces** into the queue — the
 fix it was waiting on needs a fresh look. With no repo set, states
 read unknown and nothing resurfaces on its own; the park then lifts
 only by hand.
+
+**Queued** (Vira's ruling of 2026-12-09, issue #604): the fields
+carry a Queued figure again — "there should still be a Queued; it
+should just actually show things that are waiting to be run."
+Queued is the partition's still-to-run subset — Not run yet + Out
+of date — counted from the one bucketing: not an eighth category
+(the partition still sums to the total without it), not a toggle,
+and never the watcher's whole owed set, whose re-runs of failed
+cases are what made the old chip read the same number as Failed.
+It stands in the fields' row at every count, zero included —
+"Queued · 0" when nothing waits. The watcher's wider owed count
+keeps its own wording ("owed a run") in the status and the
+heartbeat, so no two numbers on the page share the name.
 
 **The item view** (amended by Vira's notes of 2026-12-08, issue
 #583 — the record one case opens into, in the review mode and in a
