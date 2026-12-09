@@ -464,13 +464,11 @@
         ]
       },
       {
-        "excluded": null,
+        "excluded": "its output is judged as 'inpaint', not a single picture",
         "id": "proportion-fix",
         "kind": "inpaint",
         "label": "Fix proportions with a masked change",
-        "tasks": [
-          "make"
-        ]
+        "tasks": []
       },
       {
         "excluded": "its output is judged as 'review', not a single picture",
@@ -540,13 +538,11 @@
         ]
       },
       {
-        "excluded": null,
+        "excluded": "its output is judged as 'wangmask', not a single picture",
         "id": "wang-masked-edit",
         "kind": "wang-tile",
         "label": "One Wang tile from two seamless materials and a mask",
-        "tasks": [
-          "make"
-        ]
+        "tasks": []
       },
       {
         "excluded": null,
