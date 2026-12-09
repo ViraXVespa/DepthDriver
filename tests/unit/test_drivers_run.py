@@ -475,6 +475,46 @@ class SizeWarning(Base):
         self.assertIn("512x512", err.getvalue())
 
 
+class DefaultSize(Base):
+    """Issue #616: no size asked for must mean the model's native pool, not
+    the workflow file's saved placeholder latent. The generate action asks
+    for no size; on Klein (saved latent 256x256, pool 1024) that drew a
+    blank biome material, twice, while Klein's sized workflow case painted."""
+
+    def test_klein_with_no_size_asked_runs_at_its_native_pool(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="klein-base-4b", seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
+        latent = W.by_class(p.api, "EmptyFlux2LatentImage")[0][1]["inputs"]
+        self.assertEqual((latent["width"], latent["height"]), (1024, 1024))
+        self.assertEqual(p.warnings, [])
+
+    def test_klein_edit_with_no_size_asked_runs_at_its_native_pool(self):
+        p = R.plan(self.game, "edit", type_id="coin", step="art", workflow="klein-base-4b-edit",
+                   images=[Path("a.png")], seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (1024, 1024))
+
+    def test_an_asked_for_small_size_still_runs_small_and_now_warns_on_klein(self):
+        # Warn-don't-block stands for an explicit ask; recording Klein's pool
+        # is what makes the warning able to fire for it at all.
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="klein-base-4b",
+                   size=(256, 256), seed=1)
+        self.assertEqual((p.used["width"], p.used["height"]), (256, 256))
+        self.assertEqual(len(p.warnings), 1)
+        self.assertIn("1024x1024", p.warnings[0])
+
+    def test_a_model_with_no_recorded_pool_keeps_its_saved_size(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="zimage-turbo", seed=1)
+        self.assertNotIn("width", p.used)
+        self.assertNotIn("height", p.used)
+        self.assertEqual(p.warnings, [])
+
+    def test_a_one_sided_settings_size_is_not_completed_by_the_default(self):
+        p = R.plan(self.game, "still", type_id="coin", step="art", workflow="klein-base-4b",
+                   settings={"width": 512}, seed=1)
+        self.assertEqual(p.used["width"], 512)
+        self.assertNotIn("height", p.used)
+
+
 class Cancel(Base):
     def test_cancelled_reaches_the_wait_and_saves_nothing(self):
         from depthdriver.comfy.client import ComfyCancelled
