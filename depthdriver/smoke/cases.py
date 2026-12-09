@@ -54,8 +54,8 @@ SEED = 4242
 
 # The judge each workflow kind gets, and the run driver kind that fills it.
 _KIND_JUDGE = {"still": "picture", "multi-ref-still": "picture", "edit": "picture",
-               "inpaint": "picture", "denoise": "denoise", "tile": "tile",
-               "wang-tile": "picture", "frames": "guide", "mesh": "mesh",
+               "inpaint": "inpaint", "denoise": "denoise", "tile": "tile",
+               "wang-tile": "wangmask", "frames": "guide", "mesh": "mesh",
                "refine": "mesh", "review": "review", "audio": "audio", "video": "video",
                "segment": "mask"}
 
@@ -834,14 +834,20 @@ def _workflow_case(w: dict, decl: dict, material: _FixtureMaterial | None = None
         fed.append(run["mask"])
     if run["mesh"]:
         fed.append(run["mesh"])
+    judge = _WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture"))
+    # The judge is part of what the case tests — a case judged by a
+    # different judge is a different test of the same run — so it rides
+    # in the fingerprint like the run and the fixtures do. Adding it
+    # stales every case once: the currency cost of a component that was
+    # missing, the same trade the fixture hashing made (issue #346).
     payload = {"file": _file_hash(shared("workflows") / w["file"]) if w.get("file") else "missing",
                "row": row_part,
                "run": run, "decl": {k: v for k, v in decl.items() if k != "skip"},
-               "fixtures": _fixture_hashes(material, fed)}
+               "fixtures": _fixture_hashes(material, fed), "judge": judge}
     files = tuple((w.get("models") or {}).get("files") or [])
     return Case(id=f"workflow:{w['id']}", kind="workflow", label=w["label"],
                 workflows=(w["id"],), models=files, base=files[0] if files else None,
-                judge=_WORKFLOW_JUDGE.get(w["id"], _KIND_JUDGE.get(kind, "picture")),
+                judge=judge,
                 # A declared colour waiver, the action cases' rule: the
                 # case's output is legitimately near-grayscale (a guide
                 # redraw's silhouette drawing), so the picture judge's
@@ -909,6 +915,10 @@ def _action_case(decl: dict, case_id: str | None = None,
              # Edit's kept product is the refined model copy; guide-redraw
              # is judged against the guide it was fed, like its workflow.
              "edit": "mesh", "guide-redraw": "guide",
+             # Flatanim's kept product is the packed down-sheet: the
+             # sheet judge reads it against the strip spec the handler
+             # records, not as a plain picture (issue #460).
+             "flatanim": "downsheet",
              "sound": "audio"}.get(action, "picture")
     # Declared inputs: an argument fed from a fixture, or from a saved
     # workflow file ("workflow:<id>", resolved to its file here so the
@@ -1023,7 +1033,7 @@ def _action_case(decl: dict, case_id: str | None = None,
                "workflows": sorted(workflows), "models": models,
                "inputs": run["inputs"], "expect": run["expect"],
                "fixtures": _fixture_hashes(material, fed_fixtures),
-               "input_files": fed_files, "action": row_part,
+               "input_files": fed_files, "action": row_part, "judge": judge,
                "recipe_file": recipe_hash, "type_file": type_hash}
     return Case(id=case_id, kind="action",
                 label=label, workflows=workflows,
@@ -1125,7 +1135,7 @@ def _op_case(decl: dict) -> Case:
                "params": [{"name": p.name, "kind": p.kind, "default": p.default,
                            "choices": list(p.choices)} for p in op.params]}
     payload = {"decl": {k: v for k, v in decl.items() if k != "skip"},
-               "op": op_part, "brick": brick_part, "run": run}
+               "op": op_part, "brick": brick_part, "run": run, "judge": "grid"}
     return Case(id=case_id, kind="op", label=label, workflows=(), models=(),
                 judge="grid", color=False, run=run,
                 skip=(str(decl["skip"]) if decl.get("skip") else None),
