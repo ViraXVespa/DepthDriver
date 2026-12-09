@@ -4543,10 +4543,27 @@ class Backend:
         kept = Path(report["glb"]) if report.get("glb") else None
         return report, kept
 
+    @staticmethod
+    def _unkept_mesh(report: dict) -> Path | None:
+        """The mesh a body build's verdict was based on when no try was
+        kept: the last try the mesh driver actually judged (a try that
+        died before judging names no mesh). The build results name it
+        as `failed_glb` — it is not registered on the subject and never
+        reads as kept, but a reader of the failed job (the smoke sweep
+        above all) can still reach the very mesh the machine gates
+        condemned, instead of the run leaving nothing to look at
+        (issue #781)."""
+        for row in reversed(report.get("steps") or []):
+            if row.get("mesh"):
+                return Path(row["mesh"])
+        return None
+
     def _body_result(self, job: Job, subject_id: str, report: dict, kept: Path | None) -> dict:
         last = (report.get("steps") or [{}])[-1]
         reason = "" if kept else str(last.get("reason") or last.get("error") or "")
-        return {"ok": kept is not None, "glb": self.rel(kept) if kept else None, "turns": report.get("turns"),
+        unkept = None if kept else self._unkept_mesh(report)
+        return {"ok": kept is not None, "glb": self.rel(kept) if kept else None,
+                "failed_glb": self.rel(unkept) if unkept else None, "turns": report.get("turns"),
                 "reason": reason, "added": self.register(subject_id, [kept], job) if kept else []}
 
     def _body(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -4640,8 +4657,10 @@ class Backend:
         kept = Path(report["glb"]) if report.get("glb") else None
         last = (report.get("steps") or [{}])[-1]
         made = [edited] + ([kept] if kept else [])
+        unkept = None if kept else self._unkept_mesh(report)
         job.emit("log", f"edit: drew {edited.name}; refine {'kept ' + report['glb'] if kept else 'did not pass'}")
         return {"ok": kept is not None, "still": self.rel(edited), "glb": self.rel(kept) if kept else None,
+                "failed_glb": self.rel(unkept) if unkept else None,
                 "text": text, "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
                 "added": self.register(subject_id, made, job)}
 
@@ -4723,7 +4742,9 @@ class Backend:
         report, kept = self._run_body(job, subject_id, step, [front], "hunyuan-2.1", gates)
         last = (report.get("steps") or [{}])[-1]
         paths = made + ([kept] if kept else [])
-        return {"ok": kept is not None, "glb": self.rel(kept) if kept else None, "turns": report.get("turns"),
+        unkept = None if kept else self._unkept_mesh(report)
+        return {"ok": kept is not None, "glb": self.rel(kept) if kept else None,
+                "failed_glb": self.rel(unkept) if unkept else None, "turns": report.get("turns"),
                 "reason": "" if kept else str(last.get("reason") or last.get("error") or ""),
                 "tuned": tuned, "used": used, "added": self.register(subject_id, paths, job)}
 
