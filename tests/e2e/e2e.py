@@ -2198,6 +2198,108 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             made = item.locator("details.smoke-fold", has_text="What it made")
             assert made.evaluate("d => d.open") is False, "the made fold did not close"
 
+            # The item view (issue #583): the run's bookkeeping —
+            # timing, machine and measures — is not on show by
+            # default. It stands behind its own fold, shut, and the
+            # fold opens to the same facts the record used to lead
+            # with (B ran 9.0s on the e2e machine, 8,000 MB peak,
+            # saturation measured).
+            details_fold = item.locator("details.smoke-run-details")
+            assert details_fold.count() == 1, "the run-details fold is missing"
+            assert details_fold.evaluate("d => d.open") is False, \
+                "the run-details fold starts open"
+            assert details_fold.get_by_text("peak card memory", exact=False).is_hidden(), \
+                "the bookkeeping shows before its fold is opened"
+            details_fold.locator(":scope > summary").click()
+            for _ in range(8):
+                if details_fold.get_by_text("peak card memory", exact=False).is_visible():
+                    break
+                pg.wait_for_timeout(250)
+            assert details_fold.get_by_text("8,000 MB", exact=False).is_visible()
+            assert details_fold.get_by_text("Saturation", exact=False).is_visible()
+
+            # Given and made stand as one pair — side by side and
+            # sized the same by default — under the item view's own
+            # controls.
+            pair = item.locator(".smoke-pair")
+            assert pair.count() == 1, "given and made do not stand as a pair"
+            pair_class = pair.get_attribute("class") or ""
+            assert "side" in pair_class and "eq" in pair_class, pair_class
+            controls = item.locator(".smoke-item-controls")
+            assert controls.count() == 1, "the item view's controls are missing"
+
+            def chip(word):
+                return controls.locator("button", has_text=word)
+
+            # The reference pictures switch off: the given fold
+            # leaves the record, the made fold stays. And back on.
+            chip("Reference images").click()
+            for _ in range(8):
+                if item.locator("details.smoke-fold", has_text="What it was given").count() == 0:
+                    break
+                pg.wait_for_timeout(250)
+            assert item.locator("details.smoke-fold", has_text="What it was given").count() == 0, \
+                "the given fold stands with the references switched off"
+            assert item.locator("details.smoke-fold", has_text="What it made").count() == 1
+            chip("Reference images").click()
+            for _ in range(8):
+                if item.locator("details.smoke-fold", has_text="What it was given").count() == 1:
+                    break
+                pg.wait_for_timeout(250)
+            assert item.locator("details.smoke-fold", has_text="What it was given").count() == 1, \
+                "the given fold did not come back with the references"
+
+            # Same size off: the pair loses its equal sizing. And on.
+            chip("Same size").click()
+            for _ in range(8):
+                if "eq" not in (pair.get_attribute("class") or ""):
+                    break
+                pg.wait_for_timeout(250)
+            assert "eq" not in (pair.get_attribute("class") or ""), \
+                "the pair kept its equal sizing after the switch-off"
+            chip("Same size").click()
+            for _ in range(8):
+                if "eq" in (pair.get_attribute("class") or ""):
+                    break
+                pg.wait_for_timeout(250)
+            assert "eq" in (pair.get_attribute("class") or "")
+
+            # Top and bottom: the pair stacks — and the choice is the
+            # item view's, not this item's: it still stands on the
+            # other case's controls, and on this pair when we return.
+            chip("Top and bottom").click()
+            for _ in range(8):
+                if "stack" in (pair.get_attribute("class") or ""):
+                    break
+                pg.wait_for_timeout(250)
+            assert "stack" in (pair.get_attribute("class") or ""), \
+                "the pair did not stack"
+            a_index = next(i for i, t in enumerate(jump_texts)
+                           if rows[first]["label"] in t)
+            pg.locator(".smoke-review-jump").nth(a_index).click()
+            for _ in range(24):
+                if item.get_attribute("data-case") == first:
+                    break
+                pg.wait_for_timeout(250)
+            assert item.get_attribute("data-case") == first
+            pressed = item.locator(
+                '.smoke-item-controls button[aria-pressed="true"]').all_inner_texts()
+            assert any("Top and bottom" in t for t in pressed), pressed
+            b_index = next(i for i, t in enumerate(jump_texts) if b_label in t)
+            pg.locator(".smoke-review-jump").nth(b_index).click()
+            for _ in range(24):
+                if item.get_attribute("data-case") == "workflow:qwen-int8-edit":
+                    break
+                pg.wait_for_timeout(250)
+            assert "stack" in (pair.get_attribute("class") or ""), \
+                "the arrangement did not hold across item views"
+            chip("Side by side").click()
+            for _ in range(8):
+                if "side" in (pair.get_attribute("class") or ""):
+                    break
+                pg.wait_for_timeout(250)
+            assert "side" in (pair.get_attribute("class") or "")
+
             # Back to the head of the queue, and Skip it: the mode
             # advances to the other case, the skipped one goes to the
             # back of the queue (last in the browser), unjudged.
