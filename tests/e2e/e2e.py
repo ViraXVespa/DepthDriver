@@ -477,9 +477,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 pg.click(".seg button:has-text('Other')")
             before = pg.url
             pg.click("button.good:has-text('Approve')")
-            # Approving deals in the next picture (or goes back to the step
-            # after the last one) once the verdict stamp has had its beat.
-            # Wait for that move itself, not a fixed sleep: when the server
+            # Approving deals in the next picture; after the last one the
+            # queue says Done, once, and its button goes back to the step.
+            # Wait for the move itself, not a fixed sleep: when the server
             # answered slowly, the sleep ran out first and the next click
             # landed on a screen that was about to be replaced — the button
             # detached mid-click and the click timed out (issue #325).
@@ -487,6 +487,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 pg.wait_for_url(lambda u: u != before, timeout=5000)
             except PlaywrightTimeoutError:
                 pass  # no move (a refusal toast, say): the loop's own checks decide what happens next
+            if pg.locator(".done-view").count():
+                pg.click(".done-view a:has-text('Back to')")
+                break
         pg.wait_for_url(f"**/step/{pic_step['id']}")
         if mesh_step:  # a mesh step wants the 3D model approved too; make it from the API if the page has not
             if pg.locator("button.primary:has-text('Approve this step')").count() == 0:
@@ -524,6 +527,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector(".pic-screen audio")
         shot("56-sound-review")
         pg.click("button.good:has-text('Approve')")
+        # The queue of one empties: it says Done, and its button goes back.
+        pg.wait_for_selector(".done-view")
+        pg.click(".done-view a:has-text('Back to')")
         pg.wait_for_url(f"**/step/{sound_step}")
         pg.wait_for_timeout(400)
         snd = next(s for s in r.subj("sound-check")["stills"] if s["kind"] == "sound")
@@ -556,8 +562,9 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert job["result"]["used"][0]["settings"] == {"lora": "e2e-style.safetensors", "lora_strength": 0.6}, job["result"]
         added = job["result"]["added"][0]["path"]
         go(f"/s/{vsid}/step/{var_step['id']}/pic?path={urllib.parse.quote(added)}")
-        pg.wait_for_selector("summary:has-text('Details')")
-        pg.click("summary:has-text('Details')")
+        # The settings that were used expand from the provenance line.
+        pg.wait_for_selector("details.prov > summary")
+        pg.click("details.prov > summary")
         pg.wait_for_selector("text=e2e-style.safetensors")
         shot("51-lora-variant", full=True)
         st, out = r.api("/style/loras", {"loras": []})
@@ -571,23 +578,28 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         away()
         r.walk_to(sid, prompt_step["id"])
         go(f"/s/{sid}/step/{prompt_step['id']}")
-        pg.click("summary:has-text('More actions')")
-        shot("18-more-actions")
+        shot("18-step-actions")
+        # Adjust is a sheet over the step page now (§7.6): it opens from
+        # the actions list and saves as she types — there is no Save button.
         pg.click("text=Adjust how pictures are made")
-        pg.wait_for_url("**/adjust")
-        pg.fill("label.field:has-text('Describe what to make') textarea", "Longer legs, green hood.")
-        pg.fill("label.field:has-text('What to avoid') textarea", "No cape.")
-        pg.click("summary:has-text('More settings')")
-        pg.fill("label.field:has-text('Variation number') input", "42")
-        assert "Style lock LoRAs" in pg.inner_text("#view")
+        pg.wait_for_selector("#sheet:not([hidden])")
+        pg.fill("#sheet label.field:has-text('Describe what to make') textarea", "Longer legs, green hood.")
+        pg.fill("#sheet label.field:has-text('What to avoid') textarea", "No cape.")
+        pg.fill("#sheet label.field:has-text('Variation number') input", "42")
+        assert "Style lock" in pg.inner_text("#sheet")
         for lora in r.api("/info")[1]["registry"]["loras"]:
-            assert lora["name"] in pg.inner_text("#view"), "adjust page lacks the lock's LoRA"
+            assert lora["name"] in pg.inner_text("#sheet"), "adjust panel lacks the lock's LoRA"
         shot("19-adjust", full=True)
-        pg.click("button.primary:has-text('Save')")
-        pg.wait_for_url(f"**/step/{prompt_step['id']}")
+        for _ in range(50):
+            ov = r.subj(sid)["overrides"].get(prompt_step["id"]) or {}
+            if (ov.get("settings") or {}).get("seed") == 42:
+                break
+            pg.wait_for_timeout(200)
         assert r.subj(sid)["overrides"][prompt_step["id"]]["settings"]["seed"] == 42
+        pg.click("#sheet button.primary:has-text('Done')")
+        pg.wait_for_selector("#sheet", state="hidden")
     if prompt_step:
-        r.step("adjust panel saves per-step settings", adjust)
+        r.step("adjust sheet saves per-step settings as she types", adjust)
 
     def lore_upload():
         # A markdown file uploaded on the Lore type page becomes a lore subject: its text is
@@ -653,11 +665,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         rows = {s["id"]: s for s in r.subj("the-fall")["steps"]}
         assert rows["text"]["status"] == "done", rows["text"]
         if prompt_step:
+            # The old adjust address lands on the step page with the
+            # Adjust sheet summoned over it.
             go(f"/s/{sid}/step/{prompt_step['id']}/adjust")
-            pg.wait_for_selector("text=Tags to use")
-            assert "ash" in pg.inner_text("#view")
-            pg.click("button.chip:has-text('ash')")
-            assert "ash" in pg.locator("label.field:has-text('Describe what to make') textarea").input_value()
+            pg.wait_for_selector("#sheet b:has-text('Tags to use')")
+            assert "ash" in pg.inner_text("#sheet")
+            pg.click("#sheet button.chip:has-text('ash')")
+            assert "ash" in pg.locator("#sheet label.field:has-text('Describe what to make') textarea").input_value()
             shot("49-lore-tags", full=True)
     r.step("lore: a markdown upload becomes a lore subject, links with a relation, tags show in adjust", lore_upload)
 
@@ -673,7 +687,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         if ask_step["fields"]:
             r.fill(asid, ask_step["id"])
         go(f"/s/{asid}/step/{ask_step['id']}")
-        pg.wait_for_selector("summary:has-text('Make more')")
+        pg.wait_for_selector(".standing-line")
         pg.evaluate("""async ([sid, step]) => { const jobs = await import('/js/jobs.js');
             await jobs.start('generate', sid, { count: 1 }, { step, ackSoft: true }); }""", [asid, ask_step["id"]])
         pg.wait_for_selector("#sheet:has-text('Did that work?')", timeout=30000)
@@ -691,20 +705,33 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     def step_marks():
         msid, st = state.get("working") or (sid, prompt_step or pic_step)
         go(f"/s/{msid}/step/{st['id']}")
-        pg.wait_for_selector("summary:has-text('Make more')")
-        pg.evaluate("document.querySelector('details.marks-card').open = true")
+        pg.wait_for_selector(".standing-line")
+        # Notes live folded at the bottom of the step page (§7.3).
+        pg.click("summary:has-text('Notes on this step')")
         pg.fill(".step-notes textarea", step_note)
         pg.click(".step-notes button:has-text('Save the note')")
         pg.wait_for_selector(f".step-notes li:has-text('{step_note}')")
         shot("29-step-marks", full=True)
-        if state.get("working"):
-            assert pg.locator(".marks-card .chip.mark-working").count() >= 1, "Working mark not shown"
-        pg.locator(".marks-card button.chip").first.click()
-        pg.wait_for_selector("#sheet:has-text('Right now')")
-        shot("35-mark-sheet")
-        pg.click("#sheet button:has-text('Close')")
+        # Marks have left the work list (§7.3): no mark chips ride the
+        # action rows — but an action marked broken says so on its own
+        # row, because that changes what she should do.
+        assert pg.locator(".actions-list .chip").count() == 0, "mark chips still ride the step page's actions"
+        typ = r.subj(msid)["subject"]["type"]
+        href = pg.locator(".actions-list a.item").first.get_attribute("href")
+        assert href and "/do/" in href, "the step page lists no runnable action"
+        cmd = href.rsplit("/do/", 1)[1]
+        key = f"{typ}/{st['id']}/{cmd}"
+        st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "broken", "note": "E2E: checking the step page says so."})
+        assert st_code == 200, out
+        go(f"/s/{msid}/step/{st['id']}")
+        pg.wait_for_selector(".standing-line")
+        row = pg.locator(".actions-list .item", has_text="Broken")
+        assert row.count() >= 1, "the broken action does not say so on its row"
+        shot("35-step-broken", full=True)
+        st_code, out = r.api("/status", {"scope": "actions", "key": key, "state": "untested"})
+        assert st_code == 200, out
         assert step_note in (sim_root / "BUILD.md").read_text(encoding="utf-8")
-    r.step("each step lists its actions with their marks (Working / Broken / Not marked) and keeps notes", step_marks)
+    r.step("the step page lists its actions plainly — no mark chips, a broken action says so — and keeps notes", step_marks)
 
     def export():
         away()
@@ -1297,7 +1324,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pics, "no pending picture on the step"
         pic = pics[0]["path"]
         go(f"/s/{asid}/step/{pic_step['id']}")
-        pg.wait_for_selector("summary:has-text('Make more')")
+        pg.wait_for_selector(".standing-line")
         pg.evaluate("""async ([sid, step, pic]) => { const jobs = await import('/js/jobs.js');
             await jobs.start('review', sid, { image: pic, role: 'isolated' }, { step, ackSoft: true }); }""",
             [asid, pic_step["id"], pic])

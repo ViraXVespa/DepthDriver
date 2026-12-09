@@ -787,13 +787,13 @@ function picturesPanel(data, s, readOnly) {
     return state === "hidden" ? h("details", { class: "card" }, h("summary", {}, `${title} (${rows.length})`), ...parts) : [h("h3", {}, `${title} (${rows.length})`), ...parts];
   };
   const checks = data.reviews.filter((r) => mine.some((m) => m.path === r.image || (r.image && m.path.endsWith(r.image))));
-  const gate = s.actions.includes("body") ? data.gates.body : null;
   const emptyWords = s.needs.includes("clips") ? "No animations on this step yet."
     : s.needs.includes("panels") ? "No panel pictures on this step yet."
     : s.kind !== "pictures" && s.actions.includes("sound") ? "No sounds on this step yet."
     : "No pictures on this step yet.";
+  // No gate note here: a blocked action states its blocker once, on its
+  // own row in the actions list, and nowhere else on the page (§7.3).
   return h("div", {},
-    gate && !gate.ok && !readOnly ? h("div", { class: "note-box small" }, "To build the 3D body: " + gateText(gate)) : null,
     mine.length ? [group("pending", "Waiting for your OK"), group("approved", "Approved"), group("rejected", "Rejected"), group("hidden", "Hidden")]
       : h("p", { class: "muted" }, emptyWords),
     checks.length ? h("details", { class: "card" }, h("summary", {}, `Check results (${checks.length})`), checks.map(checkCard)) : null);

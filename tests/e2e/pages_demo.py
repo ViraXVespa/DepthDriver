@@ -247,23 +247,23 @@ def main() -> int:
                 # The field's label is a plain span, not a <label>, so find the textarea by its field.
                 pg.locator("div.field", has_text="What it is").locator("textarea").fill(
                     "A small hero with a sword, drawn for the demo.")
-                # The editor autosaves on blur, and the approve button's save refuses
-                # while a save is in flight, so wait for the autosave's "Saved" toast first.
-                # (There is no network request to wait on: the demo shim answers in memory.)
+                # The editor autosaves on blur; the approve tap itself settles
+                # any save still in flight (§7.3), so no waiting dance is
+                # needed before clicking it.
                 pg.keyboard.press("Tab")
-                pg.locator("#toast", has_text="Saved").wait_for(timeout=5000)
                 pg.get_by_role("button", name="Approve this step").first.click()
                 pg.get_by_text("Step 3 of 5", exact=False).first.wait_for()
-                pg.get_by_text("More actions", exact=False).first.wait_for()
+                pg.get_by_text("Adjust how pictures are made", exact=False).first.wait_for()
                 r.check(pg, "steps approved")
 
             r.step("approving Start and Details opens the Body step", approve_steps)
 
             def generate() -> None:
-                pg.get_by_text("Make more", exact=False).first.wait_for()
+                pg.get_by_text("Make pictures", exact=True).first.wait_for()
                 pg.get_by_text("Make pictures", exact=True).first.click()
-                pg.get_by_role("button", name="Make pictures").first.wait_for()
-                pg.get_by_role("button", name="Make pictures").first.click()
+                # The pre-flight card's button completes its sentence (§7.4).
+                pg.get_by_role("button", name=re.compile(r"Make \d+ pictures\.")).first.wait_for()
+                pg.get_by_role("button", name=re.compile(r"Make \d+ pictures\.")).first.click()
                 # The job page: wait until the run finishes.
                 pg.get_by_text("Finished", exact=False).first.wait_for(timeout=30000)
                 assert "Did that work?" in pg.locator("#view").inner_text()
