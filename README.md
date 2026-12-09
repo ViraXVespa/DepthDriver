@@ -84,12 +84,15 @@ pip install -e .                 # gives you the `dd` command (or: pip install -
 
 cd path/to/your-game
 dd init --name "My Game"         # depthdriver.toml, depthdriver/ with the starter types, a host file template
+dd setup                         # this machine: poll the GPU, pick its hardware profile, download its models
 dd check                         # validates the config offline
 dd doctor                        # this machine: ComfyUI, models, Blender, GPU, hardware profile, port
 dd studio --simulate             # practice mode: open the printed address on your phone
 ```
 
-No GPU and no ComfyUI needed for practice mode. `dd init` never overwrites files; pick starter types with
+No GPU and no ComfyUI needed for practice mode. `dd setup` needs ComfyUI installed (it never installs it)
+and downloads the model files your hardware profile picks, flagging license-gated models before touching
+them — the whole flow is in [docs/SETUP.md](docs/SETUP.md). `dd init` never overwrites files; pick starter types with
 `--types character,item,area`. As a submodule: `git submodule add https://github.com/ViraXVespa/DepthDriver
 tools/depthdriver`, then `python tools/depthdriver/dd.py ...` from the game repo.
 
