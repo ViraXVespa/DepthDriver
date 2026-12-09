@@ -39,7 +39,7 @@ Two recorded calls (issue #590):
 | Ops | `depthdriver/ops/__init__.py` + `builtin.py`, `chains.py`, `cli.py`, `core.py`, `plugins.py` — the tools as named ops: the registry, chains and third-party plugins |
 | Style | `depthdriver/style/__init__.py` + `compose.py`, `packs.py` — prompt composition for one run, and style packs |
 | Studio | `depthdriver/studio/__init__.py` + `api.py`, `backend.py`, `fakes.py`, `server.py`, `sim.py` — the phone page's server: HTTP, routes, real-mode backend, practice mode |
-| Smoke | `depthdriver/smoke/__init__.py` + `artifacts.py`, `cases.py`, `cli.py`, `coverage.py`, `fixtures.py`, `ledger.py`, `media.py`, `notes.py`, `review.py`, `runner.py`, `schedule.py`, `verdicts.py`, `vram.py`, `watch.py`, `why.py` — live smoke runs against a real ComfyUI, their cases, ledger, coverage and review |
+| Smoke | `depthdriver/smoke/__init__.py` + `artifacts.py`, `cases.py`, `cli.py`, `coverage.py`, `fixtures.py`, `ledger.py`, `media.py`, `notes.py`, `review.py`, `runner.py`, `schedule.py`, `verdicts.py`, `vram.py`, `watch.py`, `why.py` — live smoke runs against a real ComfyUI, their cases, ledger, coverage and review <!-- release-check: allow --> |
 | Bench | `depthdriver/bench/__init__.py` + `artifacts.py`, `cli.py`, `measure.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — dd bench: the smoke cases repeated with fixed seeds and scored per model setup |
 | Golden live runs | `depthdriver/golden/__init__.py` + `cli.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — the curated archive of real runs CI checks practice mode against |
 | Sizes | `depthdriver/sizes/__init__.py` + `cli.py`, `measure.py`, `report.py`, `runner.py`, `store.py`, `suite.py` — dd sizes: the size-configuration evidence suite |
