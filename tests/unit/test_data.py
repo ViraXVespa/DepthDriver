@@ -11,6 +11,8 @@ from depthdriver.data import (add_link, create_subject, data_export_path, export
                               find, find_mirrored_links, get, graph, load_relations,
                               migrate_mirrored_links, remove_link, set_field, set_many,
                               set_section_field, tag_pool, upload_lore, write_data_export)
+from depthdriver.mcp.server import serve
+from depthdriver.studio.backend import Backend
 from depthdriver.studio.server import make_api
 from tests.helpers import cleanup, fresh_game
 from tests.walk import Walk
@@ -402,6 +404,116 @@ class DataCli(unittest.TestCase):
         code, out = run("data", "upload-lore", "--game", str(self.root), str(self.root / "depthdriver.toml"))
         self.assertEqual(code, 1)
         self.assertIn("upload a markdown file", out)
+
+
+class DataCliReadParity(unittest.TestCase):
+    """The CLI read presents the same record the MCP read returns (#736):
+    facets, every step's section data, prompts, links and assets in the
+    plain read, and the stream `exclude` projection identical on both
+    surfaces."""
+
+    STREAMS = """schema: dd.streams/1
+streams:
+  - id: words
+    homes:
+      hero: [facets.dialog, sections.animation]
+  - id: relations
+    homes:
+      all: [links]
+"""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.game = load_game(self.root)
+        self.store = Store(self.game, Layout.real(self.game))
+        self.store.create("hero", "Hero", "hero")
+        self.store.create("slime", "Green Slime", "green-slime")
+        self.store.create("coin", "Gold", "gold")
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.", by="Tester")
+        set_field(self.store, "hero", "hero", "tags", ["brave", "keeper"])
+        set_field(self.store, "hero", "hero", "dialog.lines",
+                  [{"key": "greet", "text": "Hello.", "once": True, "when": ""}])
+        set_field(self.store, "hero", "hero", "sections.animation.clips", ["idle", "jump"])
+        set_field(self.store, "hero", "hero", "sections.details.summary", "A keeper of the gate.")
+        add_link(self.store, "hero", "hero", "carries", "coin/gold")
+        doc = self.store.load("hero")
+        doc["prompts"]["detail"] = "a tall keeper"
+        doc["assets"] = {"portrait": {"kind": "picture", "path": "art/hero.png"}}
+        self.store.save(doc, propagate=False)
+        self.backend = Backend(self.game)
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def mcp(self, name, args=None):
+        req = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": name, "arguments": args or {}}}
+        out = io.StringIO()
+        serve(self.backend, inp=io.StringIO(json.dumps(req) + "\n"), out=out)
+        row = json.loads(out.getvalue().splitlines()[0])
+        if "error" in row:
+            return {"error": row["error"]}
+        content = row["result"]["content"]
+        if row["result"].get("isError"):
+            return {"isError": True, "text": content[0]["text"]}
+        return json.loads(content[0]["text"])
+
+    def test_plain_read_shows_the_whole_record(self):
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        for heading in ("Facets:", "Sections:", "Prompts:", "Links:", "Assets:"):
+            self.assertIn(heading, out)
+        for want in ("A brave keeper.", "brave, keeper", "Hello.", "idle, jump",
+                     "A keeper of the gate.", "carries -> gold", "a tall keeper",
+                     "art/hero.png"):
+            self.assertIn(want, out)
+        self.assertIn("body: (no data)", out, "an empty section is named, not dropped")
+
+    def test_plain_read_names_every_key_it_does_not_show(self):
+        doc = self.mcp("get", {"type": "hero", "id": "hero"})
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero")
+        self.assertEqual(code, 0, out)
+        line = next(l for l in out.splitlines() if l.startswith("Also on the record:"))
+        named = {part.split(" (")[0] for part in
+                 line[len("Also on the record: "):].removesuffix(" (see them with --json)").split(", ")}
+        shown = {"id", "type", "name", "facets", "sections", "prompts", "links", "assets"}
+        self.assertEqual(named, set(doc) - shown)
+        self.assertIn("updated_by", named)
+
+    def test_json_read_is_the_mcp_record(self):
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--json")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(json.loads(out), self.mcp("get", {"type": "hero", "id": "hero"}))
+
+    def test_exclude_projects_the_same_on_both_surfaces(self):
+        (self.root / "depthdriver" / "streams.yaml").write_text(self.STREAMS, encoding="utf-8")
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero",
+                        "--exclude", "words", "--exclude", "relations", "--json")
+        self.assertEqual(code, 0, out)
+        cli_doc = json.loads(out)
+        mcp_out = self.mcp("get", {"type": "hero", "id": "hero",
+                                   "exclude": ["words", "relations"]})
+        self.assertEqual(cli_doc, mcp_out["subject"])
+        self.assertEqual(mcp_out["excluded"], ["words", "relations"])
+        self.assertNotIn("dialog", cli_doc["facets"])
+        self.assertNotIn("animation", cli_doc["sections"])
+        self.assertNotIn("links", cli_doc)
+        stored = self.store.load("hero")
+        self.assertIn("dialog", stored["facets"])
+        self.assertIn("animation", stored["sections"])
+        self.assertTrue(stored["links"], "the projection never touches the stored record")
+
+    def test_exclude_plain_read_says_what_was_left_out(self):
+        (self.root / "depthdriver" / "streams.yaml").write_text(self.STREAMS, encoding="utf-8")
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--exclude", "words")
+        self.assertEqual(code, 0, out)
+        self.assertIn("left out of this read: words", out)
+        self.assertNotIn("Hello.", out)
+        self.assertNotIn("idle, jump", out)
+        self.assertIn("A brave keeper.", out)
+        code, out = run("data", "get", "--game", str(self.root), "hero/hero", "--exclude", "nope")
+        self.assertEqual(code, 1)
+        self.assertIn("unknown stream 'nope'", out)
 
 
 class DataApi(unittest.TestCase):
