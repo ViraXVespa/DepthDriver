@@ -303,16 +303,16 @@ def _data_tools() -> list[_Tool]:
                      id=_opt(_str("the new subject's id (default: the name as a slug)")),
                      template=_opt(_str("the id of a subject of the same type to copy"))),
               _h_create),
-        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet. Not for changing everything a search matches, use set_many.",
+        _Tool("set", "Set one facet field on one subject, for example lore.description or the tags facet; or one field of a step's own data as sections.<step>.<field>, for example sections.dialog.lines. Not for changing everything a search matches, use set_many.",
               _args("type", "id", "path", "value", type=_str("the subject type"), id=_str("the subject id"),
-                     path=_str("facet.field, or a list facet such as tags"),
+                     path=_str("facet.field, a list facet such as tags, or sections.<step>.<field>"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set),
         _Tool("set_many", "Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. Not for one subject only, use set.",
               _args("path", "value", type=_opt(_str("only this type")), tag=_opt(_str("only subjects with this tag")),
                      name=_opt(_str("only subjects whose name holds these words")),
-                     path=_str("facet.field, or a list facet such as tags"),
+                     path=_str("facet.field, a list facet such as tags, or sections.<step>.<field>"),
                      value=_any("the new value: words, a number, true/false, a list or an object"),
                      by=_opt(_str("who wrote it"))),
               _h_set_many),
@@ -951,10 +951,15 @@ class Server:
         return {"content": [{"type": "text", "text": json.dumps(result)}]}
 
     def handle(self, line: str) -> str | None:
-        """One input line: the response line, or None for a notification."""
+        """One input line: the response line, or None for a notification.
+
+        Every request is answered, whatever is wrong with it: a call that
+        cannot be answered must come back as an error, never as silence —
+        an agent left waiting on a dead session cannot tell a hung call
+        from a slow one (issue #732)."""
         try:
             msg = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             return self._error(None, -32700, "not JSON: send one JSON message per line")
         if not isinstance(msg, dict):
             return self._error(None, -32600, "a message must be an object")
@@ -966,11 +971,14 @@ class Server:
             return None  # a notification: no answer
         try:
             result = self._call(method, msg.get("params") or {})
+            return json.dumps({"jsonrpc": "2.0", "id": mid, "result": result})
         except _UnknownMethod as exc:
             return self._error(mid, -32601, str(exc))
         except _ParamsError as exc:
             return self._error(mid, -32602, str(exc))
-        return json.dumps({"jsonrpc": "2.0", "id": mid, "result": result})
+        except Exception as exc:  # one bad call must never take the session down
+            traceback.print_exc()
+            return self._error(mid, -32603, f"the server could not answer that call: {_plain(exc)}")
 
 
 def serve(backend: Backend, write: bool = False, by: str | None = None,
@@ -982,7 +990,11 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
     for line in inp:
         if not line.strip():
             continue
-        response = server.handle(line)
+        try:
+            response = server.handle(line)
+        except Exception:  # handle() answers its own errors; this is the last resort
+            traceback.print_exc()
+            continue
         if response is not None:
             out.write(response + "\n")
             out.flush()
