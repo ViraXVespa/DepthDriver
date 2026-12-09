@@ -1,0 +1,532 @@
+# Roadmap — the single source of truth for this project's plan.
+#
+# Edit through `gameright doc roadmap` (pillar / milestone / add /
+# set), or by hand in this exact block style; refresh the README
+# progress block and ROADMAP.md with `gameright doc roadmap render`,
+# and let `gameright doc roadmap check` catch a stale render.
+#
+# pillars: (optional) maps each pillar id to what the pillar is —
+# the top layer above milestones. A milestone joins a pillar with a
+# nested entry:
+#   M1:
+#     title: What the milestone brings
+#     pillar: P1
+# milestones: maps each milestone id to what the milestone brings.
+# items: the pieces of work — id (lowercase kebab), title, milestone,
+# status, and an optional needs, group and want. An item with no
+# milestone sits in the holding pen until it is assigned. Statuses:
+# planned, in-progress, done, pending-verification (an absent status
+# means planned).
+#
+# A milestone's state is DERIVED from its items, never written here:
+# planned = no items yet, audited = items exist and none has
+# started, in-progress = some pieces done or started but not all
+# done, done = every piece done. pending-verification does not
+# count as done.
+#
+# DepthDriver modelling (issue #587, Vira's ruling 2026-12-09):
+# this roadmap is modelled at CHUNK level — the items are the
+# milestone-audit breakdown chunks, not the seven spec pieces they
+# break down. Each item's want names its GitHub issue, and each
+# item's group is the spec piece it belongs to (the piece ids of
+# the old spec.yaml line: second-clear-readiness, pin-move-support,
+# real-store-export, generation-support, animate-piece-refinement,
+# studio-rebuild-completion, readme-currency), so the pieces remain
+# visible as the grouping inside each milestone. Item status follows
+# the issue's own record: a closed issue is done, an open issue with
+# work under way on record is in-progress, an open issue not yet
+# started is planned. The old spec fields area / priority /
+# roadmap_only have no home here by decision recorded on #587:
+# nothing on this line carried area or priority (every piece was
+# milestoned), and every piece was roadmap_only, so the new source —
+# roadmap items only, by construction — preserves what they said.
+
+milestones:
+  M11: "The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration"
+  M12: "The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline"
+  M13: "The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8)"
+  M14: "The front door kept current: the README's proved-capabilities account, updated as proof lands"
+
+items:
+  - id: closing-step-1-burn-down
+    title: "Closing sequence step 1: burn-down round 2 verdicts on the full backlog run"
+    milestone: M11
+    status: done
+    needs: gpu
+    group: second-clear-readiness
+    want: >-
+      Issue #429. The first clear's flagged backlog re-run in full and every
+      flag verdicted: the flags resolved, the failures explained, and their
+      code faults filed as issues (the fault chunks under this piece).
+  - id: closing-step-2-gap-audit
+    title: "Closing sequence step 2: fresh smoke gap audit — all bricks, all generation scenarios"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #430. A fresh audit of smoke coverage — every brick, every type,
+      every generation scenario — against the enlarged set. The gaps it found
+      are the gap and weak-coverage chunks under this piece.
+  - id: closing-step-3-second-clear
+    title: "Closing sequence step 3: second full smoke clear, then readiness declaration"
+    milestone: M11
+    status: in-progress
+    needs: gpu
+    group: second-clear-readiness
+    want: >-
+      Issue #431. The enlarged set — 99 derived cases (workflows, actions and
+      the op cases) — run end to end on current code by the laptop watcher,
+      every case passing or carrying its explanation, ending at zero flagged
+      notes; then the readiness declaration against the five-point bar
+      (roadmap closed, smoke flags fixed, non-hardware issues closed,
+      coverage audited, smokes cleared again). In progress 2026-12-08: the
+      watcher is running the clear on current main.
+  - id: gap-brick-layout-connect
+    title: "Smoke gap: brick layout-connect has no smoke case"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #444, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-brick-layout-grow
+    title: "Smoke gap: brick layout-grow has no smoke case"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #445, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-brick-layout-retract
+    title: "Smoke gap: brick layout-retract has no smoke case"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #446, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-brick-layout-smooth
+    title: "Smoke gap: brick layout-smooth has no smoke case"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #447, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-brick-layout-sprinkle
+    title: "Smoke gap: brick layout-sprinkle has no smoke case"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #448, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-marching-squares-step
+    title: "Smoke gap: marching-squares map step has no smoke case"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #449, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-biome-type
+    title: "Smoke gap: no smoke case touches the biome type (generation territory)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #450, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-decoration-type
+    title: "Smoke gap: no smoke case touches the decoration type (generation territory)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #451, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-projectile-type
+    title: "Smoke gap: no smoke case touches the projectile type (generation territory)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #452, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-resource-type
+    title: "Smoke gap: no smoke case touches the resource type (generation territory)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #453, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: gap-ui-type
+    title: "Smoke gap: no smoke case touches the ui type (generation territory)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #454, filed by the gap audit (#430). The case was written and
+      joined the enlarged set the second clear runs.
+  - id: weak-body-multiview-mesh
+    title: "Smoke weak coverage: body action's multi-view mesh choices never exercised"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #455, filed by the gap audit (#430) as weak coverage. The case
+      now exercises the choice, in the enlarged set.
+  - id: weak-edit-refiner-choice
+    title: "Smoke weak coverage: edit action's refiner choice (direct3d) never exercised"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #456, filed by the gap audit (#430) as weak coverage. The case
+      now exercises the choice, in the enlarged set.
+  - id: weak-character-model-step
+    title: "Smoke weak coverage: character/model step never walked by any case"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #457, filed by the gap audit (#430) as weak coverage. A case now
+      walks the step, in the enlarged set.
+  - id: weak-proportion-fix-mask-judging
+    title: "Smoke weak coverage: workflow:proportion-fix does not judge mask adherence (inpaint)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #458, filed by the gap audit (#430) as weak coverage. The case
+      now judges mask adherence, in the enlarged set.
+  - id: weak-wang-masked-edit-judging
+    title: "Smoke weak coverage: workflow:wang-masked-edit does not judge mask/material placement"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #459, filed by the gap audit (#430) as weak coverage. The case
+      now judges mask/material placement, in the enlarged set.
+  - id: weak-flatanim-strip-judging
+    title: "Smoke weak coverage: action:flatanim judged as a still picture, not as a strip"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #460, filed by the gap audit (#430) as weak coverage. The case
+      now judges the strip as a strip, in the enlarged set.
+  - id: fault-material-maps-judge
+    title: "Smoke judge: material-maps case fails a complete map set (its problem message prints identical expected/actual lists)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #461, a code fault the clears surfaced. Fixed and merged; the
+      case is part of the enlarged set the second clear runs.
+  - id: fault-smooth-jobs-no-reason
+    title: "Smoke: body/smooth jobs end 'failed' with no reason recorded anywhere (11 case failures, 2026-12-08)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #462, a code fault the clears surfaced. Fixed and merged; the
+      cases are part of the enlarged set the second clear runs.
+  - id: fault-guide-redraw-colour-floor
+    title: "Smoke judge: guide-redraw fails its own correct output on the generic colour floor"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #463, a code fault the clears surfaced. Fixed and merged; the
+      case is part of the enlarged set the second clear runs.
+  - id: fault-i2v-sequencing
+    title: "Smoke: action:i2v case fails on its own sequencing — 'POST /jobs gave 409: Body is approved. Reopen it to change it.'"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #464, a code fault the clears surfaced. Fixed and merged; the
+      case is part of the enlarged set the second clear runs.
+  - id: fault-keyframes-identical-pick
+    title: "Smoke: keyframes case's third 'most different frame' pick is byte-identical to the whole source sheet"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #465, a code fault the clears surfaced. Fixed and merged; the
+      case is part of the enlarged set the second clear runs.
+  - id: fault-av-review-laptop
+    title: "Smoke: audio/video VL review fails on the laptop (ffmpeg write errors) and the failure is invisible in the case state — 4 cases sit unjudged"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #466, a code fault the clears surfaced. Fixed and merged; the
+      cases are part of the enlarged set the second clear runs.
+  - id: fault-piece-magenta-field
+    title: "Smoke: generate@customization/piece returned a solid magenta field — no subject drawn at all"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #467, a code fault the clears surfaced. Fixed and merged; the
+      case is part of the enlarged set the second clear runs.
+  - id: fault-sheet-irregular-strip
+    title: "Smoke: sheet case's packed output is an irregular single strip, not the uniform grid the case asks for"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #468, a code fault the clears surfaced. Fixed and merged; the
+      case is part of the enlarged set the second clear runs.
+  - id: fault-runner-subject-collision
+    title: "Smoke runner: same-action cases collide on the subject name in one run_cases call"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #469, a code fault the clears surfaced. Fixed and merged; the
+      runner behaviour is covered by the enlarged set the second clear runs.
+  - id: fault-cutout-self-conflicting-setup
+    title: "Smoke: action:cutout case carries the same self-conflicting setup as i2v (#464)"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #472, a code fault the clears surfaced. Fixed and merged; the
+      case is part of the enlarged set the second clear runs.
+  - id: fault-animate-walk-near-static
+    title: "Smoke: animate walk output is near-static, so keyframes picks 1-2 have nothing to differ over"
+    milestone: M11
+    status: done
+    group: second-clear-readiness
+    want: >-
+      Issue #478, a code fault the clears surfaced. Fixed and merged; the
+      case is part of the enlarged set the second clear runs.
+  - id: pin-move-fixture-regeneration
+    title: "Pin move support: fixture regeneration against current main"
+    milestone: M12
+    group: pin-move-support
+    want: >-
+      Issue #544, audit child of #502. This repo's half of the fixture half
+      of the pin move: when the readiness declaration lands and the game
+      moves its pin to current main, the game side regenerates its fixtures
+      against this code, and any breakage is fixed here first, not worked
+      around there. Gated on the readiness signal (#431).
+  - id: pin-move-string-ingest-rerun
+    title: "Pin move support: string-ingest re-run against current main"
+    milestone: M12
+    group: pin-move-support
+    want: >-
+      Issue #545, audit child of #502. This repo's half of the string half
+      of the pin move: the game side re-runs its string ingest against
+      current main, and any breakage is fixed here first. Gated on the
+      readiness signal (#431); independent of the fixture half (#544).
+  - id: real-store-export-first-run
+    title: "Real-store export: first end-to-end run on the game's actual store"
+    milestone: M12
+    group: real-store-export
+    want: >-
+      Issue #546, audit child of #503. Run the export end to end on the
+      consuming game's actual store at the first generation flow — real
+      subjects, real marks, the full index — and file every discrepancy
+      here. Depends on the pin move having landed.
+  - id: real-store-export-findings
+    title: "Real-store export: resolve or record the first run's findings"
+    milestone: M12
+    group: real-store-export
+    want: >-
+      Issue #547, audit child of #503. Resolve or record whatever the first
+      real-store export surfaces — scale, shape, or a contract gap. Fixes
+      land here, never as workarounds on the game side. Depends on the
+      first run (#546).
+  - id: setup-guide-first-half
+    title: "Game setup guide: skeleton and worked example, written from the first generation flows"
+    milestone: M12
+    group: generation-support
+    want: >-
+      Issue #548, audit child of #504. The setup guide's first half, written
+      as the work goes, not reconstructed afterwards: stood up in docs/ at
+      the start of the generation phase with the game's setup as the worked
+      example, and entries for everything the first flows teach.
+  - id: setup-guide-completion
+    title: "Game setup guide: complete the guide as the generation phase's record"
+    milestone: M12
+    group: generation-support
+    want: >-
+      Issue #549, audit child of #504. Finish the guide when checklist
+      generation completes: setup, the rough edges met and their
+      dispositions, and the working practices the next game would follow —
+      no phase learning left only in chat or run notes. Depends on the
+      first half (#548).
+  - id: per-engine-guide-seeds
+    title: "Seed the per-engine setup guides from the game setup guide"
+    milestone: M12
+    group: generation-support
+    want: >-
+      Issue #550, audit child of #504. Extract the engine-specific material
+      from the completed setup guide into the starting shape of per-engine
+      guides, with the game-agnostic remainder identified as the common
+      core. Depends on the guide being complete (#549).
+  - id: animate-lit-clay-legibility
+    title: "Animate in practice: lit-clay legibility on production characters"
+    milestone: M12
+    needs: gpu
+    group: animate-piece-refinement
+    want: >-
+      Issue #551, audit child of #505. The lit-clay animate route (issue
+      #486, landed in PR #489) on real production characters: does
+      front-facing animation read? If practice calls for it, the lateral
+      arm arc recorded on #486 is the named candidate refinement. Runs on
+      the laptop GPU through the queue.
+  - id: piece-variant-spreads-in-practice
+    title: "Pieces in practice: variant spreads with a pick on production content"
+    milestone: M12
+    needs: gpu
+    group: animate-piece-refinement
+    want: >-
+      Issue #552, audit child of #505. Variant spreads with a pick (issue
+      #487, landed in PR #488) used for real piece content during
+      generation: does the spread-and-pick flow hold up as the production
+      way to make pieces, and what does the pick rate look like across real
+      asks? Runs on the laptop GPU through the queue.
+  - id: locked-palette-shading-gain
+    title: "Locked palette vs lit-render shading gain, measured on production content"
+    milestone: M12
+    needs: gpu
+    group: animate-piece-refinement
+    want: >-
+      Issue #553, audit child of #505. What a locked palette does to the
+      lit-clay render's shading gain, measured on production content with
+      the game's real palette, next to the reference run's numbers (15
+      colours in the finished frames, up from 7). Depends on #551's frames
+      existing.
+  - id: studio-slice-1-tokens-chrome
+    title: "Studio rebuild slice 1: tokens + chrome shell (Forge design §12.1)"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #427. The rebuild's foundation slice: the Forge design tokens
+      and the chrome shell every later slice hangs on. Merged and deployed
+      ahead of the cutover.
+  - id: studio-slice-2
+    title: "Studio rebuild slice 2 (Forge design §12.2)"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #433. Slice 2 of the Forge rebuild, in the design's §12 order.
+      Merged and deployed ahead of the cutover.
+  - id: studio-slice-3
+    title: "Studio rebuild slice 3 (Forge design §12.3)"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #434. Slice 3 of the Forge rebuild, in the design's §12 order.
+      Landed on the studio-cutover branch and reached main in the cutover
+      (PR #538).
+  - id: studio-slice-4
+    title: "Studio rebuild slice 4 (Forge design §12.4)"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #435. Slice 4 of the Forge rebuild, in the design's §12 order.
+      Merged and deployed ahead of the cutover.
+  - id: studio-slice-5
+    title: "Studio rebuild slice 5 (Forge design §12.5)"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #436. Slice 5 of the Forge rebuild, in the design's §12 order.
+      Landed on the studio-cutover branch and reached main in the cutover
+      (PR #538).
+  - id: studio-slice-6
+    title: "Studio rebuild slice 6 (Forge design §12.6)"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #437. Slice 6 of the Forge rebuild, in the design's §12 order.
+      Landed on the studio-cutover branch (PR #496) and reached main in the
+      cutover (PR #538).
+  - id: studio-slice-7
+    title: "Studio rebuild slice 7 (Forge design §12.7)"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #438. Slice 7 of the Forge rebuild, in the design's §12 order.
+      Landed on the studio-cutover branch (PR #520) and reached main in the
+      cutover (PR #538).
+  - id: studio-slice-8-acceptance
+    title: "Studio rebuild slice 8 (Forge design §12.8)"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #439. Slice 8: the cutover acceptance pass over every rebuilt
+      surface. Landed on the studio-cutover branch (PR #524) and reached
+      main in the cutover (PR #538).
+  - id: studio-cutover-deploy
+    title: "Studio cutover deploy: the single deploy-studio after the cutover merge, verified live"
+    milestone: M13
+    status: done
+    group: studio-rebuild-completion
+    want: >-
+      Issue #554, the gap the M13 milestone audit filed (the deploy had no
+      tracking surface). Done 2026-12-08: PR #538 merged and the single
+      deploy-studio ran the same night — the rebuilt studio is live.
+  - id: readme-refresh
+    title: "README refresh: the front door brought current"
+    milestone: M14
+    status: done
+    group: readme-currency
+    want: >-
+      Issue #499. The refresh that opened this piece: benchmarks no longer
+      called Planned, the completed initial roadmap (129 of 129) and the
+      proved pipeline — the 99-case smoke suite, the MCP server, piece
+      variant spreads, the lit-clay animate route, decision/option wording
+      in the export — brought onto the front door. Landed 2026-12-08; the
+      update-as-we-go practice it started is the standing habit the next
+      version inherits.
+  - id: feature-inventory-audit
+    title: "Feature inventory audit: every feature, verified, with proof status"
+    status: in-progress
+    want: >-
+      Issue #530, owned by Marketing (front doors). Every feature
+      DepthDriver provides, verified against code, tests or smoke evidence,
+      with stale or overstated claims flagged — the table the public
+      feature account is shaped from. It sits in the holding pen because it
+      serves the front door at large, not the 0.3.0 line; its first finding
+      is #531.
+  - id: features-md-style-pack-correction
+    title: "FEATURES.md correction: art style packs overstate what ships"
+    want: >-
+      Issue #531, found by the feature inventory audit (#530):
+      docs/FEATURES.md's art style packs row implies packs like painted and
+      low-poly ship as presets; exactly two packs ship (pixel-art and
+      flat-finish), the rest are examples in the style-packs design doc.
+      Correct the row to what ships — or ship the named packs.
+  - id: usage-docs-quickstart-walk
+    title: "Usage docs + quick start: validate end-to-end, fix drift, file friction findings"
+    status: in-progress
+    want: >-
+      Issue #533, run by Marketing (front doors). The usage docs and quick
+      start walked end to end as a new user would meet them, doc drift
+      fixed and product friction filed as its own issues — the usage-doc
+      structure gap (#534) came out of this walk.
+  - id: usage-doc-structure-decision
+    title: "Usage docs: no USAGE.md exists, and QUICKSTART.md is the contributor guide — new users have no single usage doc"
+    want: >-
+      Issue #534, found by the usage-docs walk (#533). The quick start
+      exists and is accurate, but a new user looking for the usage doc by
+      filename finds the contributor guide instead. A docs-structure
+      decision: write docs/USAGE.md as the real usage walk-through and
+      rename the contributor guide, or rename QUICKSTART.md to its purpose
+      and let the README and wiki carry usage.
