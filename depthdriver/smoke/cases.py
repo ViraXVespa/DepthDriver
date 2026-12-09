@@ -354,13 +354,20 @@ _CLAY_VIEWS_NOTE = (
     "The four result panels are four drawings of ONE single body — the same body "
     "seen from the front, the left, the back and above — not four separate "
     "results, so judge the one body across the four panels together. Each view "
-    "shows only what its side shows: from above you see the top of the head and "
-    "the shoulders, never a face; from the side, a limb lying along the body "
-    "merges into its outline; and a part that appears in several views is one "
-    "part seen more than once, not a duplicate and not an inconsistency. The "
-    "clay is shape only — it has no face, no features, no colour and no surface "
-    "detail, and none of those are missing: they are not part of what is being "
-    "judged.")
+    "shows only what its side shows: from above you see the top of the head as a "
+    "round shape with the shoulders and the body's edges around it, never a "
+    "face; from the side, a limb lying along the body merges into its outline; "
+    "and a part that appears in several views is one part seen more than once, "
+    "not a duplicate and not an inconsistency. How long a part looks changes "
+    "with the view: from above, an arm held out to the side shows its full "
+    "length while an arm hanging down shows only its top end, and in the front "
+    "and back views a hanging arm lies against the torso and reads narrower "
+    "than an arm held out. Judge the body against the reference's pose, "
+    "differences included: if the reference figure holds one arm out and the "
+    "other down, the body is meant to do the same, and that difference is the "
+    "pose done right, not a misalignment. The clay is shape only — it has no "
+    "face, no features, no colour and no surface detail, and none of those are "
+    "missing: they are not part of what is being judged.")
 
 _KIND_SCENARIO = {
     "still": ("A text-to-picture generation test: the setup was given only the prompt "
