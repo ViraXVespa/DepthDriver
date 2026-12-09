@@ -321,6 +321,23 @@ def main() -> int:
 
             r.step("benchmarks: page renders and a run produces scores", bench)
 
+            def hardware() -> None:
+                # The Hardware page must render in the demo (#539): the
+                # practice card below every shipped profile, the profiles,
+                # and the setups carrying their license flags — never a raw
+                # router error (design §9, C6).
+                go("/#/hardware")
+                pg.get_by_text("Practice graphics card", exact=False).first.wait_for()
+                text = pg.locator("#view").inner_text()
+                assert "no route" not in text and "Something went wrong" not in text, text[:200]
+                assert "smaller than every profile" in text, text[:300]
+                assert "License check needed" in text, text[:300]
+                r.check(pg, "hardware")
+                go("/#/")
+                pg.get_by_text("Sim Hero", exact=False).first.wait_for()
+
+            r.step("hardware: page renders with its profiles and license flags", hardware)
+
             def subject() -> None:
                 pg.locator("a.subject-card", has_text="Sim Hero").first.click()
                 pg.locator('a[href="#/s/sim-hero/step/body"]').first.wait_for()
