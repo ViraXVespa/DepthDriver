@@ -37,6 +37,15 @@ reshape it; those rules are the workflow families' own documented mechanisms.
 A size the caller asked for is also checked against the model's native pool (the catalog's
 ``native_px``): far below it, the plan carries a plain-words warning in ``warnings``. The
 warning only informs — the run still goes ahead at the requested size.
+
+When the caller asks for no size at all, the run goes at the model's native pool instead
+(capped at 1024, the smoke cases' rule in ``smoke/cases.py``) — never at whatever size the
+workflow file happened to be saved with. Saved files carry a placeholder latent (the Klein
+files save 256x256), and a model run far below its pool can come back blank: the generate
+action asked for no size, so a biome material came back a flat near-white field at 256x256
+on Klein while Klein's own workflow case, sized by the same native rule, painted fine
+(issue #616). A workflow with no recorded pool is resolution-flexible and keeps its
+saved size.
 """
 from __future__ import annotations
 
@@ -250,6 +259,13 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         width = clean["width"]
     if "height" in clean:
         height = clean["height"]
+    if width is None and height is None and w.get("native_px"):
+        # No size asked for: the model's native pool decides (see the module
+        # note) — the workflow file's saved latent size is a placeholder,
+        # not an ask. Only a complete absence defaults; a one-sided ask
+        # keeps the side it named and leaves the other to the workflow.
+        side = min(int(w["native_px"]), 1024)
+        width = height = side
     values: dict[str, object] = {"seed": seed, "save": f"dd/{subject or type_id}-{step}"}
     if w["kind"] in PROMPT_KINDS:
         if not composed["prompt"] and w["kind"] != "review":
