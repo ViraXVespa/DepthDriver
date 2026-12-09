@@ -70,6 +70,10 @@ class TelemetryCase(unittest.TestCase):
         self.folder = Path(self._tmp.name)
 
     def tearDown(self) -> None:
+        # Join the kicked flush before the temp dir goes away: a flush
+        # still in flight can write into the tree mid-rmtree and fail
+        # the cleanup (the #599 recurrence).
+        telemetry.wait_for_flush()
         self._tmp.cleanup()
 
     # -- the switch ------------------------------------------------------
@@ -247,6 +251,54 @@ class TelemetryCase(unittest.TestCase):
             stop.set()
             worker.join(5)
 
+    def test_a_failed_flush_writes_nothing_back(self) -> None:
+        # #599 recurrence: a flush that sends nothing has nothing to
+        # drop, so it must not rewrite the spool at all. The rewrite it
+        # used to do anyway is what let a kicked flush outlive its
+        # caller and re-create the spool inside a directory being
+        # removed (tearDown rmtree: Directory not empty).
+        host = _host(self.folder, enabled=True)
+        telemetry.report("a", host=host, kick=False)
+        telemetry.report("b", host=host, kick=False)
+        writes: list[Path] = []
+        real_write = telemetry._write_spool
+
+        def spy(path, text):
+            writes.append(path)
+            return real_write(path, text)
+
+        def dead(req, timeout=None):
+            raise urllib.error.URLError("no route")
+
+        with mock.patch.object(telemetry, "_write_spool", spy):
+            self.assertEqual(telemetry.flush(host, opener=dead), (0, 2))
+        self.assertEqual(writes, [])
+        self.assertEqual([b["event"] for b in telemetry.pending(host)], ["a", "b"])
+
+    def test_wait_for_flush_joins_the_kicked_flush(self) -> None:
+        # The lifecycle contract: while a kicked flush is still
+        # sending, wait_for_flush says so; once it returns True, the
+        # writer is done and the spool's directory is safe to remove.
+        host = _host(self.folder, enabled=True)
+        entered, release = threading.Event(), threading.Event()
+        posted: list[dict] = []
+
+        def fake_urlopen(req, timeout=None):
+            posted.append(json.loads(req.data.decode("utf-8")))
+            entered.set()
+            release.wait(5)
+            return _Resp()
+
+        with mock.patch("urllib.request.urlopen", fake_urlopen):
+            self.assertTrue(telemetry.report("bench_result", {"fingerprint": "wait"},
+                                             host=host))
+            self.assertTrue(entered.wait(5))
+            self.assertFalse(telemetry.wait_for_flush(timeout=0.2))
+            release.set()
+            self.assertTrue(telemetry.wait_for_flush(timeout=5))
+        self.assertEqual(len(posted), 1)
+        self.assertEqual(telemetry.pending(host), [])
+
     def test_flush_while_off_sends_nothing(self) -> None:
         host = _host(self.folder, enabled=True)
         telemetry.report("a", host=host, kick=False)
@@ -321,6 +373,10 @@ class BenchResultCase(unittest.TestCase):
         self.folder = Path(self._tmp.name)
 
     def tearDown(self) -> None:
+        # Join the kicked flush before the temp dir goes away: a flush
+        # still in flight can write into the tree mid-rmtree and fail
+        # the cleanup (the #599 recurrence).
+        telemetry.wait_for_flush()
         self._tmp.cleanup()
 
     def test_one_event_per_setup_per_task_with_the_scores(self) -> None:
@@ -367,6 +423,22 @@ class BenchResultCase(unittest.TestCase):
         self.assertEqual(telemetry.report_bench_batch(_fake_batch(), client=_Client(), host=host), 0)
         self.assertEqual(telemetry.pending(host), [])
         self.assertFalse(telemetry.spool_path(host).exists())
+
+    def test_spool_kick_wait_remove_round_after_round(self) -> None:
+        # The #599 recurrence's exact shape, as a contract: spool a
+        # batch (which kicks a background flush at a dead endpoint),
+        # wait for the flush, then remove the host directory. Round
+        # after round the removal must succeed and leave nothing
+        # behind — before wait_for_flush existed, the flush's late
+        # write-back intermittently re-created the spool mid-removal
+        # and the cleanup failed with Directory not empty.
+        for _ in range(30):
+            with TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                host = _host(folder, enabled=True)
+                telemetry.report_bench_batch(_fake_batch(), client=_Client(), host=host)
+                self.assertTrue(telemetry.wait_for_flush(timeout=10))
+            self.assertFalse(folder.exists())
 
 
 class TelemetryCliCase(unittest.TestCase):

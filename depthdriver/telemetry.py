@@ -44,6 +44,7 @@ _FLUSH_LIMIT = 50
 
 _lock = threading.Lock()
 _flush_guard = threading.Lock()
+_kick_lock = threading.Lock()
 _flush_thread: threading.Thread | None = None
 
 
@@ -244,6 +245,16 @@ def flush(host: dict | None = None, *, opener=None) -> tuple[int, int]:
             for body in bodies[:sent]:
                 with contextlib.suppress(ValueError):
                     kept.remove(body)
+            if not sent:
+                # Nothing posted, so nothing to drop: the spool on disk
+                # already holds exactly `kept` (report() maintains it
+                # under this same lock). Rewriting it anyway is a write
+                # with no purpose — and a background flush's late write
+                # can land in a directory its owner is already removing
+                # (the #599 recurrence: a kicked flush outliving a
+                # test's temp dir, its write-back re-creating the spool
+                # mid-rmtree). A flush that sends nothing writes nothing.
+                return (0, len(kept))
             path = spool_path(host)
             try:
                 if kept:
@@ -260,19 +271,52 @@ def flush(host: dict | None = None, *, opener=None) -> tuple[int, int]:
 def _kick_flush(host: dict | None) -> None:
     """Flush in a daemon thread so the triggering work never waits on the
     network. One flush at a time; a report spooled during a flush is
-    picked up by the next kick."""
+    picked up by the next kick. The kick lock keeps the thread handle
+    exact — two racing reports cannot start two threads and leave one
+    untracked — so `_flush_thread` always names the one writer
+    wait_for_flush() must join."""
     global _flush_thread
-    if _flush_thread is not None and _flush_thread.is_alive():
-        return
+    with _kick_lock:
+        if _flush_thread is not None and _flush_thread.is_alive():
+            return
 
-    def go() -> None:
-        try:
-            flush(host)
-        except Exception:
-            pass
+        def go() -> None:
+            try:
+                flush(host)
+            except Exception:
+                pass
 
-    _flush_thread = threading.Thread(target=go, daemon=True)
-    _flush_thread.start()
+        _flush_thread = threading.Thread(target=go, daemon=True)
+        _flush_thread.start()
+
+
+def wait_for_flush(timeout: float | None = None) -> bool:
+    """Wait until no kicked background flush is running; True when the
+    module is quiet, False when the timeout ran out first.
+
+    This is the spool's lifecycle edge. report() hands sending to a
+    daemon thread, so the thread can outlive the work that triggered it;
+    a caller that is about to remove or replace the host directory — a
+    test's temporary directory, an installer swapping a config folder —
+    calls this first. After it returns True, nothing will write the
+    spool again until the next report. (Before this existed, a kicked
+    flush's write-back could re-create the spool inside a directory
+    being removed and fail the removal: the #599 recurrence.) An
+    explicit flush() is synchronous — its caller already owns its
+    lifecycle and needs no waiting."""
+    deadline = None if timeout is None else time.monotonic() + timeout
+    while True:
+        thread = _flush_thread
+        if thread is None or thread is threading.current_thread() \
+                or not thread.is_alive():
+            return True
+        if deadline is None:
+            thread.join()
+        else:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            thread.join(remaining)
 
 
 # ---- reporting a benchmark batch ------------------------------------------------
