@@ -1,0 +1,44 @@
+{
+  "$id": "https://github.com/ViraXVespa/DepthDriver/schemas/streams.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "dd.streams/1"
+    },
+    "streams": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "homes": {
+            "additionalProperties": {
+              "items": {
+                "pattern": "^(links|prompts|sections\\.[a-z0-9][a-z0-9_-]*|facets\\.[a-z0-9][a-z0-9_-]*(\\.[a-z0-9][a-z0-9_-]*)?)$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "homes"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "streams"
+  ],
+  "title": "Named datastreams over subject records (depthdriver/streams.yaml)",
+  "type": "object"
+}
