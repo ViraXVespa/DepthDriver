@@ -2112,13 +2112,17 @@ class Guards(unittest.TestCase):
         self.assertEqual((seed, steps), (42, 9))
         # The seed and the settings that reached the workflow are on the job and on the
         # result — and so is what was asked: the composed prompt and negative, verbatim,
-        # with the workflow that ran (the smoke runner records exactly this).
+        # with the workflow that ran (the smoke runner records exactly this). The
+        # settings carry width/height too: no size was asked for, so the run went
+        # at Klein's native pool (#616) and the record says so.
         self.assertEqual(job["result"]["used"],
-                         [{"path": job["result"]["outs"][0], "seed": 42, "settings": {"steps": 9},
+                         [{"path": job["result"]["outs"][0], "seed": 42,
+                           "settings": {"steps": 9, "width": 1024, "height": 1024},
                            "prompt": "One shiny coin. One coin, centered. Look sample",
                            "negative": "text extra coins", "workflow": "klein-base-4b"}])
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
-        self.assertEqual([(s["seed"], s["settings"]) for s in stills], [(42, {"steps": 9})])
+        self.assertEqual([(s["seed"], s["settings"]) for s in stills],
+                         [(42, {"steps": 9, "width": 1024, "height": 1024})])
 
     def test_generate_records_a_rolled_seed(self):
         api, fake = self._fake_api()
