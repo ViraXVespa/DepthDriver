@@ -13874,7 +13874,7 @@
         "ask": {
           "mask": null,
           "mesh": null,
-          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "negative": null,
           "pictures": [
             "silhouette",
             "card",
@@ -14024,7 +14024,7 @@
         "ask": {
           "mask": null,
           "mesh": null,
-          "negative": "extra subject, crowd, collage, scenery, text, letters, watermark, border, frame, blurry",
+          "negative": null,
           "pictures": [
             "silhouette",
             "card",
