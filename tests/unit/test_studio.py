@@ -5439,6 +5439,9 @@ class ComfyTicker(unittest.TestCase):
         status = self.read(api)
         self.assertEqual(status["state"], "working")
         self.assertEqual(status["doing"], flow.action_labels()["generate"])
+        # The start time rides along, so the ticker's popout can say
+        # how long the named work has been running (issue #654).
+        self.assertEqual(status["doing_since"], job.created)
 
 
 class RecipeDoor(unittest.TestCase):

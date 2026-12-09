@@ -17,6 +17,7 @@ import { step, subject } from "./views_subject.js";
 import { action, picture } from "./views_picture.js";
 import { jobView, jobsView } from "./views_jobs.js";
 import { actionLabel } from "./subject_ui.js";
+import { jobStateKey, stateWord } from "./states.js";
 
 const toSubject = ({ params }) => { location.replace(`#/s/${params[0]}`); return { title: "" }; };
 const toHome = () => { location.replace("#/"); return { title: "" }; };
@@ -183,6 +184,15 @@ function comfyWords(c) {
   if (c.waiting) return `${c.waiting} waiting`;
   return "Idle";
 }
+// How long ago a job-side timestamp (epoch seconds) sits, in the
+// popout's words: "just now" inside the freshness window the Last
+// read row uses, the age after that.
+function sinceWords(sec) {
+  if (!sec) return null;
+  const at = sec * 1000;
+  return Date.now() - at < 45000 ? "just now" : ageWords(at);
+}
+
 function comfyPopoutKids() {
   const rows = [];
   const row = (k, v) => rows.push(h("div", { class: "comfy-row" },
@@ -195,10 +205,38 @@ function comfyPopoutKids() {
     rows.push(h("p", { class: "small muted" },
       "The generation server is not answering on the PC that runs it."));
   } else {
-    row("Server", comfyWords(lastRead));
-    row("Doing now", lastRead.doing || (lastRead.state === "working" ? "Working" : "Nothing"));
-    if (lastRead.state === "working" || lastRead.state === "idle")
-      row("Waiting", `${lastRead.waiting || 0} prompt${lastRead.waiting === 1 ? "" : "s"} in the server's queue`);
+    // Facts, not labels (issue #654): the popout used to restate
+    // the ticker's own words back at the reader — "Server:
+    // Working", "Doing now: Working" — more words, not more
+    // information. Every row here is something the ticker's three
+    // words cannot say: what the named work is and how long it
+    // has been running, what is waiting behind it (on the server,
+    // and in this studio's own job queue), and what ran last and
+    // how it came out. A line that cannot carry a real fact does
+    // not stand: there is no "Doing now" row at idle, and no
+    // server row restating the ticker while the server answers.
+    const c = lastRead;
+    const mine = c.doing
+      ? jobs.active().find((j) => actionLabel(j.cmd) === c.doing) : null;
+    if (c.doing && !(mine && mine.status === "queued")) {
+      const started = sinceWords(mine ? mine.created : c.doing_since);
+      row("Doing now", started ? `${c.doing} · started ${started}` : c.doing);
+    } else if (!c.doing && c.state === "working") {
+      rows.push(h("p", { class: "small muted" },
+        "The server is running a prompt this studio didn't start — " +
+        "the smoke watcher, or ComfyUI used directly."));
+    }
+    const queued = jobs.active().filter((j) => j.status === "queued");
+    const here = queued.length === 1
+      ? ` · ${actionLabel(queued[0].cmd)} waiting to start here`
+      : queued.length > 1 ? ` · ${queued.length} jobs waiting to start here` : "";
+    row("Waiting", `${c.waiting || 0} prompt${c.waiting === 1 ? "" : "s"} in the server's queue${here}`);
+    const last = jobs.all().find((j) => j.finished);
+    if (last) {
+      const when = sinceWords(last.finished);
+      row("Last finished",
+        `${actionLabel(last.cmd)} · ${stateWord(jobStateKey(last.status))}${when ? ` · ${when}` : ""}`);
+    }
   }
   if (lastReadAt)
     row("Last read", Date.now() - lastReadAt < 45000 ? "Just now" : ageWords(lastReadAt));

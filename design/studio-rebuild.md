@@ -253,7 +253,12 @@ Left → right, each element with one job, nothing else admitted (§10, rule E5)
      behind its words — what the server is doing now, how much is waiting
      on it, when it was last read — and tapping again, tapping elsewhere,
      navigating, or Escape closes it. The words remain the ticker; the
-     popout is depth on demand, not a second status.
+     popout is depth on demand, not a second status. The popout
+     carries facts the ticker's words cannot (issue #654): the
+     named work with how long it has been running, what waits
+     behind it on the server and in the studio's own job queue,
+     and what ran last and how it came out — never the ticker's
+     own words restated ("Doing now: Working" is not information).
    - **🐛 bug button** (44 px). Report from anywhere, location prefilled.
 
 **Collapse rule** (tested at 360 px and 412 px with every element present):
@@ -653,7 +658,12 @@ accounting below is unchanged in spirit and stricter in fact):
    - Otherwise: "Not proven yet — 41 of 85 passing · 3 need your eyes ·
      41 still to run."
    Every clause is a count from the one partition (below), so the
-   numbers add back to the total the first clause names.
+   numbers add back to the total the first clause names. The
+   passing clause is also the door to the passed cases (issue
+   #655): tapping it selects Passed in the fields' selection and
+   stands the browse view on them — the biggest, healthiest set
+   on the page is reachable from the number that names it, not
+   only from a chip behind the bar.
 3. **One combined bar** — §3's aggregate pattern over that same
    population: one segment per category, the not-run-yet share
    included — a progress bar shows what is queued too. The bar
@@ -815,6 +825,17 @@ stacked in the grid. Everything beyond the glance — the whole of
 what a run made, what it was given, the request, the review, the
 notes — is the case's full record, behind its fold, opened on
 demand; expanded detail is never the standing presentation.
+A **find** stands in the browse view's head — Verify's pattern
+(§7.12) carried to the page with the longer list: a labelled
+control ("Find in the list") with its count on the control
+itself, narrowing the catalogue by a case's name, method or
+model as she types; while a find stands, the folds holding
+matches say how many they hold and stand open on them. When the
+selection is a **single category**, the method folds stand open
+— the reader asked for one set to look over, and glance-first
+means she can — while a many-category catalogue keeps its folds
+shut past the first, so it stays a page of headings she can
+scan.
 
 - **Comparison groups are §6's grid:** one card per ask, the shared
   prompt/feed line once at the top, one cell per model — output at a size
@@ -843,9 +864,24 @@ demand; expanded detail is never the standing presentation.
   categories — a short page that says the true thing once, not 85 rows
   announcing their own emptiness.
 
+**A case's face, anywhere on the page** (issue #661): one badge —
+the case's **current** state, the reader word for its category in
+the one bucketing — and at most one qualifier, as words beside
+the badge, where a second fact genuinely coexists with the state
+(it is back because its tracked issue closed; the VL review on
+the current run is why it needs a look; a person's flag is still
+outstanding; the checks could not judge it). A face never stacks
+the states a case has held: that it was flagged, reviewed, or
+proven by the checks is the record's to say, and the record says
+it. The same face names the case on a row, in a comparison cell,
+in the queue browser, and in a group's pictures.
+
 **Desktop:** the review queue and the catalogue sit side by side (queue
 left, catalogue right) or the grid widens to 4–6 cells per row; the header
-is identical in content, drawn on one line.
+is identical in content, drawn on one line. (As built, issue #663:
+while the review node stands it takes the left column and the
+pools the right; in the browse view the comparison grids widen
+to desk density.)
 
 ### 7.12 Verify — "let me clear what only a human can confirm"
 
