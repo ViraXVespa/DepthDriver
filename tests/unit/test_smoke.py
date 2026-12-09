@@ -1967,7 +1967,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
         'action:body': 'eea25b6f0094893a',
-        'action:sound': '29124637dfab98ec',
+        'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
         'action:smooth': '9728f68bfe60baf8',
         'action:flatanim': '7c8435777259ec7f',
@@ -2014,6 +2014,16 @@ class TerritoryCaseTests(unittest.TestCase):
     # docstring).
     PRE_487_ACTION_FINGERPRINTS = {
         'action:generate@customization/piece': '867e0729f01f9ed7',
+    }
+
+    # The fingerprint action:sound carried until the #610 fix gave the
+    # sound action a declared cue length (a `seconds` field, default
+    # 2.0) and the handler started carrying it into the audio run: an
+    # entry the laptop recorded under it (the ~8-second mostly-silent
+    # fail) reads stale under the new derivation and is owed the re-run
+    # that proves the fix.
+    PRE_610_ACTION_FINGERPRINTS = {
+        'action:sound': '29124637dfab98ec',
     }
 
     def setUp(self):
