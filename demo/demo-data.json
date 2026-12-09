@@ -1574,32 +1574,48 @@
             "needs": "gpu",
             "rows": [
               {
+                "action": "generate",
                 "kind": "recipe",
                 "label": "Make pictures on Hero > Body",
                 "md": "- Make pictures on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/hero/body.yaml",
+                "step": "body",
+                "text": "Needs its default recipe.",
+                "type": "hero"
               },
               {
+                "action": "tune",
                 "kind": "recipe",
                 "label": "Auto-tune a picture on Hero > Body",
                 "md": "- Auto-tune a picture on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/hero/body.yaml",
+                "step": "body",
+                "text": "Needs its default recipe.",
+                "type": "hero"
               },
               {
+                "action": "variant",
                 "kind": "recipe",
                 "label": "Make a variant on Slime > Big",
                 "md": "- Make a variant on **Slime > Big** needs a recipe (`depthdriver/recipes/slime/big.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/slime/big.yaml",
+                "step": "big",
+                "text": "Needs its default recipe.",
+                "type": "slime"
               },
               {
+                "action": "variant",
                 "kind": "recipe",
                 "label": "Make a variant on Slime > Small",
                 "md": "- Make a variant on **Slime > Small** needs a recipe (`depthdriver/recipes/slime/small.yaml`)",
                 "needs": "gpu",
-                "text": "Needs its default recipe."
+                "recipe": "depthdriver/recipes/slime/small.yaml",
+                "step": "small",
+                "text": "Needs its default recipe.",
+                "type": "slime"
               }
             ],
             "title": "Needs a GPU / ComfyUI"
@@ -1608,32 +1624,48 @@
         "id": "unwired",
         "rows": [
           {
+            "action": "generate",
             "kind": "recipe",
             "label": "Make pictures on Hero > Body",
             "md": "- Make pictures on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/hero/body.yaml",
+            "step": "body",
+            "text": "Needs its default recipe.",
+            "type": "hero"
           },
           {
+            "action": "tune",
             "kind": "recipe",
             "label": "Auto-tune a picture on Hero > Body",
             "md": "- Auto-tune a picture on **Hero > Body** needs a recipe (`depthdriver/recipes/hero/body.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/hero/body.yaml",
+            "step": "body",
+            "text": "Needs its default recipe.",
+            "type": "hero"
           },
           {
+            "action": "variant",
             "kind": "recipe",
             "label": "Make a variant on Slime > Big",
             "md": "- Make a variant on **Slime > Big** needs a recipe (`depthdriver/recipes/slime/big.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/slime/big.yaml",
+            "step": "big",
+            "text": "Needs its default recipe.",
+            "type": "slime"
           },
           {
+            "action": "variant",
             "kind": "recipe",
             "label": "Make a variant on Slime > Small",
             "md": "- Make a variant on **Slime > Small** needs a recipe (`depthdriver/recipes/slime/small.yaml`)",
             "needs": "gpu",
-            "text": "Needs its default recipe."
+            "recipe": "depthdriver/recipes/slime/small.yaml",
+            "step": "small",
+            "text": "Needs its default recipe.",
+            "type": "slime"
           }
         ],
         "title": "Missing actions"

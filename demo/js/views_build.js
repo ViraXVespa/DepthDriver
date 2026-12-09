@@ -101,8 +101,10 @@ function stepDoor(typeId, stepId) {
   return { href: `#/type/${typeId}`, label: `Go to ${label}` };
 }
 
-// Resolve a "Type > Step" label (the build list's where-words) back to
-// the type and step ids the registry knows.
+// Fallback for snapshots older than the payload fix (#508): resolve a
+// "Type > Step" label (the build list's where-words) back to the type
+// and step ids the registry knows. Current payloads carry the ids
+// themselves (where_ids), and the page prefers them.
 function resolveWhere(where) {
   const reg = app.info.registry;
   for (const [t, doc] of Object.entries(reg.types || {})) {
@@ -169,8 +171,9 @@ function unwiredFold(r) {
       h("p", { class: "small" }, spec.inputs ? `It takes: ${spec.inputs}.` : null,
         setup ? ` When it is set up, it runs on ${setup}.` : null),
       h("p", { class: "small muted" }, r.port ? `It arrives in ${r.port}.` : "It is not scheduled yet."),
-      h("div", { class: "list" }, r.where.map((where) => {
-        const hit = resolveWhere(where);
+      h("div", { class: "list" }, r.where.map((where, i) => {
+        const ids = (r.where_ids || [])[i];
+        const hit = ids ? { t: ids[0], step: ids[1] } : resolveWhere(where);
         const door = hit ? stepDoor(hit.t, hit.step) : null;
         return h("div", { class: "row between" }, h("span", { class: "small" }, where),
           door ? h("a", { class: "btn small-btn", href: door.href }, door.label) : null);
@@ -182,16 +185,20 @@ function unwiredFold(r) {
 // door — open the step.
 function recipeFold(r) {
   const reg = app.info.registry;
-  // The row's words are "<Action> on <Type> > <Step>"; the registry
-  // resolves them back to the action and step they name.
+  // The row carries the ids and the recipe path itself (#508); the label
+  // scan below is only a fallback for snapshots older than that fix.
   let found = null;
-  for (const [t, doc] of Object.entries(reg.types || {})) {
-    for (const st of doc.steps || []) {
-      const where = `${doc.label} > ${st.label}`;
-      for (const a of st.actions || []) {
-        if (!a.recipe || (reg.recipes_ready || []).includes(a.recipe)) continue;
-        const spec = (reg.actions || {})[a.id] || {};
-        if (`${spec.label} on ${where}` === r.label) found = { t, step: st.id, where, spec };
+  if (r.type && r.step) {
+    found = { t: r.type, step: r.step, spec: (reg.actions || {})[r.action] || {}, path: r.recipe };
+  } else {
+    for (const [t, doc] of Object.entries(reg.types || {})) {
+      for (const st of doc.steps || []) {
+        const where = `${doc.label} > ${st.label}`;
+        for (const a of st.actions || []) {
+          if (!a.recipe || (reg.recipes_ready || []).includes(a.recipe)) continue;
+          const spec = (reg.actions || {})[a.id] || {};
+          if (`${spec.label} on ${where}` === r.label) found = { t, step: st.id, spec, path: `depthdriver/recipes/${t}/${st.id}.yaml` };
+        }
       }
     }
   }
@@ -202,7 +209,7 @@ function recipeFold(r) {
       found && found.spec.inputs ? h("p", { class: "small" }, `It takes: ${found.spec.inputs}.`) : null,
       h("p", { class: "small" }, "A recipe is the step's saved set of defaults: it fills the run form, " +
         "so the step can run without anyone choosing each field. This step has none yet."),
-      found ? h("p", { class: "small muted mono" }, `Recipe file: depthdriver/recipes/${found.t}/${found.step}.yaml`) : null,
+      found ? h("p", { class: "small muted mono" }, `Recipe file: ${found.path}`) : null,
       door ? h("a", { class: "btn", href: door.href }, door.label) : null));
 }
 
