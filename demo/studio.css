@@ -636,3 +636,14 @@ body.gated { padding: 0; }
   .kind-row > summary .fit { flex: none; }
   .kind-tops { display: block; flex: 1 1 100%; order: 3; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 }
+
+/* Hardware page (#539): a profile's picks as kind rows, the new-profile
+   form's per-kind rows, and a setup's file list. */
+.hw-pick { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.hw-kind { flex: 0 0 7.5em; color: var(--muted); font-size: 13px; padding-top: 2px; }
+.hw-setup { padding: 8px 0; border-top: 1px solid var(--line); }
+.hw-setup .details { margin: 4px 0 2px 34px; }
+.hw-form-kind { display: block; margin: 10px 0; }
+.hw-form-kind .hw-kind { display: block; flex: none; margin-bottom: 4px; }
+.hw-form-kind select, .hw-form-kind input[type="text"] { width: 100%; margin-bottom: 6px; }
+.hw-license { padding: 8px 0; border-top: 1px solid var(--line); }
