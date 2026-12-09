@@ -1231,7 +1231,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert out["reports"][0]["where"] == f"Test Subject › {step_label}", out["reports"][0]
         assert r.api("/verify")[1]["new_reports"] == 0, "Verify count did not drop after marking seen"
         go("/verify")
-        pg.wait_for_selector("text=See past reports")
+        pg.wait_for_selector("text=No new reports")
     r.step("feedback: header sheet files a gap with the right location, list shows it, mark seen sticks", feedback)
 
     def checker_miss():
