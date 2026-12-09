@@ -708,10 +708,15 @@ function knownBlock(row, ui) {
 // it made is the reader's standing choice, not each record's: the
 // pair stands side by side or top and bottom, the reference pictures
 // can be switched off, and the pictures are sized the same unless
-// that is switched off. The three choices are page state, like the
-// review mode's arrangement (issue #582): they ride through the live
-// beat's redraws and hold for every item view — the review mode's
-// standing case and a browse row's record alike — until changed.
+// that is switched off. The three choices hold for every item view —
+// the review node's standing case and a browse row's record alike —
+// until changed, and they survive a full page reload (issue #659):
+// they are the reader's own presentation choices, so they live in
+// the browser's local storage on her PC (the jobs list's pattern,
+// jobs.js), not in any game's data — leaving a game and coming back
+// to another finds the same setup standing. Storage that refuses
+// (private mode) leaves the choices standing for the session, as
+// they did before #659.
 // The arrangement and the controls belong to the standalone record;
 // a comparison cell's record keeps the grid's own presentation (its
 // outputs already stand sized alike in the grid). The reference
@@ -721,13 +726,29 @@ let itemLayout = "side";
 let itemRefs = true;
 let itemEqualSize = true;
 
+const ITEM_VIEW_KEY = "dd.studio.smoke.itemView";
+try {
+  const saved = JSON.parse(localStorage.getItem(ITEM_VIEW_KEY) || "null");
+  if (saved) {
+    if (saved.layout === "side" || saved.layout === "stack") itemLayout = saved.layout;
+    if (typeof saved.refs === "boolean") itemRefs = saved.refs;
+    if (typeof saved.equalSize === "boolean") itemEqualSize = saved.equalSize;
+  }
+} catch (e) { /* private mode: the defaults stand */ }
+function saveItemView() {
+  try {
+    localStorage.setItem(ITEM_VIEW_KEY, JSON.stringify(
+      { layout: itemLayout, refs: itemRefs, equalSize: itemEqualSize }));
+  } catch (e) { /* private mode: the session's choices stand */ }
+}
+
 // The item view's controls, standing where the pair stands: the
 // arrangement as two chips, the reference pictures and the
-// same-sizing as toggle chips — the review mode's chip pattern.
+// same-sizing as toggle chips — the review node's chip pattern.
 function itemControls() {
   const pick = (on, word, set) => h("button",
     { class: "chip" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
-      onclick: () => { set(); redraw(); } }, word);
+      onclick: () => { set(); saveItemView(); redraw(); } }, word);
   return h("div", { class: "chips-pick smoke-item-controls" },
     h("span", { class: "small muted" }, "Item view:"),
     pick(itemLayout === "side", "Side by side", () => { itemLayout = "side"; }),

@@ -2359,6 +2359,48 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(250)
             assert "side" in (pair.get_attribute("class") or "")
 
+            # The three choices survive a full reload (issue #659):
+            # set them all away from their defaults, reload the page
+            # outright, and the item view opens as they were left —
+            # then put them back, so what follows finds the defaults.
+            chip("Top and bottom").click()
+            chip("Same size").click()
+            chip("Reference images").click()
+            pg.reload()
+            pg.wait_for_selector(".smoke-review-item")
+            item = pg.locator(".smoke-review-item")
+            assert item.get_attribute("data-case") == "workflow:qwen-int8-edit"
+            controls = item.locator(".smoke-item-controls")
+
+            def chip(word):
+                return controls.locator("button", has_text=word)
+
+            assert chip("Top and bottom").get_attribute("aria-pressed") == "true", \
+                "the arrangement did not survive the reload"
+            assert chip("Reference images").get_attribute("aria-pressed") == "false", \
+                "the reference toggle did not survive the reload"
+            assert chip("Same size").get_attribute("aria-pressed") == "false", \
+                "the same-size toggle did not survive the reload"
+            assert item.locator("details.smoke-fold",
+                                has_text="What it was given").count() == 0, \
+                "the given stands with the references switched off after the reload"
+            chip("Reference images").click()
+            for _ in range(8):
+                if item.locator(".smoke-pair").count() == 1:
+                    break
+                pg.wait_for_timeout(250)
+            pair = item.locator(".smoke-pair")
+            pair_class = pair.get_attribute("class") or ""
+            assert "stack" in pair_class and "eq" not in pair_class.split(), pair_class
+            chip("Side by side").click()
+            chip("Same size").click()
+            for _ in range(8):
+                pair_class = pair.get_attribute("class") or ""
+                if "side" in pair_class and "eq" in pair_class.split():
+                    break
+                pg.wait_for_timeout(250)
+            assert "side" in pair_class and "eq" in pair_class.split(), pair_class
+
             # The flag/comment box, worked from the surface (issue
             # #650): words and a flag, left without opening anything,
             # land on the standing case as its own flagged note.
