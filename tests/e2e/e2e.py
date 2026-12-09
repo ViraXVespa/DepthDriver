@@ -1807,6 +1807,159 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 os.environ["DD_SMOKE_FILE"] = prev_smoke_file
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke VL review: a failed review shows its badge, answers and explanation; its flag counts apart", smoke_vl_review)
+
+    def smoke_review_queue():
+        # The review queue's four behaviours (issue #561), in real mode
+        # against this step's own seeded ledger: a run a person reviews
+        # leaves Needs your eyes for the Reviewed pool; Skip sends a
+        # case to the back of the queue without judging it; the given /
+        # made sections are folds, open by default; and a failure the
+        # checks prove never queues for eyes at all — it stands in the
+        # Reviewed pool on that proof. The env is swapped and restored
+        # exactly as the VL review step above does it.
+        from PIL import Image
+
+        from depthdriver.smoke import artifacts as smoke_artifacts
+        from depthdriver.smoke import cases as smoke_cases
+        from depthdriver.smoke import ledger as smoke_ledger
+        from depthdriver.smoke import notes as smoke_notes
+
+        cases = {c.id: c for c in smoke_cases.derive_cases()}
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-queue-"))
+        ledger_file = td / "smoke.json"
+        src = td / "made.png"
+        Image.new("RGB", (32, 32), (200, 40, 40)).save(src)
+
+        def seed(case_id, verdict, review=None, problems=(), with_inputs=False):
+            case = cases[case_id]
+            fields = smoke_artifacts.keep(case_id, [src], verdict, None,
+                                          at="2026-12-07T05:00:00-06:00", ledger_file=ledger_file)
+            if with_inputs:
+                fields.update(smoke_artifacts.keep_inputs(
+                    case_id, [("The test card", src)], verdict, None, ledger_file=ledger_file))
+            fields["request"] = {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                                 "size": [512, 512], "workflow": case.workflows[0],
+                                 "models": [], "settings": {}}
+            entry = {"at": "2026-12-07T05:00:00-06:00", "by": None, "machine": "e2e",
+                     "profile": "rtx3080-16gb", "verdict": verdict, "seconds": 9.0,
+                     "vram_mib": 8000, "fingerprint": case.fingerprint,
+                     "measurements": {"saturation": 0.8}, "problems": list(problems),
+                     "notProven": [], **fields}
+            if review is not None:
+                entry["review"] = review
+            smoke_ledger.record(case_id, entry, ledger_file)
+            return entry
+
+        # A: a pass the VL review failed — needs eyes (a judgement call).
+        entry_a = seed("workflow:klein-base-4b", "pass", review={
+            "at": "2026-12-07T05:05:00-06:00",
+            "fingerprint": cases["workflow:klein-base-4b"].fingerprint,
+            "workflow": "qwen3-vl-int8", "model": "qwen3vl-int8.gguf", "outcome": "fail",
+            "answers": {"performed": True, "looks_correct": False, "clear": True},
+            "explanation": "The compass is square, not round."})
+        # B: a pass a person flagged — needs eyes; it was given the card.
+        entry_b = seed("workflow:qwen-int8-edit", "pass", with_inputs=True)
+        # C: a judged failure — the checks prove it; no eyes needed.
+        seed("workflow:guide-redraw", "fail",
+             problems=["the picture is blank (its brightness barely varies)"])
+        notes_doc = smoke_notes.load(td / "smoke-notes.json")
+        smoke_notes.add(notes_doc, "workflow:klein-base-4b",
+                        "VL review flagged this result — the reviewing model answered No.",
+                        flagged=True, by="VL review", entry=entry_a)
+        smoke_notes.add(notes_doc, "workflow:qwen-int8-edit", "The card's corner is clipped.",
+                        flagged=True, by="Vira", entry=entry_b)
+        smoke_notes.save(notes_doc, td / "smoke-notes.json")
+
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            rows = {row["case"]: row for row in r.api("/smoke")[1]["workflows"]}
+            a, b, c = (rows["workflow:klein-base-4b"], rows["workflow:qwen-int8-edit"],
+                       rows["workflow:guide-redraw"])
+            assert c["proof_failed"] is True, "the judged failure is not marked proven"
+            assert not a["proof_failed"] and not b["proof_failed"], \
+                "a judgement-call case was marked proven"
+            assert a["review"] is None and b["review"] is None and a["skip"] is None
+
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector(".smoke-verdict")
+            verdict = pg.locator(".smoke-verdict").inner_text()
+            assert "2 need your eyes" in verdict and "1 reviewed" in verdict, verdict
+
+            def band_cases(key):
+                return pg.eval_on_selector_all(
+                    f'details.smoke-band[data-group="queue:{key}"] .smoke-row',
+                    "els => els.map(e => e.dataset.case)")
+
+            eyes = band_cases("eyes")
+            assert set(eyes) == {"workflow:klein-base-4b", "workflow:qwen-int8-edit"}, eyes
+            assert band_cases("reviewed") == ["workflow:guide-redraw"], band_cases("reviewed")
+            reviewed_band = pg.locator('details.smoke-band[data-group="queue:reviewed"]')
+            assert reviewed_band.evaluate("d => d.open") is False, "the Reviewed pool starts open"
+            reviewed_band.evaluate("d => { d.open = true; }")
+            crow = pg.locator('.smoke-row[data-case="workflow:guide-redraw"]')
+            assert "proven by the checks" in crow.inner_text().lower(), crow.inner_text()
+
+            # The given / made sections are folds, expanded by default:
+            # on B's row both stand open, and the made fold closes at
+            # its summary.
+            brow = pg.locator('details.smoke-band[data-group="queue:eyes"] '
+                              '.smoke-row[data-case="workflow:qwen-int8-edit"]')
+            folds = {s.inner_text(): s.evaluate("s => s.parentElement.open")
+                     for s in brow.locator("details.smoke-fold > summary").all()}
+            assert folds.get("What it was given") is True, folds
+            assert folds.get("What it made") is True, folds
+            brow.locator("details.smoke-fold > summary", has_text="What it made").click()
+            made = brow.locator("details.smoke-fold", has_text="What it made")
+            assert made.evaluate("d => d.open") is False, "the made fold did not close"
+
+            # Skip sends the first eyes case to the back of the queue,
+            # unjudged: the order flips and the row says it was skipped.
+            first = eyes[0]
+            pg.locator(f'details.smoke-band[data-group="queue:eyes"] '
+                       f'.smoke-row[data-case="{first}"] button', has_text="Skip for now").click()
+            order = []
+            for _ in range(24):
+                order = band_cases("eyes")
+                if len(order) == 2 and order[-1] == first:
+                    break
+                pg.wait_for_timeout(250)
+            assert order[-1] == first and len(order) == 2, f"skip did not reorder the queue: {order}"
+            skipped_row = pg.locator(f'.smoke-row[data-case="{first}"]')
+            assert "Skipped for now" in skipped_row.inner_text(), skipped_row.inner_text()
+            row = {r_["case"]: r_ for r_ in r.api("/smoke")[1]["workflows"]}[first]
+            assert row["skip"] is not None and row["review"] is None, row
+
+            # Mark reviewed moves the other case out of the queue into
+            # the Reviewed pool, wearing its Reviewed badge.
+            other = order[0]
+            pg.locator(f'details.smoke-band[data-group="queue:eyes"] '
+                       f'.smoke-row[data-case="{other}"] button', has_text="Mark reviewed").click()
+            left = []
+            for _ in range(24):
+                left = band_cases("eyes")
+                if left == [first]:
+                    break
+                pg.wait_for_timeout(250)
+            assert left == [first], f"the reviewed case did not leave the queue: {left}"
+            assert set(band_cases("reviewed")) == {"workflow:guide-redraw", other}, \
+                band_cases("reviewed")
+            orow = pg.locator(f'details.smoke-band[data-group="queue:reviewed"] '
+                              f'.smoke-row[data-case="{other}"]')
+            assert "reviewed" in orow.inner_text().lower(), orow.inner_text()
+            verdict = pg.locator(".smoke-verdict").inner_text()
+            assert "1 need your eyes" in verdict and "2 reviewed" in verdict, verdict
+            pg.screenshot(path=str(shots / "57-smoke-review-queue.png"), full_page=True)
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke review queue: reviewed pool, skip-to-bottom, collapsible given/made, proven failures bypass", smoke_review_queue)
+
     def real_smoke_inputs():
         # What a run was given, beside what it made: the seeded edit runs
         # were fed the test card, the refine run its picture and its
