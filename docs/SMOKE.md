@@ -253,7 +253,10 @@ Cases come from the catalogs, so coverage is automatic:
   uploaded as the subject's reference picture, through the same route a
   person's upload takes, before the walk), `color: false` (the output
   is not expected to be coloured — clay renders waive the saturation
-  floor) and `skip:` with its reason (the case is declared but not run,
+  floor), `pick: best` (the run makes a spread of pictures in one pass —
+  the generate action's own `count` — and the case is judged on the best
+  of them, picked and approved the way a person's pick is; see Verdicts)
+  and `skip:` with its reason (the case is declared but not run,
   and the coverage report shows it as skipped rather than owed). One
   action is declared as a skip: preview-run films the running game on a
   person's machine, and its live filming proof is deferred until after
@@ -295,6 +298,23 @@ stray islands, collage grids, and readability downscaled to the 64/128 px
 sizes the art will be played at), the model-free complement to the VL
 review layer. Guide-keeping stays the guide-redraw case's proof, with the
 guide checker's bars unmoved.
+A case that declares `pick: best` runs its action for a spread of
+variants in one pass and is judged on the best of them, not the first:
+every variant gets the picture checks, and the best is ranked on the
+judge's own readings — a pass before a fail, then the most actually
+drawn (the flat-field measure above: an empty field reads under a
+percent or two of pixels differing from its most common colour, a real
+drawing far above it), then the widest brightness spread. The verdict
+is the picked variant's, the picked variant is approved on the subject
+the way a person picking from the same spread approves theirs, and the
+entry's measurements record the whole spread — how many variants, each
+one's verdict and drawn share, and which was picked — so a pass that
+rode on one good variant of four says so. If every variant fails, the
+case fails on the best of them. The piece case
+(`action:generate@customization/piece`) is the first pick case: its
+single ask provably came back as the empty field (issue #467), and
+pieces are made as spreads with a pick (issue #487) — at the size the
+piece recipe declares, the size the ask draws at.
 The review case's answer is checked against the test card's known content:
 a reply that never names the card's shapes and colours has not seen the
 card, however fluent it reads (the check reads the words named, not whether

@@ -948,6 +948,7 @@ def _action_case(decl: dict, case_id: str | None = None,
            "offer": bool(decl.get("offer")), "palette": [list(c) for c in decl.get("palette") or []],
            "model": str(decl["model"]) if decl.get("model") else None,
            "reference": str(decl["reference"]) if decl.get("reference") else None,
+           "pick": str(decl["pick"]) if decl.get("pick") else None,
            "expect": _action_expect(action)}
     # A setup runs after the runner's walk to the case's own step, and
     # the walk finishes every earlier step — so a setup naming another
@@ -967,6 +968,23 @@ def _action_case(decl: dict, case_id: str | None = None,
                 "step lock, so the case would conflict with itself; declare "
                 "the setup on the case's own step, or drop it if the walk "
                 "already leaves what the handler needs")
+    # A pick declaration (`pick: best`) tells the runner to judge every
+    # picture the run makes, keep the best, and approve it the way a
+    # person's pick does (issue #487). The runner honours it on the
+    # picture judge's path — the one path that holds a spread of
+    # pictures to pick from — so a pick word the runner does not know,
+    # or a pick on a case another judge reads, is refused here in
+    # plain words rather than declared and silently never happening.
+    if run["pick"] is not None and run["pick"] != "best":
+        raise ValueError(
+            f"smoke case {case_id}: pick {run['pick']!r} is not a pick the runner "
+            "knows — the one pick is 'best' (judge every picture the run makes, "
+            "keep the best, approve it)")
+    if run["pick"] is not None and judge != "picture":
+        raise ValueError(
+            f"smoke case {case_id}: it declares a pick, but the {action} action is "
+            f"read by the {judge} judge, which holds no spread of pictures to "
+            "pick from — a pick belongs on a picture-judged case")
     # The base model is known only when the action's whole family shares one
     # (tile, wang); a family spanning several bases (generate, body) leaves it
     # unknown rather than guessed — the scheduler groups on what is known.
