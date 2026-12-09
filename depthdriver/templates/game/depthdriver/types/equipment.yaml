@@ -107,9 +107,9 @@ steps:
   - key: primary
     label: Main stat
     kind: choice
+    help: Optional — a piece carried for its story, not its numbers, leaves this blank.
     options:
       list: stats
-    required: true
   - key: bonus_pool
     label: Bonus stats it can roll
     kind: multi
