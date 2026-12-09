@@ -20,9 +20,9 @@ import { ensureName } from "./me.js";
 import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
-import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection,
-  getSelection, inKnown, inReviewed, knownResurfaced, needsEyes, reviewQueue, selectCategories,
-  selectionMatches, smokeCounts, toggleCategory } from "./smoke_categories.js";
+import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection, dispositionOf,
+  getSelection, inDispositioned, inKnown, inReviewed, knownResurfaced, needsEyes, reviewQueue,
+  selectCategories, selectionMatches, smokeCounts, toggleCategory } from "./smoke_categories.js";
 import { viewer } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
 
@@ -488,6 +488,7 @@ function verdictText(d, c) {
   if (c.eyes) parts.push(`${c.eyes} need your eyes`);
   if (c.reviewed) parts.push(`${c.reviewed} reviewed`);
   if (c.known) parts.push(`${c.known} known issue${c.known === 1 ? "" : "s"}`);
+  if (c.dispositioned) parts.push(`${c.dispositioned} dispositioned`);
   if (still) parts.push(`${still} still to run`);
   if (c.skipped) parts.push(`${c.skipped} skipped`);
   if (c.cantrun) parts.push(`${c.cantrun} can't run`);
@@ -693,6 +694,13 @@ function faceNote(row, skipReasons) {
   if (inKnown(row))
     return h("p", { class: "small muted" },
       "Parked as a known issue — the fix is tracked on the attached issue, in its record below.");
+  // A dispositioned case (issue #695): out of the queue on the
+  // verdict already recorded against this run — its face says so
+  // where it sits, in the Dispositioned pool, so the stand-down is
+  // never a silent disappearance either.
+  if (inDispositioned(row))
+    return h("p", { class: "small muted" },
+      "Dispositioned — this run was already answered with a verdict, in its record below; it waits for its re-run, not for fresh eyes.");
   return null;
 }
 
@@ -908,6 +916,15 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false, 
   if (row.review)
     detail.push(h("p", { class: "small muted" },
       `Reviewed ${when(row.review.at)}${row.review.by ? ` by ${row.review.by}` : ""} — this run has had a person's eyes.`));
+  // The disposition (issue #695): the verdict a burn-down or judging
+  // pass recorded against this run, quoted from the resolution on
+  // the VL review's flag — the account that stands the case down
+  // into the Dispositioned pool, said once, here, so the stand-down
+  // is never a silent disappearance wherever the record opens.
+  const disposition = dispositionOf(row);
+  if (disposition)
+    detail.push(h("p", { class: "small" },
+      `Dispositioned ${when(disposition.at)}${disposition.by ? ` by ${disposition.by}` : ""} — ${disposition.text}`));
   // The known-issue block (issue #622): the attached issues and the
   // park, in the record wherever the case stands — in the queue, in
   // the Known issues pool, in the catalogue. On the judging surface
@@ -1360,8 +1377,10 @@ function fieldsBlock(d, rows, c) {
 // while the queue is non-empty and absent when it empties (issues
 // #582, #650) — then the Reviewed pool (what has had eyes, and
 // what never needed them because the checks proved the failure),
-// the Known issues pool, and out of date, each band a fold whose
-// summary carries its count. The bands wait folded, all alike, so
+// the Known issues pool, the Dispositioned pool (what a verdict on
+// record already answered, issue #695), and out of date, each band
+// a fold whose summary carries its count. The bands wait folded,
+// all alike, so
 // a fresh page (nothing run, nothing owed a look) is the header
 // alone, not ninety rows announcing their own emptiness (§7.11's
 // fresh state). And
@@ -1388,6 +1407,7 @@ function queueBody(rows, skipReasons, ui) {
   const pools = h("div", { class: "smoke-pools" },
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("known", "Known issues", rows.filter(inKnown), skipReasons, ui, false),
+    queueBand("dispositioned", "Dispositioned", rows.filter(inDispositioned), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, false));
   return h("div", { class: "smoke-body" + (node ? " has-node" : "") }, node, pools);
 }
