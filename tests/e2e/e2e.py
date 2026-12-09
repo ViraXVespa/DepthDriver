@@ -1365,13 +1365,13 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         first_kind.locator("select").select_option("klein-base-4b")
         first_kind.locator("input[type='text']").fill("The smallest measured picture setup.")
         pg.get_by_role("button", name="Save this profile").click()
-        pg.wait_for_selector(".card:has-text('5 GB GPU (mine)')")
-        card = pg.locator(".card", has_text="5 GB GPU (mine)")
-        assert "Made here" in card.inner_text(), "the made profile is not marked as made here"
+        pg.wait_for_selector(".card:has-text('Made here')")
+        card = pg.locator(".card", has_text="Made here")
+        assert "5 GB GPU (mine)" in card.inner_text(), "the made profile never showed"
         assert "Untested" in card.inner_text(), "the made profile does not say it is untested"
         shot("58-hardware-profile", full=True)
         card.get_by_role("button", name="Use this profile").click()
-        pg.wait_for_selector(".card:has-text('5 GB GPU (mine)') >> text=In use")
+        pg.wait_for_selector(".card:has-text('Made here') >> text=In use")
         row = pg.locator(".hw-setup", has_text="Krea 2 Turbo")
         row.locator("input[type='checkbox']").check()
         pg.get_by_role("button", name="Download 1 setup").click()
