@@ -408,7 +408,10 @@ class Catalogs(unittest.TestCase):
         # wired name no row.
         for m in buildlist.spec()["milestones"]:
             if m not in counts:
-                self.assertNotIn(f"### {m}", rest, m)
+                # The heading carries its count ("### M11 (1)"), so the
+                # absence check must match that form: the bare "### M1"
+                # is a prefix of "### M11" and would false-fire on it.
+                self.assertNotIn(f"### {m} (", rest, m)
         finished = ([i["id"] for i in buildlist.spec()["items"] if i.get("status", "open") == "done"]
                     + [w["id"] for w in catalog.workflows() if catalog.workflow_file_state(w) != "missing"]
                     + [a for a, s in catalog.actions().items() if s.get("wired")])

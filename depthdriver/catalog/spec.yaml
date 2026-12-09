@@ -40,10 +40,10 @@ milestone_states:
   M8: done
   M9: planned
   M10: done
-  M11: in-progress
+  M11: planned
   M12: planned
-  M13: in-progress
-  M14: in-progress
+  M13: planned
+  M14: planned
 # Optional closing note for the roadmap: when present, dd build-list --roadmap
 # prints it as the "Initial Work Completed" section, after the milestone table.
 closing_note: >-
