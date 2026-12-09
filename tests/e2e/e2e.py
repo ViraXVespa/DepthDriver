@@ -2071,7 +2071,8 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         # this step's own seeded ledger: a run a person reviews leaves
         # the queue for the Reviewed pool; Skip sends a case to the
         # back of the queue without judging it, and the mode advances;
-        # the given / made sections are folds, open by default; and a
+        # the given / made areas are standing sections, not folds
+        # (issue #698); and a
         # failure the checks prove never queues for eyes at all — it
         # stands in the Reviewed pool on that proof. The env is swapped
         # and restored exactly as the VL review step above does it.
