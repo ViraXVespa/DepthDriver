@@ -4587,14 +4587,140 @@ class PinFastAPI(Pin):
     shell = "fastapi"
 
 
+class LivePush(unittest.TestCase):
+    """Serving migration slice 3 (#755): the FastAPI shell's websocket at
+    /api/studio/live pushes the live state — the jobs list, per-job views
+    and the smoke watcher's state — as it changes. Parity is the point:
+    every payload is Api's own read, so the state assembled from pushed
+    messages must equal what polling the API returns. The stdlib shell
+    has no websocket (the page keeps polling there — the rollback's
+    behaviour, whole), and the PIN gate closes the channel without the
+    cookie."""
+
+    def setUp(self):
+        self.root = fresh_game()
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                          simulate=True, pin="")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        cleanup(self.root)
+
+    def req(self, method, path, body=None, cookie=None):
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        headers = {"Content-Type": "application/json"}
+        if cookie:
+            headers["Cookie"] = cookie
+        c.request(method, path, json.dumps(body) if body is not None else None, headers)
+        r = c.getresponse()
+        data = r.read()
+        return r.status, json.loads(data) if data else {}
+
+    def connect(self, cookie=None):
+        from websockets.sync.client import connect as ws_connect
+        headers = {"Cookie": cookie} if cookie else None
+        return ws_connect(f"ws://127.0.0.1:{self.port}/api/studio/live",
+                          additional_headers=headers, open_timeout=10)
+
+    def test_snapshot_matches_the_polling_reads(self):
+        with self.connect() as ws:
+            snapshot = json.loads(ws.recv(timeout=10))
+        self.assertEqual(snapshot["type"], "snapshot")
+        _, jobs = self.req("GET", "/api/studio/jobs")
+        self.assertEqual(snapshot["jobs"], jobs["jobs"])
+        # Practice mode has no watcher; the pushed state is the API's read.
+        self.assertIsNone(snapshot["watcher"])
+
+    def test_pushed_job_views_reassemble_into_the_polling_view(self):
+        # Walk the sim hero's chain to the Body step, as the page would:
+        # finish Start, fill in Details, finish it — then a generate runs.
+        self.assertEqual(self.req("POST", "/api/studio/subjects/sim-hero/steps/start",
+                                  {"action": "finish"})[0], 200)
+        self.assertEqual(self.req("POST", "/api/studio/subjects/sim-hero/sections/details",
+                                  {"data": {"summary": "A hero for the live push test."}})[0], 200)
+        self.assertEqual(self.req("POST", "/api/studio/subjects/sim-hero/steps/details",
+                                  {"action": "finish"})[0], 200)
+        with self.connect() as ws:
+            self.assertEqual(json.loads(ws.recv(timeout=10))["type"], "snapshot")
+            status, started = self.req("POST", "/api/studio/jobs",
+                                       {"cmd": "generate", "subject": "sim-hero",
+                                        "step": "body", "args": {}})
+            self.assertEqual(status, 200)
+            jid = started["id"]
+            events, final, saw_list_change = [], None, False
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                msg = json.loads(ws.recv(timeout=10))
+                if msg["type"] == "jobs" and any(r["id"] == jid for r in msg["jobs"]):
+                    saw_list_change = True
+                if msg["type"] == "job" and msg["job"]["id"] == jid:
+                    events.extend(msg["job"]["events"])
+                    if msg["job"]["status"] not in ("queued", "running"):
+                        final = msg["job"]
+                        break
+            self.assertTrue(saw_list_change, "the jobs list change was never pushed")
+            self.assertIsNotNone(final, "the job's finished view was never pushed")
+            _, whole = self.req("GET", f"/api/studio/jobs/{jid}?since=0")
+            self.assertEqual(events, whole["events"])
+            for key in ("status", "result", "error", "stage", "pct", "last_seq"):
+                self.assertEqual(final[key], whole[key], key)
+
+    def test_the_pin_gate_closes_the_channel(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.server = make_fastapi_server(load_game(self.root), host="127.0.0.1", port=0,
+                                          simulate=True, pin="2468")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+        import websockets
+        with self.assertRaises(Exception) as caught:
+            with self.connect() as ws:
+                ws.recv(timeout=10)
+        closed = caught.exception
+        code = getattr(closed, "code", None) or getattr(getattr(closed, "response", None), "status_code", None)
+        self.assertEqual(code, 4401)
+        # With the login cookie, the channel opens and snapshots.
+        c = HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("POST", "/api/studio/login", json.dumps({"pin": "2468"}),
+                  {"Content-Type": "application/json"})
+        r = c.getresponse()
+        r.read()
+        jar = (r.getheader("Set-Cookie") or "").split(";")[0]
+        with self.connect(cookie=jar) as ws:
+            self.assertEqual(json.loads(ws.recv(timeout=10))["type"], "snapshot")
+
+    def test_the_stdlib_shell_has_no_channel(self):
+        import websockets
+        server = make_server(load_game(self.root), host="127.0.0.1", port=0,
+                             simulate=True, pin="")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            from websockets.sync.client import connect as ws_connect
+            # The stdlib handler answers the handshake with a plain HTTP
+            # 404 — the client fails the handshake, in whichever of its
+            # error shapes the 1.0 reply produces.
+            with self.assertRaises(websockets.WebSocketException):
+                ws_connect(f"ws://127.0.0.1:{server.server_address[1]}/api/studio/live",
+                           open_timeout=10)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
 class ShellParity(unittest.TestCase):
-    """Serving migration slices 1–2 (#713, #754): the FastAPI shell is a pure
+    """Serving migration slices 1–3 (#713, #754, #755): the FastAPI shell is a pure
     serving-layer substitution for the stdlib handler — one matrix of
     requests, both servers, identical answers (status, content type, body).
-    The single named divergence is the SPA fallback (#714): a path that is
+    The named divergences are two: the SPA fallback (#714) — a path that is
     nothing on disk gets the entry page from the FastAPI shell and the 404
-    page from the stdlib one; test_spa_fallback_is_the_one_divergence pins
-    exactly that and nothing else."""
+    page from the stdlib one — and the live-push capability (#755): info's
+    `live_push` is True from the FastAPI shell (which serves the websocket)
+    and False from the stdlib one (which has none, so the page polls).
+    test_spa_fallback_is_the_one_divergence and
+    test_live_push_capability_is_a_named_divergence pin exactly those."""
 
     def setUp(self):
         self.root = fresh_game()
@@ -4685,9 +4811,11 @@ class ShellParity(unittest.TestCase):
         for which, jar in enumerate(jars):
             status, _, data = self.req(which, "GET", "/api/studio/info", cookie=jar)
             self.assertEqual(status, 200)
-            self.assertEqual(json.loads(data)["game"], "Minigame")
-            answers.append((status, data))
-        self.assertEqual(answers[0], answers[1])  # the surface's answer, byte for byte
+            payload = json.loads(data)
+            self.assertEqual(payload["game"], "Minigame")
+            payload.pop("live_push")  # the named #755 divergence, pinned in ShellParity
+            answers.append((status, payload))
+        self.assertEqual(answers[0], answers[1])  # the surface's answer, byte for byte apart from the named divergence
 
     def test_api_and_file_routes_match(self):
         jars = self.login_jars()
@@ -4723,7 +4851,7 @@ class ShellParity(unittest.TestCase):
         first = json.loads(data)["subjects"][0]
         sid, stype = first["id"], first["type"]
         reads = [
-            "/api/studio/info", "/api/studio/comfy", "/api/studio/prompts",
+            "/api/studio/comfy", "/api/studio/prompts",
             "/api/studio/coverage", "/api/studio/subjects", "/api/studio/status",
             "/api/studio/scenarios", "/api/studio/scenarios/find?q=hero",
             "/api/studio/scenarios/nope", "/api/studio/build", "/api/studio/verify",
@@ -4821,6 +4949,20 @@ class ShellParity(unittest.TestCase):
             status, _, _ = self.req(0, "GET", path)
             self.assertEqual(status, 404, path)  # the stdlib shell keeps its 404 page
 
+    def test_live_push_capability_is_a_named_divergence(self):
+        """Slice 3 (#755): info's live_push is the FastAPI shell's word that
+        it serves the websocket — True there, False from the stdlib shell,
+        and the rest of the info answer identical between the shells."""
+        jars = self.login_jars()
+        infos = []
+        for which in (0, 1):
+            status, _, data = self.req(which, "GET", "/api/studio/info", cookie=jars[which])
+            self.assertEqual(status, 200)
+            infos.append(json.loads(data))
+        self.assertFalse(infos[0].pop("live_push"))
+        self.assertTrue(infos[1].pop("live_push"))
+        self.assertEqual(infos[0], infos[1])
+
     def test_no_pin_pair_matches(self):
         root = fresh_game()
         servers = []
@@ -4834,7 +4976,9 @@ class ShellParity(unittest.TestCase):
                 c = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
                 c.request("GET", "/api/studio/info")
                 r = c.getresponse()
-                answers.append((r.status, r.getheader("Content-Type"), r.read()))
+                payload = json.loads(r.read())
+                payload.pop("live_push")  # the named #755 divergence, pinned above
+                answers.append((r.status, r.getheader("Content-Type"), payload))
             self.assertEqual(answers[0], answers[1])
         finally:
             for server in servers:
