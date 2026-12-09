@@ -1709,6 +1709,23 @@ class LedgerCoverageTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "pass")
+
+    def test_coverage_with_cases_handed_in_never_derives(self):
+        """A caller that already holds the case definitions (the studio
+        backend, which derives once for several reads — issue #647) can
+        hand them in: the report is built from the handed-in list alone,
+        derivation is never called, and a case missing from the list
+        reads exactly as a case with no definition reads — missing."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {self.case.id: self._entry(self.case)}}
+        handed = [c for c in self.cases if c.id != "workflow:qwen-int8"]
+        with mock.patch.object(cases_mod, "derive_cases",
+                               side_effect=AssertionError("derived despite handed-in cases")):
+            cov = coverage_mod.coverage(doc, cases=handed)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        withheld = next(r for r in cov["workflows"] if r["id"] == "qwen-int8")
+        self.assertEqual(withheld["state"], "missing")
+        self.assertNotIn("workflow:qwen-int8", cov["cases"])
         model = next(m for m in cov["models"] if m["file"] == "flux-2-klein-base-4b-fp8.safetensors")
         self.assertEqual(model["state"], "pass")
         self.assertEqual(cov["cases"][self.case.id], "pass")
