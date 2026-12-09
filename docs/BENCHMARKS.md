@@ -129,6 +129,19 @@ prompt, negative, seed, size, workflow, settings — never reconstructed.
   (the Build page's picker is where marks are set) — the bench never
   writes a game's marks.
 
+## Sharing a batch (opt-in telemetry)
+
+If telemetry is on in your host file (`[telemetry] enabled = true`, off
+by default — [TELEMETRY.md](TELEMETRY.md)), a finished batch also spools
+one `bench_result` report per setup per task: the setup, the task, the
+seed set, the suite fingerprint and the scores, grouped by your
+hardware-class hash. The reports wait in the same readable spool as
+every other report (`dd telemetry preview` shows them verbatim before
+anything sends), so running `dd bench` with telemetry on is the whole
+contribution — no issue or PR needed to share the numbers. The kept
+pictures and the batch's requests never leave the machine; only the
+scores do.
+
 ## The studio page
 
 The studio's **Benchmarks** page (in the console row next to Smoke) shows

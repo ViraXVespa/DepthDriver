@@ -200,6 +200,73 @@ class TelemetryCase(unittest.TestCase):
         self.assertEqual(telemetry.pending(host), [])
 
 
+def _fake_batch() -> dict:
+    """A stored batch's shape, built by hand — no model run behind it."""
+    picture = {"runs": 3, "judged": 3, "passed": 3, "accuracy": 1.0,
+               "median_seconds": 12.5, "peak_vram_mib": 9011,
+               "consistency": {"off_palette_worst": 0.02, "accent_retention": 0.9}}
+    return {"id": "bench-x", "at": "2026-12-08T00:00:00-06:00",
+            "fingerprint": "fp123", "seeds": [101, 202, 303],
+            "setups": {"klein-base-4b": {
+                "make": {"runs": [], "scores": dict(picture)},
+                "style": {"runs": [], "scores": {**picture, "adherence": 0.99}},
+                "tune": {"runs": [], "scores": {"status": "pass", "turns": 1, "limit": 4}}}}}
+
+
+class BenchResultCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = TemporaryDirectory()
+        self.folder = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_one_event_per_setup_per_task_with_the_scores(self) -> None:
+        host = _host(self.folder, enabled=True)
+        count = telemetry.report_bench_batch(_fake_batch(), client=_Client(), host=host)
+        self.assertEqual(count, 3)
+        bodies = telemetry.pending(host)
+        self.assertEqual([b["event"] for b in bodies], ["bench_result"] * 3)
+        by_task = {b["props"]["task"]: b["props"] for b in bodies}
+        make = by_task["make"]
+        self.assertEqual(make["setup"], "klein-base-4b")
+        self.assertEqual(make["seeds"], [101, 202, 303])
+        self.assertEqual(make["fingerprint"], "fp123")
+        self.assertEqual(make["accuracy"], 1.0)
+        self.assertEqual(make["median_seconds"], 12.5)
+        self.assertEqual(make["peak_vram_mib"], 9011)
+        self.assertEqual(make["consistency_off_palette_worst"], 0.02)
+        self.assertEqual(make["consistency_accent_retention"], 0.9)
+        self.assertNotIn("adherence", make)
+        self.assertIn("hw", make)
+        self.assertEqual(by_task["style"]["adherence"], 0.99)
+        tune = by_task["tune"]
+        self.assertEqual(tune["tune_status"], "pass")
+        self.assertEqual(tune["tune_turns"], 1)
+        self.assertEqual(tune["tune_limit"], 4)
+        self.assertNotIn("accuracy", tune)
+        # Anonymity: nothing but numbers and ids — no prompts, pictures,
+        # paths or game content anywhere in a report.
+        for body in bodies:
+            for key in body["props"]:
+                self.assertNotIn(key, ("prompt", "negative", "path", "file", "request"))
+
+    def test_a_stopped_tune_reports_its_stop_word_not_turns(self) -> None:
+        host = _host(self.folder, enabled=True)
+        batch = _fake_batch()
+        batch["setups"]["klein-base-4b"]["tune"]["scores"] = {"status": "limit", "turns": None, "limit": 4}
+        telemetry.report_bench_batch(batch, client=_Client(), host=host)
+        tune = next(b["props"] for b in telemetry.pending(host) if b["props"]["task"] == "tune")
+        self.assertEqual(tune["tune_status"], "limit")
+        self.assertNotIn("tune_turns", tune)
+
+    def test_nothing_spools_when_off(self) -> None:
+        host = _host(self.folder, enabled=False)
+        self.assertEqual(telemetry.report_bench_batch(_fake_batch(), client=_Client(), host=host), 0)
+        self.assertEqual(telemetry.pending(host), [])
+        self.assertFalse(telemetry.spool_path(host).exists())
+
+
 class TelemetryCliCase(unittest.TestCase):
     def test_status_preview_clear_through_the_cli(self) -> None:
         from depthdriver.cli.main import cmd_telemetry
