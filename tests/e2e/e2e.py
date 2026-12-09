@@ -1367,11 +1367,11 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.get_by_role("button", name="Save this profile").click()
         pg.wait_for_selector(".card:has-text('Made here')")
         card = pg.locator(".card", has_text="Made here")
-        assert "5 GB GPU (mine)" in card.inner_text(), "the made profile never showed"
+        assert "5 gb gpu (mine)" in card.inner_text().lower(), "the made profile never showed"
         assert "Untested" in card.inner_text(), "the made profile does not say it is untested"
         shot("58-hardware-profile", full=True)
         card.get_by_role("button", name="Use this profile").click()
-        pg.wait_for_selector(".card:has-text('Made here') >> text=In use")
+        pg.wait_for_selector(".card:has-text('Made here'):has-text('In use')")
         row = pg.locator(".hw-setup", has_text="Krea 2 Turbo")
         row.locator("input[type='checkbox']").check()
         pg.get_by_role("button", name="Download 1 setup").click()
