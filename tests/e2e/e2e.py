@@ -419,16 +419,25 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     broken_note = "Hands come out melted."
 
     def did_that_work():
-        last = r.api("/jobs")[1]["jobs"][0]
+        # Its own subject: this step judges the run's pictures by API,
+        # and the main subject's pictures must stay pending for the
+        # browser review step below.
+        asid = "ask-first-hero"
+        st, out = r.api("/subjects", {"type": deep, "name": "Ask First Hero", "id": asid})
+        assert st == 200, out
+        r.walk_to(asid, pic_step["id"])
+        if pic_step["fields"]:
+            r.fill(asid, pic_step["id"])
+        last = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert last["ask"], last
         go(f"/job/{last['id']}")
         # §7.13: the question waits until the run's pictures are judged —
         # the handover names what is still waiting, and no card is there.
         pg.wait_for_selector("text=waiting for your verdict")
         assert not pg.locator(".ask-card").count(), "asked before the pictures were judged"
-        for s in r.subj(sid)["stills"]:
+        for s in r.subj(asid)["stills"]:
             if s.get("step") == pic_step["id"] and s["state"] == "pending":
-                r.api(f"/subjects/{sid}/stills", {"path": s["path"], "state": "approved"})
+                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
         go(f"/job/{last['id']}")
         pg.wait_for_selector("text=every picture from this run has your verdict")
         pg.wait_for_selector(".ask-card:has-text('Did that work?')")
@@ -450,12 +459,19 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
     r.step("after a run the job page asks \"Did that work?\"; Broken with a note goes to the Build list", did_that_work)
 
     def did_that_work_model_off():
-        job = r.job(sid, "generate", pic_step["id"], {"count": 1})
+        # Its own subject too, for the same reason as did_that_work.
+        asid = "ask-model-off-hero"
+        st, out = r.api("/subjects", {"type": deep, "name": "Ask Model Off Hero", "id": asid})
+        assert st == 200, out
+        r.walk_to(asid, pic_step["id"])
+        if pic_step["fields"]:
+            r.fill(asid, pic_step["id"])
+        job = r.job(asid, "generate", pic_step["id"], {"count": 1})
         assert job["ask"], job
         # Judge the run's picture first (§7.13): only then is it asked.
-        for s in r.subj(sid)["stills"]:
+        for s in r.subj(asid)["stills"]:
             if s.get("step") == pic_step["id"] and s["state"] == "pending":
-                r.api(f"/subjects/{sid}/stills", {"path": s["path"], "state": "approved"})
+                r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
         go(f"/job/{job['id']}")
         pg.wait_for_selector(".ask-card:has-text('Did that work?')")
         pg.wait_for_selector(".ask-card label.check:has-text('Mark the model too')")
@@ -730,6 +746,10 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
                 r.api(f"/subjects/{asid}/stills", {"path": s["path"], "state": "approved"})
         go(f"/job/{job['id']}")
         pg.wait_for_selector(".ask-card:has-text('Did that work?')")
+        # Answer for the action only: the workflow's Broken mark from
+        # the did-that-work step is the Build page's fixture later, and
+        # this step's claim is about the action's mark.
+        pg.locator(".ask-card label.check input[type=checkbox]").uncheck()
         pg.click(".ask-card button.good:has-text('It worked')")
         pg.wait_for_selector("text=You said")
         key = f"{ask_type}/{ask_step['id']}/generate"
@@ -1421,19 +1441,23 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pics, "no pending picture on the step"
         pic = pics[0]["path"]
         job = r.job(asid, "review", pic_step["id"], {"image": pic, "role": "isolated"})
-        assert job["status"] == "done", job
+        # A failing verdict still writes the review — that is the
+        # interesting case here (the checker_miss step's rule).
+        assert job["result"].get("review"), job
         # The job page hands the picture over unjudged, and does not ask yet.
         go(f"/job/{job['id']}")
         pg.wait_for_selector("text=waiting for your verdict")
         assert not pg.locator(".ask-card").count(), "asked before the picture was judged"
-        # The picture screen shows the picture and its traits, and offers the miss.
+        # The picture screen offers the miss; the sheet it opens lists
+        # the checklist traits in plain words (the screen's own check
+        # card names only the traits that failed, by design).
         go(f"/s/{asid}/step/{pic_step['id']}/pic?path={urllib.parse.quote(pic, safe='')}")
         pg.wait_for_selector("button:has-text('The checker missed this')")
-        assert "Exactly one subject" in pg.inner_text("#view"), "the picture screen did not show the checklist traits in plain words"
-        assert "one_thing" not in pg.inner_text("#view"), "the picture screen still shows a raw checklist id"
         shot("46-ask-miss-sheet", full=True)
         pg.click("button:has-text('The checker missed this')")
         pg.wait_for_selector("#sheet:has-text('The checker missed this')")
+        assert "Exactly one subject" in pg.inner_text("#sheet"), "the miss sheet did not offer the checklist traits in plain words"
+        assert "one_thing" not in pg.inner_text("#sheet"), "the miss sheet still shows a raw checklist id"
         pg.click("#sheet button:has-text('Exactly one subject')")
         pg.fill("#sheet textarea", "the arms are bent, not straight out")
         pg.click("#sheet button:has-text('Flag the miss')")
