@@ -349,6 +349,20 @@ class Studio(RefsBase):
         self.assertEqual(payload["refs"]["pool"], [])
         self.assertIsNone(payload["refs"]["sample"])
 
+    def test_practice_mode_display_paths_point_at_the_simulated_folder(self):
+        import base64
+
+        from depthdriver.studio.sim import SimBackend
+        sim = SimBackend(self.game)
+        sim.store.create("hero", "Hero", "hero")
+        payload = sim.refs_add_upload("hero", {"filename": "sheet.png",
+                                               "data": base64.b64encode(PIC).decode(),
+                                               "family": "identity", "slot": "front"})
+        entry = payload["refs"]["families"][0]["slots"][0]["entries"][0]
+        self.assertTrue(entry["exists"])
+        self.assertIn("_sim", entry["file"])
+        self.assertTrue((self.root / entry["file"]).is_file())
+
     def test_the_routes_answer(self):
         import base64
 
