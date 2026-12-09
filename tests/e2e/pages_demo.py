@@ -372,7 +372,7 @@ def main() -> int:
 
             def verify() -> None:
                 go("/#/verify")
-                pg.get_by_text("checked", exact=False).first.wait_for()
+                pg.get_by_text(re.compile(r"\d+ of \d+ marked")).first.wait_for()
                 before = pg.locator("#view").inner_text()
                 pg.get_by_role("button", name="It works").first.click()
                 pg.wait_for_timeout(1000)
