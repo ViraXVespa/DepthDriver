@@ -5642,6 +5642,7 @@
       }
     },
     "game": "Minigame",
+    "live_push": false,
     "me": null,
     "profile": {
       "about": "The machine DepthDriver is built on. One model family on the GPU at a time, text encoders on the CPU.",

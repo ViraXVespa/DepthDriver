@@ -4711,13 +4711,16 @@ class LivePush(unittest.TestCase):
 
 
 class ShellParity(unittest.TestCase):
-    """Serving migration slices 1–2 (#713, #754): the FastAPI shell is a pure
+    """Serving migration slices 1–3 (#713, #754, #755): the FastAPI shell is a pure
     serving-layer substitution for the stdlib handler — one matrix of
     requests, both servers, identical answers (status, content type, body).
-    The single named divergence is the SPA fallback (#714): a path that is
+    The named divergences are two: the SPA fallback (#714) — a path that is
     nothing on disk gets the entry page from the FastAPI shell and the 404
-    page from the stdlib one; test_spa_fallback_is_the_one_divergence pins
-    exactly that and nothing else."""
+    page from the stdlib one — and the live-push capability (#755): info's
+    `live_push` is True from the FastAPI shell (which serves the websocket)
+    and False from the stdlib one (which has none, so the page polls).
+    test_spa_fallback_is_the_one_divergence and
+    test_live_push_capability_is_a_named_divergence pin exactly those."""
 
     def setUp(self):
         self.root = fresh_game()
@@ -4808,9 +4811,11 @@ class ShellParity(unittest.TestCase):
         for which, jar in enumerate(jars):
             status, _, data = self.req(which, "GET", "/api/studio/info", cookie=jar)
             self.assertEqual(status, 200)
-            self.assertEqual(json.loads(data)["game"], "Minigame")
-            answers.append((status, data))
-        self.assertEqual(answers[0], answers[1])  # the surface's answer, byte for byte
+            payload = json.loads(data)
+            self.assertEqual(payload["game"], "Minigame")
+            payload.pop("live_push")  # the named #755 divergence, pinned in ShellParity
+            answers.append((status, payload))
+        self.assertEqual(answers[0], answers[1])  # the surface's answer, byte for byte apart from the named divergence
 
     def test_api_and_file_routes_match(self):
         jars = self.login_jars()
@@ -4846,7 +4851,7 @@ class ShellParity(unittest.TestCase):
         first = json.loads(data)["subjects"][0]
         sid, stype = first["id"], first["type"]
         reads = [
-            "/api/studio/info", "/api/studio/comfy", "/api/studio/prompts",
+            "/api/studio/comfy", "/api/studio/prompts",
             "/api/studio/coverage", "/api/studio/subjects", "/api/studio/status",
             "/api/studio/scenarios", "/api/studio/scenarios/find?q=hero",
             "/api/studio/scenarios/nope", "/api/studio/build", "/api/studio/verify",
@@ -4944,6 +4949,20 @@ class ShellParity(unittest.TestCase):
             status, _, _ = self.req(0, "GET", path)
             self.assertEqual(status, 404, path)  # the stdlib shell keeps its 404 page
 
+    def test_live_push_capability_is_a_named_divergence(self):
+        """Slice 3 (#755): info's live_push is the FastAPI shell's word that
+        it serves the websocket — True there, False from the stdlib shell,
+        and the rest of the info answer identical between the shells."""
+        jars = self.login_jars()
+        infos = []
+        for which in (0, 1):
+            status, _, data = self.req(which, "GET", "/api/studio/info", cookie=jars[which])
+            self.assertEqual(status, 200)
+            infos.append(json.loads(data))
+        self.assertFalse(infos[0].pop("live_push"))
+        self.assertTrue(infos[1].pop("live_push"))
+        self.assertEqual(infos[0], infos[1])
+
     def test_no_pin_pair_matches(self):
         root = fresh_game()
         servers = []
@@ -4957,7 +4976,9 @@ class ShellParity(unittest.TestCase):
                 c = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
                 c.request("GET", "/api/studio/info")
                 r = c.getresponse()
-                answers.append((r.status, r.getheader("Content-Type"), r.read()))
+                payload = json.loads(r.read())
+                payload.pop("live_push")  # the named #755 divergence, pinned above
+                answers.append((r.status, r.getheader("Content-Type"), payload))
             self.assertEqual(answers[0], answers[1])
         finally:
             for server in servers:

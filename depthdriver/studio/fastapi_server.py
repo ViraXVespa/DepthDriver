@@ -25,6 +25,10 @@ gradually behind the existing API contract:
   every payload produced by Api's own reads, so the pushed state is the
   polling state. This shell's only: the stdlib handler has no websocket,
   and the page keeps polling there (and whenever the socket is down).
+  The one answer that differs by shell is info's `live_push` capability
+  word (True here, False there — the page attempts the socket only where
+  it is offered, so a shell without the channel is never asked noisily);
+  ShellParity pins it as a named divergence beside the SPA fallback.
 - Byte-compatibility is deliberate, not aspirational: files are read whole
   and sent as one response, exactly like the stdlib handler — no range or
   streaming yet. Those are later slices' unlocks, landed on purpose, not
@@ -401,6 +405,7 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     pin = str(pin or "")
     token = hashlib.sha256((pin + secrets.token_hex(16)).encode()).hexdigest() if pin else ""
     api: Api = make_api(game, simulate)
+    api.live_push = True  # this shell serves /api/studio/live (#755); info says so
 
     # No docs/openapi routes: /docs is a static path here, and the stdlib
     # server 404s it. The shell must not invent pages the old one never had.

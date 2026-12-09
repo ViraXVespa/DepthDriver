@@ -136,7 +136,13 @@ class Api:
 
     def info(self, q: dict, body: dict) -> dict:
         busy = self.jobs.busy_gpu()
-        return {**self.b.info(), "busy": busy.row() if busy else None}
+        # live_push: the serving shell's capability, not the game's — the
+        # FastAPI shell sets the attribute when it builds its Api (#755);
+        # the stdlib shell never does, so its info answers False and the
+        # page keeps polling there. A named divergence between the shells,
+        # pinned in ShellParity beside the SPA fallback.
+        return {**self.b.info(), "busy": busy.row() if busy else None,
+                "live_push": bool(getattr(self, "live_push", False))}
 
     def watcher(self) -> dict | None:
         """The smoke watcher's live state (what it is running or reviewing
