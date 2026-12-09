@@ -38,10 +38,14 @@ OUTPUT_DIR = Path(os.environ.get(
     "COMFY_OUTPUT_DIR",
     r"C:\Users\Vira\AppData\Local\Comfy-Desktop\ComfyUI-Shared\output"))
 
+# The loader type is "stable_diffusion" for every file: this ComfyUI
+# build's CLIPLoader type enum has no gemma4/qwen entry at all (probed
+# via /object_info) — the shipped qwen3-vl graph loads its file under
+# that type and the build detects the encoder from the file itself.
 MODELS = {
     "incumbent": ("qwen3vl_8b_int8_convrot.safetensors", "stable_diffusion"),
-    "gemma4": ("gemma4_12b_int8_convrot.safetensors", "gemma4"),
-    "qwen35": ("qwen3.5_9b_int8_convrot.safetensors", "qwen3.5"),
+    "gemma4": ("gemma4_12b_int8_convrot.safetensors", "stable_diffusion"),
+    "qwen35": ("qwen3.5_9b_int8_convrot.safetensors", "stable_diffusion"),
 }
 
 

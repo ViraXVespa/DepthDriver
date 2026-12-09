@@ -114,24 +114,25 @@ def main() -> int:
     all_cases = {c.id: c for c in cases_mod.derive_cases()}
 
     wanted = ["workflow:hunyuan-2.1", "workflow:hi3d-int8"]
-    fail_case = None
+    fail_candidates = []
     for cid, case in all_cases.items():
         if case.judge != "mesh":
             continue
         entry = (doc.get("cases") or {}).get(cid)
         if entry and entry.get("verdict") == "fail":
-            if cid == "action:body@boss/model":
-                fail_case = cid
-                break
-            fail_case = fail_case or cid
-    if fail_case:
-        wanted.append(fail_case)
+            fail_candidates.append(cid)
+    fail_candidates.sort(key=lambda c: (c != "action:body@boss/model", c))
+    print("machine-fail mesh cases:", fail_candidates, flush=True)
+    wanted += fail_candidates
     print("test set:", wanted, flush=True)
 
     out_root = HOME / "assets"
     sheets_root = HOME / "sheets"
     manifest: list[dict] = []
+    fail_built = False
     for cid in wanted:
+        if cid in fail_candidates and fail_built:
+            continue
         case = all_cases[cid]
         entry = (doc.get("cases") or {}).get(cid)
         if entry is None:
@@ -194,6 +195,8 @@ def main() -> int:
                 "measures": entry.get("measures"),
             })
             print("built", cid, rep, picture, flush=True)
+            if cid in fail_candidates:
+                fail_built = True
     (HOME / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     print("manifest rows:", len(manifest), flush=True)
     return 0
