@@ -298,5 +298,73 @@ class Mcp(RefsBase):
         self.assertEqual(doc["refs"]["pool"], [])
 
 
+class Studio(RefsBase):
+    def backend(self):
+        from depthdriver.studio.backend import Backend
+        return Backend(self.game)
+
+    def test_the_subject_payload_carries_the_tree(self):
+        payload = self.backend().show("hero")
+        self.assertEqual([f["id"] for f in payload["refs"]["families"]], ["identity", "detail"])
+        self.assertEqual(payload["refs"]["counts"]["pool"], 0)
+
+    def test_an_upload_joins_the_pool_placed_and_the_scratch_is_gone(self):
+        import base64
+
+        b = self.backend()
+        body = {"filename": "sheet.png", "data": base64.b64encode(PIC).decode(),
+                "family": "identity", "slot": "front"}
+        payload = b.refs_add_upload("hero", body)
+        identity = payload["refs"]["families"][0]
+        front = identity["slots"][0]
+        self.assertEqual(front["state"], "filled")
+        entry = front["entries"][0]
+        self.assertEqual(entry["source"], "provided")
+        self.assertTrue(entry["file"].endswith("subjects/hero/hero/pool/sheet.png"))
+        self.assertFalse((b.wip() / "ref-upload" / "hero" / "sheet.png").exists())
+
+    def test_a_kept_picture_is_offered_and_joins_where_it_sits(self):
+        folder = self.game.content / "subjects" / "hero" / "hero"
+        folder.mkdir(parents=True)
+        (folder / "face.png").write_bytes(PIC)
+        b = self.backend()
+        payload = b.show("hero")
+        self.assertEqual([a["name"] for a in payload["refs"]["addable"]], ["face.png"])
+        payload = b.refs_add_kept("hero", {"path": payload["refs"]["addable"][0]["path"]})
+        self.assertEqual(payload["refs"]["pool"][0]["source"], "kept")
+        self.assertEqual(payload["refs"]["addable"], [])
+
+    def test_seed_place_remove_through_the_backend(self):
+        import base64
+
+        b = self.backend()
+        b.refs_add_upload("hero", {"filename": "sheet.png",
+                                   "data": base64.b64encode(PIC).decode()})
+        payload = b.refs_seed("hero", {"name": "sheet.png"})
+        self.assertEqual(payload["refs"]["sample"], "subjects/hero/hero/pool/sheet.png")
+        payload = b.refs_place("hero", {"name": "sheet.png"})
+        self.assertEqual(payload["refs"]["loose"][0]["path"],
+                         "subjects/hero/hero/pool/sheet.png")
+        payload = b.refs_remove("hero", {"name": "sheet.png"})
+        self.assertEqual(payload["refs"]["pool"], [])
+        self.assertIsNone(payload["refs"]["sample"])
+
+    def test_the_routes_answer(self):
+        import base64
+
+        from depthdriver.studio.server import make_api
+        api = make_api(self.game, False)
+        status, payload = api.handle("POST", "/api/studio/subjects/hero/refs/upload",
+                                     {"filename": "sheet.png",
+                                      "data": base64.b64encode(PIC).decode(),
+                                      "family": "identity", "slot": "front"})
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(payload["refs"]["counts"]["filled"], 1)
+        status, payload = api.handle("POST", "/api/studio/subjects/hero/refs/place",
+                                     {"name": "sheet.png", "family": "expressions", "slot": "happy"})
+        self.assertEqual(status, 400)
+        self.assertIn("does not plan for a hero", payload["error"])
+
+
 if __name__ == "__main__":
     unittest.main()

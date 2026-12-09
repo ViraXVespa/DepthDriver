@@ -367,6 +367,142 @@ function door(sid, id, summary, ...children) {
   return el;
 }
 
+// ---- references: the pool against the plan -----------------------------------------
+// The pool is the pictures a subject owns as references; the plan — families
+// of named slots — is worked out from the subject's type, never stored. This
+// door is the pool worked by hand: set a pool up, see the plan, seed it from
+// a sample, place pictures. What a run is fed (picks, Situations, generated
+// fills) is later work; nothing here promises it. Names shown are the
+// pictures' own names in plain words — the file names themselves stay in the
+// record door, where machine text belongs.
+
+const REF_SOURCE_WORD = { provided: "Provided by you", generated: "Made by DepthDriver", kept: "One of its own pictures" };
+const refName = (entry) => human(String(entry.name || "picture").replace(/\.[a-z0-9]+$/i, ""));
+
+async function refPost(sid, tail, body, okWord) {
+  const r = await post(`/subjects/${sid}/refs/${tail}`, body);
+  if (!r.ok) return showError(r);
+  if (okWord) toast(okWord);
+  refresh();
+}
+
+function refPlaceSheet(sid, data, entry) {
+  const rows = [];
+  for (const fam of data.refs.families) {
+    for (const slot of fam.slots) {
+      const here = entry.family === fam.id && entry.slot === slot.id;
+      rows.push(h("button", { class: "btn full" + (here ? " primary" : ""),
+        onclick: async () => { closeSheet(); await refPost(sid, "place", { name: entry.path, family: fam.id, slot: slot.id }, `Now in ${fam.label} — ${slot.label}`); } },
+        `${fam.label} — ${slot.label}${here ? " (where it is)" : ""}`));
+    }
+  }
+  rows.push(h("button", { class: "btn full" + (!entry.family ? " primary" : ""),
+    onclick: async () => { closeSheet(); await refPost(sid, "place", { name: entry.path }, "Back in the loose pool"); } },
+    "Loose pool — placed nowhere"));
+  openSheet(
+    h("h2", {}, `Where should ${refName(entry)} sit?`),
+    h("p", { class: "muted" }, "A slot says what a picture is for. The pool holds it either way."),
+    h("div", { class: "list" }, ...rows),
+    h("button", { class: "btn ghost full", onclick: closeSheet }, "Not now"));
+}
+
+function refAddSheet(sid, data, target) {
+  const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp" });
+  const err = h("div");
+  const finish = async (r) => {
+    if (!r.ok) return err.replaceChildren(errorBox(r.data));
+    closeSheet(); toast("Added to the pool"); refresh();
+  };
+  const upload = async () => {
+    const f = file.files[0];
+    if (!f) return toast("Pick a picture");
+    const b64 = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(f); });
+    const body = { filename: f.name, data: b64 };
+    if (target) { body.family = target.family; body.slot = target.slot; }
+    await finish(await post(`/subjects/${sid}/refs/upload`, body));
+  };
+  const kids = [
+    h("h2", {}, target ? `Add a picture — ${target.label}` : "Add a picture"),
+    h("p", { class: "muted" }, target
+      ? "It lands in this slot. The picture is copied into the subject's own folder, so it stays with the game."
+      : "It lands in the loose pool — place it afterwards to say what it is for. The picture is copied into the subject's own folder, so it stays with the game."),
+    file, err,
+    h("button", { class: "btn primary full", onclick: upload }, "Add it"),
+  ];
+  const addable = data.refs.addable || [];
+  if (addable.length) {
+    kids.push(h("b", {}, "Or one this subject already has"));
+    for (const a of addable) {
+      kids.push(h("button", { class: "btn full", onclick: async () => {
+        const body = { path: a.path };
+        if (target) { body.family = target.family; body.slot = target.slot; }
+        await finish(await post(`/subjects/${sid}/refs/kept`, body));
+      } }, human(a.name.replace(/\.[a-z0-9]+$/i, ""))));
+    }
+  }
+  kids.push(h("button", { class: "btn ghost full", onclick: closeSheet }, "Not now"));
+  openSheet(...kids);
+}
+
+function refEntryRow(sid, data, entry) {
+  const isSample = data.refs.sample === entry.path;
+  const kids = [
+    entry.file ? h("img", { class: "ref-thumb", src: fileUrl(entry.file), alt: "", loading: "lazy" })
+      : h("div", { class: "ref-thumb ref-gone" }, "Gone"),
+    h("div", { class: "grow" },
+      h("b", {}, refName(entry)),
+      h("div", { class: "small muted" }, entry.exists
+        ? (REF_SOURCE_WORD[entry.source] || "Provided by you")
+        : "The file is not there — take it out, or put it back"),
+      isSample ? h("span", { class: "chip" }, "Sample source") : null),
+    h("button", { class: "btn ghost small-btn", onclick: () => refPlaceSheet(sid, data, entry) }, entry.family ? "Move" : "Place"),
+  ];
+  if (!isSample) kids.push(h("button", { class: "btn ghost small-btn",
+    onclick: () => refPost(sid, "seed", { name: entry.path }, "Sample source set") }, "Make sample"));
+  kids.push(h("button", { class: "btn ghost small-btn",
+    onclick: () => refPost(sid, "remove", { name: entry.path }, "Taken out of the pool") }, "Take out"));
+  return h("div", { class: "row ref-row" }, ...kids);
+}
+
+function refsDoor(data) {
+  const doc = data.subject;
+  const sid = doc.id;
+  const refs = data.refs || { families: [], loose: [], pool: [], counts: { pool: 0, gaps: 0 } };
+  const c = refs.counts || { pool: 0, gaps: 0 };
+  const summary = c.pool
+    ? `References — ${c.pool} in the pool${c.gaps ? `, ${c.gaps} gap${c.gaps === 1 ? "" : "s"}` : ""}`
+    : "References — none yet";
+  const sampleEntry = (refs.pool || []).find((e) => e.path === refs.sample);
+  const kids = [
+    h("p", { class: "small muted" }, "The pictures that keep this subject looking like itself when new work is made from them. The plan below is worked out from the kind of subject this is — fill the gaps first; the rest is there when it is wanted."),
+    sampleEntry ? h("p", {}, h("b", {}, "Sample source: "), `${refName(sampleEntry)} — new fills will be made from it.`) : null,
+  ];
+  for (const fam of refs.families || []) {
+    kids.push(h("b", {}, fam.label));
+    if (fam.about) kids.push(h("p", { class: "small muted" }, fam.about));
+    for (const slot of fam.slots) {
+      if (slot.state === "filled") {
+        kids.push(h("p", { class: "small ref-slot" }, h("b", {}, slot.label)));
+        kids.push(...slot.entries.map((e) => refEntryRow(sid, data, e)));
+      } else {
+        kids.push(h("div", { class: "row ref-row" },
+          h("div", { class: "grow" }, h("b", {}, slot.label),
+            h("div", { class: "small muted" }, slot.state === "gap"
+              ? "Gap — nothing here yet, and the plan wants one"
+              : "Proposed — the plan offers this slot; nothing is owed")),
+          h("button", { class: "btn small-btn", onclick: () => refAddSheet(sid, data, { family: fam.id, slot: slot.id, label: `${fam.label} — ${slot.label}` }) }, "Add a picture")));
+      }
+    }
+  }
+  if ((refs.loose || []).length) {
+    kids.push(h("b", {}, "In the pool, placed nowhere"));
+    kids.push(h("p", { class: "small muted" }, "Place a picture to say what it is for, or leave it loose — the pool holds it either way."));
+    kids.push(...refs.loose.map((e) => refEntryRow(sid, data, e)));
+  }
+  kids.push(h("button", { class: "btn full", onclick: () => refAddSheet(sid, data, null) }, "Add a picture"));
+  return door(sid, "refs", summary, ...kids);
+}
+
 // The current step, expanded in place at the top of the subject page
 // (§7.2): its waiting pictures and its primary action. The current step
 // IS the top of the page — there is no separate Continue button. Start
@@ -474,6 +610,7 @@ export async function subject({ params }) {
     door(sid, "links", links.length ? `Links — ${links.length} connected` : "Links — nothing connected yet",
       links.length ? h("div", { class: "row" }, links.map(linkChip)) : h("p", { class: "muted" }, "Nothing yet."),
       linkForm),
+    refsDoor(data),
     door(sid, "record", "The record", techRows([["id", doc.id], ["type", doc.type], ["file", `${app.info.store_root}/${doc.type}/${doc.id}.json`],
       ...(doc.scenario ? [["from scenario", data.scenario_label ? `${data.scenario_label} (${doc.scenario})` : doc.scenario]] : []), ["sent to the game", doc.exported_at ? when(doc.exported_at) : "never"], ["redo flags", doc.dirty.hard.length ? doc.dirty.hard.map((r) => human(r)).join(", ") : "none"], ["look flags", doc.dirty.soft.map((f) => `${f.source}:${f.reason}`)]])));
   return { title: doc.name, node, back: `#/type/${doc.type}`, tab: "home" };

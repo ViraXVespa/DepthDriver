@@ -9028,6 +9028,111 @@
         }
       ],
       "overrides": {},
+      "refs": {
+        "addable": [],
+        "counts": {
+          "filled": 0,
+          "gaps": 2,
+          "pool": 0,
+          "proposed": 7
+        },
+        "families": [
+          {
+            "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
+            "id": "identity",
+            "label": "Identity",
+            "slots": [
+              {
+                "core": true,
+                "entries": [],
+                "id": "front",
+                "label": "Front",
+                "state": "gap",
+                "words": "seen from the front, facing forward"
+              },
+              {
+                "core": true,
+                "entries": [],
+                "id": "side",
+                "label": "Side",
+                "state": "gap",
+                "words": "seen from the side, in profile"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "back",
+                "label": "Back",
+                "state": "proposed",
+                "words": "seen from behind"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "three-quarter",
+                "label": "Three-quarter",
+                "state": "proposed",
+                "words": "seen from a three-quarter angle"
+              }
+            ]
+          },
+          {
+            "about": "Close pictures of the parts generation gets wrong at a distance \u2014 what edit and piece work is fed from.",
+            "id": "detail",
+            "label": "Detail",
+            "slots": [
+              {
+                "core": false,
+                "entries": [],
+                "id": "face",
+                "label": "Face close",
+                "state": "proposed",
+                "words": "a close view of the face"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "hands",
+                "label": "Hands",
+                "state": "proposed",
+                "words": "a close view of the hands"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "signature",
+                "label": "Signature item",
+                "state": "proposed",
+                "words": "a close view of the signature item"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "material",
+                "label": "Material",
+                "state": "proposed",
+                "words": "a close view of the material and surface"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "marking",
+                "label": "Marking",
+                "state": "proposed",
+                "words": "a close view of the marking that must survive"
+              }
+            ]
+          }
+        ],
+        "loose": [],
+        "pool": [],
+        "sample": null,
+        "subject": {
+          "id": "sim-coin",
+          "name": "Sim Coin",
+          "type": "coin"
+        }
+      },
       "relations": [],
       "reviews": [],
       "scenario_label": "",
@@ -9358,6 +9463,12 @@
         "prompts": {
           "detail": "",
           "steps": {}
+        },
+        "refs": {
+          "pool": [],
+          "ref_rules": [],
+          "sample": null,
+          "slots": []
         },
         "review": {},
         "schema": "dd.subject/1",
@@ -10029,6 +10140,111 @@
         }
       ],
       "overrides": {},
+      "refs": {
+        "addable": [],
+        "counts": {
+          "filled": 0,
+          "gaps": 2,
+          "pool": 0,
+          "proposed": 7
+        },
+        "families": [
+          {
+            "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
+            "id": "identity",
+            "label": "Identity",
+            "slots": [
+              {
+                "core": true,
+                "entries": [],
+                "id": "front",
+                "label": "Front",
+                "state": "gap",
+                "words": "seen from the front, facing forward"
+              },
+              {
+                "core": true,
+                "entries": [],
+                "id": "side",
+                "label": "Side",
+                "state": "gap",
+                "words": "seen from the side, in profile"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "back",
+                "label": "Back",
+                "state": "proposed",
+                "words": "seen from behind"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "three-quarter",
+                "label": "Three-quarter",
+                "state": "proposed",
+                "words": "seen from a three-quarter angle"
+              }
+            ]
+          },
+          {
+            "about": "Close pictures of the parts generation gets wrong at a distance \u2014 what edit and piece work is fed from.",
+            "id": "detail",
+            "label": "Detail",
+            "slots": [
+              {
+                "core": false,
+                "entries": [],
+                "id": "face",
+                "label": "Face close",
+                "state": "proposed",
+                "words": "a close view of the face"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "hands",
+                "label": "Hands",
+                "state": "proposed",
+                "words": "a close view of the hands"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "signature",
+                "label": "Signature item",
+                "state": "proposed",
+                "words": "a close view of the signature item"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "material",
+                "label": "Material",
+                "state": "proposed",
+                "words": "a close view of the material and surface"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "marking",
+                "label": "Marking",
+                "state": "proposed",
+                "words": "a close view of the marking that must survive"
+              }
+            ]
+          }
+        ],
+        "loose": [],
+        "pool": [],
+        "sample": null,
+        "subject": {
+          "id": "sim-hero",
+          "name": "Sim Hero",
+          "type": "hero"
+        }
+      },
       "relations": [
         {
           "from": [
@@ -10436,6 +10652,12 @@
         "prompts": {
           "detail": "",
           "steps": {}
+        },
+        "refs": {
+          "pool": [],
+          "ref_rules": [],
+          "sample": null,
+          "slots": []
         },
         "review": {},
         "schema": "dd.subject/1",
@@ -11016,6 +11238,111 @@
       },
       "links": [],
       "overrides": {},
+      "refs": {
+        "addable": [],
+        "counts": {
+          "filled": 0,
+          "gaps": 2,
+          "pool": 0,
+          "proposed": 7
+        },
+        "families": [
+          {
+            "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
+            "id": "identity",
+            "label": "Identity",
+            "slots": [
+              {
+                "core": true,
+                "entries": [],
+                "id": "front",
+                "label": "Front",
+                "state": "gap",
+                "words": "seen from the front, facing forward"
+              },
+              {
+                "core": true,
+                "entries": [],
+                "id": "side",
+                "label": "Side",
+                "state": "gap",
+                "words": "seen from the side, in profile"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "back",
+                "label": "Back",
+                "state": "proposed",
+                "words": "seen from behind"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "three-quarter",
+                "label": "Three-quarter",
+                "state": "proposed",
+                "words": "seen from a three-quarter angle"
+              }
+            ]
+          },
+          {
+            "about": "Close pictures of the parts generation gets wrong at a distance \u2014 what edit and piece work is fed from.",
+            "id": "detail",
+            "label": "Detail",
+            "slots": [
+              {
+                "core": false,
+                "entries": [],
+                "id": "face",
+                "label": "Face close",
+                "state": "proposed",
+                "words": "a close view of the face"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "hands",
+                "label": "Hands",
+                "state": "proposed",
+                "words": "a close view of the hands"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "signature",
+                "label": "Signature item",
+                "state": "proposed",
+                "words": "a close view of the signature item"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "material",
+                "label": "Material",
+                "state": "proposed",
+                "words": "a close view of the material and surface"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "marking",
+                "label": "Marking",
+                "state": "proposed",
+                "words": "a close view of the marking that must survive"
+              }
+            ]
+          }
+        ],
+        "loose": [],
+        "pool": [],
+        "sample": null,
+        "subject": {
+          "id": "sim-lore",
+          "name": "Demo Lore",
+          "type": "lore"
+        }
+      },
       "relations": [
         {
           "from": [
@@ -11188,6 +11515,12 @@
         "prompts": {
           "detail": "",
           "steps": {}
+        },
+        "refs": {
+          "pool": [],
+          "ref_rules": [],
+          "sample": null,
+          "slots": []
         },
         "review": {},
         "schema": "dd.subject/1",
@@ -11796,6 +12129,111 @@
         }
       ],
       "overrides": {},
+      "refs": {
+        "addable": [],
+        "counts": {
+          "filled": 0,
+          "gaps": 2,
+          "pool": 0,
+          "proposed": 7
+        },
+        "families": [
+          {
+            "about": "The views that make a generated picture this subject and no other. These are the primary references \u2014 they lead every run that is fed references.",
+            "id": "identity",
+            "label": "Identity",
+            "slots": [
+              {
+                "core": true,
+                "entries": [],
+                "id": "front",
+                "label": "Front",
+                "state": "gap",
+                "words": "seen from the front, facing forward"
+              },
+              {
+                "core": true,
+                "entries": [],
+                "id": "side",
+                "label": "Side",
+                "state": "gap",
+                "words": "seen from the side, in profile"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "back",
+                "label": "Back",
+                "state": "proposed",
+                "words": "seen from behind"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "three-quarter",
+                "label": "Three-quarter",
+                "state": "proposed",
+                "words": "seen from a three-quarter angle"
+              }
+            ]
+          },
+          {
+            "about": "Close pictures of the parts generation gets wrong at a distance \u2014 what edit and piece work is fed from.",
+            "id": "detail",
+            "label": "Detail",
+            "slots": [
+              {
+                "core": false,
+                "entries": [],
+                "id": "face",
+                "label": "Face close",
+                "state": "proposed",
+                "words": "a close view of the face"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "hands",
+                "label": "Hands",
+                "state": "proposed",
+                "words": "a close view of the hands"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "signature",
+                "label": "Signature item",
+                "state": "proposed",
+                "words": "a close view of the signature item"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "material",
+                "label": "Material",
+                "state": "proposed",
+                "words": "a close view of the material and surface"
+              },
+              {
+                "core": false,
+                "entries": [],
+                "id": "marking",
+                "label": "Marking",
+                "state": "proposed",
+                "words": "a close view of the marking that must survive"
+              }
+            ]
+          }
+        ],
+        "loose": [],
+        "pool": [],
+        "sample": null,
+        "subject": {
+          "id": "sim-slime",
+          "name": "Sim Slime",
+          "type": "slime"
+        }
+      },
       "relations": [
         {
           "from": [
@@ -12149,6 +12587,12 @@
         "prompts": {
           "detail": "",
           "steps": {}
+        },
+        "refs": {
+          "pool": [],
+          "ref_rules": [],
+          "sample": null,
+          "slots": []
         },
         "review": {},
         "schema": "dd.subject/1",
