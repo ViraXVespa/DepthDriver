@@ -504,8 +504,15 @@ async function setupsList(redraw) {
   const kindRows = kinds.map((kind) => {
     const rows = Object.entries(reg.setups).filter(([, st]) => st.kind === kind);
     // The picked setup leads its kind's list; the rest follow in
-    // catalog order (the registry's own order).
+    // catalog order (the registry's own order). A game or profile pick
+    // may name a workflow whose own kind is another one (the pick is
+    // the game's choice for this work, not a kind match) — the pick
+    // belongs in the list regardless, or the fold would name a pick
+    // its own candidates do not contain.
     const pick = (reg.picks || {})[kind] || {};
+    if (pick.id && reg.setups[pick.id] && !rows.some(([id]) => id === pick.id)) {
+      rows.unshift([pick.id, reg.setups[pick.id]]);
+    }
     rows.sort((a, b2) => (a[0] === pick.id ? -1 : 0) - (b2[0] === pick.id ? -1 : 0));
     return kindFold(kind, rows, ctx);
   });
