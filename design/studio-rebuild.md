@@ -687,6 +687,24 @@ date, then the rest. The catalogue arrangement (categories, comparison
 groups) is one selection away — a category toggle, or the Completed /
 Everything actions in the fields — and is not the landing state.
 
+**The review mode** (amended by Vira's notes of 2026-12-08, issue
+#582 — the queue above is the landing; this is where the queue is
+worked): what needs eyes stands on the landing only as an entry —
+a count and a way in — and only while cases need review; when none
+do, no part of the review section is on the page. Inside, the mode
+works the one queue order (unskipped first, skipped at the back)
+two ways, switchable, with the last-used arrangement remembered:
+**one at a time** — the case's record open in front of the reader,
+a verdict (mark reviewed, or a flag and words) or a skip advancing
+to the next case — or **in groups**, cases gathered by method or by
+model, where the whole group can be skipped, reviewed, or given the
+same flag and words at once (each member gets its own note in the
+store, naming the group — no group-only state). An expandable
+browser inside the mode lists the whole queue, so any item is one
+tap away. Which arrangement is the default is Vira's open choice,
+held open on the issue until she has seen both; the mode opens one
+at a time meanwhile.
+
 - **Comparison groups are §6's grid:** one card per ask, the shared
   prompt/feed line once at the top, one cell per model — output at a size
   where outputs can be told apart, model name, verdict as the cell's

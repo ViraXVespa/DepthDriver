@@ -5,8 +5,9 @@
 // (running / waiting / complete / blocked), a verdict line and one combined bar — every
 // number on the page counted from the same one set of cases, through the one bucketing
 // in smoke_categories.js — with the accounting fields (the category toggles, the watcher
-// heartbeat) behind a tap on the bar, over a body that lands on the review queue (what
-// needs eyes, first) with the catalogue one selection away. Inside the catalogue, cases
+// heartbeat) behind a tap on the bar, over a body that lands on the review queue — what
+// needs eyes is the review mode's entry, and the mode itself (issue #582) is where the
+// queue is worked — with the catalogue one selection away. Inside the catalogue, cases
 // asked the same thing sit in one comparison group: the shared ask shown once, one cell
 // per model, and a case's full record — notes included — behind its own fold, opened on
 // demand.
@@ -17,8 +18,8 @@ import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection,
-  getSelection, inReviewed, needsEyes, selectCategories, selectionMatches,
-  smokeCounts, toggleCategory } from "./smoke_categories.js";
+  getSelection, inReviewed, needsEyes, reviewQueue, selectCategories,
+  selectionMatches, smokeCounts, toggleCategory } from "./smoke_categories.js";
 import { viewer } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
 
@@ -1015,15 +1016,17 @@ function fieldsBlock(d, rows, c) {
 }
 
 // ---- the review queue: the landing body -----------------------------------------
-// Cases needing eyes first as one list, then the Reviewed pool —
-// what has had eyes, and what never needed them because the checks
-// proved the failure — then out of date, then the rest, each band a
-// fold whose summary carries its count. The bands that ask for the
-// reader open; the rest waits folded, so a fresh page (nothing run,
-// nothing owed a look) is the header and one closed fold, not ninety
-// rows announcing their own emptiness (§7.11's fresh state). Inside
-// the eyes band, skipped cases sit at the bottom, in the order they
-// were skipped — the last skipped sits last (issue #561).
+// The landing carries the Reviewed pool — what has had eyes, and
+// what never needed them because the checks proved the failure —
+// then out of date, then the rest, each band a fold whose summary
+// carries its count. The bands that ask for the reader open; the
+// rest waits folded, so a fresh page (nothing run, nothing owed a
+// look) is the header and one closed fold, not ninety rows
+// announcing their own emptiness (§7.11's fresh state). What needs
+// eyes is NOT a band on the landing any more: it is the review
+// mode's entry card (reviewEntry below), standing only while cases
+// need review — the review section is hidden by default and appears
+// when things need review (issue #582).
 function queueBand(key, label, rows, skipReasons, ui, open) {
   if (!rows.length) return null;
   return h("details", { class: "card smoke-band", "data-group": `queue:${key}`, open: open || undefined },
@@ -1033,16 +1036,217 @@ function queueBand(key, label, rows, skipReasons, ui, open) {
 
 function queueBody(rows, skipReasons, ui) {
   const inBand = (r, bs) => bs.includes(categoryOf(r));
-  const eyes = rows.filter(needsEyes);
-  const eyesOrdered = [...eyes.filter((r) => !r.skip),
-    ...eyes.filter((r) => r.skip)
-      .sort((a, b) => String(a.skip.at).localeCompare(String(b.skip.at)))];
   return [
-    queueBand("eyes", "Needs your eyes", eyesOrdered, skipReasons, ui, true),
+    reviewEntry(rows),
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
     queueBand("rest", "Everything else", rows.filter((r) => !inBand(r, ["failed", "look", "stale"])), skipReasons, ui, false),
   ];
+}
+
+// ---- the review mode (issue #582) ------------------------------------------------
+// A streamlined working mode for getting through everything that
+// needs review — not a list to scroll, but one queue (reviewQueue,
+// the one order) worked two ways: one case at a time, its record
+// open in front of you, a verdict or a skip moving you to the next;
+// or in groups — cases gathered by the method that generated them
+// or by the model they are related to — where a skip, a review, or
+// the same flag/comment can land on the whole group at once. An
+// expandable browser lists the whole queue inside the mode, so any
+// item is one tap away without leaving it. The mode is page state,
+// like the selection: it rides through the live beat's redraws, and
+// the last-used arrangement (one / grouped, and the grouping) is
+// remembered for the next visit to the mode. Which arrangement is
+// the permanent default is Vira's call, left open on the issue
+// until she has seen both; the mode opens one at a time, because
+// the queue order is the working order and verdicts are per-run
+// judgements asked for in that order.
+
+let reviewOpen = false;
+let reviewKind = "one";
+let reviewGroupBy = "method";
+let reviewCurrent = null;
+let reviewGroupOpen = null;
+let queueOrderIds = [];
+
+// The entry: the whole of the review section on the landing. It
+// stands only while cases need eyes — when none do, nothing of the
+// review section is on the page at all.
+function reviewEntry(rows) {
+  const queue = reviewQueue(rows);
+  if (!queue.length) return null;
+  return h("div", { class: "card smoke-review-entry" },
+    h("div", { class: "row between" },
+      h("b", {}, `Needs your eyes · ${queue.length} case${queue.length === 1 ? "" : "s"}`),
+      h("button", { class: "btn small-btn", onclick: () => {
+        reviewOpen = true;
+        if (!reviewCurrent || !queue.some((r) => r.case === reviewCurrent))
+          reviewCurrent = queue[0].case;
+        redraw();
+      } }, "Start reviewing")),
+    h("p", { class: "small muted" },
+      "Work through them one at a time, or grouped by method or model — " +
+      "a group can be skipped, reviewed, or given the same flag and words all at once."));
+}
+
+// What a queue case is grouped by, under each grouping: its method
+// is the kind of work its setup does (the studio's one kind table,
+// as the catalogue reads it), with the non-workflow cases under
+// their own headings; its model is the setup that ran it, named as
+// the studio names setups everywhere.
+function methodOf(row) {
+  const id = String(row.case || "");
+  if (id.startsWith("workflow:")) return KIND_WORDS[kindOf(row)] || "Other workflows";
+  if (id.startsWith("action:")) return "Studio actions";
+  if (id.startsWith("territory:")) return "Territory cases";
+  if (id.startsWith("op:")) return "Op cases";
+  return "Other cases";
+}
+
+function modelOf(row) {
+  const id = String(row.case || "");
+  if (id.startsWith("workflow:")) return workflowLabel(id.slice("workflow:".length));
+  return "Not a model run";
+}
+
+// Groups formed over the queue, in queue order: a group stands where
+// its first member stands, and its members keep the queue's order —
+// so a skipped case sits at the back of its group as it does of the
+// queue, and a group of skipped cases sinks as a whole.
+function groupQueue(queue, by) {
+  const groups = new Map();
+  for (const r of queue) {
+    const label = by === "model" ? modelOf(r) : methodOf(r);
+    const key = `${by}:${label}`;
+    if (!groups.has(key)) groups.set(key, { key, label, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  return [...groups.values()];
+}
+
+// The browser: the whole queue behind one fold, each item a tap. In
+// the one-at-a-time arrangement a tap stands the mode on that item;
+// in the grouped arrangement it opens the item's group.
+function reviewBrowser(queue) {
+  const groups = reviewKind === "group" ? groupQueue(queue, reviewGroupBy) : null;
+  const jump = (r) => () => {
+    if (reviewKind === "one") reviewCurrent = r.case;
+    else {
+      const g = groups.find((gr) => gr.rows.some((x) => x.case === r.case));
+      if (g) reviewGroupOpen = g.key;
+    }
+    redraw();
+  };
+  return h("details", { class: "details smoke-review-browser" },
+    h("summary", {}, `Browse the queue · ${queue.length} case${queue.length === 1 ? "" : "s"}`),
+    h("div", { class: "smoke-review-jumps" }, queue.map((r) =>
+      h("button", { class: "smoke-review-jump" +
+          (reviewKind === "one" && r.case === reviewCurrent ? " on" : ""),
+          onclick: jump(r) },
+        h("span", { class: "grow" }, r.label),
+        r.skip ? h("span", { class: "small muted" }, "skipped") : null,
+        badge(r.state)))));
+}
+
+// One case at a time: the case standing on its own, record open —
+// the given, the made, the request, the review and the notes in
+// front of the reader, not behind the record fold — with its acts
+// on its face (flag, skip, mark reviewed, the row's own buttons).
+// A verdict or a skip moves the mode to the next case (the handlers
+// in smoke() advance reviewCurrent); the position line says where
+// in the queue this one stands.
+function reviewOne(queue, skipReasons, ui) {
+  const row = queue.find((r) => r.case === reviewCurrent) || queue[0];
+  reviewCurrent = row.case;
+  const pos = queue.indexOf(row);
+  const kids = [rowHead(row, ui, { meta: true })];
+  const note = faceNote(row, skipReasons);
+  if (note) kids.push(note);
+  kids.push(...recordKids(row, skipReasons, ui));
+  return h("div", {},
+    h("p", { class: "small muted smoke-review-progress" },
+      `Case ${pos + 1} of ${queue.length}` +
+      (row.skip ? " · skipped earlier — it sits at the back of the queue" : "")),
+    h("div", { class: `card smoke-row smoke-review-item edge-${bucketTone(row)}`,
+      "data-case": row.case || "" }, kids));
+}
+
+// One group in the grouped arrangement: its members as plain rows
+// (each with its own record behind its fold), under the group's own
+// acts — the same words left on every member at once (each member
+// gets its own note in the store, naming this group, so the
+// member's own record shows where the words came from), the whole
+// group skipped to the back of the queue, or the whole group
+// reviewed. The group stands open when it is the one being worked;
+// the toggle keeps that memory in step with the reader.
+function reviewGroupCard(g, skipReasons, ui) {
+  const n = g.rows.length;
+  const box = h("textarea", { class: "note-input", rows: "3",
+    "data-field": `group-note-${g.key}`,
+    placeholder: "What do these all show?" });
+  const flag = h("input", { type: "checkbox", "data-field": `group-flag-${g.key}` });
+  flag.checked = true;
+  const det = h("details", { class: "card smoke-review-group",
+      "data-group": `review:${g.key}`, open: g.key === reviewGroupOpen || undefined },
+    h("summary", {}, `${g.label} · ${n} case${n === 1 ? "" : "s"}`),
+    h("div", { class: "smoke-review-group-actions" },
+      h("label", { class: "field" }, h("span", {}, "Leave the same words on all of them"), box),
+      h("label", { class: "check" }, flag, h("span", {}, h("b", {}, "Flag them all for a look"),
+        h("small", { class: "help" },
+          " Each case gets its own note in its record, naming this group."))),
+      h("div", { class: "btn-row" },
+        h("button", { class: "btn small-btn", onclick: () =>
+          ui.onGroupApply(g, box.value.trim(), flag.checked, box) },
+          `Leave it on all ${n}`),
+        h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupSkip(g) },
+          "Skip the group"),
+        h("button", { class: "btn ghost small-btn", onclick: () => ui.onGroupReview(g) },
+          "Mark the group reviewed"))),
+    h("div", { class: "list" }, g.rows.map((r) => caseRow(r, skipReasons, ui))));
+  det.addEventListener("toggle", () => { if (det.open) reviewGroupOpen = g.key; });
+  return det;
+}
+
+function reviewGroups(queue, skipReasons, ui) {
+  const groups = groupQueue(queue, reviewGroupBy);
+  if (!groups.some((g) => g.key === reviewGroupOpen))
+    reviewGroupOpen = groups[0].key;
+  return h("div", { class: "list" },
+    groups.map((g) => reviewGroupCard(g, skipReasons, ui)));
+}
+
+function reviewBody(rows, skipReasons, ui) {
+  const queue = reviewQueue(rows);
+  queueOrderIds = queue.map((r) => r.case);
+  if (!queue.length)
+    return [h("div", { class: "card smoke-review-done" },
+      h("b", {}, "Everything that needed eyes has had them."),
+      h("p", { class: "small muted" },
+        "Nothing is waiting for review. When a new result needs a look, " +
+        "the review section comes back on its own."),
+      h("button", { class: "btn small-btn", onclick: () => { reviewOpen = false; redraw(); } },
+        "Back to the page"))];
+  const modeBtn = (kind, word) => h("button",
+    { class: "chip" + (reviewKind === kind ? " on" : ""),
+      "aria-pressed": reviewKind === kind ? "true" : "false",
+      onclick: () => { reviewKind = kind; redraw(); } }, word);
+  const byBtn = (by, word) => h("button",
+    { class: "chip" + (reviewGroupBy === by ? " on" : ""),
+      "aria-pressed": reviewGroupBy === by ? "true" : "false",
+      onclick: () => { reviewGroupBy = by; reviewGroupOpen = null; redraw(); } }, word);
+  const head = h("div", { class: "card smoke-review-head" },
+    h("div", { class: "row between" },
+      h("b", {}, `Reviewing · ${queue.length} to go`),
+      h("button", { class: "btn ghost small-btn",
+        onclick: () => { reviewOpen = false; redraw(); } }, "Done for now")),
+    h("div", { class: "chips-pick smoke-review-modes" },
+      modeBtn("one", "One at a time"), modeBtn("group", "In groups"),
+      reviewKind === "group" ? byBtn("method", "By method") : null,
+      reviewKind === "group" ? byBtn("model", "By model") : null),
+    reviewBrowser(queue));
+  return [head, ...(reviewKind === "one"
+    ? [reviewOne(queue, skipReasons, ui)]
+    : [reviewGroups(queue, skipReasons, ui)])];
 }
 
 // ---- the catalogue: the Everything arrangement -----------------------------------
@@ -1091,7 +1295,9 @@ function smokePage(d, ui) {
       fieldsBlock(d, rows, c)),
     blockedNotice(d, rows, c),
     ...(getSelection() === null
-      ? queueBody(rows, d.skip_reasons || {}, ui)
+      ? (reviewOpen
+        ? reviewBody(rows, d.skip_reasons || {}, ui)
+        : queueBody(rows, d.skip_reasons || {}, ui))
       : catalogueBody(d, ui)));
 }
 
@@ -1136,20 +1342,74 @@ export async function smoke() {
   // The queue's acts move a case between bands (Skip reorders it,
   // Mark reviewed moves it to the Reviewed pool), so they redraw the
   // whole page through the live beat's path — the reader's place is
-  // carried across it like any other update.
+  // carried across it like any other update. Inside the review mode
+  // (issue #582), the same acts advance the one-at-a-time stand to
+  // the next case in the queue order as it stood — the case that
+  // followed the one just worked, or the queue's new head when that
+  // case was the last unworked one.
+  const advanceFrom = async (actedCase) => {
+    const res = await get("/smoke");
+    if (!res.ok) return;
+    const queue = reviewQueue(allRows(res.data));
+    const old = queueOrderIds;
+    const next = old.slice(old.indexOf(actedCase) + 1)
+      .find((id) => queue.some((r) => r.case === id));
+    reviewCurrent = next || (queue[0] || {}).case || null;
+    await live.preserve(holder, async () => holder.replaceChildren(smokePage(res.data, ui)));
+  };
   const skipCase = async (caseId) => {
     const res = await post("/smoke/skip", { case: caseId });
     if (!res.ok) return showError(res);
     toast("Skipped — moved to the back of the queue");
-    liveRefresh();
+    if (reviewOpen && reviewKind === "one") advanceFrom(caseId);
+    else liveRefresh();
   };
   const reviewCase = async (caseId) => {
     const res = await post("/smoke/review", { case: caseId });
     if (!res.ok) return showError(res);
     toast("Marked reviewed");
+    if (reviewOpen && reviewKind === "one") advanceFrom(caseId);
+    else liveRefresh();
+  };
+  // The review mode's group acts (issue #582): the one per-case
+  // endpoints, landed on every member in turn — no group state of
+  // their own. A group flag/comment writes one note per case, its
+  // words naming the group, so each member's own record carries the
+  // note and where it came from; a group skip stamps each member's
+  // skip in turn (the queue order does the rest); a group review
+  // records each member's review.
+  const groupApply = async (g, text, flagged, box) => {
+    if (!text && !flagged) { box.focus(); return toast("Write the words, or tick the flag."); }
+    await ensureName();
+    const noteText = text
+      ? `${text} (Left for the whole group: ${g.label}.)`
+      : `Flagged with the whole group: ${g.label}.`;
+    for (const r of g.rows) {
+      const res = await post("/smoke/notes", { case: r.case, text: noteText, flagged });
+      if (!res.ok) return showError(res);
+    }
+    box.value = "";
+    toast(`Left on all ${g.rows.length} cases`);
     liveRefresh();
   };
-  const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase };
+  const groupSkip = async (g) => {
+    for (const r of g.rows) {
+      const res = await post("/smoke/skip", { case: r.case });
+      if (!res.ok) return showError(res);
+    }
+    toast("Skipped the group — moved to the back of the queue");
+    liveRefresh();
+  };
+  const groupReview = async (g) => {
+    for (const r of g.rows) {
+      const res = await post("/smoke/review", { case: r.case });
+      if (!res.ok) return showError(res);
+    }
+    toast("Marked the group reviewed");
+    liveRefresh();
+  };
+  const ui = { onNotes: updateCase, onFlag: flagCase, onSkip: skipCase, onReview: reviewCase,
+    onGroupApply: groupApply, onGroupSkip: groupSkip, onGroupReview: groupReview };
   // The live beat: the watcher writes results from another process, so the
   // page re-reads them while it sits open. A failed read keeps the page as
   // it is (the next beat tries again), and the redraw carries the reader's
