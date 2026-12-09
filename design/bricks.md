@@ -1,5 +1,7 @@
 # Bricks
 
+Status: current plan
+
 Split from `docs/design/part-b.md` on 2026-12-06. Wording is unchanged except cross-references, which now name the doc they point to.
 
 **Name decided (2026-12-05): Bricks.** The reusable step pieces (earlier drafts said "subflows", "blocks",

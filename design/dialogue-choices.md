@@ -1,5 +1,7 @@
 # Authored dialogue decisions
 
+Status: current plan
+
 The design for player decisions in authored dialogue: how a
 conversation declares the points where the player is offered options
 and picks one, what identity a taken option carries so conditions
