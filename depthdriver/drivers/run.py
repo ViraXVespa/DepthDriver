@@ -161,6 +161,7 @@ def is_sd_repaint(w: dict) -> bool:
 
 
 def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None, fields: dict | None = None,
+         field_keys: list[str] | None = None,
          images: list[Path] | None = None, mesh: Path | None = None, mask: Path | None = None,
          seed: int | None = None, workflow: str | None = None,
          adjust: str = "", prompt: str | None = None, negative: str | None = None, set_widgets: dict | None = None,
@@ -169,6 +170,10 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
          store=None, solo: bool = False) -> Plan:
     """Everything up to the queue. `names` maps local files to ComfyUI input names (after upload); missing
     entries use the file name, which is what a dry run shows.
+
+    `field_keys` names which of `fields` compose speaks as the subject's own words (default: every
+    string field); a caller whose `prompt` already carries those words passes [] so they are not
+    appended a second time.
 
     `settings` is the adjust panel's numeric settings (seed, steps, strength, width, height). Each one
     becomes the matching DD:<key> value, so it only reaches a workflow that takes that input; a
@@ -200,8 +205,9 @@ def plan(game, kind: str, *, type_id: str, step: str, subject: str | None = None
         except ValueError:
             pool, known_rels = None, None
     try:
-        composed = compose(game, type_id, step, kind=w["kind"], fields=fields, adjust=adjust,
-                           prompt=prompt, negative=negative, tags_pool=pool, known_rels=known_rels)
+        composed = compose(game, type_id, step, kind=w["kind"], fields=fields, field_keys=field_keys,
+                           adjust=adjust, prompt=prompt, negative=negative, tags_pool=pool,
+                           known_rels=known_rels)
     except ValueError as exc:
         raise RunError(str(exc)) from None
     if w["kind"] == "review":  # the ask is the checklist text alone: no style lock, no references
