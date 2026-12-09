@@ -230,6 +230,13 @@ class SimBackend(Backend):
             settings.update(self._gen_loras(job, sid, kind))
         return settings
 
+    def _run_words_mark(self, job: Job, sid: str, args: dict) -> dict:
+        """The used-record fragment for a job that carried its own words:
+        {"words": "run"} when the job's prompt/negative spoke for this run
+        (§7.4's for-this-run scope — the same resolution the real backend
+        makes in Backend.run_words), else nothing."""
+        return {"words": "run"} if self.run_words(sid, job.step or "", args)[2] else {}
+
     def _gen_loras(self, job: Job, sid: str, kind: str) -> dict:
         """The style lock's first LoRA, as the run records it — empty when the setup takes no LoRA."""
         wid = self.setup_for(kind)
@@ -277,7 +284,8 @@ class SimBackend(Backend):
             tag = f"{job.step}-tuned{i + 1}"
             still = self._still(job, sid, "front", tag, seed)
             out.append(still)
-            out_used.append({"path": self.rel(still), "seed": seed, "settings": used[i]["settings"]})
+            out_used.append({"path": self.rel(still), "seed": seed, "settings": used[i]["settings"],
+                             **({"words": used[i]["words"]} if used[i].get("words") else {})})
         job.emit("log", "[simulated] auto-tune is on for this step")
         return out, out_used
 
@@ -444,6 +452,7 @@ class SimBackend(Backend):
 
     def _sim_generate(self, job: Job, sid: str, args: dict) -> dict:
         panel, layer = self._sim_panel(job, sid, args)
+        mark = self._run_words_mark(job, sid, args)
         count = max(1, min(int(args.get("count") or 2), 6))
         made, used = [], []
         for i in range(count):
@@ -451,7 +460,7 @@ class SimBackend(Backend):
             tag = f"{job.step}-{i + 1}"
             seed = self._gen_seed(job, sid, tag)
             made.append(self._still(job, sid, "front", tag, seed))
-            used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid, "still")})
+            used.append({"path": self.rel(made[-1]), "seed": seed, "settings": self._gen_settings(job, sid, "still"), **mark})
         made, used = self._autotune(job, sid, made, used)
         extra = {}
         if panel:
@@ -462,7 +471,8 @@ class SimBackend(Backend):
             extra["view_for"] = str(args["view"])
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(sid, made, job, extra=extra or None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used, "simulated": True}
 
     def _sim_variant(self, job: Job, sid: str, args: dict) -> dict:
@@ -472,7 +482,8 @@ class SimBackend(Backend):
         seed = self._gen_seed(job, sid, tag)
         still = self._still(job, sid, "front", tag, seed)
         made, used = self._autotune(job, sid, [still],
-                                    [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "edit")}])
+                                    [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "edit"),
+                                      **self._run_words_mark(job, sid, args)}])
         extra = {}
         if panel:
             extra["panel"] = panel
@@ -482,7 +493,8 @@ class SimBackend(Backend):
             extra["view_for"] = str(args["view"])
         return {"ok": True, "outs": [self.rel(p) for p in made],
                 "added": self.register(sid, made, job, extra=extra or None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used, "simulated": True}
 
     def _sim_icon(self, job: Job, sid: str, args: dict) -> dict:
@@ -491,9 +503,11 @@ class SimBackend(Backend):
         tag = f"{job.step}-icon"
         seed = self._gen_seed(job, sid, tag)
         still = self._still(job, sid, "front", tag, seed)
-        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "still")}]
+        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "still"),
+                 **self._run_words_mark(job, sid, args)}]
         return {"ok": True, "added": self.register(sid, [still], job,
-                                                    extras=[{"seed": seed, "settings": used[0]["settings"]}]),
+                                                    extras=[{"seed": seed, "settings": used[0]["settings"],
+                                                             **({"words": used[0]["words"]} if used[0].get("words") else {})}]),
                 "used": used, "simulated": True}
 
     def _sim_tile(self, job: Job, sid: str, args: dict) -> dict:
@@ -501,9 +515,11 @@ class SimBackend(Backend):
         tag = f"{job.step}-tile-{args.get('kind')}"
         seed = self._gen_seed(job, sid, tag)
         still = self._still(job, sid, "front", tag, seed)
-        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "tile")}]
+        used = [{"path": self.rel(still), "seed": seed, "settings": self._gen_settings(job, sid, "tile"),
+                 **self._run_words_mark(job, sid, args)}]
         return {"ok": True, "added": self.register(sid, [still], job,
-                                                    extras=[{"seed": seed, "settings": used[0]["settings"]}]),
+                                                    extras=[{"seed": seed, "settings": used[0]["settings"],
+                                                             **({"words": used[0]["words"]} if used[0].get("words") else {})}]),
                 "used": used, "simulated": True}
 
     def _sim_wang(self, job: Job, sid: str, args: dict) -> dict:

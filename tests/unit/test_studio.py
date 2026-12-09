@@ -397,6 +397,23 @@ class PracticeWalk(unittest.TestCase):
         stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
         self.assertEqual([(s["seed"], s["settings"]) for s in stills], [(42, {"steps": 9})])
 
+    def test_practice_generate_with_run_words_marks_the_record_and_keeps_the_step_words(self):
+        w = Walk(make_api(load_game(self.root), True), "sim")
+        w.call("POST", "/subjects", {"type": "coin", "name": "Gold"})
+        w.finish("gold", "start")
+        w.fill("gold", w.row("gold", "art"))
+        code, out = w.call("POST", "/subjects/gold/overrides",
+                           {"step": "art", "prompt": "the step's own words"})
+        self.assertEqual(code, 200, out)
+        job = w.run("gold", "generate", "art", {"count": 1, "prompt": "words for this run only"})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(job["result"]["used"][0].get("words"), "run")
+        stills = [s for s in w.subject("gold")["stills"] if s.get("step") == "art"]
+        self.assertEqual([s.get("words") for s in stills], ["run"])
+        # The run never wrote the step's saved words: they stand as they were.
+        self.assertEqual(w.subject("gold")["overrides"]["art"]["prompt"], "the step's own words")
+        self.assertEqual(w.bad, [])
+
     def test_practice_tune_re_runs_with_the_recorded_seed(self):
         w = Walk(make_api(load_game(self.root), True), "sim")
         w.call("POST", "/subjects", {"type": "hero", "name": "Hero"})
@@ -494,6 +511,118 @@ class PracticeWalk(unittest.TestCase):
         code, out = w.call("GET", "/subjects/gold/run-plan?step=art&cmd=bogus")
         self.assertIsNone(out["plan"])
         self.assertEqual(w.bad, [])
+
+
+class PerRunWords(unittest.TestCase):
+    """Issue #492: a generate job may carry its own words — the run form's
+    'For this run only' scope (§7.4). Each of the job's prompt/negative wins
+    over the step's saved adjustments for that run alone; the saved
+    adjustments are never written by the run, and the run's record — and
+    the picture's own record — says the words were adjusted for this run."""
+
+    def setUp(self):
+        self.root = fresh_game(REPO / "depthdriver" / "templates" / "game")
+        cfg = self.root / "depthdriver.toml"
+        cfg.write_text(cfg.read_text().replace("{name}", "PerRun"))
+        self.game = load_game(self.root)
+        self.api = make_api(self.game, False)
+        self.fake = FakeComfy()
+        self.api.b.comfy_client = self.fake
+        self.w = Walk(self.api, "perrun")
+
+    def tearDown(self):
+        cleanup(self.root)
+
+    def _job(self, sid, cmd, step, args):
+        w = self.w
+        code, job = w.call("POST", "/jobs", {"cmd": cmd, "subject": sid, "step": step,
+                                             "args": args, "ack_soft": True})
+        self.assertEqual(code, 200, job)
+        end = time.time() + 30
+        while time.time() < end:
+            job = w.call("GET", f"/jobs/{job['id']}")[1]
+            if job.get("status") not in ("queued", "running"):
+                break
+            time.sleep(0.02)
+        return job
+
+    def _subject_with_step_words(self):
+        w = self.w
+        code, out = w.call("POST", "/subjects", {"type": "npc", "name": "Guild Receptionist",
+                                                 "id": "guild-receptionist"})
+        self.assertEqual(code, 200, out)
+        w.finish("guild-receptionist", "start")
+        code, out = w.call("POST", "/subjects/guild-receptionist/sections/details",
+                           {"data": {"summary": "A stern guild receptionist, silver-streaked dark hair in a tight bun, green tabard.",
+                                     "role": "quest giver", "stationary": True}})
+        self.assertEqual(code, 200, out)
+        w.finish("guild-receptionist", "details")
+        code, out = w.call("POST", "/subjects/guild-receptionist/overrides",
+                           {"step": "body", "prompt": "STEP-SCOPED WORDS", "negative": "STEP-SCOPED AVOID"})
+        self.assertEqual(code, 200, out)
+        self.assertEqual(w.bad, [])
+        return "guild-receptionist"
+
+    def _graph_strings(self, graph):
+        out = []
+
+        def walk(v):
+            if isinstance(v, str):
+                out.append(v)
+            elif isinstance(v, dict):
+                for x in v.values():
+                    walk(x)
+            elif isinstance(v, list):
+                for x in v:
+                    walk(x)
+
+        walk(graph)
+        return out
+
+    def test_run_words_win_over_the_step_words_and_leave_them_untouched(self):
+        sid = self._subject_with_step_words()
+        job = self._job(sid, "generate", "body",
+                        {"count": 1, "prompt": "RUN-SCOPED WORDS", "negative": "RUN-SCOPED AVOID"})
+        self.assertEqual(job["status"], "done", job)
+        used = job["result"]["used"][0]
+        self.assertEqual(used.get("words"), "run")
+        self.assertIn("RUN-SCOPED WORDS", used["prompt"])
+        self.assertNotIn("STEP-SCOPED WORDS", used["prompt"])
+        self.assertIn("RUN-SCOPED AVOID", used["negative"])
+        self.assertNotIn("STEP-SCOPED AVOID", used["negative"])
+        # The words that actually reached the workflow are the run's.
+        sent = "\n".join(self._graph_strings(self.fake.queued[-1]))
+        self.assertIn("RUN-SCOPED WORDS", sent)
+        self.assertNotIn("STEP-SCOPED WORDS", sent)
+        # The picture's own record carries the mark, for its provenance line.
+        stills = [s for s in self.w.subject(sid)["stills"] if s.get("step") == "body"]
+        self.assertEqual([s.get("words") for s in stills], ["run"])
+        # The step's saved words stand exactly as they were: the run
+        # borrowed the resolution, it did not write the store.
+        over = self.w.subject(sid)["overrides"]["body"]
+        self.assertEqual(over["prompt"], "STEP-SCOPED WORDS")
+        self.assertEqual(over["negative"], "STEP-SCOPED AVOID")
+        self.assertEqual(self.w.bad, [])
+
+    def test_step_words_alone_carry_no_run_mark(self):
+        sid = self._subject_with_step_words()
+        job = self._job(sid, "generate", "body", {"count": 1})
+        self.assertEqual(job["status"], "done", job)
+        used = job["result"]["used"][0]
+        self.assertNotIn("words", used)
+        self.assertIn("STEP-SCOPED WORDS", used["prompt"])
+        stills = [s for s in self.w.subject(sid)["stills"] if s.get("step") == "body"]
+        self.assertEqual([s.get("words") for s in stills], [None])
+
+    def test_each_word_resolves_on_its_own(self):
+        sid = self._subject_with_step_words()
+        job = self._job(sid, "generate", "body", {"count": 1, "negative": "RUN-SCOPED AVOID"})
+        self.assertEqual(job["status"], "done", job)
+        used = job["result"]["used"][0]
+        self.assertEqual(used.get("words"), "run")
+        self.assertIn("STEP-SCOPED WORDS", used["prompt"])   # no run prompt: the step's stands
+        self.assertIn("RUN-SCOPED AVOID", used["negative"])  # the run's negative wins
+        self.assertNotIn("STEP-SCOPED AVOID", used["negative"])
 
 
 class PanelArt(unittest.TestCase):

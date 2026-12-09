@@ -1576,6 +1576,25 @@ class Backend:
     def overrides_for(self, subject_id: str, step: str) -> dict:
         return ((self._load(subject_id).get(UI_KEY) or {}).get("overrides") or {}).get(step) or {}
 
+    def run_words(self, subject_id: str, step: str, args: dict) -> tuple[str | None, str | None, bool]:
+        """The words a run will use: (prompt, negative, for_this_run).
+
+        A job may carry its own words — the run form's "For this run only"
+        scope (§7.4): each of the job's prompt/negative wins over the step's
+        saved adjustment for this run alone, the resolution guide-redraw's
+        per-facing words first used (its job's prompt was once silently
+        dropped for the composed words — issue #289). The step's saved
+        adjustments are only read here, never written: a per-run change
+        leaves them exactly as they were, so the next run speaks with the
+        step's words again. `for_this_run` says either word came from the
+        job, so the run's record can say the words were adjusted for this
+        run."""
+        over = self.overrides_for(subject_id, step)
+        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
+        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
+        own = bool(str(args.get("prompt") or "").strip() or str(args.get("negative") or "").strip())
+        return prompt, negative, own
+
     def run_plan(self, subject_id: str, step: str, cmd: str) -> dict:
         """The resolved run record for the pre-flight card (design §7.4): the
         setup a run of this action on this step would actually use — the
@@ -2485,6 +2504,10 @@ class Backend:
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        # The job's own words, when it carries any, win over the step's saved
+        # adjustments for this run only (§7.4); the panel's words stay the
+        # fallback behind both, as they were behind the step's.
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         panel, panel_words, layer = self._panel_for(job, doc, step, fields, args)
         kind = "edit" if job.cmd == "variant" else "still"
         count = 1
@@ -2548,7 +2571,7 @@ class Backend:
                 plan = runner.run(self.game, kind, client=self.comfy_client, dest=folder,
                                   type_id=doc["type"], step=step, subject=subject_id, fields=fields, images=images,
                                   adjust=str(args.get("text") or "") if job.cmd == "variant" else "",
-                                  prompt=over.get("prompt") or panel_words or None, negative=over.get("negative") or None, size=size,
+                                  prompt=run_prompt or panel_words or None, negative=run_negative, size=size,
                                   settings=over.get("settings"), store=self.store,
                                   cancelled=lambda: job.cancel_requested)
             except ComfyCancelled:
@@ -2568,7 +2591,8 @@ class Backend:
                     note = self._palette_note(images[0], p, str(args.get("text") or ""))
                     if note:
                         job.emit("log", f"variant: {note}")
-                used.append(self._used_entry(plan, p, note=note or cast_note))
+                used.append(self._used_entry(plan, p, note=note or cast_note,
+                                             words="run" if for_this_run else None))
         job.check_cancel()
         job.emit("log", f"{job.cmd}: saved {len(made)} picture(s) to {self.rel(folder)}")
         return {"ok": True, "outs": [self.rel(p) for p in made],
@@ -2576,7 +2600,8 @@ class Backend:
                                        extra={**({"panel": panel} if panel else {}),
                                               **({"layer": layer} if layer else {}),
                                               **({"view_for": str(view_row["id"])} if view_row is not None else {})} or None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used}
 
     def _variant_colour_change(self, job: Job, subject_id: str, doc: dict, step: str,
@@ -2663,7 +2688,7 @@ class Backend:
                 f"colour to change from and to (\"change the blue circle to a yellow "
                 f"circle\") lets DepthDriver make that change exactly")
 
-    def _used_entry(self, plan, path: Path, note: str | None = None) -> dict:
+    def _used_entry(self, plan, path: Path, note: str | None = None, words: str | None = None) -> dict:
         """One made thing's record in a job result: where it is, the seed and
         settings that actually reached the workflow — and the prompt the filled
         workflow actually held, read back from it at plan time, with the
@@ -2673,7 +2698,11 @@ class Backend:
         has no read-back; the composed words stand in for it there.)
         A `note` rides along when the run has something plain to say about
         how the picture was (or was not) made — the variant's exact colour
-        change, or a change that does not show."""
+        change, or a change that does not show. `words` names where the
+        run's words came from when that is worth saying on the picture's
+        own record: "run" when the job carried its own words (§7.4's
+        for-this-run scope), so provenance can say they were adjusted for
+        this run rather than for the step."""
         entry = {"path": self.rel(path), "seed": plan.used.get("seed"),
                  "settings": {k: v for k, v in plan.used.items() if k != "seed"},
                  "prompt": plan.sent.get("prompt", plan.composed.get("prompt")),
@@ -2681,6 +2710,8 @@ class Backend:
                  "workflow": plan.workflow.get("id")}
         if note:
             entry["note"] = note
+        if words:
+            entry["words"] = words
         return entry
 
     # ---- tiles (M6) -----------------------------------------------------------------
@@ -2707,6 +2738,7 @@ class Backend:
         step = job.step or ""
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", f"Making the {args.get('kind') or 'seamless'} tile", 20)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
@@ -2716,7 +2748,7 @@ class Backend:
         try:
             plan = runner.run(self.game, "tile", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              prompt=over.get("prompt") or None, negative=over.get("negative") or None,
+                              prompt=run_prompt, negative=run_negative,
                               adjust=f"The material is {material}." if material else "",
                               settings=over.get("settings"), store=self.store,
                               cancelled=lambda: job.cancel_requested)
@@ -2742,10 +2774,11 @@ class Backend:
                  "seam": "a visible seam shows when it repeats"}
         job.emit("log", f"tile: saved {made.name}; seam check: {words.get(seam['verdict'], seam['verdict'])} "
                         f"(edge step {seam['worst']}x the usual step inside the picture)")
-        used = [self._used_entry(plan, p) for p in new]
+        used = [self._used_entry(plan, p, words="run" if for_this_run else None) for p in new]
         return {"ok": True, "outs": [self.rel(p) for p in new], "seam": seam,
                 "added": self.register(subject_id, new, job, extra={"material": material} if material else None,
-                                       extras=[{"seed": u["seed"], "settings": u["settings"]} for u in used]),
+                                       extras=[{"seed": u["seed"], "settings": u["settings"],
+                                                **({"words": u["words"]} if u.get("words") else {})} for u in used]),
                 "used": used}
 
     def _guide_redraw(self, job: Job, subject_id: str, args: dict) -> dict:
@@ -2784,12 +2817,12 @@ class Backend:
         # One facing's words are per-run data, like the guide picture itself: a job
         # may carry its own prompt (a driver redrawing four facings sends four
         # different prompts), and those words win over the step's stored panel
-        # words, which stay the fallback. Before this was honoured, a job's prompt
-        # was silently dropped and the run fell back to the composed recipe words
-        # — no facing words, no background instruction — which is what failed the
-        # real-guide proof recorded on issue #289.
-        prompt = str(args.get("prompt") or "").strip() or (over.get("prompt") or None)
-        negative = str(args.get("negative") or "").strip() or (over.get("negative") or None)
+        # words, which stay the fallback — the shared resolution in run_words.
+        # Before this was honoured, a job's prompt was silently dropped and the
+        # run fell back to the composed recipe words — no facing words, no
+        # background instruction — which is what failed the real-guide proof
+        # recorded on issue #289.
+        prompt, negative, _own = self.run_words(subject_id, step, args)
         # The facing the caller picked is spoken in the run's words: the guide
         # holds the geometry loosely, and a prompt that never names the viewpoint
         # lets the model draw its own favourite angle inside the guide's massing.
@@ -3893,13 +3926,14 @@ class Backend:
             raise ApiError(400, f"unknown refiner {refiner}")
         fields = ((doc.get("sections") or {}).get(step) or {}).get("data") or {}
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, _own = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Drawing the change on a whole-body picture", 25)
         try:
             plan = runner.run(self.game, "edit", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              images=[picture], adjust=text, prompt=over.get("prompt") or None,
-                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              images=[picture], adjust=text, prompt=run_prompt,
+                              negative=run_negative, settings=over.get("settings"),
                               store=self.store, cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
@@ -4128,24 +4162,26 @@ class Backend:
             raise ApiError(400, "say what it sounds like: write the description on the sheet, "
                                 "or give this cue one in the step's sounds table")
         over = self.overrides_for(subject_id, step)
+        run_prompt, run_negative, for_this_run = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", "Making the sound", 30)
         try:
             plan = runner.run(self.game, "audio", client=self.comfy_client, dest=folder,
                               type_id=doc["type"], step=step, subject=subject_id, fields=fields,
-                              adjust=text, prompt=over.get("prompt") or None,
-                              negative=over.get("negative") or None, settings=over.get("settings"),
+                              adjust=text, prompt=run_prompt,
+                              negative=run_negative, settings=over.get("settings"),
                               store=self.store, cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
             raise Cancelled() from None
         for warning in plan.warnings:
             job.emit("log", warning)
         made = Path(plan.dest)
-        used = self._used_entry(plan, made)
+        used = self._used_entry(plan, made, words="run" if for_this_run else None)
         job.emit("log", f"sound: saved {made.name} for the {cue} cue")
         return {"ok": True, "cue": cue, "outs": [self.rel(made)],
                 "added": self.register(subject_id, [made], job,
-                                       extras=[{"seed": used["seed"], "settings": used["settings"]}]),
+                                       extras=[{"seed": used["seed"], "settings": used["settings"],
+                                                **({"words": used["words"]} if used.get("words") else {})}]),
                 "used": [used]}
 
     def _pick_changed(self, doc: dict, args: dict, rows: list[dict], pool: list[dict]) -> dict:
@@ -4362,7 +4398,7 @@ class Backend:
                                if f.get("kind") in ("long", "text")
                                and isinstance(fields.get(f.get("key")), str)).strip()
         body = f"{description}, drawn as {strip_words}" if description else strip_words
-        user_prompt = over.get("prompt") or None
+        user_prompt, run_negative, _own = self.run_words(subject_id, step, args)
         folder = self.wip() / "gen" / f"{subject_id}-{step}"
         job.emit("stage", f"Drawing {count} frames from the key picture", 20)
         before = {p.name for p in folder.iterdir()} if folder.is_dir() else set()
@@ -4372,7 +4408,7 @@ class Backend:
                               fields=fields, images=[key_path],
                               adjust=strip_words if user_prompt else "",
                               prompt=user_prompt or body,
-                              negative=over.get("negative") or None,
+                              negative=run_negative,
                               size=(fw * count, fh), settings=over.get("settings"), store=self.store,
                               cancelled=lambda: job.cancel_requested)
         except ComfyCancelled:
