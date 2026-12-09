@@ -4381,6 +4381,57 @@ class RunnerFakeTests(unittest.TestCase):
                          [("The picture it refined from", "silhouette.png"),
                           ("The mesh it worked on", "figure-mesh.glb")])
 
+    def test_failed_body_case_keeps_its_judged_mesh_for_review(self):
+        """Issue #781: a body build the machine gates fail inside the
+        studio job used to leave a ledger entry with no artifacts at
+        all — the failed job raised through the runner before its
+        outputs were collected, and the review path (which reads the
+        entry's artifacts) had nothing to locate, so exactly the
+        meshes most needing a second judge were silently
+        unreviewable. The fake's strip mesh fails the body case's
+        declared gates (see test_the_body_cases_gates_still_bite), so
+        this run is that failure end to end: the verdict stays the
+        machine fail, and the mesh that was judged is the run's kept
+        output, reachable through the review path."""
+        outcome = self._run("action:body@boss/model")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "fail", row)
+        self.assertIn("the body job ended failed", row["problems"][0])
+        case = self.cases["action:body@boss/model"]
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        mesh_refs = [r for r in entry["artifacts"] if r["kind"] == "mesh"]
+        self.assertEqual(len(mesh_refs), 1, entry)
+        self.assertIsNotNone(artifacts_mod.locate(mesh_refs[0], self.ledger_file))
+        fail_refs = [r for r in entry["fail_artifacts"] if r["kind"] == "mesh"]
+        self.assertEqual(len(fail_refs), 1, entry)
+        self.assertIsNotNone(artifacts_mod.locate(fail_refs[0], self.ledger_file))
+        # The review path proper: the run is owed a review, and the
+        # panels it would show the reviewer build from the kept mesh.
+        doc = ledger_mod.load(self.ledger_file)
+        self.assertTrue(review_mod.review_owed(case, doc))
+        shown = review_mod.result_panels(case, entry, sheet_dir=self.base / "panels",
+                                         ledger_file=self.ledger_file)
+        self.assertIsNotNone(shown)
+        panels, _captions = shown
+        self.assertTrue(panels)
+        self.assertTrue(all(p.is_file() for p in panels))
+
+    def test_passed_mesh_case_keeps_its_mesh_as_before(self):
+        """The other side of #781: a mesh run that passes keeps its
+        mesh exactly as it always has — the kept GLB in the latest
+        slot, nothing in the failing slot, and the review owed."""
+        outcome = self._run("workflow:hunyuan-2.1")
+        row = outcome["results"][0]
+        self.assertEqual(row["verdict"], "pass", row)
+        case = self.cases["workflow:hunyuan-2.1"]
+        entry = ledger_mod.load(self.ledger_file)["cases"][case.id]
+        mesh_refs = [r for r in entry["artifacts"] if r["kind"] == "mesh"]
+        self.assertEqual(len(mesh_refs), 1, entry)
+        self.assertEqual(mesh_refs[0]["slot"], "latest")
+        self.assertIsNotNone(artifacts_mod.locate(mesh_refs[0], self.ledger_file))
+        self.assertEqual(entry["fail_artifacts"], [])
+        self.assertTrue(review_mod.review_owed(case, ledger_mod.load(self.ledger_file)))
+
     def test_no_prompt_cases_record_that_they_sent_no_prompt(self):
         """The denoise, mesh and refine kinds take no text prompt, so
         plan() sends none — and the ledger record must say so (issue
