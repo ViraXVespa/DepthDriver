@@ -10,10 +10,10 @@ it that the root file does not.
 ## Own worktree, never the shared checkout
 
 Workers do DepthDriver work in their **own git worktree**. The shared
-main checkouts — `~/workspace/DepthDriver` on the agent VM and
-`C:\Users\Vira\source\repos\DepthDriver` on the laptop — are **not**
-workspaces: never switch their branch, never commit in them, never
-leave them dirty.
+main checkouts — the DepthDriver checkout in the agent workspace on
+the VM, and the one under Vira's `source\repos` on the laptop — are
+**not** workspaces: never switch their branch, never commit in them,
+never leave them dirty.
 
 Why: a sibling worker's branch switch under the shared checkout
 already cost one job a lost commit (2026-12-07). A worker that finds
@@ -63,10 +63,10 @@ it drains; the cap gates new starts.
 
 ## Environment
 
-- All DepthDriver Python runs through the repo venv:
-  `~/workspace/DepthDriver/.venv/bin/python`. System python has no
-  Playwright; do not create a fresh venv per run. (A cold start on a
-  new machine: `tools/env_check.py`, per root `AGENTS.md` §3.)
+- All DepthDriver Python runs through the repo venv: the `python` in
+  the checkout's `.venv`. System python has no Playwright; do not
+  create a fresh venv per run. (A cold start on a new machine:
+  `tools/env_check.py`, per root `AGENTS.md` §3.)
 - Use the repo's own MCP server (`dd mcp`, via the repo venv,
   read-only unless `--write` is needed) for catalogs, roadmap,
   status, Verify, feedback, and game data instead of grepping files.

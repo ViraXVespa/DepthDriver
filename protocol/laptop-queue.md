@@ -10,16 +10,18 @@ the GPU and cause constant model swapping. Submit and wait instead.
 
 ## The machinery
 
-- The queue lives on the laptop at `C:\Users\Vira\Muse\queue\`
-  (`pending\` / `running\` / `done\`). The runner is
-  `run-laptop-queue.ps1` under the scheduled task `Muse\LaptopQueue`:
-  one job at a time, FIFO; a higher `priority` number jumps ahead.
-- The runner's sources live in the agent workspace (`~/workspace`):
+- The queue lives on the laptop in the `Muse\queue\` folder under
+  Vira's user profile (`pending\` / `running\` / `done\`). The runner
+  is `run-laptop-queue.ps1` under the scheduled task
+  `Muse\LaptopQueue`: one job at a time, FIFO; a higher `priority`
+  number jumps ahead.
+- The runner's sources live in the agent workspace:
   `run-laptop-queue.ps1`, `register-laptop-queue-task.ps1`,
   `restart-queue-runner.ps1`, `laptop-queue.py`, and
   `laptop-queue-README.md` (installed copy: `queue\README.md` — the
   full operator doc).
-- Submit and inspect from the VM with `~/workspace/laptop-queue.py`:
+- Submit and inspect from the VM with the agent workspace's
+  `laptop-queue.py`:
   `submit --by NAME --title T (--dd "smoke --coverage" | --command "..."
   | --script file.ps1 | --deploy-studio) [--checkout as-is|main|branch:NAME]
   [--priority N] --wait`; `wait <id>` and `status [id]` to inspect.
@@ -51,9 +53,9 @@ the GPU and cause constant model swapping. Submit and wait instead.
 ## The studio has its own checkout
 
 Since 2026-12-07 the studio no longer serves from the shared laptop
-checkout. It has its own checkout at
-`C:\Users\Vira\Muse\studio-DepthDriver` (own venv, on main),
-launched by `start-studio.ps1`. A `deploy-studio` job updates **that**
+checkout. It has its own checkout in a `Muse\studio-DepthDriver`
+folder under the same profile (own venv, on main), launched by
+`start-studio.ps1`. A `deploy-studio` job updates **that**
 checkout in place — fetch + fast-forward-only pull on main; a dirty
 tree refuses — and never switches the shared checkout, whatever
 `checkout` field the job carries.
