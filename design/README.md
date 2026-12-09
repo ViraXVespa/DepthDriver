@@ -31,12 +31,14 @@ Rules that apply to every doc here:
 - **Operator and how-to docs** stay in `docs/` (the CLI reference,
   `docs/SMOKE.md`, `docs/CONFIG.md`, and the rest) — they describe how
   to use what exists, not what was designed or why.
-- **The roadmap** lives here now, under the GameRight adoption (issue
-  #585): its source is `design/roadmap.yaml` (the migration is issue
-  #587), rendered to the root `ROADMAP.md` and the README's roadmap
-  block. The old machinery retires with the adoption — the generated
-  `docs/ROADMAP.md` with the migration, and `spec.yaml`'s roadmap role
-  with the consumer carry-over (#588). `docs/SPEC.md` stays in `docs/`.
+- **The spec machinery** stays where it is: `docs/SPEC.md`. The roadmap
+  is the exception — it lives here now, under the GameRight adoption
+  (issue #585): its source is [`roadmap.yaml`](roadmap.yaml) (the
+  migration is issue #587), rendered to the root `ROADMAP.md` and the
+  README's roadmap block. The old machinery retires with the adoption —
+  the generated `docs/ROADMAP.md` becomes a pointer to it with the
+  migration, and `spec.yaml`'s roadmap role with the consumer
+  carry-over (#588).
 - **The per-change decision log** stays in `docs/decisions.md` —
   short, dated, final entries. A full design that a decision grows
   into is written here and linked from the log.
