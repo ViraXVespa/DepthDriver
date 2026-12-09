@@ -2259,6 +2259,71 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                 pg.wait_for_timeout(300)
             assert folds.get("What it was given") is True, folds
             assert folds.get("What it made") is True, folds
+
+            # Same size means the frames are the same size (issue
+            # #694): B's made picture is wide (96x32) and its given
+            # card square (32x32), and with same-sizing on — the
+            # default this item opened with — the two pictures'
+            # frames must still measure equal: the given picture's
+            # own 240px cap once left its frame 60px shorter than
+            # the made frame's 300px in this item view. With
+            # same-sizing off, each frame follows its own picture's
+            # shape again. The rects are read directly: bounding_box()
+            # waits for visibility and stability, which a fold's
+            # redraw can outwait; the rect is the fact being measured.
+            pair = item.locator(".smoke-pair")
+            assert "eq" in (pair.get_attribute("class") or "").split(), \
+                "same size does not start on"
+
+            def pair_chip(word):
+                # The step's own chip() helper is defined further
+                # down; this stretch needs the same buttons now.
+                return item.locator(".smoke-item-controls").locator("button", has_text=word)
+            given_img = item.locator("details.smoke-fold", has_text="What it was given") \
+                .locator(".smoke-img").first
+            made_img = item.locator("details.smoke-fold", has_text="What it made") \
+                .locator(".smoke-img").first
+
+            def pair_boxes():
+                def rect(img):
+                    return img.evaluate(
+                        "el => { const r = el.getBoundingClientRect(); "
+                        "return { width: r.width, height: r.height }; }")
+                return rect(given_img), rect(made_img)
+
+            boxes = ({"width": 0}, {"width": 0})
+            for _ in range(8):
+                boxes = pair_boxes()
+                if boxes[0]["width"] and boxes[1]["width"]:
+                    break
+                pg.wait_for_timeout(250)
+            gb, mb = boxes
+            assert gb["width"] and mb["width"], "the pair's pictures have no boxes to measure"
+            assert abs(gb["width"] - mb["width"]) <= 1 and abs(gb["height"] - mb["height"]) <= 1, \
+                f"same size is on but the pair's frames differ: given {gb}, made {mb}"
+            try:
+                pair_chip("Same size").click()
+                for _ in range(8):
+                    if "eq" not in (pair.get_attribute("class") or "").split():
+                        break
+                    pg.wait_for_timeout(250)
+                gb, mb = pair_boxes()
+                assert abs(mb["width"] / mb["height"] - 3.0) < 0.3, \
+                    f"same size off: the wide made picture does not stand at its own shape: {mb}"
+                assert abs(gb["width"] / gb["height"] - 1.0) < 0.3, \
+                    f"same size off: the square given picture does not stand at its own shape: {gb}"
+            finally:
+                # Whatever the measurements found, the setting goes
+                # back on: the steps after this one meet the pair as
+                # they left it.
+                if "eq" not in (pair.get_attribute("class") or "").split():
+                    pair_chip("Same size").click()
+                    for _ in range(8):
+                        if "eq" in (pair.get_attribute("class") or "").split():
+                            break
+                        pg.wait_for_timeout(250)
+            assert "eq" in (pair.get_attribute("class") or "").split(), \
+                "same size did not come back on"
             item.locator("details.smoke-fold > summary", has_text="What it made").click()
             made = item.locator("details.smoke-fold", has_text="What it made")
             assert made.evaluate("d => d.open") is False, "the made fold did not close"
@@ -2426,66 +2491,6 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
                     break
                 pg.wait_for_timeout(250)
             assert "side" in pair_class and "eq" in pair_class.split(), pair_class
-
-            # Same size means the frames are the same size (issue
-            # #694): B's made picture is wide (96x32) and its given
-            # card square (32x32), and with same-sizing on the two
-            # pictures' frames must still measure equal — the given
-            # picture's own 240px cap once left its frame 60px
-            # shorter than the made frame's 300px in this item view.
-            # With same-sizing off, each frame follows its own
-            # picture's shape again.
-            given_fold = item.locator("details.smoke-fold", has_text="What it was given")
-            made_fold = item.locator("details.smoke-fold", has_text="What it made")
-            for fold in (given_fold, made_fold):
-                if fold.evaluate("d => d.open") is False:
-                    fold.locator(":scope > summary").click()
-            given_img = given_fold.locator(".smoke-img").first
-            made_img = made_fold.locator(".smoke-img").first
-
-            def pair_boxes():
-                # The rects are read directly: bounding_box() waits
-                # for visibility and stability, which a fold's redraw
-                # can outwait; the rect is the fact being measured.
-                def rect(img):
-                    return img.evaluate(
-                        "el => { const r = el.getBoundingClientRect(); "
-                        "return { width: r.width, height: r.height }; }")
-                return rect(given_img), rect(made_img)
-
-            boxes = ({"width": 0}, {"width": 0})
-            for _ in range(8):
-                boxes = pair_boxes()
-                if boxes[0]["width"] and boxes[1]["width"]:
-                    break
-                pg.wait_for_timeout(250)
-            gb, mb = boxes
-            assert gb["width"] and mb["width"], "the pair's pictures have no boxes to measure"
-            assert abs(gb["width"] - mb["width"]) <= 1 and abs(gb["height"] - mb["height"]) <= 1, \
-                f"same size is on but the pair's frames differ: given {gb}, made {mb}"
-            try:
-                chip("Same size").click()
-                for _ in range(8):
-                    if "eq" not in (pair.get_attribute("class") or "").split():
-                        break
-                    pg.wait_for_timeout(250)
-                gb, mb = pair_boxes()
-                assert abs(mb["width"] / mb["height"] - 3.0) < 0.3, \
-                    f"same size off: the wide made picture does not stand at its own shape: {mb}"
-                assert abs(gb["width"] / gb["height"] - 1.0) < 0.3, \
-                    f"same size off: the square given picture does not stand at its own shape: {gb}"
-            finally:
-                # Whatever the measurements found, the setting goes
-                # back on: the steps after this one meet the pair as
-                # they left it.
-                if "eq" not in (pair.get_attribute("class") or "").split():
-                    chip("Same size").click()
-                    for _ in range(8):
-                        if "eq" in (pair.get_attribute("class") or "").split():
-                            break
-                        pg.wait_for_timeout(250)
-            assert "eq" in (pair.get_attribute("class") or "").split(), \
-                "same size did not come back on"
 
             # The reload shut the queue browser, which the steps
             # above had standing open: open it again for what
