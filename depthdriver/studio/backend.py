@@ -688,6 +688,41 @@ class Backend:
         self._save_smoke_notes_doc(doc)
         return {"notes": smoke_notes.for_case(doc, case_id)}
 
+    def smoke_review(self, case_id: str, body: dict) -> dict:
+        """Mark a case reviewed: a person has given its current run
+        their eyes, so it leaves the needs-eyes queue for the Reviewed
+        pool (issue #561). The record snapshots the run showing now —
+        a later run queues for eyes afresh — and it lives in the notes
+        store, beside the flags it sits alongside: human judgment in
+        its own store, never in the ledger."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        entry = (self._smoke_doc().get("cases") or {}).get(case_id)
+        record = smoke_notes.record_review(
+            doc, case_id, by=str(body.get("by") or who() or "") or None, entry=entry)
+        self._save_smoke_notes_doc(doc)
+        return {"review": record}
+
+    def smoke_skip(self, case_id: str, body: dict) -> dict:
+        """Send a case to the back of the review queue without judging
+        it (issue #561): the skip stamps the queue position and records
+        no verdict — the case stays in Needs your eyes, last in line,
+        until it is reviewed or runs again."""
+        from depthdriver.smoke import notes as smoke_notes
+
+        self._smoke_case(case_id)
+        doc = self._smoke_notes_doc()
+        entry = (self._smoke_doc().get("cases") or {}).get(case_id)
+        try:
+            record = smoke_notes.record_skip(
+                doc, case_id, by=str(body.get("by") or who() or "") or None, entry=entry)
+        except ValueError as exc:
+            raise ApiError(400, str(exc)) from None
+        self._save_smoke_notes_doc(doc)
+        return {"skip": record}
+
     def smoke(self) -> dict:
         """The Smoke page: this machine's live smoke ledger read as coverage —
         the same record `dd smoke` writes and the MCP smoke_coverage tool

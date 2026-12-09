@@ -253,13 +253,24 @@ def main() -> int:
                 completed = sum(1 for rw in rows if rw.get("entry_current") and rw.get("entry"))
                 queued = sum(1 for rw in rows
                              if rw["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
-                eyes = counts["failed"] + counts["look"]
-                if not eyes and not counts["stale"] and not counts["notrun"] and not counts["cantrun"]:
+                # The queue's split of the failed/look buckets (issue
+                # #561): a row still needs eyes unless its own facts
+                # say otherwise — a review of the current run, or a
+                # failure the checks proved (proof_failed). Those rows
+                # stand in the Reviewed pool instead.
+                eyes = sum(1 for rw in rows if bucket(rw) in ("failed", "look")
+                           and not rw.get("review") and not rw.get("proof_failed"))
+                reviewed = sum(1 for rw in rows if bucket(rw) in ("failed", "look")
+                               and (rw.get("review") or rw.get("proof_failed")))
+                if not eyes and not counts["failed"] and not counts["stale"] \
+                        and not counts["notrun"] and not counts["cantrun"]:
                     verdict = f"All clear — {counts['passed']} of {total} cases passing."
                 else:
-                    still = total - counts["passed"] - eyes
+                    still = total - counts["passed"] - eyes - reviewed
                     verdict = (f"Not proven yet — {counts['passed']} of {total} passing · "
-                               f"{eyes} need your eyes · {still} still to run.")
+                               f"{eyes} need your eyes"
+                               f"{f' · {reviewed} reviewed' if reviewed else ''} · "
+                               f"{still} still to run.")
                 if payload.get("simulated"):
                     verdict += " Practice — nothing here ran on a PC."
 
@@ -286,6 +297,8 @@ def main() -> int:
                          for b in pg.locator("details.smoke-band").all()}
                 if eyes:
                     assert any(t.startswith("Needs your eyes") for t in bands), bands.keys()
+                if reviewed:
+                    assert any(t.startswith("Reviewed") for t in bands), bands.keys()
                 if counts["stale"]:
                     assert any(t.startswith("Out of date") for t in bands), bands.keys()
                 rest = [b for t, b in bands.items() if t.startswith("Everything else")]

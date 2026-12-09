@@ -10110,6 +10110,9 @@
         "id": "animate",
         "label": "Make the animation",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10122,6 +10125,9 @@
         "id": "body",
         "label": "Build the 3D body",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10134,6 +10140,9 @@
         "id": "correct",
         "label": "Correct",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10146,6 +10155,9 @@
         "id": "cutout",
         "label": "Cut into a 2D rig",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10158,6 +10170,9 @@
         "id": "edit",
         "label": "Change something",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10170,6 +10185,9 @@
         "id": "export",
         "label": "Send to the game",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10182,6 +10200,9 @@
         "id": "flatanim",
         "label": "Make flat frames",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10194,6 +10215,9 @@
         "id": "frame",
         "label": "Center and trim a picture",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10206,6 +10230,9 @@
         "id": "generate",
         "label": "Make pictures",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10218,6 +10245,9 @@
         "id": "guide-redraw",
         "label": "Redraw over a guide render",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10230,6 +10260,9 @@
         "id": "i2v",
         "label": "Prepare a video seed",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10242,6 +10275,9 @@
         "id": "icon",
         "label": "Make the inventory icon",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10254,6 +10290,9 @@
         "id": "ingest",
         "label": "Bring in outside art",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10266,6 +10305,9 @@
         "id": "keyframes",
         "label": "Make reference frames",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10278,6 +10320,9 @@
         "id": "lone-cleanup",
         "label": "Clean lone pixels",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10290,6 +10335,9 @@
         "id": "majority-vote",
         "label": "Downscale by majority vote",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10302,6 +10350,9 @@
         "id": "material-maps",
         "label": "Make material maps",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10314,6 +10365,9 @@
         "id": "mesh",
         "label": "Check the 3D model",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10326,6 +10380,9 @@
         "id": "normal-map",
         "label": "Make a normal map",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10338,6 +10395,9 @@
         "id": "outline",
         "label": "Add a derived outline",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10350,6 +10410,9 @@
         "id": "overlay",
         "label": "Make the worn pictures",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10362,6 +10425,9 @@
         "id": "palette-snap",
         "label": "Snap to a palette",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10374,6 +10440,9 @@
         "id": "pixel",
         "label": "Turn into pixel art",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10386,6 +10455,9 @@
         "id": "preview",
         "label": "Preview in the game",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10398,6 +10470,9 @@
         "id": "preview-run",
         "label": "Preview run in the game",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "skipped"
       },
       {
@@ -10410,6 +10485,9 @@
         "id": "proportion",
         "label": "Measure proportions",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10422,6 +10500,9 @@
         "id": "reference",
         "label": "Read the reference picture",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10434,6 +10515,9 @@
         "id": "review",
         "label": "Check a picture",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10446,6 +10530,9 @@
         "id": "rig",
         "label": "Probe the rigger",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10458,6 +10545,9 @@
         "id": "shade-steps",
         "label": "Shade steps",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10470,6 +10560,9 @@
         "id": "sheet",
         "label": "Pack the frames for the game",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10482,6 +10575,9 @@
         "id": "smooth",
         "label": "Make the four body pictures",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10494,6 +10590,9 @@
         "id": "sound",
         "label": "Make a sound",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10506,6 +10605,9 @@
         "id": "tile",
         "label": "Make a seamless tile",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10518,6 +10620,9 @@
         "id": "tune",
         "label": "Auto-tune a picture",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10530,6 +10635,9 @@
         "id": "unfake",
         "label": "Recover the real pixel grid",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10542,6 +10650,9 @@
         "id": "variant",
         "label": "Make a variant",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -10554,6 +10665,9 @@
         "id": "wang",
         "label": "Make Wang tileset",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       }
     ],
@@ -11063,6 +11177,9 @@
         "label": "Connect a tile layout (layout brick, via the layout-rules op)",
         "notes": [],
         "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11077,6 +11194,9 @@
         "label": "Grow a tile layout (layout brick, via the layout-rules op)",
         "notes": [],
         "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11091,6 +11211,9 @@
         "label": "Retract dead ends (layout brick, via the layout-rules op)",
         "notes": [],
         "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11105,6 +11228,9 @@
         "label": "Smooth a tile layout (layout brick, via the layout-rules op)",
         "notes": [],
         "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11119,6 +11245,9 @@
         "label": "Sprinkle a tile layout (layout brick, via the layout-rules op)",
         "notes": [],
         "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11133,6 +11262,9 @@
         "label": "Clean up a tile layout (layout brick, via the layout-rules op)",
         "notes": [],
         "op": "layout-rules",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11147,6 +11279,9 @@
         "label": "Dress a region map into tiles (op)",
         "notes": [],
         "op": "marching-squares",
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       }
     ],
@@ -11166,6 +11301,9 @@
         "id": "action:generate@customization/piece",
         "label": "Make pictures (studio action, customization / piece)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "piece",
         "type": "customization"
@@ -11181,6 +11319,9 @@
         "id": "action:body@npc/body",
         "label": "Build the 3D body (studio action, npc / body)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "body",
         "type": "npc"
@@ -11196,6 +11337,9 @@
         "id": "action:body@enemy/model",
         "label": "Build the 3D body (studio action, enemy / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "enemy"
@@ -11211,6 +11355,9 @@
         "id": "action:body@sub-boss/model",
         "label": "Build the 3D body (studio action, sub-boss / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "sub-boss"
@@ -11226,6 +11373,9 @@
         "id": "action:body@boss/model",
         "label": "Build the 3D body (studio action, boss / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "boss"
@@ -11241,6 +11391,9 @@
         "id": "action:smooth@npc/body",
         "label": "Make the four body pictures (studio action, npc / body)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "body",
         "type": "npc"
@@ -11256,6 +11409,9 @@
         "id": "action:smooth@enemy/model",
         "label": "Make the four body pictures (studio action, enemy / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "enemy"
@@ -11271,6 +11427,9 @@
         "id": "action:smooth@sub-boss/model",
         "label": "Make the four body pictures (studio action, sub-boss / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "sub-boss"
@@ -11286,6 +11445,9 @@
         "id": "action:smooth@boss/model",
         "label": "Make the four body pictures (studio action, boss / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "boss"
@@ -11301,6 +11463,9 @@
         "id": "action:generate@building/views",
         "label": "Make pictures (studio action, building / views)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "views",
         "type": "building"
@@ -11316,6 +11481,9 @@
         "id": "action:generate@story-scene/panels",
         "label": "Make pictures (studio action, story-scene / panels)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "panels",
         "type": "story-scene"
@@ -11331,6 +11499,9 @@
         "id": "action:generate@decoration/art",
         "label": "Make pictures (studio action, decoration / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "decoration"
@@ -11346,6 +11517,9 @@
         "id": "action:generate@projectile/art",
         "label": "Make pictures (studio action, projectile / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "projectile"
@@ -11361,6 +11535,9 @@
         "id": "action:generate@resource/art",
         "label": "Make pictures (studio action, resource / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "resource"
@@ -11376,6 +11553,9 @@
         "id": "action:generate@ui/art",
         "label": "Make pictures (studio action, ui / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "ui"
@@ -11391,6 +11571,9 @@
         "id": "action:generate@biome/art",
         "label": "Make pictures (studio action, biome / art)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "art",
         "type": "biome"
@@ -11406,6 +11589,9 @@
         "id": "action:body@character/model",
         "label": "Build the 3D body (studio action, character / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "character"
@@ -11421,6 +11607,9 @@
         "id": "action:edit@character/model",
         "label": "Change something (studio action, character / model)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never",
         "step": "model",
         "type": "character"
@@ -11447,6 +11636,9 @@
         "kind": "still",
         "label": "Picture from a description (Qwen Image)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11468,6 +11660,9 @@
         "kind": "edit",
         "label": "Change a picture (Qwen Image)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11487,6 +11682,9 @@
         "kind": "still",
         "label": "Picture from a description (Qwen Image, full size)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11508,6 +11706,9 @@
         "kind": "edit",
         "label": "Change a picture (Qwen Image, full size)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11531,6 +11732,9 @@
         "kind": "multi-ref-still",
         "label": "Picture from a description (Flux 2 Klein)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11552,6 +11756,9 @@
         "kind": "edit",
         "label": "Change a picture (Flux 2 Klein)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11571,6 +11778,9 @@
         "kind": "still",
         "label": "Picture from a description (Flux 3 Klein)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11592,6 +11802,9 @@
         "kind": "edit",
         "label": "Change a picture (Flux 3 Klein)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11613,6 +11826,9 @@
         "kind": "still",
         "label": "Picture from a description (Z-Image Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11634,6 +11850,9 @@
         "kind": "edit",
         "label": "Change a picture (Z-Image Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11657,6 +11876,9 @@
         "kind": "multi-ref-still",
         "label": "Picture from a description (Krea 2 Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11678,6 +11900,9 @@
         "kind": "edit",
         "label": "Change a picture (Krea 2 Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11699,6 +11924,9 @@
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11720,6 +11948,9 @@
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion XL)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11741,6 +11972,9 @@
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion XL Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11762,6 +11996,9 @@
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 1.5)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11783,6 +12020,9 @@
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 1.5)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11802,6 +12042,9 @@
         "kind": "still",
         "label": "Picture from a description (Stable Diffusion 3.5)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11823,6 +12066,9 @@
         "kind": "edit",
         "label": "Change a picture (Stable Diffusion 3.5)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11844,6 +12090,9 @@
         "kind": "inpaint",
         "label": "Fix proportions with a masked change",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11865,6 +12114,9 @@
         "kind": "review",
         "label": "Check a picture (Qwen3-VL)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11886,6 +12138,9 @@
         "kind": "mesh",
         "label": "3D model from a front picture (Hunyuan3D 2.1)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11910,6 +12165,9 @@
         "kind": "mesh",
         "label": "3D model from four pictures (Hunyuan3D 2.0)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11934,6 +12192,9 @@
         "kind": "mesh",
         "label": "Faster 3D model from four pictures (Hunyuan3D 2.0 turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11958,6 +12219,9 @@
         "kind": "mesh",
         "label": "3D model from four pictures (Pixal3D)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -11979,6 +12243,9 @@
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Hi3D)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12000,6 +12267,9 @@
         "kind": "refine",
         "label": "Refine a 3D model from a picture (Direct3D-V3)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12021,6 +12291,9 @@
         "kind": "denoise",
         "label": "Clean noise and grain from a picture (SCUNet)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12040,6 +12313,9 @@
         "kind": "tile",
         "label": "Seamless tile",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12062,6 +12338,9 @@
         "kind": "wang-tile",
         "label": "One Wang tile from two seamless materials and a mask",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12083,6 +12362,9 @@
         "kind": "frames",
         "label": "Frames for a flat effect or object",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12104,6 +12386,9 @@
         "kind": "frames",
         "label": "Redraw a frame over its guide render",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12125,6 +12410,9 @@
         "kind": "video",
         "label": "Short video from a picture (Wan 2.2 5B)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12144,6 +12432,9 @@
         "kind": "audio",
         "label": "Sound effect (Stable Audio)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12163,6 +12454,9 @@
         "kind": "audio",
         "label": "Music and ambience (ACE-Step 1.5 Turbo)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       },
       {
@@ -12184,6 +12478,9 @@
         "kind": "segment",
         "label": "Find a named part (SAM 3)",
         "notes": [],
+        "proof_failed": false,
+        "review": null,
+        "skip": null,
         "state": "never"
       }
     ]
