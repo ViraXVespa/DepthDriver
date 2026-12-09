@@ -21,8 +21,9 @@ import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
 import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection, dispositionOf,
-  getSelection, inDispositioned, inKnown, inReviewed, knownResurfaced, needsEyes, reviewQueue,
-  selectCategories, selectionMatches, smokeCounts, toggleCategory } from "./smoke_categories.js";
+  getSelection, inDispositioned, inKnown, inReviewed, isDispositioned, knownResurfaced, needsEyes,
+  reviewQueue, selectCategories, selectionMatches, smokeCounts,
+  toggleCategory } from "./smoke_categories.js";
 import { viewer } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
 
@@ -920,8 +921,11 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false, 
   // pass recorded against this run, quoted from the resolution on
   // the VL review's flag — the account that stands the case down
   // into the Dispositioned pool, said once, here, so the stand-down
-  // is never a silent disappearance wherever the record opens.
-  const disposition = dispositionOf(row);
+  // is never a silent disappearance wherever the record opens. The
+  // line stands only while the disposition is in force (the same
+  // predicate the pools read): a case with a flag still outstanding
+  // is not dispositioned, whatever was resolved beside it.
+  const disposition = isDispositioned(row) ? dispositionOf(row) : null;
   if (disposition)
     detail.push(h("p", { class: "small" },
       `Dispositioned ${when(disposition.at)}${disposition.by ? ` by ${disposition.by}` : ""} — ${disposition.text}`));
