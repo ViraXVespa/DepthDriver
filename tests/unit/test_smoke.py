@@ -5936,7 +5936,8 @@ class ReviewTests(unittest.TestCase):
             entry = self._record(case.id)
             text = review_mod.assemble_prompt(case, entry, [], result_count=4)
             self.assertIn("ONE single body", text, case_id)
-            self.assertIn("not four separate", text, case_id)
+            self.assertIn("not separate results", text, case_id)
+            self.assertIn("front three-quarter", text, case_id)
             self.assertIn("never a face", text, case_id)
             self.assertIn("pose done right", text, case_id)
             self.assertIn("no face, no features", text, case_id)
@@ -6333,7 +6334,8 @@ class MediaTests(unittest.TestCase):
 
         views = media_mod.mesh_views(self._two_box_glb(), self.base / "views")
         self.assertEqual([c for _p, c in views],
-                         ["the mesh from the front", "the mesh from the left",
+                         ["the mesh from the front three-quarter",
+                          "the mesh from the front", "the mesh from the left",
                           "the mesh from the back", "the mesh from above"])
         arrays = []
         for path, _c in views:
@@ -6342,7 +6344,7 @@ class MediaTests(unittest.TestCase):
                 arrays.append(np.asarray(im.convert("L"), dtype=float))
             self.assertGreater(arrays[-1].std(), 1.0)  # a body, not a blank field
         # the asymmetric body reads differently from the front and the side
-        self.assertGreater(float(np.abs(arrays[0] - arrays[1]).mean()), 1.0)
+        self.assertGreater(float(np.abs(arrays[1] - arrays[2]).mean()), 1.0)
 
     def test_clay_views_of_an_unloadable_mesh_are_none(self):
         bad = self.base / "bad.glb"
