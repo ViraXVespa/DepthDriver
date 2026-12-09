@@ -248,7 +248,12 @@ Left → right, each element with one job, nothing else admitted (§10, rule E5)
      N waiting / Not connected / Unknown (+ age). In practice mode the
      ticker is **absent** — the banner owns that fact. A failed read renders
      "Server unknown" in `--unknown` with the last good read's age — never
-     silence, never stale words worn as fresh.
+     silence, never stale words worn as fresh. The ticker is a **popout
+     expander** (Vira, 2026-12-08, issue #581): tapping it opens the detail
+     behind its words — what the server is doing now, how much is waiting
+     on it, when it was last read — and tapping again, tapping elsewhere,
+     navigating, or Escape closes it. The words remain the ticker; the
+     popout is depth on demand, not a second status.
    - **🐛 bug button** (44 px). Report from anywhere, location prefilled.
 
 **Collapse rule** (tested at 360 px and 412 px with every element present):
@@ -630,36 +635,57 @@ columns (consistency, style accuracy); the Run sheet is unchanged.
 
 ### 7.11 Smoke — "is everything the game relies on proven on this PC, and what needs my eyes?"
 
-**The header is exactly four things, in this order, and nothing else:**
+**The header, in this order** (amended by Vira's notes of 2026-12-08,
+issue #581 — the status and the fields are hers; the one-population
+accounting below is unchanged in spirit and stricter in fact):
 
-1. **Verdict line** (Display), computed from the single case population
+1. **One-glance status** — the run's state as one canonical word:
+   **Running** (the watch's activity names the case it is on),
+   **Waiting** (a live watch between cases), **Complete** (nothing is
+   owed a run), or **Blocked** (work is owed and nothing can move it:
+   no live watch, or one case holding the watch past the stuck
+   threshold). It is derived from the watcher payload and the counts,
+   never asserted, and it shapes the page: Blocked puts its remedy at
+   the top of the body; the other states let the queue lead.
+2. **Verdict line** (Display), computed from the single case population
    (every case: workflows, actions, territory — one set, named once):
-   - All clear: "All clear — 85 of 85 cases passing." (+ "2 need your eyes"
-     appended when flags exist.)
+   - All clear: "All clear — 85 of 85 cases passing."
    - Otherwise: "Not proven yet — 41 of 85 passing · 3 need your eyes ·
      41 still to run."
-2. **One combined bar** — §3's aggregate pattern over that same
-   population: filled = cases with a current result, split `--ok` passed /
-   `--warn` needs a look or out of date / `--fail` failed; the unfilled
-   remainder is not completed. The bar carries no numbers.
-3. **Filter chips — the bar's legend and the page's only accounting:**
-   Passed · Failed · Needs a look · Completed · Queued · Everything, each
-   with its §3 colour dot and its count, all counted from the same case
-   set, so the chips sum and reconcile with the bar by construction.
-   ("Completed" = has a current result, any verdict; "Queued" = the
-   watcher's owed set. "Not passed yet" does not exist.) Practice, in
-   practice mode, is one clause in the verdict line ("Practice — nothing
-   here ran on a PC") and nowhere else on the page.
-4. **Watcher heartbeat** (Small, muted, real mode only): "Watcher: last
-   case ran 12 min ago · 84 queued." If the watcher owes work and has not
-   run in a long while, this line wears `--warn`. A dead watcher is visible
-   on the page whose numbers depend on it.
+   Every clause is a count from the one partition (below), so the
+   numbers add back to the total the first clause names.
+3. **One combined bar** — §3's aggregate pattern over that same
+   population: one segment per category, the not-run-yet share
+   included — a progress bar shows what is queued too. The bar
+   carries no numbers. **Tapping the bar expands or hides the fields
+   beneath it** (item 4), which are hidden by default: the top of the
+   page is the status and the verdict; the accounting is one tap away.
+4. **The fields** (hidden by default): the bar's legend and the page's
+   only accounting. The colour buttons are **toggleable visibility
+   categories** — Passed · Failed · Needs a look · Out of date · Not
+   run yet · Skipped · Can't run — each with its §3 colour dot and its
+   count, all counted from the same case set: the categories are one
+   partition of the population, so their counts sum to the total with
+   no overlaps. **Completed and Everything are not categories** — they
+   are select/deselect actions over the categories (Completed selects
+   the ones with a current result; Everything selects all), and their
+   counts are their sets' sizes. (The older Completed/Queued chips
+   overlapped the buckets — a failed case counted in both — and are
+   gone; the watcher's owed set is the watcher's own count, carried by
+   the status and the heartbeat.) Practice, in practice mode, is one
+   clause in the verdict line ("Practice — nothing here ran on a PC")
+   and nowhere else on the page. The **watcher heartbeat** (Small,
+   muted, real mode only) stands in the fields: "Watcher: last case
+   ran 12 min ago · 84 queued." If the watcher owes work and has not
+   run in a long while, this line wears `--warn`. A dead watcher is
+   visible on the page whose numbers depend on it — as Blocked, at the
+   top.
 
 **Body:** the default view is the **review queue** — cases needing eyes
 (failed, needs a look, couldn't judge) first as one list, then out of
-date, then the rest. Everything (the catalogue arrangement: categories,
-comparison groups) is one tap away on the Everything chip and is not the
-landing state.
+date, then the rest. The catalogue arrangement (categories, comparison
+groups) is one selection away — a category toggle, or the Completed /
+Everything actions in the fields — and is not the landing state.
 
 - **Comparison groups are §6's grid:** one card per ask, the shared
   prompt/feed line once at the top, one cell per model — output at a size
