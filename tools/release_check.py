@@ -155,7 +155,16 @@ def stale_demo() -> list[str]:
     changed, and the public demo silently shows the old answers. Rebuild into
     a temp dir and compare byte for byte (the build is deterministic:
     tests/unit/test_pages_demo.py proves two builds identical).
+
+    The comparison build runs against a nameless host file (DD_HOST_FILE
+    pinned to an empty file in the temp dir) — the condition the committed
+    snapshot is made under, and CI's. Without the pin the build inherits the
+    machine's own host.toml, and a machine whose [me] name is set writes that
+    name into the snapshot's note records (updated_by), so the check reports
+    a fresh demo as stale on exactly the machines people develop on (#666;
+    the build-side scrub of the same leak is #670).
     """
+    import os
     import tempfile
 
     demo = REPO / "demo"
@@ -163,8 +172,12 @@ def stale_demo() -> list[str]:
         return ["demo/ is missing: run `python tools/build_pages_demo.py --out demo`"]
     with tempfile.TemporaryDirectory(prefix="dd-demo-check-") as tmp:
         out = Path(tmp) / "demo"
+        host = Path(tmp) / "host.toml"
+        host.write_text("", encoding="utf-8")
+        env = {**os.environ, "DD_HOST_FILE": str(host)}
         run = subprocess.run([sys.executable, str(REPO / "tools" / "build_pages_demo.py"),
-                              "--out", str(out)], cwd=REPO, capture_output=True, text=True)
+                              "--out", str(out)], cwd=REPO, capture_output=True, text=True,
+                             env=env)
         if run.returncode:
             tail = (run.stderr or run.stdout).strip().splitlines()
             return [f"the Pages demo build failed: {tail[-1] if tail else 'no output'}"]
