@@ -359,7 +359,7 @@ function claim(el) {
     freeModel();
     if (stage.cluster && stage.cluster.parentNode) stage.cluster.remove();
   }
-  releaseStage();
+  releaseStage(false);
   stage.owner = el;
   el._mesh.face.style.display = "none";
   el.append(stage.cluster);
@@ -377,7 +377,20 @@ function claim(el) {
   }
 }
 
-function releaseStage() {
+// The stand-ins currently in view, most recently arrived last. When
+// the stage frees up it is offered to the one a person is looking at
+// now — without this, a stand-in that scrolled in while the stage was
+// owned would wait forever: the observer only speaks on changes.
+const inView = new Set();
+
+function offerStage() {
+  if (stage.owner || stage.failed) return;
+  for (const el of [...inView].reverse()) {
+    if (el.isConnected && el._mesh) { claim(el); return; }
+  }
+}
+
+function releaseStage(offer = true) {
   const el = stage.owner;
   if (!el) return;
   if (stage.view) el._mesh.view = stage.view;
@@ -388,19 +401,23 @@ function releaseStage() {
   if (stage.cluster && stage.cluster.parentNode) stage.cluster.remove();
   el._mesh.face.style.display = "";
   el._mesh.face.textContent = el._mesh.stats ? el._mesh.stats + " — tap to look again" : "Tap to look at the mesh";
+  if (offer) offerStage();
 }
 
 const visibility = new IntersectionObserver((entries) => {
   for (const en of entries) {
     const el = en.target;
     if (en.isIntersecting) {
+      inView.delete(el);
+      inView.add(el);
       // A stand-in claims the stage when it scrolls into view and the
       // stage is free, or is already its own — never by stealing it
       // from another mesh a person is looking at; a tap claims then.
       // A disconnected owner counts as free (see claim).
       if (!stage.owner || !stage.owner.isConnected || stage.owner === el) claim(el);
-    } else if (stage.owner === el) {
-      releaseStage();
+    } else {
+      inView.delete(el);
+      if (stage.owner === el) releaseStage();
     }
   }
 }, { threshold: 0.05 });
