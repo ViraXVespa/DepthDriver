@@ -17,7 +17,7 @@ practice mode in your browser, made-up data, nothing to install.</p>
   <a href="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ViraXVespa/DepthDriver/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
   <a href="pyproject.toml"><img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue.svg"></a>
-  <a href="docs/ROADMAP.md"><img alt="Roadmap, generated from the catalogs" src="https://img.shields.io/badge/roadmap-generated%20from%20the%20catalogs-e9b949.svg"></a>
+  <a href="ROADMAP.md"><img alt="Roadmap" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json"></a>
   <a href="CONTRIBUTING.md"><img alt="Contributions welcome" src="https://img.shields.io/badge/contributions-welcome-4fbf7a.svg"></a>
 </p>
 
@@ -39,15 +39,16 @@ practice mode in your browser, made-up data, nothing to install.</p>
 <sub>Screenshots: the studio in practice mode on a made-up game, "Lantern Hollow", at phone size. Practice mode
 draws placeholder figures; no model made these pictures. Retake them with `python tools/readme_shots.py`.</sub>
 
-> **Where it stands:** the initial roadmap is **complete — 129 of 129 pieces of work done** (2026-12-08),
-> and the [roadmap](docs/ROADMAP.md) is generated from the catalogs so it cannot drift from the code. The
+> **Where it stands:** the initial roadmap is **complete — 129 of 129 pieces of work done** (2026-12-08;
+> its frozen record is [docs/ROADMAP-0.2.0.md](docs/ROADMAP-0.2.0.md)), and the current line's
+> [roadmap](#roadmap) is generated from its source so it cannot drift from the plan. The
 > studio, practice mode, the subject store with approval gates, hardware profiles, Working / Broken marks
 > with the Build list, the signal-chain data model — and real generation — all work today: pictures, edits,
 > 3D models, tiles, animation and sound run on your own GPU through saved ComfyUI workflows, and finished
 > work exports to the game. None of that is a claim on faith: a **99-case live smoke suite** exercises every
 > workflow, every action and every layout brick end to end on the reference machine, and keeps re-running
-> whatever goes stale (see [Proved, not promised](#proved-not-promised)). A roadmap for the next version
-> will be drawn up after the current game's content checklist lands.
+> whatever goes stale (see [Proved, not promised](#proved-not-promised)). The next version's roadmap —
+> the current line, chunk by chunk — is [below](#roadmap).
 
 ## What it is
 
@@ -227,11 +228,29 @@ What works today and what each milestone brings — the full tour, with screensh
 
 ## Roadmap
 
-The initial roadmap is complete: **129 of 129** pieces of work done (2026-12-08) — every milestone,
-workflow, action and spec item, listed with its state in [docs/ROADMAP.md](docs/ROADMAP.md), which is
-generated from the catalogs so it always matches the code. A roadmap for the next version will be drawn up
-after the current game's content checklist lands; work that needs hardware beyond the 16 GB baseline is
+The plan lives in [`design/roadmap.yaml`](design/roadmap.yaml), the single source of truth
+(GameRight's roadmap system); the block below and [ROADMAP.md](ROADMAP.md) are generated from it by
+`gameright doc roadmap render`, so they cannot drift from the plan. The roadmap is modelled at chunk
+level: the work chunks are the items, grouped by the piece of work they break down. The initial
+roadmap is complete: **129 of 129** pieces of work done (2026-12-08) — its frozen archive is
+[docs/ROADMAP-0.2.0.md](docs/ROADMAP-0.2.0.md). Work that needs hardware beyond the 16 GB baseline is
 kept in [docs/FUTURE-WORK.md](docs/FUTURE-WORK.md) until someone with that hardware can do it.
+
+![roadmap](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ViraXVespa/DepthDriver/main/roadmap-badge.json)
+
+<!-- roadmap:begin -->
+**40 of 51 pieces done (78%), and 4 in the holding pen.**
+
+████████░░ 78%
+
+- M11 — The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration: 30 of 31 done (In Progress)
+- M12 — The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline: 0 of 10 done (Audited)
+- M13 — The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8): 9 of 9 done (Done)
+- M14 — The front door kept current: the README's proved-capabilities account, updated as proof lands: 1 of 1 done (Done)
+- Holding pen — 4 not yet assigned to a milestone
+
+Full roadmap: [ROADMAP.md](ROADMAP.md)
+<!-- roadmap:end -->
 
 ## Hardware notes
 
@@ -276,8 +295,8 @@ you sit back down. Every milestone gets closer, and **every contributor makes it
   small, real tasks straight from the roadmap.
 - 🖥️ **Have a GPU?** Your VRAM numbers turn the 8, 12 and 24 GB community setups into tested ones.
 - 🎨 **Have a style or a workflow that works?** Share it and every game can use it.
-- 🗺️ **Want the big picture?** The [roadmap](docs/ROADMAP.md) shows what the initial build delivered;
-  [future work](docs/FUTURE-WORK.md) lists what is waiting on hardware or a design.
+- 🗺️ **Want the big picture?** The [roadmap](ROADMAP.md) shows the current line's state, chunk by
+  chunk; [future work](docs/FUTURE-WORK.md) lists what is waiting on hardware or a design.
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 

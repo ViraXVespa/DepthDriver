@@ -23,8 +23,11 @@ Rules that apply to every doc here:
 - **Operator and how-to docs** stay in `docs/` (the CLI reference,
   `docs/SMOKE.md`, `docs/CONFIG.md`, and the rest) — they describe how
   to use what exists, not what was designed or why.
-- **The spec and roadmap machinery** stays where it is: `docs/SPEC.md`
-  and the generated `docs/ROADMAP.md`. Nothing here replaces them.
+- **The spec machinery** stays where it is: `docs/SPEC.md`. The roadmap's
+  source of truth is the exception — it lives here, as
+  [`roadmap.yaml`](roadmap.yaml) (GameRight's roadmap system, adopted in
+  issue #587), and renders to the repo root's `ROADMAP.md`; the old
+  generated `docs/ROADMAP.md` is a pointer to it.
 - **The per-change decision log** stays in `docs/decisions.md` —
   short, dated, final entries. A full design that a decision grows
   into is written here and linked from the log.
