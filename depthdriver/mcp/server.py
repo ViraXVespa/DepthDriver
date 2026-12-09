@@ -1008,10 +1008,15 @@ class Server:
         return {"content": [{"type": "text", "text": json.dumps(result)}]}
 
     def handle(self, line: str) -> str | None:
-        """One input line: the response line, or None for a notification."""
+        """One input line: the response line, or None for a notification.
+
+        Every request is answered, whatever is wrong with it: a call that
+        cannot be answered must come back as an error, never as silence —
+        an agent left waiting on a dead session cannot tell a hung call
+        from a slow one (issue #732)."""
         try:
             msg = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             return self._error(None, -32700, "not JSON: send one JSON message per line")
         if not isinstance(msg, dict):
             return self._error(None, -32600, "a message must be an object")
@@ -1023,11 +1028,14 @@ class Server:
             return None  # a notification: no answer
         try:
             result = self._call(method, msg.get("params") or {})
+            return json.dumps({"jsonrpc": "2.0", "id": mid, "result": result})
         except _UnknownMethod as exc:
             return self._error(mid, -32601, str(exc))
         except _ParamsError as exc:
             return self._error(mid, -32602, str(exc))
-        return json.dumps({"jsonrpc": "2.0", "id": mid, "result": result})
+        except Exception as exc:  # one bad call must never take the session down
+            traceback.print_exc()
+            return self._error(mid, -32603, f"the server could not answer that call: {_plain(exc)}")
 
 
 def serve(backend: Backend, write: bool = False, by: str | None = None,
@@ -1039,7 +1047,11 @@ def serve(backend: Backend, write: bool = False, by: str | None = None,
     for line in inp:
         if not line.strip():
             continue
-        response = server.handle(line)
+        try:
+            response = server.handle(line)
+        except Exception:  # handle() answers its own errors; this is the last resort
+            traceback.print_exc()
+            continue
         if response is not None:
             out.write(response + "\n")
             out.flush()
