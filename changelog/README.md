@@ -1,0 +1,98 @@
+# Changelog mechanics
+
+DepthDriver keeps its changelog in the scheme GameRight prescribes
+(adopted in issue #585; the mechanics are `gameright doc changelog`
+from the pinned GameRight tooling — see `docs/GAMERIGHT.md`). This
+file is the working summary for this repo.
+
+## Entries
+
+Every change — code, docs, CI, anything; there are no exempt changes —
+adds exactly **one entry file** to `changelog/unreleased/`, in the same
+PR as the change:
+
+- **Filename:** `M.m.p-<slug>.md`, where `M.m.p` is the version the
+  entry will release as, derived when the PR is written (the latest
+  release raised by the largest pending bump, this entry's included),
+  and `<slug>` is a short distinguishing phrase. The name is a label,
+  not a promise: if a larger bump lands first, the release takes the
+  larger version anyway.
+- **Format:** two header lines, a blank line, then a plain-words
+  summary of the change:
+
+  ```
+  bump: minor
+  ship: yes
+
+  What changed, in plain words.
+  ```
+
+- **bump** is `major`, `minor`, or `patch`.
+- **reset** (optional, rare) declares a version-line restart: an entry
+  carrying `reset: M.m.p` makes its release take exactly that version
+  instead of the derived one. It exists for renames and new lineages,
+  and every reset declaration in a release must agree.
+- **Choosing a bump:** `patch` is the default. Routine work —
+  fixes, docs, incremental additions of the ordinary kind — declares
+  `patch`. Minors and majors are incremented only on demand: a new
+  version line (0.3.0 was opened this way) is a deliberate act, not a
+  habit. Since the derived version takes the largest pending bump,
+  one stray minor pulls the whole release up with it.
+- **ship** says whether the change affects DepthDriver's behaviour
+  or outputs for the people and projects that use it: `ship: yes`
+  for tool behaviour, `ship: no` for repo-internal changes (docs,
+  CI, release machinery, tooling adoption). It never affects the
+  version; it only decides what a release *does* (see below).
+
+## The version is derived, not stamped
+
+No tooling writes the current version into the tree between releases.
+The next version is computed from the newest version heading in
+`CHANGELOG.md` — the reviewed, ordered record of releases — raised
+by the largest bump among the pending entries (or set outright by a
+`reset:` declaration, above). The `v*` tags are the fallback only
+while the changelog has no version heading yet; this repo has no
+`v*` tags, so the changelog record governs from the start.
+
+The headings derivation recognizes are the common shapes —
+`## 1.2.3`, `## v1.2.3`, `## [1.2.3]`, `## [v1.2.3]` — read as
+written, never rewritten. A heading that looks like a version but
+parses as none makes derivation refuse, naming it.
+
+```
+gameright doc changelog next --root .
+```
+
+## Checking a change
+
+CI runs the check on every PR once wired (issue #593); run it
+locally the same way, with the pinned GameRight install:
+
+```
+gameright doc changelog check --range origin/main...HEAD --base-ref origin/main --root .
+```
+
+A change set fails if it adds no entry, adds more than one, or adds a
+malformed one (missing bump, missing `ship`, empty summary, or a
+filename that collides with an entry already pending).
+
+## Releases
+
+Cutting a release is a deliberate PR, assembled with the tool:
+
+```
+gameright doc changelog assemble --root .
+```
+
+Assemble derives the version, writes the pending entries into
+`CHANGELOG.md` under a `## M.m.p — YYYY-MM-DD` heading, stamps that
+version into every version file it discovers in the tree (this
+repo's is `pyproject.toml`'s `version`; `depthdriver/__init__.py`
+reads the installed package metadata, so no second stamp exists),
+and deletes the entry files. All of that rides in the release PR,
+reviewed like any other change — the version enters the tree *with*
+the release, never in a bot commit after it.
+
+A release made only of `ship: no` entries is still versioned; the
+`ship` lines are how a reader knows nothing changed for the tool's
+users.
