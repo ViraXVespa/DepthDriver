@@ -18,7 +18,8 @@ from depthdriver.config.load import load_game
 from depthdriver.core.backends import FilesBackend, SqliteBackend, _marks_rows, copy_store, db_path_for
 from depthdriver.core.store import Layout, Store
 from depthdriver.config.host import load_host
-from depthdriver.data import (LORE_EXTS, add_link, create_subject, find, get, graph, linked_flags,
+from depthdriver.data import (LORE_EXTS, SOURCES, add_link, add_ref, create_subject, find, get,
+                              graph, linked_flags, place_ref, ref_tree, remove_ref, seed_ref,
                               set_field, tag_pool, upload_lore, write_data_export)
 from depthdriver.data.progression import load_progression
 from depthdriver.data.suggest import ollama_ask, suggest_tags
@@ -189,6 +190,113 @@ def cmd_upload_lore(args) -> int:
         print(json.dumps(doc, indent=1))
     else:
         print(f"uploaded {doc['type']}/{doc['id']}: {doc['name']}")
+    return 0
+
+
+def _show_tree(tree: dict) -> None:
+    """The refs tree in words: families, their slots and what fills them."""
+    counts = tree["counts"]
+    print(f"{tree['subject']['type']}/{tree['subject']['id']}: {tree['subject']['name']} — "
+          f"{counts['pool']} in the pool, {counts['filled']} slots filled, "
+          f"{counts['gaps']} gaps, {counts['proposed']} proposed")
+    if tree["sample"]:
+        print(f"  sample source: {tree['sample']}")
+    for fam in tree["families"]:
+        print(f"  {fam['label']}")
+        for slot in fam["slots"]:
+            if slot["state"] == "filled":
+                names = ", ".join(Path(e["path"]).name for e in slot["entries"])
+                print(f"    {slot['label']}: {names}")
+            elif slot["state"] == "gap":
+                print(f"    {slot['label']}: gap — nothing there yet")
+            else:
+                print(f"    {slot['label']}: proposed")
+    if tree["loose"]:
+        print("  Loose pool (placed nowhere):")
+        for entry in tree["loose"]:
+            where = (f" — was {entry['family']}/{entry['slot']}, which the plan no longer has"
+                     if entry.get("family") else "")
+            print(f"    {Path(entry['path']).name} ({entry.get('source', 'provided')}){where}")
+
+
+def cmd_refs(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        tree = ref_tree(_store(args), type_id, subject_id)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(tree, indent=1))
+    else:
+        _show_tree(tree)
+    return 0
+
+
+def cmd_refs_add(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = add_ref(_store(args), type_id, subject_id, Path(args.file).resolve(),
+                      family=args.family, slot=args.slot, source_kind=args.source, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    src = Path(args.file)
+    entry = next((e for e in reversed(doc["refs"]["pool"])
+                  if Path(e["path"]).stem in (src.stem, src.stem + "-2", src.stem + "-3")
+                  and Path(e["path"]).suffix == src.suffix), doc["refs"]["pool"][-1])
+    where = f" in {entry['family']}/{entry['slot']}" if entry.get("family") else ""
+    print(f"added {entry['path']} to {type_id}/{subject_id}'s pool{where}")
+    return 0
+
+
+def cmd_refs_place(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = place_ref(_store(args), type_id, subject_id, args.name,
+                        family=args.family, slot=args.slot, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    entry = [e for e in doc["refs"]["pool"]
+             if e["path"] == args.name or Path(e["path"]).name == args.name][0]
+    where = f"{entry['family']}/{entry['slot']}" if entry.get("family") else "the loose pool"
+    print(f"{Path(entry['path']).name} now sits in {where}")
+    return 0
+
+
+def cmd_refs_remove(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = remove_ref(_store(args), type_id, subject_id, args.name, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    print(f"removed {args.name} from {type_id}/{subject_id}'s pool "
+          f"({len(doc['refs']['pool'])} left)")
+    return 0
+
+
+def cmd_refs_seed(args) -> int:
+    try:
+        type_id, subject_id = _split(args.subject)
+        doc = seed_ref(_store(args), type_id, subject_id, args.name, slot=args.slot, by=args.by)
+    except ValueError as exc:
+        print(f"{NAME}: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps(doc["refs"], indent=1))
+        return 0
+    print(f"{type_id}/{subject_id}'s sample source is now {doc['refs']['sample']}")
     return 0
 
 
@@ -439,6 +547,46 @@ def add_parser(sub) -> None:
     g2.add_argument("--game", default=argparse.SUPPRESS)
     g2.add_argument("--json", action="store_true")
     g2.set_defaults(fn=cmd_suggest_tags)
+    r = d.add_parser("refs", help="show a subject's reference pool against its planned tree (families, slots, gaps)")
+    r.add_argument("subject", help="the subject, as type/id")
+    r.add_argument("--game", default=argparse.SUPPRESS)
+    r.add_argument("--json", action="store_true", help="print the whole tree")
+    r.set_defaults(fn=cmd_refs)
+    ra = d.add_parser("refs-add", help="add a picture to a subject's reference pool (copied into the subject's pool folder unless it already lives in the subject folder)")
+    ra.add_argument("subject", help="the subject, as type/id")
+    ra.add_argument("file", help="the picture's path on this machine")
+    ra.add_argument("--family", help="the reference family to file it under (with --slot; default: the loose pool)")
+    ra.add_argument("--slot", help="the slot in the family, for example front")
+    ra.add_argument("--source", choices=SOURCES, default="provided",
+                    help="where the picture came from (default: provided)")
+    ra.add_argument("--game", default=argparse.SUPPRESS)
+    ra.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    ra.add_argument("--json", action="store_true", help="print the record's refs")
+    ra.set_defaults(fn=cmd_refs_add)
+    rp = d.add_parser("refs-place", help="put one pool picture in a slot, or back in the loose pool (no --family)")
+    rp.add_argument("subject", help="the subject, as type/id")
+    rp.add_argument("name", help="the ref's path in the record, or its file name")
+    rp.add_argument("--family", help="the reference family (with --slot)")
+    rp.add_argument("--slot", help="the slot in the family, for example front")
+    rp.add_argument("--game", default=argparse.SUPPRESS)
+    rp.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rp.add_argument("--json", action="store_true", help="print the record's refs")
+    rp.set_defaults(fn=cmd_refs_place)
+    rr = d.add_parser("refs-remove", help="take one picture out of a subject's pool (a copy the pool folder holds goes with it)")
+    rr.add_argument("subject", help="the subject, as type/id")
+    rr.add_argument("name", help="the ref's path in the record, or its file name")
+    rr.add_argument("--game", default=argparse.SUPPRESS)
+    rr.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rr.add_argument("--json", action="store_true", help="print the record's refs")
+    rr.set_defaults(fn=cmd_refs_remove)
+    rs = d.add_parser("refs-seed", help="name one pool picture as the subject's sample source (also files it under identity when it sits loose)")
+    rs.add_argument("subject", help="the subject, as type/id")
+    rs.add_argument("name", help="the ref's path in the record, or its file name")
+    rs.add_argument("--slot", default="front", help="the identity slot the sample depicts (default: front)")
+    rs.add_argument("--game", default=argparse.SUPPRESS)
+    rs.add_argument("--by", help="who wrote it (default: [me] name in the host file)")
+    rs.add_argument("--json", action="store_true", help="print the record's refs")
+    rs.set_defaults(fn=cmd_refs_seed)
     fl = d.add_parser("flags", help="show the game's progression flags (definitions in depthdriver/progression.yaml; which are set is the game's save state)")
     fl.add_argument("--game", default=argparse.SUPPRESS)
     fl.add_argument("--json", action="store_true")
