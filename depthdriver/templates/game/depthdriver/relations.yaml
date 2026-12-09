@@ -5,8 +5,10 @@
 # Cast links carry `note`/`source` props by convention: say what the link rests on, in the note, and cite it.
 # The cast dynamics relations also carry `stance`: the link's shades as data — a choice prop that takes
 # several values at once, so one link can hold opposed shades ([dutiful, lethal]: "it's my job", and
-# "shoot you"). The stance words are PROVISIONAL — a researched recommendation, not yet ruled on; they
-# live in one `values` list per relation, and a game changes them by editing that list.
+# "shoot you"). The stance words are a disposition scale, lowest to highest like Arcanum's reaction
+# words — lethal and hostile at the hatred end, devoted at the love end, instrumental the neutral
+# hinge — and the list's order is the scale's order, wherever the words are read or shown. A game
+# changes the words by editing the one `values` list per relation.
 # Edit freely; `dd check` validates this file.
 schema: dd.relations/1
 relations:
@@ -62,7 +64,7 @@ relations:
     source: text
     stance:
       kind: choice
-      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      values: [lethal, hostile, resentful, wary, instrumental, dutiful, fond, devoted]
       many: true
 - id: dispatches
   from: [character, npc, boss, sub-boss, enemy]
@@ -74,7 +76,7 @@ relations:
     register: text
     stance:
       kind: choice
-      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      values: [lethal, hostile, resentful, wary, instrumental, dutiful, fond, devoted]
       many: true
 - id: protects
   from: [character, npc, boss, sub-boss, enemy]
@@ -85,7 +87,7 @@ relations:
     source: text
     stance:
       kind: choice
-      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      values: [lethal, hostile, resentful, wary, instrumental, dutiful, fond, devoted]
       many: true
 - id: hunts
   from: [character, npc, boss, sub-boss, enemy]
@@ -96,7 +98,7 @@ relations:
     source: text
     stance:
       kind: choice
-      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      values: [lethal, hostile, resentful, wary, instrumental, dutiful, fond, devoted]
       many: true
 - id: deploys
   from: [character, npc, boss, sub-boss, enemy]
@@ -112,7 +114,7 @@ relations:
     source: text
     stance:
       kind: choice
-      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      values: [lethal, hostile, resentful, wary, instrumental, dutiful, fond, devoted]
       many: true
 - id: impersonates
   from: [character, npc, boss, sub-boss, enemy]
@@ -133,7 +135,7 @@ relations:
     source: text
     stance:
       kind: choice
-      values: [fond, devoted, dutiful, instrumental, resentful, wary, hostile, lethal]
+      values: [lethal, hostile, resentful, wary, instrumental, dutiful, fond, devoted]
       many: true
 - id: builds
   from: [character, npc, boss, sub-boss, enemy]
