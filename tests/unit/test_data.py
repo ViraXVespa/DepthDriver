@@ -7,9 +7,10 @@ from pathlib import Path
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import (add_link, data_export_path, export_data, export_problems, find,
-                              find_mirrored_links, get, graph, load_relations, migrate_mirrored_links,
-                              set_field, set_many, set_section_field, tag_pool, upload_lore,
+from depthdriver.data import (add_link, create_subject, data_export_path, export_data, export_problems,
+                              find, find_mirrored_links, get, graph, load_relations,
+                              migrate_mirrored_links, set_field, set_many, set_section_field, tag_pool,
+                              upload_lore,
                               write_data_export)
 from depthdriver.studio.server import make_api
 from tests.helpers import cleanup, fresh_game
@@ -47,6 +48,37 @@ class DataLayer(unittest.TestCase):
             get(self.store, "slime", "hero")
         with self.assertRaisesRegex(ValueError, "no subject"):
             get(self.store, "hero", "nobody")
+
+    def test_create_subject_blank_with_derived_id(self):
+        doc = create_subject(self.store, "hero", "Brave Knight")
+        self.assertEqual((doc["type"], doc["id"], doc["name"]), ("hero", "brave-knight", "Brave Knight"))
+        self.assertEqual(doc["facets"]["lore"], {})
+        self.assertEqual(doc["facets"]["tags"], [])
+        self.assertEqual(get(self.store, "hero", "brave-knight")["name"], "Brave Knight")
+
+    def test_create_subject_explicit_id_and_template(self):
+        set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")
+        doc = create_subject(self.store, "hero", "Second Knight", subject_id="knight-2", template="hero")
+        self.assertEqual(doc["id"], "knight-2")
+        self.assertEqual(doc["template_of"], "hero")
+        self.assertEqual(doc["facets"]["lore"]["description"], "A brave keeper.")
+
+    def test_create_subject_refusals_write_nothing(self):
+        before = len(find(self.store))
+        for kwargs, why in (
+                ({"type_id": "dragon", "name": "Puff"}, "unknown type 'dragon'"),
+                ({"type_id": "hero", "name": "  "}, "name is required"),
+                ({"type_id": "hero", "name": "!!!"}, "must contain a letter or number"),
+                ({"type_id": "hero", "name": "Hero Again", "subject_id": "hero"}, "already exists"),
+                ({"type_id": "hero", "name": "The Keeper", "subject_id": "keeper"}, "is reserved in this game"),
+                ({"type_id": "hero", "name": "Bad Id", "subject_id": "Bad Id!"}, "id must match"),
+                ({"type_id": "hero", "name": "Copy", "template": "green-slime"}, "is a slime, not a hero"),
+                ({"type_id": "hero", "name": "Copy", "template": "nobody"}, "no subject nobody")):
+            with self.assertRaisesRegex(ValueError, why, msg=kwargs):
+                create_subject(self.store, **kwargs)
+        self.assertEqual(len(find(self.store)), before)
+        for gone in ("puff", "hero-again", "the-keeper", "bad-id", "copy"):
+            self.assertFalse(self.store.exists(gone), gone)
 
     def test_set_facet_field_and_tags(self):
         doc = set_field(self.store, "hero", "hero", "lore.description", "A brave keeper.")
@@ -327,6 +359,32 @@ class DataCli(unittest.TestCase):
         code, out = run("data", "get", "--game", str(self.root), "hero")
         self.assertEqual(code, 1)
         self.assertIn("as type/id", out)
+
+    def test_create_then_get(self):
+        code, out = run("data", "create", "--game", str(self.root), "hero", "Brave Knight")
+        self.assertEqual(code, 0, out)
+        self.assertIn("created hero/brave-knight: Brave Knight", out)
+        code, out = run("data", "get", "--game", str(self.root), "hero/brave-knight")
+        self.assertEqual(code, 0, out)
+        self.assertIn("hero/brave-knight: Brave Knight", out)
+        code, out = run("data", "create", "--game", str(self.root), "hero", "Second Knight",
+                        "--id", "knight-2", "--template", "hero", "--json")
+        self.assertEqual(code, 0, out)
+        doc = json.loads(out)
+        self.assertEqual((doc["id"], doc["template_of"]), ("knight-2", "hero"))
+
+    def test_create_refusals_are_plain_words(self):
+        code, out = run("data", "create", "--game", str(self.root), "dragon", "Puff")
+        self.assertEqual(code, 1)
+        self.assertIn("unknown type 'dragon'", out)
+        code, out = run("data", "create", "--game", str(self.root), "hero", "Hero")
+        self.assertEqual(code, 1)
+        self.assertIn("already exists", out)
+        code, out = run("data", "create", "--game", str(self.root), "hero", "The Keeper", "--id", "keeper")
+        self.assertEqual(code, 1)
+        self.assertIn("is reserved in this game", out)
+        code, out = run("data", "find", "--game", str(self.root), "--json")
+        self.assertEqual(len(json.loads(out)["subjects"]), 3)
 
     def test_upload_lore_and_tags(self):
         md = self.root / "fall.md"
