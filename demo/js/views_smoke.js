@@ -1868,11 +1868,20 @@ export async function smoke() {
     const rowEl = holder.querySelector(`[data-case="${caseId}"]`);
     if (!fresh || !rowEl) return;
     const hadFocus = rowEl.contains(document.activeElement);
+    // The review node's standing item carries its own head and its
+    // own split notes block (issues #650, #693): rebuilding either
+    // in a plain row's shape would stack the row's acts beside the
+    // surface's and drop the note-is-the-review hook, so the item
+    // is rebuilt as the item it is.
+    const inReview = rowEl.classList.contains("smoke-review-item");
     const head = rowEl.querySelector(":scope > .smoke-head");
     if (head) head.replaceWith(rowHead(fresh, ui,
-      rowEl.classList.contains("compare-cell") ? {} : { meta: true }));
+      rowEl.classList.contains("compare-cell") || inReview ? {} : { meta: true }));
     const notesEl = rowEl.querySelector(".smoke-notes");
-    if (notesEl) notesEl.replaceWith(notesBlock(fresh, (notes) => updateCase(caseId, notes)));
+    if (notesEl) notesEl.replaceWith(inReview
+      ? notesBlock(fresh, (notes) => updateCase(caseId, notes),
+          { judge: true, onNoteSaved: (info) => noteSavedInReview(caseId, info) })
+      : notesBlock(fresh, (notes) => updateCase(caseId, notes)));
     if (hadFocus) {
       const box = rowEl.querySelector(".smoke-notes textarea");
       if (box) box.focus({ preventScroll: true });
