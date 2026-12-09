@@ -181,6 +181,10 @@ input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; }
   border: 2px solid var(--line); cursor: pointer; }
 .thumb img { width: 100%; height: 100%; object-fit: contain; }
 .step-thumb { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: #0f0d13; flex: none; }
+.ref-thumb { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; background: #0f0d13; flex: none; box-shadow: var(--sh1); }
+.ref-gone { display: grid; place-items: center; font-weight: 700; color: var(--bad); font-size: 13px; }
+.ref-row { align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.ref-slot { margin: 8px 0 0; }
 .row-face { width: 52px; height: 52px; object-fit: contain; border-radius: 10px; background: #0f0d13; flex: none; box-shadow: var(--sh1); }
 .thumb .tag { position: absolute; left: 4px; bottom: 4px; }
 .thumb .glbmark { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: var(--info); font-size: 20px; }

@@ -336,3 +336,32 @@ summary:
   their options are authored as tables on the dialog step beside the lines, and what the player picked is
   tested through a first-class `picked` leaf in the condition trees above — authored, validatable content,
   with presenting, deciding, recording and evaluating all staying game-side.
+
+## 3.9 Reference pictures: the pool and the planned tree (slice 1 shipped)
+
+The full design is the subject-references design (v2, issue #726): a subject owns a **pool** of reference
+pictures, organised by a **planned tree** that is computed, never stored, and later slices add generated
+fills and selection (by pick, by rule, by workflow or brick). Slice 1 (#746) ships the pool worked by hand:
+
+- **The record carries the pool**: `refs.pool` entries name a file by a content-relative path, the family
+  and slot the entry sits in when placed, and where it came from (`provided`, `generated`, `kept`).
+  `refs.sample` names the sample source; `refs.ref_rules` and `refs.slots` ride in the shape from the
+  start, empty until their slices land. Records written before refs existed heal an empty pool on load.
+  Refs stay out of the game data export — they are authoring material, like marks.
+- **The plan is a catalog**: reference families (`dd.ref-families/1`, shipped in
+  `depthdriver/catalog/ref_families.yaml` — identity, expressions, reactions, actions, states, detail)
+  declare named slots per subject type, each slot carrying the words a fill run would need and a `core`
+  mark. A game's own `depthdriver/ref-families.yaml` replaces a family whole by id or adds new ones.
+  Against a pool, a slot reads **filled**, **gap** (core, empty) or **proposed** (optional, empty). Rank
+  is structural: the identity family's slots are the primary references because the family is what it is —
+  there is no primary flag.
+- **Files live in the subject's folder**: a picture added from elsewhere is copied into
+  `subjects/<type>/<id>/pool/` (Vira's ruling: copied; the studio's upload places it automatically
+  through the same path). A picture already in the folder is named where it sits.
+- **Surfaces**: the data layer's verbs (`add_ref`, `place_ref`, `remove_ref`, `seed_ref`, `ref_tree`) are
+  reached as `dd data refs[-add|-place|-remove|-seed]`, the MCP `refs` tools, and the studio's References
+  door on the subject page. `dd check` sweeps the pools (#737): an entry naming a missing file is a
+  problem; a picture in a pool folder no entry names is a note.
+- **Naming** (Vira's ruling on #726): the concept and copy word is **Situations**; the data/model name is
+  `ref_rules` — hence the record key. Both were checked against the existing vocabulary (`scenario` is
+  taken by `dd.scenario/1`, which is why Situations is not Scenarios); no collision.
