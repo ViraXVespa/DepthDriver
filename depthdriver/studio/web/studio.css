@@ -152,24 +152,13 @@ h4.stage { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transf
 .chip:active { transform: scale(.95); }
 .chip.hard { background: #4a1d1b; border-color: var(--bad); }
 .chip.soft { background: #4a3417; border-color: var(--warn); }
-.chip.ok { background: #183a26; border-color: var(--good); }
-.chip.sim { background: #3a2a18; border-color: var(--accent); color: #f0d9a0; }
 .chip.link { background: #1d2c40; border-color: var(--info); }
-.chip.fit-fits { background: #183a26; border-color: var(--good); cursor: default; }
-.chip.fit-tight { background: #4a3417; border-color: var(--warn); cursor: default; }
-.profile-card .chip { white-space: nowrap; }
 .badge { --tone: var(--unknown); display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-badge); background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .badge.tone-ok { --tone: var(--ok); }
 .badge.tone-warn { --tone: var(--warn); }
 .badge.tone-fail { --tone: var(--fail); }
 .badge.tone-run { --tone: var(--run); }
 .badge.tone-unknown { --tone: var(--unknown); }
-.badge.pending { --tone: var(--warn); }
-.badge.approved, .badge.pass, .badge.done, .badge.workflow-only { --tone: var(--ok); }
-.badge.rejected, .badge.fail, .badge.failed, .badge.error, .badge.lost { --tone: var(--fail); }
-.badge.running, .badge.queued { --tone: var(--run); }
-.badge.stale, .badge.flagged, .badge.no-prompt { --tone: var(--warn); }
-.badge.unjudged, .badge.interrupted, .badge.never, .badge.skipped, .badge.missing, .badge.uncovered, .badge.not-wired, .badge.skeleton { --tone: var(--unknown); }
 label.field { display: block; margin: 10px 0; }
 label.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 input[type=text], input[type=number], input[type=url], select, textarea { width: 100%; min-height: var(--tap); padding: 10px 12px; border-radius: 10px;
@@ -207,8 +196,6 @@ body.preview-crisp .thumb img, body.preview-crisp .big-img, body.preview-crisp .
    0% looks like "not started", not like a rendering glitch. */
 .bar { height: 10px; background: #141118; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .bar > div { height: 100%; background: linear-gradient(90deg, #c9962e, var(--accent)); width: 0; transition: width var(--dur-3) var(--ease-out); }
-.bar.celebrate > div { animation: bar-grow var(--dur-bar) var(--ease-out); }
-@keyframes bar-grow { from { width: 0; } }
 pre.log { max-height: 280px; overflow: auto; background: #0f0d13; padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
 table.checks { width: 100%; border-collapse: collapse; font-size: 14px; }
 table.checks td { border-top: 1px solid var(--line); padding: 8px 4px; vertical-align: top; }
@@ -276,19 +263,6 @@ details[open] > summary::after { transform: rotate(45deg); }
 .step-row .num.st-needs_ok { background: var(--warn); color: #241a00; }
 .step-row .num.st-in_progress { background: var(--info); color: #0b1420; }
 .step-row.locked { opacity: .55; }
-.step-head { margin-bottom: 10px; }
-.dots { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-/* The visible bar stays slim; the tap area is a full finger tall (padding, clipped background).
-   On a fresh render the dots fill in sequence, so finishing a step reads as progress. */
-.dot { width: 26px; height: 26px; padding: 9px 0; border-radius: 4px; background-color: var(--panel2); background-clip: content-box; }
-.dot.st-done { background-color: var(--good); animation: dot-done var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.dot.st-needs_ok { background-color: var(--warn); animation: dot-ok var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
-.dot.st-in_progress { background-color: var(--info); animation: dot-prog var(--dur-3) var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
-@keyframes dot-done { from { background-color: var(--panel2); } }
-@keyframes dot-ok { from { background-color: var(--panel2); } }
-@keyframes dot-prog { from { background-color: var(--panel2); } }
-.dot.st-locked { background-color: var(--line); opacity: .6; }
-.dot.here { outline: 2px solid var(--text); outline-offset: 2px; }
 .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
 .banner span { flex: 1 1 60%; }
 .banner.redo { background: #4a1d1b; border: 1px solid var(--bad); }
@@ -296,9 +270,7 @@ details[open] > summary::after { transform: rotate(45deg); }
 .btn.small-btn { min-height: 40px; padding: 4px 10px; font-size: 13px; }
 .btn.tiny { min-height: 36px; min-width: 36px; padding: 0 10px; font-size: 15px; }
 .locked-card b { font-size: 17px; }
-.more summary, .details summary { cursor: pointer; font-weight: 600; }
-.details summary { color: var(--muted); }
-.more .list { margin-top: 8px; }
+.details summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 .item.disabled, button.item:disabled { opacity: .55; }
 button.item { width: 100%; border: 1px solid var(--line); text-align: left; color: inherit; }
 .ok-text { color: var(--good); font-weight: 600; }
@@ -423,8 +395,6 @@ ul.notes li.resolved { opacity: 0.62; }
 /* Verify groups fold like the Build list's sections; the summary carries the count. */
 .verify-group > summary { font-weight: 600; color: var(--text); }
 .verify-group .list { margin-top: 8px; }
-.count-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.count-pills .chip { white-space: nowrap; cursor: default; }
 /* The combined bar (design §3's aggregate pattern): one track, one
    denominator — passed / needs a look or out of date / failed filled
    in, the unfilled remainder not completed. It carries no numbers;
@@ -501,9 +471,6 @@ ul.notes li.resolved { opacity: 0.62; }
   .sheet { max-width: 680px; }
   .pic-layout { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
   .pic-screen .big-img { max-height: 72vh; }
-  .art-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
-  .picker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
-  .picker-grid > .card { margin-bottom: 0; }
 }
 
 /* Home + subject page (rebuild slice 2, design §§7.1–7.2). The attention
