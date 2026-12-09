@@ -1372,7 +1372,7 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("58-hardware-profile", full=True)
         card.get_by_role("button", name="Use this profile").click()
         pg.wait_for_selector(".card:has-text('Made here'):has-text('In use')")
-        row = pg.locator(".hw-setup", has_text="Krea 2 Turbo")
+        row = pg.locator(".hw-setup", has_text="Picture from a description (Krea 2 Turbo)")
         row.locator("input[type='checkbox']").check()
         pg.get_by_role("button", name="Download 1 setup").click()
         pg.wait_for_selector("#sheet:has-text('License check first')")
