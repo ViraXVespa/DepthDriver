@@ -59,8 +59,13 @@ class ReleaseCheck(unittest.TestCase):
     def test_generated_files_must_be_current(self):
         from unittest import mock
         self.assertEqual(rc.stale_generated(), [])
-        with mock.patch("depthdriver.core.buildlist.roadmap_markdown", return_value="# changed\n"):
-            self.assertIn("ROADMAP.md is stale", " ".join(rc.stale_generated()))
+        # The generated file this check still guards is the fixture
+        # game's BUILD.md (the roadmap's renders are the GameRight
+        # check's to guard — tools/roadmap_check.py — since issue #588
+        # retired the in-repo roadmap generator). Mocking the generator
+        # must make the staleness bite name that file.
+        with mock.patch("depthdriver.core.buildlist.game_markdown", return_value="# changed\n"):
+            self.assertIn("BUILD.md is stale", " ".join(rc.stale_generated()))
 
     def test_demo_must_be_current(self):
         # demo/ is a generated snapshot of the studio's answers (catalog,

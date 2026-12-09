@@ -1,0 +1,357 @@
+# Custom-art story scenes
+
+The design for scenes whose art is purpose-made for the scene itself:
+a short sequence of authored panels, each drawn for that moment, in a
+visual treatment that reads as deliberately different from the game's
+regular art. This is a design only — no type, action, workflow or
+scaffolding is built by this note. The setup work it identifies is
+carried by the spec items `story-scene-type`, `scene-panel-art`,
+`scene-cast-consistency` and `scene-character-slot`.
+
+> **Built since (2026-12-08):** the "design only" framing above is history. The four spec items
+> this note names are done, and `story-scene` ships as a starter type (docs/ROADMAP.md). What
+> remains is the end-to-end confirmation with a real scene (see "Confirmation still needed"
+> below), which is game-side work.
+
+Where this comes from: a game DepthDriver serves classifies its
+cinematics per scene. Some scenes are rendered in the engine, from the
+game's regular assets, and are the game's own business (see the
+boundary below). A few are *custom story scenes*: the moment matters
+enough to get its own art. The first one is already designed on the
+game's side: right after character creation, the new character is
+caught scavenging food by the guild's receptionist, who talks them
+into becoming a delver instead. It plays once per new character, it is
+skippable, and alternate versions of it are a stretch goal for later.
+Everything below is written for that shape of scene, in generic terms:
+a handful of panels, a small fixed cast plus the player's own
+character, dialogue over the panels, played once, skippable.
+
+## The boundary, first
+
+DepthDriver authors *content*. A story scene in DepthDriver is the
+panels and the script data — nothing more. The game owns everything
+about playback: when a scene triggers, how long a panel stays up,
+skipping, input, transitions, and the code that composites anything at
+runtime. DepthDriver does not grow a cutscene player, a timeline
+editor, or any runtime component, and this design asks for none.
+
+Scenes a game renders in-engine (a character walks in, faints, wakes
+up somewhere else — staged from ordinary sprites and animation) are
+not story scenes in this sense at all. They need no new setup: their
+assets are ordinary subjects made the ordinary way, and the staging is
+game code. If a game later decides such a scene deserves purpose-made
+art, it reclassifies it as a story scene and authors one; nothing in
+DepthDriver changes when it does.
+
+## The content model: a scene is a subject
+
+A story scene is a **subject of its own type** (working name
+`story-scene`), not a field bolted onto a character or a quest. That
+is how every other kind of content is declared — a type file with
+steps, fields and actions — and a scene fits the shape: it has its own
+data, its own art, its own marks and approvals, and it links to the
+subjects it involves. A game that uses story scenes adds the type;
+a game that doesn't never sees it.
+
+The record a scene carries:
+
+- **Details.** What the scene is (summary), and its play facts as
+  authored data: plays-once, skippable. *When* it plays — the trigger
+  — is recorded as a named condition key the game resolves, the same
+  way a dialog line's `when` is a text condition today (npc type,
+  dialog step). DepthDriver records the name; the game's systems own
+  what it means. (Compound story conditions across subjects are the
+  `interaction-history` item's territory, later; a scene names its
+  trigger, it does not grow a condition language.)
+- **Cast.** Links to the subjects who appear: the fixed cast (NPC and
+  character subjects, whose approved art is their identity) and a
+  marker for the player's own character, who is a role in the scene,
+  not a subject — there is no record for them at authoring time (see
+  the pipeline section, where that problem gets its answer).
+- **Script.** The scene as an ordered list of **beats**. A beat is one
+  panel plus what is said over it: a panel reference (or "same panel
+  as before" for a line that lands while the picture holds), the
+  speaker (a cast link, or the player-character role), and the
+  dialogue **keys** spoken on that beat, in order. The script is the
+  single ordered thing the game plays; panels and lines never drift
+  apart because they are rows of one table, not two lists to keep in
+  sync by hand.
+- **Panels.** The panel list the beats point at. Each panel is a row:
+  its own id, a plain-words description of what the picture shows
+  (which becomes the generation prompt's core), who is in it (cast
+  links and/or the player-character role, and how the character is
+  framed — see below), and its framing (a wide establishing shot, a
+  close two-shot, a detail — as authored words the prompt carries).
+  The panel's picture itself is made on the panels step, one picture
+  per row (see the pipeline section for what that needs).
+
+**Dialogue binding.** A scene does not hold line text. Dialogue is
+already a DepthDriver surface — today the npc type's dialog step, a
+lines table of text keys and text — and the game's design makes
+branching dialogue trees a DepthDriver integration surface in their
+own right, with all text flowing through the game's localization
+layer by key. A scene binds to that system the same way regardless of
+which form it takes: a beat names dialogue keys, and the text lives
+with the dialogue, resolved by key at runtime in the player's
+language. Branching choices, where a scene has them, are dialogue
+tree business; a beat can name the tree node where a branch begins,
+but the tree is not copied into the scene. This keeps one source of
+truth for every line: change a line in the dialogue and every scene
+that speaks it changes; translate once, and scenes are translated.
+
+*Amendment (2026-12-07, issue #318):* a scene may also carry a
+decision point of its own — a beat that *is* the point where the
+player decides, native to the scene record rather than reached
+through dialogue it names. Vira settled that scenes get their own;
+the design is in
+[dialogue-choices.md](dialogue-choices.md) ("Decisions in story
+scenes"), and the build is the spec item `scene-decisions`. The
+dialogue route above stands unchanged, and a scene's spoken lines
+still bind by key exactly as this section describes — what the
+amendment adds is the decision point, not a second home for lines.
+
+**Variants.** Alternate versions of a scene (the stretch goal) live
+on the same record: a variant is a named alternate set of panel rows
+plus the beats that differ, sharing the beats and panels that don't.
+The scene record holds the sets side by side; which variant plays is
+the game's choice at runtime, by the same kind of named condition key
+as the trigger. The model deliberately says no more than that — how
+variants get chosen, and whether they differ by a panel or by a whole
+script, is the game's design to settle when the stretch goal becomes
+real work. What the model guarantees is only that a variant is *data
+on the scene*, not a second scene subject to keep in sync with the
+first.
+
+## The art pipeline
+
+Scene art is made with the machinery that already exists — saved
+ComfyUI workflows, the picture actions (generate, edit, tune, review),
+style locks, and per-picture human approval. What is new is the shape
+of the work, in four parts.
+
+**Cinematic size.** Panels are wide frames, not square sprites.
+Nothing in DepthDriver forces a square: workflows take `DD:width` and
+`DD:height`, and picture sizes are a type's own data (the style pack's
+sizes, the game's `source_px`). The scene type declares a cinematic
+frame size of its own (a 16:9-class frame, at whatever resolution the
+game's style sets), and the subject's export canvas follows the type,
+as it does for any subject. The finish chain for panels is the type's
+own too — a painted scene does not get pixelated just because the
+game's sprites do.
+
+**A distinct treatment.** Scene art must *not* look like game art
+dressed up; it is a different register on purpose. The mechanism is
+the one style locks already have: a type's lock (`[style.types.<id>]`)
+may **replace** the game lock instead of extending it. The scene
+type's lock is a replace-mode lock — its own prompt, negative and
+reference pictures describing the scene treatment (for example an
+illustrated, painterly look against a pixel-art game) — so every
+panel generation starts from the scene look, not the game look. A
+single scene may extend its type lock further through its record,
+the way a type extends the game's, when one scene needs a mood of its
+own. No new style machinery is needed for this; it is the existing
+layering used at full strength.
+
+**A fixed cast member stays themselves.** The receptionist appears in
+most of the scene's panels and must be recognisably the same person in
+every one. The honest answer has two halves:
+
+- *When reference-image support lands* (the `reference-tools` roadmap
+  item, M3, open), each panel generation takes the cast subject's
+  approved pictures — their portrait and locked views, which the
+  character and npc type locks already call "the identity" — as
+  reference inputs, so the model draws *that person* in the panel's
+  pose and framing. That is the designed route, and it is why
+  `scene-cast-consistency` is sequenced after `reference-tools`
+  rather than pretending the problem is already solved.
+- *Until then*, consistency is held the way low-count art has always
+  been held: the style lock, a per-panel prompt that names the
+  character's fixed traits, a fixed seed family where the workflow
+  allows, and a human reviewing every panel against the cast subject's
+  approved art before approving it. A story scene is a handful of
+  panels, not an animation's hundreds of frames, so per-panel review
+  is the intended pace, not a workaround — the review action and the
+  marks already exist for exactly this. The design accepts interim
+  consistency as *reviewed*, not *guaranteed*, and says so.
+
+**What the live proof found (issue #229, PRs #307 and #338).** The
+route above is built and confirmed on a real card. The picture lent is
+the cast member's approved portrait when they have one (else their
+newest approved picture): a full-body design sheet fed as the
+reference redraws the sheet — its layout, its flat plate — instead of
+steering the person, where the portrait steers the person and leaves
+the panel's staging standing. The route that visibly steers is Krea 2
+Turbo's native multi-reference, selectable for panels the ordinary
+way (the panels recipe's model); the default FLUX.2 Klein route
+showed no visible pull, and the SDXL IPAdapter route collapsed the
+panel onto the reference. Two limits stand: the lent picture's flat
+plate floods the panel's background when the panel's words leave the
+background open (a panel's description is where its setting is
+authored), and the feed guides identity rather than overriding it —
+a panel whose words describe someone else gains a second figure
+instead of a recast one.
+
+**The player's own character is in the scene.** This is the hard part,
+and it is hard for a structural reason: the scene is authored before
+any player exists, and the character it stars is created by the
+player, in the game, possibly years after the panel was drawn. The
+options, worked through:
+
+1. **Generate the panels at runtime**, in the game, with the created
+   character's reference fed in. This is the only option that puts the
+   player's actual face in fully painted panels — and it is rejected.
+   DepthDriver is an authoring tool; nothing of it runs inside a
+   shipped game. The game targets platforms with no ComfyUI and no
+   guarantee of a suitable GPU, a generation takes minutes and a
+   network-class model stack, and a scene that must play the moment
+   character creation ends cannot wait on any of that. Runtime
+   generation would also make the scene's art unreviewable — nobody
+   approves what a panel looks like before a player sees it, which
+   breaks the approval discipline everything else in DepthDriver
+   runs on.
+2. **Author the panels in layers and composite the character in.**
+   A panel that needs the character visible is drawn in layers: the
+   scene art with a named *character slot* — a masked place, at the
+   right scale and lighting line, where the character stands — and the
+   game draws the player's actual character (their paperdoll render,
+   which the game already produces) into the slot when the scene
+   plays. The panel art stays purpose-made and reviewed; the character
+   in it is genuinely the player's. The costs are real: the composited
+   character is game-rendered, so the register shifts exactly where
+   the player looks hardest; the slot discipline (mask, scale,
+   eyeline, a shadow that grounds them) is authoring work per panel;
+   and it depends on the game having a character render at panel
+   scale, which is the paperdoll system's output used at a size it
+   wasn't drawn for. This is the escape hatch, not the default.
+3. **Keep the character anonymous in frame.** The classical solution,
+   and the recommended default: the scene's shot grammar frames the
+   player character so their created appearance never has to match a
+   painting — seen from behind, in silhouette against light, hands
+   and arms in frame (reaching, taking, holding), over the fixed
+   character's shoulder, a figure in a hooded or shadowed place. The
+   confirmed scene is naturally built this way: the drama is on the
+   receptionist's face and the dumpster's contents, not on the new
+   delver's. The costs: it constrains shot design — no close-up on the
+   protagonist's reaction — and a scene whose whole point is the
+   protagonist's face cannot use it. The benefit is that the panels
+   are fully purpose-made, fully reviewed, made once, and correct for
+   every character any player will ever create, with no dependency on
+   the paperdoll system, reference tooling, or anything at runtime.
+
+The design's answer is **3 as the grammar, 2 as the exception**: a
+panel row records how the character is framed (anonymous framing, or
+a character slot), the anonymous framings are the vocabulary a scene
+is written in first, and a panel that truly needs the character
+visible declares a slot and is authored in layers for it. The slot's
+export shape deliberately stays close to what already exists —
+full-canvas aligned layers with placement data, the same spirit as
+the paper-doll offsets and the cutout rig's layers, so the game
+learns one compositing shape, not three. Option 1 is recorded as
+considered and rejected, so nobody has to re-litigate it.
+
+## Delivery
+
+Scene content reaches the game through the export contract
+(docs/EXPORT.md) the way all content does, and this design asks the
+contract for **no changes**:
+
+- A scene is a subject, so it exports as a subject document under its
+  type, and appears in the index and `data.json` like any other. Its
+  script, beats, panels and variant sets are section data — and the
+  contract's version rules already name new content inside a section's
+  data a *compatible* change, because sections are the type's own
+  business, carried verbatim. Dialogue keys ride inside the script
+  section as data; the game's localization layer resolves them, the
+  same as any dialog line's key today (the export already lifts a
+  dialog section's lines to the top level; whether scene scripts earn
+  a lifted key of their own is a reader-convenience question for when
+  the first game reader is written, and a new lifted key is likewise
+  a compatible change if it ever happens).
+- Panel pictures are art files, and art lives beside the subject's
+  art, not in the export tree — the contract says so for engine
+  resources generally, and panels follow the same rule. The subject
+  document names the panels; the files sit where a subject's pictures
+  sit.
+- A character-slot panel exports its layers and slot placement the
+  same way: the placement data is section data, the layer files are
+  art files.
+
+So delivery is an expectation, stated here so the game side can plan
+on it: when the setup below is built, a complete export carries
+everything a game needs to play a custom story scene — script, panel
+art, dialogue keys, variant sets — with no contract version bump and
+no scene-specific export code path.
+
+## The setup sequence
+
+Ordered smallest-first. The first item alone makes scenes authorable;
+each later item adds art capability, and none of them blocks the game
+from writing scenes against the record shape from day one.
+
+1. **`story-scene-type`** — the record half. A starter type for story
+   scenes: details (with plays-once, skippable, trigger key), cast
+   links, the script's beat table, the panel table (description,
+   cast, framing — including the character-framing vocabulary above),
+   and variant sets as data. No generation: this is type and field
+   machinery that already exists, arranged. The studio forms, marks
+   and store come free with being a type.
+2. **`scene-panel-art`** — the art half. The panels step makes one
+   picture per panel row: the row's description as the prompt's core,
+   the type's cinematic size, the type's replace-mode style lock, and
+   the ordinary generate/edit/tune/review actions per panel, each
+   panel approved on its own. (Today a step's actions generate for the
+   step as a whole; a picture per table row is the real build here,
+   and it is deliberately the second item, not hidden inside the
+   first.) Needs a real card to confirm, like every generative step.
+3. **`scene-cast-consistency`** — panels take their cast subjects'
+   approved pictures as reference inputs. Depends on `reference-tools`
+   landing first; until it does, item 2's reviewed-consistency is the
+   standing practice and this item waits, honestly labelled.
+4. **`scene-character-slot`** — the layered-panel convention: a panel
+   may be authored as layers with a named character slot and mask,
+   exported with placement data for the game's runtime composite.
+   Small, because the layer/placement shapes already exist elsewhere
+   (paper-doll, cutout rig); mostly a convention, its export shape,
+   and a check that a slot panel carries what the game needs.
+
+What waits, on purpose: branching dialogue trees are the dialogue
+system's own integration work — scenes bind to them by key whenever
+they land, before or after any of the above, and no scene item waits
+on them. Variant *selection* logic is the game's. Nothing in this
+sequence waits on the paperdoll system: the recommended framing
+grammar needs nothing at runtime, and the slot item needs only the
+panel-side convention — the game fills slots with whatever character
+render it has.
+
+## What needs no DepthDriver work
+
+Stated plainly, so nobody builds it twice: in-engine rendered
+cinematics (no setup at all); scene playback, timing, skipping and
+trigger evaluation (game code); choosing which variant plays (game
+code); writing or translating dialogue lines (the dialogue system and
+the localization layer); and the game-side reader that plays a scene
+from an export (the game's, against the contract as it stands).
+
+## Open questions, left for Vira
+
+- The type's working name (`story-scene`) and whether story scenes
+  ship as a starter type every game gets, or a type a game adds when
+  it first needs one. The design assumes a starter type; the cost of
+  guessing wrong is low either way.
+- Whether a scene's script may name sound and music cues the way the
+  npc dialog step names sounds today, or whether scene audio stays
+  entirely game-side. The record shape has room for a cue column;
+  this design does not presume it.
+- How much framing vocabulary a panel row needs beyond anonymous /
+  slot (named shot sizes are in the panel table as authored words
+  either way; a fixed option list is a build-time choice for
+  `story-scene-type`).
+
+## Confirmation still needed
+
+Design-level only, until the items are built: the first real scene
+made end-to-end — script authored as a scene subject, panels generated
+at cinematic size under a replace-mode lock, a fixed cast member held
+consistent across them, and the exported scene played by the game —
+is the confirmation the whole design stands or falls on, and it
+belongs to the items above, not to this note.

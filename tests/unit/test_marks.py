@@ -126,7 +126,7 @@ class Marks(unittest.TestCase):
         self.status.mark("steps", "slime/look", note="Room list should come from the game.")
         text = buildlist.game_markdown(self.game, self.status.load())
         order = [text.index(h) for h in ("## Broken (2)", "## Not marked yet", "## Missing workflows", "## Missing actions",
-                                         "## Game seams", "## Open spec items", "## Notes on steps and actions (1)")]
+                                         "## Game seams", "## Notes on steps and actions (1)")]
         self.assertEqual(order, sorted(order))
         broken = text[text.index("## Broken"):text.index("## Not marked yet")]
         self.assertIn("Seams show at the corners.", broken)
@@ -136,8 +136,8 @@ class Marks(unittest.TestCase):
         self.assertEqual(text, buildlist.game_markdown(self.game, self.status.load()), "deterministic")
 
     def test_build_list_hardware_split(self):
-        # Every row carries its hardware need; each section groups its rows the
-        # roadmap way (no hardware first), in the data and in BUILD.md alike.
+        # Every row carries its hardware need; each section groups its rows
+        # by it (no hardware first), in the data and in BUILD.md alike.
         self.status.mark("workflows", "zimage-turbo", state="broken", note="Seams show at the corners.")
         self.status.mark("kinds", "pixelate", state="broken", note="Rounds the corners off.")
         data = buildlist.game_rows(self.game, self.status.load())
@@ -157,12 +157,14 @@ class Marks(unittest.TestCase):
         untested = text[text.index("## Not marked yet"):text.index("## Missing workflows")]
         self.assertIn("### Needs a GPU / ComfyUI (35)", untested)
         self.assertNotIn("### No hardware needed", untested)
-        spec_sec = text[text.index("## Open spec items"):]
-        # preview-v2 was the fixture's one visible open spec item; it was
-        # removed from the roadmap on 2026-12-07 (its code merged in PR #271,
-        # its live proof deferred), so the section is empty.
-        self.assertIn("## Open spec items (0)", spec_sec)
-        self.assertNotIn("preview-v2", spec_sec)
+        # The "Open spec items" section that closed this list retired
+        # with spec.yaml (issue #588): it only ever carried
+        # non-roadmap-only spec items, of which there were none left —
+        # preview-v2, the fixture's one visible item, left the roadmap
+        # on 2026-12-07 — and DepthDriver's roadmap items now live in
+        # design/roadmap.yaml, off games' lists by construction
+        # (test_roadmap_items_stay_off_the_game_list pins that).
+        self.assertNotIn("## Open spec items", text)
 
     def test_build_rows_carry_the_ids_behind_their_words(self):
         # §7.7.4's deepest action for a missing action or recipe is "open
@@ -200,20 +202,39 @@ class Marks(unittest.TestCase):
         self.assertIn("qwen-int8", run("status", "--game", str(self.root))[1])
 
     def test_roadmap_is_current(self):
-        code, out = run("build-list", "--roadmap", "--check")
-        self.assertEqual(code, 0, out)
+        # The roadmap's currency gate is the GameRight check now
+        # (tools/roadmap_check.py): design/roadmap.yaml valid and its
+        # renders fresh. It replaces `dd build-list --roadmap --check`,
+        # which guarded the retired spec.yaml-generated docs/ROADMAP.md
+        # (issue #588). Without the tooling installed the gate says so
+        # in plain words and passes; with it, a stale render fails here.
+        import importlib.util
+
+        from tests.helpers import REPO
+
+        spec = importlib.util.spec_from_file_location("roadmap_check", REPO / "tools" / "roadmap_check.py")
+        gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        self.assertEqual(gate.main(), 0)
 
     def test_committed_fixture_list_is_current(self):
         game = load_game(MINIGAME)
         self.assertEqual((MINIGAME / "depthdriver" / "BUILD.md").read_text(), buildlist.game_markdown(game, {}))
 
-    def test_roadmap_only_items_stay_off_the_game_list(self):
+    def test_roadmap_items_stay_off_the_game_list(self):
+        # The old rule in its new shape: the Build list carried only
+        # non-roadmap_only spec items, and every piece was roadmap_only,
+        # so the section was always empty; the new source
+        # (design/roadmap.yaml) is roadmap-only by construction, so no
+        # roadmap item reaches a game's list and the section retired
+        # with spec.yaml (issue #588).
+        from depthdriver.core import roadmap
+
         game = load_game(MINIGAME)
         text = buildlist.game_markdown(game, {})
-        road = buildlist.roadmap_markdown()
-        self.assertNotIn("pin-move-support", text)
-        self.assertNotIn("second-clear-readiness", text)
-        self.assertIn("(`pin-move-support`, roadmap only)", road)
+        self.assertNotIn("Open spec items", text)
+        for i in roadmap.items():
+            self.assertNotIn(i["title"], text, i["id"])
 
 
 class DidThatWork(unittest.TestCase):
