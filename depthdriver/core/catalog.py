@@ -7,6 +7,7 @@ from depthdriver import PKG_DIR, shared, yamlio
 
 ACTIONS_FILE = PKG_DIR / "catalog" / "actions.yaml"
 FIELDS_FILE = PKG_DIR / "catalog" / "fields.yaml"
+REF_FAMILIES_FILE = PKG_DIR / "catalog" / "ref_families.yaml"
 WORKFLOWS_FILE = shared("workflows") / "catalog.yaml"
 
 
@@ -20,6 +21,14 @@ def presets() -> dict:
     doc = dict(yamlio.load(FIELDS_FILE))  # type: ignore[arg-type]
     doc.pop("schema", None)
     return doc
+
+
+@lru_cache(maxsize=None)
+def ref_families() -> dict:
+    """The shipped reference families (schema dd.ref-families/1): the base plan
+    of a subject's ref tree. A game's own families replace these per id when
+    the data layer loads them (depthdriver.data.refs.load_families)."""
+    return dict(yamlio.load(REF_FAMILIES_FILE))  # type: ignore[arg-type]
 
 
 @lru_cache(maxsize=None)

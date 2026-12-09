@@ -19,6 +19,7 @@ from depthdriver.core.status import Status
 from depthdriver.core.store import Layout, Store
 from depthdriver.data import (dialog_problems, export_problems, find_mirrored_links,
                               known_relations, load_relations, load_streams,
+                              ref_pool_notes, ref_pool_problems,
                               subject_reference_problems)
 from depthdriver.data.progression import load_progression, progression_problems
 from depthdriver.catalog import scenarios as scenarios_mod
@@ -135,6 +136,12 @@ def run_check(game, how: str = "") -> dict:
             problem(p)
         for p in subject_reference_problems(store):
             problem(p)
+        # Reference pools (#737): an entry naming a file that is not there
+        # is a problem; a picture in a pool folder no entry names is a note.
+        for p in ref_pool_problems(store):
+            problem(p)
+        for n in ref_pool_notes(store):
+            note(n)
         for p in subject_chain_problems(store):
             problem(p)
         for pair in find_mirrored_links(store):
