@@ -50,3 +50,11 @@ and skip-tokens all verified innocent; the head commit's check-runs
 total was literally 0 in the API. Vira named the cause — merge
 conflicts. Merging main in (conflicts resolved as unions of both
 sides' live work) made runs fire immediately on the new head.
+
+## Decided
+
+- 2026-12-08 (Vira): a PR with no CI runs at all is checked for
+  mergeability first — merge conflicts are the standing first
+  suspect, read through the REST `mergeable` field. The fix is
+  merging main in and resolving; empty commits, close/reopen cycles,
+  and replacement PRs are not tried again.

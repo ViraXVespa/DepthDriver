@@ -70,6 +70,22 @@ it drains; the cap gates new starts.
 - Use the repo's own MCP server (`dd mcp`, via the repo venv,
   read-only unless `--write` is needed) for catalogs, roadmap,
   status, Verify, feedback, and game data instead of grepping files.
-  The server spec is `docs/design/mcp-server.md`.
+  The server spec is `design/mcp-server.md`.
 - `gh` is the primary GitHub route (logged in as ViraXVespa); plain
   `git push` over the MCP snapshot push.
+
+## Decided
+
+- 2026-12-07 (Vira): workers work in their own git worktree, never
+  the shared checkouts — a sibling worker's branch switch under the
+  shared checkout cost a job a lost commit the same day.
+- 2026-12-08 (Vira): work is tracked in GitHub issues — every piece
+  of work has an issue in this repo, filed before or at dispatch,
+  and new findings become issues at the moment they are found, each
+  with its evidence.
+- 2026-12-08 (Vira): every PR body carries a live task list in
+  landing order, and verification is CI-first — PR CI is the gate, a
+  local check is an optional pre-push read.
+- 2026-12-08 (Vira): at most 6 concurrent DepthDriver work streams;
+  count the live streams before dispatching, and in-flight work
+  drains — the cap gates new starts, never kills running work.
