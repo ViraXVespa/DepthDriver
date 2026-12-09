@@ -32,7 +32,7 @@ PART_ORDER = ("decl", "file", "row", "run", "workflows", "models", "inputs",
               "judge")
 
 _JUDGE_PATHS = ["depthdriver/smoke/verdicts.py", "depthdriver/smoke/judgeid.py",
-                "depthdriver/smoke/review.py", "depthdriver/smoke/media.py",
+                "depthdriver/smoke/review.py", "depthdriver/smoke/media.py",  # release-check: allow
                 "depthdriver/drivers/proportion.py", "depthdriver/drivers/mesh.py",
                 "depthdriver/drivers/review.py", "depthdriver/mesh/glb.py",
                 "depthdriver/imaging/animqa.py", "depthdriver/imaging/guidecheck.py",
