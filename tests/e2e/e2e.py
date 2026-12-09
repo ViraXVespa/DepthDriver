@@ -1374,11 +1374,15 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         pg.wait_for_selector(".card:has-text('Made here'):has-text('In use')")
         row = pg.locator(".hw-setup", has_text="Picture from a description (Krea 2 Turbo)")
         row.locator("input[type='checkbox']").check()
-        pg.get_by_role("button", name="Download 1 setup").click()
+        pg.get_by_role("button", name=re.compile(r"^Download \d+ setups?$")).click()
         pg.wait_for_selector("#sheet:has-text('License check first')")
-        assert "never accepts a license for you" in pg.inner_text("#sheet"), "the license sheet does not say who accepts"
+        sheet_text = pg.inner_text("#sheet")
+        assert "never accepts a license for you" in sheet_text, "the license sheet does not say who accepts"
+        assert "Krea" in sheet_text, "the Krea license is not named on the sheet"
         shot("59-hardware-license")
-        pg.get_by_text("I accepted this license myself").click()
+        boxes = pg.locator("#sheet input[type='checkbox']")
+        for i in range(boxes.count()):
+            boxes.nth(i).check()
         pg.locator("#sheet").get_by_role("button", name="Download").click()
         pg.wait_for_selector("text=Practice mode can't download models")
 
