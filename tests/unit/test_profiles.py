@@ -153,5 +153,63 @@ class Wiring(unittest.TestCase):
         self.assertEqual(reg["picks"]["edit"]["id"], want)
 
 
+class MadeProfiles(unittest.TestCase):
+    """Profiles a person builds (the studio's setup writes them): rendered in
+    the shipped shape, validated by the same problems() the CLI check runs,
+    and refused — with nothing written — when they do not hold up."""
+
+    DOC = {"schema": "dd.profile/1", "id": "6gb", "label": "6 GB GPU (mine)",
+           "status": "community", "vram_gb": 6, "ram_gb": 16,
+           "about": "A small card, picked by hand.",
+           "models": {"still": "klein-base-4b", "audio": "stable-audio-3"},
+           "why": {"still": "The smallest measured picture setup.",
+                   "audio": "Measured 2,492 MiB.",
+                   "review": "Left out: the review setup measured 12,502 MiB."},
+           "offload": {"text_encoder": "cpu", "free_between_families": True, "lowvram": True}}
+
+    def test_write_lands_a_valid_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            where = Path(tmp)
+            self.assertEqual(profiles.write_profile(dict(self.DOC), where), [])
+            landed = where / "6gb.toml"
+            self.assertTrue(landed.is_file())
+            self.assertEqual(profiles.problems(landed), [])
+            self.assertEqual(profiles.origin_of(landed), "studio")
+            rows = {d["id"]: d for d in profiles.collect(where)}
+            self.assertEqual(rows["6gb"]["origin"], "studio")
+            self.assertEqual(rows["16gb"]["origin"], "shipped")
+            self.assertEqual(rows["6gb"]["models"]["still"], "klein-base-4b")
+
+    def test_write_refuses_an_existing_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            where = Path(tmp)
+            self.assertEqual(profiles.write_profile(dict(self.DOC), where), [])
+            again = profiles.write_profile(dict(self.DOC), where)
+            self.assertTrue(any("already exists" in p for p in again), again)
+            shipped = profiles.write_profile({**self.DOC, "id": "16gb"}, where)
+            self.assertTrue(any("already exists" in p for p in shipped), shipped)
+
+    def test_write_refuses_a_bad_profile_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            where = Path(tmp)
+            bad = {**self.DOC, "id": "5gb", "models": {"still": "qwen3-vl-int8", "mesh": "nope"}}
+            probs = profiles.write_profile(bad, where)
+            self.assertTrue(any("is a review workflow" in p for p in probs), probs)
+            self.assertTrue(any("is not in" in p for p in probs), probs)
+            self.assertFalse((where / "5gb.toml").exists())
+            self.assertEqual([p.name for p in where.glob("*.toml")], [])
+
+    def test_render_round_trips(self):
+        text = profiles.render_profile(self.DOC, studio=True)
+        self.assertIn(profiles.STUDIO_MARKER, text)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "6gb.toml"
+            path.write_text(text, encoding="utf-8")
+            doc = profiles._read(path)
+        self.assertEqual(doc["models"], self.DOC["models"])
+        self.assertEqual(doc["offload"], self.DOC["offload"])
+        self.assertEqual(doc["why"]["review"], self.DOC["why"]["review"])
+
+
 if __name__ == "__main__":
     unittest.main()

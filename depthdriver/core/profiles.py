@@ -74,6 +74,147 @@ def problems(path: Path | None = None) -> list[str]:
     return out
 
 
+# ---- making a new profile -----------------------------------------------------------
+# A profile a person builds (the studio's hardware profile setup) is written
+# into this same folder, in this same shape, and is validated by problems()
+# before it lands — `dd profiles --check` then keeps it honest like any
+# shipped profile. The header marker is how a made profile says where it
+# came from; it is a comment, never a field, so the schema is untouched.
+
+STUDIO_MARKER = "Made with the studio's hardware profile setup"
+
+
+def _toml_string(value: object) -> str:
+    import json
+
+    return json.dumps(str(value), ensure_ascii=False)
+
+
+def render_profile(doc: dict, *, studio: bool = False) -> str:
+    """A profile doc as the TOML file that carries it, in the shipped order."""
+    lines: list[str] = []
+    if studio:
+        lines += [f"# {STUDIO_MARKER}.",
+                  "# Status is community: untested until someone's runs on this size of",
+                  "# card measure it. Ran it? The numbers belong in the catalog (docs/VRAM.md)."]
+    lines += [f"schema = {_toml_string(doc.get('schema') or 'dd.profile/1')}",
+              f"id = {_toml_string(doc.get('id') or '')}",
+              f"label = {_toml_string(doc.get('label') or '')}",
+              f"status = {_toml_string(doc.get('status') or 'community')}",
+              f"vram_gb = {int(doc.get('vram_gb') or 0)}",
+              f"ram_gb = {int(doc.get('ram_gb') or 0)}"]
+    if doc.get("about"):
+        lines.append(f"about = {_toml_string(doc['about'])}")
+    if doc.get("tight_above_mib"):
+        lines.append(f"tight_above_mib = {int(doc['tight_above_mib'])}")
+    models = doc.get("models") or {}
+    lines.append("")
+    lines.append("[models]")
+    for kind in KINDS:
+        if kind in models:
+            lines.append(f"{kind} = {_toml_string(models[kind])}")
+    why = doc.get("why") or {}
+    if why:
+        lines.append("")
+        lines.append("[why]")
+        for kind in list(KINDS) + sorted(k for k in why if k not in KINDS):
+            if kind in why:
+                lines.append(f"{kind} = {_toml_string(why[kind])}")
+    offload = doc.get("offload") or {}
+    if offload:
+        lines.append("")
+        lines.append("[offload]")
+        if offload.get("text_encoder"):
+            lines.append(f"text_encoder = {_toml_string(offload['text_encoder'])}")
+        for key in ("free_between_families", "lowvram"):
+            if key in offload:
+                lines.append(f"{key} = {'true' if offload[key] else 'false'}")
+    limits = doc.get("limits") or {}
+    if limits:
+        lines.append("")
+        lines.append("[limits]")
+        for key in sorted(limits):
+            lines.append(f"{key} = {int(limits[key])}")
+    for wid, over in (doc.get("workflows") or {}).items():
+        lines.append("")
+        lines.append(f"[workflows.{wid}]")
+        lines.append(f"fit = {_toml_string(over.get('fit') or '')}")
+        lines.append(f"why = {_toml_string(over.get('why') or '')}")
+    return "\n".join(lines) + "\n"
+
+
+def origin_of(path: Path) -> str:
+    """"studio" for a profile the studio's setup made, "shipped" otherwise."""
+    try:
+        head = path.read_text(encoding="utf-8", errors="replace")[:2048]
+    except OSError:
+        return "shipped"
+    return "studio" if STUDIO_MARKER in head else "shipped"
+
+
+def collect(extra_dir: Path | None = None) -> list[dict]:
+    """Every profile on this machine, shipped folder first, then an extra
+    folder's (practice mode keeps its own), each doc plus its "origin".
+    An extra folder never shadows a profile id that already exists."""
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for path in sorted(PROFILES_DIR.glob("*.toml")):
+        try:
+            doc = _read(path)
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        rows.append({**doc, "origin": origin_of(path)})
+        seen.add(str(doc.get("id")))
+    if extra_dir is not None and Path(extra_dir).is_dir():
+        for path in sorted(Path(extra_dir).glob("*.toml")):
+            try:
+                doc = _read(path)
+            except (OSError, tomllib.TOMLDecodeError):
+                continue
+            if str(doc.get("id")) in seen:
+                continue
+            rows.append({**doc, "origin": "studio"})
+            seen.add(str(doc.get("id")))
+    return sorted(rows, key=lambda d: (int(d.get("vram_gb") or 0), str(d.get("id"))))
+
+
+def write_profile(doc: dict, directory: Path | None = None) -> list[str]:
+    """Write a new profile into `directory` (the shipped folder by default).
+
+    Returns the problems that stopped the write — the same problems()
+    `dd profiles --check` runs, judged on the rendered file — or [] when
+    the profile landed. An existing id is refused, shipped or made: a new
+    profile is a new file, never an overwrite. Nothing is written when
+    problems come back.
+    """
+    import re as _re
+
+    directory = Path(directory) if directory is not None else PROFILES_DIR
+    pid = str(doc.get("id") or "")
+    if not _re.fullmatch(r"[a-z0-9][a-z0-9-]*", pid):
+        return [f"profile id {pid!r} must be lowercase letters, numbers and dashes, starting with a letter or number"]
+    dest = directory / f"{pid}.toml"
+    if dest.exists() or pid in all_profiles():
+        return [f"a profile called {pid!r} already exists — pick a different id; a new profile never overwrites one"]
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        stage_dir = directory / ".staging"
+        stage_dir.mkdir(exist_ok=True)
+        stage = stage_dir / f"{pid}.toml"
+        stage.write_text(render_profile(doc, studio=True), encoding="utf-8")
+        probs = problems(stage)
+        if probs:
+            stage.unlink(missing_ok=True)
+            return [p.replace(f"profiles/{pid}.toml", f"profile {pid!r}", 1) for p in probs]
+        stage.replace(dest)
+        if not any(stage_dir.iterdir()):
+            stage_dir.rmdir()
+    except OSError as exc:
+        return [f"the profiles folder could not be written ({exc}) — the profile was not saved"]
+    all_profiles.cache_clear()
+    return []
+
+
 def active_id(host: dict) -> str:
     return str((host.get("gpu") or {}).get("profile") or DEFAULT)
 
