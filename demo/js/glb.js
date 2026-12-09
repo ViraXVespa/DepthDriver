@@ -120,13 +120,8 @@ async function buildScene(buf) {
   const used = (g.extensionsRequired || []).filter((e) => /draco|meshopt|quantiz/i.test(e));
   if (used.length) throw new Error("compressed GLB (" + used.join(", ") + ") is not supported by this viewer");
   const items = [];
-  const scene = g.scenes ? g.scenes[g.scene || 0] : { nodes: (g.nodes || []).map((_, i) => i) };
-  const walk = async (ni, parent) => {
-    const node = g.nodes[ni];
-    const m = mul(parent, trs(node));
-    if (node.mesh !== undefined) {
-      for (const prim of g.meshes[node.mesh].primitives) {
-        if (prim.mode !== undefined && prim.mode !== 4) continue;
+  const addPrim = async (prim, m) => {
+        if (prim.mode !== undefined && prim.mode !== 4) return;
         const pos = readAccessor(g, bin, prim.attributes.POSITION);
         const nrm = prim.attributes.NORMAL !== undefined ? readAccessor(g, bin, prim.attributes.NORMAL) : null;
         const uv = prim.attributes.TEXCOORD_0 !== undefined ? readAccessor(g, bin, prim.attributes.TEXCOORD_0) : null;
@@ -161,11 +156,25 @@ async function buildScene(buf) {
         let C = null;
         if (col) { C = new Float32Array(pos.count * 4); for (let i = 0; i < pos.count; i++) for (let k = 0; k < 4; k++) C[i * 4 + k] = k < col.n ? col.data[i * col.n + k] : 1; }
         items.push({ P, N, UV: uv ? uv.data : null, C, idx, color: pbr.baseColorFactor || [0.8, 0.8, 0.8, 1], image });
-      }
+  };
+  const scene = g.scenes ? g.scenes[g.scene || 0] : { nodes: (g.nodes || []).map((_, i) => i) };
+  const walk = async (ni, parent) => {
+    const node = g.nodes[ni];
+    const m = mul(parent, trs(node));
+    if (node.mesh !== undefined) {
+      for (const prim of g.meshes[node.mesh].primitives) await addPrim(prim, m);
     }
     for (const c of node.children || []) await walk(c, m);
   };
   for (const ni of scene.nodes || []) await walk(ni, ident());
+  if (!items.length && !(g.nodes && g.nodes.length)) {
+    // No scene graph at all (DepthDriver's own GLB writer makes these):
+    // draw every mesh in the file, untransformed — the same reading
+    // depthdriver.mesh.glb.load gives such a file.
+    for (const mesh of g.meshes || []) {
+      for (const prim of mesh.primitives) await addPrim(prim, ident());
+    }
+  }
   if (!items.length) throw new Error("GLB has no triangle mesh");
   return { items, generator: (g.asset && g.asset.generator) || "" };
 }
