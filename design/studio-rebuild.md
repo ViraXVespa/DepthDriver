@@ -683,9 +683,10 @@ accounting below is unchanged in spirit and stricter in fact):
 
 **Body:** the default view is the **review queue** — cases needing eyes
 (failed, needs a look, couldn't judge) first as one list, then out of
-date, then the rest. The catalogue arrangement (categories, comparison
-groups) is one selection away — a category toggle, or the Completed /
-Everything actions in the fields — and is not the landing state.
+date. The browse arrangement (method groups, comparison groups) is one
+selection away — a category toggle, or the Completed / Everything
+actions in the fields — and is not the landing state: everything else
+is its own view, not a band on this one (amended by issue #584, below).
 
 **The review mode** (amended by Vira's notes of 2026-12-08, issue
 #582 — the queue above is the landing; this is where the queue is
@@ -722,6 +723,25 @@ off, no given section stands in the record. When two or more
 pictures show, they are sized the same by default — one height,
 each picture contained whole — with a switch to let each picture
 take its natural size instead.
+
+**The browse view** (amended by Vira's notes of 2026-12-08, issue
+#584 — everything that is not the review queue, as its own view):
+Everything Else is not a band on the landing. While a category
+selection stands in the fields, the body is the browse view: a
+browser for whatever the selection selects, under a head that names
+the view and the selection it is browsing. It is **grouped by method
+type** — the workflow kinds in the studio's one kind order, then
+Studio actions, Territory cases and Op cases — the same method
+grouping the review mode's By method arrangement reads; grouping by
+method is a requirement in both views, not an optional extra. The
+view is **glance-first**: a method group is one fold carrying its
+counts; a case inside it is its face (name, verdict badges, when it
+last ran) and, in a comparison grid, the first of what its last run
+kept — the rest of a multi-output run is counted in small print, not
+stacked in the grid. Everything beyond the glance — the whole of
+what a run made, what it was given, the request, the review, the
+notes — is the case's full record, behind its fold, opened on
+demand; expanded detail is never the standing presentation.
 
 - **Comparison groups are §6's grid:** one card per ask, the shared
   prompt/feed line once at the top, one cell per model — output at a size
