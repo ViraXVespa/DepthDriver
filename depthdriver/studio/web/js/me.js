@@ -29,7 +29,7 @@ export function ensureName() {
   asked = true;
   return new Promise((resolve) => {
     const done = (v) => { closeSheet(); resolve(v); };
-    const input = h("input", { class: "note-input", maxlength: "60", placeholder: "Your name", autocomplete: "name" });
+    const input = h("input", { type: "text", class: "note-input", maxlength: "60", placeholder: "Your name", autocomplete: "name" });
     const save = async (ev) => {
       const name = input.value.trim();
       if (!name) { input.focus(); return; }
