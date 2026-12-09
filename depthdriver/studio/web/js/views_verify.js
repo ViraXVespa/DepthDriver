@@ -13,6 +13,7 @@
 // the person typed never moves while the list re-reads itself.
 import { get, post } from "./api.js";
 import * as live from "./live.js";
+import { ensureName, sign } from "./me.js";
 import { app, loadSubjects } from "./state.js";
 import { errorBox, h, toast } from "./ui.js";
 import { loadMarks, markSheet } from "./marks.js";
@@ -93,7 +94,8 @@ function linkOf(row) {
 function verifyRow(row, onChange) {
   const confirm = async (ev) => {
     ev.currentTarget.disabled = true;
-    const res = await post("/status", { scope: row.scope, key: row.key, state: "working" });
+    await ensureName();
+    const res = await post("/status", sign({ scope: row.scope, key: row.key, state: "working" }));
     if (!res.ok) { toast((res.data && res.data.error) || "Could not mark that."); ev.currentTarget.disabled = false; return; }
     await loadMarks();
     toast("Marked working");
