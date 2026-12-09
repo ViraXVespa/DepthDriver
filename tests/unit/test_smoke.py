@@ -2110,7 +2110,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly nine times since, deliberately, and
+    The pins have moved exactly ten times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2218,21 +2218,39 @@ class TerritoryCaseTests(unittest.TestCase):
     owed the re-run that proves the fix. The old value is kept below
     as PRE_611_WORKFLOW_FINGERPRINTS so that read is pinned too.
 
-    The ninth move is three cases', and it is the recipe files that
-    moved: action:tile, action:wang and the biome territory case
-    (issue #628). The starter's two material recipes — area/art and
-    biome/art — gained a declaration (`lock: false`): their asks
-    demand a material filling the whole frame, no objects, and
-    composition had stacked the game style lock's subject demand
-    ("one clear subject, clean readable silhouette") in front of
-    them. An action case's fingerprint hashes the recipe file of the
-    step it runs through, so the two cases on area/art (tile, wang)
-    and the one on biome/art (generate@biome/art, a territory case
-    outside the baseline table below) moved, and nothing else did.
-    The entries the laptop holds under the old fingerprints read
-    stale and are owed one re-run under the lock-free composition.
-    The old values of the two baseline-pinned cases are kept below
-    as PRE_628_ACTION_FINGERPRINTS so that read is pinned too.
+    The ninth move is two cases', and it is the recipe that moved,
+    not a declaration: action:tile and action:wang (issue #683).
+    Both base cases run through the biome art step, whose fill
+    recipe asked for "one seamless material" and nothing else — no
+    content words reach that ask from the step's data, and Klein
+    answered it with flat fields at the correct size. The recipe
+    (and its area twin, which no base case runs through) now asks
+    for a seamless texture with a named surface, so tile's and
+    wang's fingerprints moved; the entries the laptop holds under
+    the old ones read stale and are owed the re-runs that prove the
+    fix — tile's and wang's own runs ride the same new ask, and the
+    generate territory case on the same step already re-proved
+    itself live under it. The old values are kept below as
+    PRE_683_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The tenth move is three cases', and it is the same recipe files
+    that moved again: action:tile, action:wang and the biome
+    territory case (issue #628). The starter's two material recipes
+    — area/art and biome/art — gained a declaration (`lock: false`)
+    on top of the ninth move's rewording: their asks demand a
+    material filling the whole frame, no objects, and composition
+    had stacked the game style lock's subject demand ("one clear
+    subject, clean readable silhouette") in front of them. An
+    action case's fingerprint hashes the recipe file of the step it
+    runs through, so the two cases on area/art (tile, wang) and the
+    one on biome/art (generate@biome/art, a territory case outside
+    the baseline table below) moved, and nothing else did. The
+    entries the laptop holds under the old fingerprints read stale
+    and are owed one re-run under the lock-free composition. The
+    old values of the two baseline-pinned cases are kept below as
+    PRE_628_ACTION_FINGERPRINTS so that read is pinned too — the
+    same values PRE_683 keeps, since both fixes forked from the
+    same main and either alone suffices to stale them.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2329,15 +2347,17 @@ class TerritoryCaseTests(unittest.TestCase):
     # re-recorded once more on the merged tree when this branch took
     # in the main that had moved action:cutout's inputs again under
     # it; the three card-feeding cases were re-recorded again for the
-    # #618 card redraw; tile and wang were re-recorded again for the
-    # #628 lock declaration on the area/art recipe): an entry the
-    # laptop records under one of these reads fresh.
+    # #618 card redraw; tile and wang were re-recorded twice more —
+    # for the #683 recipe rewording and the #628 lock declaration,
+    # which landed on the same two recipe files and are pinned here
+    # as the one merged derivation): an entry the laptop records
+    # under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
-        'action:tile': '9335ba9956c1815a',
-        'action:wang': '6a5abc269b35b88b',
+        'action:tile': 'd99a3a1087a9c4f6',
+        'action:wang': '889d5c9175ca41ef',
         'action:body': 'eea25b6f0094893a',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
@@ -2418,6 +2438,17 @@ class TerritoryCaseTests(unittest.TestCase):
         'workflow:frames-2d': '7a2b3e3402f56f95',
     }
 
+    # The fingerprints action:tile and action:wang carried until
+    # the #683 fix rewrote the biome art step's fill recipe (a
+    # seamless texture with a named surface in place of "one
+    # seamless material"): entries the laptop recorded under these
+    # read stale under the new derivation and are owed the re-runs
+    # that prove the fix.
+    PRE_683_ACTION_FINGERPRINTS = {
+        'action:tile': '7aabcf1aafaa7457',
+        'action:wang': 'd1102014447b2f79',
+    }
+
     # The fingerprints the two area/art action cases carried until
     # the #628 fix declared `lock: false` on the starter's material
     # recipes: entries the laptop recorded under one of these (runs
@@ -2426,6 +2457,8 @@ class TerritoryCaseTests(unittest.TestCase):
     # lock-free composition (see the class docstring). The biome
     # territory case moved by the same recipe change; it is not one
     # of the baseline-pinned action cases, so it is not kept here.
+    # The values are PRE_683's — both fixes forked from the same
+    # main, so the pre-move fingerprints are one set of values.
     PRE_628_ACTION_FINGERPRINTS = {
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
