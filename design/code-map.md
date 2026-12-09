@@ -46,7 +46,7 @@ Two recorded calls (issue #590):
 | Game data | `depthdriver/data/__init__.py` + `changelog.py`, `cli.py`, `dataset.py`, `progression.py`, `suggest.py`, `refs.py` — facets, tags and typed links on subject records; the game-data store layer |
 | MCP server | `depthdriver/mcp/__init__.py` + `cli.py`, `evals.py`, `server.py` — dd mcp: the agent tooling surface and its evals |
 | Setup | `depthdriver/setup/__init__.py` + `cli.py`, `core.py` — dd setup: first-run machine setup — hardware poll, profile pick, model downloads |
-| Mesh | `depthdriver/mesh/__init__.py` + `cli.py`, `glb.py`, `preview.py` — the .glb reader, the one-body check behind dd mesh, and the preview-grade copy maker the studio viewer reads |
+| Mesh | `depthdriver/mesh/__init__.py` + `cli.py`, `glb.py`, `preview.py`, `corroborate.py` — the .glb reader, the one-body check behind dd mesh, the preview-grade copy maker the studio viewer reads, and the corroboration measurements that settle a mesh review's defect claims against the mesh itself |
 | Clip | `depthdriver/clip/__init__.py` + `cli.py`, `edit.py` — ffmpeg clip tools behind dd clip |
 | Blender scripts | `depthdriver/blender/__init__.py` + `capture.py`, `pose.py`, `stand_in.py` — scripts that run inside Blender (capture, pose, stand-in); never imported |
 | Godot delivery | `depthdriver/godot/__init__.py` + `cli.py`, `deliver.py`, `sample_art.py`, `trial.py`, `trial_art.py`; `depthdriver/godot/testbed/dd_export_loader.gd` + `dd_paperdoll.gd`, `dd_preview_stage.gd`, `dd_self_check.gd`, `dd_subject_stage.gd`, `dd_testbed.gd`; `depthdriver/godot/trial/dd_trial.gd` + `dd_trial_check.gd` — delivering art into a Godot project, and the GDScript testbed and trial scenes that prove it |
