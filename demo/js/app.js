@@ -156,10 +156,18 @@ function markMenu(path, query, tab) {
 // explicit form: a failed read renders Unknown with the age of the last
 // good read — never silence, never stale words worn as fresh (design §3).
 // In practice mode the ticker is absent: the banner owns that fact.
+// The ticker is a popout expander (issue #581): tapping it opens the
+// detail behind its words — what the server is doing, how much is
+// waiting on it, when it was last read — and tapping again, tapping
+// elsewhere, navigating, or Escape closes it. The words stay the
+// ticker; the popout is the on-demand depth behind them.
 const comfyEl = document.getElementById("comfy-ticker");
 const comfyText = document.getElementById("comfy-text");
+const comfyPop = document.getElementById("comfy-popout");
 let comfyShown = "";
 let lastGoodRead = 0;
+let lastRead = null;
+let lastReadAt = 0;
 function ageWords(at) {
   const mins = Math.max(1, Math.round((Date.now() - at) / 60000));
   return mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
@@ -175,27 +183,68 @@ function comfyWords(c) {
   if (c.waiting) return `${c.waiting} waiting`;
   return "Idle";
 }
+function comfyPopoutKids() {
+  const rows = [];
+  const row = (k, v) => rows.push(h("div", { class: "comfy-row" },
+    h("span", { class: "muted" }, k), h("b", {}, v)));
+  if (!lastRead) {
+    row("Server", "Unknown");
+    rows.push(h("p", { class: "small muted" }, "The server's state could not be read just now."));
+  } else if (lastRead.state === "down") {
+    row("Server", "Not connected");
+    rows.push(h("p", { class: "small muted" },
+      "The generation server is not answering on the PC that runs it."));
+  } else {
+    row("Server", comfyWords(lastRead));
+    row("Doing now", lastRead.doing || (lastRead.state === "working" ? "Working" : "Nothing"));
+    if (lastRead.state === "working" || lastRead.state === "idle")
+      row("Waiting", `${lastRead.waiting || 0} prompt${lastRead.waiting === 1 ? "" : "s"} in the server's queue`);
+  }
+  if (lastReadAt)
+    row("Last read", Date.now() - lastReadAt < 45000 ? "Just now" : ageWords(lastReadAt));
+  return rows;
+}
+function closeComfyPopout() {
+  if (comfyPop.hidden) return;
+  comfyPop.hidden = true;
+  comfyEl.setAttribute("aria-expanded", "false");
+}
+function toggleComfyPopout() {
+  if (!comfyPop.hidden) { closeComfyPopout(); return; }
+  comfyPop.replaceChildren(...comfyPopoutKids());
+  comfyPop.hidden = false;
+  comfyEl.setAttribute("aria-expanded", "true");
+}
+comfyEl.addEventListener("click", (e) => { e.stopPropagation(); toggleComfyPopout(); });
+document.addEventListener("click", (e) => {
+  if (!comfyPop.hidden && !comfyPop.contains(e.target)) closeComfyPopout();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeComfyPopout(); });
+window.addEventListener("hashchange", closeComfyPopout);
 async function comfyTick() {
   if (document.hidden) return;
-  if (app.info && app.info.simulated) { comfyEl.hidden = true; return; }
+  if (app.info && app.info.simulated) { comfyEl.hidden = true; closeComfyPopout(); return; }
   const res = await get("/comfy");
   if (!res.ok || !res.data.comfy) {
     const words = lastGoodRead ? `Unknown · ${ageWords(lastGoodRead)}` : "Unknown";
     if (words !== comfyShown) { comfyShown = words; comfyText.textContent = words; }
     comfyEl.dataset.state = "unknown";
-    comfyEl.title = "The server's state could not be read just now";
+    comfyEl.title = "The server's state could not be read just now — tap for detail";
     comfyEl.hidden = false;
     return;
   }
   lastGoodRead = Date.now();
   const c = res.data.comfy;
-  if (c.state === "practice") { comfyEl.hidden = true; return; }
+  if (c.state === "practice") { comfyEl.hidden = true; closeComfyPopout(); return; }
+  lastRead = c;
+  lastReadAt = Date.now();
   const words = comfyWords(c);
   if (words !== comfyShown) { comfyShown = words; comfyText.textContent = words; }
   comfyEl.dataset.state = c.state === "down" ? "down" : c.doing || c.state === "working" ? "working" : "idle";
-  comfyEl.title = c.state === "down" ? "The generation server is not answering on the PC that runs it"
-    : `The generation server: ${words.charAt(0).toLowerCase()}${words.slice(1)}${c.doing ? ` (${c.doing})` : ""}`;
+  comfyEl.title = c.state === "down" ? "The generation server is not answering on the PC that runs it — tap for detail"
+    : `The generation server: ${words.charAt(0).toLowerCase()}${words.slice(1)}${c.doing ? ` (${c.doing})` : ""} — tap for detail`;
   comfyEl.hidden = false;
+  if (!comfyPop.hidden) comfyPop.replaceChildren(...comfyPopoutKids());
 }
 
 // Jobs that finished and have not been looked at yet. The indicator

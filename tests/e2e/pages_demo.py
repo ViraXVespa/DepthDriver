@@ -250,9 +250,6 @@ def main() -> int:
                 for rw in rows:
                     counts[bucket(rw)] += 1
                 total = len(rows)
-                completed = sum(1 for rw in rows if rw.get("entry_current") and rw.get("entry"))
-                queued = sum(1 for rw in rows
-                             if rw["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
                 # The queue's split of the failed/look buckets (issue
                 # #561): a row still needs eyes unless its own facts
                 # say otherwise — a review of the current run, or a
@@ -262,15 +259,28 @@ def main() -> int:
                            and not rw.get("review") and not rw.get("proof_failed"))
                 reviewed = sum(1 for rw in rows if bucket(rw) in ("failed", "look")
                                and (rw.get("review") or rw.get("proof_failed")))
-                if not eyes and not counts["failed"] and not counts["stale"] \
-                        and not counts["notrun"] and not counts["cantrun"]:
+                # The verdict's clauses are all partition counts (issue
+                # #581): passing, the queue's split, still to run (not
+                # run yet + out of date), and the declared resting
+                # states — so they add back to the total.
+                still = counts["notrun"] + counts["stale"]
+                if not eyes and not counts["failed"] and not still and not counts["cantrun"]:
                     verdict = f"All clear — {counts['passed']} of {total} cases passing."
+                    if counts["skipped"]:
+                        verdict += f" {counts['skipped']} skipped."
                 else:
-                    still = total - counts["passed"] - eyes - reviewed
-                    verdict = (f"Not proven yet — {counts['passed']} of {total} passing · "
-                               f"{eyes} need your eyes"
-                               f"{f' · {reviewed} reviewed' if reviewed else ''} · "
-                               f"{still} still to run.")
+                    parts = [f"{counts['passed']} of {total} passing"]
+                    if eyes:
+                        parts.append(f"{eyes} need your eyes")
+                    if reviewed:
+                        parts.append(f"{reviewed} reviewed")
+                    if still:
+                        parts.append(f"{still} still to run")
+                    if counts["skipped"]:
+                        parts.append(f"{counts['skipped']} skipped")
+                    if counts["cantrun"]:
+                        parts.append(f"{counts['cantrun']} can't run")
+                    verdict = "Not proven yet — " + " · ".join(parts) + "."
                 if payload.get("simulated"):
                     verdict += " Practice — nothing here ran on a PC."
 
@@ -278,17 +288,31 @@ def main() -> int:
                 pg.locator(".smoke-verdict").first.wait_for()
                 got = pg.locator(".smoke-verdict").inner_text().strip()
                 assert got == verdict, f"verdict line: {got!r} != {verdict!r}"
+                # The fields beneath the bar start hidden (issue #581);
+                # the bar is their tap target.
+                assert pg.locator(".smoke-fields").is_hidden(), "the header fields start on show"
+                pg.locator("button.smoke-bar").click()
+                assert pg.locator(".smoke-fields").is_visible(), "tapping the bar did not open the fields"
+                # The chips are the partition's toggles plus the two
+                # select actions, Completed and Everything, whose counts
+                # are their sets' sizes — sums of the same partition.
                 chips = {c.inner_text().rsplit(" · ", 1)[0]: int(c.inner_text().rsplit(" · ", 1)[1])
                          for c in pg.locator(".smoke-filters .chip").all()}
                 assert chips == {"Passed": counts["passed"], "Failed": counts["failed"],
-                                 "Needs a look": counts["look"], "Completed": completed,
-                                 "Queued": queued, "Everything": total}, chips
+                                 "Needs a look": counts["look"], "Out of date": counts["stale"],
+                                 "Not run yet": counts["notrun"], "Skipped": counts["skipped"],
+                                 "Can't run": counts["cantrun"],
+                                 "Completed": counts["passed"] + counts["failed"]
+                                 + counts["look"] + counts["stale"],
+                                 "Everything": total}, chips
                 segs = [(s.get_attribute("class"), float((s.get_attribute("style") or "width: 0%")
-                                                         .split(":")[1].strip().rstrip("%")))
+                                                         .split(":")[1].strip().rstrip("%;")))
                         for s in pg.locator(".aggbar > div").all()]
                 want = [(cls, 100.0 * n / total) for cls, n in
-                        (("seg-ok", counts["passed"]), ("seg-warn", counts["look"] + counts["stale"]),
-                         ("seg-fail", counts["failed"])) if n > 0]
+                        (("seg-ok", counts["passed"]), ("seg-fail", counts["failed"]),
+                         ("seg-warn", counts["look"]), ("seg-stale", counts["stale"]),
+                         ("seg-run", counts["notrun"]), ("seg-skip", counts["skipped"]),
+                         ("seg-cant", counts["cantrun"])) if n > 0]
                 assert [c for c, _ in segs] == [c for c, _ in want], segs
                 assert all(abs(w - ew) < 0.6 for (_, w), (_, ew) in zip(segs, want)), segs
                 # The landing is the review queue: only the bands with
