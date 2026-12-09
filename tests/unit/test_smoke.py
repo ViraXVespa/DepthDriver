@@ -1358,6 +1358,32 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(review["failed"], ["magenta"])
         self.assertEqual(review["role"], "isolated")
 
+    def test_card_rectangle_is_unmistakably_oblong(self):
+        """The card's purple shape measures ~2:1 at every drawn size
+        (issue #618): at 91x86 it was nearly square and the review
+        case's model reasonably named it a square, failing a case whose
+        fixture was at fault. The aspect is measured off the rendered
+        card, not the draw call, so any redraw that drifts back toward
+        square fails here; the card judge's sample point for the
+        rectangle must also still land on the purple."""
+        import numpy as np
+
+        made = fixtures.build(self.dir / "fx")
+        purple = np.array([150, 40, 200])
+        for name in ("card", "card512", "card1024"):
+            with Image.open(made[name]) as im:
+                arr = np.asarray(im.convert("RGB"))
+            ys, xs = np.nonzero((arr == purple).all(axis=2))
+            self.assertGreater(len(xs), 0, name)
+            width = int(xs.max()) - int(xs.min()) + 1
+            height = int(ys.max()) - int(ys.min()) + 1
+            ratio = width / height
+            self.assertGreaterEqual(ratio, 1.8, f"{name}: rectangle is {width}x{height}")
+            self.assertLessEqual(ratio, 2.2, f"{name}: rectangle is {width}x{height}")
+            fx, fy = fixtures.CARD_REGIONS["rectangle"][0]
+            cx, cy = round(fx * (arr.shape[1] - 1)), round(fy * (arr.shape[0] - 1))
+            self.assertEqual(tuple(arr[cy, cx]), tuple(purple), name)
+
     def test_denoise_verdicts(self):
         """Noise halved passes; the noised card judged against itself
         fails — a denoise that changed nothing is a finding."""
@@ -1683,6 +1709,23 @@ class LedgerCoverageTests(unittest.TestCase):
         cov = coverage_mod.coverage(doc)
         row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
         self.assertEqual(row["state"], "pass")
+
+    def test_coverage_with_cases_handed_in_never_derives(self):
+        """A caller that already holds the case definitions (the studio
+        backend, which derives once for several reads — issue #647) can
+        hand them in: the report is built from the handed-in list alone,
+        derivation is never called, and a case missing from the list
+        reads exactly as a case with no definition reads — missing."""
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {self.case.id: self._entry(self.case)}}
+        handed = [c for c in self.cases if c.id != "workflow:qwen-int8"]
+        with mock.patch.object(cases_mod, "derive_cases",
+                               side_effect=AssertionError("derived despite handed-in cases")):
+            cov = coverage_mod.coverage(doc, cases=handed)
+        row = next(r for r in cov["workflows"] if r["id"] == "klein-base-4b")
+        self.assertEqual(row["state"], "pass")
+        withheld = next(r for r in cov["workflows"] if r["id"] == "qwen-int8")
+        self.assertEqual(withheld["state"], "missing")
+        self.assertNotIn("workflow:qwen-int8", cov["cases"])
         model = next(m for m in cov["models"] if m["file"] == "flux-2-klein-base-4b-fp8.safetensors")
         self.assertEqual(model["state"], "pass")
         self.assertEqual(cov["cases"][self.case.id], "pass")
@@ -1793,7 +1836,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly five times since, deliberately, and
+    The pins have moved exactly seven times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -1864,6 +1907,26 @@ class TerritoryCaseTests(unittest.TestCase):
     every case once, the currency fix's trade made again. The old
     values are kept below as PRE_JUDGE_ACTION_FINGERPRINTS so that
     read is pinned too.
+
+    The sixth move is three cases', and it is the fixture that moved,
+    not a declaration: the test card's purple rectangle was redrawn
+    ~2:1 (issue #618 — at 91x86 it read as a square, and the review
+    case's model named it one). Every case whose fingerprint hashes
+    the card's drawn bytes goes stale and re-runs, which is the
+    designed read; among the action cases those are the three that
+    feed card material — variant (card1024), palette-snap (the card)
+    and lone-cleanup (the speckled card, drawn from the card).
+    Only those three fingerprints moved. The old values are kept
+    below as PRE_618_ACTION_FINGERPRINTS so that read is pinned too.
+
+    The seventh move is one case's, recorded on main while the #618
+    change was in flight: action:sound (issue #610). The sound action
+    gained a declared cue length (a `seconds` field, default 2.0) and
+    its handler started carrying it into the audio run, so only
+    sound's fingerprint moved; the entry the laptop holds under the
+    old one — the ~8-second mostly-silent fail — reads stale and is
+    owed the re-run that proves the fix. The old value is kept below
+    as PRE_610_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -1959,15 +2022,17 @@ class TerritoryCaseTests(unittest.TestCase):
     # the derivation after the judge joined the fingerprint (and
     # re-recorded once more on the merged tree when this branch took
     # in the main that had moved action:cutout's inputs again under
-    # it): an entry the laptop records under one of these reads fresh.
+    # it; the three card-feeding cases were re-recorded again for the
+    # #618 card redraw): an entry the laptop records under one of
+    # these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
-        'action:variant': '7f1a1cb2c0725f54',
+        'action:variant': 'fef51af37c72a56c',
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
         'action:body': 'eea25b6f0094893a',
-        'action:sound': '29124637dfab98ec',
+        'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
         'action:smooth': '9728f68bfe60baf8',
         'action:flatanim': '7c8435777259ec7f',
@@ -1976,9 +2041,9 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:pixel': '917a783d32816f01',
         'action:frame': 'ae53be365f4768e8',
         'action:majority-vote': '60851d30f7364031',
-        'action:palette-snap': 'fd91d33db62a923d',
+        'action:palette-snap': 'a99194aefd95af76',
         'action:unfake': 'fa8111b1f90315be',
-        'action:lone-cleanup': 'e026c7d2358eb897',
+        'action:lone-cleanup': '61f181903da61cb2',
         'action:outline': '85a6b6981fba3980',
         'action:shade-steps': 'fbd1e9d3ec09ca2a',
         'action:normal-map': '1a4b7afeae5e5fa3',
@@ -2014,6 +2079,26 @@ class TerritoryCaseTests(unittest.TestCase):
     # docstring).
     PRE_487_ACTION_FINGERPRINTS = {
         'action:generate@customization/piece': '867e0729f01f9ed7',
+    }
+
+    # The fingerprints the three card-feeding action cases carried
+    # until the card's rectangle was redrawn ~2:1 (issue #618): entries
+    # the laptop recorded under one of these read stale and are owed
+    # one re-run against the redrawn card (see the class docstring).
+    PRE_618_ACTION_FINGERPRINTS = {
+        'action:variant': '7f1a1cb2c0725f54',
+        'action:palette-snap': 'fd91d33db62a923d',
+        'action:lone-cleanup': 'e026c7d2358eb897',
+    }
+
+    # The fingerprint action:sound carried until the #610 fix gave the
+    # sound action a declared cue length (a `seconds` field, default
+    # 2.0) and the handler started carrying it into the audio run: an
+    # entry the laptop recorded under it (the ~8-second mostly-silent
+    # fail) reads stale under the new derivation and is owed the re-run
+    # that proves the fix.
+    PRE_610_ACTION_FINGERPRINTS = {
+        'action:sound': '29124637dfab98ec',
     }
 
     def setUp(self):
@@ -2194,6 +2279,35 @@ class TerritoryCaseTests(unittest.TestCase):
         self.assertEqual(ledger_mod.validate_doc(doc), [])
         cov = coverage_mod.coverage(doc)
         self.assertEqual(cov["cases"][self.PIECE_ID], "stale")
+
+    def test_entries_recorded_before_the_618_card_redraw_read_stale(self):
+        """The same designed read for the sixth move: entries the
+        laptop recorded for the three card-feeding action cases under
+        their pre-#618 fingerprints read stale under the new
+        derivation — the redrawn card is a changed definition, so each
+        case is owed one re-run against it, rather than the old state
+        standing."""
+        old = self.PRE_618_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_the_sound_entry_recorded_before_the_610_fix_reads_stale(self):
+        """The same designed read for the sound case's move: the laptop's
+        action:sound entry — the ~8-second mostly-silent fail the graph's
+        saved default produced — was recorded under the pre-#610
+        fingerprint, so under the new derivation it reads stale and the
+        case is owed the re-run that proves the fix, rather than the old
+        fail standing as its state."""
+        old = self.PRE_610_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            "action:sound": self._entry(old["action:sound"], "fail")}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        self.assertEqual(cov["cases"]["action:sound"], "stale")
 
     def test_the_piece_case_declares_its_spread(self):
         """The #487 shape, pinned at derivation: four variants in one
@@ -3151,6 +3265,106 @@ class NotesTests(unittest.TestCase):
         self.assertIsNotNone(notes_mod.skip_of(doc, "workflow:sdxl", None))
         self.assertIsNone(notes_mod.skip_of(doc, "workflow:sdxl", self.entry))
 
+    def test_known_issue_records_roundtrip(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, self.entry))
+        record = notes_mod.attach_issue(doc, self.case.id, 607,
+                                        title="Proportion measurer degenerates",
+                                        by="Vira", entry=self.entry)
+        self.assertEqual(record["run"], {"at": self.entry["at"],
+                                         "fingerprint": self.case.fingerprint,
+                                         "verdict": "pass"})
+        self.assertEqual([i["number"] for i in record["issues"]], [607])
+        self.assertEqual(record["issues"][0]["by"], "Vira")
+        self.assertIsNone(record["parked"])
+        # A second attach joins the same record; re-attaching a number
+        # already there only fills in its title.
+        notes_mod.attach_issue(doc, self.case.id, "608", by="Vira", entry=self.entry)
+        record = notes_mod.attach_issue(doc, self.case.id, "#608",
+                                        title="Masked-edit mask does not hold",
+                                        entry=self.entry)
+        self.assertEqual([i["number"] for i in record["issues"]], [607, 608])
+        self.assertEqual(record["issues"][1]["title"], "Masked-edit mask does not hold")
+        # Park, un-park, park again: the park is a stamp, the issues stay.
+        record = notes_mod.park_known(doc, self.case.id, by="Vira", entry=self.entry)
+        self.assertEqual(record["parked"]["by"], "Vira")
+        record = notes_mod.unpark_known(doc, self.case.id, entry=self.entry)
+        self.assertIsNone(record["parked"])
+        notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        notes_mod.save(doc, self.file)
+        doc = notes_mod.load(self.file)
+        record = notes_mod.known_of(doc, self.case.id, self.entry)
+        self.assertEqual([i["number"] for i in record["issues"]], [607, 608])
+        self.assertIsNotNone(record["parked"])
+        # Detaching one issue keeps the record and the park; detaching
+        # the last removes the record whole — the case is a queue case.
+        record = notes_mod.detach_issue(doc, self.case.id, 607)
+        self.assertEqual([i["number"] for i in record["issues"]], [608])
+        self.assertIsNotNone(record["parked"])
+        self.assertIsNone(notes_mod.detach_issue(doc, self.case.id, 608))
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, self.entry))
+        self.assertEqual(doc["known"], {})
+
+    def test_known_issue_refusals(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        # Parking takes an attached issue first.
+        with self.assertRaises(ValueError):
+            notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        # Un-parking takes a park; detaching takes an attachment.
+        with self.assertRaises(ValueError):
+            notes_mod.unpark_known(doc, self.case.id, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.detach_issue(doc, self.case.id, 607)
+        # An issue is its number: anything else is refused in plain words.
+        for bad in ("", "abc", "12.5", 0, -3, None, True):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                notes_mod.attach_issue(doc, self.case.id, bad, entry=self.entry)
+        notes_mod.attach_issue(doc, self.case.id, 607, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.detach_issue(doc, self.case.id, 608)
+        # A reviewed case has left the queue: parking it is refused,
+        # like skipping it is.
+        notes_mod.record_review(doc, self.case.id, entry=self.entry)
+        with self.assertRaises(ValueError):
+            notes_mod.park_known(doc, self.case.id, entry=self.entry)
+
+    def test_known_issue_speaks_only_about_its_run(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = notes_mod.load(self.file)
+        notes_mod.attach_issue(doc, self.case.id, 607, entry=self.entry)
+        notes_mod.park_known(doc, self.case.id, entry=self.entry)
+        later = {**self.entry, "at": "2026-12-08T00:00:00-06:00"}
+        self.assertIsNone(notes_mod.known_of(doc, self.case.id, later))
+        # Attaching against the new run starts a fresh record for it:
+        # the old run's issues and park do not speak for the new result.
+        record = notes_mod.attach_issue(doc, self.case.id, 622, entry=later)
+        self.assertEqual([i["number"] for i in record["issues"]], [622])
+        self.assertIsNone(record["parked"])
+        self.assertEqual(notes_mod.known_of(doc, self.case.id, later), record)
+
+    def test_coverage_carries_the_known_record(self):
+        from depthdriver.smoke import notes as notes_mod
+
+        doc = {"schema": ledger_mod.SCHEMA,
+               "cases": {self.case.id: {**self.entry, "machine": "testbox", "profile": "p",
+                                        "seconds": 1.0, "vram_mib": 1, "measurements": {},
+                                        "problems": [], "notProven": []}}}
+        notes_doc = {"schema": notes_mod.SCHEMA, "cases": {}}
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertIsNone(row["known"])
+        notes_mod.attach_issue(notes_doc, self.case.id, 607, entry=self.entry)
+        notes_mod.park_known(notes_doc, self.case.id, entry=self.entry)
+        row = next(r for r in coverage_mod.coverage(doc, notes_doc)["workflows"]
+                   if r["id"] == "klein-base-4b")
+        self.assertEqual([i["number"] for i in row["known"]["issues"]], [607])
+        self.assertIsNotNone(row["known"]["parked"])
+
     def test_coverage_carries_the_queue_facts_and_the_proof_boundary(self):
         from depthdriver.smoke import notes as notes_mod
 
@@ -3642,6 +3856,10 @@ class RunnerFakeTests(unittest.TestCase):
         self.assertIn("wooden door creak", req["prompt"])
         self.assertIn(req["prompt"], json.dumps(self.fake.queued))
         self.assertEqual(req["workflow"], "stable-audio-3")
+        # #610: the recorded request carries the cue's length — the sound
+        # action's declared default (2 seconds, the workflow case's length),
+        # not the graph's saved default that stretched this cue to ~8 s.
+        self.assertEqual(req["settings"].get("seconds"), 2.0)
 
     def test_preview_action_case_passes(self):
         """The preview action's own case: the walk to the export step makes

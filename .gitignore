@@ -12,3 +12,5 @@ tests/fixtures/minigame/export/
 /e2e-shots/
 # Default output folder of `dd img`
 dd-img-out/
+# GameRight tooling run logs (gameright prove/doc commands write here)
+_logs/

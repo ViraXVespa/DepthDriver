@@ -90,7 +90,11 @@ def _card_image() -> Image.Image:
     d.rectangle([16, 16, 110, 110], fill=(230, 40, 30))
     d.ellipse([140, 30, 235, 125], fill=(30, 80, 235))
     d.polygon([(60, 240), (130, 140), (200, 240)], fill=(245, 200, 25))
-    d.rectangle([150, 160, 240, 245], fill=(150, 40, 200))
+    # The rectangle is ~2:1 (91 wide x 46 tall, same centre as before):
+    # at 91x86 it read as a second square, and the review case's model
+    # named it one (issue #618) — the fixture tests pin the measured
+    # aspect of the purple shape so it cannot drift back to near-square.
+    d.rectangle([150, 180, 240, 225], fill=(150, 40, 200))
     return im
 
 

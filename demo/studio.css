@@ -437,6 +437,10 @@ ul.notes li.resolved { opacity: 0.62; }
 .fdot.tone-fail { --tone: var(--fail); }
 .fdot.tone-run { --tone: var(--run); }
 .smoke-filters { margin-top: 10px; }
+/* Queued is a figure in the filter row, not a toggle (issue #604):
+   it wears the queued dashed edge and offers no pointer affordance. */
+.chip.smoke-queued { cursor: default; border-style: dashed; }
+.chip.smoke-queued:active { transform: none; }
 .smoke-verdict { margin: 0; }
 .smoke-heartbeat.warn { color: var(--warn); }
 .smoke-face-meta { margin-top: 2px; }
@@ -449,10 +453,39 @@ ul.notes li.resolved { opacity: 0.62; }
 .edge-unknown { box-shadow: inset 3px 0 0 var(--line); }
 .smoke-band > summary { font-weight: 600; color: var(--text); }
 .smoke-band > .list { margin-top: 10px; }
+/* The review mode (issue #582): the entry card on the landing, the
+   mode's head with its arrangement chips and queue browser, the
+   one-at-a-time item, and the grouped arrangement's group cards. */
+.smoke-review-entry .row { align-items: center; }
+.smoke-review-entry p { margin: 6px 0 0; }
+/* The browse view (issue #584): its head card names the view and the
+   selection it is browsing; the method groups below it are the
+   page's standing group folds. */
+.smoke-browse-head .row { align-items: center; }
+.smoke-browse-head p { margin: 6px 0 0; }
+.smoke-review-head .smoke-review-modes { margin-top: 10px; }
+.smoke-review-browser { margin-top: 10px; }
+.smoke-review-browser > summary { font-weight: 600; color: var(--text); }
+.smoke-review-jumps { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.smoke-review-jump { display: flex; align-items: center; gap: 8px; text-align: left;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 8px 10px; color: var(--text); cursor: pointer; }
+.smoke-review-jump.on { border-color: var(--accent); }
+.smoke-review-jump .grow { flex: 1; min-width: 0; }
+.smoke-review-progress { margin: 10px 2px 6px; }
+.smoke-review-group { margin-bottom: 10px; }
+.smoke-review-group > summary { font-weight: 600; color: var(--text); }
+.smoke-review-group-actions { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.smoke-review-group > .list { margin-top: 10px; }
 .smoke-member { margin-top: 8px; }
 .smoke-prompt { white-space: pre-wrap; }
 .smoke-setup-request { margin-top: 8px; }
 .smoke-notes { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.smoke-known { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.smoke-known-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.smoke-known-form input { flex: 1 1 130px; width: auto; }
+.smoke-known-issue { align-items: flex-start; margin-top: 6px; }
+.smoke-review-group-known { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
 .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
 .smoke-artifacts { margin-top: 8px; }
@@ -461,6 +494,17 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-input { max-width: 240px; }
 .smoke-input p { margin: 0 0 4px; }
 .smoke-input .smoke-img { max-height: 240px; }
+/* The item view (issue #583): given and made as one pair — side by
+   side or top and bottom — with its controls standing above it, and
+   the pictures sized the same while same-sizing is on: one height,
+   each picture contained whole on the image ground. */
+.smoke-item-controls { margin-top: 10px; align-items: center; }
+.smoke-pair { display: grid; gap: 6px 14px; margin-top: 8px; }
+.smoke-pair.side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.smoke-pair > .smoke-fold { margin-top: 0; }
+.smoke-pair.eq .smoke-img { width: 100%; height: 230px; object-fit: contain; }
+.smoke-pair.eq .smoke-input { max-width: none; flex: 1 1 0; }
+.smoke-run-details { margin-top: 8px; }
 /* Comparison groups: one shared ask, the members' outputs side by side. */
 .smoke-group { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; margin: 10px 0; }
 .smoke-group > summary { font-weight: 600; color: var(--text); }

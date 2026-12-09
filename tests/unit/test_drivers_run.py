@@ -166,6 +166,11 @@ class Plan(Base):
         secs = [n["inputs"].get("seconds") or n["inputs"].get("seconds_total") for n in p.api.values()
                 if "seconds" in n["inputs"] or "seconds_total" in n["inputs"]]
         self.assertEqual(secs, [1.5, 1.5])
+        # The length that reached the workflow is recorded in `used`, so a
+        # run's recorded request carries its duration (#610: an audio run
+        # with no recorded seconds was how a cue stretched to the graph's
+        # saved default went unseen).
+        self.assertEqual(p.used.get("seconds"), 1.5)
 
     def test_audio_ask_travels_alone(self):
         # A sound's description is the whole ask: the style lock and the subject's
