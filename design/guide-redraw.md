@@ -1,5 +1,7 @@
 # Guide-render → redraw → verify-against-guide
 
+Status: current plan
+
 The design for making views and frames that agree with each other: a 3D
 body does the moving, an image model only redraws, and every drawing is
 checked against the render it was drawn over.
