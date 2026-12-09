@@ -548,8 +548,9 @@ function modelsLine(d) {
 // the same shape on a plain row, in the review queue, and in a
 // comparison cell, so there is one representation of a case anywhere
 // on the page. The record is everything the old page laid out inline:
-// the run's meta, what it was given, what it made, what was asked, the
-// VL review, the failing run's kept record, and the notes — a note is
+// what it was given, what it made, what was asked, the VL review,
+// the failing run's kept record, the run's bookkeeping (behind its
+// own fold, towards the end — issue #583), and the notes — a note is
 // left from inside the expanded record, without leaving the page or
 // the group the case sits in (issue #226).
 
@@ -686,6 +687,79 @@ function knownBlock(row, ui) {
     h("p", { class: "small" }, h("b", {}, "Known issue")), ...kids);
 }
 
+// ---- the item view's own arrangement (issue #583) ------------------------------
+// How one case's record presents what the run was given against what
+// it made is the reader's standing choice, not each record's: the
+// pair stands side by side or top and bottom, the reference pictures
+// can be switched off, and the pictures are sized the same unless
+// that is switched off. The three choices are page state, like the
+// review mode's arrangement (issue #582): they ride through the live
+// beat's redraws and hold for every item view — the review mode's
+// standing case and a catalogue row's record alike — until changed.
+// The arrangement and the controls belong to the standalone record;
+// a comparison cell's record keeps the grid's own presentation (its
+// outputs already stand sized alike in the grid). The reference
+// switch is the one choice that reaches into a cell's record too:
+// it governs the given sections wherever a record shows them.
+let itemLayout = "side";
+let itemRefs = true;
+let itemEqualSize = true;
+
+// The item view's controls, standing where the pair stands: the
+// arrangement as two chips, the reference pictures and the
+// same-sizing as toggle chips — the review mode's chip pattern.
+function itemControls() {
+  const pick = (on, word, set) => h("button",
+    { class: "chip" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
+      onclick: () => { set(); redraw(); } }, word);
+  return h("div", { class: "chips-pick smoke-item-controls" },
+    h("span", { class: "small muted" }, "Item view:"),
+    pick(itemLayout === "side", "Side by side", () => { itemLayout = "side"; }),
+    pick(itemLayout === "stack", "Top and bottom", () => { itemLayout = "stack"; }),
+    pick(itemRefs, "Reference images", () => { itemRefs = !itemRefs; }),
+    pick(itemEqualSize, "Same size", () => { itemEqualSize = !itemEqualSize; }));
+}
+
+// Given and made as one pair, in the standing arrangement: the two
+// folds in a two-column grid, or one under the other, their pictures
+// sized the same while same-sizing is on. With only one side
+// standing there is no pair to arrange — the side stands as it
+// always did.
+function givenMadePair(given, made) {
+  if (!given || !made) return given || made;
+  return h("div", { class: "smoke-pair " + itemLayout + (itemEqualSize ? " eq" : "") },
+    given, made);
+}
+
+// The run's bookkeeping — when it ran, who and what machine ran it,
+// how long it took, its peak card memory, and the checkers'
+// measures — demoted out of the record's default view (issue #583):
+// it stands behind this fold, towards the record's end, never at
+// its top. In a comparison cell the face already carries the timing
+// facts; the fold there keeps who ran it and the measures.
+function runDetailsFold(row, e, inGroup) {
+  const kids = [];
+  if (inGroup) {
+    if (e.by) kids.push(h("p", { class: "small muted" }, `Run by ${e.by}`));
+  } else {
+    const meta = [`Last run ${when(e.at)}`];
+    if (e.by) meta.push(`by ${e.by}`);
+    if (e.machine) meta.push(`on ${e.machine}`);
+    if (e.seconds !== null && e.seconds !== undefined) meta.push(`took ${duration(e.seconds)}`);
+    if (e.vram_mib) meta.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
+    kids.push(h("p", { class: "small muted" }, meta.join(" · ")));
+  }
+  const measures = Object.entries(e.measurements || {})
+    .filter(([, v]) => v !== null && typeof v !== "object");
+  if (measures.length)
+    kids.push(h("div", { class: "smoke-measures" },
+      measures.map(([k, v]) => h("div", { class: "smoke-measure" },
+        h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
+  if (!kids.length) return null;
+  return h("details", { class: "details smoke-run-details" },
+    h("summary", {}, "Timing, machine and measures"), kids);
+}
+
 function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) {
   const e = row.entry;
   const detail = [];
@@ -707,30 +781,15 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
   const known = knownBlock(row, ui);
   if (known) detail.push(known);
   if (e) {
-    if (inGroup) {
-      // The member's grid cell carries this run's last-run time, its
-      // machine, how long it took and its peak card memory — each of
-      // those facts lives there and nowhere else. Who ran it is the
-      // one meta fact the cell does not carry, so that is all the
-      // record's own meta line keeps.
-      if (e.by) detail.push(h("p", { class: "small muted" }, `Run by ${e.by}`));
-    } else {
-      const meta = [`Last run ${when(e.at)}`];
-      if (e.by) meta.push(`by ${e.by}`);
-      if (e.machine) meta.push(`on ${e.machine}`);
-      if (e.seconds !== null && e.seconds !== undefined) meta.push(`took ${duration(e.seconds)}`);
-      if (e.vram_mib) meta.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
-      detail.push(h("p", { class: "small muted" }, meta.join(" · ")));
-    }
+    // The run's timing, machine and measures are not here any more:
+    // they stand behind the run-details fold towards the record's
+    // end (runDetailsFold, issue #583). What opens the record is the
+    // verdict's own evidence — the stale run's outcome and the
+    // problems the checks found.
     if (row.state === "stale" && e.verdict)
       detail.push(h("p", { class: "small" }, `That run ${e.verdict === "pass" ? "passed" : e.verdict === "fail" ? "failed" : "ran unjudged"}.`));
     if ((e.problems || []).length)
       detail.push(h("ul", { class: "small" }, e.problems.map((p) => h("li", {}, p))));
-    const measures = Object.entries(e.measurements || {}).filter(([, v]) => v !== null && typeof v !== "object");
-    if (measures.length)
-      detail.push(h("div", { class: "smoke-measures" },
-        measures.map(([k, v]) => h("div", { class: "smoke-measure" },
-          h("span", { class: "muted" }, measureWord(k)), h("b", {}, measureValue(v))))));
     // What it was given sits beside what it made, so the output can be
     // judged against its inputs. In a comparison group whose members'
     // records agree on the inputs, they are shared and show once, at
@@ -745,23 +804,38 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
     // for, which may be media this test is not fed at all: its kept
     // inputs are not shown as this test's, and the record says why
     // instead (in a group, the group words that case instead).
+    let givenNode = null;
     if (!inGroup || !groupShared) {
-      const given = row.entry_current
+      givenNode = row.entry_current
         ? inputsBlock(inGroup ? "What this one was given" : "What it was given", e.inputs) : null;
-      if (given) detail.push(given);
-      else if (!inGroup && !row.entry_current && (e.inputs || []).length)
-        detail.push(h("p", { class: "small muted" },
-          "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run."));
-      else if (!inGroup && row.expects_inputs && e.inputs === undefined)
-        detail.push(h("p", { class: "small muted" },
-          "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it."));
+      if (!givenNode && !inGroup && !row.entry_current && (e.inputs || []).length)
+        givenNode = h("p", { class: "small muted" },
+          "That run was made under a different shape of this test, so the inputs it kept are not shown as this test's — the test has changed since the run.");
+      else if (!givenNode && !inGroup && row.expects_inputs && e.inputs === undefined)
+        givenNode = h("p", { class: "small muted" },
+          "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it.");
     }
     // In a comparison group the latest outputs are already side by side
     // in the grid above; the record keeps the rest (and the failing
     // run's kept outputs, which the grid does not show).
-    if (inGroup && (e.artifacts || []).length)
-      detail.push(h("p", { class: "small muted" }, "What it made is in the comparison grid above."));
-    else detail.push(artifactBlock("What it made", e.artifacts));
+    if (inGroup) {
+      if (itemRefs && givenNode) detail.push(givenNode);
+      if ((e.artifacts || []).length)
+        detail.push(h("p", { class: "small muted" }, "What it made is in the comparison grid above."));
+      else detail.push(artifactBlock("What it made", e.artifacts));
+    } else {
+      // The item view: the controls stand with the pair they arrange,
+      // whenever the run kept any media at all. The kept media in the
+      // record's data decides — not what is currently shown — so
+      // switching the reference pictures off never strands the switch
+      // that brings them back.
+      const keptMedia = (e.inputs || []).length || (e.artifacts || []).length
+        || (e.fail_inputs || []).length || (e.fail_artifacts || []).length;
+      if (keptMedia || row.expects_inputs) detail.push(itemControls());
+      const pair = givenMadePair(itemRefs ? givenNode : null,
+        artifactBlock("What it made", e.artifacts));
+      if (pair) detail.push(pair);
+    }
     const reqBlock = requestBlock("What was asked", e.request);
     if (reqBlock) detail.push(reqBlock);
     else detail.push(h("p", { class: "small muted" },
@@ -773,17 +847,29 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
     // group's. The same currency rule as the latest run's inputs
     // applies: a record from a different shape of the case is not shown
     // as this test's.
-    const failGiven = row.entry_current
+    const failGiven = itemRefs && row.entry_current
       ? inputsBlock("What it was given (the failing run)", e.fail_inputs) : null;
     if (e.fail_at && e.fail_at !== e.at && ((e.fail_artifacts || []).length || failGiven)) {
-      if (failGiven) detail.push(failGiven);
-      if ((e.fail_artifacts || []).length)
-        detail.push(artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts));
+      const failMade = (e.fail_artifacts || []).length
+        ? artifactBlock(`Kept from the failing run (${when(e.fail_at)})`, e.fail_artifacts) : null;
+      if (inGroup) {
+        if (failGiven) detail.push(failGiven);
+        if (failMade) detail.push(failMade);
+      } else {
+        // The failing run's given and made are a pair too, under the
+        // same standing arrangement as the latest run's.
+        const failPair = givenMadePair(failGiven, failMade);
+        if (failPair) detail.push(failPair);
+      }
       const failReqBlock = requestBlock("What was asked (the failing run)", e.fail_request);
       if (failReqBlock) detail.push(failReqBlock);
       else if ((e.fail_artifacts || []).length)
         detail.push(h("p", { class: "small muted" }, "The prompt wasn't recorded for the failing run either."));
     }
+    // The bookkeeping fold stands here, towards the record's end —
+    // after the evidence, before what the run does not prove.
+    const runDetails = runDetailsFold(row, e, inGroup);
+    if (runDetails) detail.push(runDetails);
     if ((e.notProven || []).length)
       detail.push(h("details", { class: "details" }, h("summary", {}, "What this run does not prove"),
         h("ul", { class: "small" }, e.notProven.map((t) => h("li", {}, t)))));

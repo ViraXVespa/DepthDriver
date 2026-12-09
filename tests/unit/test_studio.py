@@ -2416,6 +2416,52 @@ class Sound(unittest.TestCase):
         self.assertEqual(code, 400, out)
         self.assertIn("does not hold sounds", out["error"])
 
+    def _queued_seconds(self, fake):
+        """The lengths inside the graph the fake was actually queued."""
+        return [n["inputs"].get("seconds") or n["inputs"].get("seconds_total")
+                for graph in fake.queued for n in graph.values()
+                if "seconds" in (n.get("inputs") or {}) or "seconds_total" in (n.get("inputs") or {})]
+
+    def test_a_cue_sound_carries_the_declared_default_length(self):
+        """#610: the handler set no length at all, so the workflow graph's
+        saved default decided and a short cue came back as an ~8-second,
+        mostly silent file. The run now carries the sound action's
+        declared default (2 seconds, the workflow case's proved length)
+        into the graph, and the job's record of what was used carries it
+        too — that record is what a smoke request is built from."""
+        api = make_api(self.game, False)
+        fake = AudioFakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats", {"cue": "pickup", "text": "A bright coin chime."})
+        self.assertEqual(job["status"], "done", job)
+        self.assertTrue(self._queued_seconds(fake))
+        self.assertEqual(set(self._queued_seconds(fake)), {2.0})
+        self.assertEqual(job["result"]["used"][0]["settings"].get("seconds"), 2.0)
+
+    def test_a_cue_sound_honours_an_asked_for_length(self):
+        api = make_api(self.game, False)
+        fake = AudioFakeComfy()
+        api.b.comfy_client = fake
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats",
+                    {"cue": "pickup", "text": "A bright coin chime.", "seconds": 3.5})
+        self.assertEqual(job["status"], "done", job)
+        self.assertEqual(set(self._queued_seconds(fake)), {3.5})
+        self.assertEqual(job["result"]["used"][0]["settings"].get("seconds"), 3.5)
+
+    def test_a_cue_sound_refuses_a_nonsense_length(self):
+        api = make_api(self.game, False)
+        api.b.comfy_client = AudioFakeComfy()
+        w = Walk(api, "real")
+        self._stats_open(api, w)
+        job = w.run("gold", "sound", "stats",
+                    {"cue": "pickup", "text": "A bright coin chime.", "seconds": 0})
+        self.assertEqual(job["status"], "error", job)
+        self.assertIn("more than zero seconds", job["error"])
+
     def test_sound_without_sheet_words_uses_the_cues_table_description(self):
         api = make_api(self.game, False)
         fake = AudioFakeComfy()
@@ -3139,6 +3185,73 @@ class AnimationActions(unittest.TestCase):
                          if n.get("class_type") == "TextEncodeZImageOmni")
         self.assertIn("one horizontal strip of 6 animation frames", texts)
 
+    def _flatanim_prompt(self, data):
+        """Run flatanim on a coin (its art step carries the `look` long field)
+        whose art-step data is `data`, and return the prompt text the frames-2d
+        workflow was actually fed."""
+        from PIL import Image
+
+        from depthdriver.core.jobs import Job
+
+        backend = self._backend()
+        backend.comfy_client = StripComfy()
+        backend.create({"type": "coin", "name": "Test Coin", "id": "test-coin"})
+        doc = backend.store.load("test-coin")
+        doc["sections"]["art"]["data"] = data
+        backend.store.save(doc, propagate=False)
+        path = backend.wip() / "gen" / "test-coin-key.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        im.paste((220, 180, 60, 255), (32, 32, 96, 128))
+        im.save(path)
+        backend.register("test-coin", [path],
+                         Job("generate", "test-coin", {}, gpu=True, simulated=False))
+        doc = backend.store.load("test-coin")
+        doc.setdefault("studio", {}).setdefault("approvals", {})[backend.rel(path)] = \
+            {"state": "approved", "view": "front"}
+        backend.store.save(doc, propagate=False)
+        job = Job("flatanim", "test-coin", {"clip": "play", "frames": 4},
+                  gpu=True, simulated=False)
+        job.step = "art"
+        res = backend.body_for("flatanim", "test-coin", {"clip": "play", "frames": 4})(job)
+        self.assertTrue(res["ok"], res)
+        graph = backend.comfy_client.queued[-1]
+        texts = [str(n["inputs"].get("prompt") or "") for n in graph.values()
+                 if n.get("class_type") == "TextEncodeZImageOmni"]
+        return next(t for t in texts if "horizontal strip" in t)
+
+    def test_flatanim_prompt_is_the_look_once_then_whole_sentences(self):
+        """Issue #609: the assembled prompt is the style lock, then the look
+        exactly once with its punctuation intact, then the strip/loop
+        boilerplate as whole sentences. The old assembly spliced the look into
+        the strip words with a ".," join and then appended the step's raw
+        string fields (the look again, plus the blend choice dangling as
+        "normal") behind it."""
+        prompt = self._flatanim_prompt({"look": "A burst of glowing blue sparks.",
+                                        "blend": "normal", "loop": True})
+        self.assertTrue(prompt.startswith("One shiny coin."), prompt)
+        self.assertEqual(prompt.count("A burst of glowing blue sparks."), 1, prompt)
+        self.assertTrue(prompt.endswith(
+            "A burst of glowing blue sparks. "
+            "Drawn as one horizontal strip of 4 animation frames of the same subject, "
+            "side by side in order, evenly spaced, the subject the same size and in the "
+            "same position in every frame, plain background. "
+            "The last frame is identical to the first frame, so the strip loops."), prompt)
+        self.assertNotIn(".,", prompt)
+        self.assertNotIn("normal", prompt)
+
+    def test_flatanim_prompt_closes_a_look_without_terminal_punctuation(self):
+        """The same shape when the look carries no full stop of its own: one is
+        supplied, so the strip sentence still starts cleanly after it."""
+        prompt = self._flatanim_prompt({"look": "A burst of glowing blue sparks"})
+        self.assertEqual(prompt.count("A burst of glowing blue sparks."), 1, prompt)
+        self.assertTrue(prompt.endswith(
+            "A burst of glowing blue sparks. "
+            "Drawn as one horizontal strip of 4 animation frames of the same subject, "
+            "side by side in order, evenly spaced, the subject the same size and in the "
+            "same position in every frame, plain background."), prompt)
+        self.assertNotIn(".,", prompt)
+
     def test_flatanim_refuses_without_a_key_picture(self):
         from depthdriver.studio.backend import ApiError
 
@@ -3821,12 +3934,15 @@ class Verify(unittest.TestCase):
     def test_pending_verification_plan_items_join_the_list(self):
         from unittest import mock
 
-        from depthdriver.core import buildlist
+        from depthdriver.core import roadmap
 
-        fake = {"milestones": {"M3": "x"}, "milestone_states": {},
+        # The plan list reads design/roadmap.yaml through core.roadmap
+        # since issue #588 (it read spec.yaml through buildlist before);
+        # the fake source rides the reader's source() seam.
+        fake = {"milestones": {"M3": "x"},
                 "items": [{"id": "try-this", "title": "Try this", "needs": "gpu", "status": "pending-verification",
                            "want": "Run it on a real card and see.", "milestone": "M3"}]}
-        with mock.patch.object(buildlist, "spec", lambda: fake):
+        with mock.patch.object(roadmap, "source", lambda: fake):
             v = self._verify()
         self.assertEqual(len(v["plan"]), 1)
         self.assertEqual(v["plan"][0]["title"], "Try this")

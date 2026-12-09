@@ -727,6 +727,24 @@ fix it was waiting on needs a fresh look. With no repo set, states
 read unknown and nothing resurfaces on its own; the park then lifts
 only by hand.
 
+**The item view** (amended by Vira's notes of 2026-12-08, issue
+#583 — the record one case opens into, in the review mode and in a
+row's fold alike): the run's bookkeeping — when it ran, who and
+what machine ran it, how long it took, its peak card memory, and
+the checkers' measures — stands behind one fold at the record's
+end ("Timing, machine and measures"), never at the top and never
+open by default; the verdict's own evidence (the problems, the
+review) stays in the open. What the run was given and what it made
+stand as a pair, in one of two arrangements — **side by side** or
+**top and bottom** — switchable where the pair stands; the choice
+is the item view's own, remembered across every item view until
+changed. The reference pictures (what it was given) can be
+switched off and back on from the same controls; while they are
+off, no given section stands in the record. When two or more
+pictures show, they are sized the same by default — one height,
+each picture contained whole — with a switch to let each picture
+take its natural size instead.
+
 - **Comparison groups are §6's grid:** one card per ask, the shared
   prompt/feed line once at the top, one cell per model — output at a size
   where outputs can be told apart, model name, verdict as the cell's

@@ -16,13 +16,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 
 BG_DISTANCE = 28
 # A flat plate keeps nearly every border pixel inside BG_DISTANCE.
 # A vignette pushes a large share of that border outside it.
 FIELD_UNEVEN = 0.15
+# A silhouette is the subject, not the plate: a mask covering more than
+# this share of the frame is the plate itself, not a figure on it.
+_PLATE_MAX = 0.85
 _MAGENTA_GAP = 45.0
 _MAGENTA_SAT = 0.35
 
@@ -287,8 +290,55 @@ def _is_magenta(red: int, green: int, blue: int) -> bool:
     return gap <= _MAGENTA_GAP and sat >= _MAGENTA_SAT and value >= 0.12
 
 
+def _field_mask(im: Image.Image, w: int, h: int, border_clear: bool) -> bytearray:
+    """Foreground is distance from a smooth background field fitted to the border.
+
+    A graded plate (vignette, raking-light backdrop, grainy render) is not one
+    colour, but the backdrop is smooth: a per-channel quadratic surface through
+    the border samples tracks it across the frame, and the figure — which is
+    not part of that surface — stands off it. The fit is read off a lightly
+    blurred copy so per-pixel grain does not read as foreground, and fitted
+    twice: border samples the first fit cannot explain (a figure touching the
+    frame edge) are dropped before the second. A clear border also drops
+    alpha under 128, as in the flat path.
+    """
+    import numpy as np
+
+    arr = np.asarray(im.convert("RGB").filter(ImageFilter.GaussianBlur(2)), dtype=np.float64)
+    xs = np.concatenate([np.arange(w), np.arange(w), np.zeros(h), np.full(h, w - 1)])
+    ys = np.concatenate([np.zeros(w), np.full(w, h - 1), np.arange(h), np.arange(h)])
+    pts = np.concatenate([arr[0], arr[h - 1], arr[:, 0], arr[:, w - 1]])
+    xn = xs / max(1, w - 1)
+    yn = ys / max(1, h - 1)
+
+    def design(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+        return np.stack([np.ones_like(a), a, b, a * a, a * b, b * b], axis=1)
+
+    coef, *_ = np.linalg.lstsq(design(xn, yn), pts, rcond=None)
+    resid = np.sqrt(((pts - design(xn, yn) @ coef) ** 2).sum(axis=1))
+    keep = resid <= BG_DISTANCE
+    if keep.sum() >= 24 and not keep.all():
+        coef, *_ = np.linalg.lstsq(design(xn[keep], yn[keep]), pts[keep], rcond=None)
+    gx, gy = np.meshgrid(np.linspace(0.0, 1.0, w), np.linspace(0.0, 1.0, h))
+    grid = design(gx.ravel(), gy.ravel())
+    dist = ((arr.reshape(-1, 3) - grid @ coef) ** 2).sum(axis=1)
+    on = dist > BG_DISTANCE * BG_DISTANCE
+    if border_clear:
+        on &= np.asarray(im.convert("RGBA"))[:, :, 3].ravel() >= 128
+    return bytearray(on.astype(np.uint8).tobytes())
+
+
+def _plausible(mask: bytearray, w: int, h: int) -> bool:
+    """A silhouette covers some of the plate, never nearly all of it."""
+    cover = sum(mask) / (w * h)
+    return 0.0 < cover <= _PLATE_MAX
+
+
 def _edge_mask(im: Image.Image, w: int, h: int) -> bytearray:
-    """Fill the outline when the field is neither flat nor magenta."""
+    """Fill the outline. Last resort for an uneven field the border fit cannot read:
+    on a grainy render its dilated edge web either fills background pockets or,
+    when the web spans the frame, the whole plate — so its result is only
+    trusted when it reads as a plausible silhouette."""
     import cv2
     import numpy as np
 
@@ -307,7 +357,9 @@ def _mask(im: Image.Image) -> tuple[bytearray, int, int]:
     """Foreground is distance from the border color. A clear border also drops alpha under 128.
 
     A border that spreads past that distance is not one plate color. Magenta that only
-    changes brightness is keyed by hue. Anything else is keyed from its outline.
+    changes brightness is keyed by hue. Anything else is measured against a smooth
+    background field fitted to the border; the outline fill remains as a last
+    resort when that field reads no plausible silhouette.
     """
     rgba = im.convert("RGBA")
     w, h = rgba.size
@@ -335,7 +387,15 @@ def _mask(im: Image.Image) -> tuple[bytearray, int, int]:
             far += 1
     uneven = far / len(samples) > FIELD_UNEVEN
     if uneven and not _is_magenta(*bg):
-        return _largest(_edge_mask(im, w, h), w, h), w, h
+        mask = _field_mask(im, w, h, border_clear)
+        if not _plausible(mask, w, h):
+            try:
+                edge = _edge_mask(im, w, h)
+            except Exception:
+                edge = None  # cv2 is an optional extra; the field mask stands.
+            if edge is not None and _plausible(edge, w, h):
+                mask = edge
+        return _largest(mask, w, h), w, h
     mask = bytearray(w * h)
     for y in range(h):
         row = y * w
