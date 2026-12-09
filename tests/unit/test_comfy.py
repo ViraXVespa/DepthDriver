@@ -286,6 +286,50 @@ class SavedWorkflows(unittest.TestCase):
             self.assertNotIn("fixed", json.dumps({k: v["inputs"] for k, v in api.items()}), w["id"])
             self.assertFalse([n for n in api.values() if n["class_type"] == "LoadImage"], f"{w['id']}: unfilled picture kept")
 
+    def test_audio_seconds_land_on_both_length_holders(self):
+        """Issue #617: the ACE-Step case's 30 s file came back as two
+        clipped bursts, then silence, and the first suspect was the
+        fill — DD:seconds has to land on BOTH places a saved audio
+        graph holds its length (the ACE-Step encoder's `duration`,
+        which budgets the planner's audio codes at 5 per second, and
+        the empty latent's `seconds`, which sizes the waveform), and
+        the two must agree, or the plan and the piece are different
+        lengths. The trace cleared the fill (this test pins that): a
+        run's seconds reach both holders unchanged, and one seed names
+        the planner and the sampler together. Stable Audio's graph
+        holds its length the same two ways (conditioning
+        `seconds_total` and the latent's `seconds`) and is pinned
+        beside it. What the planner plans at a given seed is the
+        model's side of the graph, not the fill's — see #617 for the
+        probe that decides that side."""
+        checks = {
+            "ace-step-1.5-turbo": (30.0, {"TextEncodeAceStepAudio1.5": "duration",
+                                          "EmptyAceStep1.5LatentAudio": "seconds"}),
+            "stable-audio-3": (8.0, {"ConditioningStableAudio": "seconds_total",
+                                     "EmptyLatentAudio": "seconds"}),
+        }
+        for wid, (seconds, holders) in checks.items():
+            w = next(row for row in catalog.workflows() if row["id"] == wid)
+            ui = W.load(WF / w["file"])
+            values = {"prompt": "p", "seed": 4242, "seconds": seconds, "save": "dd/x"}
+            api = W.to_api(ui, values)
+            self.assertEqual(W.fill_problems(ui, api, values), [], wid)
+            for node in api.values():
+                widget = holders.get(node["class_type"])
+                if widget is not None:
+                    self.assertEqual(node["inputs"][widget], seconds,
+                                     f"{wid}: {node['class_type']}.{widget}")
+            seeds = [node["inputs"]["seed"] for node in api.values() if "seed" in node["inputs"]]
+            self.assertEqual(seeds, [4242] * len(seeds), wid)
+        # The ACE-Step graph runs with its planner on (the template's
+        # setting): the codes are what decide where sound happens in
+        # the piece, which is why a silent stretch is a plan to
+        # investigate on the model side, not a length mismatch.
+        w = next(row for row in catalog.workflows() if row["id"] == "ace-step-1.5-turbo")
+        api = W.to_api(W.load(WF / w["file"]), {"prompt": "p", "seed": 1, "seconds": 30.0, "save": "dd/x"})
+        encoder = next(n for n in api.values() if n["class_type"] == "TextEncodeAceStepAudio1.5")
+        self.assertIs(encoder["inputs"]["generate_audio_codes"], True)
+
     def test_saved_files_are_empty(self):
         # The words a text encoder performs — its text, tags or lyrics —
         # are saved empty in every workflow file: a run fills them, and
