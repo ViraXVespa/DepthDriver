@@ -197,7 +197,7 @@ class Store:
             "facets": {f["id"]: ([] if f.get("kind") == "list" else {})
                        for f in spec.get("facets") or []},
             "refs": empty_refs(),
-            "assets": {}, "review": {}, "exported_at": None, "updated": now(),
+            "review": {}, "exported_at": None, "updated": now(),
         }
 
     def validate(self, doc: dict) -> None:

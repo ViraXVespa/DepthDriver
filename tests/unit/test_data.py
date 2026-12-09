@@ -43,6 +43,22 @@ class DataLayer(unittest.TestCase):
         self.assertEqual(doc["facets"]["tags"], [])
         self.assertEqual(doc["facets"]["dialog"], {})
 
+    def test_blank_records_have_no_assets_key(self):
+        # The orphaned assets dict is gone from the record shape (#771):
+        # blank() wrote it, nothing ever read it, the schema never had it.
+        self.assertNotIn("assets", self.store.load("hero"))
+        self.assertNotIn("assets", self.store.blank("hero", "new-hero", "New Hero"))
+
+    def test_a_stored_assets_key_still_loads_and_saves(self):
+        # A record written before #771 carries the key: validate() never
+        # required it and does not reject unknown keys, so the record keeps
+        # loading and saving unchanged — the key is unread legacy data.
+        doc = self.store.load("hero")
+        doc["assets"] = {"portrait": {"kind": "picture", "path": "art/hero.png"}}
+        self.store.save(doc, propagate=False)
+        self.assertEqual(self.store.load("hero")["assets"],
+                         {"portrait": {"kind": "picture", "path": "art/hero.png"}})
+
     def test_get_and_wrong_type(self):
         self.assertEqual(get(self.store, "hero", "hero")["name"], "Hero")
         with self.assertRaisesRegex(ValueError, "is a hero, not a slime"):
@@ -408,9 +424,11 @@ class DataCli(unittest.TestCase):
 
 class DataCliReadParity(unittest.TestCase):
     """The CLI read presents the same record the MCP read returns (#736):
-    facets, every step's section data, prompts, links and assets in the
+    facets, every step's section data, prompts and links in the
     plain read, and the stream `exclude` projection identical on both
-    surfaces."""
+    surfaces. The fixture record also carries an `assets` key, standing
+    for a record written before that dict was removed (#771): the plain
+    read names it on the closing line instead of presenting it."""
 
     STREAMS = """schema: dd.streams/1
 streams:
@@ -438,7 +456,7 @@ streams:
         add_link(self.store, "hero", "hero", "carries", "coin/gold")
         doc = self.store.load("hero")
         doc["prompts"]["detail"] = "a tall keeper"
-        doc["assets"] = {"portrait": {"kind": "picture", "path": "art/hero.png"}}
+        doc["assets"] = {"portrait": {"kind": "picture", "path": "art/hero.png"}}  # a pre-#771 record's key
         self.store.save(doc, propagate=False)
         self.backend = Backend(self.game)
 
@@ -461,13 +479,15 @@ streams:
     def test_plain_read_shows_the_whole_record(self):
         code, out = run("data", "get", "--game", str(self.root), "hero/hero")
         self.assertEqual(code, 0, out)
-        for heading in ("Facets:", "Sections:", "Prompts:", "Links:", "Assets:"):
+        for heading in ("Facets:", "Sections:", "Prompts:", "Links:"):
             self.assertIn(heading, out)
         for want in ("A brave keeper.", "brave, keeper", "Hello.", "idle, jump",
-                     "A keeper of the gate.", "carries -> gold", "a tall keeper",
-                     "art/hero.png"):
+                     "A keeper of the gate.", "carries -> gold", "a tall keeper"):
             self.assertIn(want, out)
         self.assertIn("body: (no data)", out, "an empty section is named, not dropped")
+        self.assertNotIn("Assets:", out, "the removed dict gets no presentation of its own")
+        self.assertIn("assets (1 entries)", out,
+                      "a pre-removal record's key is named on the closing line, not hidden")
 
     def test_plain_read_names_every_key_it_does_not_show(self):
         doc = self.mcp("get", {"type": "hero", "id": "hero"})
@@ -476,7 +496,7 @@ streams:
         line = next(l for l in out.splitlines() if l.startswith("Also on the record:"))
         named = {part.split(" (")[0] for part in
                  line[len("Also on the record: "):].removesuffix(" (see them with --json)").split(", ")}
-        shown = {"id", "type", "name", "facets", "sections", "prompts", "links", "assets"}
+        shown = {"id", "type", "name", "facets", "sections", "prompts", "links"}
         self.assertEqual(named, set(doc) - shown)
         self.assertIn("updated_by", named)
 
