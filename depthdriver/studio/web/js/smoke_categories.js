@@ -1,0 +1,136 @@
+// The Smoke page's one population, bucketed once — shared machinery.
+//
+// Every number the Smoke surfaces show — the header's verdict line,
+// the combined bar's segments, the category toggles, the review
+// queue's bands, and the browse view that follows this set (issues
+// #582/#584) — is counted from the same rows through the one
+// bucketing defined here, so the numbers reconcile by construction
+// (design §7.11, §13 rule 3). A row lands in exactly one category, in
+// this order: a failure is a failure even when it is also flagged; a
+// flag (a person's outstanding flagged note, or the VL review's on
+// the current run) or a run the checkers could not judge needs a
+// look before it can count as passed; then passed; then out of date;
+// the declared states (skipped, can't run) stand as themselves;
+// everything left has not run yet in any way that counts.
+//
+// The categories ARE the page's accounting (issue #581): their counts
+// partition the case set — they sum to the total, with no overlaps
+// and no remainder hiding in a second definition. The older Completed
+// (has a current run) and Queued (the watcher's owed set) chips
+// overlapped the buckets — a failed case counted in both — so they
+// are no longer categories: Completed and Everything survive only as
+// select/deselect actions over these categories (see below), and the
+// owed set survives as the watcher's own count, in the heartbeat and
+// the one-glance status, where it belongs.
+
+// The states a case is owed a run in — the smoke CLI's own default
+// selection (OWED in depthdriver/smoke/cli.py), which is the set the
+// watcher works through: never run, stale, failed, interrupted, or a
+// run that recorded no prompt. A skipped case is in none of them: it
+// was set aside on purpose, with its reason on its row, and is not in
+// line for anything.
+export const OWED_STATES = ["never", "stale", "fail", "interrupted", "no-prompt"];
+
+export function reviewNeedsLook(row) {
+  const e = row.entry;
+  return !!(row.entry_current && e && e.review
+    && (e.review.outcome === "fail" || e.review.outcome === "unparseable"));
+}
+
+// The one bucketing. Its keys are the category keys below.
+export function categoryOf(row) {
+  if (row.state === "fail") return "failed";
+  if ((row.flagged || 0) > 0 || reviewNeedsLook(row) || row.state === "unjudged") return "look";
+  if (row.state === "pass" || row.state === "workflow-only") return "passed";
+  if (row.state === "stale") return "stale";
+  if (row.state === "skipped") return "skipped";
+  if (row.state === "missing" || row.state === "not-wired") return "cantrun";
+  return "notrun";
+}
+
+// The categories, in the order the header shows them: the word is the
+// reader state (states.js), the tone is its meaning (the chip's dot
+// and the bar's segment wear it), and `seg` is the bar segment's
+// class. "Not run yet" wears the run tone — it is the queued share of
+// the bar, the cases still waiting for the watcher.
+export const CATEGORIES = [
+  { key: "passed", word: "Passed", tone: "ok", seg: "seg-ok" },
+  { key: "failed", word: "Failed", tone: "fail", seg: "seg-fail" },
+  { key: "look", word: "Needs a look", tone: "warn", seg: "seg-warn" },
+  { key: "stale", word: "Out of date", tone: "warn", seg: "seg-stale" },
+  { key: "notrun", word: "Not run yet", tone: "run", seg: "seg-run" },
+  { key: "skipped", word: "Skipped", tone: "unknown", seg: "seg-skip" },
+  { key: "cantrun", word: "Can't run", tone: "unknown", seg: "seg-cant" },
+];
+
+// The categories with a current result — what the Completed action
+// selects. A stale case has a result (an old one); a not-run, skipped
+// or can't-run case has none that counts.
+export const COMPLETED_CATEGORIES = ["passed", "failed", "look", "stale"];
+
+// ---- the review queue's two questions (issue #561) ---------------------------
+// A category says what a case IS; the queue asks what it still needs.
+// A case in the failed or needs-a-look categories still needs eyes
+// unless one of two records says otherwise, both carried on the row
+// from the payload: a person's review of the current run (it has had
+// eyes — it belongs to the Reviewed pool), or the coverage layer's
+// proof boundary (row.proof_failed: the failure is machine-proven and
+// never needed eyes — it stands in the Reviewed pool on that proof).
+// The counts and the verdict line read these same predicates, so the
+// header's numbers and the bands' contents can never disagree.
+
+const EYES_CATEGORIES = ["failed", "look"];
+export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed;
+export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && (!!row.review || !!row.proof_failed);
+
+// The header's counts, from the one bucketing: one count per category
+// (they sum to `total`), the queue's split of the failed/look
+// categories (eyes + reviewed = failed + look), and the watcher's
+// owed count.
+export function smokeCounts(rows) {
+  const c = { total: rows.length, eyes: 0, reviewed: 0, owed: 0 };
+  for (const cat of CATEGORIES) c[cat.key] = 0;
+  for (const r of rows) {
+    c[categoryOf(r)] += 1;
+    if (needsEyes(r)) c.eyes += 1;
+    if (inReviewed(r)) c.reviewed += 1;
+    if (OWED_STATES.includes(r.state)) c.owed += 1;
+  }
+  return c;
+}
+
+// ---- the category selection ---------------------------------------------------
+// Which categories are on show, as the page's filter state: null is
+// the landing (the review queue — no category selection in force).
+// Tapping a category enters the browse arrangement with that category
+// alone; further taps toggle categories in and out; emptying the set
+// returns to the landing. The Completed and Everything actions select
+// their sets outright — tapping one again, while its set stands,
+// deselects back to the landing. The selection lives here, not in a
+// view, so the review view and the browse view that follow (issues
+// #582/#584) read the same selection the header set.
+
+let selection = null;
+
+export const getSelection = () => selection;
+
+export function toggleCategory(key) {
+  if (!selection) selection = new Set([key]);
+  else if (selection.has(key)) {
+    selection.delete(key);
+    if (!selection.size) selection = null;
+  } else selection.add(key);
+}
+
+export function selectCategories(keys) {
+  const next = new Set(keys);
+  if (selection && next.size === selection.size
+    && [...next].every((k) => selection.has(k))) selection = null;
+  else selection = next;
+}
+
+export function clearSelection() {
+  selection = null;
+}
+
+export const selectionMatches = (row) => !!selection && selection.has(categoryOf(row));

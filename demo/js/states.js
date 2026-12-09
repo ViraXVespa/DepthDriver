@@ -16,6 +16,14 @@ export const STATES = {
   // The canonical vocabulary (design §4).
   waiting: { word: "Waiting", tone: "unknown" },
   running: { word: "Running", tone: "run" },
+  // The Smoke page's one-glance status (issue #581): the run as a
+  // whole is Complete when nothing is owed a run, and Blocked when
+  // work is owed but nothing can move it — no watcher running, or one
+  // case holding the watcher past the stuck threshold. The decisions
+  // they change: Complete turns the page to its results; Blocked puts
+  // the remedy at the top of the page instead of a count.
+  complete: { word: "Complete", tone: "ok" },
+  blocked: { word: "Blocked", tone: "fail" },
   queued: { word: "Queued", tone: "run" },
   done: { word: "Done", tone: "ok" },
   did_not_pass: { word: "Did not pass", tone: "fail" },

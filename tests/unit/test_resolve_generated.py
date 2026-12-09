@@ -35,7 +35,7 @@ class Registry(unittest.TestCase):
                      "demo/js/views_smoke.js",
                      "workflows/api/klein-base-4b.json",
                      "docs/CLI.md",
-                     "docs/design/mcp-server.md"]:
+                     "design/mcp-server.md"]:
             self.assertIsNotNone(resolve_generated.entry_for(path), path)
 
     def test_sources_and_code_do_not_classify(self):
