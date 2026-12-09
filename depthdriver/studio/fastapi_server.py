@@ -1,19 +1,25 @@
-"""Studio server, the FastAPI shell (serving migration slice 1, #713).
+"""Studio server, the FastAPI shell (serving migration slices 1–2, #713/#754).
 
 The same studio through a new front door. Vira ruled (issue #710, Option A)
 that the hand-rolled stdlib server gives way to FastAPI + uvicorn, migrated
-gradually behind the existing API contract; this slice is the first step:
+gradually behind the existing API contract:
 
-- The static web files and the file/media routes (/api/studio/file,
-  /api/studio/smoke-file, and /api/studio/smoke-preview when the backend
-  grows it — #708) are served here, byte-for-byte what server.py's stdlib
-  handler answers for them: same bodies, same content types (including the
-  .glb registration server.py makes), same Cache-Control, the same PIN gate
-  (static open, /api/studio/* behind the cookie).
-- The JSON API does NOT move in this slice: every other /api/studio/* route
-  delegates to the existing Api.handle, so the shell is provable as a pure
-  serving-layer substitution. tests/unit/test_studio.py's ShellParity runs
-  one matrix of requests against both shells and compares the answers.
+- Slice 1 (#713): the static web files and the file/media routes
+  (/api/studio/file, /api/studio/smoke-file, /api/studio/bench-file, and
+  /api/studio/smoke-preview when the backend grows it — #708) are served
+  here, byte-for-byte what server.py's stdlib handler answers for them:
+  same bodies, same content types (including the .glb registration
+  server.py makes), same Cache-Control, the same PIN gate (static open,
+  /api/studio/* behind the cookie). (bench-file was missed in slice 1 and
+  joined in slice 2.)
+- Slice 2 (#754): the JSON API moved. Every entry in Api.routes is a
+  FastAPI route of its own here, calling the same route function (and
+  through it the same Backend) Api.handle calls, with Api's own error
+  mapping — the route table stays the single source of truth for both
+  shells. Api.handle remains only as the fallback for paths and methods
+  the table has no entry for, where its own "no route" 404 is the answer
+  either way. tests/unit/test_studio.py's ShellParity sweeps the surfaces
+  against both shells and compares the answers.
 - Byte-compatibility is deliberate, not aspirational: files are read whole
   and sent as one response, exactly like the stdlib handler — no range or
   streaming yet. Those are later slices' unlocks, landed on purpose, not
@@ -42,6 +48,7 @@ import json
 import mimetypes
 import os
 import posixpath
+import re
 import secrets
 import sys
 import threading
@@ -55,6 +62,7 @@ import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
+from starlette.convertors import CONVERTOR_TYPES, Convertor
 from starlette.datastructures import MutableHeaders
 
 from depthdriver.config.load import Game
@@ -204,6 +212,63 @@ def _static(request: Request) -> Response:
     return _serve_file(request, path)
 
 
+# ---- the JSON API surfaces (slice 2, #754) -----------------------------------------
+#
+# Api.routes is the API's single source of truth: (method, regex, function)
+# entries the stdlib handler's dispatcher scans in table order. This shell
+# turns each entry into a FastAPI route of its own — same order, same path
+# shapes, the path groups constrained by convertors carrying the entry's own
+# group regexes, so the router claims exactly the requests Api.handle would
+# claim and in the same order. Each handler calls the entry's function (and
+# through it the same Backend) with Api's own error mapping, in the stdlib
+# shell's order: a POST's body is parsed before the PIN is checked, the PIN
+# before the call.
+
+class _Group(Convertor):
+    """A path convertor carrying one Api route group's regex; the value
+    passes through as the string the regex matched — exactly what
+    Api.handle's groupdict hands the route function."""
+
+    def convert(self, value: str) -> str:
+        return value
+
+    def to_string(self, value: str) -> str:
+        return str(value)
+
+
+# The group shapes Api.routes uses today, by the regex in the pattern. A new
+# shape in the table fails _template loudly at startup rather than silently
+# widening or narrowing a route.
+_GROUPS = {
+    r"[a-z0-9_-]+": "slug",
+    r"[a-z0-9_.-]+": "step",
+    r"[0-9a-f]+": "hex",
+    r"[0-9a-f]{8}": "hex8",
+    r"[a-f0-9]+": "job",
+}
+
+for _regex, _name in _GROUPS.items():
+    _existing = CONVERTOR_TYPES.get(_name)
+    if _existing is None:
+        CONVERTOR_TYPES[_name] = type(f"Group_{_name}", (_Group,), {"regex": _regex})()
+    elif getattr(_existing, "regex", None) != _regex:
+        raise ValueError(f"convertor {_name!r} already carries a different regex")
+
+_GROUP_RE = re.compile(r"\(\?P<(\w+)>((?:[^()\\]|\\.)*)\)")
+
+
+def _template(pattern: str) -> str:
+    """An Api route pattern as a FastAPI path: /api/studio + the pattern,
+    each named group replaced by its convertor-carrying path parameter."""
+    def swap(match: re.Match) -> str:
+        name, regex = match.group(1), match.group(2)
+        if regex not in _GROUPS:
+            raise ValueError(f"no convertor for route group {regex!r} in {pattern!r}")
+        return "{%s:%s}" % (name, _GROUPS[regex])
+
+    return "/api/studio" + _GROUP_RE.sub(swap, pattern)
+
+
 # ---- the app ----------------------------------------------------------------------
 
 class _NoCache:
@@ -312,7 +377,44 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
             serve_resolved, api.b.resolve_smoke_preview,
             (q.get("case") or [""])[-1], (q.get("slot") or [""])[-1], (q.get("name") or [""])[-1])
 
-    # -- the JSON API, delegated whole -----------------------------------------
+    async def bench_file_route(request: Request) -> Response:
+        if not authed(request):
+            return _json(401, {"error": "Enter the studio PIN.", "pin_required": True})
+        q = parse_qs(urlparse(raw_path(request)).query)
+        return await run_in_threadpool(
+            serve_resolved, api.b.resolve_bench_file,
+            (q.get("batch") or [""])[-1], (q.get("setup") or [""])[-1],
+            (q.get("task") or [""])[-1], (q.get("name") or [""])[-1])
+
+    # -- the JSON API surfaces, one route per Api.routes entry -------------------
+    def surface(method: str, fn):
+        async def handler(request: Request) -> Response:
+            if method == "POST":
+                body = await body_of(request)
+                if isinstance(body, Response):
+                    return body
+            else:
+                body = {}
+            if not authed(request):
+                return _json(401, {"error": "Enter the studio PIN.", "pin_required": True})
+            url = urlparse(raw_path(request))
+            query = {k: v[-1] for k, v in parse_qs(url.query).items()}
+            try:
+                payload = await run_in_threadpool(fn, query, body, **request.path_params)
+            except ApiError as exc:
+                return _json(exc.status, {"error": exc.message, **exc.extra})
+            except ValueError as exc:
+                return _json(400, {"error": str(exc)})
+            return _json(200, payload)
+
+        return handler
+
+    # -- the fallback: whatever Api.handle has left ------------------------------
+    # Registered after every surface, so it only sees the requests no table
+    # entry claims — a path the table has no shape for, or a method the path
+    # has no entry for. For those, Api.handle's own scan finds nothing either:
+    # its answer is its "no route" 404 (behind the same body and PIN order),
+    # which is exactly what delegating to it produces.
     async def delegate(request: Request) -> Response:
         if request.method == "POST":
             body = await body_of(request)
@@ -345,11 +447,14 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
     app.add_api_route("/api/studio/login", login, methods=["POST"])
     app.add_api_route("/api/studio/file", file_route, methods=["GET"])
     app.add_api_route("/api/studio/smoke-file", smoke_file_route, methods=["GET"])
+    app.add_api_route("/api/studio/bench-file", bench_file_route, methods=["GET"])
     if hasattr(api.b, "resolve_smoke_preview"):
         # #708's preview copies are a file/media route of exactly this shape.
         # The route stands ready the moment the backend grows the resolver;
         # until then the path delegates and 404s as the stdlib server does.
         app.add_api_route("/api/studio/smoke-preview", smoke_preview_route, methods=["GET"])
+    for _method, _pattern, _fn in api.routes:
+        app.add_api_route(_template(_pattern), surface(_method, _fn), methods=[_method])
     app.add_api_route("/api/studio/{rest:path}", delegate, methods=["GET", "POST"])
     app.add_api_route("/{path:path}", static_route,
                       methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
