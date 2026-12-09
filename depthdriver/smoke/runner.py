@@ -41,6 +41,18 @@ class CaseInterrupted(Exception):
     distinct from fail, and the case goes back to owed."""
 
 
+class JobFailed(SmokeError):
+    """A studio job that ended failed or in error. The words are the
+    job's own, exactly as the plain SmokeError said them, and the
+    finished job rides along: its result still names what the job
+    produced (a body build's judged mesh, say), which a caller may
+    need even though the job failed (issue #781)."""
+
+    def __init__(self, message: str, job: dict) -> None:
+        super().__init__(message)
+        self.job = job
+
+
 # ---- scratch game -------------------------------------------------------------------
 
 # Clearing the old scratch game can lose a brief race with a process that
@@ -564,7 +576,7 @@ class _Studio:
         if job.get("status") == "cancelled":
             raise CaseInterrupted(f"the {cmd} job was cancelled before it finished")
         if job.get("status") != "done":
-            raise SmokeError(f"the {cmd} job ended {job.get('status')}: {job.get('error') or 'no reason given'}")
+            raise JobFailed(f"the {cmd} job ended {job.get('status')}: {job.get('error') or 'no reason given'}", job)
         return job
 
     def approve(self, sid: str, path: str, view: str | None = None) -> None:
@@ -934,9 +946,28 @@ def _run_action_case(case, studio: _Studio, fixture_paths: dict) -> tuple[dict, 
                     raise SmokeError(f"setup {setup['run']} registered nothing to approve")
                 view = setup["approve"] if isinstance(setup["approve"], str) else None
                 studio.approve(sid, added[0]["path"], view=view)
-        job = studio.run_job(sid, spec["action"], spec["step"], args)
-        result = job.get("result") or {}
-        verdict, outs = _action_verdict(case, studio, result, seeded)
+        try:
+            job = studio.run_job(sid, spec["action"], spec["step"], args)
+            result = job.get("result") or {}
+            verdict, outs = _action_verdict(case, studio, result, seeded)
+        except JobFailed as exc:
+            # A mesh-judged case whose build the machine gates failed
+            # inside the job: the job is over, but its result names the
+            # mesh that was judged (failed_glb), and that mesh is this
+            # run's output — the verdict stays the machine fail, in the
+            # same words the plain exception path recorded, and the
+            # runner keeps the mesh like any judged run's output, so
+            # the review can look at exactly what the gates condemned
+            # (issue #781). Any other failed job — and a mesh job that
+            # produced nothing judgeable — keeps the plain path: the
+            # exception is the verdict and nothing was produced.
+            result = (exc.job or {}).get("result") or {}
+            failed_glb = result.get("failed_glb")
+            if case.judge != "mesh" or not failed_glb or not (game.root / failed_glb).is_file():
+                raise
+            verdict = {"verdict": "fail", "measurements": {}, "notProven": [],
+                       "problems": [str(exc)]}
+            outs = [game.root / failed_glb]
         if spec.get("pick") and verdict.get("picked"):
             # The pick is a real pick, not only a judging choice: the
             # winning variant is approved on the subject, the way a
