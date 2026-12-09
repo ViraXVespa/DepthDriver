@@ -7,10 +7,12 @@
 // in smoke_categories.js — with the accounting fields (the category toggles, the watcher
 // heartbeat) behind a tap on the bar, over a body that lands on the review queue — what
 // needs eyes is the review mode's entry, and the mode itself (issue #582) is where the
-// queue is worked — with the catalogue one selection away. Inside the catalogue, cases
-// asked the same thing sit in one comparison group: the shared ask shown once, one cell
-// per model, and a case's full record — notes included — behind its own fold, opened on
-// demand.
+// queue is worked. Everything else is a separate view (issue #584): the browse view,
+// one selection away, driven by the category selection in the fields, grouped by
+// method, glance-first — minimal info per case by default, the full record on demand.
+// Inside it, cases asked the same thing sit in one comparison group: the shared ask
+// shown once, one cell per model, and a case's full record — notes included — behind
+// its own fold, opened on demand.
 import { get, post } from "./api.js";
 import * as live from "./live.js";
 import { ensureName } from "./me.js";
@@ -695,7 +697,7 @@ function knownBlock(row, ui) {
 // that is switched off. The three choices are page state, like the
 // review mode's arrangement (issue #582): they ride through the live
 // beat's redraws and hold for every item view — the review mode's
-// standing case and a catalogue row's record alike — until changed.
+// standing case and a browse row's record alike — until changed.
 // The arrangement and the controls belong to the standalone record;
 // a comparison cell's record keeps the grid's own presentation (its
 // outputs already stand sized alike in the grid). The reference
@@ -815,14 +817,13 @@ function recordKids(row, skipReasons, ui, inGroup = false, groupShared = false) 
         givenNode = h("p", { class: "small muted" },
           "The reference media wasn't recorded for this run — only runs since inputs started being kept carry it.");
     }
-    // In a comparison group the latest outputs are already side by side
-    // in the grid above; the record keeps the rest (and the failing
-    // run's kept outputs, which the grid does not show).
+    // In the browse view the grid above shows only the first kept
+    // output per member (the glance — issue #584), so the record
+    // carries the whole of what the run made, first output included:
+    // the record is the full record, wherever it is opened from.
     if (inGroup) {
       if (itemRefs && givenNode) detail.push(givenNode);
-      if ((e.artifacts || []).length)
-        detail.push(h("p", { class: "small muted" }, "What it made is in the comparison grid above."));
-      else detail.push(artifactBlock("What it made", e.artifacts));
+      detail.push(artifactBlock("What it made", e.artifacts));
     } else {
       // The item view: the controls stand with the pair they arrange,
       // whenever the run kept any media at all. The kept media in the
@@ -893,7 +894,7 @@ function recordFold(row, skipReasons, ui, inGroup = false, groupShared = false) 
 }
 
 // One case standing on its own — in the review queue or in the
-// catalogue: its face, its face note, and its record behind the fold.
+// browse view: its face, its face note, and its record behind the fold.
 function caseRow(row, skipReasons, ui) {
   const kids = [rowHead(row, ui, { meta: true })];
   const note = faceNote(row, skipReasons);
@@ -967,10 +968,14 @@ function methodLine(ask) {
 }
 
 // One member of the comparison grid: the member itself — its face, the
-// facts comparison needs, and what its last run kept, at a size where
-// the outputs can actually be told apart — with its full record behind
-// its fold inside the cell, so tapping the cell open is the only way
-// into the record and the grid stays the comparison surface.
+// facts comparison needs, and the first of what its last run kept, at a
+// size where the outputs can actually be told apart — with its full
+// record behind its fold inside the cell, so tapping the cell open is
+// the only way into the record and the grid stays the comparison
+// surface. The browse view is glance-first (issue #584): a member
+// whose run kept several outputs shows the first one here and counts
+// the rest in small print — the whole set stands in its record, one
+// tap away, not stacked in the grid by default.
 function compareCell(row, skipReasons, ui, groupShared = false) {
   const e = row.entry;
   const kids = [rowHead(row, ui)];
@@ -982,7 +987,13 @@ function compareCell(row, skipReasons, ui, groupShared = false) {
     if (e.vram_mib) facts.push(`peak card memory ${Number(e.vram_mib).toLocaleString()} MB`);
     facts.push(`last run ${when(e.at)}${e.machine ? ` on ${e.machine}` : ""}`);
     kids.push(h("p", { class: "small muted" }, facts.join(" · ")));
-    if ((e.artifacts || []).length) kids.push(...e.artifacts.map((r) => artifactView(r)));
+    const kept = e.artifacts || [];
+    if (kept.length) {
+      kids.push(artifactView(kept[0]));
+      if (kept.length > 1)
+        kids.push(h("p", { class: "small muted" },
+          `And ${kept.length - 1} more in its record.`));
+    }
     else kids.push(h("p", { class: "small muted" }, "The last run kept no output."));
   } else if (row.state !== "skipped" && !note)
     kids.push(h("p", { class: "small muted" }, "Not run yet on this PC."));
@@ -1109,8 +1120,8 @@ function category(key, label, rows, skipReasons, open, ui) {
 //
 // The colour buttons are toggleable visibility categories: each wears
 // its category's dot and count, and tapping toggles that category in
-// or out of the selection (smoke_categories.js) that the catalogue
-// lists by. Completed and Everything are not categories — they are
+// or out of the selection (smoke_categories.js) that the browse
+// view lists by. Completed and Everything are not categories — they are
 // select/deselect actions over the categories: Completed selects the
 // categories with a current result, Everything selects them all, and
 // tapping one while its set stands deselects back to the landing.
@@ -1172,15 +1183,18 @@ function fieldsBlock(d, rows, c) {
 // ---- the review queue: the landing body -----------------------------------------
 // The landing carries the Reviewed pool — what has had eyes, and
 // what never needed them because the checks proved the failure —
-// then out of date, then the rest, each band a fold whose summary
-// carries its count. The bands that ask for the reader open; the
-// rest waits folded, so a fresh page (nothing run, nothing owed a
-// look) is the header and one closed fold, not ninety rows
-// announcing their own emptiness (§7.11's fresh state). What needs
-// eyes is NOT a band on the landing any more: it is the review
-// mode's entry card (reviewEntry below), standing only while cases
-// need review — the review section is hidden by default and appears
-// when things need review (issue #582).
+// and then out of date, each band a fold whose summary carries its
+// count. The bands that ask for the reader open; the rest waits
+// folded, so a fresh page (nothing run, nothing owed a look) is the
+// header alone, not ninety rows announcing their own emptiness
+// (§7.11's fresh state). What needs eyes is NOT a band on the
+// landing any more: it is the review mode's entry card (reviewEntry
+// below), standing only while cases need review — the review
+// section is hidden by default and appears when things need review
+// (issue #582). And everything else is NOT a band here either: it
+// is the browse view (browseBody below), a separate view driven by
+// the category selection (issue #584) — the landing is the review
+// view, and only the review view.
 function queueBand(key, label, rows, skipReasons, ui, open) {
   if (!rows.length) return null;
   return h("details", { class: "card smoke-band", "data-group": `queue:${key}`, open: open || undefined },
@@ -1195,7 +1209,6 @@ function queueBody(rows, skipReasons, ui) {
     queueBand("reviewed", "Reviewed", rows.filter(inReviewed), skipReasons, ui, false),
     queueBand("known", "Known issues", rows.filter(inKnown), skipReasons, ui, false),
     queueBand("stale", "Out of date", rows.filter((r) => inBand(r, ["stale"])), skipReasons, ui, true),
-    queueBand("rest", "Everything else", rows.filter((r) => !inBand(r, ["failed", "look", "stale"])), skipReasons, ui, false),
   ];
 }
 
@@ -1246,7 +1259,7 @@ function reviewEntry(rows) {
 
 // What a queue case is grouped by, under each grouping: its method
 // is the kind of work its setup does (the studio's one kind table,
-// as the catalogue reads it), with the non-workflow cases under
+// as the browse view reads it), with the non-workflow cases under
 // their own headings; its model is the setup that ran it, named as
 // the studio names setups everywhere.
 function methodOf(row) {
@@ -1421,8 +1434,36 @@ function reviewBody(rows, skipReasons, ui) {
     : [reviewGroups(queue, skipReasons, ui)])];
 }
 
-// ---- the catalogue: the Everything arrangement -----------------------------------
-function catalogueBody(d, ui) {
+// ---- the browse view: everything else, as its own view (issue #584) ----------------
+// The landing is the review view; this is the other body, and it
+// stands only while a category selection stands in the header's
+// fields. It works as a browser for whatever that selection selects
+// — the same rows, through the same predicates (selectionMatches) —
+// grouped by method type: the workflow kinds in the studio's one
+// kind order, then Studio actions, Territory cases and Op cases,
+// the same method grouping the review mode's By method arrangement
+// reads (methodOf). Glance-first: a method group is one fold whose
+// summary carries its counts; inside it, a case is its face (name,
+// verdict badges, last run) with its first kept output where a
+// comparison grid stands — everything beyond the glance is the
+// case's full record, behind its fold, on demand. The view names
+// itself and its selection in its head, so arriving here reads as
+// arriving somewhere, not as the landing changing shape.
+function browseHead(rows) {
+  const sel = getSelection();
+  const words = CATEGORIES.filter((cat) => sel && sel.has(cat.key)).map((cat) => cat.word);
+  const shown = rows.filter(selectionMatches).length;
+  return h("div", { class: "card smoke-browse-head" },
+    h("div", { class: "row between" },
+      h("b", {}, "Browse"),
+      h("button", { class: "btn ghost small-btn",
+        onclick: () => { clearSelection(); redraw(); } }, "Review queue")),
+    h("p", { class: "small muted" },
+      `${words.join(" · ")} — ${shown} of ${rows.length} case${rows.length === 1 ? "" : "s"}, ` +
+      "grouped by method. Open a case's record for the whole of its run."));
+}
+
+function browseBody(d, ui) {
   const byKind = new Map();
   for (const row of d.workflows) {
     const k = kindOf(row);
@@ -1431,7 +1472,7 @@ function catalogueBody(d, ui) {
   }
   const kinds = [...KIND_ORDER.filter((k) => byKind.has(k)),
     ...[...byKind.keys()].filter((k) => !KIND_ORDER.includes(k)).sort()];
-  const cats = [];
+  const cats = [browseHead(allRows(d))];
   let opened = false;
   for (const k of kinds) {
     const cat = category(`kind:${k || "other"}`, KIND_WORDS[k] || "Other workflows",
@@ -1450,7 +1491,7 @@ function catalogueBody(d, ui) {
     const cat = category("ops", "Op cases", d.ops, d.skip_reasons || {}, !opened, ui);
     if (cat) { cats.push(cat); opened = true; }
   }
-  if (!cats.length)
+  if (cats.length === 1)
     cats.push(h("div", { class: "card" },
       h("p", { class: "small muted" }, "No cases match this filter.")));
   return cats;
@@ -1470,7 +1511,7 @@ function smokePage(d, ui) {
       ? (reviewOpen
         ? reviewBody(rows, d.skip_reasons || {}, ui)
         : queueBody(rows, d.skip_reasons || {}, ui))
-      : catalogueBody(d, ui)));
+      : browseBody(d, ui)));
 }
 
 export async function smoke() {
