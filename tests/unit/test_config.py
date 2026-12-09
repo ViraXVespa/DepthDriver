@@ -723,8 +723,17 @@ class Catalogs(unittest.TestCase):
         pen = [i for i in items if i.get("milestone") is None]
         done = sum(1 for i in milestoned if i["status"] == "done")
         pct = int(done * 100 / len(milestoned) + 0.5) if milestoned else 0
+        # The headline pen count follows the renderer's split
+        # (GameRight 0.2.0, its #130): the pen's unfinished work is
+        # the number, finished pen items are noted beside it once
+        # any exist; before that the line reads as it always has.
+        pen_done = sum(1 for i in pen if i["status"] == "done")
+        pen_open = len(pen) - pen_done
+        pen_text = (f"and {pen_open} in the holding pen ({pen_done} done)"
+                    if pen_done else
+                    f"and {pen_open} in the holding pen")
         self.assertIn(f"**{done} of {len(milestoned)} pieces done ({pct}%), "
-                      f"and {len(pen)} in the holding pen.**", road)
+                      f"{pen_text}.**", road)
         open_counts = {s: sum(1 for i in milestoned if i["status"] == s)
                        for s in ("in-progress", "pending-verification", "planned")}
         self.assertIn(f"- Still open: {sum(open_counts.values())} "
