@@ -2322,7 +2322,8 @@ class Backend:
         except ValueError:
             pool = []
         shown_pool = [{"path": e["path"], "name": e["name"], "family": e["family"],
-                       "slot": e["slot"], "source": e["source"], "exists": e["exists"]}
+                       "slot": e["slot"], "source": e["source"], "exists": e["exists"],
+                       "file": self.rel(e["file"]) if e["exists"] else None}
                       for e in pool]
         try:
             assembly = assemble_refs(self.store, doc["type"], doc["id"], style_paths,
@@ -2331,9 +2332,17 @@ class Backend:
                                      refuse_overflow=not working)
         except ValueError as exc:
             return {"error": str(exc), "pool": shown_pool, "slots": slots}
-        keep = ("path", "name", "chose", "family", "slot")
-        return {"fed": [{k: e[k] for k in keep} for e in assembly["fed"]],
-                "dropped": [{k: e[k] for k in keep} for e in assembly["dropped"]],
+
+        def shown(entry: dict) -> dict:
+            try:
+                file = self.rel(entry["file"])
+            except ValueError:
+                file = None  # outside the game's own folders: named, not thumbnailed
+            return {"path": entry["path"], "name": entry["name"], "chose": entry["chose"],
+                    "family": entry["family"], "slot": entry["slot"], "file": file}
+
+        return {"fed": [shown(e) for e in assembly["fed"]],
+                "dropped": [shown(e) for e in assembly["dropped"]],
                 "warnings": assembly["warnings"],
                 "pool": shown_pool, "slots": slots}
 
