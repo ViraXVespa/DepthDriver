@@ -8,7 +8,8 @@ new starter set on a fresh game scaffolded from the shipped template: every
 pair the Stankyverse audit found blocked (the design's §1.5 table, restated
 here as bare type pairs) links through the normal link surfaces with no
 declaration edits, and the gates the design calls load-bearing still refuse.
-Slice 1 ships no `stance` props — those land with slice 2's prop grammar.
+Slice 2 (#773) adds the `stance` declarations: a list-valued choice prop on
+the cast dynamics relations, carrying a link's opposed shades as data.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from contextlib import redirect_stdout
 from depthdriver.cli.main import main
 from depthdriver.config.load import load_game
 from depthdriver.core.store import Layout, Store
-from depthdriver.data import add_link, graph, load_relations, relation_for
+from depthdriver.data import add_link, export_data, graph, load_relations, relation_for
 from tests.helpers import REPO, cleanup, fresh_game
 
 TEMPLATE = REPO / "depthdriver" / "templates" / "game"
@@ -96,11 +97,72 @@ class StarterRelations(unittest.TestCase):
             self.assertEqual(sorted(rel["from"]), sorted(CAST), rel_id)
             self.assertEqual(sorted(rel["to"]), sorted(CAST), rel_id)
 
-    def test_no_stance_props_yet(self):
-        # Slice 1 ships the vocabulary without stance; the choice-prop
-        # grammar and the (researched) stance words are slice 2.
-        for rel in load_relations(self.game)["relations"]:
-            self.assertNotIn("stance", rel.get("props") or {}, rel["id"])
+    # The stance words are the researched recommendation (Arcanum's reaction
+    # words and their kin), PROVISIONAL: Vira has not ruled on the list. They
+    # are one `values` line per relation, hers to change; the grammar does
+    # not depend on the specific words.
+    STANCE_WORDS = ["fond", "devoted", "dutiful", "instrumental",
+                    "resentful", "wary", "hostile", "lethal"]
+    STANCE_RELATIONS = ("drives", "dispatches", "protects", "hunts",
+                        "opposes", "employs")
+
+    def test_stance_is_declared_on_the_cast_dynamics(self):
+        # Design §2: stance rides the cast dynamics relations. (§1.4's
+        # per-relation listing names it on four; §2 and the stance
+        # research name six — this follows §2.)
+        relations = load_relations(self.game)
+        for rel_id in self.STANCE_RELATIONS:
+            decl = (relation_for(relations, rel_id).get("props") or {}).get("stance")
+            self.assertEqual(decl, {"kind": "choice", "values": self.STANCE_WORDS,
+                                    "many": True}, rel_id)
+        for rel in relations["relations"]:
+            if rel["id"] not in self.STANCE_RELATIONS:
+                self.assertNotIn("stance", rel.get("props") or {}, rel["id"])
+
+    def test_stance_rides_a_link_as_validated_data(self):
+        # The design's worked example (#729), in bare types: the guardian
+        # guards the ward as a duty and means to shoot him — one link,
+        # both shades as data, not a "DUAL VALENCE:" prose note.
+        self.link("character", "guardian", "protects", "character/ward",
+                  {"stance": ["dutiful", "lethal"],
+                   "note": "her ward, and her intended target", "source": "audit"})
+        doc = self.store.load("guardian")
+        link = next(l for l in doc["links"] if l["rel"] == "protects")
+        self.assertEqual(link["stance"], ["dutiful", "lethal"])
+        g = graph(self.store, "character", "guardian")
+        shown = next(n for n in g["neighbours"] if n["rel"] == "protects")
+        self.assertEqual(shown["props"]["stance"], ["dutiful", "lethal"])
+        # The export carries the link whole, stance included.
+        doc = export_data(self.store)
+        guardian = next(s for s in doc["subjects"] if s["id"] == "guardian")
+        exported = next(l for l in guardian["links"] if l["rel"] == "protects")
+        self.assertEqual(exported["stance"], ["dutiful", "lethal"])
+
+    def test_one_stance_word_stores_as_a_list(self):
+        self.link("character", "ward", "protects", "character/guardian",
+                  {"stance": "devoted"})
+        doc = self.store.load("ward")
+        link = next(l for l in doc["links"] if l["rel"] == "protects")
+        self.assertEqual(link["stance"], ["devoted"])
+
+    def test_a_stance_outside_the_declared_words_refuses(self):
+        with self.assertRaisesRegex(ValueError, "must be one of"):
+            self.link("character", "guardian", "protects", "character/ward",
+                      {"stance": ["cuddly"]})
+        self.assertEqual(self.store.load("guardian")["links"], [])
+
+    def test_the_cli_writes_and_shows_stance(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["data", "link", "character/guardian", "protects", "character/ward",
+                         "--prop", 'stance=["dutiful", "lethal"]',
+                         "--game", str(self.root)])
+        self.assertEqual(code, 0, out.getvalue())
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = main(["data", "get", "character/guardian", "--game", str(self.root)])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("stance=[dutiful, lethal]", out.getvalue())
 
     # --- The audit's blocked pairs (design §1.5), as bare type pairs ---------
 
