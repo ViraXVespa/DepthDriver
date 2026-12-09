@@ -23,6 +23,7 @@ DEFAULTS: dict = {
     "studio": {"host": "0.0.0.0", "port": 8189, "pin": ""},
     "me": {"name": ""},
     "telemetry": {"enabled": False, "endpoint": "https://depthdriver-telemetry.viraxvespa.workers.dev"},
+    "github": {"repo": ""},
     "ops": {"allow": [], "folder": False},
 }
 
@@ -32,6 +33,7 @@ ENV = {
     "DD_GPU_PROFILE": ("gpu", "profile"),
     "DD_STUDIO_HOST": ("studio", "host"), "DD_STUDIO_PORT": ("studio", "port"), "DD_STUDIO_PIN": ("studio", "pin"),
     "DD_ME_NAME": ("me", "name"),
+    "DD_GITHUB_REPO": ("github", "repo"),
 }
 
 # The template written for a new host file is generated from DEFAULTS, so the
@@ -52,6 +54,7 @@ _COMMENTS = {
     ("me", "name"): "your name, written on marks and notes you set in the studio",
     ("telemetry", "enabled"): "share anonymous usage numbers (models run, VRAM, speed, pass/fail) — see docs/TELEMETRY.md",
     ("telemetry", "endpoint"): "where reports are posted; the default is DepthDriver's own collector",
+    ("github", "repo"): "owner/name of the GitHub repo whose issues Smoke review items attach to; the studio reads an attached issue's state from it, so a case parked as a known issue comes back for a fresh look when its issue closes",
     ("ops", "allow"): "op ids an installed package (entry point group depthdriver.ops) may add",
     ("ops", "folder"): "load this game's <content>/ops/*.py",
 }

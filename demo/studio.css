@@ -477,6 +477,11 @@ ul.notes li.resolved { opacity: 0.62; }
 .smoke-prompt { white-space: pre-wrap; }
 .smoke-setup-request { margin-top: 8px; }
 .smoke-notes { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.smoke-known { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.smoke-known-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.smoke-known-form input { flex: 1 1 130px; width: auto; }
+.smoke-known-issue { align-items: flex-start; margin-top: 6px; }
+.smoke-review-group-known { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .smoke-measures { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
 .smoke-measure { display: flex; gap: 6px; font-size: 13px; }
 .smoke-artifacts { margin-top: 8px; }
