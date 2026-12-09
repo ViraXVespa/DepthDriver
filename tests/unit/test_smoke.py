@@ -558,6 +558,81 @@ class DerivationTests(unittest.TestCase):
                     seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"])
                 self.assertTrue(plan.api, case.id)
 
+    def test_edit_cases_ask_alone_still_cases_keep_the_lock(self):
+        """The composition each case's run actually sends (issue #572): an
+        edit case's ask is a complete instruction about the given picture,
+        so it travels alone — the scratch game's still-life style lock
+        ("one clear subject … One object, centered, plain background")
+        laid in front of "keep the red square, the yellow triangle, the
+        purple rectangle and the green background exactly as they are"
+        instructs the model to make the one object the instruction
+        exists to preserve four of. The still cases keep the lock in
+        front of their ask: one clear subject is their point."""
+        from depthdriver.drivers import run as run_driver
+
+        # The declaration itself: every edit case carries it, no other
+        # workflow case does — it is part of the definition, so the edit
+        # cases' fingerprints moved and they re-run under it.
+        for case in self.cases:
+            if case.kind != "workflow":
+                continue
+            if case.run["driver_kind"] == "edit":
+                self.assertIs(case.run.get("solo"), True, case.id)
+            else:
+                self.assertNotIn("solo", case.run, case.id)
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            game = runner_mod.scratch_game(base)
+            made = fixtures.build(base / "fixtures")
+
+            def planned(case):
+                spec = case.run
+                return run_driver.plan(
+                    game, spec["driver_kind"], workflow=spec["workflow"], type_id="item",
+                    step="art", seed=cases_mod.SEED,
+                    images=[made[n] for n in spec["pictures"]] or None,
+                    mask=made[spec["mask"]] if spec["mask"] else None,
+                    mesh=made[spec["mesh"]] if spec["mesh"] else None,
+                    seconds=spec["seconds"], size=spec["size"], prompt=spec["prompt"],
+                    negative=spec.get("negative"), solo=bool(spec.get("solo")))
+
+            for case in self.cases:
+                if case.kind != "workflow" or case.run["driver_kind"] != "edit":
+                    continue
+                plan = planned(case)
+                # The final prompt is the case's ask, exactly: no style
+                # lock in front of it, no one-object instruction anywhere
+                # in it, and the ask itself — preservation instruction
+                # included — word for word as the case declares it.
+                self.assertEqual(plan.composed["prompt"], case.run["prompt"], case.id)
+                self.assertNotIn("One object", plan.composed["prompt"], case.id)
+                self.assertNotIn("one clear subject", plan.composed["prompt"], case.id)
+                # The words also reached the filled workflow unchanged.
+                self.assertEqual(plan.sent.get("prompt"), case.run["prompt"], case.id)
+            # The flagged case by name: its preservation instruction is
+            # the whole prompt, intact and un-contradicted.
+            flagged = planned(self.by_id["workflow:klein-base-4b-edit"])
+            self.assertEqual(flagged.composed["prompt"], cases_mod.EDIT_PROMPT)
+            self.assertIn("Keep the red square, the yellow triangle, the purple "
+                          "rectangle and the green background exactly as they are",
+                          flagged.composed["prompt"])
+            # A repaint edit's own negative is part of its ask and still
+            # travels with it, even as the prompt stands alone.
+            repaint = planned(self.by_id["workflow:sdxl-edit"])
+            self.assertEqual(repaint.composed["prompt"], cases_mod.REPAINT_PROMPT)
+            self.assertEqual(repaint.composed["negative"], cases_mod.REPAINT_NEGATIVE)
+            # A still case's composition is unchanged: the game's lock
+            # and the item extension in front of the canonical still ask.
+            still = planned(self.by_id["workflow:qwen-int8"])
+            self.assertTrue(still.composed["prompt"].startswith(
+                "Game art, one clear subject"), still.composed["prompt"])
+            self.assertIn("One object, centered, plain background.",
+                          still.composed["prompt"])
+            self.assertTrue(still.composed["prompt"].endswith(cases_mod.STILL_PROMPT),
+                            still.composed["prompt"])
+            self.assertEqual(still.composed["negative"], cases_mod.STILL_NEGATIVE)
+
     def test_body_and_smooth_cases_declare_sane_bands(self):
         """The two cases judged by the body step's proportion gates declare
         their own ranges, in the form's shape (picked names plus the bands
