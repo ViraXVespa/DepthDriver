@@ -194,7 +194,7 @@ def main() -> int:
                 for a in pg.locator("#menu a").all():
                     assert a.bounding_box()["height"] >= 48, "menu row under 48px"
                 pg.locator("#menu a[data-menu='smoke']").click()
-                pg.get_by_text("covered by a passing run", exact=False).first.wait_for()
+                pg.locator(".smoke-verdict").first.wait_for()
                 assert "on" in (pg.locator(".tabs a[data-tab='smoke']").get_attribute("class") or "")
                 pg.locator("#menu-btn").click()
                 marked = [a.inner_text().split("\n")[0] for a in pg.locator("#menu a").all()
@@ -204,6 +204,84 @@ def main() -> int:
                 r.check(pg, "chrome")
 
             r.step("chrome: whole-map menu, current place marked, tap floors", chrome)
+
+            def smoke_reconcile() -> None:
+                # The slice's acceptance (design §12.4, §13 rule 3): every
+                # count on the Smoke page reconciles to the one population.
+                # The population and its buckets are recomputed here from
+                # the demo payload itself — the same rows the page was
+                # handed — and the rendered verdict line, chip counts,
+                # bar segments and queue bands must match them exactly.
+                payload = json.loads((out / "demo-data.json").read_text())["smoke"]
+                rows = payload["workflows"] + payload["actions"] + payload.get("territory", [])
+
+                def bucket(rw) -> str:
+                    e = rw.get("entry")
+                    review = (e or {}).get("review") or {}
+                    if rw["state"] == "fail":
+                        return "failed"
+                    if (rw.get("flagged") or 0) > 0 or rw["state"] == "unjudged" or (
+                            rw.get("entry_current") and review.get("outcome") in ("fail", "unparseable")):
+                        return "look"
+                    if rw["state"] in ("pass", "workflow-only"):
+                        return "passed"
+                    if rw["state"] == "stale":
+                        return "stale"
+                    if rw["state"] == "skipped":
+                        return "skipped"
+                    if rw["state"] in ("missing", "not-wired"):
+                        return "cantrun"
+                    return "notrun"
+
+                counts = {b: 0 for b in
+                          ("passed", "failed", "look", "stale", "notrun", "skipped", "cantrun")}
+                for rw in rows:
+                    counts[bucket(rw)] += 1
+                total = len(rows)
+                completed = sum(1 for rw in rows if rw.get("entry_current") and rw.get("entry"))
+                queued = sum(1 for rw in rows
+                             if rw["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
+                eyes = counts["failed"] + counts["look"]
+                if not eyes and not counts["stale"] and not counts["notrun"] and not counts["cantrun"]:
+                    verdict = f"All clear — {counts['passed']} of {total} cases passing."
+                else:
+                    still = total - counts["passed"] - eyes
+                    verdict = (f"Not proven yet — {counts['passed']} of {total} passing · "
+                               f"{eyes} need your eyes · {still} still to run.")
+                if payload.get("simulated"):
+                    verdict += " Practice — nothing here ran on a PC."
+
+                go("/#/smoke")
+                pg.locator(".smoke-verdict").first.wait_for()
+                got = pg.locator(".smoke-verdict").inner_text().strip()
+                assert got == verdict, f"verdict line: {got!r} != {verdict!r}"
+                chips = {c.inner_text().rsplit(" · ", 1)[0]: int(c.inner_text().rsplit(" · ", 1)[1])
+                         for c in pg.locator(".smoke-filters .chip").all()}
+                assert chips == {"Passed": counts["passed"], "Failed": counts["failed"],
+                                 "Needs a look": counts["look"], "Completed": completed,
+                                 "Queued": queued, "Everything": total}, chips
+                segs = [(s.get_attribute("class"), float((s.get_attribute("style") or "width: 0%")
+                                                         .split(":")[1].strip().rstrip("%")))
+                        for s in pg.locator(".aggbar > div").all()]
+                want = [(cls, 100.0 * n / total) for cls, n in
+                        (("seg-ok", counts["passed"]), ("seg-warn", counts["look"] + counts["stale"]),
+                         ("seg-fail", counts["failed"])) if n > 0]
+                assert [c for c, _ in segs] == [c for c, _ in want], segs
+                assert all(abs(w - ew) < 0.6 for (_, w), (_, ew) in zip(segs, want)), segs
+                # The landing is the review queue: only the bands with
+                # cases in them stand, and the resting band starts shut.
+                bands = {b.locator(":scope > summary").inner_text(): b
+                         for b in pg.locator("details.smoke-band").all()}
+                if eyes:
+                    assert any(t.startswith("Needs your eyes") for t in bands), bands.keys()
+                if counts["stale"]:
+                    assert any(t.startswith("Out of date") for t in bands), bands.keys()
+                rest = [b for t, b in bands.items() if t.startswith("Everything else")]
+                assert len(rest) == 1, bands.keys()
+                assert rest[0].get_attribute("open") is None, "the resting band starts open"
+                r.check(pg, "smoke")
+
+            r.step("smoke: verdict, chips, bar and bands reconcile to the payload", smoke_reconcile)
 
             def bench() -> None:
                 # The Benchmarks page must render its designed states in
