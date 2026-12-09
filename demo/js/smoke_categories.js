@@ -92,27 +92,30 @@ export const COMPLETED_CATEGORIES = ["passed", "failed", "look", "stale"];
 // ---- the review queue's two questions (issue #561) ---------------------------
 // A category says what a case IS; the queue asks what it still needs.
 // A case in the failed or needs-a-look categories still needs eyes
-// unless one of three records says otherwise, all carried on the row
+// unless one of four records says otherwise, all carried on the row
 // from the payload: a person's review of the current run (it has had
 // eyes — it belongs to the Reviewed pool), the coverage layer's
 // proof boundary (row.proof_failed: the failure is machine-proven and
 // never needed eyes — it stands in the Reviewed pool on that proof),
-// or a known-issue park (issue #622: its problem is understood and
+// a known-issue park (issue #622: its problem is understood and
 // filed — it stands in the Known issues pool while the attached
-// issue tracks the fix). The counts and the verdict line read these
-// same predicates, so the header's numbers and the bands' contents
-// can never disagree. A stale case stands in none of the pools,
-// whatever its records say (issue #646): the bucketing puts it in
-// Out of date before any flag or record is read, so it is in neither
-// the failed nor the needs-a-look category the pools split — the
-// eyes + reviewed + known reconciliation is untouched, and the case
+// issue tracks the fix), or a disposition (issue #695: the current
+// run's objection was already answered with a verdict on record —
+// it stands in the Dispositioned pool until its re-run lands). The
+// counts and the verdict line read these same predicates, so the
+// header's numbers and the bands' contents can never disagree. A
+// stale case stands in none of the pools, whatever its records say
+// (issue #646): the bucketing puts it in Out of date before any flag
+// or record is read, so it is in neither the failed nor the
+// needs-a-look category the pools split — the eyes + reviewed +
+// known + dispositioned reconciliation is untouched, and the case
 // waits in the Out of date band for the run it is owed. Its review,
 // skip and park records are snapshots of the superseded run and
 // stop speaking when the fresh run lands (the notes layer's rule);
 // its outstanding flags, keyed to the case, count again then.
 
 const EYES_CATEGORIES = ["failed", "look"];
-export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed && !isParked(row);
+export const needsEyes = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && !row.review && !row.proof_failed && !isParked(row) && !isDispositioned(row);
 export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && (!!row.review || !!row.proof_failed);
 
 // ---- known issues (issue #622) ------------------------------------------------
@@ -125,11 +128,64 @@ export const inReviewed = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && 
 // the case is back in the queue for a fresh look at the fix. Parking
 // is a queue state, not a category — the partition above is untouched
 // (a parked case still counts in its category, Failed included); the
-// queue's split of the failed/look categories gains its third pool:
-// eyes + reviewed + known = failed + look.
+// queue's split of the failed/look categories gains its third pool
+// here (and its fourth at dispositions, below): eyes + reviewed +
+// known + dispositioned = failed + look.
 export const knownResurfaced = (row) => !!(row.known && row.known.parked && row.known.resurfaced);
 export const isParked = (row) => !!(row.known && row.known.parked) && !knownResurfaced(row);
 export const inKnown = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && isParked(row) && !row.review && !row.proof_failed;
+
+// ---- dispositions (issue #695) ------------------------------------------------
+// A case whose current run is already dispositioned does not keep
+// asking for eyes. The burn-down and judging passes work the queue's
+// objections to verdicts — a fault filed with its fix in flight, a
+// fail judged on its take, a measurement overturning the flag — and
+// record each verdict the store's own way: as the resolution on the
+// flag the VL review raised against that run. The queue never read
+// resolutions, so a dispositioned run went on standing in the queue
+// on the strength of the review outcome on its entry, demanding
+// fresh eyes on a run whose replacement was already scheduled.
+//
+// The signal is deliberately narrow, because the store carries no
+// machine-readable disposition kind: a resolution is a free-text
+// account ({at, by, text} — recording one at all requires the
+// account of what addressed the flag, so a resolved flag IS a
+// dispositioned flag, and the burn-down's category words live in
+// the account's prose, not in any field a predicate could read
+// without guessing). The current run is dispositioned when the VL
+// review's flag note for THIS run — the note the review step adds,
+// authored "VL review", snapshotting the run it judged, matched by
+// run time and fingerprint, the identity flag_review itself uses —
+// carries a resolution, and the entry's standing review is not
+// newer than that resolution (a forced re-review after the resolve
+// is a fresh objection, not a dispositioned one). Two guards keep
+// the stand-down honest: a flagged note still outstanding — anyone's,
+// a person's own open question above all — keeps the case in the
+// queue whatever was resolved beside it; and the disposition is a
+// snapshot of its run like every queue record, so a fresh run
+// carries none and queues on its own merits. What has no signal is
+// left standing: an unjudged-by-design case whose review passed
+// raised no flag, so nothing in the store can stand it down — it
+// waits for a person's review, as it always has.
+export const VL_FLAG_AUTHOR = "VL review";
+
+export function dispositionOf(row) {
+  const e = row.entry;
+  if (!e || !row.entry_current) return null;
+  for (const n of row.notes || []) {
+    if (n.by !== VL_FLAG_AUTHOR || !n.flagged
+      || !n.resolution || typeof n.resolution !== "object") continue;
+    const run = n.run || {};
+    if (run.at !== e.at || run.fingerprint !== e.fingerprint) continue;
+    const review = e.review || {};
+    if (review.at && n.resolution.at && review.at > n.resolution.at) continue;
+    return n.resolution;
+  }
+  return null;
+}
+
+export const isDispositioned = (row) => !!dispositionOf(row) && !((row.flagged || 0) > 0);
+export const inDispositioned = (row) => EYES_CATEGORIES.includes(categoryOf(row)) && isDispositioned(row) && !isParked(row) && !row.review && !row.proof_failed;
 
 // The review queue's working order (issues #561, #582): the cases
 // that need eyes, unskipped first in the order the payload carries
@@ -147,13 +203,14 @@ export function reviewQueue(rows) {
 
 // The header's counts, from the one bucketing: one count per category
 // (they sum to `total`), the queue's split of the failed/look
-// categories (eyes + reviewed + known = failed + look), the watcher's
-// owed count, and the Queued figure (issue #604): the still-to-run
-// subset of the partition — Not run yet + Out of date — counted from
-// the same bucketing, so it can never disagree with the category
-// counts it is drawn from, and a failed case is never in it.
+// categories (eyes + reviewed + known + dispositioned = failed +
+// look), the watcher's owed count, and the Queued figure (issue
+// #604): the still-to-run subset of the partition — Not run yet + Out
+// of date — counted from the same bucketing, so it can never disagree
+// with the category counts it is drawn from, and a failed case is
+// never in it.
 export function smokeCounts(rows) {
-  const c = { total: rows.length, eyes: 0, reviewed: 0, known: 0, owed: 0, queued: 0 };
+  const c = { total: rows.length, eyes: 0, reviewed: 0, known: 0, dispositioned: 0, owed: 0, queued: 0 };
   for (const cat of CATEGORIES) c[cat.key] = 0;
   for (const r of rows) {
     const cat = categoryOf(r);
@@ -162,6 +219,7 @@ export function smokeCounts(rows) {
     if (needsEyes(r)) c.eyes += 1;
     if (inReviewed(r)) c.reviewed += 1;
     if (inKnown(r)) c.known += 1;
+    if (inDispositioned(r)) c.dispositioned += 1;
     if (OWED_STATES.includes(r.state)) c.owed += 1;
   }
   return c;
