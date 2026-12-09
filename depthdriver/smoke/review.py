@@ -33,7 +33,19 @@ exception is a reply that opens with a bare overall "No.": that is a
 failed review on its face (a flag needs any No, and an overall No is
 one), recorded as a fail with the answers left unread rather than
 invented. A bare overall Yes is not taken as a pass — passing is
-earned in the asked form, three answers. A reply that yields no
+earned in the asked form, three answers. A pass on a still picture
+is earned one step further (issue #684): the reply contract asks for
+no explanation of a Yes, so a pass normally carries none — but when
+a pass does carry an explanation, the explanation must be an account
+of the picture. One that repeats the review prompt's own words, or
+that names nothing the picture was asked to show and no place in the
+frame, is hollow: the record shows the model answering about the ask
+rather than the result, so the review records as `unparseable` with
+the hollow text kept as the evidence and a `hollow` line saying why —
+never as a clean pass. A parsed pass is not re-asked over this (a
+parsed verdict never is); the validation reads the reply that was
+given, once. The media judges are not validated this way: their
+review path is being rebuilt separately (issue #791). A reply that yields no
 answers at all is asked once more before it is recorded as failed to
 judge, with a note that the first reply could not be read (issue
 #709: the mesh reviews answered all three questions in prose
@@ -414,6 +426,105 @@ def summary_verdict(text: str | None) -> bool | None:
     return None
 
 
+# ---- is a pass's explanation an account of the picture? -----------------------------------
+
+_WORD = re.compile(r"[a-z0-9]+")
+
+# The words that never ground an explanation: function words, the
+# answer words themselves, and the review's own meta-vocabulary (the
+# image, the result, the test, looks, clear, correct...). An
+# explanation built only of these accounts for the ask, not for
+# anything in the frame.
+_STOPWORDS = frozenset({
+    "a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "by", "for",
+    "with", "without", "is", "are", "was", "were", "be", "been", "being",
+    "it", "its", "this", "that", "these", "those", "there", "here", "as",
+    "so", "than", "then", "when", "while", "all", "any", "no", "not", "yes",
+    "one", "two", "three", "first", "second", "third",
+    "image", "picture", "result", "results", "test", "look", "looks",
+    "looking", "shown", "shows", "show", "visible", "appears", "appear",
+    "seems", "seem", "clear", "correct", "fine", "good", "great", "well",
+    "successfully", "performed", "requested", "work", "works", "everything",
+    "nothing", "something", "anything", "really", "very", "just", "also",
+    "from", "into", "over", "under", "about", "would", "could", "should",
+    "matches", "matching", "match", "asked", "given", "sent", "made",
+})
+
+# Words that place a claim in the frame: naming where in the picture
+# something sits is an account of the picture even when it names no
+# content word. ("left"/"right" are not here: "looks right" and
+# "nothing left out" are filler, not placement.)
+_FRAME_WORDS = frozenset({
+    "top", "bottom", "corner", "corners", "centre", "center", "middle",
+    "edge", "edges", "foreground", "background", "frame", "surroundings",
+    "surrounding",
+})
+_FRAME_REFERENCE = re.compile(r"\b(?:panel|attachment)\s+\d+\b", re.IGNORECASE)
+
+# An explanation sharing a run of this many words with the review
+# prompt's own fixed text is quoting the ask. The recorded hollow
+# pass (issue #684) carried ten of the reply contract's words.
+_ECHO_WORDS = 4
+
+
+def _words(text: str | None) -> list[str]:
+    return _WORD.findall((text or "").lower())
+
+
+def _word_runs(words: list[str], n: int) -> set[tuple[str, ...]]:
+    return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
+
+
+# The review prompt's fixed words — the framing, the three questions
+# and the reply contract, with the content slots empty — plus the
+# no-prompt stand-in. What fills the slots (the scenario, the run's
+# prompt, the reference lines) is the case's content, not boilerplate:
+# an explanation is expected to share words with that.
+_BOILERPLATE_RUNS = _word_runs(
+    _words(TEMPLATE.format(scenario="", prompt="", references="") + "\n" + NO_PROMPT),
+    _ECHO_WORDS)
+
+
+def _content_words(entry: dict, references: list[tuple[Path, str]]) -> set[str]:
+    """The words that name what the picture was asked to show: the
+    generation prompt's own content words, and the reference lines'
+    (what the attachments are — an explanation that weighs the result
+    against its reference is accounting for the picture). The
+    scenario is deliberately not a source: its words describe the
+    test ("the generate action was asked..."), and letting them ground
+    an explanation would pass the recorded hollow reply on its own
+    "asked". A run that sent no prompt contributes nothing here, and
+    with no words to test against, engagement goes untested rather
+    than failed."""
+    texts = [str((entry.get("request") or {}).get("prompt") or "")]
+    texts += [desc for _path, desc in references]
+    return {w for text in texts for w in _words(text)
+            if len(w) >= 3 and w not in _STOPWORDS}
+
+
+def hollow_pass_reason(explanation: str, content_words: set[str]) -> str | None:
+    """Why a pass's explanation is hollow, in plain words, or None
+    when the explanation accounts for the picture. Two ways to be
+    hollow, both mechanical: the explanation repeats the review
+    prompt's own fixed words (a run of them, verbatim — the ask
+    talking, not a judgement), or it engages nothing that was asked
+    to be shown — no content word from the run's prompt or its
+    reference lines, and no place in the frame. An empty explanation
+    is never hollow: the contract asks for none on a Yes, so silence
+    is the pass's own shape, and only speech is held to account."""
+    words = _words(explanation)
+    if not words:
+        return None
+    if len(words) >= _ECHO_WORDS and _word_runs(words, _ECHO_WORDS) & _BOILERPLATE_RUNS:
+        return ("the explanation repeats the review prompt's own words "
+                "instead of describing the picture")
+    if (content_words and not (set(words) & content_words)
+            and not _FRAME_REFERENCE.search(explanation)
+            and not (set(words) & _FRAME_WORDS)):
+        return "the explanation names nothing the picture was asked to show"
+    return None
+
+
 # ---- owed-ness ----------------------------------------------------------------------------
 
 # The judges whose output is a generation result — the results this
@@ -619,6 +730,23 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
         reply = ask(picture, _retry_prompt(prompt))
         answers, explanation = parse_reply(reply)
         asks = 2
+    hollow = None
+    if answers is not None and all(answers.values()) and kept_kind(case) == "image" and explanation:
+        # A still picture's pass, carrying an explanation the contract
+        # never asked for: the explanation is the pass's only written
+        # account, and a hollow one — the prompt's own words repeated,
+        # or nothing the picture was asked to show — means the answers
+        # cannot be tied to the result that was shown (issue #684: a
+        # blank biome/art picture passed with the reply contract's
+        # tail as its "explanation"). The review failed to judge: it
+        # records as unparseable, its answers unread like any other
+        # failed judgement, the hollow text kept as the evidence. The
+        # media judges are not validated here — their review path is
+        # being rebuilt separately (issue #791) — and a parsed pass is
+        # not re-asked over this: a parsed verdict never is.
+        hollow = hollow_pass_reason(explanation, _content_words(entry, references))
+        if hollow is not None:
+            answers = None
     if answers is not None:
         outcome = "pass" if all(answers.values()) else "fail"
     elif summary_verdict(reply) is False:
@@ -634,6 +762,8 @@ def review_entry(case, entry: dict, *, ask, sheet_dir: Path,
               "answers": answers, "explanation": explanation}
     if asks > 1:
         record["asks"] = asks
+    if hollow is not None:
+        record["hollow"] = hollow
     return record
 
 
@@ -795,6 +925,9 @@ def run_reviews(selected: list, *, client=None, ledger_file: Path | None = None,
             detail = ""
             if review["outcome"] == "fail" and review.get("explanation"):
                 detail = f" — {review['explanation'].splitlines()[0][:120]}"
+            elif review["outcome"] == "unparseable" and review.get("hollow"):
+                detail = (f" — the pass's explanation was hollow ({review['hollow']}); "
+                          "recorded as failed to judge")
             elif review["outcome"] == "unparseable":
                 detail = " — the reply held no three answers; recorded as failed to judge"
             progress(f"{words[review['outcome']]} {case.id}{detail}")
