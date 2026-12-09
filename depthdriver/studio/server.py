@@ -27,6 +27,10 @@ from .backend import ApiError, Backend
 from .sim import SimBackend
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
+# The SPA's committed build output (issue #714; step 0 is #757). Only
+# the FastAPI shell serves it — the stdlib handler predates the app and
+# keeps answering its 404 there (the parity tests name the divergence).
+APP_DIST_DIR = Path(__file__).resolve().parent / "app" / "dist"
 MAX_BODY = 40 * 1024 * 1024
 COOKIE = "dd_pin"
 SIM_ENVS = ("DD_SIMULATE", "WDB_PIPELINE_SIMULATE")  # old name kept as an alias until the switch (M9). release-check: allow
