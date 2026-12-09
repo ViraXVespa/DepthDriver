@@ -225,7 +225,9 @@ mostly prose in `design/`.
   empty, so a saved projection would silently blank the streams' real data). Writes, `dd check`'s
   sweeps, migration and both exports always read whole records and take no exclusion. An unknown stream
   name, and any exclusion in a game that declares no streams, refuse in plain words — a block that
-  silently did nothing would fake an ablation result.
+  silently did nothing would fake an ablation result. The starter template ships an example
+  `streams.yaml` — lore, dialogue and relations declared over the starter types — so the shape is
+  in front of a new game from its first `dd check`.
 - **Generation honours the same switch (shipped, the pipeline slice).** A run may name streams to
   leave out of the subject it reads: the studio's generation jobs take an `exclude_streams` arg,
   `dd run` takes `--exclude-streams`, and the run driver's `plan()` takes `exclude_streams`. The
