@@ -2259,7 +2259,7 @@ class TerritoryCaseTests(unittest.TestCase):
     moves an action case's fingerprint, these tests fail, which is the
     moment to stop and think about the ledger, not to update the pins.
 
-    The pins have moved exactly ten times since, deliberately, and
+    The pins have moved exactly eleven times since, deliberately, and
     each move is recorded here rather than smoothed over. The first was the
     currency fix (issues #346/#347/#386, PR #389), which grew what an
     action case's fingerprint covers — the fixture material it feeds,
@@ -2400,6 +2400,20 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_628_ACTION_FINGERPRINTS so that read is pinned too — the
     same values PRE_683 keeps, since both fixes forked from the
     same main and either alone suffices to stale them.
+
+    The eleventh move is five cases', and it is the type template
+    that moved, not a declaration: the body family — action:body,
+    action:smooth, action:cutout, action:i2v and action:proportion
+    (issues #721/#735). The starter's cast types shipped facetless,
+    so the character type file — the one these five cases run
+    through, and one their fingerprints hash — gained the lore,
+    dialog and tags facet blocks a fresh game's characters hold
+    their writing in. The npc, boss, enemy and sub-boss files gained
+    the same blocks, but no baseline action case runs through them,
+    so no other fingerprint moved. The entries the laptop holds
+    under the old fingerprints read stale and are owed one re-run
+    under the new template. The old values are kept below as
+    PRE_721_ACTION_FINGERPRINTS so that read is pinned too.
     """
 
     PIECE_ID = "action:generate@customization/piece"
@@ -2499,21 +2513,23 @@ class TerritoryCaseTests(unittest.TestCase):
     # #618 card redraw; tile and wang were re-recorded twice more —
     # for the #683 recipe rewording and the #628 lock declaration,
     # which landed on the same two recipe files and are pinned here
-    # as the one merged derivation): an entry the laptop records
-    # under one of these reads fresh.
+    # as the one merged derivation; the five body-family cases were
+    # re-recorded again for the #721 starter facets, which landed on
+    # the character type file those cases run through): an entry the
+    # laptop records under one of these reads fresh.
     BASELINE_ACTION_FINGERPRINTS = {
         'action:generate': 'f834c46633e08204',
         'action:icon': '256c6a165c39c8be',
         'action:variant': 'fef51af37c72a56c',
         'action:tile': 'd99a3a1087a9c4f6',
         'action:wang': '889d5c9175ca41ef',
-        'action:body': 'eea25b6f0094893a',
+        'action:body': '35f4ab3b2f330d6b',
         'action:sound': '0e41154a25c07776',
         'action:preview': 'e9bf99d7ea18bf7c',
-        'action:smooth': '9728f68bfe60baf8',
+        'action:smooth': '6e0ccb02c1b17af1',
         'action:flatanim': '7c8435777259ec7f',
-        'action:cutout': 'f88f5e0023ea2c5c',
-        'action:i2v': '9a048272f0793abc',
+        'action:cutout': '9e6f4fbe3619498d',
+        'action:i2v': 'c690eceb4d385931',
         'action:pixel': '917a783d32816f01',
         'action:frame': 'ae53be365f4768e8',
         'action:majority-vote': '60851d30f7364031',
@@ -2525,7 +2541,7 @@ class TerritoryCaseTests(unittest.TestCase):
         'action:normal-map': '1a4b7afeae5e5fa3',
         'action:material-maps': 'a4a9120f36d09527',
         'action:correct': '078f50b4466bae88',
-        'action:proportion': 'ef1578dd92d87e7d',
+        'action:proportion': '7677cba0571d5869',
     }
 
     # The fingerprint action:i2v carried until the #464 fix removed its
@@ -2611,6 +2627,21 @@ class TerritoryCaseTests(unittest.TestCase):
     PRE_628_ACTION_FINGERPRINTS = {
         'action:tile': '7aabcf1aafaa7457',
         'action:wang': 'd1102014447b2f79',
+    }
+
+    # The fingerprints the five body-family action cases carried
+    # until the #721 fix gave the starter's cast types their facet
+    # blocks: the character type file these cases run through gained
+    # lore, dialog and tags facets, and their fingerprints hash that
+    # file. Entries the laptop recorded under one of these read stale
+    # under the new derivation and are owed one re-run under the new
+    # template (see the class docstring).
+    PRE_721_ACTION_FINGERPRINTS = {
+        'action:body': 'eea25b6f0094893a',
+        'action:smooth': '9728f68bfe60baf8',
+        'action:cutout': 'f88f5e0023ea2c5c',
+        'action:i2v': '9a048272f0793abc',
+        'action:proportion': 'ef1578dd92d87e7d',
     }
 
     def setUp(self):
@@ -2786,6 +2817,21 @@ class TerritoryCaseTests(unittest.TestCase):
         case is owed one re-run under the lock-free composition rather
         than the old state standing."""
         old = self.PRE_628_ACTION_FINGERPRINTS
+        doc = {"schema": ledger_mod.SCHEMA, "cases": {
+            case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
+        self.assertEqual(ledger_mod.validate_doc(doc), [])
+        cov = coverage_mod.coverage(doc)
+        for case_id in old:
+            self.assertEqual(cov["cases"][case_id], "stale", case_id)
+
+    def test_entries_recorded_before_the_721_starter_facets_read_stale(self):
+        """The same designed read for the eleventh move: entries the
+        laptop recorded for the five body-family action cases under
+        their pre-#721 fingerprints — runs through the facetless
+        character type — read stale under the new derivation, so each
+        case is owed one re-run under the faceted template rather
+        than the old state standing."""
+        old = self.PRE_721_ACTION_FINGERPRINTS
         doc = {"schema": ledger_mod.SCHEMA, "cases": {
             case_id: self._entry(fp, "pass") for case_id, fp in old.items()}}
         self.assertEqual(ledger_mod.validate_doc(doc), [])
