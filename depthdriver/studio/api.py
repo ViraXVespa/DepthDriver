@@ -73,6 +73,8 @@ class Api:
             ("POST", r"/scenarios/(?P<scid>[a-z0-9_-]+)/apply", lambda q, body, scid: self.b.apply_scenario(scid, body)),
             ("POST", r"/status/notes/delete", lambda q, body: self.b.delete_note(body)),
             ("GET", r"/build", lambda q, body: self.b.build()),
+            ("GET", r"/recipes/(?P<type>[a-z0-9_-]+)/(?P<step>[a-z0-9_.-]+)", lambda q, body, type, step: {"recipe": self.b.recipe(type, step)}),
+            ("POST", r"/recipes/(?P<type>[a-z0-9_-]+)/(?P<step>[a-z0-9_.-]+)", lambda q, body, type, step: self.b.save_recipe(type, step, body)),
             ("GET", r"/verify", lambda q, body: self.b.verify()),
             ("GET", r"/smoke", lambda q, body: self.b.smoke()),
             ("GET", r"/bench", lambda q, body: self.b.bench()),

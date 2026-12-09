@@ -908,6 +908,43 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         shot("25-work-list")
     r.step("coverage: game slots; the Build page (list Broken first, mark a setup on Verify, pick on Model setups); work list", coverage)
 
+    def recipe_door():
+        # §7.7.4's "open the recipe" door (#497): the first missing recipe on
+        # the Build list opens in its sheet, the sheet says there is none
+        # yet, and creating it from the starter recipe takes the row off the
+        # list and makes the read serve the new words. (Refusals — a save
+        # the loader would not accept — are pinned by the unit tests; a
+        # browser 400 would be recorded as a page problem here by design.)
+        build = r.api("/build")[1]
+        rows = [row for sec in build["sections"] for row in sec["rows"]
+                if row.get("kind") == "recipe" and row.get("type") and row.get("step")]
+        if not rows:
+            return  # this game has every recipe it needs; nothing to open
+        row = rows[0]
+        go("/build")
+        pg.wait_for_selector("text=setups marked working")
+        fold = pg.locator('.build-sec[data-sec="recipes"] details.fold-row', has_text=row["label"]).first
+        fold.locator("summary").click()
+        fold.get_by_role("button", name="Open the recipe").click()
+        sheet = pg.locator("#sheet")
+        sheet.get_by_text("This step has no recipe yet.").wait_for()
+        box = sheet.locator("textarea")
+        box.fill(box.input_value().replace('prompt: ""', 'prompt: "One figure, front view, full body."'))
+        sheet.get_by_role("button", name="Create the recipe").click()
+        sheet.get_by_text("The words it fills the run form with").wait_for()
+        assert "One figure, front view, full body." in sheet.inner_text()
+        shot("52-recipe-sheet")
+        sheet.get_by_role("button", name="Close").click()
+        pg.wait_for_timeout(600)
+        code, out = r.api(f"/recipes/{row['type']}/{row['step']}")
+        assert code == 200 and out["recipe"]["exists"], out
+        assert out["recipe"]["prompt"] == "One figure, front view, full body."
+        build = r.api("/build")[1]
+        left = [x for sec in build["sections"] for x in sec["rows"]
+                if x.get("kind") == "recipe" and x.get("type") == row["type"] and x.get("step") == row["step"]]
+        assert not left, left
+    r.step("build: a missing recipe opens in its sheet and is created from the starter", recipe_door)
+
     def verify():
         before = r.api("/verify")[1]
         assert before["pending"], "nothing pending to verify"

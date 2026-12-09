@@ -357,6 +357,54 @@ def set_style_loras(root: Path, loras: list[dict]) -> bool:
     return True
 
 
+def recipe_file(game: Game, type_id: str, step: str) -> Path:
+    """The file one type/step's default recipe lives in (the loader's own layout)."""
+    return game.content / "recipes" / type_id / f"{step}.yaml"
+
+
+def recipe_problems(doc: object, game: Game, type_id: str, step: str) -> list[str]:
+    """Every problem the loader would find in one recipe document: the recipe
+    schema, the type/step existing, and the ops-chain + prepare checks
+    (ops.chains.check_recipe — the same checks `dd check` runs over a loaded
+    game). An empty list means load_game would accept the recipe."""
+    where = f"recipes/{type_id}/{step}.yaml"
+    if type_id not in game.types:
+        return [f"{where}: this game has no type {type_id!r}"]
+    if step not in game.steps(type_id):
+        return [f"{where}: {type_id} has no step {step!r}"]
+    if not isinstance(doc, dict):
+        return [f"{where}: a recipe is a YAML map of settings, not a {type(doc).__name__}"]
+    problems = validate(doc, "recipe", where)
+    if problems:
+        return problems
+    from depthdriver.ops.chains import check_recipe
+
+    return check_recipe(game, f"{type_id}/{step}", doc)
+
+
+def save_recipe(game: Game, type_id: str, step: str, doc: dict, path: Path | None = None) -> Path:
+    """Write one recipe through the loader's validation, or not at all.
+
+    The document is held to recipe_problems first; any problem raises
+    ValueError with the reasons and the file on disk is left exactly as it
+    was. A clean document is written atomically (a temp file beside the
+    target, then a replace) in yamlio's shape — the shape the loader reads —
+    and the game's in-memory recipe is updated, so the running studio sees
+    the save without a reload. `path` overrides the destination (practice
+    mode keeps its own copies); validation and the in-memory update are the
+    same either way. Returns the path written."""
+    problems = recipe_problems(doc, game, type_id, step)
+    if problems:
+        raise ValueError("This recipe cannot be saved:\n" + "\n".join(f"- {p}" for p in problems))
+    target = path or recipe_file(game, type_id, step)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".yaml.tmp")
+    tmp.write_text(yamlio.dumps(doc), encoding="utf-8")
+    tmp.replace(target)
+    game.recipes[f"{type_id}/{step}"] = copy.deepcopy(doc)
+    return target
+
+
 def set_style_pack(root: Path, ref: str | None) -> bool:
     """Set the game-wide [style] pack in depthdriver.toml (or clear it, when ref is None).
 
