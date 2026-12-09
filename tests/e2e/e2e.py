@@ -1688,8 +1688,21 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert st == 200, out
         go(f"/s/{esid}")
         pg.wait_for_selector("summary:has-text('Change the steps')")
+        # The previews switch saves, and the page redraws itself with the
+        # switch on; a person waits for that redraw before tapping on. The
+        # click checks the box at once, so waiting for ":checked" alone would
+        # pass on the page that is about to be replaced, and the taps after it
+        # would race the redraw (#788). Wait for the rebuilt page instead:
+        # its content node is a new one, and the switch reads on in it.
+        before = pg.evaluate_handle("document.querySelector('#view').firstElementChild")
         pg.click("label.check:has-text('Step previews')")
-        pg.wait_for_selector("label.check:has-text('Step previews') input:checked")
+        pg.wait_for_function("""(old) => {
+          const view = document.querySelector('#view');
+          if (!view || !view.firstElementChild || view.firstElementChild === old) return false;
+          const label = [...view.querySelectorAll('label.check')].find((l) => l.textContent.includes('Step previews'));
+          const box = label && label.querySelector('input');
+          return !!box && box.checked;
+        }""", arg=before)
         assert r.subj(esid)["chain_info"]["preview"], "the preview switch did not stick"
         pg.click("summary:has-text('Change the steps')")
         pg.locator(".step-edit").first.locator("summary:has-text('More')").click()
