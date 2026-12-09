@@ -107,6 +107,16 @@ class Plan(Base):
         self.assertNotEqual(p2.composed["prompt"], ask)
         self.assertTrue(p2.composed["prompt"].endswith(ask))
 
+    def test_solo_keeps_a_negative_the_caller_named(self):
+        # A caller's own avoid list is part of its ask (the smoke repaint
+        # edits carry theirs, written out beside their prompt), so solo
+        # drops the lock's and recipe's negatives but not a named one.
+        p = R.plan(self.game, "edit", type_id="coin", step="art", images=[Path("a.png")],
+                   prompt="Change the blue circle to a yellow circle.",
+                   negative="extra subject, collage", seed=1, solo=True)
+        self.assertEqual(p.composed["prompt"], "Change the blue circle to a yellow circle.")
+        self.assertEqual(p.composed["negative"], "extra subject, collage")
+
     def test_plan_expands_tag_names_from_the_subjects_pool(self):
         from depthdriver.core.store import Layout, Store
         from depthdriver.data import add_link, set_field

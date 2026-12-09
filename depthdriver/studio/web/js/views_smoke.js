@@ -1,18 +1,24 @@
 // Smoke: this PC's live generation checks — real workflows and studio actions run against
 // ComfyUI one at a time and judged by the studio's own checkers. The runs happen on the PC
 // (dd smoke, or the background watcher when the card is idle); this page is where the results
-// live. Rebuilt per the studio design (§7.11): the header is a verdict line, one combined
-// bar and the filter chips — every number on the page counted from the same one set of
-// cases — over a body that lands on the review queue (what needs eyes, first) with the
-// catalogue one tap away on the Everything chip. Inside the catalogue, cases asked the
-// same thing sit in one comparison group: the shared ask shown once, one cell per model,
-// and a case's full record — notes included — behind its own fold, opened on demand.
+// live. Rebuilt per the studio design (§7.11): the header is the one-glance status
+// (running / waiting / complete / blocked), a verdict line and one combined bar — every
+// number on the page counted from the same one set of cases, through the one bucketing
+// in smoke_categories.js — with the accounting fields (the category toggles, the watcher
+// heartbeat) behind a tap on the bar, over a body that lands on the review queue (what
+// needs eyes, first) with the catalogue one selection away. Inside the catalogue, cases
+// asked the same thing sit in one comparison group: the shared ask shown once, one cell
+// per model, and a case's full record — notes included — behind its own fold, opened on
+// demand.
 import { get, post } from "./api.js";
 import * as live from "./live.js";
 import { ensureName } from "./me.js";
 import { app } from "./state.js";
 import { errorBox, h, showError, toast, when } from "./ui.js";
 import { badge, stateWord } from "./states.js";
+import { CATEGORIES, COMPLETED_CATEGORIES, categoryOf, clearSelection,
+  getSelection, inReviewed, needsEyes, selectCategories, selectionMatches,
+  smokeCounts, toggleCategory } from "./smoke_categories.js";
 import { viewer } from "./glb.js";
 import { KIND_WORD } from "./views_build.js";
 
@@ -363,102 +369,120 @@ function notesBlock(row, refresh) {
   return holder;
 }
 
-// ---- the one population: buckets, counts, the header ---------------------------------
-// Every number on this page — the verdict line, the bar's segments, the
-// chips, the queue's bands — is counted from this one set of rows (every
-// case the payload carries: workflows, actions, territory, op cases) through this
-// one bucketing, so the numbers reconcile by construction (design
-// §7.11, §13 rule 3). A row lands in exactly one bucket, in this order:
-// a failure is a failure even when it is also flagged; a flag (a
-// person's outstanding flagged note, or the VL review's on the current
-// run) or a run the checkers could not judge needs a look before it can
-// count as passed; then passed; then out of date; the declared states
-// (skipped, can't run) stand as themselves; everything left has not
-// run yet in any way that counts.
+// ---- the one population: rows, and a case's edge tone --------------------------------
+// Every number on this page is counted from this one set of rows
+// (every case the payload carries: workflows, actions, territory, op
+// cases) through the one bucketing in smoke_categories.js — the
+// categories, the queue predicates and the counts live there, shared
+// with the views that follow this set (issues #582/#584).
 
 const allRows = (d) => [...d.workflows, ...d.actions, ...(d.territory || []), ...(d.ops || [])];
 
-// The states a case is owed a run in — the smoke CLI's own default
-// selection (OWED in depthdriver/smoke/cli.py), which is the set the
-// watcher works through: never run, stale, failed, interrupted, or a
-// run that recorded no prompt. A skipped case is in none of them: it
-// was set aside on purpose, with its reason on its row, and is not in
-// line for anything.
-const OWED_STATES = ["never", "stale", "fail", "interrupted", "no-prompt"];
-
-function reviewNeedsLook(row) {
-  const e = row.entry;
-  return !!(row.entry_current && e && e.review
-    && (e.review.outcome === "fail" || e.review.outcome === "unparseable"));
-}
-
-function bucketOf(row) {
-  if (row.state === "fail") return "failed";
-  if ((row.flagged || 0) > 0 || reviewNeedsLook(row) || row.state === "unjudged") return "look";
-  if (row.state === "pass" || row.state === "workflow-only") return "passed";
-  if (row.state === "stale") return "stale";
-  if (row.state === "skipped") return "skipped";
-  if (row.state === "missing" || row.state === "not-wired") return "cantrun";
-  return "notrun";
-}
-
-const BUCKET_TONES = { passed: "ok", failed: "fail", look: "warn", stale: "warn",
+// A case's verdict edge wears its category's meaning, muted where the
+// category is a resting one (the chip dots and the bar wear the
+// category tones themselves; the edge is a quieter instrument).
+const EDGE_TONES = { passed: "ok", failed: "fail", look: "warn", stale: "warn",
   notrun: "unknown", skipped: "unknown", cantrun: "unknown" };
-const bucketTone = (row) => BUCKET_TONES[bucketOf(row)];
+const bucketTone = (row) => EDGE_TONES[categoryOf(row)];
 
-// ---- the review queue's two questions (issue #561) -----------------------------------
-// A bucket says what a case IS; the queue asks what it still needs.
-// A case in the failed or needs-a-look buckets still needs eyes
-// unless one of two records says otherwise, both carried on the row
-// from the payload: a person's review of the current run (it has had
-// eyes — it belongs to the Reviewed pool), or the coverage layer's
-// proof boundary (row.proof_failed: the failure is machine-proven and
-// never needed eyes — it stands in the Reviewed pool on that proof).
-// The counts and the verdict line below read these same predicates,
-// so the header's numbers and the bands' contents can never disagree.
+// ---- the one-glance status (issue #581) ----------------------------------------------
+// The very top of the page answers one question — is the smoke
+// running, waiting, complete, or blocked — from the watcher payload
+// and the counts, and the answer shapes the rest of the page: Blocked
+// puts its remedy at the top of the body (blockedNotice below), and
+// every other state lets the queue lead as it does. The states are
+// derived, never asserted: Complete is the owed set standing empty;
+// Running is the watch's own activity record naming the case it is on
+// right now; Waiting is a live watch between cases (or practice,
+// where no watch ever runs); Blocked is work owed with nothing able
+// to move it — no live watch at all, or one case holding the watch
+// past the heartbeat's own stuck threshold, the same six hours.
 
-const EYES_BUCKETS = ["failed", "look"];
-const needsEyes = (row) => EYES_BUCKETS.includes(bucketOf(row)) && !row.review && !row.proof_failed;
-const inReviewed = (row) => EYES_BUCKETS.includes(bucketOf(row)) && (!!row.review || !!row.proof_failed);
+const STUCK_MS = 6 * 3600 * 1000;
 
-function smokeCounts(rows) {
-  const c = { total: rows.length, passed: 0, failed: 0, look: 0, stale: 0,
-    notrun: 0, skipped: 0, cantrun: 0, completed: 0, queued: 0, eyes: 0, reviewed: 0 };
-  for (const r of rows) {
-    c[bucketOf(r)] += 1;
-    if (needsEyes(r)) c.eyes += 1;
-    if (inReviewed(r)) c.reviewed += 1;
-    if (r.entry_current && r.entry) c.completed += 1;
-    if (OWED_STATES.includes(r.state)) c.queued += 1;
+function smokeStatus(d, rows, c) {
+  const owedWords = `${c.owed} case${c.owed === 1 ? "" : "s"} still to run`;
+  if (!c.owed)
+    return { key: "complete",
+      sentence: "Nothing is waiting to run — every case has a current result." };
+  const act = (d.watcher && d.watcher.activity) || null;
+  if (act && (act.kind === "running" || act.kind === "reviewing")) {
+    const row = rows.find((r) => r.case === act.case);
+    const name = row ? row.label : (act.label || act.case || "a case");
+    const verb = act.kind === "running" ? "running" : "reviewing";
+    if (act.since && (Date.now() - Date.parse(act.since)) > STUCK_MS)
+      return { key: "blocked", stuck: name,
+        sentence: `The watcher has been ${verb} ${name} since ${when(act.since)} — it looks stuck.` };
+    return { key: "running",
+      sentence: `The watcher is ${verb} ${name} now · ${owedWords}.` };
   }
-  return c;
+  if (d.watcher)
+    return { key: "waiting",
+      sentence: `The watcher is waiting for a quiet moment · ${owedWords}.` };
+  if (d.simulated)
+    return { key: "waiting", sentence: `${owedWords}.` };
+  return { key: "blocked", noWatcher: true,
+    sentence: `${owedWords}, but no smoke watcher is running on this PC.` };
+}
+
+function statusLine(d, rows, c) {
+  const s = smokeStatus(d, rows, c);
+  return h("div", { class: "smoke-status", "data-status": s.key },
+    h("span", { class: "smoke-status-word" }, stateWord(s.key)),
+    h("span", { class: "smoke-status-line" }, s.sentence));
+}
+
+// Blocked is the one status that changes the body: the remedy stands
+// at its top, in plain words, instead of leaving the reader to infer
+// it from a count. For a missing watch the remedy is starting it (the
+// watch is `dd smoke --watch`, docs/SMOKE.md); for a stuck one it is
+// the PC check the heartbeat already hints at.
+function blockedNotice(d, rows, c) {
+  const s = smokeStatus(d, rows, c);
+  if (s.key !== "blocked") return null;
+  const text = s.noWatcher
+    ? "Nothing will run until the watcher starts. On the PC, start it with: dd smoke --watch"
+    : `The watcher looks stuck on ${s.stuck}. Check on the PC — if that run has died, restarting the watcher (dd smoke --watch) clears it.`;
+  return h("div", { class: "card smoke-blocked edge-fail" },
+    h("p", { class: "small" }, h("b", {}, "Blocked. "), text));
 }
 
 // The verdict line: the page's one-sentence answer, in the design's
 // words (§7.11). Practice is one clause here and nowhere else on the
-// page. "Still to run" is the remainder of the one population — what
-// is neither passing, nor needing eyes, nor already reviewed — so the
-// numbers always add back to the total the first clause names.
+// page. Every clause is a count from the one partition, so the
+// numbers add back to the total the first clause names: passing, the
+// queue's split of the failed/needs-a-look categories (need your eyes
+// + reviewed), still to run (not run yet + out of date — no current
+// verdict either way), and the declared resting states, each named
+// only when it stands.
 function verdictText(d, c) {
   const practice = d.simulated ? " Practice — nothing here ran on a PC." : "";
-  if (!c.eyes && !c.failed && !c.stale && !c.notrun && !c.cantrun)
-    return `All clear — ${c.passed} of ${c.total} cases passing.${practice}`;
-  const still = c.total - c.passed - c.eyes - c.reviewed;
-  const reviewed = c.reviewed ? ` · ${c.reviewed} reviewed` : "";
-  return `Not proven yet — ${c.passed} of ${c.total} passing · ${c.eyes} need your eyes${reviewed} · ${still} still to run.${practice}`;
+  const still = c.notrun + c.stale;
+  if (!c.eyes && !c.failed && !still && !c.cantrun) {
+    const skipped = c.skipped ? ` ${c.skipped} skipped.` : "";
+    return `All clear — ${c.passed} of ${c.total} cases passing.${skipped}${practice}`;
+  }
+  const parts = [`${c.passed} of ${c.total} passing`];
+  if (c.eyes) parts.push(`${c.eyes} need your eyes`);
+  if (c.reviewed) parts.push(`${c.reviewed} reviewed`);
+  if (still) parts.push(`${still} still to run`);
+  if (c.skipped) parts.push(`${c.skipped} skipped`);
+  if (c.cantrun) parts.push(`${c.cantrun} can't run`);
+  return `Not proven yet — ${parts.join(" · ")}.${practice}`;
 }
 
 // The combined bar (§3's aggregate pattern): one track, one
-// denominator. Filled = cases with a current result, split passed /
-// needs a look or out of date / failed; the unfilled remainder is not
-// completed. The bar carries no numbers — the chips beside it are its
-// legend and the page's only other accounting.
+// denominator — the whole partition, one segment per category in the
+// categories' order, so the bar accounts for every case the header
+// counts, the not-run-yet share included (issue #581: a progress bar
+// shows the queued items too). The bar carries no numbers — the
+// category toggles in the fields are its legend and the page's only
+// other accounting.
 function aggBar(c) {
   if (!c.total) return null;
-  const seg = (n, cls) => (n > 0
-    ? h("div", { class: cls, style: { width: `${(100 * n) / c.total}%` } }) : null);
   return h("div", { class: "aggbar" },
-    seg(c.passed, "seg-ok"), seg(c.look + c.stale, "seg-warn"), seg(c.failed, "seg-fail"));
+    CATEGORIES.map((cat) => (c[cat.key] > 0
+      ? h("div", { class: cat.seg, style: { width: `${(100 * c[cat.key]) / c.total}%` } }) : null)));
 }
 
 // The watcher heartbeat (real mode only): what the watcher is doing
@@ -488,19 +512,19 @@ function heartbeat(d, rows, c) {
     // takes the warning colour, so the age is never hidden.
     const stuck = act.since && (Date.now() - Date.parse(act.since)) > 6 * 3600 * 1000;
     text = stuck
-      ? `Watcher: ${verb.toLowerCase()} ${name} — started ${when(act.since)} · ${c.queued} queued.`
-      : `Watcher: ${verb.toLowerCase()} ${name} now · ${c.queued} queued.`;
-    warn = stuck && c.queued > 0;
+      ? `Watcher: ${verb.toLowerCase()} ${name} — started ${when(act.since)} · ${c.owed} queued.`
+      : `Watcher: ${verb.toLowerCase()} ${name} now · ${c.owed} queued.`;
+    warn = stuck && c.owed > 0;
   } else if (act && act.kind === "waiting") {
     text = last
-      ? `Watcher: waiting for a quiet moment · last case ran ${when(last)} · ${c.queued} queued.`
-      : `Watcher: waiting for a quiet moment · no case has run yet · ${c.queued} queued.`;
-    warn = c.queued > 0 && longAgo;
+      ? `Watcher: waiting for a quiet moment · last case ran ${when(last)} · ${c.owed} queued.`
+      : `Watcher: waiting for a quiet moment · no case has run yet · ${c.owed} queued.`;
+    warn = c.owed > 0 && longAgo;
   } else {
     text = last
-      ? `Watcher: last case ran ${when(last)} · ${c.queued} queued.`
-      : `Watcher: no case has run yet · ${c.queued} queued.`;
-    warn = c.queued > 0 && longAgo;
+      ? `Watcher: last case ran ${when(last)} · ${c.owed} queued.`
+      : `Watcher: no case has run yet · ${c.owed} queued.`;
+    warn = c.owed > 0 && longAgo;
   }
   return h("p", { class: "small smoke-heartbeat" + (warn ? " warn" : " muted") }, text);
 }
@@ -903,8 +927,7 @@ function categoryKids(key, rows, totals, skipReasons, openCategory, ui) {
 }
 
 function category(key, label, rows, skipReasons, open, ui) {
-  const [, , matches] = filterDef();
-  const shown = rows.filter(matches);
+  const shown = rows.filter(selectionMatches);
   if (!shown.length) return null;
   const passed = shown.filter((r) => r.state === "pass").length;
   const failed = shown.filter((r) => r.state === "fail").length;
@@ -921,41 +944,74 @@ function category(key, label, rows, skipReasons, open, ui) {
     h("div", { class: "list" }, categoryKids(key, shown, totals, skipReasons, open, ui)));
 }
 
-// ---- state filters -------------------------------------------------------------
-// The header's filter chips narrow the catalogue to one kind of case —
-// just the failures for a review session, just what needs a look, the
-// after-a-run review (Completed: everything with a current run on
-// record), or what the watcher still owes (Queued) — counted from the
-// same rows the header counts from, so what a chip offers is what it
-// shows. The filter lives here, not in the page data, so it rides
-// through the live beat's redraws like the reader's place does. The
-// landing state is not a chip: it is the review queue (see queueBody),
-// and tapping the lit chip again returns to it.
-const SMOKE_FILTERS = [
-  ["pass", "Passed", (r) => bucketOf(r) === "passed"],
-  ["fail", "Failed", (r) => bucketOf(r) === "failed"],
-  ["look", "Needs a look", (r) => bucketOf(r) === "look"],
-  ["done", "Completed", (r) => !!(r.entry_current && r.entry)],
-  ["queued", "Queued", (r) => OWED_STATES.includes(r.state)],
-  ["all", "Everything", () => true],
-];
-const CHIP_TONES = { pass: "tone-ok", fail: "tone-fail", look: "tone-warn", queued: "tone-run" };
-let smokeFilter = "queue";
-let smokeRedraw = null;
-const filterDef = () => SMOKE_FILTERS.find(([k]) => k === smokeFilter) || SMOKE_FILTERS[SMOKE_FILTERS.length - 1];
+// ---- the header's fields: category toggles and select actions -------------------
+// The fields beneath the bar — the category toggles, the watcher
+// heartbeat, the model-files line — are hidden by default and shown
+// by tapping the bar (issue #581): the top of the page is the status
+// and the verdict, and the accounting is one tap away, on the bar
+// itself. The open/closed state is page state, like the selection,
+// so it rides through the live beat's redraws.
+//
+// The colour buttons are toggleable visibility categories: each wears
+// its category's dot and count, and tapping toggles that category in
+// or out of the selection (smoke_categories.js) that the catalogue
+// lists by. Completed and Everything are not categories — they are
+// select/deselect actions over the categories: Completed selects the
+// categories with a current result, Everything selects them all, and
+// tapping one while its set stands deselects back to the landing.
+// Their counts are their sets' sizes — sums of the one partition, so
+// they reconcile with the category counts beside them. The landing is
+// not a chip: it is the review queue (see queueBody), and while a
+// selection stands, a Review queue button returns to it.
 
-function pickFilter(key) {
-  smokeFilter = smokeFilter === key ? "queue" : key;
+let smokeRedraw = null;
+let smokeFieldsOpen = false;
+
+function redraw() {
   if (smokeRedraw) smokeRedraw();
 }
 
-function filterChips(c) {
-  const counts = { pass: c.passed, fail: c.failed, look: c.look,
-    done: c.completed, queued: c.queued, all: c.total };
-  return SMOKE_FILTERS.map(([k, word]) => h("button",
-    { class: "chip" + (smokeFilter === k ? " on" : ""), onclick: () => pickFilter(k) },
-    CHIP_TONES[k] ? h("span", { class: `fdot ${CHIP_TONES[k]}` }) : null,
-    `${word} · ${counts[k]}`));
+function barToggle(c) {
+  const bar = aggBar(c);
+  if (!bar) return null;
+  return h("button", { class: "smoke-bar", "aria-expanded": smokeFieldsOpen ? "true" : "false",
+      "aria-label": smokeFieldsOpen ? "Hide the counts" : "Show the counts",
+      onclick: () => { smokeFieldsOpen = !smokeFieldsOpen; redraw(); } },
+    bar,
+    h("span", { class: "smoke-bar-chev", "aria-hidden": "true" }, smokeFieldsOpen ? "▴" : "▾"));
+}
+
+function categoryChips(c) {
+  const sel = getSelection();
+  const kids = [];
+  if (sel)
+    kids.push(h("button", { class: "chip smoke-queue-btn",
+      onclick: () => { clearSelection(); redraw(); } }, "Review queue"));
+  for (const cat of CATEGORIES)
+    kids.push(h("button",
+      { class: "chip" + (sel && sel.has(cat.key) ? " on" : ""),
+        "aria-pressed": sel && sel.has(cat.key) ? "true" : "false",
+        onclick: () => { toggleCategory(cat.key); redraw(); } },
+      h("span", { class: `fdot tone-${cat.tone}` }),
+      `${cat.word} · ${c[cat.key]}`));
+  const completedN = COMPLETED_CATEGORIES.reduce((n, k) => n + c[k], 0);
+  kids.push(h("button",
+    { class: "chip smoke-select" + (sel && sel.size === COMPLETED_CATEGORIES.length
+        && COMPLETED_CATEGORIES.every((k) => sel.has(k)) ? " on" : ""),
+      onclick: () => { selectCategories(COMPLETED_CATEGORIES); redraw(); } },
+    `Completed · ${completedN}`));
+  kids.push(h("button",
+    { class: "chip smoke-select" + (sel && sel.size === CATEGORIES.length ? " on" : ""),
+      onclick: () => { selectCategories(CATEGORIES.map((cat) => cat.key)); redraw(); } },
+    `Everything · ${c.total}`));
+  return h("div", { class: "chips-pick smoke-filters" }, kids);
+}
+
+function fieldsBlock(d, rows, c) {
+  return h("div", { class: "smoke-fields", hidden: !smokeFieldsOpen || undefined },
+    categoryChips(c),
+    modelsLine(d),
+    heartbeat(d, rows, c));
 }
 
 // ---- the review queue: the landing body -----------------------------------------
@@ -976,7 +1032,7 @@ function queueBand(key, label, rows, skipReasons, ui, open) {
 }
 
 function queueBody(rows, skipReasons, ui) {
-  const inBand = (r, bs) => bs.includes(bucketOf(r));
+  const inBand = (r, bs) => bs.includes(categoryOf(r));
   const eyes = rows.filter(needsEyes);
   const eyesOrdered = [...eyes.filter((r) => !r.skip),
     ...eyes.filter((r) => r.skip)
@@ -1029,12 +1085,12 @@ function smokePage(d, ui) {
   const c = smokeCounts(rows);
   return h("div", {},
     h("div", { class: "card smoke-top" },
+      statusLine(d, rows, c),
       h("p", { class: "t-display smoke-verdict" }, verdictText(d, c)),
-      aggBar(c),
-      h("div", { class: "chips-pick smoke-filters" }, filterChips(c)),
-      modelsLine(d),
-      heartbeat(d, rows, c)),
-    ...(smokeFilter === "queue"
+      barToggle(c),
+      fieldsBlock(d, rows, c)),
+    blockedNotice(d, rows, c),
+    ...(getSelection() === null
       ? queueBody(rows, d.skip_reasons || {}, ui)
       : catalogueBody(d, ui)));
 }

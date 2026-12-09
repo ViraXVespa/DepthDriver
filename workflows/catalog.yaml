@@ -337,7 +337,7 @@ workflows:
   label: Refine a 3D model from a picture (Hi3D)
   file: refine/hi3d-int8.json
   port: M5
-  models: {plain: Hi3D v1.0 int8, files: [hi3d_v1_int8.safetensors, dinov2-large.safetensors, clip-vit-large-patch14.safetensors, birefnet.safetensors], download: {"birefnet.safetensors": {repo: Comfy-Org/BiRefNet, path: background_removal/birefnet.safetensors, folder: background_removal, size: 444473596, license: "MIT", page: "https://huggingface.co/Comfy-Org/BiRefNet", gated: false}}}
+  models: {plain: Hi3D v1.0 int8, files: [hi3d_v1_int8.safetensors, dinov2-large.safetensors, clip-vit-large-patch14.safetensors, birefnet.safetensors], download: {"hi3d_v1_int8.safetensors": {repo: Aero-Ex/ComfyUI-Hi3D, path: checkpoints/hi3d_v1_int8.safetensors, folder: checkpoints, size: 4320712680, license: "Hi3D Open License Agreement 1.0", page: "https://huggingface.co/Aero-Ex/ComfyUI-Hi3D", gated: false}, "dinov2-large.safetensors": {repo: Aero-Ex/ComfyUI-Hi3D, path: clip_vision/dinov2-large.safetensors, folder: clip_vision, size: 1217522888, license: "Apache-2.0", page: "https://huggingface.co/Aero-Ex/ComfyUI-Hi3D", gated: false}, "clip-vit-large-patch14.safetensors": {repo: Aero-Ex/ComfyUI-Hi3D, path: clip_vision/clip-vit-large-patch14.safetensors, folder: clip_vision, size: 1710540580, license: "MIT", page: "https://huggingface.co/Aero-Ex/ComfyUI-Hi3D", gated: false}, "birefnet.safetensors": {repo: Comfy-Org/BiRefNet, path: background_removal/birefnet.safetensors, folder: background_removal, size: 444473596, license: "MIT", page: "https://huggingface.co/Comfy-Org/BiRefNet", gated: false}}}
   family: hi3d
   vram_mib: 11267
   inputs: [DD:image, DD:mesh, DD:save, DD:seed, DD:steps]
@@ -433,7 +433,7 @@ workflows:
   label: Sound effect (Stable Audio)
   file: audio/stable-audio-3.json
   port: M8
-  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors, t5gemma_b_b_ul2.safetensors], download: {"t5gemma_b_b_ul2.safetensors": {repo: Comfy-Org/stable-audio-3, path: text_encoders/t5gemma_b_b_ul2.safetensors, folder: text_encoders, size: 1187264003, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-audio-3", gated: false}}}
+  models: {plain: Stable Audio 3, files: [stable_audio_3.safetensors, t5gemma_b_b_ul2.safetensors], download: {"stable_audio_3.safetensors": {repo: Comfy-Org/stable-audio-3, path: checkpoints/stable_audio_3_small_sfx.safetensors, folder: checkpoints, size: 2270384940, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-audio-3", gated: false}, "t5gemma_b_b_ul2.safetensors": {repo: Comfy-Org/stable-audio-3, path: text_encoders/t5gemma_b_b_ul2.safetensors, folder: text_encoders, size: 1187264003, license: "Stability AI Community License", page: "https://huggingface.co/Comfy-Org/stable-audio-3", gated: false}}}
   family: audio
   vram_mib: 2492
   inputs: [DD:negative, DD:prompt, DD:save, DD:seconds, DD:seed, DD:steps]

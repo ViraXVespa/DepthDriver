@@ -1033,6 +1033,17 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert data["covered"] == 0, "practice mode claims a real smoke run"
         go("/smoke")
         pg.wait_for_selector(".smoke-verdict")
+        # The one-glance status stands at the very top (issue #581):
+        # practice owes every case a run and no watcher ever runs
+        # there, so the run reads Waiting.
+        status = pg.locator(".smoke-status")
+        assert status.get_attribute("data-status") == "waiting", \
+            "the practice run does not read Waiting at the top of the page"
+        assert "waiting" in status.inner_text().lower(), "the status word is not on show"
+        # The fields beneath the bar start hidden; the bar is their tap
+        # target (the browse helper below opens them on its way).
+        assert pg.locator(".smoke-fields").is_hidden(), "the header fields start on show"
+        assert pg.locator("button.smoke-bar").get_attribute("aria-expanded") == "false"
         rows = pg.locator(".smoke-row").count()
         assert rows >= data["total"], (rows, data["total"])
         # The landing is the review queue: every case stands in one of
@@ -1045,8 +1056,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         # Badges render in capitals (the studio's badge style), so compare loosely.
         assert "not run yet" in pg.inner_text("#view").lower(), "practice smoke page does not show the not-run state"
         # The catalogue arrangement — categories, comparison groups —
-        # is one tap away, on the Everything chip.
-        pg.locator(".smoke-filters button", has_text="Everything").click()
+        # stands behind a category selection in the header's fields.
+        smoke_browse_all(pg)
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         # Cases that share one ask sit in a comparison group: every still
         # case under one group, its shared ask shown once for all of them,
@@ -1085,49 +1096,118 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         assert pg.locator('.smoke-notes button:text("Save the note")').count() == 0, \
             "a row with no result offers the note form's save button"
         shot("52-smoke", full=True)
-        # The header is one accounting: the verdict line's numbers, the
-        # combined bar's segments and the chips all count the same rows,
-        # and no other bar or count line competes with them. The old
-        # single-fill bar stays off the page (its two proportions read
-        # as one scale and mapped to no decision — Vira had it removed,
-        # 2026-12-08). Practice: nothing has run, so the verdict names
-        # every case as still to run and the combined bar stands empty.
-        cases = len(data["workflows"]) + len(data["actions"]) + len(data.get("territory") or []) + len(data.get("ops") or [])
+        # The header is one accounting (issue #581): the verdict line's
+        # numbers, the combined bar's segments and the category toggles
+        # all count the same rows through the one partition — every case
+        # in exactly one category, the counts summing to the total. The
+        # old single-fill bar stays off the page (its two proportions
+        # read as one scale and mapped to no decision — Vira had it
+        # removed, 2026-12-08), and the overlapping Completed/Queued
+        # chips are gone: Completed and Everything are select actions
+        # over the categories now, and there is no Queued chip at all.
+        # Every expectation below is derived from the API's own rows,
+        # bucketed the way the page buckets them.
+        all_rows = data["workflows"] + data["actions"] + (data.get("territory") or []) + (data.get("ops") or [])
+
+        def bucket(rw):
+            e = rw.get("entry")
+            review = (e or {}).get("review") or {}
+            if rw["state"] == "fail":
+                return "failed"
+            if (rw.get("flagged") or 0) > 0 or rw["state"] == "unjudged" or (
+                    rw.get("entry_current") and review.get("outcome") in ("fail", "unparseable")):
+                return "look"
+            if rw["state"] in ("pass", "workflow-only"):
+                return "passed"
+            if rw["state"] == "stale":
+                return "stale"
+            if rw["state"] == "skipped":
+                return "skipped"
+            if rw["state"] in ("missing", "not-wired"):
+                return "cantrun"
+            return "notrun"
+
+        counts = {b: 0 for b in ("passed", "failed", "look", "stale", "notrun", "skipped", "cantrun")}
+        for rw in all_rows:
+            counts[bucket(rw)] += 1
+        total = len(all_rows)
+        eyes = sum(1 for rw in all_rows if bucket(rw) in ("failed", "look")
+                   and not rw.get("review") and not rw.get("proof_failed"))
+        reviewed = sum(1 for rw in all_rows if bucket(rw) in ("failed", "look")
+                       and (rw.get("review") or rw.get("proof_failed")))
+        still = counts["notrun"] + counts["stale"]
+        if not eyes and not counts["failed"] and not still and not counts["cantrun"]:
+            want_verdict = f"All clear — {counts['passed']} of {total} cases passing."
+            if counts["skipped"]:
+                want_verdict += f" {counts['skipped']} skipped."
+        else:
+            parts = [f"{counts['passed']} of {total} passing"]
+            if eyes:
+                parts.append(f"{eyes} need your eyes")
+            if reviewed:
+                parts.append(f"{reviewed} reviewed")
+            if still:
+                parts.append(f"{still} still to run")
+            if counts["skipped"]:
+                parts.append(f"{counts['skipped']} skipped")
+            if counts["cantrun"]:
+                parts.append(f"{counts['cantrun']} can't run")
+            want_verdict = "Not proven yet — " + " · ".join(parts) + "."
+        want_verdict += " Practice — nothing here ran on a PC."
+        verdict = pg.locator(".smoke-verdict").inner_text()
+        assert verdict == want_verdict, (verdict, want_verdict)
         assert pg.locator(".bar").count() == 0, "a single-fill bar is encoding the header counts again"
         assert pg.locator(".aggbar").count() == 1, "the combined bar is missing from the header"
-        assert pg.locator(".aggbar > div").count() == 0, "the combined bar fills for cases that have not run"
-        verdict = pg.locator(".smoke-verdict").inner_text()
-        assert verdict == (f"Not proven yet — 0 of {cases} passing · 0 need your eyes · "
-                           f"{cases} still to run. Practice — nothing here ran on a PC."), verdict
-        # The state filters narrow the page to one kind of case: Failed
-        # shows none of practice's cases and says so; Everything brings
-        # the groups back. (Left on Everything: the filter is a page
+        # The bar shows the whole partition: one segment per standing
+        # category, in the categories' order, widths summing to the
+        # whole track — the not-run-yet share included.
+        seg_want = [(cls, counts[k]) for cls, k in
+                    (("seg-ok", "passed"), ("seg-fail", "failed"), ("seg-warn", "look"),
+                     ("seg-stale", "stale"), ("seg-run", "notrun"), ("seg-skip", "skipped"),
+                     ("seg-cant", "cantrun")) if counts[k] > 0]
+        segs = pg.locator(".aggbar > div").all()
+        assert [s.get_attribute("class") for s in segs] == [cls for cls, _ in seg_want], \
+            "the bar's segments are not the partition in order"
+        widths = [float((s.get_attribute("style") or "width: 0%").split(":")[1].strip().rstrip("%;"))
+                  for s in segs]
+        assert all(abs(w - 100.0 * n / total) < 0.6 for w, (_, n) in zip(widths, seg_want)), widths
+        assert abs(sum(widths) - 100.0) < 0.6, f"the bar does not account for every case: {widths}"
+        # The fields stand open by now (the browse above opened them):
+        # the toggles carry the partition's counts, the two actions
+        # carry their sets' sizes, and no Queued chip exists.
+        chips = pg.inner_text(".smoke-filters")
+        for word, k in (("Passed", "passed"), ("Failed", "failed"), ("Needs a look", "look"),
+                        ("Out of date", "stale"), ("Not run yet", "notrun"),
+                        ("Skipped", "skipped"), ("Can't run", "cantrun")):
+            assert f"{word} · {counts[k]}" in chips, f"the {word} toggle does not carry its count"
+        completed_n = sum(counts[k] for k in ("passed", "failed", "look", "stale"))
+        assert f"Completed · {completed_n}" in chips, "the Completed action does not count its set"
+        assert f"Everything · {total}" in chips, "the Everything action does not count the whole set"
+        assert "Queued ·" not in chips, "a Queued chip survived the partition"
+        shot("52c-smoke-filters", full=True)
+        # The toggles drive what is listed: back on the landing first
+        # (a tap there selects the one category), Failed alone shows
+        # none of practice's cases and says so; adding Not run yet
+        # brings the groups back; the Completed action selects the
+        # result categories (empty here); Everything selects all; and
+        # the Review queue button returns to the landing. (Left
+        # browsing everything at the end: the selection is a page
         # state, and the steps after this one read the full page.)
+        pg.locator(".smoke-filters button", has_text="Review queue").click()
+        pg.wait_for_selector('details.smoke-band[data-group="queue:rest"]')
         pg.locator(".smoke-filters button", has_text="Failed").click()
         pg.wait_for_selector("text=No cases match this filter.")
         assert pg.locator("details.verify-group[data-group^='kind:']").count() == 0, \
-            "the Failed filter left case groups on the page"
-        pg.locator(".smoke-filters button", has_text="Everything").click()
+            "the Failed toggle left case groups on the page"
+        pg.locator(".smoke-filters button", has_text="Not run yet").click()
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
-        shot("52c-smoke-filters", full=True)
-        # The two review cuts: Completed is every case with a current
-        # run on record (practice has none, so it reads empty like
-        # Failed did); Queued is what the watcher still owes a run —
-        # here the never-run cases — so the groups stay. Both chips'
-        # counts are derived from the API's own rows, the same set the
-        # chips count from. (Left on Everything again at the end.)
-        all_rows = data["workflows"] + data["actions"] + (data.get("territory") or []) + (data.get("ops") or [])
-        done_n = sum(1 for r in all_rows if r.get("entry_current") and r.get("entry"))
-        owed_n = sum(1 for r in all_rows if r["state"] in ("never", "stale", "fail", "interrupted", "no-prompt"))
-        chips = pg.inner_text(".smoke-filters")
-        assert f"Completed · {done_n}" in chips, "the Completed chip does not count the rows with a current run"
-        assert f"Queued · {owed_n}" in chips, "the Queued chip does not count the owed rows"
-        assert done_n == 0 and owed_n > 0, (done_n, owed_n)  # practice: nothing ran, the owed set is the never-run cases
         pg.locator(".smoke-filters button", has_text="Completed").click()
         pg.wait_for_selector("text=No cases match this filter.")
-        pg.locator(".smoke-filters button", has_text="Queued").click()
+        smoke_browse_all(pg)
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
-        pg.locator(".smoke-filters button", has_text="Everything").click()
+        pg.locator(".smoke-filters button", has_text="Review queue").click()
+        pg.wait_for_selector('details.smoke-band[data-group="queue:rest"]')
+        smoke_browse_all(pg)
         pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
         go("/build?show=setups")
         pg.wait_for_selector("text=This PC:")
@@ -1240,8 +1320,8 @@ def scenario(p, browser, base: str, shots: Path, tag: str, game_root: Path, seed
         go("/smoke")
         pg.wait_for_selector(".smoke-verdict")
         # The categories this step reads live in the catalogue
-        # arrangement, behind the Everything chip.
-        pg.locator(".smoke-filters button", has_text="Everything").click()
+        # arrangement, behind a category selection in the fields.
+        smoke_browse_all(pg)
         pg.wait_for_selector("details.verify-group")
         pg.evaluate("window.__liveMark = 1")
         # The cases sit in collapsible categories by what they test, and
@@ -1800,6 +1880,20 @@ def _seed_smoke_ledger(root: Path) -> Path:
     return ledger_file
 
 
+def smoke_browse_all(page) -> None:
+    """Stand the Smoke page's catalogue arrangement up: the categories
+    live in the header's fields, behind a tap on the bar, and the
+    Everything action selects them all (issue #581). Idempotent — a
+    page a previous step already left browsing everything is left as
+    it stands (the action deselects when its set already stands)."""
+    everything = page.locator(".smoke-filters button", has_text="Everything")
+    if "on" in (everything.get_attribute("class") or ""):
+        return
+    if page.locator(".smoke-fields").is_hidden():
+        page.locator("button.smoke-bar").click()
+    everything.click()
+
+
 def _solid_png(rgb: tuple, size: int = 96) -> bytes:
     """A solid-colour PNG written by hand (zlib + struct only): the seeded
     smoke outputs the real-mode comparison step looks at."""
@@ -1896,9 +1990,9 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector(".smoke-verdict")
             # The row this step reads stands in the catalogue arrangement,
-            # behind the Everything chip (on the landing it also stands
+            # behind a category selection (on the landing it also stands
             # in the review queue, flagged — one representation at a time).
-            pg.locator(".smoke-filters button", has_text="Everything").click()
+            smoke_browse_all(pg)
             pg.wait_for_selector(f'.smoke-row[data-case="{case_id}"]')
             group = pg.locator('details.verify-group:has(.smoke-row[data-case="workflow:klein-base-4b"])')
             if not group.evaluate("d => d.open"):
@@ -2133,6 +2227,98 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             shutil.rmtree(td, ignore_errors=True)
     r.step("smoke review queue: reviewed pool, skip-to-bottom, collapsible given/made, proven failures bypass", smoke_review_queue)
 
+    def smoke_status_states():
+        # The one-glance status (issue #581), in real mode, derived
+        # from the watch's own record beside this step's ledger: owed
+        # work with no watch reads Blocked, with its remedy standing at
+        # the top of the body; a live watch on a case reads Running and
+        # names the case; the same watch between cases reads Waiting;
+        # and a ledger with nothing owed reads Complete. The header's
+        # server ticker is exercised here too: it is a popout expander,
+        # and this machine has no generation server, so its detail
+        # reads Not connected.
+        import datetime
+
+        from depthdriver.smoke import cases as smoke_cases
+
+        all_cases = smoke_cases.derive_cases()
+        td = Path(tempfile.mkdtemp(prefix="dd-e2e-status-"))
+        ledger_file = td / "smoke.json"
+        lock_file = td / "smoke-watch.lock"
+        now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+        def entry(case, verdict="pass"):
+            return {"at": now, "by": None, "machine": "e2e", "profile": "16gb",
+                    "verdict": verdict, "seconds": 9.0, "vram_mib": 8000,
+                    "fingerprint": case.fingerprint,
+                    "measurements": {"saturation": 0.8}, "problems": [], "notProven": [],
+                    "request": {"prompt": "a brass compass", "negative": None, "seed": 4242,
+                                "size": [512, 512],
+                                "workflow": case.workflows[0] if case.workflows else None,
+                                "models": [], "settings": {}},
+                    "artifacts": []}
+
+        def write_ledger(entries):
+            ledger_file.write_text(json.dumps({"schema": "dd.smoke/1", "cases": entries}),
+                                   encoding="utf-8")
+
+        def write_lock(activity):
+            lock_file.write_text(json.dumps(
+                {"pid": os.getpid(), "started": now, "activity": activity}), encoding="utf-8")
+
+        one = next(c for c in all_cases if c.id == "workflow:klein-base-4b")
+        write_ledger({one.id: entry(one)})
+        prev_smoke_file = os.environ.get("DD_SMOKE_FILE")
+        os.environ["DD_SMOKE_FILE"] = str(ledger_file)
+        try:
+            pg.goto(base + "/#/smoke")
+            pg.wait_for_selector('.smoke-status[data-status="blocked"]')
+            assert "blocked" in pg.locator(".smoke-status-word").inner_text().lower()
+            notice = pg.locator(".smoke-blocked").inner_text()
+            assert "dd smoke --watch" in notice, notice
+            pg.screenshot(path=str(shots / "58-smoke-status-blocked.png"), full_page=True)
+
+            write_lock({"kind": "running", "case": one.id, "label": one.label, "since": now})
+            pg.reload()
+            pg.wait_for_selector('.smoke-status[data-status="running"]')
+            line = pg.locator(".smoke-status-line").inner_text()
+            assert one.label in line, line
+            assert pg.locator(".smoke-blocked").count() == 0, "a running page carries the blocked notice"
+
+            write_lock({"kind": "waiting", "since": now})
+            pg.reload()
+            pg.wait_for_selector('.smoke-status[data-status="waiting"]')
+            assert "waiting for a quiet moment" in pg.locator(".smoke-status-line").inner_text()
+
+            write_ledger({c.id: entry(c) for c in all_cases if not c.skip})
+            pg.reload()
+            pg.wait_for_selector('.smoke-status[data-status="complete"]')
+            assert "complete" in pg.locator(".smoke-status-word").inner_text().lower()
+            pg.screenshot(path=str(shots / "58b-smoke-status-complete.png"), full_page=True)
+
+            # The ticker's popout: closed until tapped, carrying the
+            # detail behind its words, closed by a second tap.
+            ticker = pg.locator("#comfy-ticker")
+            ticker.wait_for(state="visible")
+            assert pg.locator("#comfy-popout").is_hidden(), "the ticker popout starts open"
+            ticker.click()
+            pop = pg.locator("#comfy-popout")
+            assert pop.is_visible(), "tapping the ticker did not open its popout"
+            assert "Not connected" in pop.inner_text(), pop.inner_text()
+            assert ticker.get_attribute("aria-expanded") == "true"
+            pg.screenshot(path=str(shots / "58c-ticker-popout.png"))
+            ticker.click()
+            assert pg.locator("#comfy-popout").is_hidden(), "a second tap did not close the popout"
+            pg.goto(base + "/")
+            pg.wait_for_selector("a.start-row")
+        finally:
+            if prev_smoke_file is None:
+                os.environ.pop("DD_SMOKE_FILE", None)
+            else:
+                os.environ["DD_SMOKE_FILE"] = prev_smoke_file
+            shutil.rmtree(td, ignore_errors=True)
+    r.step("smoke status: blocked, running, waiting, complete — and the ticker popout", smoke_status_states)
+
     def real_smoke_inputs():
         # What a run was given, beside what it made: the seeded edit runs
         # were fed the test card, the refine run its picture and its
@@ -2152,7 +2338,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         assert "inputs" not in rows["guide-redraw"]["entry"], "the old entry grew an inputs record"
         pg.goto(base + "/#/smoke")
         pg.wait_for_selector(".smoke-verdict")
-        pg.locator(".smoke-filters button", has_text="Everything").click()
+        smoke_browse_all(pg)
         pg.wait_for_selector("details.verify-group")
         pg.evaluate("document.querySelectorAll('details.verify-group, details.smoke-group').forEach(d => { d.open = true; })")
         group = pg.locator("details.smoke-group", has=pg.locator('[data-case="workflow:qwen-int8-edit"]'))
@@ -2289,7 +2475,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector(".smoke-verdict")
-            pg.locator(".smoke-filters button", has_text="Everything").click()
+            smoke_browse_all(pg)
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             assert grp.evaluate("d => d.open"), "the still comparison group does not start open"
@@ -2319,7 +2505,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             wpg.on("pageerror", lambda e: r.errs.append("pageerror (wide): " + str(e)))
             wpg.goto(base + "/#/smoke")
             wpg.wait_for_selector(".smoke-verdict")
-            wpg.locator(".smoke-filters button", has_text="Everything").click()
+            smoke_browse_all(wpg)
             wpg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             wpg.wait_for_function(
                 "[...document.querySelectorAll('.compare-grid img')].every(i => i.complete && i.naturalWidth > 0)")
@@ -2396,7 +2582,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector(".smoke-verdict")
-            pg.locator(".smoke-filters button", has_text="Everything").click()
+            smoke_browse_all(pg)
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             grp.evaluate("d => { d.open = true; }")
@@ -2474,7 +2660,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
             pg.wait_for_selector("a.start-row")
             pg.goto(base + "/#/smoke")
             pg.wait_for_selector(".smoke-verdict")
-            pg.locator(".smoke-filters button", has_text="Everything").click()
+            smoke_browse_all(pg)
             pg.wait_for_selector('details.smoke-group[data-group="kind:still/compare:1"]')
             grp = pg.locator('details.smoke-group[data-group="kind:still/compare:1"]')
             grp.evaluate("d => { d.open = true; }")
@@ -2533,7 +2719,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.wait_for_selector("a.start-row")
         pg.goto(base + "/#/smoke")
         pg.wait_for_selector(".smoke-verdict")
-        pg.locator(".smoke-filters button", has_text="Everything").click()
+        smoke_browse_all(pg)
         pg.wait_for_selector("details.verify-group")
         pg.evaluate("""() => {
           document.querySelectorAll("details.verify-group:not([data-group='models']), details.smoke-group, details.smoke-member")
@@ -2617,7 +2803,7 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
         pg.wait_for_selector("a.start-row")
         pg.goto(base + "/#/smoke")
         pg.wait_for_selector(".smoke-verdict")
-        pg.locator(".smoke-filters button", has_text="Everything").click()
+        smoke_browse_all(pg)
         pg.wait_for_selector("details.verify-group")
         # The page updates itself on a beat, so an element can be
         # replaced mid-gesture; locate and fill again if one lands in
