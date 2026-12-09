@@ -4,7 +4,7 @@ Off by default. A user who turns it on in the host file ([telemetry]
 enabled = true) shares anonymous numbers only — a hardware hash (a
 hardware *class*: GPU model name + total VRAM, hashed; never a serial or
 any per-machine identity), which workflow ran, its peak VRAM, how long it
-took, tune iteration counts and pass/fail results — to feed the community
+took, tune iteration counts, benchmark batch scores and pass/fail results — to feed the community
 hardware recommendations. No prompts, pictures, names or game content are
 ever put in a report; the report builders below only accept the fixed
 fields each event defines.
@@ -231,6 +231,58 @@ def _kick_flush(host: dict | None) -> None:
 
     _flush_thread = threading.Thread(target=go, daemon=True)
     _flush_thread.start()
+
+
+# ---- reporting a benchmark batch ------------------------------------------------
+
+def report_bench_batch(batch: dict, *, client=None, host: dict | None = None) -> int:
+    """Spool one `bench_result` report per setup per task in a finished
+    benchmark batch. Returns how many reports were spooled (0 when
+    telemetry is off).
+
+    Props per report: setup (the model setup id), task, seeds (the batch's
+    seed set), fingerprint (the suite fingerprint the batch ran under),
+    and the task's scores — for the picture tasks: runs/judged/passed,
+    accuracy, median_seconds, peak_vram_mib, and where the task produced
+    them, consistency_off_palette_worst / consistency_accent_retention
+    (make and style) and adherence (style); for the tune task:
+    tune_status (the stop word when the loop did not pass), tune_turns
+    (when it passed) and tune_limit. Plus hw, the hardware-class hash,
+    when ComfyUI names its device. Absent measures are omitted, never
+    invented. No prompts, pictures, file paths or game content are in a
+    report — a batch's scores only, exactly like the other events."""
+    if not enabled(host):
+        return 0
+    hw = hardware_hash(client)
+    count = 0
+    for setup_id, tasks in (batch.get("setups") or {}).items():
+        for task, entry in (tasks or {}).items():
+            scores = (entry or {}).get("scores") or {}
+            props: dict = {"setup": setup_id, "task": task,
+                           "seeds": batch.get("seeds"),
+                           "fingerprint": batch.get("fingerprint")}
+            if task == "tune":
+                props["tune_status"] = scores.get("status")
+                if scores.get("turns") is not None:
+                    props["tune_turns"] = scores["turns"]
+                if scores.get("limit") is not None:
+                    props["tune_limit"] = scores["limit"]
+            else:
+                for key in ("runs", "judged", "passed", "accuracy",
+                            "median_seconds", "peak_vram_mib", "adherence"):
+                    if scores.get(key) is not None:
+                        props[key] = scores[key]
+                consistency = scores.get("consistency") or {}
+                if consistency.get("off_palette_worst") is not None:
+                    props["consistency_off_palette_worst"] = consistency["off_palette_worst"]
+                if consistency.get("accent_retention") is not None:
+                    props["consistency_accent_retention"] = consistency["accent_retention"]
+            props = {k: v for k, v in props.items() if v is not None}
+            if hw:
+                props["hw"] = hw
+            if report("bench_result", props, host=host):
+                count += 1
+    return count
 
 
 # ---- measuring a model run ----------------------------------------------------
