@@ -20,7 +20,11 @@ gradually behind the existing API contract; this slice is the first step:
   smuggled into a substitution that promises identical answers. The one
   named divergence: a path that is nothing on disk answers with the SPA
   entry page instead of the 404 page (the SPA fallback, #714) — client-side
-  routing needs it, and the shell is its permanent home.
+  routing needs it, and the shell is its permanent home. Its sibling,
+  landed with SPA step 0 (#757): the /app/ tree — the new app's committed
+  bundle, served with its own fallback inside the app — exists only here;
+  the stdlib shell predates the app and answers its 404 for those paths,
+  exactly as it does for the fallback. The parity tests name both.
 
 Run story: `dd studio` starts this shell by default (uvicorn, ONE worker —
 the jobs registry lives in this process, exactly as it did under the stdlib
@@ -61,7 +65,7 @@ from depthdriver.config.load import Game
 
 from .api import Api
 from .backend import ApiError
-from .server import COOKIE, MAX_BODY, WEB_DIR, make_api
+from .server import APP_DIST_DIR, COOKIE, MAX_BODY, WEB_DIR, make_api
 
 
 # ---- replies, in server.py's exact shapes ---------------------------------------
@@ -94,9 +98,9 @@ def _error_page(code: int, message: str | None = None) -> Response:
 
 # ---- the static files, with SimpleHTTPRequestHandler's semantics -----------------
 
-def _translate_path(raw_path: str) -> Path:
+def _translate_path(raw_path: str, base: Path = WEB_DIR) -> Path:
     """http.server's translate_path: strip query/fragment, unquote, normalise,
-    and drop every part that could climb out of the web directory."""
+    and drop every part that could climb out of the base directory."""
     path = raw_path.split("?", 1)[0].split("#", 1)[0]
     try:
         path = unquote(path, errors="surrogateescape")
@@ -105,7 +109,7 @@ def _translate_path(raw_path: str) -> Path:
     trailing_slash = path.rstrip().endswith("/")
     words = [w for w in posixpath.normpath(path).split("/")
              if w and not os.path.dirname(w) and w not in (os.curdir, os.pardir)]
-    out = WEB_DIR.joinpath(*words) if words else WEB_DIR
+    out = base.joinpath(*words) if words else base
     return Path(str(out) + "/") if trailing_slash and words else out
 
 
@@ -204,17 +208,47 @@ def _static(request: Request) -> Response:
     return _serve_file(request, path)
 
 
+def _app_static(request: Request) -> Response:
+    """The SPA's own tree (SPA step 0, #757): the committed bundle under
+    /app/, with the fallback inside the app — an address under /app/ that
+    is not a file on disk is a route the client-side router owns, so it
+    answers with the app's entry page. The entry page itself stays
+    no-cache (it is what names the current hashed assets); the assets
+    are served immutable, their names being their content hashes."""
+    raw = request.scope["path"]
+    sub = raw[len("/app"):] or "/"
+    path = _translate_path(sub, APP_DIST_DIR)
+    if path.is_dir():
+        if not sub.endswith("/"):
+            return Response(status_code=301, headers={"Location": raw + "/"})
+        candidate = path / "index.html"
+        if candidate.exists():
+            return _serve_file(request, candidate)
+    elif path.exists():
+        response = _serve_file(request, path)
+        if sub.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+    index = APP_DIST_DIR / "index.html"
+    if index.exists():
+        return _serve_file(request, index)
+    return _error_page(404, "File not found")
+
+
 # ---- the app ----------------------------------------------------------------------
 
 class _NoCache:
     """Every stdlib response carries Cache-Control: no-cache (its end_headers
-    adds it unconditionally); so does every response here."""
+    adds it unconditionally); so does every response here. The one exception
+    is the SPA's hashed assets (/app/assets/): their names are their content
+    hashes, so the app route serves them immutable and this middleware
+    leaves them alone (SPA design §3.1)."""
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http":
+        if scope["type"] != "http" or scope.get("path", "").startswith("/app/assets/"):
             await self.app(scope, receive, send)
             return
 
@@ -351,6 +385,15 @@ def make_fastapi_app(game: Game, *, simulate: bool, pin: str = "") -> FastAPI:
         # until then the path delegates and 404s as the stdlib server does.
         app.add_api_route("/api/studio/smoke-preview", smoke_preview_route, methods=["GET"])
     app.add_api_route("/api/studio/{rest:path}", delegate, methods=["GET", "POST"])
+    # -- the SPA's tree, before the catch-all (SPA step 0, #757) --------------
+    async def app_root(request: Request) -> Response:
+        return Response(status_code=301, headers={"Location": "/app/"})
+
+    async def app_route(request: Request) -> Response:
+        return await run_in_threadpool(_app_static, request)
+
+    app.add_api_route("/app", app_root, methods=["GET", "HEAD"])
+    app.add_api_route("/app/{path:path}", app_route, methods=["GET", "HEAD"])
     app.add_api_route("/{path:path}", static_route,
                       methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
     app.add_middleware(_NoCache)
