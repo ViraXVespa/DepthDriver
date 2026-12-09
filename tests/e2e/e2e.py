@@ -1902,11 +1902,21 @@ def real_mode_scenario(p, browser, game: Path, shots: Path, tag: str) -> Run:
 
             # The given / made sections are folds, expanded by default:
             # on B's row both stand open, and the made fold closes at
-            # its summary.
+            # its summary. The record sits behind the row's own record
+            # fold, so open that first, the way a reader does.
             brow = pg.locator('details.smoke-band[data-group="queue:eyes"] '
                               '.smoke-row[data-case="workflow:qwen-int8-edit"]')
-            folds = {s.inner_text(): s.evaluate("s => s.parentElement.open")
-                     for s in brow.locator("details.smoke-fold > summary").all()}
+            brow.evaluate("el => el.querySelectorAll('details.smoke-member')"
+                          ".forEach(d => { d.open = true; })")
+            folds = {}
+            for _ in range(4):
+                brow = pg.locator('details.smoke-band[data-group="queue:eyes"] '
+                                  '.smoke-row[data-case="workflow:qwen-int8-edit"]')
+                folds = {s.inner_text(): s.evaluate("s => s.parentElement.open")
+                         for s in brow.locator("details.smoke-fold > summary").all()}
+                if folds.get("What it was given") is True and folds.get("What it made") is True:
+                    break
+                pg.wait_for_timeout(300)
             assert folds.get("What it was given") is True, folds
             assert folds.get("What it made") is True, folds
             brow.locator("details.smoke-fold > summary", has_text="What it made").click()
