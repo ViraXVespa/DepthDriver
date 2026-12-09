@@ -36,6 +36,10 @@ export const STATES = {
   // Reader states a list can be in (design §7.11): said on the row's face,
   // with the reason beside them — never bookkeeping dressed as a state.
   skipped: { word: "Skipped", tone: "unknown" },
+  // A smoke case a person has given their eyes (design §7.5, issue
+  // #561): it has left the needs-eyes queue for the Reviewed pool. The
+  // decision it changes: the case stops asking for a look.
+  reviewed: { word: "Reviewed", tone: "ok" },
   cant_run: { word: "Can't run", tone: "unknown" },
   // In-progress work on a step or subject: under way, not yet a verdict.
   in_progress: { word: "In progress", tone: "run" },
