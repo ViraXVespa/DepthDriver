@@ -6,11 +6,11 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 
 ## Progress
 
-**129 of 129 pieces of work are done (100%).**
+**129 of 136 pieces of work are done (95%).**
 
-████████████████████ 100%
+███████████████████░ 95%
 
-- Spec items: 55 of 55 done ().
+- Spec items: 55 of 62 done (4 open, 3 in progress).
 - Workflows: 36 of 36 saved.
 - Actions: 38 of 38 wired.
 
@@ -26,14 +26,37 @@ Work that needs hardware beyond the 16 GB baseline card is not counted here; it 
 | M7 | Animation, rigging, 2D frames, image-to-video | Done | ██████████ 13 of 13 done |
 | M8 | Sound, Godot export, Preview v1 | Done | ██████████ 9 of 9 done |
 | M9 | Switch-over for existing users | Planned | — |
+| M11 | The second clear: the enlarged smoke set run clean end to end on current code, and the readiness declaration | Planned | ░░░░░░░░░░ 0 of 1 done |
+| M12 | The tool in production: a real game's whole content checklist generated with it, against the 48-hour deadline | Planned | ░░░░░░░░░░ 0 of 4 done |
+| M13 | The studio rebuilt: the from-scratch interface finished and deployed (slices 3-8) | Planned | ░░░░░░░░░░ 0 of 1 done |
+| M14 | The front door kept current: the README's proved-capabilities account, updated as proof lands | Planned | ░░░░░░░░░░ 0 of 1 done |
 
 ## Initial Work Completed
 
-Completed 2026-12-08. The initial body of work is done: the whole tool, end to end — the package and the game-data store it is built on; the phone studio for marking work and steering it; the ComfyUI workflows and model setups for pictures, 3D, animation, sound and video; the actions that turn those into game art; the checks that keep it honest (the smoke tests, the benchmarks and Verify); the MCP server agents work through; and the Godot export and in-game preview that close the loop. A roadmap for the next version will be drawn up after the current game's content checklist lands.
+Completed 2026-12-08. The initial body of work is done: the whole tool, end to end — the package and the game-data store it is built on; the phone studio for marking work and steering it; the ComfyUI workflows and model setups for pictures, 3D, animation, sound and video; the actions that turn those into game art; the checks that keep it honest (the smoke tests, the benchmarks and Verify); the MCP server agents work through; and the Godot export and in-game preview that close the loop. The next version's roadmap (0.3.0, milestones M11-M14 below) was drawn up ahead of the current game's content checklist, scoped to the 48-hour deadline that checklist ships against.
 
-## What remains (0)
+## What remains (7)
 
 Everything still to do, in the order to do it: milestone by milestone, and inside a milestone the work that needs no hardware first. Each entry says in plain words what the work is waiting on; a spec entry's words after its id add its state (in progress, pending verification) and, for unscheduled work, its priority and area.
+
+### M11 (1)
+
+1. **Second full smoke clear, then the readiness declaration** — needs a GPU / ComfyUI (`second-clear-readiness`, roadmap only, in progress): The closing sequence's third step (issue #431): the enlarged smoke set — 99 derived cases (workflows, actions and the op cases) — run end to end on current code by the laptop watcher, every case passing or carrying its explanation, ending at zero flagged notes; then the readiness declaration against the five-point bar (roadmap closed, smoke flags fixed, non-hardware issues closed, coverage audited, smokes cleared again). In progress 2026-12-08: the watcher restarted on current main and the clear is running; the faults the first clear and the gap audit found are fixed and merged, and the cases they added are part of the set being cleared.
+
+### M12 (4)
+
+2. **Support the pin move at the readiness signal** — no hardware needed (`pin-move-support`, roadmap only): When the readiness declaration lands, the consuming game's DepthDriver pin moves from its old commit to current main. This repo's half of the move is support (issue #502): the game side's fixture regeneration and string-ingest re-run execute against this code, and any breakage they surface is fixed here first, not worked around there. The game-side half (the pin commit itself, the regenerated fixtures, the re-run) is tracked in the game repo's own issue. Done when that move has landed with no unresolved fault filed against current main.
+3. **The export, exercised on a real game's store** — no hardware needed (`real-store-export`, roadmap only): The export contract is proven against fixtures and the demo store; at the first generation flow it gets exercised on the consuming game's actual store (issue #503) — real subjects, real marks, the full index — and whatever that surfaces (scale, shape, a contract gap) is fixed here, not worked around on the game side. Done when the first real-store export has run end to end and its findings are filed and resolved or recorded.
+4. **Generation-phase support, and the setup guide written as it goes** — needs a GPU / ComfyUI (`generation-support`, roadmap only): While a real game's content checklist is generated with the tool, improving the tool is the main goal and the art is the vehicle (issue #504): rough edges the generation work surfaces are folded in as they come, at most two fix attempts per rough edge, then the edge is documented and the work moves on. Everything learned lands in a game setup guide in docs/ as the work goes, with this game's build as the worked example. Done when the checklist's generation is complete and the guide stands as its record.
+5. **Animate and piece refinement, in practice** — needs a GPU / ComfyUI (`animate-piece-refinement`, roadmap only): Two late-0.2.0 learnings get their real test on production content during the generation work (issue #505): the animate route's lit-clay render (issue #486, landed in PR #489) — whether front-facing animation reads on real characters, with the lateral arm arc still recorded on #486 if practice calls for it — and piece generation as variant spreads with a pick (issue #487, landed in PR #488), including what a locked palette does to the lit render's shading gain. Refinements land as small fixes under the generation-support rule (two attempts, then documented).
+
+### M13 (1)
+
+6. **Studio rebuild, slices 3-8** — no hardware needed (`studio-rebuild-completion`, roadmap only, in progress): The from-scratch studio interface (the Forge design) finished: slices 1, 2 and 4 are merged and deployed, and the remaining surfaces (slices 3, 5, 6 and 7, issues #434-#439) land together on a cutover branch, with slice 8 as the cutover acceptance pass — one cutover change deletes the old interface wholesale and a single deploy follows, the backend and its data contracts untouched throughout. In progress 2026-12-08: the remaining slices are in flight on the cutover branch.
+
+### M14 (1)
+
+7. **README currency (proved capabilities, kept current)** — no hardware needed (`readme-currency`, roadmap only, in progress): The README is a living front door: its proved-capabilities account names only what is backed by proof that exists (a merged PR, a passing smoke case, a live run), and it is updated in the same flow that lands each new proof. The first refresh is issue #499, in flight as this line opens. Done when the refresh has landed and the update-as-we-go practice is the standing habit the next version inherits.
 
 ## What's done (129)
 
