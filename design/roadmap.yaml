@@ -1071,7 +1071,7 @@ items:
     title: "CLI/MCP read-surface divergence: dd data get prints facets only"
     milestone: M18
     issue: 736
-    status: in-progress
+    status: done
     group: contest-findings
     want: >-
       Issue #736, claimed and in flight. The two agent read surfaces present
@@ -1189,7 +1189,7 @@ items:
     title: "Stream exclusion, pipeline slice: generation pulls honour exclusion"
     milestone: M20
     issue: 744
-    status: in-progress
+    status: done
     group: stream-exclusion
     want: >-
       Issue #744, claimed and in flight (Vira ruled DD's own generation gets
