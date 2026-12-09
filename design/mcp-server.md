@@ -66,8 +66,8 @@ carry the argument and return detail; this table is the complete name list.
 
 | Tool | What it does |
 |---|---|
-| `get` | One subject record, whole, with every facet. Not for searching or listing subjects, use find; not for several records at once, use get_many. |
-| `get_many` | Several subject records in one call, in order. Not for one record only, use get. |
+| `get` | One subject record, whole, with every facet; exclude leaves named streams out of the read. Not for searching or listing subjects, use find; not for several records at once, use get_many. |
+| `get_many` | Several subject records in one call, in order; one exclude list applies to every record. Not for one record only, use get. |
 | `find` | Subjects by type, tag or name: the public summary rows. Not for one subject's whole record, use get. |
 | `set` | Set one facet field on one subject, for example lore.description or the tags facet. Not for changing everything a search matches, use set_many. |
 | `set_many` | Set one facet field on every subject a find matches (by type, tag or name), in order; stops at the first refusal. Not for one subject only, use set. |
@@ -174,8 +174,8 @@ carry the argument and return detail; this table is the complete name list.
 
 | tool | arguments | returns |
 |---|---|---|
-| `get` | `type`, `id` | the whole record (same as `dd data get type/id --json`). The record is the record: use `find` when a summary will do. |
-| `get_many` | `subjects: [{type, id}]` | `{subjects: [{type, id, subject} or {type, id, error}]}` — one entry per subject asked for, in order. A subject that is not there reports its error in its entry instead of failing the whole call. |
+| `get` | `type`, `id`, `exclude?` | the whole record (same as `dd data get type/id --json`). The record is the record: use `find` when a summary will do. With `exclude` — stream names the game declares in `streams.yaml` — the answer is `{subject, excluded, absent}`: the record with those streams' homes left out of the copy, the streams that removed something, and the streams that removed nothing on this type. The stored record is never changed, and the copy can never be saved. |
+| `get_many` | `subjects: [{type, id}]`, `exclude?` | `{subjects: [{type, id, subject} or {type, id, error}]}` — one entry per subject asked for, in order. A subject that is not there reports its error in its entry instead of failing the whole call. One `exclude` list applies to every subject in the call; each entry then also carries its `excluded` and `absent` stream notes. |
 | `find` | `type?`, `tag?`, `name?`, `limit?`, `offset?` | `{subjects: [{id, type, name, tags}], total, limit, offset}` — the public summary rows. |
 | `set` | `type`, `id`, `path`, `value`, `by?` | the whole updated record. `path` is `facet.field`, or a list facet such as `tags`; `value` is words, a number, true/false, a list or an object — the same rule as `dd data set`. Refused in plain words when the value does not fit the field the type declares. |
 | `set_many` | `type?`, `tag?`, `name?`, `path`, `value`, `by?` | `{applied: [{type, id}], refused: {type, id, reason} or null, skipped: [{type, id}]}`. This is the bulk form game-data.md §3.5 left undesigned: one change applied to everything a `find` matches, through the same `set_field` validation per subject. It applies in order and stops at the first refusal, so the answer says exactly what changed, what was refused and why, and what was never attempted. No matches means nothing applied and no refusal. |
