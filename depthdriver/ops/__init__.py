@@ -16,10 +16,10 @@ separate scope for ops in the marks.
 """
 from __future__ import annotations
 
-from .chains import (ChainResult, View, apply_recipe, available_ops, check_game, expand, prepare_for_review, prepare_views, review_send, presets_for,
-                     recipe_chain, resolve_prepare, run_chain, run_op, shipped_presets, validate_chain, view_chain)
+from .chains import (ChainResult, View, apply_recipe, available_ops, check_game, check_recipe, expand, prepare_for_review, prepare_views, review_send,
+                     presets_for, recipe_chain, resolve_prepare, run_chain, run_op, shipped_presets, validate_chain, view_chain)
 from .core import Context, Op, OpError, OpResult, Param, builtin_ops, coerce, normalise, register, settle
 
 __all__ = ["ChainResult", "Context", "Op", "OpError", "OpResult", "Param", "View", "apply_recipe", "available_ops", "builtin_ops", "check_game",
-           "coerce", "expand", "normalise", "prepare_for_review", "prepare_views", "review_send", "presets_for", "recipe_chain", "register",
+           "check_recipe", "coerce", "expand", "normalise", "prepare_for_review", "prepare_views", "review_send", "presets_for", "recipe_chain", "register",
            "resolve_prepare", "run_chain", "run_op", "settle", "shipped_presets", "validate_chain", "view_chain"]
