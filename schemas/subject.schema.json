@@ -78,6 +78,55 @@
       "type": "object",
       "description": "Non-art record sections (lore, dialog, tags); a list facet holds words, the rest hold field values."
     },
+    "refs": {
+      "type": "object",
+      "description": "The subject's reference pictures: a pool of entries (each a content-relative path, its family and slot when placed, and where it came from), the subject's selection rules (ref_rules), its own added slots, and the sample source the pool was seeded from. The planned tree the pool is organised by is computed from the reference families, never stored.",
+      "properties": {
+        "pool": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "family": {
+                "type": "string"
+              },
+              "slot": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "provided",
+                  "generated",
+                  "kept"
+                ]
+              },
+              "from": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "ref_rules": {
+          "type": "array"
+        },
+        "slots": {
+          "type": "array"
+        },
+        "sample": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
     "updated_by": {
       "type": "string"
     },

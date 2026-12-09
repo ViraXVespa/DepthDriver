@@ -34,6 +34,12 @@ from depthdriver.config.schema import validate as validate_schema
 from depthdriver.core import chain
 from depthdriver.core.store import ProjectedRecord, Store, _write
 from depthdriver.data.progression import export_progression, load_progression
+from depthdriver.data.refs import (  # noqa: F401  (the data layer's refs surface)
+    FAMILIES_FILE, FAMILIES_SCHEMA, PIC_EXTS, POOL_DIR, SOURCES,
+    add_ref, families_for_type, family_for, load_families, place_ref,
+    ref_pool_notes, ref_pool_problems, ref_tree, remove_ref, seed_ref,
+    subject_folder,
+)
 from depthdriver import yamlio
 
 # Facet fields that carry a subject's words about itself: a change to one of

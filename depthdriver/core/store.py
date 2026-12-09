@@ -71,6 +71,19 @@ def _dig(doc: dict, dotted: str) -> object:
     return node
 
 
+def empty_refs() -> dict:
+    """A record's reference pool before anything is in it: no pool entries,
+    no selection rules, no subject-added slots, no sample source.
+
+    The pool is the pictures a subject owns as references; the planned tree
+    they are organised by is computed from the reference families, never
+    stored (depthdriver.data.refs). The rules key carries the model's name,
+    `ref_rules` — Situations are what the studio calls them; the data model
+    says ref_rules (Vira's naming ruling on #726). A fresh dict each call —
+    records never share the lists."""
+    return {"pool": [], "ref_rules": [], "slots": [], "sample": None}
+
+
 class ProjectedRecord(dict):
     """A subject record with named streams left out — the data layer's
     read-time projection (`depthdriver.data.project_record`).
@@ -183,6 +196,7 @@ class Store:
             "sections": {s: {"data": {}} for s in self.game.steps(type_name)},
             "facets": {f["id"]: ([] if f.get("kind") == "list" else {})
                        for f in spec.get("facets") or []},
+            "refs": empty_refs(),
             "assets": {}, "review": {}, "exported_at": None, "updated": now(),
         }
 
@@ -246,6 +260,24 @@ class Store:
                     raise ValueError(f"facet {fid} must be a list of words")
             elif not isinstance(val, dict):
                 raise ValueError(f"facet {fid} must be an object")
+        refs = doc.get("refs")
+        if refs is None:  # a record written before refs existed starts with an empty pool
+            refs = doc["refs"] = empty_refs()
+        if not isinstance(refs, dict):
+            raise ValueError("refs must be an object")
+        for key in ("pool", "ref_rules", "slots"):
+            if refs.get(key) is None:
+                refs[key] = []
+            if not isinstance(refs[key], list):
+                raise ValueError(f"refs.{key} must be a list")
+        for entry in refs["pool"]:
+            if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not entry["path"].strip():
+                raise ValueError("each ref in the pool needs a path")
+            for key in ("family", "slot", "source", "from"):
+                if key in entry and not isinstance(entry[key], str):
+                    raise ValueError(f"a ref's {key} must be words")
+        if refs.get("sample") is not None and not isinstance(refs.get("sample"), str):
+            raise ValueError("refs.sample must be a path or nothing")
 
     def load(self, subject_id: str) -> dict:
         doc = self.backend.read(subject_id)
