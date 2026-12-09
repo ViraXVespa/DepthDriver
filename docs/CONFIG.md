@@ -147,7 +147,10 @@ itself is the same either way:
 
 `state` is `working` or `broken`; a missing row (or no state) means not marked yet. Keys are a workflow id from
 `workflows/catalog.yaml`, `type/step/action`, or `type/step` (notes only). `by` is the name from the host file
-(`[me] name`, or `DD_ME_NAME`); when that is unset, `by` is omitted. `dd check` notes rows whose step or
+(`[me] name`, or `DD_ME_NAME`); when that is unset, `by` is omitted. The studio never leaves it
+unset silently: the first thing you record in a session asks for a name when none is set, and
+saving writes it here — going ahead without one is allowed, and the record then shows "no name"
+where the byline goes. `dd check` notes rows whose step or
 action no longer exists; `dd status` lists every row. Edit it from the studio; the studio rewrites `BUILD.md`
 after every change. By hand, run `dd build-list` afterwards.
 
