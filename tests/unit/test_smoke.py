@@ -473,6 +473,12 @@ class DerivationTests(unittest.TestCase):
     def test_native_pool_size(self):
         self.assertEqual(self.by_id["workflow:sdxl"].run["size"], (1024, 1024))
 
+    def test_klein_cases_run_at_the_native_pool_not_the_saved_latent(self):
+        """Issue #616: Klein's catalog row records its 1024 pool, so its
+        workflow case is sized from the pool — the saved file's 256x256
+        placeholder latent is not a size anyone chose."""
+        self.assertEqual(self.by_id["workflow:klein-base-4b"].run["size"], (1024, 1024))
+
     def test_action_cases_and_their_bases(self):
         for action in ("generate", "icon", "tile", "wang", "body", "smooth",
                        "flatanim", "i2v", "sound"):
@@ -3867,7 +3873,10 @@ class RunnerFakeTests(unittest.TestCase):
         outcome = self._run("action:flatanim")
         row = outcome["results"][0]
         self.assertEqual(row["verdict"], "pass", row)
-        self.assertEqual(row["measurements"]["sheet_cell"], [256, 256])
+        # The setup's key picture is a no-size generate, so it is made at
+        # Klein's native pool (#616) and the handler scales it to its own
+        # 512 cap — the cell is 512, not the saved latent's old 256.
+        self.assertEqual(row["measurements"]["sheet_cell"], [512, 512])
         self.assertEqual(row["measurements"]["frames"], 4)
         req = row["request"]
         self.assertEqual(req["action"], "flatanim")
