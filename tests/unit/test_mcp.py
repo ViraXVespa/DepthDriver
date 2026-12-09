@@ -215,6 +215,20 @@ class McpCase(unittest.TestCase):
                                  "target": "coin/gold"}, write=True)
         self.assertIn({"rel": "carries", "id": "gold"}, doc["links"])
 
+    def test_set_section_field(self):
+        doc = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
+                                "value": ["idle", "jump"]}, write=True)
+        self.assertEqual(doc["sections"]["animation"]["data"]["clips"], ["idle", "jump"])
+        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.nope.clips",
+                                "value": []}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("has no step 'nope'", got["text"])
+        got = self.call("set", {"type": "hero", "id": "hero", "path": "sections.animation.clips",
+                                "value": ["fly"]}, write=True)
+        self.assertTrue(got.get("isError"))
+        self.assertIn("is not in idle, walk, jump", got["text"])
+        self.assertEqual(self.store.load("hero")["sections"]["animation"]["data"]["clips"],
+                         ["idle", "jump"], "a refused set writes nothing")
     def test_create_lands_a_readable_subject(self):
         doc = self.call("create", {"type": "hero", "name": "Brave Knight"}, write=True)
         self.assertEqual((doc["type"], doc["id"], doc["name"]), ("hero", "brave-knight", "Brave Knight"))
