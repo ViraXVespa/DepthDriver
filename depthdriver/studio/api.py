@@ -33,6 +33,7 @@ class Api:
         sid = r"(?P<sid>[a-z0-9_-]+)"
         self.routes = [
             ("GET", r"/info", self.info),
+            ("POST", r"/me", lambda q, body: self.b.set_me(body)),
             ("GET", r"/comfy", self.comfy),
             ("GET", r"/prompts", lambda q, body: self.b.prompts()),
             ("GET", r"/coverage", lambda q, body: self.b.coverage()),
